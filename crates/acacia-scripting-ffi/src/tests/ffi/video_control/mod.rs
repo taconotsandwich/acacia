@@ -66,9 +66,13 @@ fn read(surface: u64) -> (StatusCode, FfiVideoSnapshot) {
 }
 
 fn read_message() -> String {
+    // SAFETY: a null `buf` is the size query `acacia_video_snapshot_message` documents, so the
+    // export writes nothing and only returns the required size.
     let required = unsafe { acacia_video_snapshot_message(std::ptr::null_mut(), 0) };
     assert!(required > 0, "message size query failed");
     let mut buf = vec![0u8; required as usize];
+    // SAFETY: `buf` is a `Vec` of exactly `required` bytes owned by this function and `required` is
+    // passed as `buf_len`, so the export's write stays inside the vector.
     let written = unsafe { acacia_video_snapshot_message(buf.as_mut_ptr(), required) };
     assert_eq!(written, required);
     assert_eq!(buf[required as usize - 1], 0, "message is null terminated");
@@ -369,6 +373,8 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
     enter_world(&mut world, |scope| {
         let src = "other.webm";
         let status =
+            // SAFETY: `src` is a `&'static str`, so `src.as_ptr()` points to the `src.len()`
+            // readable bytes passed as `src_len`, as `acacia_video_set_source` requires.
             unsafe { acacia_video_set_source(id.token().get(), src.as_ptr(), src.len() as i32) };
         assert_eq!(status, StatusCode::Ok);
         scope.with_mut(|world| {
@@ -397,8 +403,16 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
 fn an_empty_or_invalid_source_is_rejected_before_the_surface_is_touched() {
     let (mut world, id) = world_with_surface();
     let (empty, negative, not_utf8) = enter_world(&mut world, |_| {
+        // SAFETY: null with a zero `src_len` is the case the contract allows; `utf8` yields the
+        // empty string without reading and the export refuses it.
         let empty = unsafe { acacia_video_set_source(id.token().get(), std::ptr::null(), 0) };
+        // SAFETY: `b"x"` is a static literal, but a negative `src_len` is outside the contract;
+        // `utf8` refuses it in `Len::to_usize` (`ArgError::NegativeLength`) before the pointer is
+        // checked or read.
         let negative = unsafe { acacia_video_set_source(id.token().get(), b"x".as_ptr(), -1) };
+        // SAFETY: the temporary `[0xff]` array lives until this call returns, so its pointer covers
+        // the one readable byte passed as `src_len`; the export reads it only to reject the invalid
+        // UTF-8.
         let not_utf8 = unsafe { acacia_video_set_source(id.token().get(), [0xffu8].as_ptr(), 1) };
         (empty, negative, not_utf8)
     })
@@ -452,10 +466,14 @@ fn the_stills_cross_the_abi_and_the_flag_reads_back() {
         let poster = "project://ui/loading.png";
         let error = "project://ui/broken.png";
         assert_eq!(
+            // SAFETY: `poster` is a `&'static str`, so its pointer covers the `poster.len()`
+            // readable bytes passed as `path_len`, and the export copies the path out.
             unsafe { acacia_video_set_poster(surface, poster.as_ptr(), poster.len() as i32) },
             StatusCode::Ok
         );
         assert_eq!(
+            // SAFETY: `error` is a `&'static str` whose pointer covers the `error.len()` readable
+            // bytes passed as `path_len`.
             unsafe { acacia_video_set_error_poster(surface, error.as_ptr(), error.len() as i32) },
             StatusCode::Ok
         );
@@ -486,11 +504,20 @@ fn a_path_naming_no_still_takes_the_poster_away() {
 
         let poster = "project://ui/loading.png";
         assert_eq!(
+            // SAFETY: `poster` is a static string, so `poster.as_ptr()` points to `poster.len()`
+            // readable bytes, as `acacia_video_set_poster` requires.
             unsafe { acacia_video_set_poster(surface, poster.as_ptr(), poster.len() as i32) },
             StatusCode::Ok
         );
+        // SAFETY: a null `path` is the documented no-still case and comes with a zero length, so
+        // `utf8` reads nothing and the poster is cleared.
         let cleared = unsafe { acacia_video_set_poster(surface, std::ptr::null(), 0) };
+        // SAFETY: `b"x"` is a static one-byte literal, which covers the zero `path_len` passed;
+        // `utf8` reads nothing and the empty path clears the error poster.
         let empty = unsafe { acacia_video_set_error_poster(surface, b"x".as_ptr(), 0) };
+        // SAFETY: a negative `path_len` is outside the contract, but `utf8` refuses it in
+        // `Len::to_usize` before touching the static `b"x"`, and `poster_path` reports that as
+        // `InvalidArgument`.
         let negative = unsafe { acacia_video_set_poster(surface, b"x".as_ptr(), -1) };
         (cleared, empty, negative)
     })

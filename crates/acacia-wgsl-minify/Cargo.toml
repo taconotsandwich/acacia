@@ -8,3 +8,6 @@ description = "Compile-time, line-count-preserving WGSL minifier used as a build
 [lib]
 # Consumed only from build scripts; nothing links it at runtime.
 doctest = false
+
+[lints]
+workspace = true

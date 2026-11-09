@@ -3,6 +3,8 @@
 //! The runtime library depends on `acacia-net` for symbols and re-exports the
 //! public surface without altering names or feature layout.
 
+#![forbid(unsafe_code)]
+
 pub use acacia_net::*;
 
 #[cfg(test)]

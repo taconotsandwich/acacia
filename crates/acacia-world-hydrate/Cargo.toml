@@ -32,3 +32,6 @@ acacia-animation3d = { path = "../acacia-animation3d", default-features = false,
 glam = { workspace = true }
 image = { workspace = true }
 toml = { workspace = true }
+
+[lints]
+workspace = true

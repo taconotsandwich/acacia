@@ -4,6 +4,8 @@
 //! the mutable snapshot DTOs and encoder here makes the player-side asset
 //! decode-only even when graph visualization is enabled.
 
+#![forbid(unsafe_code)]
+
 use acacia_core::Asset;
 pub use acacia_graph_view::{
     GraphView, GraphViewEdgeId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId,

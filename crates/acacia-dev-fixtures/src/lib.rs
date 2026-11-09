@@ -1,5 +1,7 @@
 //! Staging the executables and artifacts the verifier steps and tests read.
 
+#![forbid(unsafe_code)]
+
 pub mod acceptance_artifacts;
 pub mod fixtures;
 pub mod import_artifacts;

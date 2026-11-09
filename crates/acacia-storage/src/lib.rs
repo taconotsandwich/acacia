@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod binary;
 mod clock;
 mod field_codec;

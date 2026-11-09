@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use acacia_app::{App, Plugin};
 use acacia_core::{Asset, Resource};
 use acacia_loader::server::AssetServer;

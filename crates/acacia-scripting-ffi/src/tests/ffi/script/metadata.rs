@@ -57,6 +57,9 @@ fn set_required_components_success() {
     enter_world(&mut world, |scope| {
         register_type(TYPE_ID);
         let ids: [u64; 2] = [100, 200];
+        // SAFETY: `ids` is a live two-element u64 array on this frame and its length 2 is passed as
+        // `count`, so `component_ids` points to `count` valid u64 values as the `# Safety` contract
+        // requires.
         let status = unsafe { acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 2) };
         assert_eq!(status, StatusCode::Ok);
 
@@ -80,6 +83,9 @@ fn set_required_components_unregistered_returns_not_found() {
     enter_world(&mut world, |_| {
         let ids: [u64; 1] = [100];
         let status =
+            // SAFETY: `ids` is a live one-element u64 array on this frame and its length 1 is
+            // passed as `count`; the unregistered type is rejected only after the export copies
+            // those values.
             unsafe { acacia_script_set_required_components(FfiScriptTypeId(999), ids.as_ptr(), 1) };
         assert_eq!(status, StatusCode::ScriptNotFound);
     })
@@ -89,6 +95,8 @@ fn set_required_components_unregistered_returns_not_found() {
 #[test]
 fn set_required_components_no_world_returns_internal_error() {
     let ids: [u64; 1] = [100];
+    // SAFETY: `ids` is a live one-element u64 array on this frame and its length 1 is passed as
+    // `count`, so the export may copy it before finding no bound world.
     let status = unsafe { acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 1) };
     assert_eq!(status, StatusCode::InternalError);
 }
@@ -99,6 +107,9 @@ fn set_required_components_negative_count_returns_invalid_argument() {
     enter_world(&mut world, |_| {
         register_type(TYPE_ID);
         let status =
+            // SAFETY: the `# Safety` contract only allows a null `component_ids` with a zero count,
+            // but the export returns `InvalidArgument` on its `count < 0` check before it looks at
+            // the pointer, so this null pointer is never read.
             unsafe { acacia_script_set_required_components(TYPE_ID, std::ptr::null(), -1) };
         assert_eq!(status, StatusCode::InvalidArgument);
     })
@@ -111,9 +122,13 @@ fn set_required_components_zero_count_clears() {
     enter_world(&mut world, |scope| {
         register_type(TYPE_ID);
         let ids: [u64; 1] = [100];
+        // SAFETY: `ids` is a live one-element u64 array on this frame and its length 1 is passed as
+        // `count`, matching the `# Safety` contract.
         unsafe {
             acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 1);
         }
+        // SAFETY: the `# Safety` contract allows a null `component_ids` when `count` is zero, and
+        // the export then builds an empty list without reading the pointer.
         let status = unsafe { acacia_script_set_required_components(TYPE_ID, std::ptr::null(), 0) };
         assert_eq!(status, StatusCode::Ok);
 
@@ -140,6 +155,8 @@ fn attach_missing_required_component_returns_error() {
         register_type(dep_id);
 
         let ids: [u64; 1] = [dep_id.0];
+        // SAFETY: `ids` is a live one-element u64 array holding `dep_id` and its length 1 is passed
+        // as `count`, matching the `# Safety` contract.
         unsafe {
             acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 1);
         }
@@ -160,6 +177,8 @@ fn attach_with_required_component_present_succeeds() {
         register_type(dep_id);
 
         let ids: [u64; 1] = [dep_id.0];
+        // SAFETY: `ids` is a live one-element u64 array holding `dep_id` and its length 1 is passed
+        // as `count`, matching the `# Safety` contract.
         unsafe {
             acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 1);
         }
@@ -192,6 +211,8 @@ fn world_with_test_listener() -> World {
 }
 
 fn require_test_listener(type_id: FfiScriptTypeId) -> StatusCode {
+    // SAFETY: `TEST_LISTENER_KEY` is a static `&str`, so `keys_ptr` points to `keys_len` readable
+    // bytes for the whole call, and that short length fits in i32.
     unsafe {
         acacia_script_set_required_native_components(
             type_id,
@@ -208,11 +229,15 @@ fn set_required_native_components_stores_each_key() {
         register_type(TYPE_ID);
 
         let keys = "acacia.audio.AudioListener3D\nacacia.physics3d.Collider3D";
+        // SAFETY: `keys` is a static `&str` literal, so `keys_ptr` points to `keys_len` readable
+        // bytes for the call, and that short length fits in i32.
         let status = unsafe {
             acacia_script_set_required_native_components(TYPE_ID, keys.as_ptr(), keys.len() as i32)
         };
         assert_eq!(status, StatusCode::Ok);
         let padded = "acacia.audio.AudioListener3D\n";
+        // SAFETY: `padded` is a static `&str` literal, so `keys_ptr` points to `keys_len` readable
+        // bytes for the call; the padding is rejected as a value after the bytes are read.
         let status = unsafe {
             acacia_script_set_required_native_components(
                 TYPE_ID,

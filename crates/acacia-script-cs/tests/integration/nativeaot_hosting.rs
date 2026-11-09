@@ -207,6 +207,9 @@ fn nativeaot_load_and_init() {
 fn nativeaot_version() {
     let build = build_nativeaot();
     let runtime = NativeAotRuntime::load(&build.library).unwrap();
+    // SAFETY: `runtime` is the live `NativeAotRuntime` just loaded, which keeps its library mapped;
+    // `version` is the argument-free `acacia_managed_version` export bound by `load`, so the call
+    // passes no pointers.
     let version = unsafe { (runtime.version)() };
     assert_eq!(version, MANAGED_ABI_V1);
 }

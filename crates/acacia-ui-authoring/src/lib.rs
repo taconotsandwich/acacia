@@ -5,6 +5,8 @@
 //! is where that translation happens; everything downstream reads the merged
 //! manifest and never asks which packages exist.
 
+#![forbid(unsafe_code)]
+
 use acacia_ui_api::{UiAuthoringFragment, UiAuthoringManifest, UiAuthoringMergeError};
 use acacia_ui_compiler::assemble_authoring_manifest;
 

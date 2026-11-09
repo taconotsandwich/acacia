@@ -15,3 +15,6 @@ serde_json = { workspace = true, optional = true }
 thiserror = { version = "=2.0.21", default-features = false }
 uuid = { version = "=1.29.0", default-features = false, features = ["v5"] }
 xxhash-rust.workspace = true
+
+[lints]
+workspace = true

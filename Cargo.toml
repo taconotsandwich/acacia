@@ -321,6 +321,16 @@ cucumber = "=0.23.0"
 futures = "=0.3.34"
 chromiumoxide = "=0.9.1"
 
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_unsafe = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)", "cfg(kani)"] }
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+not_unsafe_ptr_arg_deref = "deny"
+
 [profile.dev]
 debug = 1
 opt-level = 1

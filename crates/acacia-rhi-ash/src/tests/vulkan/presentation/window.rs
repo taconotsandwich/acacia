@@ -63,9 +63,14 @@ pub(super) struct XWindow {
     window: Window,
 }
 
-// SAFETY: XInitThreads precedes display creation, Xlib serializes calls on this display, and
-// shared users only borrow its handles. Drop runs after the last surface-target Arc is released.
+// SAFETY: `Xlib::load` calls `XInitThreads` before any display is opened, so this display
+// connection and its window may be used, and finally closed, from whichever thread owns the
+// value; `xlib` is a `'static` function table in a `OnceLock` that is never unloaded.
 unsafe impl Send for XWindow {}
+// SAFETY: Shared references only hand out the raw display pointer and window id for surface
+// creation, and with `XInitThreads` active Xlib locks the display internally for concurrent
+// calls. `Drop` needs `&mut self`, so it runs only after every shared borrower, such as the
+// surface target's `Arc`, is gone.
 unsafe impl Sync for XWindow {}
 
 impl XWindow {

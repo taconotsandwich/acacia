@@ -394,11 +394,14 @@ fn take_slots(
             "a malformed frame slot message arrived".to_string(),
         ));
     }
-    // SAFETY: each non-null name came with one reference to its send right.
     let rights = message
         .ports
         .iter()
         .filter(|port| port.name != MACH_PORT_NULL)
+        // SAFETY: the well-formed check saw every non-null descriptor arrive
+        // with the PORT_SEND disposition, so the kernel moved one send-right
+        // reference into this task per name; each `MachSendRight` takes that
+        // one reference and nothing else releases it.
         .map(|port| unsafe { MachSendRight::from_raw(port.name) })
         .collect::<Vec<_>>();
     let (descriptor, layouts) = decode(&message.payload[..length])?;

@@ -289,3 +289,6 @@ toml = { workspace = true, features = ["parse", "display"] }
 [[bench]]
 name = "dispatch_index"
 harness = false
+
+[lints]
+workspace = true

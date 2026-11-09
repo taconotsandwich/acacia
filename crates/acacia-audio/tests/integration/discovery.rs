@@ -57,21 +57,23 @@ fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
             Ok(42)
         );
         let mut bytes = [0xCC; 8];
-        // SAFETY: `bytes` is writable for the capacity passed with it.
         assert_eq!(
+            // SAFETY: `bytes` is a live 8-byte array, so it is writable for the capacity 3
+            // passed with it.
             unsafe { acacia_audio_mixer_get_bus_path(42, bytes.as_mut_ptr(), 3) },
             6
         );
         assert_eq!(bytes, [0xCC; 8]);
-        // SAFETY: `bytes` is writable for the capacity passed with it.
         assert_eq!(
+            // SAFETY: `bytes` is a live 8-byte array, writable for the capacity 8 passed with it.
             unsafe { acacia_audio_mixer_get_bus_path(42, bytes.as_mut_ptr(), 8) },
             6
         );
         assert_eq!(&bytes[..6], "音楽".as_bytes());
         assert_eq!(&bytes[6..], &[0xCC; 2]);
-        // SAFETY: a negative capacity never reaches the buffer.
         assert_eq!(
+            // SAFETY: `bytes` is a live 8-byte array, and the export refuses the negative
+            // capacity before it writes anything.
             unsafe { acacia_audio_mixer_get_bus_path(42, bytes.as_mut_ptr(), -1) },
             -1
         );
@@ -84,8 +86,8 @@ fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
             }),
             Ok(0)
         );
-        // SAFETY: `bytes` is writable for the capacity passed with it.
         assert_eq!(
+            // SAFETY: `bytes` is a live 8-byte array, writable for the capacity 8 passed with it.
             unsafe { acacia_audio_vca_get_name(0, bytes.as_mut_ptr(), 8) },
             6
         );

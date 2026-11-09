@@ -50,20 +50,30 @@ fn record(layout: Layout) {
 unsafe impl GlobalAlloc for StringCountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         record(layout);
+        // SAFETY: `layout` is passed to `System.alloc` unchanged, under the same non-zero-size
+        // `GlobalAlloc::alloc` contract this method was called with; `record` above only bumps a
+        // thread-local counter.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         record(layout);
+        // SAFETY: `System.alloc_zeroed` receives the caller's `layout` unchanged, so the
+        // non-zero-size requirement this method was called under is exactly the one it needs.
         unsafe { System.alloc_zeroed(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: Every block this allocator returns comes from `System`, so the caller's `ptr` and
+        // `layout` describe a live `System` allocation, which is what `System.dealloc` requires.
         unsafe { System.dealloc(ptr, layout) }
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         record(layout);
+        // SAFETY: `ptr` is a live `System` block allocated with `layout`, and the caller's
+        // `GlobalAlloc::realloc` contract makes `new_size` non-zero and valid for `layout.align()`;
+        // all three are forwarded as given.
         unsafe { System.realloc(ptr, layout, new_size) }
     }
 }

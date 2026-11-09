@@ -132,8 +132,10 @@ fn drain_events_and_fixed_sample_reject_negative_capacities() {
 
 #[test]
 fn strings_name_a_null_pointer_with_a_length() {
-    // SAFETY: a null pointer with a length is rejected before it is read.
     assert_eq!(
+        // SAFETY: a null `name_ptr` with length 5 is outside `acacia_input_find_action`'s
+        // contract (readable bytes or a zero length), but `checked_len` in the shared `utf8`
+        // reader returns `ArgError::Null` for it before any byte is read.
         unsafe { acacia_input_find_action(0, std::ptr::null(), 5) },
         0
     );

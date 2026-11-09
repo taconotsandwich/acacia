@@ -92,3 +92,6 @@ serde_json.workspace = true
 [[test]]
 name = "integration"
 required-features = ["ffi"]
+
+[lints]
+workspace = true

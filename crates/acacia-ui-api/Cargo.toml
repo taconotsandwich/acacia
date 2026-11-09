@@ -15,3 +15,6 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 serde = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }
+
+[lints]
+workspace = true

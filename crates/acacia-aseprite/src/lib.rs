@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod composite;
 mod document;
 mod emit;

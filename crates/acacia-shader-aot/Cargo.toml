@@ -87,3 +87,6 @@ glam.workspace = true
 name = "render_pass_costs"
 harness = false
 required-features = ["gpu-timings"]
+
+[lints]
+workspace = true

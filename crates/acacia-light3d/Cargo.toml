@@ -48,3 +48,6 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 [[test]]
 name = "integration"
 required-features = ["shader-authoring"]
+
+[lints]
+workspace = true

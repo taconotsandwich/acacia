@@ -102,3 +102,6 @@ name = "scripting_diagnostics"
 path = "tests/scripting_diagnostics.rs"
 required-features = ["std", "plugin"]
 test = false
+
+[lints]
+workspace = true

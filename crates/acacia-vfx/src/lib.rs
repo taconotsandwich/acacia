@@ -10,6 +10,7 @@
 //! The crate root is the whole supported API, frozen as [`spec`] describes.
 //! [`unstable`] holds engine tooling hooks that may change in any release.
 
+#![forbid(unsafe_code)]
 // Without `particles2d` or `particles3d` there is no emitter component, so
 // the simulation and render paths compile with nothing to drive them; that
 // build serves effect authoring (schema, validation, loading) only.

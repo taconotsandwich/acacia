@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[path = "validation_cli/commands.rs"]
 mod commands;
 #[path = "validation_cli/parse.rs"]

@@ -192,7 +192,8 @@ impl acacia_input::InputProvider for StaticProvider {
 
 include!("actions.rs");
 include!("devices.rs");
-include!("contexts_and_schemes.rs");
+include!("contexts.rs");
+include!("schemes.rs");
 
 include!("events.rs");
 

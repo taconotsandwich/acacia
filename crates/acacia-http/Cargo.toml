@@ -28,3 +28,6 @@ tracing = { workspace = true }
 acacia-node = { path = "../acacia-node" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
+
+[lints]
+workspace = true

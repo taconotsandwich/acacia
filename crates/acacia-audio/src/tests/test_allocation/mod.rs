@@ -23,6 +23,12 @@ fn record_deallocation() {
     }
 }
 
+// SAFETY: every method hands its arguments to `System` unchanged and returns
+// what `System` returns, so `System`'s allocations meet the `GlobalAlloc`
+// contract and every pointer freed or resized came from `System`. Counting only
+// touches const-initialized thread-local `Cell`s through `try_with`, which
+// neither allocates nor re-enters the allocator, and saturates instead of
+// overflowing, so no method can panic.
 unsafe impl GlobalAlloc for CountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         record_allocation();

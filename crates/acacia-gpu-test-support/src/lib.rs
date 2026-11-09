@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use std::sync::{Mutex, Once, OnceLock};
 
 use acacia_gpu::{GpuDevice, GpuError};

@@ -17,3 +17,6 @@ hashbrown.workspace = true
 serde.workspace = true
 toml = { workspace = true, optional = true, features = ["parse"] }
 xxhash-rust.workspace = true
+
+[lints]
+workspace = true

@@ -44,6 +44,12 @@ pub unsafe extern "C" fn acacia_script_exchange(packet_ptr: *mut u8, packet_len:
     if packet_ptr.is_null() || !(PACKET_HEADER_BYTES..=MAX_PACKET_BYTES).contains(&capacity) {
         return PacketStatus::InvalidPacket.into();
     }
+    // SAFETY: `packet_ptr` was checked non-null and `capacity` (`packet_len`) bounded to
+    // `PACKET_HEADER_BYTES..=MAX_PACKET_BYTES` above, so the length is far below isize::MAX. The
+    // `# Safety` contract gives `packet_len` readable and writable bytes; the managed
+    // `NativeScriptPacketExchange` pins that span with `fixed` and does not touch it until this
+    // synchronous call returns, so the mutable slice is exclusive for its whole lifetime. u8 needs
+    // no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, capacity) };
     let fallback = fallback_request(packet);
     let result = catch_unwind(AssertUnwindSafe(|| exchange(packet)));

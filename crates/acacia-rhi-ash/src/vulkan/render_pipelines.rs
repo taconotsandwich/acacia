@@ -186,8 +186,11 @@ impl VulkanDevice {
                 .pop()
                 .expect("one graphics create info returns one pipeline"),
             Err((pipelines, error)) => {
-                // SAFETY: Vulkan transfers ownership of partial pipeline handles to the caller.
                 for pipeline in pipelines {
+                    // SAFETY: A failed `vkCreateGraphicsPipelines` leaves any partially created
+                    // handles owned by the caller. This one belongs to `self.owner`'s device, no
+                    // command buffer or cache has seen it, and this is its only destroy;
+                    // `vkDestroyPipeline` ignores a null entry.
                     unsafe { self.owner.raw().destroy_pipeline(pipeline, None) };
                 }
                 return Err(shader_error(

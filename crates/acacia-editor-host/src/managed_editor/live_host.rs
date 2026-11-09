@@ -112,6 +112,10 @@ unsafe extern "C" fn report(level: i32, message: *const u8, length: i32) {
     let text = if message.is_null() || length == 0 {
         std::borrow::Cow::Borrowed("")
     } else {
+        // SAFETY: `message` was checked non-null and `length` positive above. This export is bound
+        // only as the managed host's report callback, and `EditorReports` passes a `fixed`-pinned
+        // UTF-8 array with its `Length`, so `length` initialized bytes stay readable for this call;
+        // they are copied out before returning.
         String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(message, length) })
     };
     if level == REPORT_WARNING {
@@ -127,6 +131,10 @@ pub(crate) unsafe extern "C" fn dispatch(
     output: *mut u8,
     capacity: i32,
 ) -> i32 {
+    // SAFETY: `dispatch` is reached only through the bound `HostDispatchFn` and this crate's tests,
+    // which pass a `request` of `length` readable bytes (or null with `0`) and a separate `output`
+    // of `capacity` writable bytes (or null with `0`), the non-overlapping buffers `exchange`
+    // requires; `exchange` itself rejects negative sizes and null pointers with a non-zero size.
     RESPONSE.with(|response| unsafe {
         response.exchange::<acacia_editor_protocol::EditorHostRequest>(
             request,

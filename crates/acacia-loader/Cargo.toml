@@ -97,3 +97,6 @@ required-features = ["std"]
 name = "eviction_allocations"
 harness = false
 required-features = ["std"]
+
+[lints]
+workspace = true

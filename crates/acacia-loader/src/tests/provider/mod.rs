@@ -62,14 +62,7 @@ fn packed_group_for(
 
 #[cfg(all(not(target_arch = "wasm32"), not(feature = "async-loading")))]
 fn ready_future_output<F: core::future::Future>(future: F) -> F::Output {
-    struct NoopWake;
-
-    impl alloc::task::Wake for NoopWake {
-        fn wake(self: alloc::sync::Arc<Self>) {}
-    }
-
-    let waker = core::task::Waker::from(alloc::sync::Arc::new(NoopWake));
-    let mut context = core::task::Context::from_waker(&waker);
+    let mut context = core::task::Context::from_waker(core::task::Waker::noop());
     let mut future = core::pin::pin!(future);
     match core::future::Future::poll(future.as_mut(), &mut context) {
         core::task::Poll::Ready(output) => output,

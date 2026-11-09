@@ -11,6 +11,8 @@ fn load_failed_display_surfaces_os_level_detail() {
 
     // A real dlopen failure. The OS-level detail lives in the source.
     // (`DynamicLibrary` is not `Debug`, so unwrap via `.err()`.)
+    // SAFETY: `missing` names a path that does not exist, so `dlopen` fails before mapping any
+    // image and no library initializer can run; the error value is all this test keeps.
     let dl_error = unsafe { DynamicLibrary::load(&missing) }
         .err()
         .expect("loading a nonexistent library must fail");

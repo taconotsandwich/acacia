@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 use acacia_ecs::World;
 use acacia_scripting_core::ScriptReferenceTable;
@@ -155,21 +155,19 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             .checked_next()
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     }
-    let mut targets = HashMap::<u64, *mut ScriptReferenceTable>::new();
+    // Every fallible check runs before the epoch advance, so a failed install
+    // publishes nothing.
     for (&entity_bits, staged) in &tables {
-        if !staged.changed {
-            continue;
+        if staged.changed
+            && world
+                .get_component::<ScriptReferenceTable>(entity_from_bits(entity_bits))
+                .is_none()
+        {
+            return Err(PacketFailure::new(
+                PacketStatus::NotFound,
+                "reference table vanished before commit",
+            ));
         }
-        let pointer = world
-            .get_component_mut::<ScriptReferenceTable>(entity_from_bits(entity_bits))
-            .map(std::ptr::from_mut)
-            .ok_or_else(|| {
-                PacketFailure::new(
-                    PacketStatus::NotFound,
-                    "reference table vanished before commit",
-                )
-            })?;
-        targets.insert(entity_bits, pointer);
     }
 
     let results = pending
@@ -189,22 +187,19 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             })
         })
         .collect::<PacketResult<Vec<_>>>()?;
-    let mut commits = Vec::new();
-    for (entity_bits, staged) in tables {
-        if !staged.changed {
-            continue;
-        }
-        let target = targets.remove(&entity_bits).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::Internal, "reference table target is absent")
-        })?;
-        commits.push((target, staged.table));
-    }
     if changed {
         super::advance_packet_mutation_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     }
-    for (target, staged) in commits {
-        unsafe { target.replace(staged) };
+    // The epoch advance touches only resources, so every table the preflight
+    // found is still there.
+    for (entity_bits, staged) in tables {
+        if !staged.changed {
+            continue;
+        }
+        *world
+            .get_component_mut::<ScriptReferenceTable>(entity_from_bits(entity_bits))
+            .expect("reference table checked before the epoch advance") = staged.table;
     }
 
     let storage_epoch = world.resource::<ScriptStorageEpoch>().get();

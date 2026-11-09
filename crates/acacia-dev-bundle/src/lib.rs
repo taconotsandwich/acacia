@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod app_install;
 mod bundle;
 pub mod dev_bundle;

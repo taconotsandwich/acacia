@@ -18,11 +18,18 @@ fn drain_events_reports_actuated_after_phase_changes() {
     }
     enter_world(&mut world, |scope| {
         assert_eq!(
+            // SAFETY: A null `out_ptr` is the count query `acacia_input_drain_events` documents, so
+            // the export writes no events.
             unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
             3
         );
+        // SAFETY: `FfiActionEvent` is a `repr(C)` struct of integers, floats and
+        // `FfiActionPhase(u8)`, and the all-zero bit pattern is a valid value of each (phase 0 is
+        // `WAITING`).
         let mut events = vec![unsafe { std::mem::zeroed::<FfiActionEvent>() }; 3];
         assert_eq!(
+            // SAFETY: `events` holds three initialized, aligned events and 3 is passed as the
+            // capacity, so the copy stays inside the vector.
             unsafe { acacia_input_drain_events(0, events.as_mut_ptr(), 3) },
             3
         );
@@ -42,11 +49,15 @@ fn drain_events_reports_actuated_after_phase_changes() {
                 .resolve_current_raw_state(1.0 / 60.0);
         });
         assert_eq!(
+            // SAFETY: Null `out_ptr`, which the contract allows, makes this a count query with no
+            // writes.
             unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
             1
         );
         let mut required = MaybeUninit::new(-1);
         assert_eq!(
+            // SAFETY: Both buffers are null, the documented size query, so only the local
+            // `required` slot is written.
             unsafe {
                 acacia_input_drain_events_with_payloads(
                     0,
@@ -95,11 +106,15 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
     input.poll_tick(1.0 / 60.0).unwrap();
     enter_world(&mut world, |_| {
         assert_eq!(
+            // SAFETY: With `out_ptr` null the export only counts the pending events and writes
+            // nothing.
             unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
             1
         );
         let mut required = MaybeUninit::new(-1);
         assert_eq!(
+            // SAFETY: Null event and payload buffers make this the size query the contract allows,
+            // which writes only `required`.
             unsafe {
                 acacia_input_drain_events_with_payloads(
                     0,
@@ -114,9 +129,13 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
         );
         // SAFETY: the slot starts initialized and the export only stores whole values.
         assert_eq!(unsafe { required.assume_init() }, 4);
+        // SAFETY: A zeroed `[FfiActionEvent; 1]` is valid: every field is an integer, a float or
+        // the `u8` newtype `FfiActionPhase`, whose 0 is `WAITING`.
         let mut events: [FfiActionEvent; 1] = unsafe { std::mem::zeroed() };
         let mut payload = [0; 4];
         assert_eq!(
+            // SAFETY: `events` is a one-element array passed with capacity 1, and `payload` a
+            // 4-byte array passed with 4, so the copy writes only into these locals.
             unsafe {
                 acacia_input_drain_events_with_payloads(
                     0,
@@ -162,6 +181,8 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
     enter_world(&mut world, |_| {
         let mut required = MaybeUninit::new(0);
         assert_eq!(
+            // SAFETY: Both buffers are null with capacity 0, the size query the contract allows;
+            // only `required` is written.
             unsafe {
                 acacia_input_drain_events_with_payloads(
                     0,
@@ -176,9 +197,13 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
         );
         // SAFETY: the slot starts initialized and the export only stores whole values.
         assert_eq!(unsafe { required.assume_init() }, 8);
+        // SAFETY: A zeroed `FfiActionEvent` is a valid value, since all its fields are plain
+        // integers, floats or the `u8` phase newtype, whose 0 is `WAITING`.
         let mut events = vec![unsafe { std::mem::zeroed::<FfiActionEvent>() }; 2];
         let mut payload = vec![0; 8];
         assert_eq!(
+            // SAFETY: `events` holds two events and `payload` eight bytes, and those exact counts
+            // are the capacities passed, so both copies stay in bounds.
             unsafe {
                 acacia_input_drain_events_with_payloads(
                     0,

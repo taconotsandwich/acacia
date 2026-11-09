@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod allocator;
 pub mod builder;
 pub mod camera;

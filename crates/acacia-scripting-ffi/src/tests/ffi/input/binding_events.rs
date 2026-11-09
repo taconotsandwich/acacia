@@ -27,6 +27,9 @@ path="Keyboard/Space"
     app.update();
     let handle = enter_world(&mut app.world, |_| {
         let mut key = MaybeUninit::uninit();
+        // SAFETY: `scheme_len` is 0, the documented case in which `scheme_ptr` may be null, so the
+        // export reads no scheme bytes; `key` is a local `MaybeUninit` borrowed exclusively for the
+        // out slot.
         let status = unsafe {
             acacia_input_binding_resolve(0, action.0, std::ptr::null(), 0, 0, 0, Some(&mut key))
         };

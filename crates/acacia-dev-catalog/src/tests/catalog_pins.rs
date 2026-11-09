@@ -58,6 +58,7 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
     for (id, expected) in [
         ("fast.line-cap", &["just", "check", "line-cap"][..]),
         ("fast.unsafe-budget", &["just", "unsafe-budget"]),
+        ("fast.taffy-calc-off", &["just", "taffy-calc-off"]),
         (
             "fast.complexity",
             &["cargo", "run", "-p", "acacia-dev-check", "--", "check", "complexity"],

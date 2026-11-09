@@ -47,5 +47,5 @@ required-features = ["bare"]
 test = false
 bench = false
 
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }
+[lints]
+workspace = true

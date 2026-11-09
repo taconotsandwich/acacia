@@ -20,6 +20,8 @@
 //! beside it as `<scene>.lighting-probes-<node>.acaciadata` or
 //! `<scene>.lighting-lightmap-<node>.acaciadata`.
 
+#![forbid(unsafe_code)]
+
 mod backend;
 mod bvh;
 mod control;

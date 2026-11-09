@@ -103,3 +103,6 @@ name = "node_component_diagnostics"
 path = "tests/node_component_diagnostics.rs"
 required-features = ["std"]
 test = false
+
+[lints]
+workspace = true

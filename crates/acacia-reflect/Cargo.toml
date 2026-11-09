@@ -11,3 +11,6 @@ std = []
 [dependencies]
 hashbrown = { version = "=0.17.1", default-features = false, features = ["default-hasher", "inline-more"] }
 spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex", "once"] }
+
+[lints]
+workspace = true

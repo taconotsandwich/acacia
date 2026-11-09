@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod feature_sync;
 pub mod managed_sources;
 

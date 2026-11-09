@@ -1,5 +1,7 @@
 //! 3D navmesh baking, runtime queries, agents, avoidance, and tiled streaming.
 
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "ffi")]
 pub use acacia_navigation_core::ffi;
 pub use acacia_navigation_core::{

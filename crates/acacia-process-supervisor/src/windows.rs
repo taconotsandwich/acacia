@@ -41,6 +41,8 @@ pub(super) fn prepare(command: &mut Command) {
 pub(super) fn resume_prepared(child: &Child) -> std::io::Result<()> {
     let thread_id = prepared_thread_id(child.id())?;
     let thread = OwnedHandle::open_thread(thread_id)?;
+    // SAFETY: `thread` is an OwnedHandle that OpenThread returned non-null with
+    // THREAD_SUSPEND_RESUME access, and it stays open until it drops at the end of this function.
     let previous_suspend_count = unsafe { ResumeThread(thread.raw()) };
     match previous_suspend_count {
         u32::MAX => Err(contextual_error(
@@ -55,6 +57,9 @@ pub(super) fn resume_prepared(child: &Child) -> std::io::Result<()> {
 }
 
 pub(super) fn child_has_exited(child: &mut Child) -> std::io::Result<bool> {
+    // SAFETY: `child.as_raw_handle()` is the process handle that `child` owns and keeps open for as
+    // long as it is borrowed here; it carries SYNCHRONIZE access because CreateProcessW returns a
+    // PROCESS_ALL_ACCESS handle.
     let result = unsafe { WaitForSingleObject(child.as_raw_handle().cast(), 0) };
     match result {
         WAIT_OBJECT_0 => Ok(true),
@@ -72,6 +77,8 @@ fn prepared_thread_id(process_id: u32) -> std::io::Result<u32> {
         dwSize: std::mem::size_of::<THREADENTRY32>() as u32,
         ..Default::default()
     };
+    // SAFETY: `snapshot` is an open toolhelp snapshot handle owned for this whole function, and
+    // `entry` is a live, writable THREADENTRY32 whose dwSize was set to its size above.
     let first = unsafe { Thread32First(snapshot.raw(), &mut entry) };
     if first == 0 {
         return Err(contextual_error(
@@ -95,6 +102,8 @@ fn prepared_thread_id(process_id: u32) -> std::io::Result<u32> {
         }
 
         entry.dwSize = std::mem::size_of::<THREADENTRY32>() as u32;
+        // SAFETY: `snapshot` is still the open snapshot handle owned by this function, and `entry`
+        // is the same live THREADENTRY32 with dwSize reset to its size on the previous line.
         let next = unsafe { Thread32Next(snapshot.raw(), &mut entry) };
         if next != 0 {
             continue;
@@ -144,6 +153,8 @@ struct OwnedHandle {
 
 impl OwnedHandle {
     fn thread_snapshot() -> std::io::Result<Self> {
+        // SAFETY: CreateToolhelp32Snapshot takes no pointers; TH32CS_SNAPTHREAD with process id 0
+        // snapshots every thread in the system.
         let raw = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
         if raw == INVALID_HANDLE_VALUE || raw.is_null() {
             Err(contextual_error(
@@ -156,6 +167,8 @@ impl OwnedHandle {
     }
 
     fn open_thread(thread_id: u32) -> std::io::Result<Self> {
+        // SAFETY: OpenThread takes no pointers, only an access mask, an inherit flag, and a thread
+        // id; an unknown id makes it return null, which is checked below.
         let raw = unsafe { OpenThread(THREAD_SUSPEND_RESUME, 0, thread_id) };
         if raw.is_null() {
             Err(contextual_error(
@@ -174,6 +187,8 @@ impl OwnedHandle {
 
 impl Drop for OwnedHandle {
     fn drop(&mut self) {
+        // SAFETY: `self.raw` is the non-null, non-INVALID_HANDLE_VALUE handle this OwnedHandle was
+        // built from; nothing else closes it, and drop runs once, so it is closed exactly once.
         unsafe {
             CloseHandle(self.raw);
         }
@@ -187,6 +202,8 @@ pub(super) struct Job {
 
 impl Job {
     pub(super) fn attach(child: &Child) -> std::io::Result<Self> {
+        // SAFETY: Null security attributes and a null name are both documented inputs to
+        // CreateJobObjectW, giving an unnamed job with the default security descriptor.
         let handle = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
         if handle.is_null() {
             return Err(std::io::Error::last_os_error());
@@ -198,6 +215,9 @@ impl Job {
             },
             ..Default::default()
         };
+        // SAFETY: `handle` is the job handle CreateJobObjectW returned non-null above, `limits` is
+        // a live JOBOBJECT_EXTENDED_LIMIT_INFORMATION on this stack frame, and its exact size is
+        // passed so the call reads only that struct.
         let configured = unsafe {
             SetInformationJobObject(
                 handle,
@@ -208,14 +228,21 @@ impl Job {
         };
         if configured == 0 {
             let error = std::io::Error::last_os_error();
+            // SAFETY: `handle` is the job handle created above that no Job owns yet, so this error
+            // path is the only place that closes it.
             unsafe {
                 CloseHandle(handle);
             }
             return Err(error);
         }
+        // SAFETY: `handle` is the open job created above, and `child.as_raw_handle()` is the
+        // process handle that `child` owns and keeps open for this borrow, with the
+        // PROCESS_SET_QUOTA and PROCESS_TERMINATE access that CreateProcessW grants.
         let assigned = unsafe { AssignProcessToJobObject(handle, child.as_raw_handle().cast()) };
         if assigned == 0 {
             let error = std::io::Error::last_os_error();
+            // SAFETY: `handle` is the job handle created above that no Job owns yet, so this error
+            // path is the only place that closes it.
             unsafe {
                 CloseHandle(handle);
             }
@@ -227,6 +254,8 @@ impl Job {
     }
 
     pub(super) fn terminate(&self) -> std::io::Result<()> {
+        // SAFETY: `self.handle` holds the job handle that `attach` created non-null and only Drop
+        // closes, so it is open for the whole `&self` borrow.
         let terminated = unsafe { TerminateJobObject(self.handle as HANDLE, 1) };
         if terminated == 0 {
             Err(std::io::Error::last_os_error())
@@ -237,6 +266,9 @@ impl Job {
 
     pub(super) fn is_empty(&self) -> std::io::Result<bool> {
         let mut accounting = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
+        // SAFETY: `self.handle` is the open job handle this Job owns, `accounting` is a live,
+        // writable JOBOBJECT_BASIC_ACCOUNTING_INFORMATION on this stack frame whose exact size is
+        // passed, and a null return-length pointer is allowed.
         let queried = unsafe {
             QueryInformationJobObject(
                 self.handle as HANDLE,
@@ -256,6 +288,8 @@ impl Job {
 
 impl Drop for Job {
     fn drop(&mut self) {
+        // SAFETY: `self.handle` is the job handle that `attach` created and handed only to this
+        // Job; drop runs once, so it is closed exactly once.
         unsafe {
             CloseHandle(self.handle as HANDLE);
         }

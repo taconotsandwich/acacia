@@ -85,12 +85,18 @@ order = 0
 /// Read one of the managed getters exactly as the C# side does: size first,
 /// then fill. An empty answer reports zero rather than a required length.
 fn read_native_path(reader: unsafe extern "C" fn(*mut u8, i32) -> i32) -> PathBuf {
+    // SAFETY: `reader` is only ever `acacia_application_native_library_directory` or
+    // `acacia_application_native_resource_directory`, whose contracts allow a null `out_buf`
+    // (with capacity `0`) to ask for the required length without writing anything.
     let required = unsafe { reader(std::ptr::null_mut(), 0) };
     if required == 0 {
         return PathBuf::new();
     }
     assert!(required < 0, "sizing call must report the required length");
     let mut bytes = vec![0_u8; (-required) as usize];
+    // SAFETY: `bytes` is a live, writable `Vec` of exactly `-required` bytes, the length the sizing
+    // call reported, and `bytes.len()` is passed as `out_capacity`, so the getter writes only
+    // inside it.
     let written = unsafe { reader(bytes.as_mut_ptr(), bytes.len() as i32) };
     assert_eq!(written as usize, bytes.len());
     PathBuf::from(std::str::from_utf8(&bytes).unwrap())

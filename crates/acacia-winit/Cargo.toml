@@ -96,3 +96,6 @@ harness = false
 [[example]]
 name = "ios_scene_lifecycle"
 crate-type = ["staticlib"]
+
+[lints]
+workspace = true

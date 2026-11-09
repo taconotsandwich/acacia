@@ -323,8 +323,9 @@ fn thread_cpu_time() -> Duration {
         tv_sec: 0,
         tv_nsec: 0,
     };
-    // SAFETY: stamp is writable and lives through the clock call.
     assert_eq!(
+        // SAFETY: `stamp` is a live, aligned `timespec` on this frame that `clock_gettime`
+        // writes once, and `CLOCK_THREAD_CPUTIME_ID` is a clock Linux always provides.
         unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut stamp) },
         0
     );

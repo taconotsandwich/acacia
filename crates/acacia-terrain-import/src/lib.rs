@@ -25,6 +25,8 @@
 //!   black/white mask works without tuning.
 //! - **Detail density**: greyscale 8-bit; passes through unmodified.
 
+#![forbid(unsafe_code)]
+
 use std::path::Path;
 
 use acacia_import_support::terrain_settings::validate_terrain_image_settings;

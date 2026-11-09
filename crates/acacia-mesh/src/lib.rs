@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod loader;
 pub mod lod;
 pub mod primitives;

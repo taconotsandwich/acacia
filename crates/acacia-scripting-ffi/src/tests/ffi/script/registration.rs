@@ -208,6 +208,9 @@ fn register_type_accepts_an_id_no_rust_script_claims() {
 fn register_type_null_ptr_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
+        // SAFETY: the `# Safety` contract does not list a null `name_ptr`, but the export's first
+        // argument check (`name_ptr.is_null() || name_len <= 0`) returns `InvalidArgument` before
+        // the pointer is turned into a slice, so the null pointer and zero length are never read.
         let status = unsafe {
             acacia_script_register_type(TYPE_ID, TEST_LAYOUT_FINGERPRINT, std::ptr::null(), 0, 0xFF)
         };
@@ -221,6 +224,9 @@ fn register_type_negative_len_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let name = "x";
+        // SAFETY: `name` is a live one-byte literal, but the `# Safety` contract requires a
+        // non-negative `name_len`; the export's `name_len <= 0` check returns `InvalidArgument`
+        // before any read, so the -1 length is never used to build a slice.
         let status = unsafe {
             acacia_script_register_type(TYPE_ID, TEST_LAYOUT_FINGERPRINT, name.as_ptr(), -1, 0xFF)
         };

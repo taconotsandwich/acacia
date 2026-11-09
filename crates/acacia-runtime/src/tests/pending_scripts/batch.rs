@@ -34,6 +34,9 @@ unsafe extern "C" fn create_two_scripts(
     out_buf_ptr: *mut *mut u8,
     out_buf_len: *mut i32,
 ) -> i32 {
+    // SAFETY: The host attach path passes the pointer and length of its live encoded request
+    // `Vec<u8>`, which stays alive and unchanged for the call, so the slice covers exactly
+    // `buf_len` initialized bytes.
     let request = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
     let mut response = Vec::new();
     let mut offset = 0usize;
@@ -62,6 +65,8 @@ unsafe extern "C" fn create_two_scripts(
     let len = response.len();
     RESPONSE_LEN.store(len, Ordering::Release);
     let ptr = Box::into_raw(response.into_boxed_slice()).cast::<u8>();
+    // SAFETY: The host passes `&mut out_ptr` and `&mut out_len`, live locals aligned for `*mut u8`
+    // and `i32`; the pointer written owns the boxed slice of exactly `len` bytes.
     unsafe {
         *out_buf_ptr = ptr;
         *out_buf_len = len as i32;
@@ -74,6 +79,10 @@ unsafe extern "C" fn free_two_script_response(ptr: *mut u8) {
         return;
     }
     let len = RESPONSE_LEN.load(Ordering::Acquire);
+    // SAFETY: `ptr` is the `Box<[u8]>` pointer `create_two_scripts` leaked with `into_boxed_slice`,
+    // and `RESPONSE_LEN` holds that slice's length. The host frees each response once before the
+    // next enter, and `TEST_LOCK` keeps other tests from overwriting `RESPONSE_LEN` meanwhile, so
+    // the rebuilt box has the original layout.
     let response = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) };
     let handles = response
         .as_chunks::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>()

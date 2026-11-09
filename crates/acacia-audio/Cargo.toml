@@ -128,3 +128,6 @@ tempfile.workspace = true
 [[test]]
 name = "integration"
 required-features = ["ffi", "dimension-2d", "dimension-3d"]
+
+[lints]
+workspace = true

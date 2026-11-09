@@ -32,6 +32,10 @@ struct StaleWorldCommandRuns(usize);
 impl Resource for StaleWorldCommandRuns {}
 
 unsafe extern "C" fn enqueue_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: this mock is only installed as `ScriptDispatcher::dispatch_packet`, and the native
+    // crossings call it with the non-null pointer and exact length of their own packet Vec, held by
+    // `&mut` for the call, so the slice covers initialized, writable bytes exclusive to this
+    // callback; u8 needs no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = match PacketView::decode_request(packet) {
         Ok(request) => request.header(),

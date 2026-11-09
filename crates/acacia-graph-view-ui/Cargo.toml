@@ -37,3 +37,6 @@ uuid.workspace = true
 [build-dependencies]
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+
+[lints]
+workspace = true

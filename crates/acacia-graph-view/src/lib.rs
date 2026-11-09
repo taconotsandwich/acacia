@@ -7,6 +7,8 @@
 //! payload types keep that validating construction path available to the
 //! build-only `acacia-graph-view-build` crate.
 
+#![forbid(unsafe_code)]
+
 mod component;
 mod decode;
 mod ids;

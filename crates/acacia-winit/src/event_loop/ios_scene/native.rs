@@ -62,8 +62,13 @@ define_class!(
     #[name = "AcaciaSceneDelegate"]
     struct AcaciaSceneDelegate;
 
+    // SAFETY: the class subclasses NSObject, which already conforms to
+    // NSObjectProtocol, and overrides none of the protocol's methods.
     unsafe impl NSObjectProtocol for AcaciaSceneDelegate {}
 
+    // SAFETY: each method below takes the receiver and argument types UIKit
+    // declares for its selector and returns nothing, and the class is
+    // main-thread-only, the thread UIKit calls scene delegates on.
     unsafe impl UISceneDelegate for AcaciaSceneDelegate {
         #[unsafe(method(scene:willConnectToSession:options:))]
         fn connect(
@@ -76,6 +81,8 @@ define_class!(
             // Do not acquire an external-display scene or choose an arbitrary
             // element of UIApplication.connectedScenes.
             let role = session.role();
+            // SAFETY: reading the extern static UIKit exports; it holds an
+            // immutable NSString that lives for the process lifetime.
             if &*role != unsafe { UIWindowSceneSessionRoleApplication } {
                 return;
             }
@@ -128,6 +135,8 @@ define_class!(
         }
     }
 
+    // SAFETY: every UIWindowSceneDelegate method is optional and the class
+    // implements none, so conforming adds nothing beyond UISceneDelegate above.
     unsafe impl UIWindowSceneDelegate for AcaciaSceneDelegate {}
 );
 

@@ -16,3 +16,6 @@ zip = { version = "=9.4.0", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 tempfile.workspace = true
+
+[lints]
+workspace = true

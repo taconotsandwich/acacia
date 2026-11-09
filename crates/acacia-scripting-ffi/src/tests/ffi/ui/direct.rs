@@ -213,8 +213,10 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
 
 #[test]
 fn direct_transport_checks_buffers_and_world_presence() {
-    // SAFETY: the missing outputs are refused before the input is read.
     assert_eq!(
+        // SAFETY: `out_message` and `out_len` are `None`, so `required(out_message)` returns before
+        // `input` is read; the null `input` comes with length 0, which `slice` would also accept as
+        // empty.
         unsafe { acacia_ui_presentation_execute(std::ptr::null(), 0, None, None) },
         StatusCode::InvalidArgument
     );

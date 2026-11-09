@@ -86,10 +86,18 @@ pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
             return StatusCode::InvalidArgument;
         }
     };
+    // SAFETY: `decode_logical_keys` only reads `read_keys` when `read_key_count` is positive and
+    // the pointer is non-null, and this export's `# Safety` contract says such a `read_keys` points
+    // to `read_key_count * 2` readable, aligned u64 values for the call. Negative counts and null
+    // pointers are rejected before any read.
     let reads = match unsafe { decode_logical_keys(read_keys, read_key_count, "read") } {
         Ok(keys) => keys,
         Err(status) => return status,
     };
+    // SAFETY: `decode_logical_keys` only reads `write_keys` when `write_key_count` is positive and
+    // the pointer is non-null, and this export's `# Safety` contract says such a `write_keys`
+    // points to `write_key_count * 2` readable, aligned u64 values for the call. Negative counts
+    // and null pointers are rejected before any read.
     let writes = match unsafe { decode_logical_keys(write_keys, write_key_count, "write") } {
         Ok(keys) => keys,
         Err(status) => return status,
@@ -176,6 +184,10 @@ unsafe fn decode_logical_keys(
             return Err(StatusCode::InvalidArgument);
         }
     };
+    // SAFETY: `count` is positive and `keys` non-null here (both checked above), and every caller
+    // passes the pointer/count pair from `acacia_script_set_lifecycle_descriptor`, whose `# Safety`
+    // contract gives `count * 2` readable, aligned u64 values. `pair_count` is that product,
+    // computed with `checked_mul`, and the pairs are copied into owned keys before return.
     let pairs = unsafe { std::slice::from_raw_parts(keys, pair_count) };
     Ok(pairs
         .as_chunks::<2>()
@@ -220,6 +232,10 @@ pub unsafe extern "C" fn acacia_script_register_type(
         return StatusCode::InvalidArgument;
     }
 
+    // SAFETY: `name_ptr` was checked non-null and `name_len` positive just above, and the
+    // `# Safety` contract says `name_ptr` points to `name_len` readable bytes kept alive for this
+    // call. u8 needs no alignment, the positive i32 converts to usize losslessly, and the borrowed
+    // bytes are copied into an owned String before return.
     let name = match std::str::from_utf8(unsafe {
         std::slice::from_raw_parts(name_ptr, name_len as usize)
     }) {
@@ -366,6 +382,10 @@ pub unsafe extern "C" fn acacia_script_set_required_native_components(
     let bytes = if keys_len == 0 {
         &[][..]
     } else {
+        // SAFETY: this branch runs only for a positive `keys_len`, and a positive length with a
+        // null `keys_ptr` was rejected above, so the `# Safety` contract gives `keys_len` readable
+        // bytes at `keys_ptr` for this call. u8 needs no alignment, and the keys are copied into
+        // owned Strings before return.
         unsafe { std::slice::from_raw_parts(keys_ptr, keys_len as usize) }
     };
     let Ok(text) = std::str::from_utf8(bytes) else {
@@ -438,6 +458,10 @@ pub unsafe extern "C" fn acacia_script_set_required_components(
     let ids: Vec<ScriptTypeId> = if count == 0 || component_ids.is_null() {
         Vec::new()
     } else {
+        // SAFETY: this branch runs only for a positive `count` with a non-null `component_ids`, so
+        // the `# Safety` contract gives `count` readable, aligned u64 values for this call. The
+        // positive i32 converts to usize losslessly, and the ids are copied into an owned Vec
+        // before return.
         let slice = unsafe { std::slice::from_raw_parts(component_ids, count as usize) };
         slice.iter().map(|&id| ScriptTypeId(id)).collect()
     };

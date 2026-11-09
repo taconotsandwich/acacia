@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(test)]
 use std::path::{Path, PathBuf};
 use std::{env, process::ExitCode};

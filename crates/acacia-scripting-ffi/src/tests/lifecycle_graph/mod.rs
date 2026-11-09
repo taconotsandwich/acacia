@@ -46,6 +46,11 @@ const NATIVE_DECLARED_UPDATE: &str = "native::declared::update";
 const NATIVE_DECLARED_LATE: &str = "native::declared::late";
 
 unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: the lifecycle graph tests install this mock only as
+    // `ScriptDispatcher::dispatch_packet`; the graph's `ManagedPhasePacket` and the control
+    // crossings call it with the non-null pointer and exact length of their own mutably borrowed
+    // packet Vec, so the bytes are initialized, writable, and exclusive to this callback; u8 needs
+    // no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request_header = match PacketView::decode_request(packet) {
         Ok(request) => request.header(),

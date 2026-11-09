@@ -52,6 +52,11 @@ pub(super) fn finish_terminal_reload_stage<T>(
 pub(super) fn clear_serialized_reload_snapshot(
     callbacks: &acacia_script_cs::hosting::reload::ReloadCallbacks,
 ) {
+    // SAFETY: `deserialize_all` is `ReloadBridge.DeserializeAll`, resolved by
+    // `ReloadCallbacks::resolve` as its exact `(byte*, int) -> int` signature from the runtime of
+    // the `&'static` CoreCLR host, which is never unloaded. A null buffer with length 0 hits its
+    // explicit `bufferPtr == null || bufferLen <= 0` early return, so nothing is read, and its
+    // `finally` frees the pinned snapshot.
     unsafe {
         (callbacks.deserialize_all)(std::ptr::null(), 0);
     }

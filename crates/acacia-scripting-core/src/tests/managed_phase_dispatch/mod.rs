@@ -6,6 +6,10 @@ use crate::script_packet::{
 use super::*;
 
 unsafe extern "C" fn echo_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: Tests hand `echo_dispatch` only to `ManagedPhasePacket::dispatch`, which passes its
+    // own request `Vec`, resized to the full packet capacity (at most `MAX_PACKET_BYTES`) and
+    // holding the encoded phase request, as `packet_ptr` with exactly that length, borrowed
+    // exclusively for this call.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketView::decode_request(packet).unwrap().header();
     packet.fill(0);
@@ -38,6 +42,9 @@ fn report_engine_fatal(message: &str) {
 }
 
 unsafe extern "C" fn fatal_error_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: `fatal_error_dispatch` is reached only through `ManagedPhasePacket::dispatch`, so
+    // `packet_ptr` and `packet_len` are that packet's initialized `Vec` and its full writable
+    // length; the fatal report goes to a separate thread-local scope and never aliases the buffer.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketView::decode_request(packet).unwrap().header();
     let detail = b"managed callback failed";
@@ -65,6 +72,9 @@ unsafe extern "C" fn fatal_error_dispatch(packet_ptr: *mut u8, packet_len: u32) 
 }
 
 unsafe extern "C" fn fatal_malformed_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: `fatal_malformed_dispatch` runs only as a `ManagedPhasePacket::dispatch` callback,
+    // which lends its whole request `Vec` (pointer plus full length, all initialized) exclusively
+    // for the call; zeroing it stays inside those `packet_len` bytes.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     report_engine_fatal("fatal context from malformed callback response");
     packet.fill(0);
@@ -95,6 +105,9 @@ fn declared_packet_round_trips_without_world_state() {
 #[test]
 fn declared_packet_rejects_response_identity_mismatch() {
     unsafe extern "C" fn wrong_identity(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+        // SAFETY: `wrong_identity` is only given to the `ManagedPhasePacket::dispatch` call below,
+        // so `packet_ptr`/`packet_len` describe that packet's whole initialized request `Vec`,
+        // which nothing else reads or writes until this callback returns.
         let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
         let request = PacketView::decode_request(packet).unwrap().header();
         packet.fill(0);

@@ -7,6 +7,8 @@
 //! versioning, and whole-set validation -- and must never be reachable from a
 //! shipped-runtime dependency path.
 
+#![forbid(unsafe_code)]
+
 use std::collections::HashMap;
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorError, DescriptorId, DescriptorKey};

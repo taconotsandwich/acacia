@@ -108,8 +108,9 @@ fn bulk_set_positions() {
 fn bulk_set_positions_rejects_bad_buffers() {
     with_line_entity(|entity| {
         let data: [f32; 6] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
-        // SAFETY: `data` holds two `x, y, z` positions.
         assert_eq!(
+            // SAFETY: `data` is a live, aligned `[f32; 6]`, so it holds the two `x, y, z`
+            // positions the count 2 asks to read.
             unsafe { acacia_line_renderer3d_set_positions(entity, data.as_ptr(), 2) },
             StatusCode::Ok
         );
@@ -137,8 +138,9 @@ fn bulk_set_positions_rejects_bad_buffers() {
         );
 
         // Null with a zero count is an empty buffer and clears the line.
-        // SAFETY: a zero count reads nothing.
         assert_eq!(
+            // SAFETY: a null pointer with a zero count is an empty buffer, which the export
+            // never reads.
             unsafe { acacia_line_renderer3d_set_positions(entity, std::ptr::null(), 0) },
             StatusCode::Ok
         );

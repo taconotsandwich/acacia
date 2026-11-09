@@ -15,3 +15,6 @@ acacia-video = ["dep:acacia-video", "acacia-video/authoring"]
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
+
+[lints]
+workspace = true

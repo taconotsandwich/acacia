@@ -52,3 +52,6 @@ name = "controls_diagnostics"
 path = "tests/controls_diagnostics.rs"
 required-features = ["action-maps"]
 test = false
+
+[lints]
+workspace = true

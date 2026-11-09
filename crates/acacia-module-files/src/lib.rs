@@ -2,6 +2,8 @@
 //! `include!` resolve against the directory and ownership of the module that
 //! holds them, which rustc's expander tracks as it descends.
 
+#![forbid(unsafe_code)]
+
 use std::path::{Path, PathBuf};
 
 use syn::{

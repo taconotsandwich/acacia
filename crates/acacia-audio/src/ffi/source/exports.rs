@@ -32,7 +32,8 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
     options: In<'_, FfiAudioPlayOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: the caller upholds this export's contract for `options`.
+    // SAFETY: `options` is this export's argument, whose contract makes any non-null
+    // `spatializer_name` readable for `spatializer_length` bytes, as `audio_source_play` asks.
     unsafe { audio_source_play::<AudioSource3DDomain>(entity, asset_handle, options, out_voice_id) }
 }
 
@@ -124,7 +125,8 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
     options: In<'_, FfiAudioPlayOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: the caller upholds this export's contract for `options`.
+    // SAFETY: `options` is this export's argument, whose contract makes any non-null
+    // `spatializer_name` readable for `spatializer_length` bytes, as `audio_source_play` asks.
     unsafe { audio_source_play::<AudioSource2DDomain>(entity, asset_handle, options, out_voice_id) }
 }
 

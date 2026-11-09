@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod failure;
 mod framing;
 mod managed;

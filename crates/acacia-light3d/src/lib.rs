@@ -6,6 +6,8 @@
 //! node descriptors live here, and the renderer (`acacia-render3d`, materials,
 //! post) consumes them.
 
+#![forbid(unsafe_code)]
+
 mod area;
 mod bake_profile;
 mod cloud_shadow;

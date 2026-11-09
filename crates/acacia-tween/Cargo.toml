@@ -29,3 +29,6 @@ smallvec = { workspace = true }
 acacia-derive = { path = "../acacia-derive" }
 insta = { workspace = true }
 proptest = { workspace = true }
+
+[lints]
+workspace = true

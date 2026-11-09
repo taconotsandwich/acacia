@@ -120,3 +120,6 @@ proptest.workspace = true
 name = "collision_regeneration"
 harness = false
 required-features = ["physics-2d"]
+
+[lints]
+workspace = true

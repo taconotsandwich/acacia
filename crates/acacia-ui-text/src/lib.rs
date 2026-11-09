@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod atlas;
 pub mod decoration;
 pub mod direction;

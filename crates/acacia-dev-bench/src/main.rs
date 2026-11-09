@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use std::{env, process::ExitCode};
 
 use acacia_dev_support::{simple_task, trim_separator};

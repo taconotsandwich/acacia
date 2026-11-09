@@ -51,3 +51,6 @@ tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros
 [[bench]]
 name = "navigation_hot_paths"
 harness = false
+
+[lints]
+workspace = true

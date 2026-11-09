@@ -1,5 +1,9 @@
 #[test]
 fn find_action_null_ptr_returns_zero() {
+    // SAFETY: `acacia_input_find_action` documents only `name_len` readable bytes or a zero length,
+    // so a null `name_ptr` with length 5 is outside its contract; it is still never dereferenced,
+    // because `checked_len` in the shared `utf8` reader returns `ArgError::Null` for a null pointer
+    // with a nonzero length before any byte is read.
     let id = unsafe { acacia_input_find_action(0, std::ptr::null(), 5) };
     assert_eq!(id, 0);
 }
@@ -7,6 +11,9 @@ fn find_action_null_ptr_returns_zero() {
 #[test]
 fn find_action_negative_len_returns_zero() {
     let name = b"Jump";
+    // SAFETY: `name` borrows a live static literal, but length -1 is outside the export's contract
+    // (`name_len` readable bytes or 0); `Len::to_usize` in the shared `utf8` reader rejects it as
+    // `ArgError::NegativeLength` before the pointer is used.
     let id = unsafe { acacia_input_find_action(0, name.as_ptr(), -1) };
     assert_eq!(id, 0);
 }
@@ -14,6 +21,8 @@ fn find_action_negative_len_returns_zero() {
 #[test]
 fn find_action_invalid_utf8_returns_zero() {
     let bad = [0xFF, 0xFE];
+    // SAFETY: `bad` is a live two-byte array on this frame and `bad.len()` is passed as `name_len`,
+    // so the export reads only those two bytes before rejecting them as invalid UTF-8.
     let id = unsafe { acacia_input_find_action(0, bad.as_ptr(), bad.len() as i32) };
     assert_eq!(id, 0);
 }
@@ -21,6 +30,9 @@ fn find_action_invalid_utf8_returns_zero() {
 #[test]
 fn find_action_no_world_returns_zero() {
     let name = b"Test/Jump";
+    // SAFETY: `name` borrows the static 9-byte literal `Test/Jump` and `name.len()` is passed as
+    // `name_len`, so every byte the export reads is in bounds; with no world bound it returns 0
+    // after the read.
     let id = unsafe { acacia_input_find_action(0, name.as_ptr(), name.len() as i32) };
     assert_eq!(id, 0);
 }
@@ -30,6 +42,8 @@ fn find_action_with_world_finds_interned_action() {
     let (mut world, expected_id) = setup_world_with_action("Jump");
     enter_world(&mut world, |_| {
         let name = b"Test/Jump";
+        // SAFETY: `name` borrows the static literal `Test/Jump`, which outlives the call, and its
+        // exact length is passed as `name_len`, so the lookup reads only those 9 bytes.
         let id = unsafe { acacia_input_find_action(0, name.as_ptr(), name.len() as i32) };
         assert_eq!(id, expected_id);
     })
@@ -41,6 +55,8 @@ fn find_action_unknown_name_returns_zero() {
     let mut world = setup_world_with_input();
     enter_world(&mut world, |_| {
         let name = b"Unknown/Action";
+        // SAFETY: `name` borrows the static literal `Unknown/Action` and its exact byte length is
+        // passed, so the export reads only bytes inside that literal.
         let id = unsafe { acacia_input_find_action(0, name.as_ptr(), name.len() as i32) };
         assert_eq!(id, 0);
     })
@@ -316,6 +332,9 @@ fn get_value_custom_reads_matching_payload() {
     }
     enter_world(&mut world, |_| {
         let mut required = MaybeUninit::new(-1);
+        // SAFETY: A null `out_ptr` is one of the two cases `acacia_input_get_value_custom`
+        // documents, so with capacity 0 this is a size query that writes no payload bytes;
+        // `required` is a local `MaybeUninit<i32>` borrowed exclusively for the out slot.
         let status = unsafe {
             acacia_input_get_value_custom(
                 0,
@@ -332,6 +351,8 @@ fn get_value_custom_reads_matching_payload() {
         assert_eq!(unsafe { required.assume_init() }, 4);
 
         let mut payload = [0u8; 4];
+        // SAFETY: `payload` is a live, unaliased 4-byte array on this frame and `payload.len()` is
+        // passed as `out_capacity`, so the export copies at most those 4 bytes.
         let status = unsafe {
             acacia_input_get_value_custom(
                 0,
@@ -361,6 +382,8 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
         .custom_value_schema_hash(type_id);
     enter_world(&mut world, |_| {
         let mut required = MaybeUninit::new(-1);
+        // SAFETY: `out_ptr` is null, which the export's contract allows, so this size query writes
+        // no payload; only the local `required` slot is written, through its exclusive borrow.
         let status = unsafe {
             acacia_input_get_value_custom(
                 0,
@@ -393,6 +416,8 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
     }
     enter_world(&mut world, |_| {
         let mut required = MaybeUninit::new(-1);
+        // SAFETY: Null `out_ptr` with capacity 0 is the documented size query, so after the empty
+        // payload was pushed the export still writes no payload bytes, only `required`.
         let status = unsafe {
             acacia_input_get_value_custom(
                 0,
@@ -448,12 +473,17 @@ fn press_count_no_world_returns_zero() {
 
 #[test]
 fn read_history_null_ptr_returns_count() {
+    // SAFETY: `out_ptr` is null, which `acacia_input_read_history` allows, so the export only
+    // counts the history and writes no entries.
     let count = unsafe { acacia_input_read_history(0, 1, 1.0, std::ptr::null_mut(), 0) };
     assert_eq!(count, 0);
 }
 
 #[test]
 fn read_history_negative_capacity_returns_zero() {
+    // SAFETY: `out_ptr` is null, which the contract allows for any capacity, and `query_out_slice`
+    // rejects capacity -1 as a negative length before it looks at the pointer, so nothing is
+    // written.
     let count = unsafe { acacia_input_read_history(0, 1, 1.0, std::ptr::null_mut(), -1) };
     assert_eq!(count, 0);
 }
@@ -484,6 +514,9 @@ fn read_history_with_payloads_copies_custom_payload() {
         let schema_hash = acacia_input_action_value_schema_hash(0, action_id);
 
         let mut payload_required = MaybeUninit::new(0);
+        // SAFETY: Both `out_ptr` and `payload_ptr` are null, the size query the contract allows, so
+        // no entry or payload byte is written; `payload_required` is an exclusive borrow of a local
+        // slot.
         let count = unsafe {
             acacia_input_read_history_with_payloads(
                 0,
@@ -523,6 +556,9 @@ fn read_history_with_payloads_copies_custom_payload() {
             has_device: 0,
         };
         let mut payload = [0u8; 4];
+        // SAFETY: `&mut entry` is one initialized, aligned `FfiIntentEntry` on this frame passed
+        // with capacity 1, and `payload` is a live 4-byte array passed with its own length, so
+        // every write lands in these unaliased locals.
         let count = unsafe {
             acacia_input_read_history_with_payloads(
                 0,
@@ -544,6 +580,9 @@ fn read_history_with_payloads_copies_custom_payload() {
         assert_eq!(entry.payload_len, 4);
         assert_eq!(payload, [9, 8, 7, 6]);
 
+        // SAFETY: As in the history read above, `&mut entry` is one writable entry for capacity 1
+        // and `payload` is the same 4-byte array passed with capacity 4; neither is borrowed
+        // elsewhere during the call.
         let count = unsafe {
             acacia_input_read_trace_with_payloads(
                 0,
@@ -561,6 +600,9 @@ fn read_history_with_payloads_copies_custom_payload() {
         assert_eq!(entry.device_id, u32::MAX);
         assert_eq!(payload, [9, 8, 7, 6]);
         assert_eq!(
+            // SAFETY: Both buffers are null with capacity 0, the size query
+            // `acacia_input_read_trace_with_payloads` allows, so reading past `entry.sequence`
+            // writes only the local `payload_required` slot.
             unsafe {
                 acacia_input_read_trace_with_payloads(
                     0,

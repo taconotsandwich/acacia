@@ -161,8 +161,9 @@
                 )
             };
             assert_eq!(required, -5);
-            // SAFETY: a null buffer with length 0 is a size query and is never written.
             assert_eq!(
+                // SAFETY: a null `out_buf` is the size query the contract allows, so nothing is
+                // written; index 4 names no blend shape and the export returns 0.
                 unsafe {
                     acacia_skinned_mesh_renderer_get_blend_shape_name(
                         entity,
@@ -221,8 +222,9 @@
         let mut world = setup_world();
         enter_world(&mut world, |_| {
             let entity = acacia_entity_create();
-            // SAFETY: a null buffer with length 0 is a size query and is never written.
             assert_eq!(
+                // SAFETY: the null `out_buf` is the contract's size-query case, so the export
+                // writes nothing while refusing an entity that has no morph targets.
                 unsafe {
                     acacia_skinned_mesh_renderer_get_blend_shape_name(
                         entity,

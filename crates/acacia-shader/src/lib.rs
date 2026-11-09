@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod asset;
 pub mod error;
 #[cfg(feature = "graph-authoring")]

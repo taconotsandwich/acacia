@@ -211,6 +211,9 @@ fn live_noncoherent_neighbors_and_failed_cache_operations_balance_mapping() {
     assert_eq!(info.offset % atom, 0);
     // SAFETY: no GPU commands use these buffers, and guards borrow separate allocations.
     let mut left_map = unsafe { left.map().unwrap() };
+    // SAFETY: `second` was only created, never submitted, so no GPU access to `right` needs
+    // synchronizing; it is a separate allocation placed after `left`'s range in the same block, so
+    // `right_map` does not alias `left_map`.
     let mut right_map = unsafe { right.map().unwrap() };
     left_map.write(0, &[11; 513]).unwrap();
     right_map.write(0, &[22; 513]).unwrap();
@@ -235,6 +238,8 @@ fn live_noncoherent_neighbors_and_failed_cache_operations_balance_mapping() {
         assert!(matches!(result, Err(RhiError::ResourceExhausted { .. })));
         drop(mapped);
         state(|s| s.fault = Fault::None);
+        // SAFETY: The faulted guard was dropped on the line above, so this is the only live mapping
+        // of `right`, and the buffer still has no GPU submission to synchronize with.
         let mut mapped = unsafe { right.map().unwrap() };
         mapped.write(3, &[8; 17]).unwrap();
         assert_eq!(mapped.read(3, 17).unwrap(), vec![8; 17]);

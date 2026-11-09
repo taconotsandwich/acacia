@@ -30,6 +30,9 @@ unsafe extern "C" fn attach_batch_enter(
     use std::sync::atomic::Ordering;
 
     ATTACH_BATCH_ENTER_CALLS.fetch_add(1, Ordering::SeqCst);
+    // SAFETY: The host attach path calls `play.enter` with `buffer.as_ptr()` and `buffer.len()` of
+    // its encoded request `Vec<u8>`, which stays alive and unmodified for this call; `u8` needs no
+    // alignment, so the slice covers exactly the initialized request bytes.
     let request = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
     let mut offset = 0usize;
     let mut instances = Vec::new();
@@ -56,11 +59,15 @@ unsafe extern "C" fn attach_batch_enter(
         instances.extend_from_slice(&[0; 6]);
     }
     let count = i32::try_from(instances.len() / 32).unwrap();
-    ATTACH_BATCH_RESPONSE_LEN.store(instances.len(), Ordering::SeqCst);
-    let ptr = instances.as_mut_ptr();
     let len = i32::try_from(instances.len()).unwrap();
-    std::mem::forget(instances);
+    ATTACH_BATCH_RESPONSE_LEN.store(instances.len(), Ordering::SeqCst);
+    // The response is handed out as a boxed slice so `attach_batch_free` can rebuild the exact
+    // allocation from the pointer and the recorded length.
+    let ptr = Box::into_raw(instances.into_boxed_slice()).cast::<u8>();
     ATTACH_BATCH_RESPONSE_PTR.store(ptr as usize, Ordering::SeqCst);
+    // SAFETY: `out_buf_ptr` and `out_buf_len` are `&mut out_ptr` and `&mut out_len` from the host's
+    // attach scope: live, aligned `*mut u8` and `i32` locals that nothing else accesses during this
+    // call.
     unsafe {
         out_buf_ptr.write(ptr);
         out_buf_len.write(len);
@@ -76,9 +83,10 @@ unsafe extern "C" fn attach_batch_free(ptr: *mut u8) {
     }
     let len = ATTACH_BATCH_RESPONSE_LEN.swap(0, Ordering::SeqCst);
     ATTACH_BATCH_RESPONSE_PTR.store(0, Ordering::SeqCst);
-    unsafe {
-        drop(Vec::from_raw_parts(ptr, len, len));
-    }
+    // SAFETY: The host frees only the buffer `attach_batch_enter` returned, once. That buffer came
+    // from `Box::into_raw` on a `Box<[u8]>` whose length `ATTACH_BATCH_RESPONSE_LEN` recorded, so the
+    // pointer and length rebuild that exact box.
+    drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) });
 }
 
 extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {

@@ -23,7 +23,10 @@ impl RetainedOuterProcessOwner {
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
             let token = std::env::var_os(VERIFY_PROCESS_TOKEN_ENV);
+            // SAFETY: `getpid` takes no arguments, reads no caller memory, and cannot fail.
             let process_pid = unsafe { libc::getpid() };
+            // SAFETY: `getpgid` takes `process_pid` by value and only queries kernel process state;
+            // failure is reported as a negative return, which the next line checks.
             let process_group = unsafe { libc::getpgid(process_pid) };
             if process_group < 0 {
                 return Err(format!(
@@ -68,7 +71,11 @@ impl RetainedOuterProcessOwner {
                     self.boundary
                 ));
             }
+            // SAFETY: `getpid` has no arguments and no failure mode; it only reads this process's
+            // ID from the kernel.
             let process_pid = unsafe { libc::getpid() };
+            // SAFETY: `getpgid` receives this process's own ID by value and writes no memory; a
+            // negative return is handled just below.
             let process_group = unsafe { libc::getpgid(process_pid) };
             if process_group < 0 {
                 return Err(format!(
@@ -246,6 +253,8 @@ fn parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
     let mut process = std::mem::MaybeUninit::<libc::proc_bsdinfo>::uninit();
     let process_size = libc::c_int::try_from(std::mem::size_of::<libc::proc_bsdinfo>())
         .map_err(|_| "macOS process information does not fit in a c_int".to_owned())?;
+    // SAFETY: `process` is a local `proc_bsdinfo` slot, so the pointer is
+    // aligned and writable for exactly `process_size` bytes, the length passed.
     let observed = unsafe {
         libc::proc_pidinfo(
             pid,
@@ -266,6 +275,8 @@ fn parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
             "inspect verifier ancestry for process {pid}: expected {process_size} bytes of process information, received {observed}"
         ));
     }
+    // SAFETY: proc_pidinfo reported writing all `process_size` bytes of the
+    // slot, so every field of the `proc_bsdinfo` is initialized.
     let parent = unsafe { process.assume_init() }.pbi_ppid;
     libc::pid_t::try_from(parent).map_err(|_| {
         format!("inspect verifier ancestry for process {pid}: parent {parent} is out of range")

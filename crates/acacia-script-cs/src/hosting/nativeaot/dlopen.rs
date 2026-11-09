@@ -19,6 +19,11 @@ fn load_symbol<T: Copy>(
     type_name: &str,
     method_name: &str,
 ) -> Result<T, ScriptingError> {
+    // SAFETY: `symbol_value` requires `T` to match the exported symbol. `load_symbol` is private to
+    // this module, and each caller (`load`, `test_dispatch`) instantiates `T` with the fn alias of
+    // the managed `[UnmanagedCallersOnly(EntryPoint)]` export it names, the same aliases
+    // `static_link.rs` binds those symbols to on iOS. The copied pointer stays callable because
+    // `NativeAotRuntime` keeps `library` in a `ManuallyDrop` that is never dropped.
     unsafe { library.symbol_value(symbol) }.map_err(|e| ScriptingError::FunctionNotFound {
         type_name: type_name.to_owned(),
         method_name: format!("{method_name}: {}", acacia_dylib::format_error_chain(&e)),

@@ -174,6 +174,9 @@ fn repair_registration_set(
 
 fn stage_registration(row: &RegistrationRow, fingerprint: u64) {
     let name_length = i32::try_from(row.name.len()).expect("managed script name length");
+    // SAFETY: `row.name` is a live `String`, so `as_ptr()` points to `name_length` initialized
+    // UTF-8 bytes for the call, and `name_length` comes from `i32::try_from(row.name.len())`, so it
+    // is exact and non-negative as `acacia_script_register_type` requires.
     let status = unsafe {
         acacia_script_cs::ffi::script::acacia_script_register_type(
             FfiScriptTypeId(row.type_id),
@@ -197,6 +200,9 @@ fn stage_registration(row: &RegistrationRow, fingerprint: u64) {
         row.required_components.as_ptr()
     };
     assert_eq!(
+        // SAFETY: `required_pointer` is null exactly when `row.required_components` is empty (count
+        // 0); otherwise it points into that live `Vec<u64>`, whose `len()` is the count passed, as
+        // `acacia_script_set_required_components` requires.
         unsafe {
             acacia_script_cs::ffi::script::acacia_script_set_required_components(
                 FfiScriptTypeId(row.type_id),
@@ -210,6 +216,11 @@ fn stage_registration(row: &RegistrationRow, fingerprint: u64) {
         let reads = flatten_keys(&descriptor.reads);
         let writes = flatten_keys(&descriptor.writes);
         assert_eq!(
+            // SAFETY: `reads` and `writes` are flattened copies of `descriptor.reads` and
+            // `descriptor.writes`, so each holds two `u64` values per pair counted
+            // (`descriptor.reads.len()`, `descriptor.writes.len()`); `pointer_or_null` yields null
+            // exactly when that count is zero, and both vectors outlive the call, as
+            // `acacia_script_set_lifecycle_descriptor` requires.
             unsafe {
                 acacia_script_cs::ffi::script::acacia_script_set_lifecycle_descriptor(
                     FfiScriptTypeId(row.type_id),
@@ -473,6 +484,8 @@ fn sorted_pending_fields(pending: &PendingScriptFields) -> Vec<PendingFieldProje
 /// Byte length the public error buffer reports, including its terminator: an
 /// empty buffer reports 1.
 fn public_last_error_length() -> i32 {
+    // SAFETY: A null `buf` is the documented size-only case of `acacia_get_last_error`: it writes
+    // nothing and returns the required length.
     unsafe { acacia_script_cs::acacia_get_last_error(ptr::null_mut(), 0) }
 }
 
@@ -483,6 +496,8 @@ fn read_public_last_error() -> String {
         "failed registration must publish one diagnostic"
     );
     let mut bytes = vec![0_u8; required as usize];
+    // SAFETY: `bytes` is a live, writable `Vec<u8>` of `required` bytes and its exact length is
+    // passed as `buf_len`, so `acacia_get_last_error` writes the message and terminator inside it.
     let written = unsafe {
         acacia_script_cs::acacia_get_last_error(
             bytes.as_mut_ptr(),

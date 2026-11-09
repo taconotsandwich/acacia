@@ -6,13 +6,13 @@ use acacia_ecs::World;
 use super::super::*;
 use super::support::{CAPTURE, FATAL_RESPONSE, mock_dispatch, phase_entry, world};
 use crate::dispatch::ScriptDispatcher;
+use crate::ffi::world_ptr::{enter_world, with_active_world};
 use crate::script_packet::{
     DispatchControlRecord, DispatchLifecycleEntry, MAX_PHASE_ENTRIES, Opcode, PacketView,
     ScriptDispatchControl, ScriptDispatchPhase,
 };
 
 thread_local! {
-    static NESTED_WORLD: Cell<*mut World> = const { Cell::new(std::ptr::null_mut()) };
     static NESTED_MODE: Cell<u8> = const { Cell::new(0) };
     static NESTED_STATUSES: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) };
     static CONTROL_COMPLETED: Cell<bool> = const { Cell::new(false) };
@@ -30,6 +30,10 @@ fn nested_lifecycle(control: ScriptDispatchControl) -> DispatchControlBatch {
 }
 
 unsafe extern "C" fn nested_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: `nested_world` installs `nested_dispatch` as the world's `ScriptDispatcher`, so only
+    // `managed_dispatch::invoke` calls it, lending `state.packet` (sized by `ensure_capacity` to at
+    // most `MAX_PACKET_BYTES`, request encoded) with its full length. That state is out of the
+    // world during the crossing, so the nested dispatches below cannot reach this buffer.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let view = PacketView::decode_request(packet).expect("valid nested reverse request");
     let header = view.header();
@@ -47,17 +51,13 @@ unsafe extern "C" fn nested_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u3
         None
     };
     let mode = NESTED_MODE.with(Cell::get);
-    let world = NESTED_WORLD.with(Cell::get);
-    assert!(!world.is_null());
     if mode == 1 && header.opcode == Opcode::DispatchPhase {
-        let disabled = dispatch_controls(
-            unsafe { &mut *world },
-            &[nested_lifecycle(ScriptDispatchControl::Disable)],
-        );
-        let enabled = dispatch_controls(
-            unsafe { &mut *world },
-            &[nested_lifecycle(ScriptDispatchControl::Enable)],
-        );
+        let disabled = nested_controls(|world| {
+            dispatch_controls(world, &[nested_lifecycle(ScriptDispatchControl::Disable)])
+        });
+        let enabled = nested_controls(|world| {
+            dispatch_controls(world, &[nested_lifecycle(ScriptDispatchControl::Enable)])
+        });
         NESTED_STATUSES.with(|statuses| statuses.borrow_mut().extend([disabled, enabled]));
     } else if mode == 2 {
         let next = match control {
@@ -67,15 +67,18 @@ unsafe extern "C" fn nested_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u3
             _ => None,
         };
         if let Some(next) = next {
-            let accepted = dispatch_controls(unsafe { &mut *world }, &[nested_lifecycle(next)]);
+            let accepted =
+                nested_controls(|world| dispatch_controls(world, &[nested_lifecycle(next)]));
             NESTED_STATUSES.with(|statuses| statuses.borrow_mut().push(accepted));
         }
     } else if mode == 3 && header.opcode == Opcode::DispatchPhase {
-        let accepted = dispatch_controls_then(
-            unsafe { &mut *world },
-            vec![nested_lifecycle(ScriptDispatchControl::Destroy)],
-            |_| CONTROL_COMPLETED.with(|completed| completed.set(true)),
-        );
+        let accepted = nested_controls(|world| {
+            dispatch_controls_then(
+                world,
+                vec![nested_lifecycle(ScriptDispatchControl::Destroy)],
+                |_| CONTROL_COMPLETED.with(|completed| completed.set(true)),
+            )
+        });
         NESTED_STATUSES.with(|statuses| statuses.borrow_mut().push(accepted));
         FATAL_RESPONSE.with(|fatal| fatal.set(true));
     } else if mode == 4 && header.opcode == Opcode::DispatchPhase {
@@ -86,16 +89,38 @@ unsafe extern "C" fn nested_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u3
                 script_type_id: index as u64 + 3,
             })
             .collect();
-        let accepted = dispatch_controls(
-            unsafe { &mut *world },
-            &[DispatchControlBatch::Lifecycle {
-                control: ScriptDispatchControl::Disable,
-                entries,
-            }],
-        );
+        let accepted = nested_controls(|world| {
+            dispatch_controls(
+                world,
+                &[DispatchControlBatch::Lifecycle {
+                    control: ScriptDispatchControl::Disable,
+                    entries,
+                }],
+            )
+        });
         NESTED_STATUSES.with(|statuses| statuses.borrow_mut().push(accepted));
     }
+    // SAFETY: `mock_dispatch` has this callback's packet contract and gets the very `packet_ptr`
+    // and `packet_len` this call was lent; `packet` and `view` from above are not used again, so
+    // the buffer has a single live borrow when the mock rebuilds its slice.
     unsafe { mock_dispatch(packet_ptr, packet_len) }
+}
+
+/// Run a nested control call the way native code that a managed callback
+/// invokes does: on the world the root dispatch's crossing lent.
+fn nested_controls(call: impl FnOnce(&mut World) -> bool) -> bool {
+    with_active_world(call).expect("the root dispatch crossing lends the scoped world")
+}
+
+/// Run a root dispatch the way the host does: inside the world scope, so its
+/// managed crossing lends the world to `nested_dispatch`.
+fn root_dispatch(world: &mut World) -> bool {
+    enter_world(world, |scope| {
+        scope.with_mut(|world| {
+            dispatch_phase(world, ScriptDispatchPhase::Update, 0.0, &[phase_entry(0)])
+        })
+    })
+    .expect("no world is bound on the test thread")
 }
 
 fn nested_world(mode: u8) -> World {
@@ -112,14 +137,8 @@ fn nested_world(mode: u8) -> World {
 #[test]
 fn nested_control_calls_drain_fifo_after_root_dispatch() {
     let mut world = nested_world(1);
-    NESTED_WORLD.with(|pointer| pointer.set(&mut world));
 
-    assert!(dispatch_phase(
-        &mut world,
-        ScriptDispatchPhase::Update,
-        0.0,
-        &[phase_entry(0)],
-    ));
+    assert!(root_dispatch(&mut world));
 
     assert_eq!(
         NESTED_STATUSES.with(|statuses| statuses.borrow().clone()),
@@ -152,14 +171,8 @@ fn nested_control_calls_drain_fifo_after_root_dispatch() {
 fn alternating_nested_controls_hit_budget_clear_queue_and_poison() {
     crate::script_fatal::clear();
     let mut world = nested_world(2);
-    NESTED_WORLD.with(|pointer| pointer.set(&mut world));
 
-    assert!(!dispatch_phase(
-        &mut world,
-        ScriptDispatchPhase::Update,
-        0.0,
-        &[phase_entry(0)],
-    ));
+    assert!(!root_dispatch(&mut world));
 
     let statuses = NESTED_STATUSES.with(|statuses| statuses.borrow().clone());
     assert_eq!(statuses.len(), MAX_DEFERRED_CONTROL_CALLS + 1);
@@ -187,14 +200,8 @@ fn alternating_nested_controls_hit_budget_clear_queue_and_poison() {
 fn nested_payload_budget_rejects_large_call_and_poison() {
     crate::script_fatal::clear();
     let mut world = nested_world(4);
-    NESTED_WORLD.with(|pointer| pointer.set(&mut world));
 
-    assert!(!dispatch_phase(
-        &mut world,
-        ScriptDispatchPhase::Update,
-        0.0,
-        &[phase_entry(0)],
-    ));
+    assert!(!root_dispatch(&mut world));
 
     assert_eq!(
         NESTED_STATUSES.with(|statuses| statuses.borrow().clone()),
@@ -219,16 +226,8 @@ fn nested_payload_budget_rejects_large_call_and_poison() {
 fn fatal_root_dispatch_drops_staged_completion_and_poison_rejects_crossings() {
     crate::script_fatal::clear();
     let mut world = nested_world(3);
-    NESTED_WORLD.with(|pointer| pointer.set(&mut world));
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        dispatch_phase(
-            &mut world,
-            ScriptDispatchPhase::Update,
-            0.0,
-            &[phase_entry(0)],
-        );
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| root_dispatch(&mut world)));
 
     assert!(result.is_err());
     assert_eq!(

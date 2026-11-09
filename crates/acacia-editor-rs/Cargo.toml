@@ -26,3 +26,6 @@ serde.workspace = true
 
 [dev-dependencies]
 trybuild = "=1.0.122"
+
+[lints]
+workspace = true

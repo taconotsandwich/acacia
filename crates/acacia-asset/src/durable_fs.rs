@@ -32,13 +32,15 @@ pub fn replace(source: &Path, destination: &Path) -> std::io::Result<()> {
     let source = source
         .as_os_str()
         .encode_wide()
-        .chain(std::iter::once(0))
+        .chain(core::iter::once(0))
         .collect::<Vec<_>>();
     let destination = destination
         .as_os_str()
         .encode_wide()
-        .chain(std::iter::once(0))
+        .chain(core::iter::once(0))
         .collect::<Vec<_>>();
+    // SAFETY: `source` and `destination` are local NUL-terminated UTF-16
+    // buffers that outlive the call, and MoveFileExW only reads them.
     let result = unsafe {
         MoveFileExW(
             source.as_ptr(),

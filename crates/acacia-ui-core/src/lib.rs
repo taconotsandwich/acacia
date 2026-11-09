@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod animation;
 pub mod authoring;
 pub mod compiled;

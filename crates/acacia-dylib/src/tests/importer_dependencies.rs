@@ -143,10 +143,18 @@ fn sibling_dependency_is_rejected_when_present_changed_or_missing() {
         ],
     );
     {
-        // SAFETY: This fixture exports the exact C function signature below.
+        // SAFETY: `importer` is the plain C shared object compiled above, with no user
+        // constructors, and its `$ORIGIN` helper has none either, so loading it runs no user
+        // initializer code.
         let library = unsafe { libloading::Library::new(&importer) }.unwrap();
         let probe =
+            // SAFETY: `importer_probe` is defined above as `int importer_probe(void)`, which is
+            // exactly `unsafe extern "C" fn() -> i32` on this target; the `Symbol` borrows
+            // `library`, which lives to the end of this block.
             unsafe { library.get::<unsafe extern "C" fn() -> i32>(b"importer_probe\0") }.unwrap();
+        // SAFETY: `probe` was resolved with its exact C signature, takes no arguments, and only
+        // returns `acacia_helper()`, which is `42` from the helper loaded through `$ORIGIN`;
+        // `library` keeps both images mapped for the call.
         assert_eq!(unsafe { probe() }, 42);
     }
     assert_private_dependency(&importer, "libacacia_private_helper.so");
@@ -209,10 +217,16 @@ fn self_contained_image_loads_from_snapshot_but_search_paths_are_rejected() {
     let copied = snapshot.path().join("importer.so");
     std::fs::copy(&importer, &copied).unwrap();
     validate_importer_dependencies(&copied).unwrap();
-    // SAFETY: This fixture exports the exact C function signature below.
+    // SAFETY: `copied` is a byte copy of the plain C shared object compiled above, which has no
+    // user constructors and no dependencies, so loading it runs no user initializer code.
     let library = unsafe { libloading::Library::new(&copied) }.unwrap();
     let probe =
+        // SAFETY: The C source above defines `int importer_probe(void)`, matching the requested
+        // `unsafe extern "C" fn() -> i32`; `probe` borrows `library` and its last use is before
+        // `drop(library)` below.
         unsafe { library.get::<unsafe extern "C" fn() -> i32>(b"importer_probe\0") }.unwrap();
+    // SAFETY: `probe` has its exact C signature, takes no arguments, and returns the constant `42`;
+    // `library` is still loaded here, since it is dropped only on the next line.
     assert_eq!(unsafe { probe() }, 42);
     drop(library);
     compile_shared(&source, &importer, &["-Wl,-rpath,$ORIGIN"]);

@@ -21,3 +21,6 @@ acacia-app = { path = "../acacia-app" }
 raw-window-handle.workspace = true
 
 [dev-dependencies]
+
+[lints]
+workspace = true

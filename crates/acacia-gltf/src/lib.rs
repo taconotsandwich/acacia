@@ -6,6 +6,8 @@
 //! through the shared model emitter. The frontend and emitter are shared with
 //! the FBX importer so both formats produce identical asset structures.
 
+#![forbid(unsafe_code)]
+
 mod frontend;
 mod gltf_importer;
 mod local_inputs;

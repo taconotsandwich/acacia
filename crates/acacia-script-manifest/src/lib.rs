@@ -17,6 +17,8 @@
 //! has sorted object keys and equality of two canonical strings is equality of
 //! the two manifests.
 
+#![forbid(unsafe_code)]
+
 pub mod editor;
 
 use serde::{Deserialize, Serialize};

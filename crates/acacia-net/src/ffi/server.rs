@@ -100,7 +100,8 @@ pub unsafe extern "C" fn acacia_net_server_start(
 /// length points to that many initialized values that stay unmutated for this
 /// call.
 unsafe fn parse_listener(options: &FfiServerListener) -> Result<ServerListener, u32> {
-    // SAFETY: The caller upholds C#'s contract for the address slice.
+    // SAFETY: `options.address` is one of the nested slices this function's contract makes
+    // point to its positive length of initialized, unmutated bytes, which is what `text` asks.
     let address = unsafe { text(&options.address, 256) }?
         .parse()
         .map_err(|_| status_invalid("invalid listener socket address"))?;
@@ -112,8 +113,9 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<ServerListener, 
                     "QUIC requires TLS without WebSocket options",
                 ));
             }
-            // SAFETY: The caller upholds C#'s contract for the certificate
-            // array, its slices and the private key slice.
+            // SAFETY: the certificate array, each certificate slice and `private_key` are nested
+            // in `options`, so this function's contract gives them the readable, unmutated
+            // memory that `certificates` and `bytes` ask for.
             let (certificates, private_key) = unsafe {
                 (
                     certificates(options)?,
@@ -126,13 +128,15 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<ServerListener, 
         }
         #[cfg(feature = "websocket")]
         2 => {
-            // SAFETY: The caller upholds C#'s contract for the path slice.
+            // SAFETY: `options.path` is one of the nested slices this function's contract
+            // makes point to its positive length of initialized, unmutated bytes, as `text` asks.
             let path = unsafe { text(&options.path, 2048) }?;
             let config = match options.security {
                 0 => WebSocketServerConfig::local_development(path),
                 1 => {
-                    // SAFETY: The caller upholds C#'s contract for the
-                    // certificate array, its slices and the private key slice.
+                    // SAFETY: the certificate array, each certificate slice and `private_key`
+                    // are nested in `options`, so this function's contract gives them the
+                    // readable, unmutated memory that `certificates` and `bytes` ask for.
                     let (certificates, private_key) = unsafe {
                         (
                             certificates(options)?,
@@ -150,10 +154,12 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<ServerListener, 
             {
                 return Err(status_invalid("TLS credentials require WebSocket TLS mode"));
             }
-            // SAFETY: The caller upholds C#'s contract for the origin array.
+            // SAFETY: `options.origins` with `origin_count` is a nested array this function's
+            // contract makes point to that many initialized slices, unmutated for the call.
             let origins = unsafe { slices(options.origins, options.origin_count, 64) }?
                 .iter()
-                // SAFETY: The caller upholds C#'s contract for every origin slice.
+                // SAFETY: each origin is a nested slice of `options`, which this function's
+                // contract makes point to its positive length of readable, unmutated bytes.
                 .map(|origin| unsafe { text(origin, 2048) })
                 .collect::<Result<Vec<_>, _>>()?;
             let config = config
@@ -171,10 +177,12 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<ServerListener, 
 ///
 /// The contract of [`parse_listener`] for the certificate array of `options`.
 unsafe fn certificates(options: &FfiServerListener) -> Result<Vec<Vec<u8>>, u32> {
-    // SAFETY: The caller upholds C#'s contract for the certificate array.
+    // SAFETY: `options.certificates` with `certificate_count` is the certificate array that
+    // this function's contract makes point to that many initialized, unmutated slices.
     unsafe { slices(options.certificates, options.certificate_count, 16) }?
         .iter()
-        // SAFETY: The caller upholds C#'s contract for every certificate slice.
+        // SAFETY: each certificate is a nested slice of `options`, which this function's
+        // contract makes point to its positive length of readable, unmutated bytes.
         .map(|certificate| unsafe { bytes(certificate, 1024 * 1024) })
         .collect()
 }
@@ -191,7 +199,8 @@ unsafe fn bytes(value: &FfiByteSlice, limit: usize) -> Result<Vec<u8>, u32> {
             "invalid bounded listener configuration bytes",
         ));
     }
-    // SAFETY: The caller upholds C#'s contract for `value`.
+    // SAFETY: `value.ptr` is non-null and `value.len` is positive, both checked above, so this
+    // function's contract makes it point to `value.len` initialized, unmutated bytes.
     match unsafe { abi::slice(value.ptr, value.len) } {
         Ok(bytes) => Ok(bytes.to_vec()),
         Err(err) => Err(bad_arg("listener bytes", err)),
@@ -204,7 +213,7 @@ unsafe fn bytes(value: &FfiByteSlice, limit: usize) -> Result<Vec<u8>, u32> {
 ///
 /// The contract of [`bytes`] for `value`.
 unsafe fn text(value: &FfiByteSlice, limit: usize) -> Result<String, u32> {
-    // SAFETY: The caller upholds the contract of `bytes` for `value`.
+    // SAFETY: this function's contract is exactly the one `bytes` asks of `value`.
     String::from_utf8(unsafe { bytes(value, limit) }?)
         .map_err(|_| status_invalid("listener configuration is not UTF-8"))
 }
@@ -223,7 +232,9 @@ unsafe fn slices<'a>(
     if count < 0 || count > limit || (count != 0 && ptr.is_null()) {
         return Err(status_invalid("invalid listener configuration array"));
     }
-    // SAFETY: The caller upholds C#'s contract for the array.
+    // SAFETY: `count` is in `0..=limit` and `ptr` is non-null when it is positive, both
+    // checked above, so this function's contract makes `ptr` point to `count` initialized
+    // slices that stay unmutated for `'a`.
     unsafe { abi::slice(ptr, count) }.map_err(|err| bad_arg("listener array", err))
 }
 

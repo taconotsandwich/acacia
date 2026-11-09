@@ -106,6 +106,10 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let source_handle = {
         acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
             let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+            // SAFETY: `type_name` is the `'static` UTF-8 literal bound at the top of this test, so
+            // `name_ptr` and `name_len` (its byte length, positive and far below `i32::MAX`) cover
+            // exactly its bytes, as the `# Safety` section of `acacia_script_register_type`
+            // requires; the name is copied into the registry before return.
             let register_status = unsafe {
                 acacia_script_cs::ffi::script::acacia_script_register_type(
                     acacia_script_cs::types::FfiScriptTypeId(type_id.0),
@@ -271,6 +275,10 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     {
         acacia_script_cs::ffi::world_ptr::enter_world(&mut loaded_world, |scope| {
             let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+            // SAFETY: The same `'static` UTF-8 literal `type_name` is registered again for the
+            // fresh `loaded_world`: `name_ptr` and `name_len` (its positive byte length, far below
+            // `i32::MAX`) cover exactly its bytes, which meets the `# Safety` section of
+            // `acacia_script_register_type`.
             let register_status = unsafe {
                 acacia_script_cs::ffi::script::acacia_script_register_type(
                     acacia_script_cs::types::FfiScriptTypeId(type_id.0),

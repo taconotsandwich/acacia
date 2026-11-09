@@ -235,3 +235,6 @@ serde_json.workspace = true
 # manifest, so it checks the derive and the descriptor lowering together.
 acacia-script-rs = { path = "../acacia-script-rs" }
 tempfile.workspace = true
+
+[lints]
+workspace = true

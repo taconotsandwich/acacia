@@ -15,3 +15,6 @@ acacia-ui-style = { path = "../acacia-ui-style" }
 taffy = { workspace = true }
 bitflags = { workspace = true }
 thiserror = { workspace = true }
+
+[lints]
+workspace = true

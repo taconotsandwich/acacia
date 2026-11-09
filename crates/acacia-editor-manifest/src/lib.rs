@@ -15,6 +15,8 @@
 //! come first because it creates the registry and the downstream plugins only
 //! register their descriptors when the registry already exists.
 
+#![forbid(unsafe_code)]
+
 pub mod native_manifest;
 mod native_refresh;
 pub use native_refresh::{NativeScriptManifestRefresh, refresh_native_script_manifest};

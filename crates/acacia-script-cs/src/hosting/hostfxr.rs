@@ -96,6 +96,13 @@ impl Hostfxr {
                 })?
         };
 
+        // SAFETY: `Library::get` requires the requested type to be the symbol's real type.
+        // hostfxr.h declares `hostfxr_initialize_for_dotnet_command_line` as `int32_t
+        // HOSTFXR_CALLTYPE (int argc, const char_t **argv, const hostfxr_initialize_parameters *,
+        // hostfxr_handle *)`, which is `HostfxrInitializeCommandLineFn` (cdecl is `extern "C"`).
+        // The `*` copies the pointer out of the borrowed `Symbol`, and `library` moves into
+        // `_library` of the returned `Hostfxr`, so the code stays mapped while this copy is
+        // reachable.
         let initialize_command_line: HostfxrInitializeCommandLineFn = unsafe {
             *library
                 .get(b"hostfxr_initialize_for_dotnet_command_line\0")
@@ -105,6 +112,11 @@ impl Hostfxr {
                 })?
         };
 
+        // SAFETY: hostfxr.h declares `hostfxr_get_runtime_delegate` as `int32_t HOSTFXR_CALLTYPE
+        // (const hostfxr_handle, enum hostfxr_delegate_type, void **)`; the handle is a `void *`,
+        // the C enum is `int`-sized, so `HostfxrGetRuntimeDelegateFn` is its exact type as
+        // `Library::get` requires. The copied pointer is only reachable through the returned
+        // `Hostfxr`, whose `_library` keeps the image loaded.
         let get_runtime_delegate: HostfxrGetRuntimeDelegateFn = unsafe {
             *library
                 .get(b"hostfxr_get_runtime_delegate\0")
@@ -114,6 +126,10 @@ impl Hostfxr {
                 })?
         };
 
+        // SAFETY: `hostfxr_close` is `int32_t HOSTFXR_CALLTYPE (const hostfxr_handle)` in
+        // hostfxr.h, which is exactly `HostfxrCloseFn`, so the type passed to `Library::get`
+        // matches the export. The pointer copied out of the `Symbol` lives in the same `Hostfxr` as
+        // `_library`, which keeps the library mapped for as long as the pointer exists.
         let close: HostfxrCloseFn = unsafe {
             *library
                 .get(b"hostfxr_close\0")

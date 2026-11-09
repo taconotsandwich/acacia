@@ -64,6 +64,10 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
         runtime.validate_play_owner("reload managed play")?;
         let callbacks = ReloadCallbacks::resolve(runtime.host.runtime(), &runtime.engine_dll)
             .map_err(|error| format!("failed to resolve script reload callbacks: {error}"))?;
+        // SAFETY: `get_reload_mode` is `ReloadBridge.GetReloadMode`, which
+        // `ReloadCallbacks::resolve` just resolved as its exact argument-free `() -> int` signature
+        // from the runtime of the `&'static` CoreCLR host; that runtime is never unloaded and the
+        // call passes no pointers.
         let raw_mode = unsafe { (callbacks.get_reload_mode)() };
         let reload_mode = match raw_mode {
             0 => ReloadMode::Patch,
@@ -111,6 +115,9 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
 
     let mut serialized_ptr: *mut u8 = std::ptr::null_mut();
     let mut serialized_len: i32 = 0;
+    // SAFETY: `prepare_for_reload` is the argument-free `ReloadBridge.PrepareForReload` entry
+    // resolved at the top of this function from the never-unloaded `&'static` host runtime; it
+    // receives no pointers.
     let prepare = unsafe { (callbacks.prepare_for_reload)() };
     if prepare != 0 {
         return Err(fail_managed_reload(
@@ -120,6 +127,9 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             format!("reload prepare failed with code {prepare}"),
         ));
     }
+    // SAFETY: `serialize_all` is `ReloadBridge.SerializeAll(byte**, int*)`, resolved above from the
+    // `&'static` host runtime. Its two out-parameters are exclusive borrows of the live
+    // `serialized_ptr` (`*mut u8`) and `serialized_len` (`i32`) locals, which it only writes.
     let serialize = unsafe { (callbacks.serialize_all)(&mut serialized_ptr, &mut serialized_len) };
     if serialize != 0 {
         return Err(fail_managed_reload(
@@ -199,6 +209,13 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             }
 
             let deserialize =
+                // SAFETY: `serialized_ptr` and `serialized_len` are what `SerializeAll` wrote
+                // above: either null and 0, which `DeserializeAll` returns on without reading, or
+                // the start and exact length of the byte array `ReloadBridge` keeps pinned through
+                // its static `GCHandle` in the engine assembly, which `CompleteReload` does not
+                // unload. Only `SerializeAll`, `DeserializeAll` and `ShutdownGameplayAssembly` free
+                // that handle; none ran since, and every failure path above clears the snapshot and
+                // returns before reaching this call.
                 unsafe { (callbacks.deserialize_all)(serialized_ptr, serialized_len) };
             if deserialize != 0 {
                 return Err(format!("reload deserialize failed with code {deserialize}"));

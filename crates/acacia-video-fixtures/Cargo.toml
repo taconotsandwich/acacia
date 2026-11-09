@@ -24,3 +24,6 @@ acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 name = "acacia-video-fixtures"
 path = "src/main.rs"
 required-features = ["generator"]
+
+[lints]
+workspace = true

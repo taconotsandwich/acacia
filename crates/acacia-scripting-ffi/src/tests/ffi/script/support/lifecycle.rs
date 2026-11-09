@@ -125,6 +125,11 @@ pub(crate) unsafe extern "C" fn mock_lifecycle_dispatch_packet(
     if packet_ptr.is_null() || packet_len < PACKET_HEADER_BYTES as u32 {
         return u32::from(PacketStatus::InvalidPacket);
     }
+    // SAFETY: this mock is only installed as `ScriptDispatcher::dispatch_packet`, and every native
+    // crossing (`managed_dispatch::response::invoke`, `ManagedPhasePacket`, `ManagedControlPacket`)
+    // calls it with the pointer and exact length of its own packet Vec, mutably borrowed for the
+    // call. With the null check above, the bytes are initialized, writable, exclusive to this
+    // callback, and u8 needs no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request_header = match PacketHeader::decode(packet) {
         Ok(header) => header,

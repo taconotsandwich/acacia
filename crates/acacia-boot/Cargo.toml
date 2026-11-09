@@ -79,3 +79,6 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 tempfile.workspace = true
+
+[lints]
+workspace = true

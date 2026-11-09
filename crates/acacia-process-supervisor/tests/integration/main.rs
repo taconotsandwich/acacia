@@ -57,6 +57,9 @@ fn process_tree_helper() {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
+        // SAFETY: The closure runs in the forked child before `exec` and only calls rustix
+        // `setsid`, a single async-signal-safe syscall; converting its `Errno` into `io::Error`
+        // wraps the raw code without allocating, and the closure captures nothing from the parent.
         unsafe {
             leaf.pre_exec(|| setsid().map(|_| ()).map_err(Into::into));
         }

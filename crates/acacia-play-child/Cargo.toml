@@ -58,3 +58,6 @@ acacia-project = { path = "../acacia-project" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 tempfile.workspace = true
 uuid.workspace = true
+
+[lints]
+workspace = true

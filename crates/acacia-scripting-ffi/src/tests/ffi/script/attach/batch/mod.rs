@@ -24,6 +24,11 @@ const TYPE_A: u64 = 0xa1;
 const TYPE_B: u64 = 0xb2;
 
 unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: this mock is only installed as `ScriptDispatcher::dispatch_packet`, which every
+    // native crossing (`managed_dispatch::response::invoke`, `ManagedPhasePacket`,
+    // `ManagedControlPacket`) calls with the non-null pointer and exact length of its own packet
+    // Vec, mutably borrowed for the call, so the bytes are initialized, writable, and exclusive to
+    // this callback; u8 needs no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketView::decode_request(packet).unwrap();
     assert_eq!(request.header().opcode, Opcode::DispatchControl);

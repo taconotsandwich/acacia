@@ -51,7 +51,9 @@ fn unix_owner_requires_marker_ancestor_and_owned_process_group() {
 #[cfg(target_os = "macos")]
 #[test]
 fn macos_process_accessors_observe_the_current_process() {
+    // SAFETY: getpid takes no arguments, touches no memory and cannot fail.
     let process = unsafe { libc::getpid() };
+    // SAFETY: getppid takes no arguments, touches no memory and cannot fail.
     assert_eq!(parent_pid(process).unwrap(), unsafe { libc::getppid() });
 }
 

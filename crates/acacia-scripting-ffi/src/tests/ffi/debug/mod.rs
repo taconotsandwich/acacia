@@ -12,6 +12,9 @@ use super::*;
 unsafe fn log_simple(level: u8, msg: &[u8]) {
     let cat = b"Test";
     let file = b"test.cs";
+    // SAFETY: `msg` is a borrowed slice and `cat` and `file` are static literals, each passed with
+    // its own `len()`, so every pointer covers its length as `acacia_debug_log` requires; the test
+    // strings are far below `i32::MAX` bytes.
     unsafe {
         acacia_debug_log(
             level,
@@ -29,24 +32,34 @@ unsafe fn log_simple(level: u8, msg: &[u8]) {
 
 #[test]
 fn debug_log_valid_utf8_does_not_panic() {
+    // SAFETY: `log_simple` has no precondition beyond `acacia_debug_log`'s, which it meets by
+    // passing each slice with its own length; this static literal is such a slice.
     unsafe { log_simple(0, b"hello from script") };
 }
 
 #[test]
 fn debug_log_warn_level() {
+    // SAFETY: `log_simple` forwards the static `b"warning message"` literal with its own length, so
+    // each pointer it passes covers its length.
     unsafe { log_simple(1, b"warning message") };
 }
 
 #[test]
 fn debug_log_error_level() {
+    // SAFETY: the static `b"error message"` slice reaches `acacia_debug_log` through `log_simple`
+    // with its exact length, meeting the covers-its-length contract.
     unsafe { log_simple(2, b"error message") };
 }
 
 #[test]
 fn debug_log_unknown_level_sets_last_error() {
     acacia_clear_error();
+    // SAFETY: `log_simple` passes this static literal with its exact length, and level 99 is
+    // refused before any pointer is read.
     unsafe { log_simple(99, b"unknown level") };
     let mut buf = [0u8; 128];
+    // SAFETY: `buf` is a live 128-byte array on this frame and `buf.len()` is passed, meeting
+    // `acacia_get_last_error`'s at-least-`buf_len`-writable-bytes contract.
     let len = unsafe { acacia_get_last_error(buf.as_mut_ptr(), buf.len() as i32) };
     let error = std::str::from_utf8(&buf[..len as usize - 1]).unwrap();
     assert!(error.contains("debug log level"), "error: {error}");
@@ -54,6 +67,8 @@ fn debug_log_unknown_level_sets_last_error() {
 
 #[test]
 fn debug_log_null_ptr_does_not_panic() {
+    // SAFETY: every string pointer is null with length 0, which the doc treats as an empty string,
+    // so no pointer is read.
     unsafe {
         acacia_debug_log(
             0,
@@ -71,6 +86,9 @@ fn debug_log_null_ptr_does_not_panic() {
 
 #[test]
 fn debug_log_negative_len_does_not_panic() {
+    // SAFETY: `b"test"` is a static literal, but a negative `msg_len` is outside the covers-its-
+    // length contract; `utf8` refuses it in `Len::to_usize` before reading, and category and file
+    // are null with length 0.
     unsafe {
         acacia_debug_log(
             0,
@@ -89,6 +107,9 @@ fn debug_log_negative_len_does_not_panic() {
 
 #[test]
 fn debug_log_null_category_with_length_names_the_pointer() {
+    // SAFETY: `b"test"` is a static literal covering the 4 bytes passed, while the null category
+    // with length 3 does not cover its length; `utf8` calls `checked_len`, which returns
+    // `ArgError::Null` for it before any read.
     unsafe {
         acacia_debug_log(
             0,
@@ -110,6 +131,8 @@ fn debug_log_null_category_with_length_names_the_pointer() {
 
 #[test]
 fn debug_log_zero_len_does_not_panic() {
+    // SAFETY: `b"test"` is passed with length 0, which it trivially covers, and the other pointers
+    // are null with length 0, so no byte is read.
     unsafe {
         acacia_debug_log(
             0,
@@ -128,6 +151,8 @@ fn debug_log_zero_len_does_not_panic() {
 #[test]
 fn debug_log_invalid_utf8_does_not_panic() {
     let bad = [0xFF, 0xFE, 0xFD];
+    // SAFETY: `bad` is a live 3-byte `u8` array on this frame and `bad.len()` is passed, so the
+    // message pointer covers its length; category and file are null with length 0.
     unsafe {
         acacia_debug_log(
             0,

@@ -248,11 +248,15 @@ unsafe fn quic_server_from_ffi(
     private_key_ptr: *const u8,
     private_key_len: i32,
 ) -> Result<(SocketAddr, QuicServerIdentity), u32> {
-    // SAFETY: forwarded from this function's contract.
+    // SAFETY: `addr_ptr`/`addr_len` are this function's address argument, which its
+    // contract requires to meet `socket_addr_from_ffi`.
     let addr = unsafe { socket_addr_from_ffi(addr_ptr, addr_len) }?;
-    // SAFETY: forwarded from this function's contract.
+    // SAFETY: `certificates`/`certificate_count` are this function's chain argument, which its
+    // contract requires to meet `certificate_chain_from_ffi`.
     let certificates = unsafe { certificate_chain_from_ffi(certificates, certificate_count) }?;
-    // SAFETY: forwarded from this function's contract.
+    // SAFETY: when `private_key_ptr` is non-null and `private_key_len` is in
+    // `1..=MAX_PRIVATE_KEY_DER_BYTES`, this function's contract makes it point to that many
+    // readable bytes, which is what `bounded_bytes_from_ffi` asks.
     let private_key = unsafe {
         bounded_bytes_from_ffi(
             private_key_ptr,
@@ -281,7 +285,8 @@ unsafe fn socket_addr_from_ffi(ptr: *const u8, len: i32) -> Result<SocketAddr, u
     if len > MAX_SOCKET_ADDRESS_BYTES {
         return Err(status_invalid("addr_len exceeds 256-byte cap"));
     }
-    // SAFETY: forwarded from this function's contract.
+    // SAFETY: `ptr` is non-null and `len` is in `0..=256`, both checked above, so this
+    // function's contract makes `ptr` point to `len` initialized bytes readable for the call.
     let addr = unsafe { abi::utf8(ptr, len) }.map_err(|err| bad_arg("addr", err))?;
     addr.parse::<SocketAddr>()
         .map_err(|error| status_invalid(&format!("addr parse: {error}")))
@@ -301,7 +306,8 @@ unsafe fn bounded_bytes_from_ffi(
     label: &str,
 ) -> Result<Vec<u8>, u32> {
     let len = bounded_arg_len(ptr, len, max_len, label)?;
-    // SAFETY: forwarded from this function's contract.
+    // SAFETY: `bounded_arg_len` returned `len` only for a non-null `ptr` with a length in
+    // `1..=max_len`, where this function's contract makes `ptr` point to `len` readable bytes.
     match unsafe { abi::slice(ptr, len) } {
         Ok(bytes) => Ok(bytes.to_vec()),
         Err(err) => Err(status_invalid(&format!("{label}: {err}"))),
@@ -317,7 +323,8 @@ unsafe fn bounded_bytes_from_ffi(
 #[cfg(feature = "quic")]
 unsafe fn server_name_from_ffi(ptr: *const u8, len: i32) -> Result<String, u32> {
     let len = bounded_arg_len(ptr, len, MAX_SERVER_NAME_BYTES, "server_name")?;
-    // SAFETY: forwarded from this function's contract.
+    // SAFETY: `bounded_arg_len` returned `len` only for a non-null `ptr` within the server-name
+    // cap, where this function's contract makes `ptr` point to `len` readable bytes.
     match unsafe { abi::utf8(ptr, len) } {
         Ok(server_name) => Ok(server_name.to_owned()),
         Err(err) => Err(bad_arg("server_name", err)),
@@ -344,12 +351,15 @@ unsafe fn certificate_chain_from_ffi(
     if count > MAX_CERTIFICATE_CHAIN_LENGTH {
         return Err(status_invalid("certificate chain exceeds 16-entry cap"));
     }
-    // SAFETY: forwarded from this function's contract.
+    // SAFETY: `certificates` is non-null and `count` is in `1..=MAX_CERTIFICATE_CHAIN_LENGTH`,
+    // both checked above, so this function's contract makes it point to `count` initialized
+    // `FfiByteSlice` records readable for the call.
     let records =
         unsafe { abi::slice(certificates, count) }.map_err(|err| bad_arg("certificates", err))?;
     let mut copied = Vec::with_capacity(count);
     for (index, certificate) in records.iter().enumerate() {
-        // SAFETY: forwarded from this function's contract.
+        // SAFETY: this function's contract makes every record's `ptr`/`len` meet
+        // `bounded_bytes_from_ffi`; `records` borrows them for the loop.
         copied.push(unsafe {
             bounded_bytes_from_ffi(
                 certificate.ptr,

@@ -15,6 +15,8 @@
 //! `acacia_render2d::effective_sprite` registry, which keeps the dependency
 //! one-directional.
 
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "render")]
 pub mod animator;
 pub mod clip;

@@ -22,3 +22,6 @@ acacia-audio = { path = "../acacia-audio", features = ["convolution"] }
 insta.workspace = true
 tempfile.workspace = true
 toml = { workspace = true, features = ["display"] }
+
+[lints]
+workspace = true

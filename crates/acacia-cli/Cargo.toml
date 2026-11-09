@@ -54,3 +54,6 @@ import = ["dep:acacia-import-cli"]
 editor = ["dep:acacia-editor-cli"]
 lighting = ["dep:acacia-lightbake"]
 dotnet-sdk-acceptance = ["acacia-build/dotnet-sdk-acceptance"]
+
+[lints]
+workspace = true

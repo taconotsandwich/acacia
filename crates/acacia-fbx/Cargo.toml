@@ -31,3 +31,6 @@ acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 acacia-binary = { path = "../acacia-binary" }
 tempfile = { workspace = true }
+
+[lints]
+workspace = true

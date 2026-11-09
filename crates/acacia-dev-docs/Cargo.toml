@@ -19,3 +19,6 @@ serde_json.workspace = true
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 tempfile.workspace = true
+
+[lints]
+workspace = true

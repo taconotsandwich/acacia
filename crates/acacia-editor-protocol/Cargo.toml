@@ -10,3 +10,6 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 acacia-bindgen = { path = "../acacia-bindgen" }
+
+[lints]
+workspace = true

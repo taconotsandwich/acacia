@@ -29,6 +29,12 @@ fn reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing() {
 
         // Spawns the asset and reparents `live` under the still-pending root.
         let reparent_in_callback = |world: &mut World, live: acacia_core::Entity, mode: i32| {
+            // SAFETY: `reparent` was resolved above as `TestHelper.ReparentUnderPendingSpawn` with
+            // its exact native signature from the static shared runtime. Its two pointers are the
+            // 16 big-endian UUID bytes of `fixture.asset_id`, a temporary that outlives the call,
+            // and `spawned`, the exclusive `&mut u64` local of `spawn_in_committed_callback` that
+            // the helper writes once; the other arguments are plain values, and `cross_world` lends
+            // the world for the managed spawn.
             spawn_in_committed_callback(world, |spawned| unsafe {
                 reparent(
                     fixture.gc_handle,
@@ -103,6 +109,11 @@ fn clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone() {
         let source = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
         let nodes_before = node_count(world);
 
+        // SAFETY: `clone_under` was resolved above as `TestHelper.CloneUnderPendingSpawn` with its
+        // exact native signature from the static shared runtime. It reads the 16 big-endian UUID
+        // bytes of `fixture.asset_id`, a temporary that outlives the call, and writes once through
+        // `spawned`, the exclusive `&mut u64` local of `spawn_in_committed_callback`; `cross_world`
+        // lends the world for the managed spawn and clone.
         let (status, root) = spawn_in_committed_callback(world, |spawned| unsafe {
             clone_under(
                 fixture.gc_handle,
@@ -206,6 +217,10 @@ scale = [1.0, 1.0, 1.0]
         let type_name = "ScriptTestAssembly.SerializedNodeSpawner";
         let type_id = managed_script_type_id(type_name);
         let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is a `'static` UTF-8 literal, so `name_ptr` and `name_len` (its byte
+        // length, positive and far below `i32::MAX`) describe exactly its bytes, which is all the
+        // `# Safety` section of `acacia_script_register_type` asks; the registry copies the name
+        // before returning.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
                 acacia_script_cs::types::FfiScriptTypeId(type_id.0),

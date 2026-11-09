@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod advanced_plugin;
 pub mod authored_features;
 mod binding_layouts;

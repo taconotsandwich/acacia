@@ -257,9 +257,11 @@ fn string_resolved_managed_types_resolve_through_the_production_host() {
     macro_rules! pin {
         ($assembly:expr, $type_name:expr, $method_name:expr, $signature:ty) => {{
             let (assembly, type_name) = ($assembly, $type_name);
-            // SAFETY: each pin names the native signature of its entry
-            // point, and the resolved pointer is never called.
             let resolved: Result<$signature, _> =
+                // SAFETY: `$signature` is the exact native type of each pinned entry point (the
+                // same alias the production host resolves that method with), and `runtime` belongs
+                // to the static shared host, which never unloads; the pointer is only checked for
+                // resolution and then dropped uncalled.
                 unsafe { runtime.get_function_pointer(assembly, type_name, $method_name) };
             if let Err(error) = resolved {
                 panic!(
@@ -301,6 +303,9 @@ fn built_editor_engine_reports_the_editor_managed_abi_handshake() {
     .expect("Acacia.Engine.NativeEntry.GetVersion must resolve from the built engine");
 
     assert_eq!(
+        // SAFETY: `get_version` is `NativeEntry.GetVersion`, resolved above as `ManagedVersionFn`,
+        // its exact argument-free native signature, from the static shared host that never unloads;
+        // the call passes no pointers and only returns the managed ABI handshake value.
         unsafe { get_version() },
         MANAGED_ABI_V1 | MANAGED_ABI_EDITOR_CAPABILITY
     );
@@ -333,6 +338,10 @@ fn initialize_test_serialization(runtime: &CoreClrRuntime, assembly_dll: &Path) 
             )
         }
         .expect("TestHelper.InitializeTestSerialization must be resolvable");
+        // SAFETY: `init` is `TestHelper.InitializeTestSerialization`, resolved just above as the
+        // argument-free `TestSerializationInitFn` from the static shared runtime; it takes no
+        // pointers, and `INIT` runs it once for the process as the shared serializer bootstrap
+        // expects.
         let rc = unsafe { init() };
         assert_eq!(rc, 0, "generated test serializer initialization failed");
     });
@@ -355,6 +364,9 @@ fn entry_and_package_generated_serializers_compose() {
         )
     }
     .expect("entry/package serializer composition helper must resolve");
+    // SAFETY: `verify` is `TestHelper.VerifyEntryPackageSerializerComposition`, resolved just above
+    // as the argument-free `VerifySerializerCompositionFn` from the static shared runtime; it takes
+    // no pointers and runs after `initialize_test_serialization`.
     assert_eq!(unsafe { verify() }, 0);
 }
 
