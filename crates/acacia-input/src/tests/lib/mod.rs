@@ -116,8 +116,6 @@ fn from_value_matches_from_toml_text() {
 
 #[test]
 fn present_provider_fields_require_their_declared_types_and_ranges() {
-    let wrong = Table::from([("default_scheme".into(), Value::Integer(1))]);
-    assert!(InputSettings::from_value_table(&wrong).is_err());
     for capacity in [-1, 0] {
         let wrong = Table::from([("log_capacity".into(), Value::Integer(capacity))]);
         assert!(InputSettings::from_value_table(&wrong).is_err());
@@ -143,7 +141,7 @@ fn programmatic_maps_are_rejected_before_world_mutation() {
         .prepare_apply(&world)
         .err()
         .expect("project maps must be rejected");
-    assert!(error.to_string().contains("input assets"));
+    assert!(error.to_string().contains("unknown field `maps`"), "{error}");
     assert_eq!(&*world.resource::<InputSettings>(), &original);
 }
 

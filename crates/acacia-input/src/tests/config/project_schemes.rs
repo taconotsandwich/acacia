@@ -58,17 +58,30 @@ fn declared_schemes_without_a_default_are_a_config_error() {
 }
 
 #[test]
-fn asset_schemes_table_is_a_config_error_naming_project_settings() {
-    let error = InputConfig::from_asset_toml("[schemes.Gamepad]\ndevices=[\"Gamepad\"]\n")
+fn unknown_input_keys_get_the_generic_unknown_field_error() {
+    use acacia_app::SettingsProvider;
+    let asset = InputConfig::from_asset_toml("[schemes.Gamepad]\nrequires=[\"Gamepad\"]\n")
         .unwrap_err()
         .to_string();
-    assert!(error.contains("project settings"), "{error}");
+    assert!(asset.contains("unknown field `schemes`"), "{asset}");
+    let project = InputConfig::from_toml("[input.maps.Gameplay]\n")
+        .unwrap_err()
+        .to_string();
+    assert!(project.contains("unknown field `maps`"), "{project}");
+    let root = acacia_binary::Table::from([(
+        "default_scheme".into(),
+        acacia_binary::Value::String("KeyboardMouse".into()),
+    )]);
+    let settings = crate::InputSettings::from_settings_table(&root)
+        .unwrap_err()
+        .to_string();
+    assert!(settings.contains("unknown field `default_scheme`"), "{settings}");
 }
 
 #[test]
-fn removed_default_scheme_reports_the_project_default_flag() {
-    let error = InputConfig::from_toml("[input]\ndefault_scheme=\"KeyboardMouse\"\n")
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("default = true"), "{error}");
+fn input_asset_envelope_and_generator_namespace_are_accepted() {
+    InputConfig::from_asset_toml(
+        "type = \"InputActionMapAsset\"\nnamespace = \"Demo.Input\"\n[maps.Gameplay.actions.Jump]\ntype = \"Button\"\n",
+    )
+    .unwrap();
 }

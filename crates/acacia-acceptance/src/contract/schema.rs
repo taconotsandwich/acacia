@@ -7,7 +7,7 @@ use cucumber::gherkin::{Feature, Scenario};
 
 use super::{
     FeatureContractError, ScenarioCaseId, ScenarioCaseMetadata, ScenarioMetadata,
-    execution::{validate_allow_skipped, validate_automation_oracle, validate_retry_tags},
+    execution::validate_automation_oracle,
     execution_identity::valid_case_id,
     expand_feature_examples,
     steps::validate_scenario_step_phases,
@@ -28,7 +28,6 @@ const ENVIRONMENT_TAG: &str = "environment:";
 const TARGET_TAG: &str = "target:";
 const ADAPTER_TAG: &str = "adapter:";
 const CAPABILITY_TAG: &str = "capability:";
-pub(crate) const LEGACY_EXECUTION_TAGS: [&str; 4] = ["deterministic", "gpu", "wallclock", "manual"];
 const METADATA_TAGS: [(&str, &str); 14] = [
     ("scenario ID", SCENARIO_TAG),
     ("requirement ID", REQUIREMENT_TAG),
@@ -114,9 +113,7 @@ fn validate_scenario(
     } else {
         Some(scenario.position.line)
     };
-    validate_allow_skipped(&location, &scenario.tags, violations);
-    validate_retry_tags(&location, &scenario.tags, violations);
-    validate_legacy_tags(&scenario.tags, &location, violations);
+    validate_known_tags(&scenario.tags, &location, violations);
     let cases = validate_outline(feature, scenario, &location, violations);
     validate_scenario_step_phases(scenario, &location, violations);
 
@@ -446,14 +443,17 @@ fn prefixed_values<'tags>(tags: &'tags [String], prefix: &str) -> Vec<&'tags str
         .collect()
 }
 
-fn validate_legacy_tags(tags: &[String], location: &str, violations: &mut Vec<String>) {
-    for tag in tags {
-        if LEGACY_EXECUTION_TAGS.contains(&tag.as_str()) {
-            violations.push(format!(
-                "{location}: legacy execution tag `@{tag}` is forbidden; declare orthogonal \
-                 automation, clock, randomness, environment, adapter, and capability metadata"
-            ));
-        }
+/// Whether `tag` carries one of the metadata prefixes the runner reads. No
+/// other tag is part of an acceptance contract.
+pub(crate) fn is_known_tag(tag: &str) -> bool {
+    METADATA_TAGS
+        .iter()
+        .any(|(_, prefix)| tag.starts_with(prefix))
+}
+
+fn validate_known_tags(tags: &[String], location: &str, violations: &mut Vec<String>) {
+    for tag in tags.iter().filter(|tag| !is_known_tag(tag)) {
+        violations.push(format!("{location}: unknown tag `@{tag}`"));
     }
 }
 
@@ -464,9 +464,7 @@ fn validate_non_scenario_tags(
     violations: &mut Vec<String>,
 ) {
     let location = super::feature_location(feature);
-    validate_allow_skipped(&format!("{location}: {scope}"), tags, violations);
-    validate_retry_tags(&format!("{location}: {scope}"), tags, violations);
-    validate_legacy_tags(tags, &format!("{location}: {scope}"), violations);
+    validate_known_tags(tags, &format!("{location}: {scope}"), violations);
     for (name, prefix) in METADATA_TAGS {
         if tags.iter().any(|tag| tag.starts_with(prefix)) {
             violations.push(format!(

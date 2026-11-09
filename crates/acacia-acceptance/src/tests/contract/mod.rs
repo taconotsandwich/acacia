@@ -116,17 +116,16 @@ fn required_singleton_dimensions_fail_closed() {
 }
 
 #[test]
-fn legacy_execution_tags_are_rejected_without_compatibility() {
-    for legacy in ["deterministic", "gpu", "wallclock", "manual"] {
-        let tags = format!("{VALID_TAGS} @{legacy}");
-        let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-            .expect_err("legacy execution tags must be rejected");
-        assert!(
-            error.to_string().contains("legacy execution tag")
-                && error.to_string().contains("is forbidden"),
-            "unexpected rejection for @{legacy}: {error}"
-        );
-    }
+fn tags_outside_the_runner_set_are_unknown() {
+    let tags = format!("{VALID_TAGS} @smoke");
+    let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
+        .expect_err("a tag the runner does not read must be refused")
+        .to_string();
+    assert!(error.contains("unknown tag `@smoke`"), "{error}");
+    let mut feature = valid_feature();
+    feature.tags.push("smoke".to_owned());
+    let error = validate_feature_schema(&[feature]).unwrap_err().to_string();
+    assert!(error.contains("feature: unknown tag `@smoke`"), "{error}");
 }
 
 #[test]
@@ -309,9 +308,9 @@ fn execution_partitions_are_automation_and_environment_exact() {
     let mut malformed = features[0].scenarios[0].tags.clone();
     malformed.push("scenario:not-formal".to_owned());
     assert!(!partition.matches_tags(&malformed));
-    let mut legacy = features[0].scenarios[0].tags.clone();
-    legacy.push("deterministic".to_owned());
-    assert!(!partition.matches_tags(&legacy));
+    let mut unknown = features[0].scenarios[0].tags.clone();
+    unknown.push("smoke".to_owned());
+    assert!(!partition.matches_tags(&unknown));
 }
 
 #[test]
@@ -458,7 +457,8 @@ fn retry_and_skip_escapes_are_forbidden() {
     for tag in ["retry", "retry(2)", "allow-skipped", "ALLOW_SKIPPED:reason"] {
         let mut feature = valid_feature();
         feature.scenarios[0].tags.push(tag.to_owned());
-        assert!(validate_feature_schema(&[feature]).is_err());
+        let error = validate_feature_schema(&[feature]).unwrap_err().to_string();
+        assert!(error.contains(&format!("unknown tag `@{tag}`")), "{error}");
     }
 }
 
@@ -489,8 +489,8 @@ fn allow_skipped_is_forbidden_at_feature_and_scenario_scope() {
         .tags
         .push("ALLOW_SKIPPED:reason".to_owned());
     let display = validate_feature_schema(&[feature]).unwrap_err().to_string();
-    assert!(display.contains("@allow-skipped"));
-    assert!(display.contains("@ALLOW_SKIPPED:reason"));
+    assert!(display.contains("unknown tag `@allow-skipped`"), "{display}");
+    assert!(display.contains("unknown tag `@ALLOW_SKIPPED:reason`"), "{display}");
 }
 
 #[test]
@@ -508,7 +508,7 @@ fn allow_skipped_is_forbidden_at_rule_and_examples_scope() {
         validate_feature_schema(&[rule])
             .unwrap_err()
             .to_string()
-            .contains("@allow.skipped.because")
+            .contains("unknown tag `@allow.skipped.because`")
     );
 
     let mut examples = Feature::parse(
@@ -525,7 +525,7 @@ fn allow_skipped_is_forbidden_at_rule_and_examples_scope() {
         validate_feature_schema(&[examples])
             .unwrap_err()
             .to_string()
-            .contains("@allow_skipped")
+            .contains("unknown tag `@allow_skipped`")
     );
 }
 

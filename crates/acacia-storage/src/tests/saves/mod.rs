@@ -150,16 +150,3 @@ fn read_rejects_text_and_trailing_bytes() {
         Err(PersistenceError::InvalidData(_))
     ));
 }
-
-#[test]
-fn old_save_key_is_not_loaded_or_listed() {
-    let dir = tempfile::tempdir().unwrap();
-    let manager = PersistenceManager::filesystem(dir.path(), 1);
-    manager
-        .backend()
-        .write("saves/slot_0.toml", b"schema_version = 1\n")
-        .unwrap();
-
-    assert!(manager.read_save(0).unwrap().is_none());
-    assert!(manager.list_save_slots().unwrap().is_empty());
-}

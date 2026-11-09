@@ -1,30 +1,4 @@
 #[test]
-fn settings_maps_table_is_a_config_error_naming_input_assets() {
-    for source in ["[input.maps]", "[input.maps.Empty]"] {
-        let error = crate::config::InputConfig::from_toml(source)
-            .expect_err("settings maps must be rejected")
-            .to_string();
-        assert!(error.contains("input assets"), "{error}");
-    }
-}
-
-#[test]
-fn typed_settings_reject_even_an_empty_maps_table() {
-    use acacia_app::SettingsProvider;
-    let table = acacia_binary::Table::from([(
-        "input".into(),
-        acacia_binary::Value::Table(acacia_binary::Table::from([(
-            "maps".into(),
-            acacia_binary::Value::Table(acacia_binary::Table::new()),
-        )])),
-    )]);
-    let error = crate::InputSettings::from_settings_table(&table)
-        .expect_err("settings maps must be rejected")
-        .to_string();
-    assert!(error.contains("input assets"), "{error}");
-}
-
-#[test]
 fn runtime_config_cannot_install_asset_maps_as_settings() {
     let asset = crate::config::InputConfig::from_asset_toml(
         "[maps.Gameplay.actions.Jump]\ntype = \"Button\"",
