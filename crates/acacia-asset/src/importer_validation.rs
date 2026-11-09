@@ -41,6 +41,8 @@ pub enum ImporterCatalogError {
     },
     #[error("importer catalog engine identity must be nonempty and canonical")]
     NonCanonicalEngineIdentity,
+    #[error("script crate `{key}` is not a directory below the project's assets")]
+    InvalidScriptCrate { key: String },
 }
 
 pub fn validate_engine_identity(engine_identity: &str) -> Result<(), ImporterCatalogError> {

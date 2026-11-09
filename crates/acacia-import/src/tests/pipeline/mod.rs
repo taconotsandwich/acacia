@@ -10,3 +10,4 @@ include!("settings.rs");
 include!("scheduling.rs");
 include!("cache.rs");
 include!("object_collection.rs");
+include!("script_crates.rs");

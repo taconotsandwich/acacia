@@ -8,7 +8,8 @@ mod provenance;
 mod session;
 
 use acacia_asset::{
-    ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
+    AssetKey, ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest,
+    ImporterResponse,
 };
 use serde::{Deserialize, Serialize};
 
@@ -43,6 +44,7 @@ pub struct WorkerInitialization {
     engine_packages: Vec<String>,
     native_importers: Vec<NativeImporterArtifact>,
     managed_importers: Option<ManagedImporterRuntime>,
+    script_crates: Vec<AssetKey>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -53,6 +55,7 @@ struct WorkerInitializationFields {
     engine_packages: Vec<String>,
     native_importers: Vec<NativeImporterArtifact>,
     managed_importers: Option<ManagedImporterRuntime>,
+    script_crates: Vec<AssetKey>,
 }
 
 impl WorkerInitialization {
@@ -75,6 +78,7 @@ impl WorkerInitialization {
             engine_packages,
             native_importers,
             managed_importers: None,
+            script_crates: Vec::new(),
         })
     }
 
@@ -82,6 +86,15 @@ impl WorkerInitialization {
     /// built-in and native ones.
     pub fn with_managed_importers(mut self, runtime: ManagedImporterRuntime) -> Self {
         self.managed_importers = Some(runtime);
+        self
+    }
+
+    /// Keeps the files inside the project's script crate directories out of
+    /// the worker's catalog.
+    pub fn with_script_crates(mut self, mut script_crates: Vec<AssetKey>) -> Self {
+        script_crates.sort();
+        script_crates.dedup();
+        self.script_crates = script_crates;
         self
     }
 
@@ -104,6 +117,10 @@ impl WorkerInitialization {
     pub fn managed_importers(&self) -> Option<&ManagedImporterRuntime> {
         self.managed_importers.as_ref()
     }
+
+    pub fn script_crates(&self) -> &[AssetKey] {
+        &self.script_crates
+    }
 }
 
 impl TryFrom<WorkerInitializationFields> for WorkerInitialization {
@@ -115,7 +132,8 @@ impl TryFrom<WorkerInitializationFields> for WorkerInitialization {
             fields.target,
             fields.engine_packages,
             fields.native_importers,
-        )?;
+        )?
+        .with_script_crates(fields.script_crates);
         Ok(match fields.managed_importers {
             Some(runtime) => initialization.with_managed_importers(runtime),
             None => initialization,
@@ -131,6 +149,7 @@ impl From<WorkerInitialization> for WorkerInitializationFields {
             engine_packages: initialization.engine_packages,
             native_importers: initialization.native_importers,
             managed_importers: initialization.managed_importers,
+            script_crates: initialization.script_crates,
         }
     }
 }

@@ -199,8 +199,14 @@ fn no_importer_owns_a_cargo_manifest() {
         "assets/scripts/rust/Cargo.toml",
         "pkg://tools/Cargo.toml",
     ] {
-        assert!(catalog.entry_for_source(Path::new(path)).is_none(), "{path}");
-        assert!(!catalog.importers()[0].owns_source(Path::new(path)), "{path}");
+        assert!(
+            catalog.entry_for_source(Path::new(path)).is_none(),
+            "{path}"
+        );
+        assert!(
+            !catalog.importers()[0].owns_source(Path::new(path)),
+            "{path}"
+        );
         assert!(
             catalog.default_binding_for_source(Path::new(path)).is_err(),
             "{path}"
@@ -221,7 +227,9 @@ fn no_importer_owns_a_cargo_manifest() {
 
     let bound = registry_with_importer_binding(manifest, "copy", ImporterSettings::empty());
     assert_eq!(
-        catalog.validate_registry_tolerating_unbound(&bound).unwrap(),
+        catalog
+            .validate_registry_tolerating_unbound(&bound)
+            .unwrap(),
         [manifest]
     );
     assert!(
@@ -230,5 +238,95 @@ fn no_importer_owns_a_cargo_manifest() {
             .unwrap_err()
             .to_string()
             .contains("source is not importable")
+    );
+}
+
+#[test]
+fn no_importer_owns_a_file_inside_a_script_crate() {
+    let crates = vec![AssetKey::project("assets/scripts/rust").unwrap()];
+    let catalog = ImporterCatalog::new(vec![catalog_entry(
+        "copy",
+        "1",
+        "acacia-core",
+        &["json", "html"],
+    )])
+    .unwrap()
+    .with_script_crates(crates.clone())
+    .unwrap();
+    let catalog: ImporterCatalog =
+        serde_json::from_slice(&serde_json::to_vec(&catalog).unwrap()).unwrap();
+    assert_eq!(catalog.script_crates(), crates);
+    for path in [
+        "scripts/rust/examples/editor_perf/baseline.json",
+        "assets/scripts/rust/tests/editor/settings/Acme.html",
+        "project://assets/scripts/rust/target/debug/build/output.json",
+    ] {
+        assert!(
+            catalog.entry_for_source(Path::new(path)).is_none(),
+            "{path}"
+        );
+        assert!(
+            catalog.default_binding_for_source(Path::new(path)).is_err(),
+            "{path}"
+        );
+    }
+    for path in [
+        "assets/scripts/rust.json",
+        "assets/scripts/rustacean/settings.json",
+        "assets/ui/main.html",
+        "pkg://tools/scripts/rust/main.html",
+    ] {
+        assert!(
+            catalog.entry_for_source(Path::new(path)).is_some(),
+            "{path}"
+        );
+    }
+
+    let fixture = "assets/scripts/rust/tests/editor/settings/Acme.html";
+    let mut unbound = AssetRegistry::new();
+    unbound
+        .register_authored_source(fixture, "acacia.loader.text")
+        .unwrap();
+    assert!(catalog.validate_registry(&unbound).is_ok());
+
+    let bound = registry_with_importer_binding(fixture, "copy", ImporterSettings::empty());
+    assert_eq!(
+        catalog
+            .validate_registry_tolerating_unbound(&bound)
+            .unwrap(),
+        [fixture]
+    );
+    assert!(
+        catalog
+            .validate_registry(&bound)
+            .unwrap_err()
+            .to_string()
+            .contains("source is not importable")
+    );
+}
+
+#[test]
+fn a_script_crate_lies_below_the_project_assets() {
+    for key in [
+        "project://assets",
+        "project://scripts/rust",
+        "project://assets/scripts/rust#lib",
+        "pkg://tools/scripts/rust",
+        "builtin://scripts/rust",
+    ] {
+        let key = AssetKey::parse(key).unwrap();
+        assert!(
+            matches!(
+                ImporterCatalog::empty().with_script_crates(vec![key.clone()]),
+                Err(ImporterCatalogError::InvalidScriptCrate { .. })
+            ),
+            "{key}"
+        );
+    }
+    assert!(
+        serde_json::from_str::<ImporterCatalog>(
+            r#"{"importers":[],"script_crates":["pkg://tools/scripts/rust"]}"#
+        )
+        .is_err()
     );
 }

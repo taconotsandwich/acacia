@@ -50,6 +50,8 @@ pub(in crate::worker) enum WorkerRuntimeInitializationError {
     },
     #[error(transparent)]
     ManagedImporters(Box<ManagedImporterLoadError>),
+    #[error("project script crate directories are invalid: {0}")]
+    ScriptCrates(Box<ImporterCatalogError>),
     #[error("failed to register managed importer `{importer_id}` from `{assembly}`: {source}")]
     RegisterManagedImporter {
         assembly: PathBuf,
