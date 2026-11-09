@@ -169,44 +169,31 @@ public static class NavMeshDebug3D
             unsafe
             {
                 uint capacity = 8;
-                while (capacity > 0)
+                while (true)
                 {
                     var buffer = new uint[capacity];
-                    int written;
+                    uint required;
                     fixed (uint* ptr = buffer)
                     {
-                        written = NativeMethods.acacia_nav_debug_loaded_agent_types(
-                            (IntPtr)ptr,
-                            capacity);
+                        ThrowIfFailed(
+                            NativeMethods.acacia_nav_debug_loaded_agent_types(
+                                (IntPtr)ptr,
+                                capacity,
+                                (IntPtr)(&required)),
+                            "acacia_nav_debug_loaded_agent_types failed");
                     }
-                    if (written < 0)
+                    if (required > capacity)
                     {
-                        if (written is NavigationErrorCodes.InvalidArg or NavigationErrorCodes.NoWorld)
-                            throw new InvalidOperationException(
-                                NativeErrors.Describe($"acacia_nav_debug_loaded_agent_types failed (rc={written})"));
-
-                        // Negated total -- grow and retry.
-                        uint required = (uint)(-written);
-                        if (required <= capacity)
-                        {
-                            throw new InvalidOperationException(
-                                NativeErrors.Describe($"acacia_nav_debug_loaded_agent_types failed (rc={written})"));
-                        }
                         capacity = required;
                         continue;
                     }
-                    if (written == 0)
-                    {
-                        return Array.Empty<int>();
-                    }
-                    var result = new int[written];
-                    for (int i = 0; i < written; i++)
+                    var result = new int[required];
+                    for (int i = 0; i < result.Length; i++)
                     {
                         result[i] = (int)buffer[i];
                     }
                     return result;
                 }
-                return Array.Empty<int>();
             }
         }
     }

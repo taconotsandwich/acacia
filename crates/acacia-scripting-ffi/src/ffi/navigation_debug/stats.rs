@@ -2,15 +2,15 @@ use acacia_navigation_core::NavigationWorld;
 use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;
-use acacia_scripting_core::{FfiVec3, report};
+use acacia_scripting_core::{FfiVec3, StatusCode, report};
 
 use super::FfiNavMeshStats;
 
 /// Copy the loaded navmesh agent type ids into the caller's buffer.
 ///
-/// Returns the number of ids written when the buffer was large enough,
-/// or `-(total)` (a negative count) when truncated, so the caller can
-/// grow and retry. Returns `0` when no navmesh is loaded.
+/// Writes the total id count to `out_required` and copies as many ids as fit.
+/// The caller grows its buffer and retries while `out_required` exceeds the
+/// capacity it passed. A null `out_ids` asks only for the count.
 ///
 /// # Safety
 ///
@@ -20,30 +20,35 @@ use super::FfiNavMeshStats;
 pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
     out_ids: *mut u32,
     out_capacity: u32,
-) -> i32 {
+    out_required: Out<'_, u32>,
+) -> StatusCode {
+    let out_required = match required(out_required) {
+        Ok(out) => out,
+        Err(err) => return report("out_required", err),
+    };
     // SAFETY: C# passes `out_ids` as `out_capacity` writable ids, or null.
     let out_ids = match unsafe { query_out_slice(out_ids, out_capacity) } {
         Ok(out) => out,
-        Err(err) => {
-            report("out_ids", err);
-            return -2;
-        }
+        Err(err) => return report("out_ids", err),
     };
+    out_required.write(0);
     let ids = match read_resource_optional::<NavigationWorld, _>(|nav| nav.loaded_agent_types()) {
         Some(Some(ids)) => ids,
         Some(None) => {
             set_last_error("NavigationWorld resource not found");
-            return -3;
+            return StatusCode::InternalError;
         }
         None => {
             set_last_error("no world pointer set");
-            return -3;
+            return StatusCode::InternalError;
         }
     };
-    if ids.len() > out_capacity as usize {
-        return -(ids.len() as i32);
-    }
-    copy_truncating(out_ids, &ids).required as i32
+    let Ok(total) = u32::try_from(copy_truncating(out_ids, &ids).required) else {
+        set_last_error("loaded agent type count exceeds u32");
+        return StatusCode::InternalError;
+    };
+    out_required.write(total);
+    StatusCode::Ok
 }
 
 /// Read the navmesh statistics for the navmesh loaded for `agent_type_id`.

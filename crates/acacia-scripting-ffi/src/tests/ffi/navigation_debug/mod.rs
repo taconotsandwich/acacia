@@ -105,25 +105,50 @@ fn loaded_agent_types_returns_count_and_writes_buffer() {
     let mut world = world_with_nav(7);
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 4];
+        let mut required = MaybeUninit::<u32>::uninit();
         // SAFETY: `buf` holds 4 writable `u32` slots.
-        let written = unsafe { acacia_nav_debug_loaded_agent_types(buf.as_mut_ptr(), 4) };
-        assert_eq!(written, 1);
+        let status = unsafe {
+            acacia_nav_debug_loaded_agent_types(buf.as_mut_ptr(), 4, Some(&mut required))
+        };
+        assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the count.
+        assert_eq!(unsafe { required.assume_init() }, 1);
         assert_eq!(buf[0], 7);
     })
     .expect("no world is bound");
 }
 
+/// Regression: a truncated read that needs two slots used to return `-2`,
+/// the same value as an invalid argument. It now succeeds and reports the
+/// total through `out_required`.
 #[test]
-fn loaded_agent_types_truncated_returns_negative_count() {
+fn loaded_agent_types_truncated_reports_the_total_and_succeeds() {
     let mut world = world_with_nav(7);
-    let nav = world.resource_mut::<NavigationWorld>();
-    nav.load_navmesh(8, simple_navmesh());
-    nav.load_navmesh(9, simple_navmesh());
+    world
+        .resource_mut::<NavigationWorld>()
+        .load_navmesh(8, simple_navmesh());
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 1];
+        let mut required = MaybeUninit::<u32>::uninit();
         // SAFETY: `buf` holds 1 writable `u32` slot.
-        let written = unsafe { acacia_nav_debug_loaded_agent_types(buf.as_mut_ptr(), 1) };
-        assert_eq!(written, -3, "negative count signals truncation");
+        let status = unsafe {
+            acacia_nav_debug_loaded_agent_types(buf.as_mut_ptr(), 1, Some(&mut required))
+        };
+        assert_eq!(status, StatusCode::Ok, "truncation is not an error");
+        // SAFETY: the export returned Ok, so it wrote the count.
+        assert_eq!(unsafe { required.assume_init() }, 2);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn loaded_agent_types_null_required_reports_the_argument() {
+    let mut world = world_with_nav(7);
+    enter_world(&mut world, |_| {
+        // SAFETY: a null buffer is a size query and is never written.
+        let status = unsafe { acacia_nav_debug_loaded_agent_types(std::ptr::null_mut(), 0, None) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out_required: null pointer");
     })
     .expect("no world is bound");
 }
@@ -189,15 +214,20 @@ fn get_flags_null_out_reports_the_argument() {
 fn loaded_agent_types_null_buffer_reports_the_count() {
     let mut world = world_with_nav(7);
     enter_world(&mut world, |_| {
-        // SAFETY: a null buffer is a size query and is never written.
-        let written = unsafe { acacia_nav_debug_loaded_agent_types(std::ptr::null_mut(), 4) };
-        assert_eq!(written, 1);
-        // SAFETY: as above.
-        let short = unsafe { acacia_nav_debug_loaded_agent_types(std::ptr::null_mut(), 0) };
-        assert_eq!(
-            short, -1,
-            "a capacity below the count still signals truncation"
-        );
+        for capacity in [0, 4] {
+            let mut required = MaybeUninit::<u32>::uninit();
+            // SAFETY: a null buffer is a size query and is never written.
+            let status = unsafe {
+                acacia_nav_debug_loaded_agent_types(
+                    std::ptr::null_mut(),
+                    capacity,
+                    Some(&mut required),
+                )
+            };
+            assert_eq!(status, StatusCode::Ok);
+            // SAFETY: the export returned Ok, so it wrote the count.
+            assert_eq!(unsafe { required.assume_init() }, 1);
+        }
     })
     .expect("no world is bound");
 }
