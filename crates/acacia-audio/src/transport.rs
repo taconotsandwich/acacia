@@ -1,5 +1,6 @@
-use std::sync::atomic::{AtomicPtr, Ordering};
 use std::sync::{Arc, Mutex};
+
+use crossbeam_utils::atomic::AtomicCell;
 
 use crate::mixer::graph::BusGraph;
 use crate::state::RuntimeAudioCommand;
@@ -50,11 +51,16 @@ impl Drop for RuntimeUpdate {
     }
 }
 
-pub(crate) struct Mailbox<T: Send>(AtomicPtr<T>);
+/// A single-value handoff that never blocks either side.
+///
+/// A boxed value is pointer-sized, so the cell swaps it with one atomic
+/// instruction. Replacing an unread value drops it on the publishing thread.
+pub(crate) struct Mailbox<T>(AtomicCell<Option<Box<T>>>);
 
-impl<T: Send> Default for Mailbox<T> {
+impl<T> Default for Mailbox<T> {
     fn default() -> Self {
-        Self(AtomicPtr::new(std::ptr::null_mut()))
+        const { assert!(AtomicCell::<Option<Box<T>>>::is_lock_free()) };
+        Self(AtomicCell::new(None))
     }
 }
 
@@ -70,40 +76,15 @@ impl RuntimeMailbox {
     }
 }
 
-impl<T: Send> Mailbox<T> {
+impl<T> Mailbox<T> {
+    /// Publish `value` off the callback, dropping any unread one here.
     pub(crate) fn put(&self, value: Box<T>) {
-        let next = Box::into_raw(value);
-        let previous = self.0.swap(next, Ordering::AcqRel);
-        if !previous.is_null() {
-            // Each swap transfers exclusive ownership of the previous box.
-            // Publishing and replacing an unread update happen off callback.
-            // SAFETY: only `put` stores into the slot, and always a pointer from
-            // `Box::into_raw`; this swap removed `previous` from the slot, so no
-            // other `put` or `take` can reach it and this call frees it once.
-            unsafe {
-                drop(Box::from_raw(previous));
-            }
-        }
+        drop(self.0.swap(Some(value)));
     }
 
+    /// The callback sends the taken box through reclamation after applying it.
     pub(crate) fn take(&self) -> Option<Box<T>> {
-        let update = self.0.swap(std::ptr::null_mut(), Ordering::AcqRel);
-        if update.is_null() {
-            None
-        } else {
-            // Only the successful swap owns this allocation. The callback
-            // sends the emptied box through reclamation after applying it.
-            // SAFETY: `update` is non-null, so `put` stored it from
-            // `Box::into_raw`; this swap left null behind, so no other `take`
-            // or `put` can reach it and the box is rebuilt exactly once.
-            Some(unsafe { Box::from_raw(update) })
-        }
-    }
-}
-
-impl<T: Send> Drop for Mailbox<T> {
-    fn drop(&mut self) {
-        drop(self.take());
+        self.0.take()
     }
 }
 
