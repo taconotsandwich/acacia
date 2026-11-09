@@ -29,13 +29,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let csharp_out = get_arg(&args, "--csharp-out").map(PathBuf::from);
     let editor_routes_out = get_arg(&args, "--editor-routes-out").map(PathBuf::from);
     let header_out = get_arg(&args, "--header-out").map(PathBuf::from);
-    let audio_bus_config = get_arg(&args, "--audio-bus-config").map(PathBuf::from);
-    let audio_bus_csharp_out = get_arg(&args, "--audio-bus-csharp-out").map(PathBuf::from);
-    let audio_bus_next_id = has_flag(&args, "--audio-bus-next-id");
-    let audio_bus_namespace =
-        get_arg(&args, "--audio-bus-namespace").unwrap_or_else(|| "Acacia.Engine".to_string());
-    let audio_bus_class =
-        get_arg(&args, "--audio-bus-class").unwrap_or_else(|| "ProjectAudioBuses".to_string());
 
     let timeline_input = get_arg(&args, "--timeline-input").map(PathBuf::from);
     let timeline_out = get_arg(&args, "--timeline-out").map(PathBuf::from);
@@ -81,49 +74,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         std::fs::write(path, acacia_bindgen::emit_editor_routes::emit())?;
         eprintln!("Wrote {}", path.display());
-    }
-
-    if let Some(config_path) = &audio_bus_config {
-        if audio_bus_next_id {
-            let source = std::fs::read_to_string(config_path)?;
-            let next_id = acacia_bindgen::audio_bus_gen::next_available_project_bus_id(
-                &source,
-                config_path.display().to_string(),
-            )?;
-            println!("{next_id}");
-        }
-
-        if audio_bus_csharp_out.is_some() || csharp_out.is_some() {
-            let output_path = match &audio_bus_csharp_out {
-                Some(path) => path.clone(),
-                None => csharp_out
-                    .as_ref()
-                    .map(|dir| dir.join("ProjectAudioBuses.g.cs"))
-                    .ok_or_else(|| {
-                        std::io::Error::new(
-                            std::io::ErrorKind::InvalidInput,
-                            "--audio-bus-config requires --audio-bus-csharp-out or --csharp-out",
-                        )
-                    })?,
-            };
-            let buses = acacia_bindgen::audio_bus_gen::load_audio_bus_config(config_path)?;
-            let content = acacia_bindgen::audio_bus_gen::emit_csharp_audio_buses(
-                &buses,
-                &audio_bus_namespace,
-                &audio_bus_class,
-            )?;
-            if let Some(parent) = output_path.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            std::fs::write(&output_path, content)?;
-            eprintln!("Wrote {}", output_path.display());
-        } else if !audio_bus_next_id {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "--audio-bus-config requires --audio-bus-csharp-out, --csharp-out, or --audio-bus-next-id",
-            )
-            .into());
-        }
     }
 
     if let Some(input_path) = &timeline_input {

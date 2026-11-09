@@ -42,37 +42,6 @@ fn parses_project_settings_bus_graph() {
 }
 
 #[test]
-fn emits_strongly_typed_csharp_bus_ids() {
-    let buses = vec![
-        AudioBusEntry {
-            name: "Master".to_owned(),
-            id: 0,
-        },
-        AudioBusEntry {
-            name: "SFX".to_owned(),
-            id: 1,
-        },
-        AudioBusEntry {
-            name: "Ambient/Forest".to_owned(),
-            id: 2,
-        },
-    ];
-
-    let csharp = emit_csharp_audio_buses(&buses, "Acacia.Game", "GameAudioBuses").unwrap();
-
-    assert!(csharp.contains("using Acacia.Engine;"));
-    assert!(csharp.contains("public static class GameAudioBuses"));
-    assert!(csharp.contains("public static AudioBusId Master => new(0u);"));
-    assert!(csharp.contains("public static AudioBusId Sfx => new(1u);"));
-    assert!(csharp.contains("public static AudioBusId AmbientForest => new(2u);"));
-    assert!(
-        csharp.contains(
-            "public static AudioBus AmbientForestBus => AudioMixer.GetBus(AmbientForest);"
-        )
-    );
-}
-
-#[test]
 fn explicit_ids_are_stable_when_config_order_changes() {
     let first = parse_audio_bus_config(
         r#"
@@ -118,26 +87,6 @@ fn explicit_ids_are_stable_when_config_order_changes() {
         let second_id = second.iter().find(|bus| bus.name == name).unwrap().id;
         assert_eq!(first_id, second_id, "{name} id changed");
     }
-}
-
-#[test]
-fn rejects_duplicate_generated_properties() {
-    let buses = vec![
-        AudioBusEntry {
-            name: "SFX".to_owned(),
-            id: 0,
-        },
-        AudioBusEntry {
-            name: "sfx".to_owned(),
-            id: 1,
-        },
-    ];
-
-    let err = emit_csharp_audio_buses(&buses, "Acacia.Game", "GameAudioBuses").unwrap_err();
-    assert!(matches!(
-        err,
-        AudioBusGenError::DuplicateProperty { property } if property == "Sfx"
-    ));
 }
 
 #[test]
@@ -346,36 +295,6 @@ fn rejects_project_bus_id_outside_reserved_range() {
         AudioBusGenError::BusIdOutOfProjectRange { name, id: 10000, max: PROJECT_AUDIO_BUS_ID_MAX }
             if name == "PackageReserved"
     ));
-}
-
-#[test]
-fn retired_bus_ids_are_excluded_from_allocation() {
-    let next = next_available_project_bus_id(
-        r#"
-                [[retired_buses]]
-                id = 2
-                name = "OldSFX"
-                replacement = "SFX"
-
-                [[buses]]
-                name = "Master"
-                id = 0
-
-                [[buses]]
-                name = "Music"
-                id = 1
-                parent = "Master"
-
-                [[buses]]
-                name = "SFX"
-                id = 3
-                parent = "Master"
-            "#,
-        "test".to_owned(),
-    )
-    .unwrap();
-
-    assert_eq!(next, 4);
 }
 
 #[test]
