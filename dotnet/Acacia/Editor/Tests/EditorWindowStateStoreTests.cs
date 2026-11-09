@@ -59,8 +59,8 @@ public sealed class EditorWindowStateStoreTests
         switch (mutation)
         {
             case "magic": bytes[0] ^= 1; break;
-            case "version": bytes[4] = 0xff; break;
-            case "codec": bytes[6] = 2; break;
+            case "version": BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), ushort.MaxValue); break;
+            case "codec": BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), ushort.MaxValue); break;
             case "length": BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(8), 0); break;
             case "checksum": bytes[^1] ^= 1; break;
             case "truncated": bytes = bytes[..^1]; break;

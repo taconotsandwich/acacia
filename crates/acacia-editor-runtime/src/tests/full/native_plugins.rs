@@ -510,7 +510,7 @@ fn refreshing_reports_an_unreadable_script_manifest() {
     for (case, contents) in [
         (
             "stale",
-            r#"{"schema":2,"abi_revision":1,"scripts":[],"data":[]}"#,
+            r#"{"schema":4294967295,"abi_revision":1,"scripts":[],"data":[]}"#,
         ),
         ("malformed", "{ not a manifest"),
     ] {

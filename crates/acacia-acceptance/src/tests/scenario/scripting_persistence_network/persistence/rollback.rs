@@ -14,7 +14,7 @@ const CORRUPT_EVIDENCE_ID: &str = "acceptance.runtime-persistence-corrupt-rollba
 const UNSUPPORTED_SCENARIO_ID: &str = "runtime-persistence-unsupported-schema-rollback-001";
 const UNSUPPORTED_EVIDENCE_ID: &str =
     "acceptance.runtime-persistence-unsupported-schema-rollback-001";
-const UNSUPPORTED_SCHEMA: u32 = 2;
+const UNSUPPORTED_SCHEMA: u32 = u32::MAX;
 
 #[derive(Clone, Copy)]
 struct RollbackControl {
@@ -83,7 +83,10 @@ fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
 fn unsupported_schema_requires_a_typed_versioned_error_without_committing_or_rewriting() {
     let (mut scope, scenario_root, source_artifact) = persistence_scope();
     let harness = PersistenceHarness::install(&scope);
-    assert_eq!(REVIEWED_SCHEMA, 1, "the reviewed schema-2 control is exact");
+    assert_eq!(
+        REVIEWED_SCHEMA, 1,
+        "the reviewed maximum-schema control is exact"
+    );
     let unsupported_schema = UNSUPPORTED_SCHEMA;
     let unsupported = with_schema(approved_save_bytes(), unsupported_schema);
     let structurally_valid = inspect_save(&unsupported).unwrap();
@@ -173,8 +176,8 @@ fn corrupt_controls() -> [RollbackControl; 3] {
 fn unsupported_controls() -> [RollbackControl; 3] {
     [
         RollbackControl {
-            control_id: "control.persistence-unsupported-schema-rollback.accepts-schema-two",
-            mutation_id: "mutation.persistence-unsupported-schema-rollback.accepts-schema-two",
+            control_id: "control.persistence-unsupported-schema-rollback.accepts-maximum-schema",
+            mutation_id: "mutation.persistence-unsupported-schema-rollback.accepts-maximum-schema",
             mutation: RollbackMutation::AcceptsInput,
             detected_as: RollbackViolation::UnexpectedLoadOutcome,
         },

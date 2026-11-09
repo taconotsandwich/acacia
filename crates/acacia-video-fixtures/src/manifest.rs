@@ -39,7 +39,7 @@ pub(super) fn write_manifest(
     let format_version = version_string(ff::format::version());
     let mut json = String::new();
     writeln!(json, "{{").expect("write to String");
-    writeln!(json, "  \"schema\": 2,").expect("write to String");
+    writeln!(json, "  \"schema\": 1,").expect("write to String");
     writeln!(
         json,
         "  \"profile_set\": {},",

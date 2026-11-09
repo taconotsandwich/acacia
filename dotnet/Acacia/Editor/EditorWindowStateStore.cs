@@ -9,7 +9,7 @@ internal sealed record EditorWindowStateLocation(string ProjectIdentity, string 
 internal sealed class EditorWindowStateStore
 {
     private static ReadOnlySpan<byte> Magic => "AEWS"u8;
-    private const ushort Version = 2;
+    private const ushort Version = 1;
     private const int MaximumBytes = 16 * 1024 * 1024;
     private const int MaximumWindows = 4096;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);

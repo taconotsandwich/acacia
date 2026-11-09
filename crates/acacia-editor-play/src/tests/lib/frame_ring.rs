@@ -238,12 +238,12 @@ fn mapping_with_a_wrong_magic_or_version_is_rejected() {
         file.write_all(bytes).unwrap();
     };
 
-    patch(8, &4u32.to_ne_bytes());
+    patch(8, &u32::MAX.to_ne_bytes());
     assert!(matches!(
         FrameRing::open(&path, descriptor(1, 8, 4)),
-        Err(FrameRingError::Version { found: 4 })
+        Err(FrameRingError::Version { found: u32::MAX })
     ));
-    patch(8, &3u32.to_ne_bytes());
+    patch(8, &1u32.to_ne_bytes());
     FrameRing::open(&path, descriptor(1, 8, 4)).expect("the restored header");
 
     patch(0, b"NOTARING");

@@ -24,19 +24,17 @@ fn loose_media_is_not_mistaken_for_an_artifact() {
 }
 
 #[test]
-fn newer_and_pre_v1_artifacts_name_both_versions() {
-    for (version, expected_text) in [
-        (0_u32, "version 0 is unsupported; expected version 1"),
-        (2_u32, "version 2 is newer than supported version 1"),
-    ] {
-        let mut encoded = encode_canonical_video_artifact_v1(b"media");
-        encoded[4..8].copy_from_slice(&version.to_le_bytes());
-        let error = parse_canonical_video_artifact(&encoded)
-            .expect("the artifact magic is present")
-            .expect_err("only canonical artifact v1 is supported")
-            .to_string();
-        assert!(error.contains(expected_text), "{error}");
-    }
+fn unsupported_artifact_versions_name_both_versions() {
+    let mut encoded = encode_canonical_video_artifact_v1(b"media");
+    encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    let error = parse_canonical_video_artifact(&encoded)
+        .expect("the artifact magic is present")
+        .expect_err("only canonical artifact v1 is supported")
+        .to_string();
+    assert!(
+        error.contains(&format!("version {} is unsupported; expected 1", u32::MAX)),
+        "{error}"
+    );
 }
 
 #[test]

@@ -193,7 +193,7 @@ fn runtime_build_input(build_dir: &Path) -> RuntimeBuildInput {
         .unwrap_or_else(|| panic!("{} must contain a TOML table", path.display()));
     assert_eq!(
         table.get("version").and_then(toml::Value::as_integer),
-        Some(2),
+        Some(1),
         "unsupported runtime build receipt {}",
         path.display()
     );

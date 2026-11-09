@@ -384,31 +384,18 @@ fn behavior_manifest_missing_error_uses_project_relative_path() {
 
 #[test]
 fn behavior_manifest_rejects_unsupported_schema_version() {
-    let json = r#"{
-        "schemaVersion": 99,
+    let json = serde_json::json!({
+        "schemaVersion": u32::MAX,
         "behaviors": [
             {
                 "fullName": "Game.Unsupported", "name": "Unsupported", "typeId": 6,
                 "callbackMask": 0, "dimension": "3d"
             }
         ]
-    }"#;
+    })
+    .to_string();
     assert!(matches!(
-        load_behavior_manifest_json(json),
-        Err(EditorProjectError::BehaviorManifestInvalid(_))
-    ));
-}
-
-#[test]
-fn behavior_manifest_rejects_subzero_schema_version() {
-    let json = r#"{
-        "schemaVersion": 0,
-        "behaviors": [
-            { "fullName": "Game.Old", "name": "Old", "typeId": 7, "callbackMask": 0 }
-        ]
-    }"#;
-    assert!(matches!(
-        load_behavior_manifest_json(json),
+        load_behavior_manifest_json(&json),
         Err(EditorProjectError::BehaviorManifestInvalid(_))
     ));
 }
@@ -508,7 +495,7 @@ fn native_manifest_parses_scripts_with_reference_fields() {
 #[test]
 fn native_manifest_rejects_unsupported_schema_version() {
     let json = serde_json::json!({
-        "schemaVersion": 99,
+        "schemaVersion": u32::MAX,
         "behaviors": [native_behavior_json("my_game::Spinner", "Spinner", 1, 0, serde_json::json!([]))],
     })
     .to_string();

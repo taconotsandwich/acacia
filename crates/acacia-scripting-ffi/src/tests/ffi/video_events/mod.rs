@@ -99,12 +99,12 @@ fn read_drains_lifecycle_events() {
 fn abi_mismatch_is_rejected_before_touching_the_event_buffer() {
     let mut out = blank_event();
     out.entity = 0xABCD;
-    out.abi_version = 99;
+    out.abi_version = u32::MAX;
     let before = out;
 
     for (version, reason) in [
         (0, "predates first supported version"),
-        (VIDEO_ABI_V1 + 1, "is newer than supported version"),
+        (u32::MAX, "is newer than supported version"),
     ] {
         // SAFETY: `&mut out` is one live, aligned `FfiVideoEvent` on this frame and capacity 1 is
         // passed, which meets the contract; the unsupported `version` is refused by
