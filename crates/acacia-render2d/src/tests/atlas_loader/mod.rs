@@ -28,7 +28,6 @@ fn loader_preserves_atlas_metadata_and_texture_dependency() {
     assert_eq!(ctx.dependencies, vec![texture_id]);
     #[cfg(feature = "render")]
     assert_eq!(atlas.texture.as_ref().map(Handle::id), Some(texture_id));
-    #[cfg(not(feature = "render"))]
     assert_eq!(atlas.source_texture, texture_id);
     assert_eq!(atlas.key, "world");
     assert_eq!(atlas.width, 256);
