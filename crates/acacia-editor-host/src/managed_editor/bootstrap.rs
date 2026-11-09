@@ -7,7 +7,7 @@ use super::producer::{DeclarationProducer, default_declaration_producer};
 use super::{ManagedEditorLoadError, required_file, shared_managed_editor_host};
 
 pub(super) type LoadStartupDeclarationsFn = StartupStringResultFn;
-pub(super) type FreeStartupDeclarationsFn = unsafe extern "C" fn();
+pub(super) type FreeStartupDeclarationsFn = extern "C" fn();
 type CommitStartupDeclarationsFn = StartupResultFn;
 /// A call that writes a pinned UTF-8 result the managed side keeps until the
 /// next call of its kind.
@@ -17,7 +17,7 @@ pub(super) type StartupStringFn = unsafe extern "C" fn(*const u8, i32) -> i32;
 /// [`StartupResultFn`] does.
 pub(super) type StartupStringResultFn =
     unsafe extern "C" fn(*const u8, i32, *mut *mut u8, *mut i32) -> i32;
-pub(super) type StartupShutdownFn = unsafe extern "C" fn();
+pub(super) type StartupShutdownFn = extern "C" fn();
 
 pub(super) const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
 pub(super) static STARTUP_LOAD_GATE: Mutex<()> = Mutex::new(());
@@ -100,8 +100,7 @@ pub(super) fn coreclr_declarations(
     let rc = unsafe { load(bytes.as_ptr(), bytes_len, &mut result_ptr, &mut result_len) };
     if rc != 0 {
         let detail = read_error(host.runtime(), &editor_dll);
-        // SAFETY: `FreeStartupDeclarations` takes no arguments.
-        unsafe { free() };
+        free();
         return Err(ManagedEditorLoadError::BootstrapFailed { code: rc, detail });
     }
 
@@ -132,8 +131,7 @@ pub(super) fn coreclr_declarations(
         validate(&declarations)?;
         Ok(declarations)
     })();
-    // SAFETY: `FreeStartupDeclarations` takes no arguments.
-    unsafe { free() };
+    free();
     declarations
 }
 

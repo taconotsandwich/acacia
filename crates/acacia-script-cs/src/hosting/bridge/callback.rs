@@ -17,8 +17,7 @@ pub(super) fn require_managed_abi(
     let version: ManagedVersionFn =
         unsafe { runtime.get_function_pointer(assembly_path, type_name, method_name) }
             .map_err(callback_error(type_name, method_name))?;
-    // SAFETY: the version entry takes no arguments and only returns a value.
-    let actual = unsafe { version() };
+    let actual = version();
     validate_managed_abi(actual, host_kind)
 }
 

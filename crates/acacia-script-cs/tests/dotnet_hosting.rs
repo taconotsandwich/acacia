@@ -290,7 +290,7 @@ fn assembly_not_found_error() {
 
     // SAFETY: the lookup is expected to fail, and nothing is called through
     // the result.
-    let result: Result<unsafe extern "C" fn(), _> = unsafe {
+    let result: Result<extern "C" fn(), _> = unsafe {
         runtime.get_function_pointer(
             Path::new("/nonexistent/assembly.dll"),
             "Foo.Bar, Foo",
@@ -307,7 +307,7 @@ fn function_not_found_error() {
 
     // SAFETY: the lookup is expected to fail, and nothing is called through
     // the result.
-    let result: Result<unsafe extern "C" fn(), _> = unsafe {
+    let result: Result<extern "C" fn(), _> = unsafe {
         runtime.get_function_pointer(
             &assembly_path,
             "TestAssembly.TestClass, TestAssembly",

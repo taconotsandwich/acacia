@@ -372,8 +372,7 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
         host.runtime()
             .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "ShutdownStartupSession")
     }?;
-    // SAFETY: the shutdown entry takes no arguments.
-    unsafe { shutdown() };
+    shutdown();
     Ok(())
 }
 

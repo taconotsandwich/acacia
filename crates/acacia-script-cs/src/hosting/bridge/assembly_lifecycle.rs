@@ -5,10 +5,10 @@ use super::callback::{callback_error, require_managed_abi};
 use super::managed_types;
 use crate::hosting::runtime::ScriptingError;
 
-type ManagedBootstrapFn = unsafe extern "C" fn() -> i32;
+type ManagedBootstrapFn = extern "C" fn() -> i32;
 type ManagedInitializeGameplayAssemblyFn =
     unsafe extern "C" fn(assembly_path_ptr: *const u8, assembly_path_len: i32) -> i32;
-type ManagedShutdownGameplayAssemblyFn = unsafe extern "C" fn() -> i32;
+type ManagedShutdownGameplayAssemblyFn = extern "C" fn() -> i32;
 
 impl CoreClrHost {
     pub fn initialize_project_assembly(&self, assembly: &Path) -> Result<(), ScriptingError> {
@@ -36,9 +36,7 @@ impl CoreClrHost {
         .map_err(callback_error(&bootstrap_type, "InitializeForAcaciaHost"))?;
         // A message left by an earlier bootstrap belongs to that failure.
         acacia_scripting_core::bootstrap_error::take();
-        // SAFETY: The pointer was resolved from an UnmanagedCallersOnly method
-        // with the ManagedBootstrapFn signature.
-        let rc = unsafe { init() };
+        let rc = init();
         if rc == 0 {
             Ok(())
         } else {
@@ -102,9 +100,7 @@ impl CoreClrHost {
             managed_types::RELOAD_BRIDGE,
             "ShutdownGameplayAssembly",
         ))?;
-        // SAFETY: The pointer was resolved from an UnmanagedCallersOnly method
-        // with the ManagedShutdownGameplayAssemblyFn signature.
-        let rc = unsafe { shutdown() };
+        let rc = shutdown();
         if rc == 0 {
             Ok(())
         } else {

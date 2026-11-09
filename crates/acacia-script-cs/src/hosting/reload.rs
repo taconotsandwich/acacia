@@ -16,9 +16,9 @@ pub type ApplyPatchFn = unsafe extern "C" fn(
     il_delta_ptr: *const u8,
     il_delta_len: i32,
 ) -> i32;
-pub type GetReloadModeFn = unsafe extern "C" fn() -> i32;
-pub type PrepareForReloadFn = unsafe extern "C" fn() -> i32;
-pub type CompleteReloadFn = unsafe extern "C" fn() -> i32;
+pub type GetReloadModeFn = extern "C" fn() -> i32;
+pub type PrepareForReloadFn = extern "C" fn() -> i32;
+pub type CompleteReloadFn = extern "C" fn() -> i32;
 
 /// Reload mode detected by the managed side.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,8 +98,7 @@ pub fn re_resolve_callbacks(
 /// Returns Ok(()) on success or an error description.
 pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), String> {
     // Step 1: Prepare (tells managed side to snapshot state)
-    // SAFETY: `PrepareForReload` takes no arguments.
-    let rc = unsafe { (callbacks.prepare_for_reload)() };
+    let rc = (callbacks.prepare_for_reload)();
     if rc != 0 {
         return Err(format!("prepare_for_reload failed with code {}", rc));
     }
@@ -114,8 +113,7 @@ pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), String> {
     }
 
     // Step 3: Complete reload (managed side unloads old ALC, loads new assembly)
-    // SAFETY: `CompleteReload` takes no arguments.
-    let rc = unsafe { (callbacks.complete_reload)() };
+    let rc = (callbacks.complete_reload)();
     if rc != 0 {
         return Err(format!("complete_reload failed with code {}", rc));
     }
