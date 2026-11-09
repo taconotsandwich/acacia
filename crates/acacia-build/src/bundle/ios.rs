@@ -28,9 +28,9 @@ const REQUIRED_INFO_PLIST_KEYS: [&str; 9] = [
     "UIApplicationSceneManifest",
 ];
 
-/// Oldest iOS the generated project targets. Xcode 26 and 27 refuse deployment
-/// targets below 15.0, so the floor follows the SDK's supported range.
-pub(super) const IOS_DEPLOYMENT_TARGET: &str = "15.0";
+/// Oldest iOS the generated project targets. The window scene sizes its
+/// window from `UIWindowSceneGeometry.coordinateSpace`, which iOS 26 added.
+pub(super) const IOS_DEPLOYMENT_TARGET: &str = "26.0";
 
 pub fn bundle_ios(
     output_dir: &Path,

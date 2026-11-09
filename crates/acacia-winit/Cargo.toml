@@ -45,7 +45,7 @@ winit = { workspace = true, default-features = false, features = ["android-nativ
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSObject", "NSString"] }
-objc2-ui-kit = { version = "=0.3.2", default-features = false, features = ["UIResponder", "UIScene", "UISceneDefinitions", "UISceneOptions", "UISceneSession", "UIView", "UIWindow", "UIWindowScene", "objc2-core-foundation"] }
+objc2-ui-kit = { version = "=0.3.2", default-features = false, features = ["UIResponder", "UIScene", "UISceneDefinitions", "UISceneOptions", "UISceneSession", "UIView", "UIWindow", "UIWindowScene", "UIWindowSceneGeometry", "objc2-core-foundation"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # AT-SPI is the Linux accessibility bus; async-io is the executor its adapter
