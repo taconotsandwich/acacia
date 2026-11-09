@@ -172,12 +172,12 @@ fn null_id_and_outs_report_the_argument() {
         let bytes = *AssetId::new().uuid().as_bytes();
         assert_eq!(acacia_animator2d_play(entity, Some(&bytes)), StatusCode::Ok);
         assert_eq!(
-            acacia_animator2d_current_frame(entity, None),
+            acacia_animator2d_current_frame(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");
         assert_eq!(
-            acacia_animator2d_just_finished(entity, None),
+            acacia_animator2d_just_finished(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");

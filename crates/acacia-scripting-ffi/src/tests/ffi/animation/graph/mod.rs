@@ -156,7 +156,7 @@ fn graph_ids_must_not_be_null() {
     );
     assert_eq!(peek_last_error(), "asset_id_ptr: null pointer");
     assert_eq!(
-        acacia_animator3d_graph(FfiEntity(1), None),
+        acacia_animator3d_graph(FfiEntity(1), Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_asset_id_ptr: null pointer");

@@ -60,7 +60,8 @@ pub extern "C" fn acacia_input_get_value(
     if out_value.is_null() {
         return report("out_value", ArgError::Null { len: None });
     }
-    out_value.write(0.0);
+    let mut out_value = out_value;
+    out_value.reborrow().write(0.0);
     read_user(user_index, |_, user| {
         if let Some(action) = action_id_from_ffi(action_id) {
             out_value.write(user.intent_log.current_value(action).as_f32());
@@ -90,7 +91,8 @@ pub extern "C" fn acacia_input_get_value_vec2(
     if out_value.is_null() {
         return report("out_value", ArgError::Null { len: None });
     }
-    out_value.write(FfiVec2 { x: 0.0, y: 0.0 });
+    let mut out_value = out_value;
+    out_value.reborrow().write(FfiVec2 { x: 0.0, y: 0.0 });
     read_user(user_index, |_, user| {
         if let Some(action) = action_id_from_ffi(action_id) {
             let [x, y] = user.intent_log.current_value(action).as_vec2();
@@ -110,7 +112,8 @@ pub extern "C" fn acacia_input_get_value_tagged(
     if out_value.is_null() {
         return report("out_value", ArgError::Null { len: None });
     }
-    out_value.write(ffi_control_value_none());
+    let mut out_value = out_value;
+    out_value.reborrow().write(ffi_control_value_none());
     read_user(user_index, |input, user| {
         if let Some(action) = action_id_from_ffi(action_id) {
             let value =
@@ -147,7 +150,8 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
         Ok(out) => out,
         Err(err) => return report("out_ptr", err),
     };
-    out_required.write(0);
+    let mut out_required = out_required;
+    out_required.reborrow().write(0);
     read_user(user_index, |input, user| {
         let Some(action) = action_id_from_ffi(action_id) else {
             set_last_error("invalid action id");

@@ -105,7 +105,8 @@ pub extern "C" fn acacia_behavior_snapshot_len(
     if out_len.is_null() {
         return report("out_len", ArgError::Null { len: None });
     }
-    out_len.write(0);
+    let mut out_len = out_len;
+    out_len.reborrow().write(0);
     match capture_snapshot(entity, script_type_id, attachment_identity, handle) {
         Ok(bytes) => {
             out_len.write(bytes.len() as i32);
@@ -131,7 +132,8 @@ pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
     if out_written.is_null() {
         return report("out_written", ArgError::Null { len: None });
     }
-    out_written.write(0);
+    let mut out_written = out_written;
+    out_written.reborrow().write(0);
     // SAFETY: C# passes `buffer` as `buffer_len` writable bytes.
     let buffer = unsafe { out_slice(buffer, buffer_len) };
     // A bad length is refused before the snapshot is taken, a bad pointer after.

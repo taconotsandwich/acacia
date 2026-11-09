@@ -56,7 +56,8 @@ fn parameter_getter_null_out_reports_the_argument() {
     let len = name.len() as i32;
     enter_world(&mut world, |_| {
         // SAFETY: `name` holds `len` readable bytes.
-        let status = unsafe { acacia_animator3d_get_float(entity, name.as_ptr(), len, None) };
+        let status =
+            unsafe { acacia_animator3d_get_float(entity, name.as_ptr(), len, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
 
@@ -67,7 +68,7 @@ fn parameter_getter_null_out_reports_the_argument() {
         );
         assert_eq!(speed, 1.0);
         assert_eq!(
-            acacia_animator3d_get_speed(entity, None),
+            acacia_animator3d_get_speed(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");

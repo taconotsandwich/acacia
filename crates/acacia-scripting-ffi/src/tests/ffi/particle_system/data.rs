@@ -43,16 +43,17 @@ fn set_parameter(
 
 #[cfg(feature = "acacia-particles3d")]
 fn reset_parameter(entity: FfiEntity, name: &str) -> FfiBool {
+    let mut removed = FfiBool(u8::MAX);
     // SAFETY: `name` is `name.len()` readable bytes.
-    let (code, removed) = out_value(|out| unsafe {
+    let code = unsafe {
         acacia_particle_system_reset_parameter(
             entity,
             CPU_3D,
             name.as_ptr(),
             name.len() as i32,
-            out,
+            Out::from(&mut removed),
         )
-    });
+    };
     assert_eq!(code, StatusCode::Ok);
     removed
 }
@@ -178,9 +179,15 @@ fn parameter_overrides_cross_by_name() {
         assert_eq!(code, StatusCode::Ok);
         assert_eq!(has, FfiBool::FALSE);
         // SAFETY: `name` is 5 readable bytes.
-        let (code, _) = out_value(|out| unsafe {
-            acacia_particle_system_get_parameter(entity, CPU_3D, name.as_ptr(), 5, out)
-        });
+        let code = unsafe {
+            acacia_particle_system_get_parameter(
+                entity,
+                CPU_3D,
+                name.as_ptr(),
+                5,
+                Out::from(&mut value(u8::MAX, f32::NAN)),
+            )
+        };
         assert_eq!(
             code,
             StatusCode::InvalidArgument,
@@ -292,7 +299,7 @@ fn cpu_particles_can_be_written_and_read_back() {
 
         // SAFETY: a null buffer with count 0 is empty and never read.
         let code = unsafe {
-            acacia_particle_system_set_particles(entity, CPU_3D, std::ptr::null(), 0, None)
+            acacia_particle_system_set_particles(entity, CPU_3D, std::ptr::null(), 0, Out::null())
         };
         assert_eq!(
             code,
@@ -342,7 +349,7 @@ fn particles_of_a_2d_system_lie_in_the_plane() {
         let written = [particle(1.0, 0.0)];
         // SAFETY: `written` is 1 readable record.
         let code = unsafe {
-            acacia_particle_system_set_particles(entity, CPU_2D, written.as_ptr(), 1, None)
+            acacia_particle_system_set_particles(entity, CPU_2D, written.as_ptr(), 1, Out::null())
         };
         assert_eq!(code, StatusCode::Ok);
         let (read_back, count) = read(entity, CPU_2D, 1);
@@ -367,7 +374,7 @@ fn gpu_particles_cannot_be_read_or_written() {
         let written = [particle(0.0, 0.0)];
         // SAFETY: `written` is 1 readable record.
         let code = unsafe {
-            acacia_particle_system_set_particles(entity, GPU_3D, written.as_ptr(), 1, None)
+            acacia_particle_system_set_particles(entity, GPU_3D, written.as_ptr(), 1, Out::null())
         };
         assert_eq!(code, StatusCode::InvalidArgument);
         // SAFETY: a null buffer with a capacity is rejected before anything is written.
@@ -396,19 +403,19 @@ fn particle_buffer_errors_name_the_argument() {
         let mut out = [particle(0.0, 0.0); 2];
         // SAFETY: `out` is 2 writable records.
         let code = unsafe {
-            acacia_particle_system_get_particles(entity, CPU_3D, out.as_mut_ptr(), 2, None)
+            acacia_particle_system_get_particles(entity, CPU_3D, out.as_mut_ptr(), 2, Out::null())
         };
         assert_eq!(code, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_count: null pointer");
         // SAFETY: a negative capacity is rejected before anything is written.
-        let (code, _) = out_value(|out| unsafe {
-            acacia_particle_system_get_particles(entity, CPU_3D, out.as_mut_ptr(), -1, out)
+        let (code, _) = out_value(|count| unsafe {
+            acacia_particle_system_get_particles(entity, CPU_3D, out.as_mut_ptr(), -1, count)
         });
         assert_eq!(code, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_particles: negative length -1");
         // SAFETY: a null buffer with a count is rejected before it is read.
         let code = unsafe {
-            acacia_particle_system_set_particles(entity, CPU_3D, std::ptr::null(), 1, None)
+            acacia_particle_system_set_particles(entity, CPU_3D, std::ptr::null(), 1, Out::null())
         };
         assert_eq!(code, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "particles: null pointer with length 1");

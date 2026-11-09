@@ -132,7 +132,7 @@ fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
 fn a_null_snapshot_output_names_the_argument() {
     let (mut world, id) = world_with_surface();
     let status = enter_world(&mut world, |_| {
-        acacia_video_read_snapshot(VIDEO_ABI_V1, id.token().get(), None)
+        acacia_video_read_snapshot(VIDEO_ABI_V1, id.token().get(), Out::null())
     })
     .expect("no world is bound");
 

@@ -30,7 +30,8 @@ pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
         Ok(out) => out,
         Err(err) => return report("out_ids", err),
     };
-    out_required.write(0);
+    let mut out_required = out_required;
+    out_required.reborrow().write(0);
     let ids = match read_resource_optional::<NavigationWorld, _>(|nav| nav.loaded_agent_types()) {
         Some(Some(ids)) => ids,
         Some(None) => {

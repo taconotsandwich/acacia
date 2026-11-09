@@ -1,5 +1,5 @@
 use acacia_scripting_core::abi::{
-    In, Out, copy_exact, out_slice, query_out_slice, required, slice, utf8,
+    ArgError, In, Out, copy_exact, out_slice, query_out_slice, required, slice, utf8,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{

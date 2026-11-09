@@ -326,12 +326,12 @@
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(state, HandleState::Missing as u8);
             assert_eq!(
-                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, None),
+                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, Out::null()),
                 StatusCode::InvalidArgument
             );
             assert_eq!(peek_last_error(), "out_count: null pointer");
             assert_eq!(
-                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, None),
+                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, Out::null()),
                 StatusCode::InvalidArgument
             );
             assert_eq!(peek_last_error(), "out_state: null pointer");

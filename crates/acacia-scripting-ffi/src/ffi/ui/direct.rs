@@ -28,8 +28,10 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
     if out_len.is_null() {
         return report("out_len", ArgError::Null { len: None });
     }
-    out_message.write(std::ptr::null_mut());
-    out_len.write(0);
+    let mut out_message = out_message;
+    let mut out_len = out_len;
+    out_message.reborrow().write(std::ptr::null_mut());
+    out_len.reborrow().write(0);
     // SAFETY: C# passes `input` as `input_len` readable bytes.
     let input = match unsafe { slice(input, input_len) } {
         Ok(input) => input,

@@ -292,7 +292,7 @@ fn bad_buffers_name_the_argument() {
     assert_eq!(peek_last_error(), "buffer: negative length -1");
 
     // SAFETY: a null name with a length is refused before it is read.
-    let (status, _) = out_value(|out| unsafe {
+    let status = unsafe {
         acacia_behavior_force_state(
             entity,
             1,
@@ -302,9 +302,9 @@ fn bad_buffers_name_the_argument() {
             2,
             std::ptr::null(),
             0,
-            out,
+            Out::from(&mut blank_yield()),
         )
-    });
+    };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "region_ptr: null pointer with length 2");
 }
@@ -328,7 +328,7 @@ fn null_empty_values_reach_the_vm_like_live_empty_values() {
         for region_ptr in pointers {
             for state_ptr in pointers {
                 // SAFETY: both lengths are zero, so neither pointer is read.
-                let (status, _) = out_value(|out| unsafe {
+                let status = unsafe {
                     acacia_behavior_force_state(
                         entity,
                         script_type_id,
@@ -338,9 +338,9 @@ fn null_empty_values_reach_the_vm_like_live_empty_values() {
                         0,
                         state_ptr,
                         0,
-                        out,
+                        Out::from(&mut blank_yield()),
                     )
-                });
+                };
                 assert_eq!((status, peek_last_error()), expected);
             }
         }
@@ -354,7 +354,7 @@ fn null_empty_values_reach_the_vm_like_live_empty_values() {
         );
         for graph_ptr in pointers {
             // SAFETY: the length is zero, so `graph_ptr` is not read.
-            let (status, _) = out_value(|out| unsafe {
+            let status = unsafe {
                 acacia_behavior_swap(
                     entity,
                     script_type_id,
@@ -363,9 +363,9 @@ fn null_empty_values_reach_the_vm_like_live_empty_values() {
                     graph_ptr,
                     0,
                     1,
-                    out,
+                    Out::from(&mut blank_yield()),
                 )
-            });
+            };
             assert_eq!((status, peek_last_error()), expected);
         }
 

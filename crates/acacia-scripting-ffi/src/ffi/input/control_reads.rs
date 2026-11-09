@@ -32,7 +32,8 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
         Ok(out) => out,
         Err(err) => return report("out_ptr", err),
     };
-    out_required.write(0);
+    let mut out_required = out_required;
+    out_required.reborrow().write(0);
     // SAFETY: C# passes `path_ptr` as `path_len` readable UTF-8 bytes.
     let path = match unsafe { utf8(path_ptr, path_len) } {
         Ok(path) => path,
@@ -105,21 +106,16 @@ pub unsafe extern "C" fn acacia_input_read_control(
         Err(err) => return report("path_ptr", err),
     };
 
-    match with_world(|world| {
+    let value = with_world(|world| {
         let input = world.resource::<InputResource>();
         let value = acacia_input::raw_control::resolve_control_value(
             path,
             &input.raw_state,
             &input.interner,
         );
-        let value = validated_control_value(&input, value);
-        out_value.write(action_value_to_ffi_control_value(&value));
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            out_value.write(action_value_to_ffi_control_value(&ActionValue::default()));
-            StatusCode::Ok
-        }
-    }
+        validated_control_value(&input, value)
+    })
+    .unwrap_or_default();
+    out_value.write(action_value_to_ffi_control_value(&value));
+    StatusCode::Ok
 }

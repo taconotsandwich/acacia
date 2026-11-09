@@ -79,7 +79,7 @@ fn compute_shader_names_are_checked_as_buffers() {
         let name = b"main";
         // SAFETY: `name` is `name.len()` readable bytes.
         let status = unsafe {
-            acacia_compute_shader_find_kernel(123, name.as_ptr(), name.len() as i32, None)
+            acacia_compute_shader_find_kernel(123, name.as_ptr(), name.len() as i32, Out::null())
         };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_index: null pointer");
@@ -93,7 +93,7 @@ fn compute_buffer_arguments_name_the_argument() {
     let _lock = WORLD_PTR_LOCK.lock().unwrap();
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_compute_buffer_create(4, 1, 2, None),
+            acacia_compute_buffer_create(4, 1, 2, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_handle: null pointer");
@@ -113,7 +113,7 @@ fn compute_buffer_arguments_name_the_argument() {
         );
 
         assert_eq!(
-            acacia_compute_buffer_get_stride(handle, None),
+            acacia_compute_buffer_get_stride(handle, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_stride: null pointer");
@@ -171,14 +171,14 @@ fn readback_ffi_rejects_invalid_arguments() {
     enter_world(&mut world, |_| {
         let mut output = [0_u8; 4];
 
-        let status = acacia_readback_request_buffer(123, None);
+        let status = acacia_readback_request_buffer(123, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_handle: null pointer");
 
         let (status, _) = out_value(|out| acacia_readback_request_buffer(123, out));
         assert_eq!(status, StatusCode::InvalidArgument);
 
-        let status = acacia_readback_poll(123, None);
+        let status = acacia_readback_poll(123, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_status: null pointer");
 

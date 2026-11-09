@@ -22,7 +22,8 @@ pub unsafe extern "C" fn acacia_behavior_create(
     if out_handle.is_null() {
         return report("out_handle", ArgError::Null { len: None });
     }
-    out_handle.write(0);
+    let mut out_handle = out_handle;
+    out_handle.reborrow().write(0);
     // SAFETY: C# passes `graph_ptr` as `graph_len` readable bytes.
     let graph = match unsafe { slice(graph_ptr, graph_len) } {
         Ok(graph) => graph,

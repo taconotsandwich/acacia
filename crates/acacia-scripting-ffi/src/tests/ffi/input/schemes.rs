@@ -295,7 +295,7 @@ fn drain_scheme_changes_without_input_resource_is_empty() {
                 0,
                 std::ptr::null_mut(),
                 0,
-                None,
+                Out::null(),
             )
         };
         assert_eq!(count, 0);
