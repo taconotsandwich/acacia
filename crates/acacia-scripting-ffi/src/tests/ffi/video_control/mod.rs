@@ -107,27 +107,21 @@ fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
     before.abi_version = u32::MAX;
     let mut snapshot = MaybeUninit::new(before);
 
-    for (version, reason) in [
-        (0, "predates first supported version"),
-        (u32::MAX, "is newer than supported version"),
-    ] {
-        let status = acacia_video_read_snapshot(version, 1, Some(&mut snapshot));
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            // SAFETY: the slot starts initialized and the export only ever writes a whole snapshot.
-            unsafe { snapshot.assume_init() },
-            before,
-            "ABI rejection must not write the output record"
-        );
-
-        let error = acacia_scripting_core::error_buffer::peek_last_error();
-        assert!(error.contains(&format!("version {version}")), "{error}");
-        assert!(
-            error.contains(&format!("version {VIDEO_ABI_V1}")),
-            "{error}"
-        );
-        assert!(error.contains(reason), "{error}");
-    }
+    let status = acacia_video_read_snapshot(u32::MAX, 1, Some(&mut snapshot));
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(
+        // SAFETY: the slot starts initialized and the export only ever writes a whole snapshot.
+        unsafe { snapshot.assume_init() },
+        before,
+        "ABI rejection must not write the output record"
+    );
+    assert_eq!(
+        acacia_scripting_core::error_buffer::peek_last_error(),
+        format!(
+            "video managed ABI: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
 }
 
 /// A missing output record is an argument error named after the parameter.

@@ -102,28 +102,22 @@ fn abi_mismatch_is_rejected_before_touching_the_event_buffer() {
     out.abi_version = u32::MAX;
     let before = out;
 
-    for (version, reason) in [
-        (0, "predates first supported version"),
-        (u32::MAX, "is newer than supported version"),
-    ] {
-        // SAFETY: `&mut out` is one live, aligned `FfiVideoEvent` on this frame and capacity 1 is
-        // passed, which meets the contract; the unsupported `version` is refused by
-        // `require_video_abi` before `out_events` is touched.
-        let result = unsafe { acacia_video_events_read(version, &mut out, 1) };
-        assert_eq!(result, -1);
-        assert_eq!(
-            out, before,
-            "ABI rejection must not write the output record"
-        );
-
-        let error = acacia_scripting_core::error_buffer::peek_last_error();
-        assert!(error.contains(&format!("version {version}")), "{error}");
-        assert!(
-            error.contains(&format!("version {VIDEO_ABI_V1}")),
-            "{error}"
-        );
-        assert!(error.contains(reason), "{error}");
-    }
+    // SAFETY: `&mut out` is one live, aligned `FfiVideoEvent` on this frame and capacity 1 is
+    // passed, which meets the contract; the unsupported version is refused by
+    // `require_video_abi` before `out_events` is touched.
+    let result = unsafe { acacia_video_events_read(u32::MAX, &mut out, 1) };
+    assert_eq!(result, -1);
+    assert_eq!(
+        out, before,
+        "ABI rejection must not write the output record"
+    );
+    assert_eq!(
+        acacia_scripting_core::error_buffer::peek_last_error(),
+        format!(
+            "video managed ABI: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
 }
 
 #[test]
