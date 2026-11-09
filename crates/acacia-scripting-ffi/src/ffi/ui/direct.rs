@@ -12,6 +12,9 @@ use acacia_ui::script::{UiPresentationProxy, UiProxyError};
 ///
 /// # Safety
 /// `input` points to `input_len` readable bytes.
+///
+/// A negative `input_len`, or a null `input` with a nonzero `input_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_execute(
     input: *const u8,

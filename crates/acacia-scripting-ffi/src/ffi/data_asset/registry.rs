@@ -9,6 +9,9 @@ use acacia_scripting_core::{StatusCode, report};
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable UTF-8 bytes, or `name_len` is 0.
+///
+/// A negative `name_len`, or a null `name_ptr` with a nonzero `name_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_register_type(
     type_id: u64,

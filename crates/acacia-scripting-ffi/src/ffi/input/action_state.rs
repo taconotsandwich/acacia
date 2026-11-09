@@ -127,6 +127,9 @@ pub extern "C" fn acacia_input_get_value_tagged(
 
 /// # Safety
 /// `out_ptr` points to writable bytes of `out_capacity`, or is null.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_get_value_custom(
     user_index: i32,

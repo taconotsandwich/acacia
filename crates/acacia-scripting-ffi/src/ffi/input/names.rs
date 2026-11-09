@@ -9,6 +9,9 @@ pub(super) fn name(input: &InputResource, id: u32) -> Option<&str> {
 
 /// # Safety
 /// `text_ptr` points to `text_len` readable bytes, or `text_len` is 0.
+///
+/// A negative `text_len`, or a null `text_ptr` with a nonzero `text_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_intern_name(
     kind: u8,
@@ -44,6 +47,9 @@ pub unsafe extern "C" fn acacia_input_intern_name(
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_interned_name(
     id: u32,

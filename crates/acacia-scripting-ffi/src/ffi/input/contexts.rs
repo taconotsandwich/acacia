@@ -8,6 +8,10 @@ use acacia_scripting_core::{FfiBool, StatusCode, report};
 /// # Safety
 /// `name_ptr` and `map_ptr` point to `name_len` and `map_len` readable bytes,
 /// or their length is 0.
+///
+/// A negative `name_len` or `map_len`, a null `name_ptr` with a nonzero
+/// `name_len`, or a null `map_ptr` with a nonzero `map_len`, is refused with
+/// the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_push_context(
     user_index: i32,

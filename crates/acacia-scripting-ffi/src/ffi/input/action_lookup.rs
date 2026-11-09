@@ -11,6 +11,9 @@ use acacia_scripting_core::report;
 
 /// # Safety
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+///
+/// A negative `name_len`, or a null `name_ptr` with a nonzero `name_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_find_action(
     user_index: i32,

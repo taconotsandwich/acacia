@@ -9,6 +9,9 @@ use acacia_scripting_core::{StatusCode, report};
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` bytes.
+///
+/// A null `name_ptr` with a nonzero `name_len` is refused with the last error
+/// set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_profiler_begin_scope(
     name_ptr: *const u8,

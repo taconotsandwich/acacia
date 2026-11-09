@@ -77,6 +77,10 @@ pub extern "C" fn acacia_input_device_control_path(device: u32, index: i32) -> u
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable ids.
+///
+/// A negative `out_capacity`, or a misaligned `out_ptr` with a nonzero
+/// `out_capacity`, is refused with the last error set; a null `out_ptr` is a
+/// size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_control_usages(
     device: u32,

@@ -10,6 +10,9 @@ use acacia_scripting_core::{FfiBool, report};
 
 /// # Safety
 /// `key_ptr` points to `key_len` readable bytes, or `key_len` is 0.
+///
+/// A negative `key_len`, or a null `key_ptr` with a nonzero `key_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_down(
     key_ptr: *const u8,
@@ -36,6 +39,9 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_down(
 
 /// # Safety
 /// `key_ptr` points to `key_len` readable bytes, or `key_len` is 0.
+///
+/// A negative `key_len`, or a null `key_ptr` with a nonzero `key_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_held(
     key_ptr: *const u8,
@@ -62,6 +68,9 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_held(
 
 /// # Safety
 /// `key_ptr` points to `key_len` readable bytes, or `key_len` is 0.
+///
+/// A negative `key_len`, or a null `key_ptr` with a nonzero `key_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len: i32) -> FfiBool {
     // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
@@ -85,6 +94,9 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
@@ -108,6 +120,9 @@ pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capaci
 ///
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_key_name(
     index: i32,

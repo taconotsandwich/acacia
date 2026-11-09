@@ -8,6 +8,10 @@ use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 /// # Safety
 /// `path_ptr` points to `path_len` readable bytes, or `path_len` is 0, and
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` or `path_len`, or a null `path_ptr` with a nonzero
+/// `path_len`, is refused with the last error set; a null `out_ptr` is a size
+/// query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_control_custom(
     path_ptr: *const u8,
@@ -84,6 +88,9 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
 
 /// # Safety
 /// `path_ptr` points to `path_len` readable bytes, or `path_len` is 0.
+///
+/// A negative `path_len`, or a null `path_ptr` with a nonzero `path_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_control(
     path_ptr: *const u8,

@@ -31,6 +31,10 @@ pub extern "C" fn acacia_input_user_is_valid(user_index: i32) -> FfiBool {
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable indices.
+///
+/// A negative `out_capacity`, or a misaligned `out_ptr` with a nonzero
+/// `out_capacity`, is refused with the last error set; a null `out_ptr` is a
+/// size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_user_indices(out_ptr: *mut i32, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable indices, or null to query the count.
@@ -106,6 +110,10 @@ pub extern "C" fn acacia_input_unpair_device(user_index: i32, device_id: u32) ->
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable device handles.
+///
+/// A negative `out_capacity`, or a misaligned `out_ptr` with a nonzero
+/// `out_capacity`, is refused with the last error set; a null `out_ptr` is a
+/// size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_paired_devices(
     user_index: i32,
