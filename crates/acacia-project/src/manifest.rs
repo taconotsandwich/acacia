@@ -287,7 +287,7 @@ pub struct BuildSection {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScriptingSection {
-    /// Desktop release/dist managed-runtime selector (`coreclr` | `nativeaot`).
+    /// Desktop release managed-runtime selector (`coreclr` | `nativeaot`).
     /// Unset (the common case) means the build's default, CoreCLR — NativeAOT is
     /// strictly opt-in. The value is validated and resolved by the build's
     /// managed-host resolver, not here, so an unknown value fails at build time

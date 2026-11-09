@@ -2,7 +2,7 @@ use super::*;
 
 /// Empty/unset content-group compression: dev is pinned to Lz4 for load
 /// speed; release follows the `[build.release].pack_compression` knob,
-/// whose default is zstd (the former dist behavior).
+/// whose default is zstd.
 #[test]
 fn unset_default_is_profile_and_knob_driven() {
     let default_knobs = BuildReleaseSection::default();

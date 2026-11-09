@@ -97,9 +97,7 @@ fn desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig() 
 
     // Build the host desktop RELEASE scripts through NativeAOT via the same
     // `--managed-mode nativeaot` override the CLI exposes. Release (not dev) is
-    // required for the runtime to be selectable at all; the resolved managed
-    // payload is byte-identical under `dist`, which only changes the native
-    // runtime's cargo profile.
+    // required for the runtime to be selectable at all.
     cmd_build_with_options(
         &project_dir,
         BuildProfile::Release,
