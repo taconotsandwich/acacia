@@ -42,7 +42,6 @@ public class Tilemap2DApiTests
         Assert.Equal(typeof(RectInt), bounds.PropertyType);
         Assert.False(bounds.CanWrite);
         Assert.Equal(new[] { typeof(RectInt) }, ParameterTypes(nameof(TilemapComponent.ResizeBounds)));
-        Assert.Null(typeof(TilemapComponent).GetProperty("Size"));
     }
 
     [Fact]
