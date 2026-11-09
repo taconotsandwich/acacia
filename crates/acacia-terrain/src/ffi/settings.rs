@@ -84,6 +84,9 @@ fn validate(terrain: &Terrain3D, settings: &FfiTerrainSettings) -> Result<(), St
     if !(load + margin).is_finite() {
         return Err("load_distance + hysteresis_margin must be finite".into());
     }
+    if settings.max_concurrent_loads == 0 {
+        return Err("max_concurrent_loads must be at least 1".into());
+    }
     Ok(())
 }
 

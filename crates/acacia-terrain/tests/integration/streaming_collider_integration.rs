@@ -64,7 +64,7 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
             memory_budget_mb: 0, // No eviction during the integration.
             // Unlimited concurrent loads — the collider integration
             // wants every tile to advance to Active in one tick.
-            max_concurrent_loads: 0,
+            max_concurrent_loads: u32::MAX,
             mip_streaming: true,
             auto_save: false,
         },

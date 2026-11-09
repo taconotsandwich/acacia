@@ -79,7 +79,7 @@ fn settings_read_and_write_the_terrain_component() {
                 load_distance: 1_000.0,
                 hysteresis_margin: 100.0,
                 memory_budget_mb: 0,
-                max_concurrent_loads: 0,
+                max_concurrent_loads: u32::MAX,
                 mip_streaming: 1,
             }),
             "a read must report the component's settings",
@@ -120,7 +120,7 @@ fn settings_write_rejects_out_of_range_values_and_changes_nothing() {
         let entity = FfiEntity::from(terrain);
 
         type Corrupt = fn(&mut FfiTerrainSettings);
-        let rejected: [(&str, Corrupt); 13] = [
+        let rejected: [(&str, Corrupt); 14] = [
             ("no clipmap levels", |s| s.clipmap_levels = 0),
             ("too many clipmap levels", |s| s.clipmap_levels = 17),
             ("base resolution below 2", |s| s.clipmap_base_resolution = 1),
@@ -147,6 +147,7 @@ fn settings_write_rejects_out_of_range_values_and_changes_nothing() {
             ("infinite load distance", |s| {
                 s.load_distance = f32::INFINITY
             }),
+            ("no load slots", |s| s.max_concurrent_loads = 0),
         ];
         for (case, corrupt) in rejected {
             let mut settings = settings_written();

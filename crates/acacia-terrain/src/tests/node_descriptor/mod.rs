@@ -206,6 +206,34 @@ fn deserialize_rejects_non_table_value() {
 }
 
 #[test]
+fn deserialize_refuses_a_zero_load_cap() {
+    let (mut world, registry) = fresh_world_and_registry();
+    let toml_text = format!(
+        r#"
+TerrainData = "{}"
+GridSizeX = 2
+GridSizeY = 2
+TileWorldSize = 128.0
+
+[Streaming]
+MaxConcurrentLoads = 0
+"#,
+        AssetId::new()
+    );
+    let value: acacia_binary::Value = toml::from_str(&toml_text).expect("parse TOML");
+
+    let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
+    let entity = world.spawn();
+    let err = (descriptor.deserialize_fn)(&mut world, entity, &value).unwrap_err();
+    assert!(
+        matches!(&err, NodeError::ComponentDeserialize { message, .. }
+            if message.contains("MaxConcurrentLoads")),
+        "{err:?}"
+    );
+    assert!(world.get_component::<Terrain3D>(entity).is_none());
+}
+
+#[test]
 fn registration_is_idempotent() {
     let mut registry = NodeComponentRegistry::new();
     register_terrain_descriptor(&mut registry);

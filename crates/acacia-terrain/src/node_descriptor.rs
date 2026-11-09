@@ -184,6 +184,19 @@ impl DescriptorFieldGroup for StreamingConfigTable {
         let streaming = value.as_table().ok_or_else(|| {
             acacia_node::node_component::field_error(component, field, "must be a value table")
         })?;
+        let max_concurrent_loads = group_key(
+            component,
+            "MaxConcurrentLoads",
+            streaming,
+            defaults.max_concurrent_loads,
+        )?;
+        if max_concurrent_loads == 0 {
+            return Err(acacia_node::node_component::field_error(
+                component,
+                "MaxConcurrentLoads",
+                "must be at least 1",
+            ));
+        }
 
         Ok(StreamingConfig {
             load_distance: group_key(component, "LoadDistance", streaming, defaults.load_distance)?,
@@ -199,12 +212,7 @@ impl DescriptorFieldGroup for StreamingConfigTable {
                 streaming,
                 defaults.memory_budget_mb,
             )?,
-            max_concurrent_loads: group_key(
-                component,
-                "MaxConcurrentLoads",
-                streaming,
-                defaults.max_concurrent_loads,
-            )?,
+            max_concurrent_loads,
             mip_streaming: group_key(component, "MipStreaming", streaming, defaults.mip_streaming)?,
             auto_save: group_key(component, "AutoSave", streaming, defaults.auto_save)?,
         })

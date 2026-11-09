@@ -61,51 +61,47 @@ pub(super) fn apply_transitions_for_terrain(
 
     // Throttle: cap newly issued `BeginLoading` transitions so the
     // total number of in-flight loads stays at or below
-    // `max_concurrent_loads`. A configured value of `0` is treated
-    // as "no throttle" (unbounded concurrency) — matches the
-    // memory-budget convention and lets older callers opt out.
+    // `max_concurrent_loads`.
     //
     // Tiles in `Loading` this tick that transition to `Loaded` or
     // `Unloaded` free their slot before we issue new loads, so the
     // count we measure (`loading_kept`) is post-promote / post-cancel.
-    if config.max_concurrent_loads > 0 {
-        let budget = config.max_concurrent_loads.saturating_sub(loading_kept) as usize;
+    let budget = config.max_concurrent_loads.saturating_sub(loading_kept) as usize;
 
-        // Collect indices of `BeginLoading` entries so we can sort
-        // them by distance (nearest first) without disturbing the
-        // ordering of the other transition kinds.
-        let mut begin_indices: Vec<usize> = pending
-            .iter()
-            .enumerate()
-            .filter_map(|(i, (_, _, _, t))| {
-                if matches!(t, TileTransition::BeginLoading) {
-                    Some(i)
-                } else {
-                    None
-                }
-            })
-            .collect();
-        // Ascending distance: the closest candidate loads first.
-        begin_indices.sort_by(|&a, &b| {
-            pending[a]
-                .2
-                .partial_cmp(&pending[b].2)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-
-        // Drop everything past the budget — those tiles stay
-        // `Unloaded` this tick and will be re-evaluated next tick.
-        let to_drop: std::collections::HashSet<usize> =
-            begin_indices.into_iter().skip(budget).collect();
-        if !to_drop.is_empty() {
-            let mut keep = Vec::with_capacity(pending.len() - to_drop.len());
-            for (i, entry) in pending.into_iter().enumerate() {
-                if !to_drop.contains(&i) {
-                    keep.push(entry);
-                }
+    // Collect indices of `BeginLoading` entries so we can sort
+    // them by distance (nearest first) without disturbing the
+    // ordering of the other transition kinds.
+    let mut begin_indices: Vec<usize> = pending
+        .iter()
+        .enumerate()
+        .filter_map(|(i, (_, _, _, t))| {
+            if matches!(t, TileTransition::BeginLoading) {
+                Some(i)
+            } else {
+                None
             }
-            pending = keep;
+        })
+        .collect();
+    // Ascending distance: the closest candidate loads first.
+    begin_indices.sort_by(|&a, &b| {
+        pending[a]
+            .2
+            .partial_cmp(&pending[b].2)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    // Drop everything past the budget — those tiles stay
+    // `Unloaded` this tick and will be re-evaluated next tick.
+    let to_drop: std::collections::HashSet<usize> =
+        begin_indices.into_iter().skip(budget).collect();
+    if !to_drop.is_empty() {
+        let mut keep = Vec::with_capacity(pending.len() - to_drop.len());
+        for (i, entry) in pending.into_iter().enumerate() {
+            if !to_drop.contains(&i) {
+                keep.push(entry);
+            }
         }
+        pending = keep;
     }
 
     for (entity, _current_state, _distance, transition) in pending {
