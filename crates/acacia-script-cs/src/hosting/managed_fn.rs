@@ -34,10 +34,12 @@ macro_rules! managed_fn {
 managed_fn! {
     // hostfxr's `load_assembly_and_get_function_pointer` delegate.
     LoadAssemblyAndGetFunctionPointerFn,
-    // Frees, shutdowns and the editor's `void` entries.
-    unsafe extern "C" fn(),
-    // Bootstrap, version, reload-mode and play-phase entries.
-    unsafe extern "C" fn() -> i32,
+    // Frees, shutdowns and the editor's `void` entries. They take no pointer,
+    // so the type is safe.
+    extern "C" fn(),
+    // Bootstrap, version, reload-mode and play-phase entries, safe for the
+    // same reason.
+    extern "C" fn() -> i32,
     // Play-mode result release.
     unsafe extern "C" fn(*mut u8),
     // Editor live-host binding: the dispatch and report callbacks.
@@ -79,8 +81,6 @@ managed_fn! {
     unsafe extern "C" fn(u32, u64, u64) -> i32,
     unsafe extern "C" fn(u64, *const u8, u64, *mut u64) -> i32,
     unsafe extern "C" fn(u64, *const u8, u64, i32, *mut u64) -> i32,
-    extern "C" fn(),
-    extern "C" fn() -> i32,
     extern "C" fn() -> u64,
     extern "C" fn() -> f32,
     extern "C" fn(i32) -> u64,
@@ -107,7 +107,10 @@ managed_fn! {
 ///
 /// `ptr` must be null or a function pointer that hostfxr or the managed
 /// runtime produced for an entry point whose native signature is exactly `F`.
-/// For a safe `F`, every call with any argument values must be sound. The
+/// Choosing a safe `F` promises that the entry point takes no pointer and that
+/// every call, with any argument values and in any runtime state, is sound: the
+/// managed side reports a wrong state as a status code. An entry that reads or
+/// writes caller memory must be resolved as an `unsafe extern "C" fn`. The
 /// runtime that produced `ptr` must stay loaded for every call through the
 /// returned value.
 pub unsafe fn resolve<F: ManagedFn>(ptr: *mut c_void) -> Option<F> {

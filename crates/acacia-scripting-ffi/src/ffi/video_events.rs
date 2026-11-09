@@ -70,6 +70,9 @@ fn playback_error(kind: &VideoEventKind) -> Option<&PlaybackError> {
 ///
 /// `out_events` points to `out_capacity` writable events, or is null with a
 /// zero capacity. The function drains the events it copies.
+///
+/// A negative `out_capacity`, or a null or misaligned `out_events` with a
+/// nonzero `out_capacity`, is refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_events_read(
     abi_version: u32,
@@ -151,6 +154,9 @@ pub unsafe extern "C" fn acacia_video_events_read(
 ///
 /// `buf` is null, in which case only the required size is returned, or points
 /// to `buf_len` writable bytes.
+///
+/// A negative `buf_len` is refused with the last error set; a null `buf` is a
+/// size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
@@ -186,6 +192,9 @@ pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, bu
 /// # Safety
 ///
 /// `id` points to `id_len` readable bytes, or is null with a zero length.
+///
+/// A negative `id_len`, or a null `id` with a nonzero `id_len`, is refused with
+/// the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_surface_token(
     entity: u64,

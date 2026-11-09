@@ -83,6 +83,9 @@ pub extern "C" fn acacia_input_provider_write(
 
 /// # Safety
 /// `label` is null for no label, or points to `label_len` readable bytes.
+///
+/// A negative `label_len`, or a null `label` with a nonzero `label_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_display(
     context: u64,

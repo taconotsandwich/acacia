@@ -17,7 +17,7 @@ mod static_link;
 /// Function pointer type for the NativeAOT managed init entry point. It takes
 /// the UTF-8 path of the staged field map, with a length of zero for none.
 pub type ManagedInitFn = unsafe extern "C" fn(*const u8, i32) -> i32;
-pub type ManagedVersionFn = unsafe extern "C" fn() -> i32;
+pub type ManagedVersionFn = extern "C" fn() -> i32;
 pub type ManagedTestDispatchFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
 
 /// Function pointer types for the managed native-plugin library registration
@@ -60,11 +60,7 @@ pub struct NativeAotRuntime {
 
 impl NativeAotRuntime {
     pub fn validate_abi(&self, host: ManagedHostKind) -> Result<(), ScriptingError> {
-        // SAFETY: `version` is the `acacia_managed_version` export (`NativeEntry.GetVersion`, an
-        // argument-free `[UnmanagedCallersOnly]` method returning `int`), bound by `load` from the
-        // library this runtime keeps in a never-dropped `ManuallyDrop`, or by `from_static` to the
-        // linked symbol on iOS. The call passes no pointers.
-        let actual = unsafe { (self.version)() };
+        let actual = (self.version)();
         validate_managed_abi(actual, host)
     }
 

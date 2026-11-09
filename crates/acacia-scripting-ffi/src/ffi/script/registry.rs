@@ -206,8 +206,11 @@ mod tests;
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to valid UTF-8 bytes of length `name_len`. `name_len`
-/// must be non-negative.
+/// `name_ptr` points to `name_len` readable bytes when it is non-null and
+/// `name_len` is positive.
+///
+/// A null `name_ptr` or a `name_len` of 0 or less is refused with the last
+/// error set, and so is a name that is not UTF-8.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_register_type(
     type_id: FfiScriptTypeId,

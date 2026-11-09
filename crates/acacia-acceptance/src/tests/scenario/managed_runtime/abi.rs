@@ -101,8 +101,7 @@ fn managed_abi_readiness_worker() {
         )
     }
     .expect("resolve the public managed ABI marker");
-    // SAFETY: the version entry takes no arguments and only returns a value.
-    let abi_version = unsafe { version() };
+    let abi_version = version();
     let engine_assembly = resolved_engine_provenance(&root, &engine, &producer);
     let (managed_play_loaded, script_dispatch_ready, data_dispatch_ready, play_dispatch_ready) =
         harness.readiness();

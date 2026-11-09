@@ -216,6 +216,9 @@ fn park_message(message: String) {
 ///
 /// `buf` is null, in which case only the required size is returned, or points
 /// to `buf_len` writable bytes.
+///
+/// A negative `buf_len` is refused with the last error set; a null `buf` is a
+/// size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_snapshot_message(buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
@@ -352,6 +355,9 @@ pub extern "C" fn acacia_video_set_poster_when_stopped(
 /// # Safety
 ///
 /// `path` is null, naming no still, or points to `path_len` readable bytes.
+///
+/// A negative `path_len` is refused with the last error set, and so is text
+/// that is not UTF-8; a null `path` names no still whatever its length.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_poster(
     surface: u64,
@@ -372,6 +378,9 @@ pub unsafe extern "C" fn acacia_video_set_poster(
 /// # Safety
 ///
 /// `path` is null, naming no still, or points to `path_len` readable bytes.
+///
+/// A negative `path_len` is refused with the last error set, and so is text
+/// that is not UTF-8; a null `path` names no still whatever its length.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_error_poster(
     surface: u64,
@@ -410,6 +419,9 @@ fn poster_path(read: Result<&str, ArgError>) -> Result<Option<String>, StatusCod
 /// # Safety
 ///
 /// `src` points to `src_len` readable bytes, or is null with a zero length.
+///
+/// A negative `src_len`, or a null `src` with a nonzero `src_len`, is refused
+/// with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_source(
     surface: u64,

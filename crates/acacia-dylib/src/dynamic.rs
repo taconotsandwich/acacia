@@ -34,8 +34,12 @@ impl DynamicLibrary {
 
     /// Resolve a copyable function pointer or value symbol.
     ///
+    /// The copy is not tied to `self` by a lifetime, unlike [`symbol`](Self::symbol).
+    ///
     /// # Safety
-    /// The requested type must match the actual exported symbol.
+    /// The requested type must match the actual exported symbol. The value, and
+    /// any pointer it holds, is valid only while this library stays loaded: a
+    /// call through it after `self` is dropped is undefined behavior.
     pub unsafe fn symbol_value<T: Copy>(&self, symbol: &[u8]) -> Result<T, libloading::Error> {
         // SAFETY: `symbol` carries the same requirement as this function, that `T` match the
         // exported symbol; dereferencing the `Symbol` copies a `T` out of the image while `self`

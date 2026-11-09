@@ -18,8 +18,11 @@ mod transport;
 
 pub use self::lifecycle::HttpServer;
 
+/// The per-frame managed HTTP pump. It cannot unwind: a panic in a Rust pump
+/// aborts the process, and a C# `UnmanagedCallersOnly` pump already ends the
+/// process on an unhandled exception.
 #[cfg(feature = "ffi")]
-pub type HttpPumpCallback = extern "C-unwind" fn() -> u32;
+pub type HttpPumpCallback = extern "C" fn() -> u32;
 
 #[derive(Clone, Debug)]
 pub struct HttpRequest {

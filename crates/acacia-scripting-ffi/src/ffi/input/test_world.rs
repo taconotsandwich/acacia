@@ -111,6 +111,9 @@ pub extern "C" fn acacia_input_test_world_inject_button(
 ///
 /// # Safety
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+///
+/// A negative `name_len`, or a null `name_ptr` with a nonzero `name_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(
     name_ptr: *const u8,
@@ -156,6 +159,9 @@ pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
 ///
 /// # Safety
 /// `json_ptr` points to `json_len` readable bytes, or `json_len` is 0.
+///
+/// A negative `json_len`, or a null `json_ptr` with a nonzero `json_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_load_actions(
     json_ptr: *const u8,
@@ -197,6 +203,9 @@ pub unsafe extern "C" fn acacia_input_test_world_load_actions(
 ///
 /// # Safety
 /// `names_ptr` points to `names_len` readable bytes, or `names_len` is 0.
+///
+/// A negative `names_len`, or a null `names_ptr` with a nonzero `names_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_hold_keys(
     names_ptr: *const u8,
@@ -242,6 +251,9 @@ pub extern "C" fn acacia_input_test_world_step_fixed() -> StatusCode {
 ///
 /// # Safety
 /// `text_ptr` points to `text_len` readable bytes, or `text_len` is 0.
+///
+/// A negative `text_len`, or a null `text_ptr` with a nonzero `text_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_text(
     kind: i32,

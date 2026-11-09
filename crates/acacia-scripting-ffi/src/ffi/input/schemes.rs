@@ -5,6 +5,9 @@ use acacia_scripting_core::{FfiSchemeChange, StatusCode, report};
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_active_scheme(
     user_index: i32,
@@ -30,6 +33,9 @@ pub unsafe extern "C" fn acacia_input_active_scheme(
 
 /// # Safety
 /// `scheme_ptr` points to `scheme_len` readable bytes, or `scheme_len` is 0.
+///
+/// A negative `scheme_len`, or a null `scheme_ptr` with a nonzero `scheme_len`,
+/// is refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_set_scheme(
     user_index: i32,
@@ -58,6 +64,10 @@ pub unsafe extern "C" fn acacia_input_set_scheme(
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable changes, and
 /// `utf8_ptr` is null or points to `utf8_capacity` writable bytes.
+///
+/// A negative `out_capacity` or `utf8_capacity`, or a misaligned `out_ptr` with
+/// a nonzero `out_capacity`, is refused with the last error set; a null
+/// `out_ptr` or `utf8_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
     user_index: i32,

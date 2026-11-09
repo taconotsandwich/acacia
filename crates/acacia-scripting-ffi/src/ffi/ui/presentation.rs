@@ -16,6 +16,9 @@ use super::*;
 /// # Safety
 ///
 /// `out_message` points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity`, or a null `out_message` with a nonzero
+/// `out_capacity`, is refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
     canvas_entity: FfiEntity,

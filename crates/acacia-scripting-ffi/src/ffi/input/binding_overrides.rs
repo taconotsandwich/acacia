@@ -45,6 +45,10 @@ fn copy(
 
 /// # Safety
 /// `out_issues` is null or points to `capacity` writable entries.
+///
+/// A negative `capacity`, or a misaligned `out_issues` with a nonzero
+/// `capacity`, is refused with the last error set; a null `out_issues` is a
+/// size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_overrides_save(
     user_index: i32,
@@ -66,6 +70,10 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_save(
 /// # Safety
 /// `text_ptr` points to `text_len` readable bytes, and `out_issues` is null or
 /// points to `capacity` writable entries.
+///
+/// A negative `text_len` or `capacity`, a null `text_ptr` with a nonzero
+/// `text_len`, or a misaligned `out_issues` with a nonzero `capacity`, is
+/// refused with the last error set; a null `out_issues` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_overrides_parse(
     text_ptr: *const u8,
@@ -90,6 +98,9 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_parse(
 
 /// # Safety
 /// `text_ptr` points to `text_len` readable bytes, or `text_len` is 0.
+///
+/// A negative `text_len`, or a null `text_ptr` with a nonzero `text_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_overrides_load(
     user_index: i32,

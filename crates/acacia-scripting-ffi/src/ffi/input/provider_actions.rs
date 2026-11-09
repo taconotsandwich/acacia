@@ -9,6 +9,9 @@ use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 /// # Safety
 /// For a custom value (`value_type` 255), `payload` points to `payload_len`
 /// readable bytes, or `payload_len` is 0. Other values never read it.
+///
+/// For a custom value, a negative `payload_len`, or a null `payload` with a
+/// nonzero `payload_len`, is refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_write_action(
     context: u64,
@@ -133,6 +136,10 @@ pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<Ac
 /// # Safety
 /// `out_maps` is null or points to `capacity` writable ids. A null user output
 /// peeks; a complete copy consumes only this managed notification.
+///
+/// When `out_user` is non-null, a negative `capacity`, or a misaligned
+/// `out_maps` with a nonzero `capacity`, is refused with the last error set; a
+/// null `out_maps` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_take_maps(
     context: u64,
@@ -181,6 +188,9 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
 
 /// # Safety
 /// `buffer` is null or points to `capacity` writable bytes.
+///
+/// A negative `capacity` is refused with the last error set; a null `buffer` is
+/// a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_map_name(
     map: u64,

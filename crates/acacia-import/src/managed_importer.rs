@@ -25,7 +25,7 @@ const MAX_ERROR_BYTES: i32 = 16 * 1024 * 1024;
 type LoadAssemblyFn =
     unsafe extern "C" fn(*const u8, i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
 type ImportFn = unsafe extern "C" fn(i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
-type FreeResultFn = unsafe extern "C" fn();
+type FreeResultFn = extern "C" fn();
 type ReadErrorFn = unsafe extern "C" fn(*mut u8, i32) -> i32;
 
 /// One importer a managed assembly declared, with that assembly's digest.
@@ -265,8 +265,7 @@ impl Bootstrap {
             // and keeps them until `free_result` below.
             Ok(unsafe { std::slice::from_raw_parts(result, result_len as usize) }.to_vec())
         };
-        // SAFETY: releases the pinned result, if any; the gate is still held.
-        unsafe { (self.free_result)() };
+        (self.free_result)();
         copied
     }
 

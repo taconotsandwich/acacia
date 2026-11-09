@@ -84,6 +84,9 @@ pub(super) fn status(result: Result<(), BindingError>) -> StatusCode {
 
 /// # Safety
 /// `scheme_ptr` points to `scheme_len` readable bytes, or `scheme_len` is 0.
+///
+/// A negative `scheme_len`, or a null `scheme_ptr` with a nonzero `scheme_len`,
+/// is refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_count(
     user_index: i32,
@@ -115,6 +118,9 @@ pub unsafe extern "C" fn acacia_input_binding_count(
 
 /// # Safety
 /// `scheme_ptr` points to `scheme_len` readable bytes, or `scheme_len` is 0.
+///
+/// A negative `scheme_len`, or a null `scheme_ptr` with a nonzero `scheme_len`,
+/// is refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_resolve(
     user_index: i32,

@@ -58,6 +58,10 @@ fn events(input: &InputResource) -> Vec<DeviceEvent> {
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable events, and
 /// `utf8_ptr` is null or points to `utf8_capacity` writable bytes.
+///
+/// A negative `out_capacity` or `utf8_capacity`, or a misaligned `out_ptr` with
+/// a nonzero `out_capacity`, is refused with the last error set; a null
+/// `out_ptr` or `utf8_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_device_events(
     out_ptr: *mut FfiInputDeviceEvent,

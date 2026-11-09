@@ -35,6 +35,9 @@ pub extern "C" fn acacia_input_device_id(index: i32) -> u32 {
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_type(
     device_id: u32,
@@ -66,6 +69,9 @@ pub unsafe extern "C" fn acacia_input_device_type(
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_name(
     device_id: u32,
@@ -112,6 +118,9 @@ pub extern "C" fn acacia_input_device_control_count(device_id: u32) -> i32 {
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_control_name(
     device_id: u32,

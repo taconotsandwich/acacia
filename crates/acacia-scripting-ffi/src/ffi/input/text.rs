@@ -215,6 +215,9 @@ pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode 
 ///
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_text_composition(
     out_ptr: *mut u8,

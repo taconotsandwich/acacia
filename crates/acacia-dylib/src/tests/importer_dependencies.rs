@@ -161,8 +161,9 @@ fn sibling_dependency_is_rejected_when_present_changed_or_missing() {
     #[cfg(feature = "native-importer")]
     {
         let digest = acacia_asset::hash_file(&importer).unwrap();
-        let error = crate::FunctionRegistry::new()
-            .load_verified(&importer, &digest)
+        // SAFETY: `importer` is the plain C shared object compiled above, with no user
+        // constructors, and the dependency check refuses it before it is mapped.
+        let error = unsafe { crate::FunctionRegistry::new().load_verified(&importer, &digest) }
             .unwrap_err();
         assert!(matches!(
             error,

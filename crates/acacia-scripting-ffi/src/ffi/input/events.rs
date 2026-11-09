@@ -13,6 +13,10 @@ use acacia_scripting_core::{FfiActionEvent, report};
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable events.
+///
+/// A negative `out_capacity`, or a misaligned `out_ptr` with a nonzero
+/// `out_capacity`, is refused with the last error set; a null `out_ptr` is a
+/// size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_events(
     user_index: i32,
@@ -46,6 +50,10 @@ pub unsafe extern "C" fn acacia_input_drain_events(
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable events, and
 /// `payload_ptr` is null or points to `payload_capacity` writable bytes.
+///
+/// A negative `out_capacity` or `payload_capacity`, or a misaligned `out_ptr`
+/// with a nonzero `out_capacity`, is refused with the last error set; a null
+/// `out_ptr` or `payload_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_events_with_payloads(
     user_index: i32,

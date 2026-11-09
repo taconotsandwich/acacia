@@ -10,6 +10,9 @@ use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 
 /// # Safety
 /// `button_ptr` points to `button_len` readable bytes, or `button_len` is 0.
+///
+/// A negative `button_len`, or a null `button_ptr` with a nonzero `button_len`,
+/// is refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_down(
     button_ptr: *const u8,
@@ -36,6 +39,9 @@ pub unsafe extern "C" fn acacia_input_mouse_is_down(
 
 /// # Safety
 /// `button_ptr` points to `button_len` readable bytes, or `button_len` is 0.
+///
+/// A negative `button_len`, or a null `button_ptr` with a nonzero `button_len`,
+/// is refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_held(
     button_ptr: *const u8,
@@ -62,6 +68,9 @@ pub unsafe extern "C" fn acacia_input_mouse_is_held(
 
 /// # Safety
 /// `button_ptr` points to `button_len` readable bytes, or `button_len` is 0.
+///
+/// A negative `button_len`, or a null `button_ptr` with a nonzero `button_len`,
+/// is refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_up(
     button_ptr: *const u8,

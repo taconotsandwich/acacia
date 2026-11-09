@@ -29,6 +29,10 @@ pub extern "C" fn acacia_input_fixed_reader_release(reader: u64) -> FfiBool {
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable samples, and
 /// `payload_ptr` is null or points to `payload_capacity` writable bytes.
+///
+/// A negative `out_capacity` or `payload_capacity`, or a misaligned `out_ptr`
+/// with a nonzero `out_capacity`, is refused with the last error set; a null
+/// `out_ptr` or `payload_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
     reader: u64,

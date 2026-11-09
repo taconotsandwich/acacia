@@ -160,15 +160,10 @@ fn invoke_managed_play_begin_exit(world: &mut acacia_ecs::World) -> Result<(), S
 
 pub(super) fn invoke_managed_play_administration(
     world: &mut acacia_ecs::World,
-    callback: unsafe extern "C" fn() -> i32,
+    callback: extern "C" fn() -> i32,
 ) -> Result<i32, String> {
-    acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
-        // SAFETY: `callback` is an argument-free administrative entry point
-        // the managed play dispatcher resolved, and the world it may re-enter
-        // is bound with no host borrow live.
-        unsafe { callback() }
-    })
-    .ok_or_else(|| "managed play administration could not enter the world context".to_string())
+    acacia_script_cs::ffi::world_ptr::enter_world(world, |_| callback())
+        .ok_or_else(|| "managed play administration could not enter the world context".to_string())
 }
 
 fn invoke_managed_play_begin_generation(
@@ -181,10 +176,7 @@ fn invoke_managed_play_begin_generation(
                 .map(|play| play.begin_generation)
         })
         .ok_or_else(|| "managed play session has no administrative dispatcher".to_string())?;
-    // SAFETY: `begin_generation` is an argument-free administrative entry
-    // point the managed play dispatcher resolved, and no host lend of the
-    // bound world is live while it runs.
-    let status = unsafe { begin_generation() };
+    let status = begin_generation();
     if status == 0 {
         Ok(())
     } else {

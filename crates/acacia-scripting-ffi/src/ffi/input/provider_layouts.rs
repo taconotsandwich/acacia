@@ -7,6 +7,9 @@ use acacia_scripting_core::{StatusCode, report};
 /// # Safety
 /// `data` points to `length` readable bytes, or `length` is 0. The bytes are
 /// UTF-8 JSON holding an array of layout schemas.
+///
+/// A negative `length`, or a null `data` with a nonzero `length`, is refused
+/// with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_layouts(data: *const u8, length: i32) -> StatusCode {
     // SAFETY: C# passes `data` as `length` readable UTF-8 bytes.

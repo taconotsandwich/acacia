@@ -21,9 +21,13 @@ impl NativeAotRuntime {
         // runtime build. Referencing them would leave the final app link with
         // undefined symbols. They stay `None` -- exactly the state the `dlopen`
         // loader produces when a managed build omits the pair.
+        //
+        // The parameterless entries are declared `safe`: they take no pointer
+        // and report a wrong runtime state as a status code, so any call is
+        // sound. This is the promise `resolve` documents for the `dlopen` path.
         unsafe extern "C" {
             fn acacia_managed_init(field_map_ptr: *const u8, field_map_len: i32) -> i32;
-            fn acacia_managed_version() -> i32;
+            safe fn acacia_managed_version() -> i32;
             fn managed_script_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32;
             fn managed_data_load(
                 asset_id_ptr: *const u8,
@@ -45,9 +49,9 @@ impl NativeAotRuntime {
                 out_buf_ptr: *mut *mut u8,
                 out_buf_len: *mut i32,
             ) -> i32;
-            fn managed_play_begin_generation() -> i32;
-            fn managed_play_begin_exit() -> i32;
-            fn managed_play_exit() -> i32;
+            safe fn managed_play_begin_generation() -> i32;
+            safe fn managed_play_begin_exit() -> i32;
+            safe fn managed_play_exit() -> i32;
             fn managed_play_free(ptr: *mut u8);
         }
 

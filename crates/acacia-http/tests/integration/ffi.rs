@@ -34,8 +34,6 @@ static NO_SCOPE_PUMPS: AtomicUsize = AtomicUsize::new(0);
 static DESTROY_PUMPS: AtomicUsize = AtomicUsize::new(0);
 static DESTROY_TARGET: AtomicU64 = AtomicU64::new(0);
 static DESTROY_TARGET_ALIVE_DURING_PUMP: AtomicBool = AtomicBool::new(false);
-static PANICKING_DESTROY_TARGET: AtomicU64 = AtomicU64::new(0);
-static PANICKING_DESTROY_TARGET_ALIVE_DURING_PUMP: AtomicBool = AtomicBool::new(false);
 
 /// What `export` wrote to a fresh output, or the status it failed with.
 fn written<T>(export: impl FnOnce(Out<'_, T>) -> u32) -> Result<T, u32> {
@@ -97,7 +95,7 @@ fn http_abi_marker_is_locked() {
     assert_eq!(std::mem::align_of::<FfiHttpRequestAborted>(), 8);
 }
 
-extern "C-unwind" fn successful_pump() -> u32 {
+extern "C" fn successful_pump() -> u32 {
     let has_server = acacia_scripting_core::ffi::world_ptr::with_world(|world| {
         world.get_resource::<acacia_http::HttpServer>().is_some()
     });
@@ -107,21 +105,17 @@ extern "C-unwind" fn successful_pump() -> u32 {
     0
 }
 
-extern "C-unwind" fn error_pump() -> u32 {
+extern "C" fn error_pump() -> u32 {
     ERROR_PUMPS.fetch_add(1, Ordering::SeqCst);
     77
 }
 
-extern "C-unwind" fn panicking_pump() -> u32 {
-    panic!("test pump panic");
-}
-
-extern "C-unwind" fn no_scope_pump() -> u32 {
+extern "C" fn no_scope_pump() -> u32 {
     NO_SCOPE_PUMPS.fetch_add(1, Ordering::SeqCst);
     0
 }
 
-extern "C-unwind" fn destroy_pump() -> u32 {
+extern "C" fn destroy_pump() -> u32 {
     let target = FfiEntity(DESTROY_TARGET.load(Ordering::SeqCst));
     assert_eq!(acacia_node_destroy(target), ScriptStatusCode::Ok);
     DESTROY_TARGET_ALIVE_DURING_PUMP.store(
@@ -130,16 +124,6 @@ extern "C-unwind" fn destroy_pump() -> u32 {
     );
     DESTROY_PUMPS.fetch_add(1, Ordering::SeqCst);
     0
-}
-
-extern "C-unwind" fn panicking_destroy_pump() -> u32 {
-    let target = FfiEntity(PANICKING_DESTROY_TARGET.load(Ordering::SeqCst));
-    assert_eq!(acacia_node_destroy(target), ScriptStatusCode::Ok);
-    PANICKING_DESTROY_TARGET_ALIVE_DURING_PUMP.store(
-        acacia_node_is_node(target) == FfiBool::TRUE,
-        Ordering::SeqCst,
-    );
-    panic!("test pump panic after deferred node destroy");
 }
 
 fn add_managed_http_plugins(app: &mut App) {
@@ -166,7 +150,7 @@ fn ffi_limits(limits: &HttpLimits) -> FfiHttpLimits {
 }
 
 #[test]
-fn registered_pump_runs_in_early_update_surfaces_fatal_status_and_contains_panics() {
+fn registered_pump_runs_in_early_update_and_surfaces_fatal_status() {
     SUCCESSFUL_PUMPS.store(0, Ordering::SeqCst);
     ERROR_PUMPS.store(0, Ordering::SeqCst);
     let mut app = App::new();
@@ -214,16 +198,6 @@ fn registered_pump_runs_in_early_update_surfaces_fatal_status_and_contains_panic
     assert!(!acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&app.world));
 
     enter_world(&mut app.world, |_| {
-        assert_eq!(
-            acacia_http_server_register_pump_callback(Some(panicking_pump)),
-            0
-        );
-    })
-    .expect("no world is bound");
-    app.update();
-    assert!(acacia_scripting_core::ffi::world_ptr::with_world(|_| ()).is_none());
-
-    enter_world(&mut app.world, |_| {
         assert_eq!(acacia_http_server_register_pump_callback(None), 0);
     })
     .expect("no world is bound");
@@ -253,10 +227,9 @@ fn registered_pump_does_not_run_without_script_dispatch_scope() {
 }
 
 #[test]
-fn managed_http_scope_flushes_successful_destroy_and_clears_panicking_destroy() {
+fn managed_http_scope_flushes_successful_destroy() {
     DESTROY_PUMPS.store(0, Ordering::SeqCst);
     DESTROY_TARGET_ALIVE_DURING_PUMP.store(false, Ordering::SeqCst);
-    PANICKING_DESTROY_TARGET_ALIVE_DURING_PUMP.store(false, Ordering::SeqCst);
     let mut app = App::new();
     add_managed_http_plugins(&mut app);
 
@@ -278,35 +251,6 @@ fn managed_http_scope_flushes_successful_destroy_and_clears_panicking_destroy() 
     assert!(DESTROY_TARGET_ALIVE_DURING_PUMP.load(Ordering::SeqCst));
     assert!(!app.world.is_alive(root));
     assert!(!app.world.is_alive(child));
-    assert!(acacia_scripting_core::ffi::world_ptr::with_world(|_| ()).is_none());
-
-    let retained_root = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
-    let retained_child = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
-    app.world.set_parent(retained_child, retained_root);
-    PANICKING_DESTROY_TARGET.store(FfiEntity::from(retained_root).0, Ordering::SeqCst);
-
-    enter_world(&mut app.world, |_| {
-        assert_eq!(
-            acacia_http_server_register_pump_callback(Some(panicking_destroy_pump)),
-            0
-        );
-    })
-    .expect("no world is bound");
-    app.update();
-
-    assert!(PANICKING_DESTROY_TARGET_ALIVE_DURING_PUMP.load(Ordering::SeqCst));
-    assert!(app.world.is_alive(retained_root));
-    assert!(app.world.is_alive(retained_child));
-    assert!(acacia_scripting_core::ffi::world_ptr::with_world(|_| ()).is_none());
-
-    enter_world(&mut app.world, |_| {
-        assert_eq!(acacia_http_server_register_pump_callback(None), 0);
-    })
-    .expect("no world is bound");
-    app.update();
-
-    assert!(app.world.is_alive(retained_root));
-    assert!(app.world.is_alive(retained_child));
     assert!(acacia_scripting_core::ffi::world_ptr::with_world(|_| ()).is_none());
 }
 

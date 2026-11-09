@@ -21,8 +21,8 @@ use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptReferenceFieldRegistry};
 
-type TestSerializationInitFn = unsafe extern "C" fn() -> i32;
-type VerifySerializerCompositionFn = unsafe extern "C" fn() -> i32;
+type TestSerializationInitFn = extern "C" fn() -> i32;
+type VerifySerializerCompositionFn = extern "C" fn() -> i32;
 
 include!("script_lifecycle/support.rs");
 include!("script_lifecycle/dispatch_support.rs");

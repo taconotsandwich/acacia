@@ -303,10 +303,7 @@ fn built_editor_engine_reports_the_editor_managed_abi_handshake() {
     .expect("Acacia.Engine.NativeEntry.GetVersion must resolve from the built engine");
 
     assert_eq!(
-        // SAFETY: `get_version` is `NativeEntry.GetVersion`, resolved above as `ManagedVersionFn`,
-        // its exact argument-free native signature, from the static shared host that never unloads;
-        // the call passes no pointers and only returns the managed ABI handshake value.
-        unsafe { get_version() },
+        get_version(),
         MANAGED_ABI_V1 | MANAGED_ABI_EDITOR_CAPABILITY
     );
 }
@@ -338,11 +335,7 @@ fn initialize_test_serialization(runtime: &CoreClrRuntime, assembly_dll: &Path) 
             )
         }
         .expect("TestHelper.InitializeTestSerialization must be resolvable");
-        // SAFETY: `init` is `TestHelper.InitializeTestSerialization`, resolved just above as the
-        // argument-free `TestSerializationInitFn` from the static shared runtime; it takes no
-        // pointers, and `INIT` runs it once for the process as the shared serializer bootstrap
-        // expects.
-        let rc = unsafe { init() };
+        let rc = init();
         assert_eq!(rc, 0, "generated test serializer initialization failed");
     });
 }
@@ -364,10 +357,7 @@ fn entry_and_package_generated_serializers_compose() {
         )
     }
     .expect("entry/package serializer composition helper must resolve");
-    // SAFETY: `verify` is `TestHelper.VerifyEntryPackageSerializerComposition`, resolved just above
-    // as the argument-free `VerifySerializerCompositionFn` from the static shared runtime; it takes
-    // no pointers and runs after `initialize_test_serialization`.
-    assert_eq!(unsafe { verify() }, 0);
+    assert_eq!(verify(), 0);
 }
 
 fn proxy_dispatcher(runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDispatcher {

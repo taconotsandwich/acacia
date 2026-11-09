@@ -13,6 +13,10 @@ use acacia_scripting_core::report;
 /// # Safety
 ///
 /// Each pointer must cover its length in bytes.
+///
+/// A negative length, or a null pointer with a nonzero length, is refused with
+/// the last error set and nothing is logged. Only a registered log collector
+/// reads `file_ptr`, so without one that pair is not checked.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_debug_log(
     level: u8,
