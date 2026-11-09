@@ -1,7 +1,7 @@
 # A soft ring of motes around a 2D pickup, tinted per instance.
 # targets: cpu-2d gpu-2d
 type = "acacia.vfx.particleeffect"
-schema = 2
+schema = 1
 
 [[parameters]]
 name = "tint"

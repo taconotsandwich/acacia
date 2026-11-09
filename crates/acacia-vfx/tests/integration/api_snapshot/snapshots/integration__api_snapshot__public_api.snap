@@ -74,7 +74,7 @@ pub const CAPABILITIES: &[Capability] = &[
 ];
 
 // ==== CURRENT_SCHEMA ====
-pub const CURRENT_SCHEMA: u32 = 2;
+pub const CURRENT_SCHEMA: u32 = 1;
 
 // ==== Capability ====
 #[derive(Debug, Clone, Copy)]
@@ -339,15 +339,6 @@ pub const DEFAULT_GLOBAL_PARTICLE_BUDGET: u32 = 100_000;
 
 // ==== DEFAULT_GPU_BUDGET_BYTES ====
 pub const DEFAULT_GPU_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
-
-// ==== DecodedEffect ====
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct DecodedEffect {
-    pub effect: ParticleEffect,
-    pub source_schema: u32,
-    pub warnings: Vec<String>,
-}
 
 // ==== Diagnostic ====
 #[derive(Debug, Clone, PartialEq)]
@@ -1338,7 +1329,7 @@ impl VfxRenderPlugin {
 impl Plugin for VfxRenderPlugin {}
 
 // ==== decode_effect ====
-pub fn decode_effect(value: Value) -> Result<DecodedEffect, EffectDecodeError> {}
+pub fn decode_effect(value: Value) -> Result<ParticleEffect, EffectDecodeError> {}
 
 // ==== validate_effect ====
 pub fn validate_effect(effect: &ParticleEffect) -> EffectReport {}

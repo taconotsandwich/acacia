@@ -6,7 +6,7 @@
 //! signatures still exist; this snapshot also catches additions and changes
 //! to fields, variants, derives and serde attributes, which a compile-time
 //! check cannot see. A difference here is an API change: update the snapshot
-//! only together with the stability notes in `SPEC.md`.
+//! only together with `SPEC.md`.
 
 mod crate_walk;
 mod expand;

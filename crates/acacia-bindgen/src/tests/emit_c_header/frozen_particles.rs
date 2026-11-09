@@ -1,8 +1,8 @@
 //! The particle C ABI is frozen: its entry points and the repr(C) layout of
 //! every struct they reach are pinned here, independent of how the header
 //! emitter formats them. A difference is an ABI break for every managed and
-//! native caller; update the snapshot only together with the stability notes
-//! in the acacia-vfx `SPEC.md`.
+//! native caller; update the snapshot only together with the acacia-vfx
+//! `SPEC.md`.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;

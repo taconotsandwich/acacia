@@ -14,7 +14,6 @@ use crate::parameters::ParameterDecl;
 mod emission;
 mod initial;
 mod lifecycle;
-mod migrate_v1;
 mod modifiers;
 mod render;
 mod schema;
@@ -29,7 +28,7 @@ pub use modifiers::{
     SizeModifier, TextureSheetModifier, VelocityModifier,
 };
 pub use render::{BlendMode, RenderConfig, RenderMode, SortMode, StretchConfig, TrailConfig};
-pub use schema::{CURRENT_SCHEMA, DecodedEffect, EffectDecodeError, decode_effect};
+pub use schema::{CURRENT_SCHEMA, EffectDecodeError, decode_effect};
 pub use shape::{EmitFrom, EmitterShapeDesc, MeshRef, ShapeOptions};
 
 /// The parent-particle event that releases a sub-emitter's particles.
@@ -88,7 +87,7 @@ impl Default for SubEmitterDesc {
 /// behave, and how they draw, independent of dimension and backend.
 ///
 /// An effect is authored as a `.acaciadata` document with
-/// `type = "acacia.vfx.particleeffect"` and `schema = 2`, in sections:
+/// `type = "acacia.vfx.particleeffect"` and `schema = 1`, in sections:
 ///
 /// | Section | Holds |
 /// |---|---|
@@ -104,9 +103,7 @@ impl Default for SubEmitterDesc {
 /// | `[[sub_emitters]]` | child effects released on particle birth, death or contact |
 ///
 /// Any value that can vary is a [`ParticleValue`](crate::ParticleValue)
-/// or [`ParticleColor`](crate::ParticleColor). Documents without a
-/// `schema` key are version-1 effects and are upgraded on load (see
-/// [`decode_effect`]).
+/// or [`ParticleColor`](crate::ParticleColor).
 ///
 /// ## Asset references
 ///
@@ -115,8 +112,8 @@ impl Default for SubEmitterDesc {
 /// each as a load dependency. Meshes are named through [`MeshRef`] so the
 /// schema reads the same in 2D-only builds.
 ///
-/// Reading accepts every supported schema (see [`decode_effect`]); writing
-/// always produces the current one.
+/// Reading goes through [`decode_effect`]; writing produces the current
+/// schema.
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 #[serde(try_from = "acacia_binary::Value")]
 #[non_exhaustive]

@@ -6,8 +6,7 @@
 use std::path::Path;
 
 use acacia_vfx::{
-    CURRENT_SCHEMA, ParticleBackend, ParticleDimension, ValidationTarget, decode_effect,
-    validate_effect_for,
+    ParticleBackend, ParticleDimension, ValidationTarget, decode_effect, validate_effect_for,
 };
 
 fn target(name: &str) -> ValidationTarget {
@@ -53,21 +52,12 @@ fn every_example_effect_decodes_and_validates_on_its_targets() {
         let text = std::fs::read_to_string(&path).unwrap();
         let value = toml::from_str::<acacia_binary::Value>(&text)
             .unwrap_or_else(|error| panic!("{name} is not TOML: {error}"));
-        let decoded = decode_effect(value).unwrap_or_else(|error| panic!("{name}: {error}"));
-        assert_eq!(
-            decoded.source_schema, CURRENT_SCHEMA,
-            "{name} is not a current document"
-        );
-        assert!(
-            decoded.warnings.is_empty(),
-            "{name}: {:?}",
-            decoded.warnings
-        );
+        let effect = decode_effect(value).unwrap_or_else(|error| panic!("{name}: {error}"));
 
         let clean = targets(&text, "targets");
         assert!(!clean.is_empty(), "{name} names no target");
         for target in clean {
-            let report = validate_effect_for(&decoded.effect, target);
+            let report = validate_effect_for(&effect, target);
             assert!(
                 report.is_clean(),
                 "{name} on {target:?}: {:?}",
@@ -75,7 +65,7 @@ fn every_example_effect_decodes_and_validates_on_its_targets() {
             );
         }
         for target in targets(&text, "rejects") {
-            let report = validate_effect_for(&decoded.effect, target);
+            let report = validate_effect_for(&effect, target);
             assert!(
                 report.has_errors(),
                 "{name} should not validate on {target:?}"

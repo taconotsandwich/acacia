@@ -10,7 +10,7 @@ use acacia_loader::Handle;
 use acacia_vfx::{
     BlendMode, Burst, CAPABILITIES, CURRENT_SCHEMA, Capability, CollisionConfig, CollisionMode,
     ColorModifier, CullingConfig, Curve, CurveKey, DEFAULT_CPU_BUDGET_BYTES,
-    DEFAULT_GLOBAL_PARTICLE_BUDGET, DEFAULT_GPU_BUDGET_BYTES, DecodedEffect, Diagnostic,
+    DEFAULT_GLOBAL_PARTICLE_BUDGET, DEFAULT_GPU_BUDGET_BYTES, Diagnostic,
     DragModifier, EffectDecodeError, EffectReport, EmissionConfig, EmitFrom, EmitParams,
     EmitterShapeDesc, EmitterState, EventConfig, FinishedAction, ForceModifier, Gradient,
     GravityModifier, InheritModeDesc, InheritVelocityModifier, InitialValues, Lerp,
@@ -214,7 +214,7 @@ fn effects_decode_and_validate_through_the_root() {
     let report = validate_effect(&ParticleEffect::default());
     let _: &[Diagnostic] = report.diagnostics();
     let _: bool = report.has_errors();
-    assert_eq!(CURRENT_SCHEMA, 2);
+    assert_eq!(CURRENT_SCHEMA, 1);
 }
 
 #[test]

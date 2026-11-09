@@ -23,7 +23,7 @@ fn loads_an_authored_effect_with_envelope_header() {
     let (effect, ctx) = load(
         r#"
 type = "acacia.vfx.particleeffect"
-schema = 2
+schema = 1
 
 [lifecycle]
 max_particles = 64
@@ -68,27 +68,10 @@ acceleration = [0.0, -9.81, 0.0]
 }
 
 #[test]
-fn loads_a_version_1_document_through_the_upgrade() {
-    let (effect, _) = load(
-        r#"
-type = "acacia.vfx.particleeffect"
-spawn_rate = 5.0
-speed_range = [1.0, 2.0]
-lifetime_range = [0.5, 0.5]
-max_particles = 16
-"#,
-    );
-    let effect = effect.expect("a version-1 effect still loads");
-    assert_eq!(effect.emission.rate_over_time, ParticleValue::Constant(5.0));
-    assert_eq!(effect.initial.lifetime, ParticleValue::Constant(0.5));
-    assert_eq!(effect.lifecycle.max_particles, 16);
-}
-
-#[test]
 fn refuses_an_effect_with_validation_errors() {
     let (effect, _) = load(
         r#"
-schema = 2
+schema = 1
 
 [initial]
 speed = { mode = "Binding", parameter = "undeclared" }
@@ -104,7 +87,7 @@ speed = { mode = "Binding", parameter = "undeclared" }
 
 #[test]
 fn refuses_unknown_keys_in_a_current_document() {
-    let (effect, _) = load("schema = 2\nspawn_rate = 1.0\n");
+    let (effect, _) = load("schema = 1\nspawn_rate = 1.0\n");
     assert!(matches!(effect, Err(AssetError::Deserialize(_))));
 }
 
@@ -113,7 +96,7 @@ fn registers_texture_as_dependency() {
     let texture_id = AssetId::new();
     let (effect, ctx) = load(&format!(
         r#"
-schema = 2
+schema = 1
 
 [render]
 texture = "{texture_id}"
@@ -131,7 +114,7 @@ fn registers_render_and_shape_meshes_as_dependencies() {
     let shape_mesh = AssetId::new();
     let (effect, ctx) = load(&format!(
         r#"
-schema = 2
+schema = 1
 
 [shape]
 type = "MeshSurface"
@@ -151,7 +134,7 @@ mesh = "{render_mesh}"
 #[cfg(feature = "particles3d")]
 #[test]
 fn omitted_mesh_is_not_a_dependency() {
-    let (effect, ctx) = load("schema = 2\n[render]\nmode = \"Mesh\"\n");
+    let (effect, ctx) = load("schema = 1\n[render]\nmode = \"Mesh\"\n");
     let effect = effect.expect("effect without mesh should load");
     assert!(effect.render.mesh.is_nil());
     assert!(ctx.dependencies.is_empty());
@@ -164,7 +147,7 @@ fn registers_sub_emitter_children_as_dependencies() {
     let smoke_id = AssetId::new();
     let (effect, ctx) = load(&format!(
         r#"
-schema = 2
+schema = 1
 
 [render]
 texture = "{texture_id}"
