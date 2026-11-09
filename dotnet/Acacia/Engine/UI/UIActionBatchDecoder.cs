@@ -61,7 +61,8 @@ internal static partial class UiWire
                 throw Malformed("message is longer than the ABI allows");
             uint schema = ReadU32(message, 0);
             if (schema != SchemaVersion)
-                throw Malformed($"schema version {schema} is not the one this build speaks");
+                throw new InvalidDataException(
+                    $"UI message header: unsupported version {schema}; expected {SchemaVersion}.");
             uint rootKind = ReadU32(message, 4);
             if (rootKind != expectedKind)
                 throw Malformed($"message root kind {rootKind} is not an action batch");
