@@ -7,7 +7,7 @@
 # Offsets, sizes, and alignments are read back from the compiler, so this
 # file changes whenever the bytes on the wire change.
 
-schema_version 4
+schema_version 1
 types 159
 
 primitive u8 size=1 align=1 lifetime=inline

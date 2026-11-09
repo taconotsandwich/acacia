@@ -100,7 +100,7 @@ fn an_overlapping_root_and_arena_are_rejected() {
 #[test]
 fn a_wrong_schema_version_is_rejected() {
     let mut header = UiAbiMessageHeader::new(UiMessageRootKind::DirectResult, 0);
-    header.schema_version += 1;
+    header.schema_version = u32::MAX;
     assert!(matches!(
         header.validate(header.total_byte_len as usize),
         Err(AbiError::MalformedHeader { .. })
