@@ -29,8 +29,14 @@ pub(crate) fn read(
     {
         let result: Result<Value, String> = (|| {
             let mut reader = Reader(&entry.payload);
-            if reader.take(4)? != b"ARWS" || reader.u16()? != 1 {
-                return Err("Unsupported Rust window entry version".into());
+            if reader.take(4)? != b"ARWS" {
+                return Err("Unsupported Rust window entry format".into());
+            }
+            let version = reader.u16()?;
+            if version != 1 {
+                return Err(format!(
+                    "Rust window entry: unsupported version {version}; expected 1"
+                ));
             }
             let fields = reader.blob()?.to_vec();
             let mut metadata: Value =
@@ -120,8 +126,20 @@ fn decode_entries(
         return Err("Invalid window state file size".into());
     }
     let mut reader = Reader(bytes);
-    if reader.take(4)? != b"AEWS" || reader.u16()? != VERSION || reader.u16()? != 1 {
+    if reader.take(4)? != b"AEWS" {
         return Err("Unsupported window state format".into());
+    }
+    let version = reader.u16()?;
+    if version != VERSION {
+        return Err(format!(
+            "Window state: unsupported version {version}; expected {VERSION}"
+        ));
+    }
+    let codec = reader.u16()?;
+    if codec != 1 {
+        return Err(format!(
+            "Window state codec: unsupported version {codec}; expected 1"
+        ));
     }
     let body = reader.blob()?;
     let checksum = reader.take(32)?;

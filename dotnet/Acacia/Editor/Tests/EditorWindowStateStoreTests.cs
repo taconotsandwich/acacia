@@ -67,7 +67,9 @@ public sealed class EditorWindowStateStoreTests
             case "trailing": bytes = bytes.Concat(new byte[] { 0 }).ToArray(); break;
         }
         File.WriteAllBytes(location.File, bytes);
-        Assert.Throws<InvalidDataException>(() => store.Read());
+        var error = Assert.Throws<InvalidDataException>(() => store.Read());
+        if (mutation is "version" or "codec")
+            Assert.EndsWith($"unsupported version {ushort.MaxValue}; expected 1.", error.Message);
     }
 
     [Fact]
