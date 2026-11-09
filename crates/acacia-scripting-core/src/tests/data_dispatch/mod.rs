@@ -18,10 +18,10 @@ fn dispatcher_default_matches_new() {
 
 #[test]
 fn dispatcher_can_set_callbacks() {
-    unsafe extern "C" fn dummy_load(_: *const u8, _: i32, _: u64, _: *const u8, _: i32) -> i32 {
+    extern "C" fn dummy_load(_: *const u8, _: i32, _: u64, _: *const u8, _: i32) -> i32 {
         0
     }
-    unsafe extern "C" fn dummy_evict(_: *const u8, _: i32) -> i32 {
+    extern "C" fn dummy_evict(_: *const u8, _: i32) -> i32 {
         0
     }
 
