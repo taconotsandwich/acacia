@@ -1,61 +1,6 @@
 schema = 1
 
 [[assets]]
-id = "ebbc3275-fa24-4c05-b3be-33aec27b54f0"
-path = "assets/scripts/rust/examples/editor_perf/baseline.json"
-key = "project://assets/scripts/rust/examples/editor_perf/baseline.json"
-type_name = "acacia.loader.text"
-
-[assets.importer]
-importer_id = "copy"
-
-[assets.importer.settings]
-
-[[assets]]
-id = "6b5ba70c-fb94-407a-bf00-3e61b84a25f5"
-path = "assets/scripts/rust/tests/editor/component_guis/Turret.html"
-key = "project://assets/scripts/rust/tests/editor/component_guis/Turret.html"
-type_name = "acacia.uicore.compileduidocument"
-
-[assets.importer]
-importer_id = "ui-document"
-
-[assets.importer.settings]
-
-[[assets]]
-id = "4f68872f-48f8-4069-9ca1-a288de16830f"
-path = "assets/scripts/rust/tests/editor/managed_windows/Palette.html"
-key = "project://assets/scripts/rust/tests/editor/managed_windows/Palette.html"
-type_name = "acacia.uicore.compileduidocument"
-
-[assets.importer]
-importer_id = "ui-document"
-
-[assets.importer.settings]
-
-[[assets]]
-id = "cd4c44dc-e4d4-4633-b8ea-a17d16554386"
-path = "assets/scripts/rust/tests/editor/settings/Acme.html"
-key = "project://assets/scripts/rust/tests/editor/settings/Acme.html"
-type_name = "acacia.uicore.compileduidocument"
-
-[assets.importer]
-importer_id = "ui-document"
-
-[assets.importer.settings]
-
-[[assets]]
-id = "f0603a93-115a-45d3-9086-5998a029ac44"
-path = "assets/scripts/rust/tests/editor/viewport_overlays/Stats.html"
-key = "project://assets/scripts/rust/tests/editor/viewport_overlays/Stats.html"
-type_name = "acacia.uicore.compileduidocument"
-
-[assets.importer]
-importer_id = "ui-document"
-
-[assets.importer.settings]
-
-[[assets]]
 id = "d78be58a-5813-4124-a29d-3b57e21ff2c1"
 path = "assets/ui/activity.html"
 key = "project://assets/ui/activity.html"
