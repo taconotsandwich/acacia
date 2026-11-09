@@ -71,13 +71,12 @@ pub use budget::{
 };
 pub use curve::{Curve, CurveKey, Gradient, Lerp};
 pub use effect::{
-    BlendMode, Burst, CURRENT_SCHEMA, ColorModifier, DragModifier,
-    EffectDecodeError, EmissionConfig, EmitFrom, EmitterShapeDesc, ForceModifier, GravityModifier,
-    InheritModeDesc, InheritVelocityModifier, InitialValues, LifecycleConfig,
-    LimitVelocityModifier, MeshRef, ModifierDesc, NoiseModifier, ParticleEffect, RenderConfig,
-    RenderMode, RotationModifier, ShapeOptions, SimulationSpace, SizeModifier, SortMode,
-    StretchConfig, SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig,
-    VelocityModifier, decode_effect,
+    BlendMode, Burst, CURRENT_SCHEMA, ColorModifier, DragModifier, EffectDecodeError,
+    EmissionConfig, EmitFrom, EmitterShapeDesc, ForceModifier, GravityModifier, InheritModeDesc,
+    InheritVelocityModifier, InitialValues, LifecycleConfig, LimitVelocityModifier, MeshRef,
+    ModifierDesc, NoiseModifier, ParticleEffect, RenderConfig, RenderMode, RotationModifier,
+    ShapeOptions, SimulationSpace, SizeModifier, SortMode, StretchConfig, SubEmitterDesc,
+    SubEmitterEventDesc, TextureSheetModifier, TrailConfig, VelocityModifier, decode_effect,
 };
 #[cfg(feature = "particles2d")]
 pub use emitter::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
