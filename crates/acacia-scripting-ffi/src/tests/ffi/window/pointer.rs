@@ -41,15 +41,14 @@ fn unsupported_creation_does_not_publish_a_window_id_or_command() {
     let mut world = setup_world();
     world.insert_resource(PointerCapabilities::default());
     enter_world(&mut world, |scope| {
-        let mut descriptor = tool_descriptor(b"Tool");
+        let mut descriptor = tool_descriptor();
         let mut id = MaybeUninit::new(u64::MAX);
         for (click_through, visible, lock) in [(1, 1, 0), (0, 0, 0)] {
             descriptor.click_through = click_through;
             descriptor.cursor_visible = visible;
             descriptor.cursor_lock_mode = lock;
             assert_eq!(
-                // SAFETY: `descriptor.title_ptr` spans `title_len` readable bytes.
-                unsafe { acacia_window_create(Some(&descriptor), Some(&mut id)) },
+                create(b"Tool", &descriptor, Some(&mut id)),
                 StatusCode::Unsupported
             );
             // SAFETY: the slot was initialized before the call, and the export
@@ -60,11 +59,7 @@ fn unsupported_creation_does_not_publish_a_window_id_or_command() {
         }
         descriptor.cursor_visible = 1;
         descriptor.cursor_lock_mode = 1;
-        assert_eq!(
-            // SAFETY: `descriptor.title_ptr` spans `title_len` readable bytes.
-            unsafe { acacia_window_create(Some(&descriptor), Some(&mut id)) },
-            StatusCode::Ok
-        );
+        assert_eq!(create(b"Tool", &descriptor, Some(&mut id)), StatusCode::Ok);
         // SAFETY: the export returned Ok, so it wrote the slot.
         let id = unsafe { id.assume_init() };
         assert_eq!(acacia_windows_count(), 2);

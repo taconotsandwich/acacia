@@ -4,8 +4,6 @@ kind = "struct"
 csharp_name = "FfiWindowDescriptor"
 generate_ffi = true
 fields = [
-    { name = "title_ptr", type = "*const u8" },
-    { name = "title_len", type = "i32" },
     { name = "width", type = "i32" },
     { name = "height", type = "i32" },
     { name = "resizable", type = "u8" },
@@ -19,7 +17,7 @@ fields = [
     { name = "cursor_visible", type = "u8" },
     { name = "cursor_lock_mode", type = "u8" },
 ]
-doc = "Descriptor for creating a runtime window. Title is UTF-8 bytes; mode and cursor_lock_mode use the same encoding as the window getter/setter APIs."
+doc = "Descriptor for creating a runtime window. mode and cursor_lock_mode use the same encoding as the window getter/setter APIs."
 
 [[functions]]
 name = "acacia_window_primary_id"
@@ -54,10 +52,12 @@ doc = "Copy known runtime window ids. Returns ids written, or negative required 
 name = "acacia_window_create"
 returns = "StatusCode"
 params = [
+    { name = "title_ptr", type = "*const u8" },
+    { name = "title_len", type = "i32" },
     { name = "descriptor", type = "*const WindowDescriptor" },
     { name = "out_window_id", type = "*mut u64" },
 ]
-doc = "Create a runtime window from a descriptor and return its id."
+doc = "Create a runtime window with a UTF-8 title from a descriptor and return its id."
 
 [[functions]]
 name = "acacia_window_get_width_by_id"

@@ -13,8 +13,6 @@ use super::{
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FfiWindowDescriptor {
-    pub title_ptr: *const u8,
-    pub title_len: i32,
     pub width: i32,
     pub height: i32,
     pub resizable: u8,
@@ -143,10 +141,11 @@ pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32)
 
 /// # Safety
 ///
-/// When non-null, `descriptor.title_ptr` must span `descriptor.title_len`
-/// readable bytes.
+/// `title_ptr` points to `title_len` readable bytes, or `title_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_window_create(
+    title_ptr: *const u8,
+    title_len: i32,
     descriptor: In<'_, FfiWindowDescriptor>,
     out_window_id: Out<'_, u64>,
 ) -> StatusCode {
@@ -158,11 +157,10 @@ pub unsafe extern "C" fn acacia_window_create(
         Ok(descriptor) => descriptor,
         Err(err) => return report("descriptor", err),
     };
-    // SAFETY: C# passes `descriptor.title_ptr` as `descriptor.title_len` readable
-    // UTF-8 bytes.
-    let title = match unsafe { utf8(descriptor.title_ptr, descriptor.title_len) } {
+    // SAFETY: C# passes `title_ptr` as `title_len` readable UTF-8 bytes.
+    let title = match unsafe { utf8(title_ptr, title_len) } {
         Ok(title) => title,
-        Err(err) => return report("descriptor.title_ptr", err),
+        Err(err) => return report("title_ptr", err),
     };
     let descriptor = match descriptor_from_ffi(descriptor, title) {
         Ok(descriptor) => descriptor,

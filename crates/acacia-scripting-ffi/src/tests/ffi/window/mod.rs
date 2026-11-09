@@ -178,8 +178,6 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
     enter_world(&mut world, |scope| {
         let title = b"Tool";
         let descriptor = FfiWindowDescriptor {
-            title_ptr: title.as_ptr(),
-            title_len: title.len() as i32,
             width: 640,
             height: 480,
             resizable: 1,
@@ -196,8 +194,7 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
         let mut window_id = MaybeUninit::<u64>::uninit();
 
         assert_eq!(
-            // SAFETY: `descriptor.title_ptr` spans `title_len` readable bytes.
-            unsafe { acacia_window_create(Some(&descriptor), Some(&mut window_id)) },
+            create(title, &descriptor, Some(&mut window_id)),
             StatusCode::Ok
         );
         // SAFETY: the export returned Ok, so it wrote the slot.
@@ -350,18 +347,16 @@ fn window_buffers_name_rejected_arguments() {
         );
         assert_eq!(peek_last_error(), "out_ids: negative length -1");
 
-        let mut descriptor = tool_descriptor(b"Tool");
-        descriptor.title_ptr = std::ptr::null();
+        let descriptor = tool_descriptor();
         let mut window_id = MaybeUninit::<u64>::uninit();
         assert_eq!(
             // SAFETY: the null title is rejected before it is read.
-            unsafe { acacia_window_create(Some(&descriptor), Some(&mut window_id)) },
+            unsafe {
+                acacia_window_create(std::ptr::null(), 4, Some(&descriptor), Some(&mut window_id))
+            },
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            peek_last_error(),
-            "descriptor.title_ptr: null pointer with length 4"
-        );
+        assert_eq!(peek_last_error(), "title_ptr: null pointer with length 4");
         scope.with_mut(|world| assert_eq!(world.resource::<WindowCommands>().queue.len(), 0));
     })
     .expect("no world is bound");
@@ -369,27 +364,41 @@ fn window_buffers_name_rejected_arguments() {
 
 #[test]
 fn window_create_names_a_null_argument() {
-    let descriptor = tool_descriptor(b"Tool");
+    let descriptor = tool_descriptor();
     let mut window_id = MaybeUninit::<u64>::uninit();
 
     assert_eq!(
-        // SAFETY: `descriptor.title_ptr` spans `title_len` readable bytes.
-        unsafe { acacia_window_create(Some(&descriptor), None) },
+        create(b"Tool", &descriptor, None),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_window_id: null pointer");
     assert_eq!(
-        // SAFETY: there is no descriptor to read.
-        unsafe { acacia_window_create(None, Some(&mut window_id)) },
+        // SAFETY: `b"Tool"` spans the length passed with it.
+        unsafe { acacia_window_create(b"Tool".as_ptr(), 4, None, Some(&mut window_id)) },
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "descriptor: null pointer");
 }
 
-fn tool_descriptor(title: &'static [u8]) -> FfiWindowDescriptor {
+/// The status `acacia_window_create` returns for a window titled `title`.
+fn create(
+    title: &[u8],
+    descriptor: &FfiWindowDescriptor,
+    out_window_id: Option<&mut MaybeUninit<u64>>,
+) -> StatusCode {
+    // SAFETY: `title_ptr` and `title_len` describe the `title` slice.
+    unsafe {
+        acacia_window_create(
+            title.as_ptr(),
+            title.len() as i32,
+            Some(descriptor),
+            out_window_id,
+        )
+    }
+}
+
+fn tool_descriptor() -> FfiWindowDescriptor {
     FfiWindowDescriptor {
-        title_ptr: title.as_ptr(),
-        title_len: title.len() as i32,
         width: 320,
         height: 240,
         resizable: 1,

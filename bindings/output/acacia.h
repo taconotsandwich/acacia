@@ -1498,8 +1498,6 @@ struct acacia_ffi_buoyancy {
 };
 
 struct acacia_window_descriptor {
-    const uint8_t* title_ptr;
-    int32_t title_len;
     int32_t width;
     int32_t height;
     uint8_t resizable;
@@ -2734,7 +2732,7 @@ uint64_t acacia_window_primary_id(void);
 uint8_t acacia_window_exists(uint64_t window_id);
 int32_t acacia_windows_count(void);
 int32_t acacia_windows_get_ids(uint64_t* out_ids, int32_t out_len);
-acacia_status_code acacia_window_create(const acacia_window_descriptor* descriptor, uint64_t* out_window_id);
+acacia_status_code acacia_window_create(const uint8_t* title_ptr, int32_t title_len, const acacia_window_descriptor* descriptor, uint64_t* out_window_id);
 int32_t acacia_window_get_width_by_id(uint64_t window_id);
 int32_t acacia_window_get_height_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_size_by_id(uint64_t window_id, int32_t width, int32_t height);

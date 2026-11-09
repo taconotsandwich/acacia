@@ -25622,21 +25622,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>Create a runtime window from a descriptor and return its id.</summary>
+    /// <summary>Create a runtime window with a UTF-8 title from a descriptor and return its id.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_window_create_native(IntPtr descriptor, IntPtr out_window_id);
+    private static partial StatusCode acacia_window_create_native(IntPtr title_ptr, int title_len, IntPtr descriptor, IntPtr out_window_id);
 
-    internal static StatusCode acacia_window_create(IntPtr descriptor, IntPtr out_window_id)
+    internal static StatusCode acacia_window_create(IntPtr title_ptr, int title_len, IntPtr descriptor, IntPtr out_window_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_window_create_native(descriptor, out_window_id);
+            return acacia_window_create_native(title_ptr, title_len, descriptor, out_window_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_window_create_native(descriptor, out_window_id);
+            return acacia_window_create_native(title_ptr, title_len, descriptor, out_window_id);
         }
         finally
         {
