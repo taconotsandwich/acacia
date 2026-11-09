@@ -206,7 +206,7 @@ fn critical_negative_control_bindings_match_the_closed_review_packet() {
         (
             "persistence-unsupported-schema-rollback",
             "runtime-persistence-unsupported-schema-rollback-001",
-            "accepts-schema-two",
+            "accepts-maximum-schema",
             "load.error-class",
         ),
         (

@@ -230,7 +230,7 @@ fn test_native_importer_capability_rejects_abi_mismatch() {
             DylibError::NativeImporterAbiMismatch {
                 ref library,
                 expected: ABI_V1,
-                got: 999,
+                got: u64::MAX,
             } if library == "renamed_plugin"
         ),
         "expected native importer ABI mismatch, got {error:?}"
@@ -251,7 +251,7 @@ fn test_abi_mismatch() {
             err,
             DylibError::AbiMismatch {
                 expected: acacia_dylib::ABI_V1,
-                got: 999
+                got: u64::MAX
             }
         ),
         "expected AbiMismatch, got: {:?}",

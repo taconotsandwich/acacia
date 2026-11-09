@@ -26,7 +26,7 @@ use crate::manifest::assemble_authoring_manifest;
 /// project selects.
 const PACKAGE_OWNER: &str = "acacia-test-package";
 const PACKAGE_EXTENSION: &str = "acacia-test-package.ui";
-const PACKAGE_SCHEMA_VERSION: u32 = 3;
+const PACKAGE_SCHEMA_VERSION: u32 = u32::MAX;
 
 /// What the import calls a document: the file it read.
 const DOCUMENT_PATH: &str = "assets/ui/panel.html";

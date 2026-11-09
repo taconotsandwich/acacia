@@ -104,12 +104,12 @@ fn a_snapshot_reports_the_surface_it_names() {
 fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
     let mut before = blank_snapshot();
     before.surface = 0xABCD;
-    before.abi_version = 99;
+    before.abi_version = u32::MAX;
     let mut snapshot = MaybeUninit::new(before);
 
     for (version, reason) in [
         (0, "predates first supported version"),
-        (VIDEO_ABI_V1 + 1, "is newer than supported version"),
+        (u32::MAX, "is newer than supported version"),
     ] {
         let status = acacia_video_read_snapshot(version, 1, Some(&mut snapshot));
         assert_eq!(status, StatusCode::InvalidArgument);

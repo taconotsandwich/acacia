@@ -37,7 +37,7 @@ fn rich_snapshot() -> GraphViewSnapshot {
             label: "Shader Graph".to_string(),
             color: Some([0.2, 0.4, 0.8, 1.0]),
         },
-        domain_version: 3,
+        domain_version: u32::MAX,
         title: "Runtime Preview".to_string(),
         nodes: vec![
             GraphViewNodeSnapshot {
@@ -125,7 +125,7 @@ fn deterministic_binary_round_trips_all_presentation_elements() {
     assert_eq!(asset.graph_id(), snapshot.graph_id);
     assert_eq!(asset.domain().key(), "acacia.shader.graph");
     assert_eq!(asset.domain().label(), "Shader Graph");
-    assert_eq!(asset.domain_version(), 3);
+    assert_eq!(asset.domain_version(), u32::MAX);
     assert_eq!(asset.title(), "Runtime Preview");
     assert_eq!(asset.nodes().len(), 2);
     assert_eq!(asset.edges().len(), 1);

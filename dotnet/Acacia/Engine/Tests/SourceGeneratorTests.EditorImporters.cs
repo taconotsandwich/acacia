@@ -12,7 +12,7 @@ public partial class SourceGeneratorTests
 
             namespace Studio
             {
-                [AssetImporter("acme.csv-table", Version = 2, Extensions = new[] { ".CSV", "tsv" })]
+                [AssetImporter("acme.csv-table", Version = int.MaxValue, Extensions = new[] { ".CSV", "tsv" })]
                 public sealed class CsvTableImporter : AssetImporter
                 {
                     public override void Import(AssetImportContext context) { }
@@ -32,7 +32,7 @@ public partial class SourceGeneratorTests
         fixture.Run(declared => Assert.Equal(
             new[]
             {
-                "importer acme.csv-table 2 editordeclarationfixture csv,tsv Source Studio.CsvTableImporter",
+                "importer acme.csv-table 2147483647 editordeclarationfixture csv,tsv Source Studio.CsvTableImporter",
                 "importer acme.notes 1 editordeclarationfixture note Source Studio.NotesImporter",
             },
             declared.Entries));
@@ -68,7 +68,7 @@ public partial class SourceGeneratorTests
                 public override void Import(AssetImportContext context) { }
             }
 
-            [AssetImporter("acme.zero", Version = 0, Extensions = new[] { "zero" })]
+            [AssetImporter("acme.zero", Version = int.MinValue, Extensions = new[] { "zero" })]
             public sealed class ZeroImporter : AssetImporter
             {
                 public override void Import(AssetImportContext context) { }
@@ -99,7 +99,7 @@ public partial class SourceGeneratorTests
         Assert.Contains(messages, message => message.Contains("id 'Acme Upper' must be nonempty lowercase"));
         Assert.Contains(messages, message => message.Contains("'acme.none' must own at least one extension"));
         Assert.Contains(messages, message => message.Contains("extension 'tar.gz' must be letters, digits"));
-        Assert.Contains(messages, message => message.Contains("'acme.zero' version 0 must be at least 1"));
+        Assert.Contains(messages, message => message.Contains("'acme.zero' version -2147483648 must be at least 1"));
         Assert.Contains(messages, message => message.Contains("id 'acme.twice' is already declared in this assembly"));
     }
 }

@@ -88,7 +88,7 @@ fn envelope_type_and_schema_are_strict() {
 
     let wrong_schema = String::from_utf8(MINIMAL.to_vec())
         .unwrap()
-        .replace(GRAPH_SCHEMA, "acacia.graph.v999");
+        .replace(GRAPH_SCHEMA, &format!("acacia.graph.v{}", u32::MAX));
     assert!(matches!(
         GraphSourceDocument::parse_str(&wrong_schema),
         Err(GraphSourceError::WrongSchema { .. })

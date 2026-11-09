@@ -96,7 +96,7 @@ fn selecting_a_different_set_of_packages_changes_the_digest() {
 #[test]
 fn bumping_a_schema_version_changes_the_digest() {
     let first = merge_authoring_fragments(&[video_fragment()]).expect("merge");
-    let bumped = UiAuthoringFragment::new(key("acacia-video"), 2)
+    let bumped = UiAuthoringFragment::new(key("acacia-video"), u32::MAX)
         .with_runtime_extension(key("acacia-video.extension.video"))
         .package_entry(UiAuthoringEntryKind::Element, "video", "video_playback")
         .expect("video");
@@ -144,14 +144,14 @@ fn an_entry_covered_by_another_owner_is_rejected() {
 #[test]
 fn two_schema_versions_for_one_owner_are_rejected() {
     let older = UiAuthoringFragment::new(key("acacia-video"), 1);
-    let newer = UiAuthoringFragment::new(key("acacia-video"), 3);
+    let newer = UiAuthoringFragment::new(key("acacia-video"), u32::MAX);
 
     assert_eq!(
         merge_authoring_fragments(&[older, newer]),
         Err(UiAuthoringMergeError::SchemaVersionConflict {
             owner: key("acacia-video"),
             first: 1,
-            second: 3,
+            second: u32::MAX,
         })
     );
 }
