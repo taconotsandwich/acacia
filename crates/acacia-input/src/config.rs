@@ -126,9 +126,7 @@ pub enum InputConfigError {
     InvalidBindingId(String),
     #[error("duplicate binding id in one action and scheme: {0}")]
     DuplicateBindingId(String),
-    #[error(
-        "action maps belong in input assets; remove maps from project settings and load the asset"
-    )]
+    #[error("action maps belong in input assets; load this config as an input asset")]
     SettingsMaps,
     #[cfg(any(feature = "authoring", test))]
     #[error("TOML parse error: {0}")]
@@ -495,7 +493,9 @@ impl InputConfig {
     }
     #[cfg(any(feature = "authoring", test))]
     pub fn from_asset_toml(source: &str) -> Result<Self, InputConfigError> {
-        toml::from_str(source).map_err(InputConfigError::TomlParse)
+        let mut table: toml::Table = toml::from_str(source)?;
+        table.remove("type");
+        Ok(toml::Value::Table(table).try_into()?)
     }
 }
 
