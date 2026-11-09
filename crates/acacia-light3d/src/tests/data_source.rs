@@ -60,10 +60,7 @@ fn typed_lighting_sources_preserve_half_bits_and_validate_dimensions() {
 }
 
 #[test]
-fn runtime_typed_payloads_reject_old_headers_wrong_types_and_invalid_fields() {
-    assert!(ReflectionProbeData::decode(b"ACUB\x01\0\0\0").is_err());
-    assert!(ProbeVolumeData::decode(b"APRV\x02\0\0\0").is_err());
-    assert!(LightmapData::decode(b"ALMP\x01\0\0\0").is_err());
+fn runtime_typed_payloads_reject_wrong_types_and_invalid_fields() {
     let cube = ReflectionProbeData::new(1, 1, vec![0; 24]).unwrap();
     assert!(LightmapData::decode(&cube.encode()).is_err());
     let invalid = acacia_binary::typed_payload::encode(

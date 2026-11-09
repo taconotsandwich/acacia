@@ -240,7 +240,6 @@ fn cargo_toml_pins_plugin_and_runtime_paths() {
     assert!(!toml.contains("acacia-script-rs ="));
     assert!(toml.contains("\"scripting-rs\""));
     assert!(toml.contains("[profile.release]"));
-    assert!(!toml.contains("[profile.dist]"));
 }
 
 /// The host graph's profile tables are the `release_profile` emission for

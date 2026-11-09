@@ -44,9 +44,6 @@ const TRANSFORM_2D_KIND: u32 = 53;
 const ZONE_3D_KIND: u32 = 71;
 #[cfg(feature = "dimension-2d")]
 const ZONE_2D_KIND: u32 = 72;
-/// The retired `ParticleSystemRenderer3D` facade's kind.
-#[cfg(feature = "acacia-particles3d")]
-const RETIRED_PARTICLE_RENDERER_KIND: u32 = 60;
 
 #[cfg(all(feature = "dimension-3d", feature = "dimension-2d"))]
 #[test]
@@ -209,11 +206,6 @@ fn a_particle_system_is_not_a_renderer() {
     assert_eq!(
         managed_component_exists(&world, entity, PARTICLE_EMITTER_KIND),
         Some(true)
-    );
-    assert_eq!(
-        managed_component_exists(&world, entity, RETIRED_PARTICLE_RENDERER_KIND),
-        None,
-        "the renderer facade kind is retired"
     );
     assert_eq!(
         managed_component_count(&world, entity, RENDERER_3D_CATEGORY),

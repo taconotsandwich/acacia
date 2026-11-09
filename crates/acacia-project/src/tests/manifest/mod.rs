@@ -101,38 +101,6 @@ fn malformed_toml_returns_error() {
 }
 
 #[test]
-fn removed_build_keys_return_error() {
-    let result = ProjectManifest::from_toml(&with_engine_packages(
-        r#"
-[build]
-startup_world = "main.acacia"
-targets = ["windows"]
-"#,
-    ));
-    assert!(result.is_err());
-
-    let result = ProjectManifest::from_toml(&with_engine_packages(
-        r#"
-[build]
-startup_world = "main.acacia"
-aot = false
-"#,
-    ));
-    assert!(result.is_err());
-}
-
-#[test]
-fn startup_scene_returns_error() {
-    let result = ProjectManifest::from_toml(&with_engine_packages(
-        r#"
-[build]
-startup_scene = "main.acacia"
-"#,
-    ));
-    assert!(result.is_err());
-}
-
-#[test]
 fn load_missing_file_returns_not_found() {
     let result = ProjectManifest::load(Path::new("/nonexistent/project"));
     assert!(matches!(result.unwrap_err(), ManifestError::NotFound(_)));

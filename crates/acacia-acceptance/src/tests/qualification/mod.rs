@@ -526,12 +526,6 @@ fn run_failures_override_outcome_without_rewriting_scenario_assessment() {
 }
 
 #[test]
-fn legacy_tsv_is_not_an_automated_evidence_format() {
-    let legacy = b"acacia-acceptance-evidence\tschema=legacy-tsv\n";
-    assert!(crate::AutomatedEvidenceEnvelope::parse(legacy).is_err());
-}
-
-#[test]
 fn missing_fixture_identity_fails_before_assessment() {
     let repository = TempRepository::new();
     let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];

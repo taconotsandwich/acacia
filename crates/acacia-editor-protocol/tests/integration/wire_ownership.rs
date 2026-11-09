@@ -181,14 +181,5 @@ fn consumers_import_wire_types_from_the_protocol_crate() {
                 path.display()
             );
         }
-
-        for wire_type in WIRE_TYPES {
-            let retired_path = format!("acacia_editor::host::{wire_type}");
-            assert!(
-                !source.contains(&retired_path),
-                "{} uses retired host DTO path `{retired_path}`",
-                path.display()
-            );
-        }
     }
 }

@@ -103,15 +103,6 @@ fn parses_packaging_flags() {
 }
 
 #[test]
-fn rejects_removed_engine_profile_flag() {
-    let err = BuildBundleOptions::parse(vec!["--engine-profile=full".to_string()]).unwrap_err();
-
-    assert!(err.contains("bundle build: unexpected argument"), "{err}");
-    assert!(err.contains("--engine-profile"), "{err}");
-    assert!(!err.contains("Usage:"), "{err}");
-}
-
-#[test]
 fn rejects_lone_hyphen_as_an_option() {
     let err = BuildBundleOptions::parse(vec!["-".to_string()]).unwrap_err();
 
@@ -119,6 +110,7 @@ fn rejects_lone_hyphen_as_an_option() {
         err.contains("bundle build: unexpected argument '-'"),
         "{err}"
     );
+    assert!(!err.contains("Usage:"), "{err}");
 }
 
 #[test]

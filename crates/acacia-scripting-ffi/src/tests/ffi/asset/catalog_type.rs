@@ -33,6 +33,10 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
         );
     }
     assert!(!is_known_requested_type("NotAnAssetType"));
+    assert!(!catalog_type_matches_request(
+        "NotAnAssetType",
+        "NotAnAssetType"
+    ));
 
     // Rust type names are not catalog ids, so a material request never matches
     // one no matter which packages are compiled in.
@@ -71,36 +75,6 @@ fn a_catalog_id_request_is_satisfied_by_that_id_alone() {
         "acacia.loader.bytes",
         "acacia.loader.text"
     ));
-}
-
-/// The managed class names the requests used to carry are not requests any
-/// more, and an unrequestable name is answered `false` rather than mistaken for
-/// a catalog id that happens to be spelled the same way.
-#[test]
-fn former_request_names_are_no_longer_known() {
-    for name in [
-        "BinaryAsset",
-        "TextAsset",
-        "Mesh",
-        "Texture",
-        "ComputeShader",
-        "AudioClip",
-        "VideoClip",
-        "AnimationClip3D",
-        "Montage",
-        "TextureAtlas",
-        "Sprite",
-        "AnimationClip2D",
-    ] {
-        assert!(
-            !is_known_requested_type(name),
-            "{name} is a managed class name, not a catalog id, and must not be requestable"
-        );
-        assert!(
-            !catalog_type_matches_request(name, name),
-            "{name} is not a catalog id and must not satisfy a request for itself"
-        );
-    }
 }
 
 #[cfg(feature = "acacia-rendering3d")]

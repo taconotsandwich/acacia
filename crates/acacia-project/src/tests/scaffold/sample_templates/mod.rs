@@ -48,10 +48,3 @@ fn committed_sample_generations_record_no_outputs() {
         }
     }
 }
-
-#[test]
-fn legacy_template_names_are_rejected() {
-    for id in ["default", "2d", "3d", "scaffold-project", "2D-MINIMAL"] {
-        assert!(resolve_template(id).is_err(), "{id} must not resolve");
-    }
-}

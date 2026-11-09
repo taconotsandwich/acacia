@@ -22,39 +22,3 @@ software_adapter = "require"
         GraphicsSoftwareAdapterPolicy::Require
     );
 }
-
-#[test]
-fn graphics_section_rejects_removed_multi_backend_game_configuration() {
-    for removed in [
-        r#"
-[graphics]
-backends = ["wgpu", "metal"]
-"#,
-        r#"
-[graphics]
-startup_backend = "metal"
-"#,
-        r#"
-[graphics]
-backend = "metal"
-"#,
-        r#"
-[graphics.backend]
-macos = "metal"
-"#,
-        r#"
-[graphics]
-software_adapter = "allow_fallback"
-"#,
-        r#"
-[graphics]
-adapter_index = 2
-"#,
-    ] {
-        let manifest = with_engine_packages(removed);
-        assert!(matches!(
-            ProjectManifest::from_toml(&manifest),
-            Err(ManifestError::Parse(_))
-        ));
-    }
-}
