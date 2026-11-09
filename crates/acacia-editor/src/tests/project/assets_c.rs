@@ -199,6 +199,65 @@ fn refresh_project_assets_skips_generated_and_hidden_source_dirs() {
 }
 
 #[test]
+fn refresh_project_assets_never_reads_a_script_crate() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("script-crate-project");
+    let script_crate = project_dir.join("assets/scripts/rust");
+    std::fs::create_dir_all(script_crate.join("tests/editor")).unwrap();
+    std::fs::create_dir_all(script_crate.join("target/debug")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[engine.packages]\nenabled = []\n\n[native_plugins]\n\
+         game = { path = \"assets/scripts/rust\", importers = false }\n",
+    )
+    .unwrap();
+    // A direct-authored file and an importable one beside the crate are
+    // assets; the same file types inside it or its build output are not.
+    std::fs::write(project_dir.join("assets/scripts/Visible.cs"), "class Visible {}").unwrap();
+    std::fs::write(project_dir.join("assets/scripts/notes.txt"), "notes").unwrap();
+    std::fs::write(script_crate.join("tests/editor/drawer.cs"), "class Drawer {}").unwrap();
+    std::fs::write(script_crate.join("tests/editor/fixture.txt"), "embedded").unwrap();
+    std::fs::write(script_crate.join("target/debug/Built.cs"), "class Built {}").unwrap();
+    std::fs::write(script_crate.join("target/debug/output.txt"), "built").unwrap();
+
+    let mut state = EditorState::default();
+    let (_, service) = open_project_into_state(&mut state, &project_dir).unwrap();
+    // A scan that descends into an unreadable crate directory fails.
+    #[cfg(unix)]
+    let set_crate_mode = |mode| {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&script_crate, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    #[cfg(unix)]
+    set_crate_mode(0o000);
+    let refreshed = refresh_project_assets(&service, &mut state);
+    #[cfg(unix)]
+    set_crate_mode(0o755);
+    refreshed.expect("the scan must not read the script crate directory");
+
+    let asset_paths = state
+        .snapshot()
+        .assets
+        .into_iter()
+        .map(|asset| asset.path)
+        .collect::<Vec<_>>();
+    assert!(asset_paths.contains(&"assets/scripts/Visible.cs".to_string()));
+    assert!(asset_paths.contains(&"assets/scripts/notes.txt".to_string()));
+    assert!(
+        !asset_paths
+            .iter()
+            .any(|path| path.starts_with("assets/scripts/rust/")),
+        "{asset_paths:?}"
+    );
+    assert!(
+        !read_test_registry(&project_dir)
+            .all_entries()
+            .iter()
+            .any(|entry| entry.path().starts_with("assets/scripts/rust/"))
+    );
+}
+
+#[test]
 fn register_project_asset_rejects_outside_paths() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
