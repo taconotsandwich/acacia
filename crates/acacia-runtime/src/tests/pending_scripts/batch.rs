@@ -24,7 +24,7 @@ static RESPONSE_LEN: AtomicUsize = AtomicUsize::new(0);
 const TYPE_A: &str = "Game.A";
 const TYPE_B: &str = "Game.B";
 
-unsafe extern "C" fn noop_managed_play_transition() -> i32 {
+extern "C" fn noop_managed_play_transition() -> i32 {
     0
 }
 

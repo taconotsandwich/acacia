@@ -8,7 +8,7 @@ fn attach_pending_managed_scripts_retains_failed_pending_fields_for_retry() {
 
     static ENTER_CALLS: AtomicUsize = AtomicUsize::new(0);
 
-    unsafe extern "C" fn fake_enter(
+    extern "C" fn fake_enter(
         _buf_ptr: *const u8,
         _buf_len: i32,
         _out_buf_ptr: *mut *mut u8,
@@ -17,7 +17,7 @@ fn attach_pending_managed_scripts_retains_failed_pending_fields_for_retry() {
         ENTER_CALLS.fetch_add(1, Ordering::SeqCst);
         0
     }
-    unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
+    extern "C" fn fake_free(_ptr: *mut u8) {}
 
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
@@ -57,7 +57,7 @@ fn pending_managed_script_attach_pass_installs_once_and_recurs() {
 
     static ENTER_CALLS: AtomicUsize = AtomicUsize::new(0);
 
-    unsafe extern "C" fn fake_enter(
+    extern "C" fn fake_enter(
         _buf_ptr: *const u8,
         _buf_len: i32,
         _out_buf_ptr: *mut *mut u8,
@@ -66,7 +66,7 @@ fn pending_managed_script_attach_pass_installs_once_and_recurs() {
         ENTER_CALLS.fetch_add(1, Ordering::SeqCst);
         0
     }
-    unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
+    extern "C" fn fake_free(_ptr: *mut u8) {}
 
     ENTER_CALLS.store(0, Ordering::SeqCst);
     let mut app = App::new();

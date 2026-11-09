@@ -278,7 +278,7 @@ mod http {
     static CALLS: AtomicUsize = AtomicUsize::new(0);
     static SAW_RUNNING: AtomicBool = AtomicBool::new(false);
 
-    unsafe extern "C" fn enter(
+    extern "C" fn enter(
         _buf_ptr: *const u8,
         _buf_len: i32,
         _out_buf_ptr: *mut *mut u8,
@@ -287,7 +287,7 @@ mod http {
         0
     }
 
-    unsafe extern "C" fn exit() -> i32 {
+    extern "C" fn exit() -> i32 {
         CALLS.fetch_add(1, Ordering::SeqCst);
         let server = SERVER.lock().expect("HTTP exit test server");
         if server
@@ -299,11 +299,11 @@ mod http {
         STATUS.load(Ordering::SeqCst)
     }
 
-    unsafe extern "C" fn transition() -> i32 {
+    extern "C" fn transition() -> i32 {
         0
     }
 
-    unsafe extern "C" fn free(_ptr: *mut u8) {}
+    extern "C" fn free(_ptr: *mut u8) {}
 
     struct Guard(acacia_http::HttpServer);
 

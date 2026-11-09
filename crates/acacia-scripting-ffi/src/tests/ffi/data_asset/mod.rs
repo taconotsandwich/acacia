@@ -64,7 +64,7 @@ unsafe extern "C" fn test_load_fn(
     0
 }
 
-unsafe extern "C" fn failing_load_fn(
+extern "C" fn failing_load_fn(
     _asset_id_ptr: *const u8,
     _asset_id_len: i32,
     _type_id: u64,

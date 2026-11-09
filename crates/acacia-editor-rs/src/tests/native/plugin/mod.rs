@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn malformed_window_capture_does_not_leave_an_initialized_image() {
-    unsafe extern "C" fn unused_host(_: *const u8, _: i32, _: *mut u8, _: i32) -> i32 {
+    extern "C" fn unused_host(_: *const u8, _: i32, _: *mut u8, _: i32) -> i32 {
         -1
     }
     let error = handle(

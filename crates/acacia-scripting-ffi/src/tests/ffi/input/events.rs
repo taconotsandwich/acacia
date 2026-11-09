@@ -1,3 +1,25 @@
+/// A blank event buffer slot for the drain exports to overwrite.
+const EMPTY_EVENT: FfiActionEvent = FfiActionEvent {
+    action_id: 0,
+    phase: FfiActionPhase::WAITING,
+    is_actuated: 0,
+    value_type: 0,
+    value_f0: 0.0,
+    value_f1: 0.0,
+    value_f2: 0.0,
+    value_f3: 0.0,
+    value_f4: 0.0,
+    value_f5: 0.0,
+    value_f6: 0.0,
+    custom_type_id: 0,
+    custom_schema_hash: 0,
+    custom_actuated: 0,
+    payload_offset: 0,
+    payload_len: 0,
+    timestamp: 0.0,
+    frame: 0,
+};
+
 #[test]
 fn drain_events_reports_actuated_after_phase_changes() {
     let (mut world, _) = setup_world_with_action("Jump");
@@ -23,10 +45,7 @@ fn drain_events_reports_actuated_after_phase_changes() {
             unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
             3
         );
-        // SAFETY: `FfiActionEvent` is a `repr(C)` struct of integers, floats and
-        // `FfiActionPhase(u8)`, and the all-zero bit pattern is a valid value of each (phase 0 is
-        // `WAITING`).
-        let mut events = vec![unsafe { std::mem::zeroed::<FfiActionEvent>() }; 3];
+        let mut events = vec![EMPTY_EVENT; 3];
         assert_eq!(
             // SAFETY: `events` holds three initialized, aligned events and 3 is passed as the
             // capacity, so the copy stays inside the vector.
@@ -129,9 +148,7 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
         );
         // SAFETY: the slot starts initialized and the export only stores whole values.
         assert_eq!(unsafe { required.assume_init() }, 4);
-        // SAFETY: A zeroed `[FfiActionEvent; 1]` is valid: every field is an integer, a float or
-        // the `u8` newtype `FfiActionPhase`, whose 0 is `WAITING`.
-        let mut events: [FfiActionEvent; 1] = unsafe { std::mem::zeroed() };
+        let mut events = [EMPTY_EVENT; 1];
         let mut payload = [0; 4];
         assert_eq!(
             // SAFETY: `events` is a one-element array passed with capacity 1, and `payload` a
@@ -197,9 +214,7 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
         );
         // SAFETY: the slot starts initialized and the export only stores whole values.
         assert_eq!(unsafe { required.assume_init() }, 8);
-        // SAFETY: A zeroed `FfiActionEvent` is a valid value, since all its fields are plain
-        // integers, floats or the `u8` phase newtype, whose 0 is `WAITING`.
-        let mut events = vec![unsafe { std::mem::zeroed::<FfiActionEvent>() }; 2];
+        let mut events = vec![EMPTY_EVENT; 2];
         let mut payload = vec![0; 8];
         assert_eq!(
             // SAFETY: `events` holds two events and `payload` eight bytes, and those exact counts

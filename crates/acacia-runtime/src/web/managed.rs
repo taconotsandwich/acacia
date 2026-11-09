@@ -175,15 +175,15 @@ unsafe extern "C" fn web_managed_play_enter(
     )
 }
 
-unsafe extern "C" fn web_managed_play_exit() -> i32 {
+extern "C" fn web_managed_play_exit() -> i32 {
     js_managed_play_exit()
 }
 
-unsafe extern "C" fn web_managed_play_begin_generation() -> i32 {
+extern "C" fn web_managed_play_begin_generation() -> i32 {
     js_managed_play_begin_generation()
 }
 
-unsafe extern "C" fn web_managed_play_begin_exit() -> i32 {
+extern "C" fn web_managed_play_begin_exit() -> i32 {
     js_managed_play_begin_exit()
 }
 

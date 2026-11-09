@@ -36,7 +36,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
         // on managed shell creation (which requires the real managed runtime).
         0
     }
-    unsafe extern "C" fn noop_free(_ptr: *mut u8) {}
+    extern "C" fn noop_free(_ptr: *mut u8) {}
 
     ENTER_REQUESTS.lock().unwrap().clear();
 
@@ -235,7 +235,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
 
 #[test]
 fn attach_pending_managed_scripts_reports_unregistered_zero_created_as_missing_factory() {
-    unsafe extern "C" fn fake_enter(
+    extern "C" fn fake_enter(
         _buf_ptr: *const u8,
         _buf_len: i32,
         _out_buf_ptr: *mut *mut u8,
@@ -243,7 +243,7 @@ fn attach_pending_managed_scripts_reports_unregistered_zero_created_as_missing_f
     ) -> i32 {
         0
     }
-    unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
+    extern "C" fn fake_free(_ptr: *mut u8) {}
 
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 static PANEL_CONTEXT: AtomicU64 = AtomicU64::new(0);
 static PANEL_USER: AtomicI32 = AtomicI32::new(-2);
 
-unsafe extern "C" fn record_panel(context: u64, user: i32) -> u8 {
+extern "C" fn record_panel(context: u64, user: i32) -> u8 {
     PANEL_CONTEXT.store(context, Ordering::Relaxed);
     PANEL_USER.store(user, Ordering::Relaxed);
     1

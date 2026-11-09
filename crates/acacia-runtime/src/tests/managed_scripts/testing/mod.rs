@@ -48,7 +48,7 @@ fn native_dispatch_executes_once_then_copies_the_cached_utf8_response() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn native_dispatch_rejects_oversized_or_changed_responses() {
-    unsafe extern "C" fn oversized(_: *const u8, _: i32, _: *mut u8, _: i32) -> i32 {
+    extern "C" fn oversized(_: *const u8, _: i32, _: *mut u8, _: i32) -> i32 {
         MAX_RESPONSE_BYTES as i32 + 1
     }
     unsafe extern "C" fn changed(request: *const u8, _: i32, _: *mut u8, _: i32) -> i32 {

@@ -1,6 +1,6 @@
 use super::*;
 
-unsafe extern "C" fn mock_dispatch_packet(_packet: *mut u8, _len: u32) -> u32 {
+extern "C" fn mock_dispatch_packet(_packet: *mut u8, _len: u32) -> u32 {
     0
 }
 
