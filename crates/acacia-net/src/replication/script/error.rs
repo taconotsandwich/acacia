@@ -4,6 +4,7 @@ use thiserror::Error;
 
 use super::super::schema::SchemaHandshakeError;
 use super::catalog::ScriptFieldStorage;
+use super::snapshot::SCRIPT_SNAPSHOT_V1;
 use super::{
     MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
     MAX_SCRIPT_SNAPSHOT_BYTES,
@@ -69,7 +70,7 @@ pub enum ScriptReplicationError {
     NonCanonicalSnapshotOrder { index: usize },
     #[error("invalid script snapshot magic")]
     InvalidSnapshotMagic,
-    #[error("unsupported script snapshot version {version}; expected v1")]
+    #[error("script snapshot: unsupported version {version}; expected {SCRIPT_SNAPSHOT_V1}")]
     UnsupportedSnapshotVersion { version: u16 },
     #[error("script snapshot flags contain reserved bits: {flags:#06x}")]
     ReservedSnapshotFlags { flags: u16 },

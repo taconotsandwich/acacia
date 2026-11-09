@@ -97,6 +97,18 @@ fn decoder_rejects_noncanonical_or_malformed_envelopes() {
         Err(ScriptReplicationError::InvalidReplicationPolicy { bits: 2 })
     );
 
+    let mut unsupported_version = encoded.clone();
+    unsupported_version[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
+    let error = decode_script_snapshot(&unsupported_version).unwrap_err();
+    assert_eq!(
+        error,
+        ScriptReplicationError::UnsupportedSnapshotVersion { version: u16::MAX }
+    );
+    assert_eq!(
+        error.to_string(),
+        "script snapshot: unsupported version 65535; expected 1"
+    );
+
     let mut trailing = encoded.clone();
     trailing.push(0);
     assert_eq!(

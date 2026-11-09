@@ -240,7 +240,7 @@ pub enum EcsIrWireError {
     PayloadLimit,
     #[error("ECS IR payload has an invalid header")]
     InvalidHeader,
-    #[error("ECS IR payload uses unsupported version {0}")]
+    #[error("ECS IR payload: unsupported version {0}; expected {ECS_IR_WIRE_VERSION}")]
     UnsupportedVersion(u8),
     #[error("ECS IR payload uses unknown message kind {0}")]
     UnknownKind(u8),
