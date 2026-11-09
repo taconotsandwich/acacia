@@ -31,7 +31,10 @@ fn run_frames(
     }
     state.rejected.retain(|id| live.contains(id));
     state.pool.tick_idle();
-    state.frame += 1;
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        state.readback.frame += 1;
+    }
     if frames.is_empty() {
         return;
     }
@@ -324,67 +327,9 @@ fn encode_frame(
             }
         }
     }
-    let readback = if state.readback.due(state.frame) {
-        copy_alive_counts(gpu, &mut encoder, state, scripts)?
-    } else {
-        None
-    };
-    let submission = gpu.submit(encoder.finish())?;
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some((staging, bytes, entries)) = readback {
-        state
-            .readback
-            .submit(gpu, staging, bytes, submission, entries);
-    }
+    submit_with_readback(gpu, encoder, state, scripts)?;
     #[cfg(target_arch = "wasm32")]
-    let _ = (readback, submission);
+    gpu.submit(encoder.finish())?;
     Ok(())
-}
-
-/// Copy every executed pool's live count into a fresh staging buffer.
-fn copy_alive_counts(
-    gpu: &GpuDevice,
-    encoder: &mut acacia_gpu::api::CommandEncoder,
-    state: &GpuParticleState,
-    scripts: &[SlotScript],
-) -> Result<Option<(acacia_gpu::api::Buffer, u64, Vec<ReadbackEntry>)>, GpuError> {
-    let mut entries = Vec::new();
-    let mut pools: Vec<&acacia_gpu::api::Buffer> = Vec::new();
-    for script in scripts {
-        let Some(slot) = state
-            .slots
-            .get(&script.id)
-            .filter(|slot| slot.last_frame > 0)
-        else {
-            continue;
-        };
-        let children: Vec<&acacia_gpu::api::Buffer> = slot
-            .children
-            .iter()
-            .flatten()
-            .map(|child| &*child.slot.pool.indirect)
-            .collect();
-        entries.push(ReadbackEntry {
-            id: script.id,
-            clear_generation: slot.clear_generation,
-            frame: slot.last_frame,
-            children: children.len() as u32,
-        });
-        pools.push(&*slot.main.pool.indirect);
-        pools.extend(children);
-    }
-    if pools.is_empty() {
-        return Ok(None);
-    }
-    let bytes = pools.len() as u64 * 4;
-    let staging = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-        label: Some("acacia.particles.gpu.alive_readback"),
-        size: bytes,
-        usage: acacia_gpu::api::BufferUsages::MAP_READ | acacia_gpu::api::BufferUsages::COPY_DST,
-    })?;
-    for (index, indirect) in pools.into_iter().enumerate() {
-        // `instance_count`, the pool's live particles after the frame.
-        encoder.copy_buffer_to_buffer(indirect, 4, &staging, index as u64 * 4, 4);
-    }
-    Ok(Some((staging, bytes, entries)))
 }

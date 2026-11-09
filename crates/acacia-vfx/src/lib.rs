@@ -130,7 +130,10 @@ pub mod unstable {
     /// Turn the GPU particle alive-count readback off (or back on), as it is
     /// on the web: a finishing GPU system then waits out the longest lifetime
     /// its particles can have. For the completion tests.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+    #[cfg(all(
+        any(feature = "particles2d", feature = "particles3d"),
+        not(target_arch = "wasm32")
+    ))]
     pub fn set_gpu_particle_readback(world: &mut acacia_ecs::world::World, enabled: bool) {
         if enabled {
             world.remove_resource::<crate::render_gpu::GpuReadbackOff>();

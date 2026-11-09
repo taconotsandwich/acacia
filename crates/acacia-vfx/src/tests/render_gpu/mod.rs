@@ -157,11 +157,13 @@ fn readback_counts_split_into_emitter_samples() {
 #[test]
 fn readbacks_run_every_few_frames_one_at_a_time() {
     let mut readback = AliveReadback::default();
-    assert!(readback.due(0));
-    assert!(!readback.due(1));
-    assert!(readback.due(READBACK_INTERVAL));
+    assert!(readback.due());
+    readback.frame = 1;
+    assert!(!readback.due());
+    readback.frame = READBACK_INTERVAL;
+    assert!(readback.due());
     readback.in_flight = true;
-    assert!(!readback.due(READBACK_INTERVAL));
+    assert!(!readback.due());
 }
 
 #[test]

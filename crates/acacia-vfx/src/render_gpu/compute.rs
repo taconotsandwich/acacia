@@ -16,6 +16,7 @@ pub(crate) struct GpuEmitterId {
 trait GpuPlanExchange {
     fn take_plan(&mut self) -> GpuFramePlan;
     fn return_plan(&mut self, plan: GpuFramePlan);
+    #[cfg(not(target_arch = "wasm32"))]
     fn record_sample(&mut self, sample: AliveSample);
     fn record_execution(&mut self, frame: u64, steps: &[f32], child_dt: f32);
 }
@@ -47,6 +48,7 @@ macro_rules! impl_gpu_emitter_component {
                 self.return_gpu_plan(plan);
             }
 
+            #[cfg(not(target_arch = "wasm32"))]
             fn record_sample(&mut self, sample: AliveSample) {
                 self.record_gpu_sample(sample);
             }
@@ -227,10 +229,13 @@ pub(crate) fn prepare_gpu_particles_system(world: &mut World) {
     if let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) {
         let mut frames = collect_frames(world);
         if let Some(mut state) = take_gpu_state(world, &gpu, !frames.is_empty()) {
-            state.readback.off = world.get_resource::<GpuReadbackOff>().is_some();
-            for (id, sample) in state.readback.drain() {
-                if let Some(emitter) = emitter_mut(world, id) {
-                    emitter.record_sample(sample);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                state.readback.off = world.get_resource::<GpuReadbackOff>().is_some();
+                for (id, sample) in state.readback.drain() {
+                    if let Some(emitter) = emitter_mut(world, id) {
+                        emitter.record_sample(sample);
+                    }
                 }
             }
             run_frames(world, &gpu, &mut state, &frames, &mut draws);
