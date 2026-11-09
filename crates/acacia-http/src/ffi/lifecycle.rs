@@ -19,13 +19,13 @@ use super::{
 ///
 /// The callback runs once from the `HttpPlugin` exclusive `EarlyUpdate`
 /// system with the current World available to Acacia FFI. It returns zero on
-/// success. Non-zero results and unwinding panics are contained and logged by
-/// the native system.
+/// success. A non-zero result is logged and reported as a script fatal.
 ///
 /// The callback stays registered until it is replaced or cleared, or the
-/// owning World is destroyed, so it must stay callable that long. Foreign
-/// callbacks contain language-level exceptions and report them through the
-/// returned status code.
+/// owning World is destroyed, so it must stay callable that long. It must not
+/// unwind: foreign callbacks contain language-level exceptions and report them
+/// through the returned status code, and a panic in a Rust callback aborts the
+/// process.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_register_pump_callback(
     callback: Option<HttpPumpCallback>,
