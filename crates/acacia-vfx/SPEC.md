@@ -22,8 +22,6 @@ says so. It is also the crate's `spec` module, so the API docs link into it.
 13. [Level of detail, culling and budgets](#level-of-detail-culling-and-budgets)
 14. [Effect documents](#effect-documents)
 15. [Surfaces](#surfaces)
-16. [Stability policy](#stability-policy)
-17. [Migration guide](#migration-guide)
 
 ## Model
 
@@ -294,7 +292,7 @@ never moves to the CPU. `cpu_budget_bytes` is advisory.
 ## Effect documents
 
 An effect is a `.acaciadata` document with `type = "acacia.vfx.particleeffect"`
-and `schema = 2`. Its sections are `parameters`, `lifecycle`, `emission`,
+and `schema = 1`. Its sections are `parameters`, `lifecycle`, `emission`,
 `shape`, `shape_options`, `initial`, `modifiers` (applied in order),
 `render`, `collision`, `events`, `lod`, `culling` and `sub_emitters`; the
 `ParticleEffect` docs describe every key. A value that can vary is a bare
@@ -309,11 +307,10 @@ drag = { mode = "Binding", parameter = "wind_drag" }
 
 `Expression` is reserved: it parses, and the validator rejects it.
 
-A `schema = 2` document is read strictly: an unknown key is an error. A
-document without `schema` is a version-1 effect and is upgraded on load, with
-a warning for every key it ignores and every step that changes behavior. A
-newer schema is refused. Effects are always written in the current schema.
-An effect the validator reports errors for does not load.
+A document is read strictly: an unknown key is an error. A document without
+`schema`, or with any other version, is refused. Effects are always written
+in the current schema. An effect the validator reports errors for does not
+load.
 
 The `tests/fixtures/effects` directory holds example effects that every
 build decodes and validates.
@@ -325,83 +322,10 @@ build decodes and validates.
 | Rust | the `acacia_vfx` crate root, re-exported as `acacia::particles` | `tests/integration/api_surface.rs` (compile-time signatures) and the `public_api` snapshot |
 | C# | `Acacia.Engine.Particles`, `.Particles2D`, `.Particles3D` | `ParticleApiSurfaceTests` against `ApiSnapshots/Particles.api.txt` |
 | C ABI | `acacia_particle_system_*` and the three event readers (package `internal-particles`) | the `particle_abi` snapshot in `acacia-bindgen` |
-| Content | effect documents (schema 2) and the components' node-file fields | this document, the authored-field ledger and the example effects |
+| Content | effect documents (schema 1) and the components' node-file fields | this document, the authored-field ledger and the example effects |
 
 `acacia_vfx::unstable` is engine tooling (descriptor registration, shader
 variant sets, GPU test hooks) and is not covered. Neither is anything private:
 how particles are stored, the order they are kept, read or raised in, GPU
 buffers and their layouts, shader bindings and runtime caches may all change
 in any release, so long as the behavior described here holds.
-
-## Stability policy
-
-The surfaces above are frozen. Within this major version:
-
-- Rust and C# stay source compatible: nothing public is removed or renamed,
-  and no signature, public field type or enum discriminant changes. No Rust
-  or C# type promises a memory layout.
-- The C ABI keeps its functions' signatures and, for every record it
-  exchanges, the record's size, alignment and field offsets and the meaning
-  of each value. Nothing else about the native side is promised.
-- The components' node-file fields keep their keys and meanings; effect
-  documents keep loading, as below.
-- Additions are allowed where they cannot break a caller: a new method, a new
-  field or variant on a `#[non_exhaustive]` type, a new C function, a new
-  optional document key with a default. Each lands with this document and the
-  snapshots updated in the same change.
-- Behavior described here does not change. A fix that brings the code in line
-  with this document is a fix, not a break.
-- Effect documents keep loading: a change to the format bumps `schema` and
-  upgrades older documents on load, deterministically, as version 1 is
-  upgraded today.
-- A snapshot difference fails the build. Update a snapshot only for one of
-  the additions above, never to make a test pass.
-
-## Migration guide
-
-From the API before the freeze:
-
-**Effects.** Version-1 documents load unchanged and are upgraded with
-warnings. Re-save them to write schema 2. Behavior changes on upgrade:
-`VelocityOverLifetime` and per-frame `InheritVelocity` no longer add into the
-velocity every frame (which made them frame-rate dependent) but offset the
-motion; a repeating burst's `cycles` now counts every fire, so it is upgraded
-as `cycles + 1`; `soft_distance` was never drawn and is dropped. The CPU now
-draws randoms from the same hash as the GPU, so a seed gives different
-particles than before.
-
-**Rust.** Only the crate root is public; the simulation, GPU and render
-internals (`ParticleBuffer`, `simulate_emitter`, `ParticleGpu`, `Rng`, the
-shape and modifier types, and so on) are no longer reachable. Descriptor
-registration and `SHADER_VARIANT_SETS` moved to `unstable`. `stop()` now stops
-gracefully; call `stop_with(StopBehavior::StopEmittingAndClear)` for the old
-behavior. Events carry the emitter and its dimension. `ParticleSystem3D` and
-`ParticleSystem2D` with a `backend` field are split into
-`CpuParticleSystem3D`/`GpuParticleSystem3D` and
-`CpuParticleSystem2D`/`GpuParticleSystem2D`; the type's `BACKEND` names the
-backend. `read_particles` and `write_particles` exist on the CPU systems only
-and no longer fail, so `ParticleAccessError` is gone.
-
-**Nodes.** A node that carried a `ParticleSystem3D` with `backend = Gpu` now
-carries a `GpuParticleSystem3D` (key `acacia.particles3d.GpuParticleSystem3D`),
-otherwise a `CpuParticleSystem3D` (key `acacia.particles3d.CpuParticleSystem3D`);
-2D likewise. Nodes naming the old components are not upgraded.
-
-**C#.** `ParticleSystemRenderer3D` is gone: a system draws for the cameras that
-see its node's `RenderLayers`. `ParticleRenderMode` and `ParticleSortMode` are
-gone; drawing is the effect's. `Stop()` now stops gracefully; pass
-`ParticleStopBehavior.StopEmittingAndClear` for the old behavior. Parameters,
-seeds, simulation speed, seeking, `Emit` overrides, particle access, the
-finished event and the 2D API are new. Death and collision events carry the
-emitter node, and 2D systems raise the `*2D` events. `ParticleSystem3D` and
-`ParticleSystem2D` are abstract parents of the CPU and GPU systems: create
-or look up a `CpuParticleSystem3D` or `GpuParticleSystem3D` (2D likewise).
-`Backend` is read-only, and `GetParticles`/`SetParticles` moved to the CPU
-systems.
-
-**C ABI.** `acacia_particle_emitter_*` and the 2D variants are replaced by the
-dimension-agnostic `acacia_particle_system_*`, which take a system kind code
-(1 = CPU 2D, 2 = CPU 3D, 3 = GPU 2D, 4 = GPU 3D); events keep a dimension
-code (1 = 2D, 2 = 3D). `FfiParticleSystem` has no `backend`. Managed component
-kinds 31 and 59 are the CPU 3D and 2D systems and 66 and 67 the GPU 3D and 2D
-systems; kind 60 is retired.

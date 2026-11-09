@@ -73,9 +73,9 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
                 load_distance: 1_000.0,
                 hysteresis_margin: 50.0,
                 memory_budget_mb: 0,
-                // Disable the throttle so the multi-terrain test still
-                // promotes every tile to Active in a single tick.
-                max_concurrent_loads: 0,
+                // A cap no grid here reaches, so the multi-terrain test
+                // still promotes every tile to Active in a single tick.
+                max_concurrent_loads: u32::MAX,
                 mip_streaming: true,
                 auto_save: false,
             },

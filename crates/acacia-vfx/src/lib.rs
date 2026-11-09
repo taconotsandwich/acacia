@@ -71,7 +71,7 @@ pub use budget::{
 };
 pub use curve::{Curve, CurveKey, Gradient, Lerp};
 pub use effect::{
-    BlendMode, Burst, CURRENT_SCHEMA, ColorModifier, DecodedEffect, DragModifier,
+    BlendMode, Burst, CURRENT_SCHEMA, ColorModifier, DragModifier,
     EffectDecodeError, EmissionConfig, EmitFrom, EmitterShapeDesc, ForceModifier, GravityModifier,
     InheritModeDesc, InheritVelocityModifier, InitialValues, LifecycleConfig,
     LimitVelocityModifier, MeshRef, ModifierDesc, NoiseModifier, ParticleEffect, RenderConfig,
@@ -107,7 +107,7 @@ pub mod spec {}
 /// Engine tooling hooks: node-descriptor registration for the authoring
 /// registry and the shader sources the offline compiler bakes.
 ///
-/// Nothing here is covered by the crate's stability promise; game code
+/// Nothing here is part of the frozen surfaces [`spec`] lists; game code
 /// should not depend on it.
 #[doc(hidden)]
 pub mod unstable {

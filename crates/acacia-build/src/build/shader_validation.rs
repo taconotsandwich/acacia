@@ -287,15 +287,13 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
                     entry.id()
                 ))
             })?;
-            let effect = acacia_vfx::decode_effect(value)
-                .map_err(|error| {
-                    CliError::Other(format!(
-                        "particle effect '{}' ({}) failed to decode imported binary output: {error}",
-                        virtual_path(key.as_str()),
-                        entry.id()
-                    ))
-                })?
-                .effect;
+            let effect = acacia_vfx::decode_effect(value).map_err(|error| {
+                CliError::Other(format!(
+                    "particle effect '{}' ({}) failed to decode imported binary output: {error}",
+                    virtual_path(key.as_str()),
+                    entry.id()
+                ))
+            })?;
             particle_effects.insert(entry.id(), virtual_path(key.as_str()), effect)?;
         } else if type_name == MATERIAL_SHADER_TYPE_NAME {
             let value = acacia_binary::binary_value::decode(&imported).map_err(|error| {

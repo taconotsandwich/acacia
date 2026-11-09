@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tests;
 /// namespaces and every public member is pinned in
 /// <c>ApiSnapshots/Particles.api.txt</c>. A difference is an API change for
 /// scripts; regenerate the file (set <c>ACACIA_UPDATE_API_SNAPSHOTS=1</c>)
-/// only together with the stability notes in the acacia-vfx <c>SPEC.md</c>.
+/// only together with the acacia-vfx <c>SPEC.md</c>.
 /// </summary>
 public class ParticleApiSurfaceTests
 {

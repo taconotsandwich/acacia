@@ -8,7 +8,7 @@ use std::{cell::Cell, collections::BTreeMap};
 type Factory = Rc<dyn Fn() -> Box<dyn PanelInstance>>;
 type StaticFactory = fn() -> Box<dyn PanelInstance>;
 struct Registration {
-    descriptor: EditorOverlayDescriptor,
+    descriptor: EditorOverlayDeclaration,
     create: Factory,
 }
 
@@ -40,7 +40,7 @@ impl Panels {
                 EditorDeclarationKind::Overlay(overlay) => {
                     if let Some(create) = create {
                         overlays.entry(overlay.id.into()).or_insert(Registration {
-                            descriptor: EditorOverlayDescriptor {
+                            descriptor: EditorOverlayDeclaration {
                                 id: overlay.id.into(),
                                 title: overlay.title.into(),
                                 default_display: overlay.default_display,
@@ -69,7 +69,7 @@ impl Panels {
     }
     pub fn register(
         &self,
-        descriptor: EditorOverlayDescriptor,
+        descriptor: EditorOverlayDeclaration,
         create: Factory,
     ) -> Result<(), String> {
         self.context.check_active()?;
@@ -86,7 +86,7 @@ impl Panels {
         registrations.insert(descriptor.id.clone(), Registration { descriptor, create });
         Ok(())
     }
-    pub fn registered(&self) -> Vec<EditorOverlayDescriptor> {
+    pub fn registered(&self) -> Vec<EditorOverlayDeclaration> {
         self.overlays
             .borrow()
             .values()

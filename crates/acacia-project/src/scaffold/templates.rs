@@ -54,8 +54,6 @@ impl DotnetSdkVersion {
 pub(super) enum ProjectDotnetSdkPin {
     /// Acacia's current pin, in any formatting.
     Current,
-    /// A pin an older engine wrote: the same keys and policy, an older SDK.
-    Stale { previous: String, pinned: String },
     /// A pin a newer engine wrote: the same keys and policy, a newer SDK.
     Newer { project: String, pinned: String },
     /// Anything else. The user owns it.
@@ -81,17 +79,15 @@ pub(super) fn classify_project_dotnet_sdk_pin(contents: &[u8]) -> ProjectDotnetS
     };
     let pinned_version = DotnetSdkVersion::parse(&pinned.sdk.version)
         .expect("Acacia's checked-in global.json must pin a stable .NET SDK version");
-    match version.cmp(&pinned_version) {
-        std::cmp::Ordering::Less => ProjectDotnetSdkPin::Stale {
-            previous: actual.sdk.version,
-            pinned: pinned.sdk.version,
-        },
-        std::cmp::Ordering::Greater => ProjectDotnetSdkPin::Newer {
+    // An older SDK, or the same one spelled another way (such as with a
+    // leading zero), is a mismatch like any other.
+    if version > pinned_version {
+        ProjectDotnetSdkPin::Newer {
             project: actual.sdk.version,
             pinned: pinned.sdk.version,
-        },
-        // The same SDK spelled another way, such as with a leading zero.
-        std::cmp::Ordering::Equal => ProjectDotnetSdkPin::Foreign,
+        }
+    } else {
+        ProjectDotnetSdkPin::Foreign
     }
 }
 

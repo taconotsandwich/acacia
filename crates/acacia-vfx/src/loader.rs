@@ -7,10 +7,9 @@
 //! `.acaciadata` document whose catalog `type_name` is
 //! `"acacia.vfx.particleeffect"`.
 //!
-//! Decoding goes through [`decode_effect`], so version-1 documents (no
-//! `schema` key) are upgraded with a warning per dropped or changed field,
-//! and documents from a newer schema are refused. An effect the validator
-//! reports errors for fails to load, naming every error.
+//! Decoding goes through [`decode_effect`], so a document without
+//! `schema = 1` is refused. An effect the validator reports errors for fails
+//! to load, naming every error.
 //!
 //! The effect's asset dependencies, all registered here so the asset system
 //! drives them to `Loaded` alongside the effect:
@@ -36,12 +35,8 @@ impl AssetLoader for ParticleEffectLoader {
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<ParticleEffect, AssetError> {
         let value = acacia_binary::binary_value::decode(bytes)
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        let decoded =
+        let effect =
             decode_effect(value).map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        for warning in &decoded.warnings {
-            tracing::warn!(schema = decoded.source_schema, "particle effect: {warning}");
-        }
-        let effect = decoded.effect;
         let report = effect.validate();
         if report.has_errors() {
             let errors: Vec<String> = report.errors().map(ToString::to_string).collect();

@@ -28,21 +28,15 @@ enabled = ["acacia-script-cs"]
 }
 
 #[test]
-fn cli_build_moves_an_older_engine_sdk_pin_before_dotnet_runs() {
+fn cli_build_writes_the_sdk_pin_before_dotnet_runs() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = csharp_project(dir.path(), true);
-    let global_json = dir.path().join("global.json");
-    std::fs::write(
-        &global_json,
-        r#"{"sdk":{"version":"10.0.400","rollForward":"disable","allowPrerelease":false}}"#,
-    )
-    .unwrap();
 
     let csproj = entry_csproj_for_build(&ctx).unwrap();
 
     assert!(csproj.is_some_and(|path| path.ends_with("SdkPin.csproj")));
     assert_eq!(
-        std::fs::read_to_string(&global_json).unwrap(),
+        std::fs::read_to_string(dir.path().join("global.json")).unwrap(),
         acacia_scripting_build::pinned_global_json()
     );
 }

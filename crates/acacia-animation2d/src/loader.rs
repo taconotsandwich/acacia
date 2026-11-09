@@ -14,70 +14,13 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_render2d::atlas_loader::decode_stored;
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::PlaybackDirection;
 use crate::clip::{
     AnimationClip2D, StoredAnimationClip2D, playback_cycle_duration, playback_repeat_duration,
 };
 
-const LEGACY_ANIMATION_CLIP_2D_SCHEMA: u32 = 1;
-
-#[derive(serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LegacyStoredAnimationClip2D {
-    schema: u32,
-    frames: Vec<AssetId>,
-    frame_durations: Vec<f32>,
-    loop_mode: LegacyLoopMode,
-    direction: PlaybackDirection,
-}
-
-#[derive(serde::Serialize, serde::Deserialize)]
-enum LegacyLoopMode {
-    Once,
-    Loop,
-    PingPong,
-}
-
 fn parse_sprite_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Sprite> {
     ctx.add_dependency(id);
     Handle::<Sprite>::new(id)
-}
-
-fn decode_animation_clip(bytes: &[u8]) -> Result<StoredAnimationClip2D, AssetError> {
-    match decode_stored(bytes) {
-        Ok(stored) => Ok(stored),
-        Err(canonical_error) => {
-            let legacy: LegacyStoredAnimationClip2D =
-                decode_stored(bytes).map_err(|_| canonical_error)?;
-            if legacy.schema != LEGACY_ANIMATION_CLIP_2D_SCHEMA {
-                return Err(AssetError::Deserialize(format!(
-                    "unsupported legacy AnimationClip2D schema {}; expected v1",
-                    legacy.schema
-                )));
-            }
-            let (repeat_count, direction) = match legacy.loop_mode {
-                LegacyLoopMode::Once => (1, legacy.direction),
-                LegacyLoopMode::Loop => (0, legacy.direction),
-                LegacyLoopMode::PingPong => (
-                    0,
-                    match legacy.direction {
-                        PlaybackDirection::Forward | PlaybackDirection::PingPong => {
-                            PlaybackDirection::PingPong
-                        }
-                        PlaybackDirection::Reverse | PlaybackDirection::PingPongReverse => {
-                            PlaybackDirection::PingPongReverse
-                        }
-                    },
-                ),
-            };
-            Ok(StoredAnimationClip2D {
-                frames: legacy.frames,
-                frame_durations: legacy.frame_durations,
-                repeat_count,
-                direction,
-            })
-        }
-    }
 }
 
 /// Loads baked binary `.acaciadata` records into [`AnimationClip2D`].
@@ -87,7 +30,7 @@ impl AssetLoader for AnimationClipLoader2D {
     type Asset = AnimationClip2D;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip2D, AssetError> {
-        let stored = decode_animation_clip(bytes)?;
+        let stored: StoredAnimationClip2D = decode_stored(bytes)?;
 
         if stored.frame_durations.len() != stored.frames.len() {
             return Err(AssetError::Deserialize(format!(

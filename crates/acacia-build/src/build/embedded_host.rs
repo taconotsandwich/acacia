@@ -233,18 +233,6 @@ fn generate_embedded_host_crate(
 ) -> Result<(), CliError> {
     let src_dir = host_dir.join("src");
     std::fs::create_dir_all(&src_dir)?;
-    let obsolete_source = src_dir.join(if entry::is_library(target) {
-        "main.rs"
-    } else {
-        "lib.rs"
-    });
-    if obsolete_source.is_file() {
-        std::fs::remove_file(obsolete_source)?;
-    }
-    let obsolete_bins = src_dir.join("bin");
-    if obsolete_bins.is_dir() {
-        std::fs::remove_dir_all(obsolete_bins)?;
-    }
     let cargo_config_dir = host_dir.join(".cargo");
     std::fs::create_dir_all(&cargo_config_dir)?;
 

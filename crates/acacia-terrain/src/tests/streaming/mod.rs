@@ -88,10 +88,9 @@ fn terrain_with_loaded_data(
             load_distance: 100_000.0,
             hysteresis_margin: 10_000.0,
             memory_budget_mb: budget_mb,
-            // Eviction tests want every tile straight to Active —
-            // disable the load throttle so we don't have to tick
-            // the system multiple times to get there.
-            max_concurrent_loads: 0,
+            // Eviction tests want every tile straight to Active: a cap
+            // no grid here reaches lets every tile load in one tick.
+            max_concurrent_loads: u32::MAX,
             mip_streaming: true,
             auto_save: false,
         },

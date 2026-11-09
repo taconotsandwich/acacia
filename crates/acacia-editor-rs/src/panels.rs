@@ -10,7 +10,7 @@ mod registry;
 mod transport;
 pub(crate) use registry::Panels;
 
-pub use acacia_script_manifest::editor::EditorOverlayDeclaration as EditorOverlayDescriptor;
+pub use acacia_script_manifest::editor::EditorOverlayDeclaration;
 
 pub trait EditorOverlay: Sized + 'static {
     fn on_created(&mut self, _viewport: &str) -> Result<(), String> {
@@ -150,14 +150,14 @@ pub static EDITOR_PANEL_FACTORIES: [PanelFactory] = [..];
 pub struct EditorOverlayRegistry;
 impl EditorOverlayRegistry {
     pub fn register<T: EditorOverlay>(
-        descriptor: EditorOverlayDescriptor,
+        descriptor: EditorOverlayDeclaration,
         factory: impl Fn() -> T + 'static,
     ) -> Result<(), String> {
         EditorContext::current()?
             .panels()?
             .register(descriptor, Rc::new(move || overlay(factory())))
     }
-    pub fn get_registered_overlays() -> Result<Vec<EditorOverlayDescriptor>, String> {
+    pub fn get_registered_overlays() -> Result<Vec<EditorOverlayDeclaration>, String> {
         Ok(EditorContext::current()?.panels()?.registered())
     }
 }

@@ -58,8 +58,8 @@ public sealed record StreamingConfig
     /// one time. Caps concurrent async tile loads issued each tick;
     /// further candidates wait (still <c>Unloaded</c>) until a slot
     /// frees up. Defaults to <c>4</c> per spec §6 "Streaming
-    /// Configuration". Setting to <c>0</c> disables the throttle
-    /// (unbounded concurrency).
+    /// Configuration". Must be at least <c>1</c>: assigning a
+    /// configuration with <c>0</c> to a terrain is refused.
     /// </summary>
     public uint MaxConcurrentLoads { get; init; } = 4;
 
