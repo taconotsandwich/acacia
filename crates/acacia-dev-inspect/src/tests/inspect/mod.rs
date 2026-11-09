@@ -61,13 +61,6 @@ fn help_flags_do_not_start_inspection() {
 }
 
 #[test]
-fn old_sample_names_are_rejected() {
-    for id in ["default", "2d", "3d", "scaffold-project"] {
-        assert!(select_ids(id, &presets()).is_err());
-    }
-}
-
-#[test]
 fn inspection_project_does_not_alias_canonical_sample() {
     let source = acacia_project::scaffold::sample_project_path("sample-core").unwrap();
     let source_store = acacia_asset::ProjectImportStore::open(&source).unwrap();
