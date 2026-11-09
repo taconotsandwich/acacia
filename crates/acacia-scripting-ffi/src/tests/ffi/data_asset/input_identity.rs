@@ -244,7 +244,7 @@ fn evicting_an_asset_frees_only_its_owned_map_identities() {
     );
 }
 
-unsafe extern "C" fn failing_evict_input(_id: *const u8, _len: i32) -> i32 {
+extern "C" fn failing_evict_input(_id: *const u8, _len: i32) -> i32 {
     1
 }
 

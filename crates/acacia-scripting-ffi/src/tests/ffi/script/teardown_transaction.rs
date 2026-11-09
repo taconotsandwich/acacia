@@ -70,7 +70,7 @@ fn mock_destroy_reenters_all_destroy_apis(gc: u64, entity_bits: u64) {
     SELF_DESTROY_STATUSES.with(|stored| stored.borrow_mut().extend(statuses));
 }
 
-unsafe extern "C" fn reject_teardown_dispatch(_packet_ptr: *mut u8, _packet_len: u32) -> u32 {
+extern "C" fn reject_teardown_dispatch(_packet_ptr: *mut u8, _packet_len: u32) -> u32 {
     u32::from(PacketStatus::InvalidPacket)
 }
 
