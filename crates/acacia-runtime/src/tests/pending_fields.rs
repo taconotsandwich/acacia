@@ -107,7 +107,10 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
         out_buf_ptr: *mut *mut u8,
         out_buf_len: *mut i32,
     ) -> i32 {
-        let entity_bits = unsafe { *(buf_ptr as *const u64) };
+        // SAFETY: The host passes its encoded attach request, which starts with the 8 entity bits
+        // of the first instance. The request is a byte buffer with no alignment promise, so the
+        // bits are read unaligned.
+        let entity_bits = unsafe { buf_ptr.cast::<u64>().read_unaligned() };
         let type_id = script_type_id_from_name(SCRIPT_NAME);
         let mut response = vec![0u8; 32];
         response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
@@ -332,7 +335,10 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
         out_buf_ptr: *mut *mut u8,
         out_buf_len: *mut i32,
     ) -> i32 {
-        let entity_bits = unsafe { *(buf_ptr as *const u64) };
+        // SAFETY: The host passes its encoded attach request, which starts with the 8 entity bits
+        // of the first instance. The request is a byte buffer with no alignment promise, so the
+        // bits are read unaligned.
+        let entity_bits = unsafe { buf_ptr.cast::<u64>().read_unaligned() };
         let type_id = script_type_id_from_name("Game.Scripts.Spawned");
         let mut response = vec![0u8; 32];
         response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
