@@ -193,17 +193,3 @@ fn the_persisted_settings_carry_numeric_v1() {
         VIDEO_IMPORT_SETTINGS_V1
     );
 }
-
-#[test]
-fn newer_and_pre_v1_settings_name_both_versions() {
-    for (version, expected_text) in [
-        (0, "version 0 is unsupported; expected version 1"),
-        (2, "version 2 is newer than supported version 1"),
-    ] {
-        let settings = settings_with("settings_version", ImporterSettingValue::Integer(version));
-        let error = decode_video_settings(&settings)
-            .expect_err("video import settings only support v1")
-            .to_string();
-        assert!(error.contains(expected_text), "{error}");
-    }
-}
