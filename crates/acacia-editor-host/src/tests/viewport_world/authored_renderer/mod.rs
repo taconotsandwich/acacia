@@ -34,7 +34,7 @@ enabled = ["acacia-rendering3d"]
         )
     };
     let registry = AssetRegistry::from_toml(&format!(
-        "schema = 2\n{}{}",
+        "schema = 1\n{}{}",
         asset_entry(
             RENDERER_ASSET_ID,
             "assets/rendering/default_renderer.acaciadata",

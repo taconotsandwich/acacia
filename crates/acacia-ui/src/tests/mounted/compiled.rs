@@ -367,7 +367,7 @@ fn bytes_from_another_schema_version_do_not_load() {
     let bytes = typed_payload::encode(
         CompiledUiDocument::TYPE_NAME,
         &Payload {
-            schema_version: acacia_ui_core::compiled::COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1,
+            schema_version: u32::MAX,
             document: &parts,
         },
     );

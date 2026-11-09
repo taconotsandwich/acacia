@@ -8,7 +8,7 @@ use crate::{
     error::AssetRegistryError,
 };
 
-pub const IMPORT_MANIFEST_SCHEMA: u32 = 6;
+pub const IMPORT_MANIFEST_SCHEMA: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -493,7 +493,7 @@ fn pack_particle_effect(
         &imported,
     );
     let registry_toml = format!(
-        "schema = 2\n\n{}",
+        "schema = 1\n\n{}",
         registry_entry_with_type(
             id,
             "assets/effects/sparks.acaciadata",
@@ -581,7 +581,7 @@ fn pack_fails_on_invalid_particle_effect_import_output() {
         &imported,
     );
     let registry_toml = format!(
-        "schema = 2\n\n{}",
+        "schema = 1\n\n{}",
         registry_entry_with_type(
             id,
             "assets/effects/bad.acaciadata",

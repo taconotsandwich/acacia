@@ -62,7 +62,7 @@ enabled = ["acacia-rendering2d", "acacia-tilemap"]
 
 fn registry_with_disabled_image_binding() -> acacia_asset::AssetRegistry {
     acacia_asset::AssetRegistry::from_toml(
-        r#"schema = 2
+        r#"schema = 1
 
 [[assets]]
 id = "11111111-2222-4333-8444-555555555555"

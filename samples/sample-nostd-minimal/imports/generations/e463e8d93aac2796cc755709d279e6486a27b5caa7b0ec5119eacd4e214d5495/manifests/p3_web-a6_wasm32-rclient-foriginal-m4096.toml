@@ -1,9 +1,0 @@
-schema = 6
-records = []
-
-[target]
-platform = "web"
-architecture = "wasm32"
-role = "client"
-texture_format = "original"
-max_texture_size = 4096

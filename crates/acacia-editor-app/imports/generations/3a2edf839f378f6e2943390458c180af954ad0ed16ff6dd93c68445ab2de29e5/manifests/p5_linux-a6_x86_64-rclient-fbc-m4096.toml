@@ -1,0 +1,6462 @@
+schema = 1
+
+[target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "723d3960-7658-4f47-abdb-033d2b745123"
+source_key = "project://assets/scripts/rust/Cargo.toml"
+content_sha256 = "2e6c3e55afd1bb61aa7b7b2649f79bd87aa2f9f9015333d31f673b0870f7947a"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "copy"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "723d3960-7658-4f47-abdb-033d2b745123"
+type_name = "acacia.loader.text"
+object_sha256 = "2e6c3e55afd1bb61aa7b7b2649f79bd87aa2f9f9015333d31f673b0870f7947a"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "ebbc3275-fa24-4c05-b3be-33aec27b54f0"
+source_key = "project://assets/scripts/rust/examples/editor_perf/baseline.json"
+content_sha256 = "996b9b897ea039c54c7e8605bb8a9cc1db45adf4afb76aa729dab970ed69139d"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "copy"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "ebbc3275-fa24-4c05-b3be-33aec27b54f0"
+type_name = "acacia.loader.text"
+object_sha256 = "996b9b897ea039c54c7e8605bb8a9cc1db45adf4afb76aa729dab970ed69139d"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "6b5ba70c-fb94-407a-bf00-3e61b84a25f5"
+source_key = "project://assets/scripts/rust/tests/editor/component_guis/Turret.html"
+content_sha256 = "59e6487bb0c06e7d9ebcb7836779e3db72290d1d3f2aed99edc6a08c6eafb05a"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "6b5ba70c-fb94-407a-bf00-3e61b84a25f5"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "34ab3dee4499cb4440ddd6fa3f00467a191a70855b19f09a1cd9b361befb3e4a"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "4f68872f-48f8-4069-9ca1-a288de16830f"
+source_key = "project://assets/scripts/rust/tests/editor/managed_windows/Palette.html"
+content_sha256 = "338ad3ad72343c616da1bf88e13e6af737a50de500071241414ce69532869923"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "4f68872f-48f8-4069-9ca1-a288de16830f"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "17590271e5a5032539539ed1535b4e7583438d3811749e95d194821e279bfbf3"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "cd4c44dc-e4d4-4633-b8ea-a17d16554386"
+source_key = "project://assets/scripts/rust/tests/editor/settings/Acme.html"
+content_sha256 = "d1c85ce15ef6a6736f1e58a85aa5504305c9f0454400acc4ba529c188b36b5f1"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "cd4c44dc-e4d4-4633-b8ea-a17d16554386"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "6c0e94878c49dd56dba42d7861e0569d098734db65719c77824b0c0aa3355313"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "f0603a93-115a-45d3-9086-5998a029ac44"
+source_key = "project://assets/scripts/rust/tests/editor/viewport_overlays/Stats.html"
+content_sha256 = "858cda32aceac36a3cd3ac762c72b5df6580c27dd8f36f9a29db817d0291f8ed"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "f0603a93-115a-45d3-9086-5998a029ac44"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "0609394c7e4b9acd6bc0713a503ded8b6fc90f9655d924d6f9b8f3f3d14ff891"
+
+[[records]]
+
+[records.action]
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "d78be58a-5813-4124-a29d-3b57e21ff2c1"
+source_key = "project://assets/ui/activity.html"
+content_sha256 = "6de25fc8ee05d888090d8d1f50fcfb8d62c8efba5f1ec9a6ca71e32f2dbaebc3"
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/tooltip.html"
+content_sha256 = "8a1a759f5d28318182596601fb6a79ed30415dded51b6a240c39c456f1c85be5"
+claimed = false
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "d78be58a-5813-4124-a29d-3b57e21ff2c1"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "7462224004d012799f32cda4011ecb25962d8640671135811c3e334a1006c20a"
+
+[[records]]
+
+[records.action]
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "674ced6b-46ee-4f5b-af78-757ff27c4c6e"
+source_key = "project://assets/ui/build.html"
+content_sha256 = "40ec7fa4499edea4beb643cb4b108d27f06906e7b5fa0b1b9fa4a032dc328199"
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/tooltip.html"
+content_sha256 = "8a1a759f5d28318182596601fb6a79ed30415dded51b6a240c39c456f1c85be5"
+claimed = false
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "674ced6b-46ee-4f5b-af78-757ff27c4c6e"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "d08e8e796ed5437cd11731c2e58b21e0fba044d52c798f48ba93bdc4139e1bc8"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
+source_key = "project://assets/ui/editor.css"
+content_sha256 = "835d06c95962ab6d1368400f8f5c1eb49503b15784842e1f0fb84eaa2bf8d4b6"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "copy"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "7dad24b9-5b7e-455a-b61a-507b03736a85"
+type_name = "acacia.uicore.cascadingstylesheets"
+object_sha256 = "835d06c95962ab6d1368400f8f5c1eb49503b15784842e1f0fb84eaa2bf8d4b6"
+
+[[records]]
+
+[records.action]
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
+source_key = "project://assets/ui/editor.html"
+content_sha256 = "8f80e9373af889dfc7f882150624684106913d4e0f400cb9bd33fae6ae6408b3"
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/activity.html"
+content_sha256 = "6de25fc8ee05d888090d8d1f50fcfb8d62c8efba5f1ec9a6ca71e32f2dbaebc3"
+claimed = false
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/build.html"
+content_sha256 = "40ec7fa4499edea4beb643cb4b108d27f06906e7b5fa0b1b9fa4a032dc328199"
+claimed = false
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/game_view.html"
+content_sha256 = "005de8f3b085c6e50e9e09da80bb443bc1ef6159abc974a4901ed1ef5af91034"
+claimed = false
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/graph.html"
+content_sha256 = "152bd5ef5963c9c2a6aec8599d3bd301b80d35456b72fa3a9825ed95f90267c0"
+claimed = false
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/profiler.html"
+content_sha256 = "28ce46dfe27a209124b07f651c06338bf4b1a4fb62bcd0349631d339464c3181"
+claimed = false
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/slider.html"
+content_sha256 = "32893a5fb31ac90b7169317d8813139f172d2e2f4f8896d01efd6ef03ee33b6b"
+claimed = false
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/tooltip.html"
+content_sha256 = "8a1a759f5d28318182596601fb6a79ed30415dded51b6a240c39c456f1c85be5"
+claimed = false
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/transport.html"
+content_sha256 = "34a38e38eb3a8825bf537851df8736c8a3b59c04ec0d077778758d9b828a72d1"
+claimed = false
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "668e4c8e4778e1ad4f7f32ea841e2085a894675f8fcae4b60ce53942302cf311"
+
+[[records]]
+
+[records.action]
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "d25e4473-5b08-419d-9933-5ec2e5477abf"
+source_key = "project://assets/ui/game_view.html"
+content_sha256 = "005de8f3b085c6e50e9e09da80bb443bc1ef6159abc974a4901ed1ef5af91034"
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/tooltip.html"
+content_sha256 = "8a1a759f5d28318182596601fb6a79ed30415dded51b6a240c39c456f1c85be5"
+claimed = false
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/transport.html"
+content_sha256 = "34a38e38eb3a8825bf537851df8736c8a3b59c04ec0d077778758d9b828a72d1"
+claimed = false
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "d25e4473-5b08-419d-9933-5ec2e5477abf"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "1245eac6523e9d6754552cf74b7ff187b32f90276e264724258c34a9ac1876b8"
+
+[[records]]
+
+[records.action]
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "de96b9e9-8dbb-4ab8-b18e-9a1e894c29f8"
+source_key = "project://assets/ui/graph.html"
+content_sha256 = "152bd5ef5963c9c2a6aec8599d3bd301b80d35456b72fa3a9825ed95f90267c0"
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/slider.html"
+content_sha256 = "32893a5fb31ac90b7169317d8813139f172d2e2f4f8896d01efd6ef03ee33b6b"
+claimed = false
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/tooltip.html"
+content_sha256 = "8a1a759f5d28318182596601fb6a79ed30415dded51b6a240c39c456f1c85be5"
+claimed = false
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "de96b9e9-8dbb-4ab8-b18e-9a1e894c29f8"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "8bb7d83d0acc3cec306902c59c12970348366d310c395785b23710b128df8c7b"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "92770c59-2d63-470b-a99d-f75836f87f27"
+source_key = "project://assets/ui/icons.css"
+content_sha256 = "73e57d5a3646061bb4d46e0e3f2934041fd44cfc9ce2c8a6fc9e1e869ac6077c"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "copy"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "92770c59-2d63-470b-a99d-f75836f87f27"
+type_name = "acacia.uicore.cascadingstylesheets"
+object_sha256 = "73e57d5a3646061bb4d46e0e3f2934041fd44cfc9ce2c8a6fc9e1e869ac6077c"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "7026f0eb-6d14-48af-a413-3cecb0fc5f68"
+source_key = "project://assets/ui/icons/adjustments-horizontal.png"
+content_sha256 = "410e85958b9b9140f97773a1844f64ec7cd6cf341c9803acb2fe0af8820638c0"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "7026f0eb-6d14-48af-a413-3cecb0fc5f68"
+type_name = "acacia.image.texture"
+object_sha256 = "2a69375a544bc90e2b88ddc7dfb50dce255f35823fcbc27c734941bc958cd083"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "41f0b85a-2132-4fdc-bd77-31828819cf62"
+source_key = "project://assets/ui/icons/arrow-down-on-square.png"
+content_sha256 = "801ba6105757ed9778fb0d000fdcba47d8190c69f64b845570a8111f3a96eb56"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "41f0b85a-2132-4fdc-bd77-31828819cf62"
+type_name = "acacia.image.texture"
+object_sha256 = "e61e7dbb4222890dc97cf3c82747087f1bb1d2ce077195cdac782146c76bb224"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "442cb18a-3760-433d-8a72-8c73bc17f067"
+source_key = "project://assets/ui/icons/arrow-down-tray.png"
+content_sha256 = "10b588d685f7262ff458de3a9b908f25f3783335c520d4772f14fa9b04562d5f"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "442cb18a-3760-433d-8a72-8c73bc17f067"
+type_name = "acacia.image.texture"
+object_sha256 = "cb0943a6a3bff0700ce2962160c52a440dce227da8d02d4fb8de8286be3652b1"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "1531d361-9565-49d3-911e-35457fb67d74"
+source_key = "project://assets/ui/icons/arrow-path.png"
+content_sha256 = "86711fb5a6bafc4aa5ed1308a7f07217ba77d3727eefba3073c410dfdb907408"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "1531d361-9565-49d3-911e-35457fb67d74"
+type_name = "acacia.image.texture"
+object_sha256 = "368a59e7004bba8ffa9dc48fa14720ff5979d57b01c69f0d3a6ee27714f11505"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "ef3b3ea0-2aed-4f5c-88ee-cf89bd065470"
+source_key = "project://assets/ui/icons/arrow-top-right-on-square.png"
+content_sha256 = "d16bd0e8897ca9ae00ba80745b877c93d900c7f5bc384b8a588291e874a03482"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "ef3b3ea0-2aed-4f5c-88ee-cf89bd065470"
+type_name = "acacia.image.texture"
+object_sha256 = "8b9537937e4da997b9c57418003651b43862bc17b983a6ec5c8a460a652103ae"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "237bc76b-2439-4c95-b7ad-93f87a2a7a49"
+source_key = "project://assets/ui/icons/arrow-uturn-left.png"
+content_sha256 = "14d0798f4928a83803ee82b7ff729a7e8d547cc58be142febbfebc418e1e300e"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "237bc76b-2439-4c95-b7ad-93f87a2a7a49"
+type_name = "acacia.image.texture"
+object_sha256 = "7d3bd59e82ac7dcafd54ea9ad6763602f07305c085cc645947f4ef28f8980c6e"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "997c4e66-dc61-4957-b431-9beb89e4da12"
+source_key = "project://assets/ui/icons/arrows-pointing-in.png"
+content_sha256 = "3bd936c17957eb1432167bb6e15da6de7fdba803b32783c9db6f163f74fc1eab"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "997c4e66-dc61-4957-b431-9beb89e4da12"
+type_name = "acacia.image.texture"
+object_sha256 = "71c0ced2dd7838cbaa2403ea33b9316b1d3f95ce45522a5d79d4980f676465c3"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "2a14ff0f-cd16-4681-8a24-35df96b5ba40"
+source_key = "project://assets/ui/icons/arrows-pointing-out.png"
+content_sha256 = "9f0caeaa2b8c0749995a56c95fe492c35fd705f846ade02911d7aa84e51425dc"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "2a14ff0f-cd16-4681-8a24-35df96b5ba40"
+type_name = "acacia.image.texture"
+object_sha256 = "a509b61c54510394009dd161af91ad2853ba732e79a87fafb305c2d527741bbd"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "6b2a0f7c-a74e-403e-8234-a800cfd8aa7f"
+source_key = "project://assets/ui/icons/bars-arrow-down.png"
+content_sha256 = "d973952e2acd07334e2c96dacbdfc1ad7db1d11571230112815448856f7c8b8f"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "6b2a0f7c-a74e-403e-8234-a800cfd8aa7f"
+type_name = "acacia.image.texture"
+object_sha256 = "c7f138e6a25f946384aca5ff41245c35297edb7053140c9ce164043728bef4b0"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "e6aab39c-0ee4-45c0-99de-ba3e921b5716"
+source_key = "project://assets/ui/icons/camera.png"
+content_sha256 = "bc681fc2986ee330302d452889929f6cbb80f3b8413c1432c3becf08458a91dd"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "e6aab39c-0ee4-45c0-99de-ba3e921b5716"
+type_name = "acacia.image.texture"
+object_sha256 = "3114c2512b8a68155cec24f57a85531619d19c81d2ff3a7ad588d6e973438d09"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "4c8fa2ce-b386-47b5-bad8-a0a248674215"
+source_key = "project://assets/ui/icons/chart-bar.png"
+content_sha256 = "2cae7ad3e57b64c1f326364f46d4cb52df89dbcd4ee11f2aad8c20e697246604"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "4c8fa2ce-b386-47b5-bad8-a0a248674215"
+type_name = "acacia.image.texture"
+object_sha256 = "dae0840dbb9b5e68bcecf151525390e120d6e9f496018d502edccbfa57d52527"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "8bd5ad0b-f4b5-4d1f-96b6-e437632c0f88"
+source_key = "project://assets/ui/icons/chevron-down.png"
+content_sha256 = "b75f05cf24f392ad7379fee394d24818650aa675f9786784f73e0f343f2ef27c"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "8bd5ad0b-f4b5-4d1f-96b6-e437632c0f88"
+type_name = "acacia.image.texture"
+object_sha256 = "4eda77a7706ce67a00f03fa2d872ecb3314176d361f2c245f01ca9d174c76a95"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "da0cb5fa-521e-4e1e-b1d1-4b956e8797f6"
+source_key = "project://assets/ui/icons/chevron-right.png"
+content_sha256 = "538bd3c29601b681d80913ca73dccdae8463f9cecbd36f18b88a757fb8931cb1"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "da0cb5fa-521e-4e1e-b1d1-4b956e8797f6"
+type_name = "acacia.image.texture"
+object_sha256 = "3c1e1fd7c8d4668df6a28fece27ff48fb0155585750b5a6a1bf06b2213ba80fd"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "d0889323-91e7-48ca-bb33-40af532e4be2"
+source_key = "project://assets/ui/icons/chevron-up.png"
+content_sha256 = "99ca7af93b414a05dc369178296fdcd90f6c364636af244ca4cfbfef91a540e9"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "d0889323-91e7-48ca-bb33-40af532e4be2"
+type_name = "acacia.image.texture"
+object_sha256 = "b313519fc01d96fd8f608e47acd8ed0a39faa097a9da8efb1b1dfa45a4906c93"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "891ffdc8-a628-4659-85db-5ef29b63c7bd"
+source_key = "project://assets/ui/icons/circle-stack.png"
+content_sha256 = "e172616b9c277cc45c657a80cb31417d9c00c478ee11ce907fb83d41318669fc"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "891ffdc8-a628-4659-85db-5ef29b63c7bd"
+type_name = "acacia.image.texture"
+object_sha256 = "bacb86c0087de66dab40489f126c493035386cdffcc95589757f69872a588142"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "14cbf203-19b1-4b14-9700-e0778c9db90e"
+source_key = "project://assets/ui/icons/code-bracket.png"
+content_sha256 = "334f0abdcef72f970169492b98ac932087ac3df05007d272ac1bee5db1357418"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "14cbf203-19b1-4b14-9700-e0778c9db90e"
+type_name = "acacia.image.texture"
+object_sha256 = "6bf853e69947d25b4ba730fff45ca09b4626b989437b5c5cb0d481a61a47a605"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "3463a653-d035-481d-9f2b-2161d55827ed"
+source_key = "project://assets/ui/icons/cube.png"
+content_sha256 = "49e191fa81a68f2587148ffb1460f07d0c24bae9893646cbb24bb4648309c5c3"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "3463a653-d035-481d-9f2b-2161d55827ed"
+type_name = "acacia.image.texture"
+object_sha256 = "fdc883c33898f965b2e54f7db407629dbfed7df880cfd6edd89661d158afbbc5"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "c9951a84-446d-4618-afc9-ebedade928e8"
+source_key = "project://assets/ui/icons/cursor-arrow-rays.png"
+content_sha256 = "b4d7bf4399e36edaccd63440ab2657b0ead9f177abceeff503fd53522800f8ea"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "c9951a84-446d-4618-afc9-ebedade928e8"
+type_name = "acacia.image.texture"
+object_sha256 = "bdebd6bb8bbfa398588fb4271046c2fab12731584fb17c5b15c622821f0bda35"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "d2bf5fe0-1488-42ce-8b1e-0fc6a0f9f7a2"
+source_key = "project://assets/ui/icons/document-duplicate.png"
+content_sha256 = "9d5d5de56f574a03da9406f4ebdb845eb6aa39895d6d75925a8951c59f6ae6a7"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "d2bf5fe0-1488-42ce-8b1e-0fc6a0f9f7a2"
+type_name = "acacia.image.texture"
+object_sha256 = "a3a6413989cda65be115d895c8d2a7ba5d3dc04ef784f60b181915d56655e5e7"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "694e8e92-aa19-4d2d-9eb6-ece048f2d242"
+source_key = "project://assets/ui/icons/document-text.png"
+content_sha256 = "46c41a47738c66a79ec2acb4e565d076383f5ef7505c800c4433c67575f5ab11"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "694e8e92-aa19-4d2d-9eb6-ece048f2d242"
+type_name = "acacia.image.texture"
+object_sha256 = "8541f27779c4e18d87a7501bbe5e3bc31a1dfc4f6bb3e14339ece08a17de49d6"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "3e1b5b4b-a769-44ed-8c34-445dab524042"
+source_key = "project://assets/ui/icons/document.png"
+content_sha256 = "6db82702d3e78fc90cc8c0d1bbf084160e8d2a2ecc021f7a4c20de36f6a37b6b"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "3e1b5b4b-a769-44ed-8c34-445dab524042"
+type_name = "acacia.image.texture"
+object_sha256 = "ed3a0151d045eebdc6ff6cba4378e96cd0c7a89705ed0522205db3dcbcc7ba4d"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "3bdb2e0a-7e10-4bff-a0f9-82ef721b70ac"
+source_key = "project://assets/ui/icons/ellipsis-vertical.png"
+content_sha256 = "466af6016f88697a8b2d77456f7a63f0d66bf535538d6c061f0f416f98764f2a"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "3bdb2e0a-7e10-4bff-a0f9-82ef721b70ac"
+type_name = "acacia.image.texture"
+object_sha256 = "44b8039a0f50d974ed049b268a9d077ccdf7cf8a49ad4637a80ffa485e39eee5"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "c7717dc0-985d-43dd-ae1f-016f23be1def"
+source_key = "project://assets/ui/icons/exclamation-triangle.png"
+content_sha256 = "52b6f28de833174439cae3ae1b90e5fb675a4eb50042ed80b0dc4951239877dc"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "c7717dc0-985d-43dd-ae1f-016f23be1def"
+type_name = "acacia.image.texture"
+object_sha256 = "ef0e38f887c145b8954b9c7fbf0d5d0ba0fc3629f4b5fd5768571299704f8656"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "67976144-eca2-4096-8cfa-882a46c8d8d4"
+source_key = "project://assets/ui/icons/film.png"
+content_sha256 = "3a1185819a9d7363c867c4ed9b6cf14b390afb3fa9429ede1bd250f508529945"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "67976144-eca2-4096-8cfa-882a46c8d8d4"
+type_name = "acacia.image.texture"
+object_sha256 = "c0809f76df7250edf2cec4a1184a7ce1dbc77b0bcb0a830ebc86c50f188686ae"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "a010fda3-0f67-443f-8293-464b877ea00d"
+source_key = "project://assets/ui/icons/flag.png"
+content_sha256 = "9b018b685b9d360bb1a449a5630c9566511a7daf1b1225152d4e2df3995af1b3"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "a010fda3-0f67-443f-8293-464b877ea00d"
+type_name = "acacia.image.texture"
+object_sha256 = "cad43f8d4d38611d7bee82c9a73ebb235067a6237a4f63bee4b724ff039fb465"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "bc0330ca-f410-4b53-a941-545d51a15f78"
+source_key = "project://assets/ui/icons/folder-open.png"
+content_sha256 = "edd83201f0f0528bbcfd9345f0bbc7367e9636ae85cdec8da18a2bb507cce72a"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "bc0330ca-f410-4b53-a941-545d51a15f78"
+type_name = "acacia.image.texture"
+object_sha256 = "df32a329e52e1edc9c2b7dd6479857611100ac4a45c407c7600fefb80c61f920"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "33cc1ebc-a75d-4760-9cae-93ce60510dd0"
+source_key = "project://assets/ui/icons/folder-plus.png"
+content_sha256 = "6ffb18d2296c47bc7d69c9c4d4a660e712b29dd71d7fd352d6abf1c0b179cdea"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "33cc1ebc-a75d-4760-9cae-93ce60510dd0"
+type_name = "acacia.image.texture"
+object_sha256 = "59efae722288be22d971773c0f2be10826fb200370f6051ca012a296f9b9e5e0"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "04e8a74b-3e10-4413-8e3b-9149ecef7e45"
+source_key = "project://assets/ui/icons/folder.png"
+content_sha256 = "dc72771bf99681ea250e4219535c790b1aebe880a2b319ecd3390a0d7ec770c3"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "04e8a74b-3e10-4413-8e3b-9149ecef7e45"
+type_name = "acacia.image.texture"
+object_sha256 = "63218e700c0685a2ca966b5ddf213ef866682ebe2f5a10afe3d11929bf6b73e2"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "fc97e426-ff09-432d-9b27-872b8b8f5a95"
+source_key = "project://assets/ui/icons/forward.png"
+content_sha256 = "f889450745f02749c954935dc3eb2e636676b05fba312afdc0c6870d9bab0a5a"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "fc97e426-ff09-432d-9b27-872b8b8f5a95"
+type_name = "acacia.image.texture"
+object_sha256 = "8f0710d6082d87b0a998a9fa468ce0ce4904ee652de4348e23ff96d55510a62c"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "fc619c93-0115-4507-9cab-510cd8ac34ed"
+source_key = "project://assets/ui/icons/globe-alt.png"
+content_sha256 = "731c4ecc784f5f3f4d3d40695c13c769a6adf2a7d036dac87b4654e43474549d"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "fc619c93-0115-4507-9cab-510cd8ac34ed"
+type_name = "acacia.image.texture"
+object_sha256 = "2055798c9e36631bd5f2f1acf127100e3e0e47413e847ccb40acb61b76a97e15"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "e7676b47-54db-40b3-afdd-8494e57103a0"
+source_key = "project://assets/ui/icons/identification.png"
+content_sha256 = "c05d15e4f29ea64d67a99b55f7822df97ee00792e8bb130e3f8d019007cd0037"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "e7676b47-54db-40b3-afdd-8494e57103a0"
+type_name = "acacia.image.texture"
+object_sha256 = "5f2c4356edca53f24e1053e890a3570a3d909057200b1f8902ae12b103537efd"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "54c7d14e-b4fa-4abb-a3e4-bce36c1427d0"
+source_key = "project://assets/ui/icons/information-circle.png"
+content_sha256 = "7c2d277e8c96e33c4a7a7e30aafab69dbdf029ea6cfcd1e57441f5e511b7ad24"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "54c7d14e-b4fa-4abb-a3e4-bce36c1427d0"
+type_name = "acacia.image.texture"
+object_sha256 = "700c4177ba3ae549b440e261725f1e05ab5f5428392f41a9295c670405355130"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "b0961509-3980-47bb-ad4e-66cb1720ade5"
+source_key = "project://assets/ui/icons/light-bulb.png"
+content_sha256 = "0e6e2fc264f0c543bf44fb69a867d09841fe03a55dd6faf3b471b58d3ef93e18"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "b0961509-3980-47bb-ad4e-66cb1720ade5"
+type_name = "acacia.image.texture"
+object_sha256 = "a5ab25803d3b76f253a38ce9878bbd1f0fd122711b97c87d161656e7bb92cbe5"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "f3461e30-583d-4589-b722-a80fe4a313e5"
+source_key = "project://assets/ui/icons/link.png"
+content_sha256 = "d899908705c86c04f8f70d837636e43550c25f3dbd62673a5c195d3a02d8a463"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "f3461e30-583d-4589-b722-a80fe4a313e5"
+type_name = "acacia.image.texture"
+object_sha256 = "6ce595a2f1d461763016a7b991e9d26f74ecca2b8c6d2c5717d36d292796f0e9"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "81605366-6925-4ed6-add5-6b8c3bc7cc16"
+source_key = "project://assets/ui/icons/list-bullet.png"
+content_sha256 = "4c94a30e593d0cfb2fce3bdabdd8f1a9918b1a59ea545522637da5a4048a95fd"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "81605366-6925-4ed6-add5-6b8c3bc7cc16"
+type_name = "acacia.image.texture"
+object_sha256 = "2ba3c7551cc845a4fb7c6032ddfead2e6e59776e0756be2e8f22bf70ac7ae71a"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "28d49f65-ca98-4d95-8831-efb50a3e14b6"
+source_key = "project://assets/ui/icons/lock-closed.png"
+content_sha256 = "311635176c42fc2e46eb8b6500913a73a47bf96cc6bbf1ab303755134171b264"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "28d49f65-ca98-4d95-8831-efb50a3e14b6"
+type_name = "acacia.image.texture"
+object_sha256 = "dc94d1032b3cbb7b1f6e31264380b8b3eb2ae365dcbc43c6312b900ce9a251af"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "6031c9f2-e248-4a16-be3c-bb5a3626ac78"
+source_key = "project://assets/ui/icons/magnifying-glass.png"
+content_sha256 = "daeac5b50a7aee94ead8473eaf3f9a9daa388514f1d7decb8d8f8075bb5b5e7a"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "6031c9f2-e248-4a16-be3c-bb5a3626ac78"
+type_name = "acacia.image.texture"
+object_sha256 = "aec94134baf70640f5a380478b5d7185ac4980702db3e7d66608edcaa780b33a"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "b2115013-3536-47a0-9a4f-c47eeddb521b"
+source_key = "project://assets/ui/icons/map-pin.png"
+content_sha256 = "712f26ef37d1f8c562e1000872d581b3fe2e84cf4df19d0e7e7a143c89d5d70a"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "b2115013-3536-47a0-9a4f-c47eeddb521b"
+type_name = "acacia.image.texture"
+object_sha256 = "a00ade0e110b36e5265a2deee774eff60db3cd58a28eb6fd9baa2f43c0ea9912"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "29e31926-fa4c-457a-a2a5-67ae0b0e8a8e"
+source_key = "project://assets/ui/icons/map.png"
+content_sha256 = "c353d7856c29325e17cd8e18145d7dab6485441da936429e73d360a051d8a391"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "29e31926-fa4c-457a-a2a5-67ae0b0e8a8e"
+type_name = "acacia.image.texture"
+object_sha256 = "c13cd956e147883bf12dbd4b9a2fa5bfcef7e302837a74f964cc739f499d239d"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "ff5f79a0-bf15-4fa3-9a23-281e2ec14312"
+source_key = "project://assets/ui/icons/menu-arrow.png"
+content_sha256 = "b9b807e158199352387da58e0e0c0bce10b765a0e3a5b71bae148ef486f9528b"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "ff5f79a0-bf15-4fa3-9a23-281e2ec14312"
+type_name = "acacia.image.texture"
+object_sha256 = "aa09afa4b595d8acd46c25991294d535e444a9b02893320713be32bcd3fb46d8"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "b0beb4e2-404f-41c1-9156-789c52ee4bf1"
+source_key = "project://assets/ui/icons/menu-check.png"
+content_sha256 = "8bee762803a842a64cb45c7a7bb8cc5ed76db99837eaf59112af619e9938b470"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "b0beb4e2-404f-41c1-9156-789c52ee4bf1"
+type_name = "acacia.image.texture"
+object_sha256 = "f0bbc2d50fbcdd239b2cdcc2e0eed6ff8e10ff6afee2c4e7b1d3baf173266cc6"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "52b57025-92cb-45a4-92d2-ea54d7ac28b3"
+source_key = "project://assets/ui/icons/minus-circle.png"
+content_sha256 = "4babc84c01908354860c44fcba762a4bc9003b4ab0092e84ad37d764126be3b5"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "52b57025-92cb-45a4-92d2-ea54d7ac28b3"
+type_name = "acacia.image.texture"
+object_sha256 = "1855ecf14bdbc8823224ac85251086a7b3115d7b70c4f1d16d372dd6f61ef9e6"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "04ececfc-da35-4296-a634-59c356f22dbb"
+source_key = "project://assets/ui/icons/minus.png"
+content_sha256 = "023ff222ceff7926982ae39b73ad886fcf864f68a8c7cc1d651bc2fb959bdb65"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "04ececfc-da35-4296-a634-59c356f22dbb"
+type_name = "acacia.image.texture"
+object_sha256 = "5c4135097b8b4bd3b1c65c98eda346d8b509f7ec5f8124263ae4488f0962a652"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "1fe70a40-0215-47e4-969f-7b6c16338621"
+source_key = "project://assets/ui/icons/moon.png"
+content_sha256 = "493bd1824806829f5bc08a3ce4d96301367305ce36b1c69fcaa4fda6abc08dcc"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "1fe70a40-0215-47e4-969f-7b6c16338621"
+type_name = "acacia.image.texture"
+object_sha256 = "b0c04f7ffe0c203cdc0221d03c9d4b3d46c414f5ce716547bcfd97fd567cfb54"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "6a355fa4-aeb0-4fd3-aac7-1043f6433a74"
+source_key = "project://assets/ui/icons/musical-note.png"
+content_sha256 = "2d875acadbe5841cfde31e50af4ce3e1d246bd055a03f67738415eae039e521d"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "6a355fa4-aeb0-4fd3-aac7-1043f6433a74"
+type_name = "acacia.image.texture"
+object_sha256 = "b817568eeb5d78ba0e651cdfa156564e6c83f05a0a72e763913fc6dfe80e8edd"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "25c52f6a-5954-408a-a6c5-886c7f87d1d3"
+source_key = "project://assets/ui/icons/no-symbol.png"
+content_sha256 = "5e49f9f26ef14db9327199f8c06c99bed6e86aa4ac7a93251c2c89e60efe66ab"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "25c52f6a-5954-408a-a6c5-886c7f87d1d3"
+type_name = "acacia.image.texture"
+object_sha256 = "8428d7bdf1275e35460b6d3804317efdd7fbd595718578f62f01660df88c2441"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "b749fd67-5a8b-40cc-89a5-92d6167acdda"
+source_key = "project://assets/ui/icons/pause.png"
+content_sha256 = "c6350051732f051f61d7a4363984e1e1e034afa8e948ef5b61f044c60176da7f"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "b749fd67-5a8b-40cc-89a5-92d6167acdda"
+type_name = "acacia.image.texture"
+object_sha256 = "446ad02ea4fa0cbe3378e8f0786f1d98b54e5dceed59ef656dde001aa72c25d0"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "6b0ca844-0566-449e-ac0f-01cc3c686a26"
+source_key = "project://assets/ui/icons/pencil-square.png"
+content_sha256 = "417f89401a86e068c1510ebb1ab7af26498fc20feaebb9fa16e7561015fdea9d"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "6b0ca844-0566-449e-ac0f-01cc3c686a26"
+type_name = "acacia.image.texture"
+object_sha256 = "1f9cb5726096fc59e4939237c0557febbe2a71b11d075b19879aa7f37127aebd"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "cab86323-965f-483a-80ea-c3ff902231fa"
+source_key = "project://assets/ui/icons/photo.png"
+content_sha256 = "854452e1239a619bf70a5b1d7e22e2695862a0b8a2c00929061d3ced2a8751f8"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "cab86323-965f-483a-80ea-c3ff902231fa"
+type_name = "acacia.image.texture"
+object_sha256 = "7eacdf00d033faf0833964b3f56c8159a74c33f94b2e4d4dd1fb1b60cbcf4b8d"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "02954621-4c87-4f70-b5e4-4cf9e19e10f7"
+source_key = "project://assets/ui/icons/play.png"
+content_sha256 = "7db3b0db787ed3edff637c5d2f6b64a87de1e0a89ed4e191b7acdacf0e533bb8"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "02954621-4c87-4f70-b5e4-4cf9e19e10f7"
+type_name = "acacia.image.texture"
+object_sha256 = "1162b343f420a936506fdddabeae92f3e713b032c381c88504fdd43da4e53e2f"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "f4b397dd-7c6e-4a75-8cb4-c8f9c1c3c34b"
+source_key = "project://assets/ui/icons/plus-circle.png"
+content_sha256 = "5dadf48094657bf77b79d629ecef0d3d2890f5381b31da207abfcdca400b9d55"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "f4b397dd-7c6e-4a75-8cb4-c8f9c1c3c34b"
+type_name = "acacia.image.texture"
+object_sha256 = "b16680d531b800e06d59cd938b66d70769cad7587f1711c6fb6fc6de1954a81b"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "e6d42783-ffc5-4bb5-8444-ce28ed46a948"
+source_key = "project://assets/ui/icons/plus.png"
+content_sha256 = "ab6d6acdafa3f18a287886bb69f82cd59a768585392b1b4d5d08f10097614dc2"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "e6d42783-ffc5-4bb5-8444-ce28ed46a948"
+type_name = "acacia.image.texture"
+object_sha256 = "3b7a93114ec60cc602f82e54b5b67d09fb958a9ce792b552238a93864ed708f8"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "79904a0e-3523-42a5-ac1f-3e8399b6a41d"
+source_key = "project://assets/ui/icons/question-mark-circle.png"
+content_sha256 = "e1c8c025fa5c65633890f93546b44de065f7b081d5678a31e586ad3ff480d0e0"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "79904a0e-3523-42a5-ac1f-3e8399b6a41d"
+type_name = "acacia.image.texture"
+object_sha256 = "b5436438398dde644fa6cd1bf64df58aa9cfdfbf50fed98c83eb5b8b004ce640"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "2d8ebc78-29f1-40b3-a62b-b0f528e52b34"
+source_key = "project://assets/ui/icons/rectangle-group.png"
+content_sha256 = "3605ceab19358759e4ae7af586251dd997758563ecc6b76f5e073a463918c955"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "2d8ebc78-29f1-40b3-a62b-b0f528e52b34"
+type_name = "acacia.image.texture"
+object_sha256 = "f3af4d94d1489f3835fbb705a9014b3ed347b9f3b4ea18a04c5e2edf4f489b5b"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "6f7a524b-33cb-4c05-97f6-afc79c30986b"
+source_key = "project://assets/ui/icons/rocket-launch.png"
+content_sha256 = "89a5d9b9600672f25705870e7346b5bf414e5a4ab4d65c9d856319c94de0acdc"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "6f7a524b-33cb-4c05-97f6-afc79c30986b"
+type_name = "acacia.image.texture"
+object_sha256 = "df0c1aac27dfb6264d358f9903feee3229f0d1db4dfaee409459dc7f078537be"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "16fe270b-dce9-4a65-9e4c-12aa9ed21aa1"
+source_key = "project://assets/ui/icons/share.png"
+content_sha256 = "1ea208eeec470e85c9fefe09d99995224ce4cac9b1d19f3a04ec46ee184d342a"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "16fe270b-dce9-4a65-9e4c-12aa9ed21aa1"
+type_name = "acacia.image.texture"
+object_sha256 = "279c0fde66eb3c7325cdf83738647bbd0275713e2e5764c9debd038dd439ab06"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "7e44c603-972c-4b9a-92ce-5208fff215d0"
+source_key = "project://assets/ui/icons/shield-check.png"
+content_sha256 = "c3ce693a6a809511d723a91eb9f50b01a2ae1b66060c62c3e077771cb8e6c764"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "7e44c603-972c-4b9a-92ce-5208fff215d0"
+type_name = "acacia.image.texture"
+object_sha256 = "ef321ae13159e7effe5c18d291f608c641397ade06bd960538395f87bafff27b"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "4a7508d8-1fb0-4a56-b821-a625a9b82e36"
+source_key = "project://assets/ui/icons/signal.png"
+content_sha256 = "ecdd9ff76a56a97ee42f47349a39508f31879d7038c73b152a21dbf85c7608aa"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "4a7508d8-1fb0-4a56-b821-a625a9b82e36"
+type_name = "acacia.image.texture"
+object_sha256 = "2e236ff99555ce006467e5b7ad67d31a72387d2b446847874ae4493103de9612"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "340c115e-47ea-4609-949d-2d063cfc68b5"
+source_key = "project://assets/ui/icons/sparkles.png"
+content_sha256 = "c444167b03693e3d67403e316df2bbee66bb941233894a120e6cd38a5879fdc9"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "340c115e-47ea-4609-949d-2d063cfc68b5"
+type_name = "acacia.image.texture"
+object_sha256 = "1afb5988191a59ddbe474dc49ccc47061b7c5d8088cc4a91f2968657d755e969"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "c03c2c01-bffd-498b-a258-b1e0605be397"
+source_key = "project://assets/ui/icons/speaker-wave.png"
+content_sha256 = "c612021c36834e5a9508d91081d33b3cd59e908826338bcee190f699e6dfc8ac"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "c03c2c01-bffd-498b-a258-b1e0605be397"
+type_name = "acacia.image.texture"
+object_sha256 = "1481dfcdb423b58bb976e1ce2fb35fca1a5938422052bd2858d2e979b58e1935"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "1261a77f-6081-43aa-b8f8-40fd31c07c6c"
+source_key = "project://assets/ui/icons/speaker-x-mark.png"
+content_sha256 = "85af379fca50bd5f184f3fac1ffdce13138b8a312f2f70e1ecf93c6fe26f1217"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "1261a77f-6081-43aa-b8f8-40fd31c07c6c"
+type_name = "acacia.image.texture"
+object_sha256 = "4c918724e1696cde809a49124f87eef9075c6c5a6e5da307d9193a995a2abc11"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "4f0e5c30-1d9d-43ce-b3cc-d9908b194678"
+source_key = "project://assets/ui/icons/square-2-stack.png"
+content_sha256 = "88ca4c4976582db5252bc5d1ccc0b0d1e289670f0890fae70da1dbbe795f12e1"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "4f0e5c30-1d9d-43ce-b3cc-d9908b194678"
+type_name = "acacia.image.texture"
+object_sha256 = "3dacba09ecd15132e13261eb64bcbf3fd2bd5d5d6151599833d7565e10909072"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "79d95c38-a2bd-4af7-88bf-1c9f9dd8982f"
+source_key = "project://assets/ui/icons/squares-2x2.png"
+content_sha256 = "a63e2649c7ee1eab5f0ff5c5c7e61f339806b1adc0e6e7f9afb4eaaf4d5f1380"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "79d95c38-a2bd-4af7-88bf-1c9f9dd8982f"
+type_name = "acacia.image.texture"
+object_sha256 = "537af5abffd59540873d88cb275556c2a21313bbe70f4b07df38dc4b76e67f3b"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "bff99d7a-c921-4437-bf89-d20a2b797d00"
+source_key = "project://assets/ui/icons/stop.png"
+content_sha256 = "0bec6f5b81be51e5b43060e3b4a877ae41b2282374c52c49e99f68ea54bcbd12"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "bff99d7a-c921-4437-bf89-d20a2b797d00"
+type_name = "acacia.image.texture"
+object_sha256 = "35aa4cfc033ba74eb68a66f028534a59d0c15e54a29030b2e93e590ea48ed20f"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "909a5e5b-d628-4eaf-931a-508892975a00"
+source_key = "project://assets/ui/icons/sun.png"
+content_sha256 = "2f0c4ea7b3c561adccf88d7f9ebc455c4b8ff302c1cc2395c8aebc5b6990cd95"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "909a5e5b-d628-4eaf-931a-508892975a00"
+type_name = "acacia.image.texture"
+object_sha256 = "e0c13b9b23301a6c3fc6fe0211d17af3b86e159319514e1e88fcdb03862a6fb1"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "d81fa5b1-7d0e-4bf5-8302-0db30c77af86"
+source_key = "project://assets/ui/icons/swatch.png"
+content_sha256 = "457f3f65764bd1bc73e8644fb330d0b6e17c3617b478affc091de0bdb0290901"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "d81fa5b1-7d0e-4bf5-8302-0db30c77af86"
+type_name = "acacia.image.texture"
+object_sha256 = "68ed97c2a0b68c107c509f60614569c6a39c2c607e2ad99bdc27e8ccf79296d2"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "2f70755e-dd00-4e86-8797-f7b469c5f7b4"
+source_key = "project://assets/ui/icons/tag.png"
+content_sha256 = "a0cd9d3eb80236680eb1f88d17e3df4671530b308f3a9fd9d120eb15b9746a6a"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "2f70755e-dd00-4e86-8797-f7b469c5f7b4"
+type_name = "acacia.image.texture"
+object_sha256 = "38b36351ebd88cbfd9892825ec525e4ce1cd82c2aa1a5f0225dc7b59c5044813"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "842ea34e-d98b-4923-afcf-c0538afc3d9f"
+source_key = "project://assets/ui/icons/trash.png"
+content_sha256 = "abe2454d7a5eca08258de6587e1fba03fb131bcb9e7ba421b01fbe6aa3b67eda"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "842ea34e-d98b-4923-afcf-c0538afc3d9f"
+type_name = "acacia.image.texture"
+object_sha256 = "054078cc7ea508f29923735882d2fa3715bc6a7483d0ad01643e9f883546bca2"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "37a4fc43-399c-4f23-bb8a-19f898fe8fd8"
+source_key = "project://assets/ui/icons/video-camera.png"
+content_sha256 = "4daef419dfc30eab38050a5f4740b458e873b83ec226fb513c5adacc9d697d40"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "37a4fc43-399c-4f23-bb8a-19f898fe8fd8"
+type_name = "acacia.image.texture"
+object_sha256 = "e48ed4589fe23acda4794c2fe798a28dcf2a976b68aab55a2d012515b17e81a1"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "a817c9f5-db4f-465c-9b8d-5eb6115db230"
+source_key = "project://assets/ui/icons/wrench-screwdriver.png"
+content_sha256 = "adfe7ba0902219aaf109a62ef8dcd0391257187a6b33c71067822ada399a92ea"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "a817c9f5-db4f-465c-9b8d-5eb6115db230"
+type_name = "acacia.image.texture"
+object_sha256 = "e961d63208cf87c57714316e2c8d9a3d33f228426d019081006c0afa402e49b4"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "cf86158d-9449-4e0a-98da-45be82de7722"
+source_key = "project://assets/ui/icons/x-circle.png"
+content_sha256 = "80c152c951bd4121142fc1e9e9efb4600452cc0da6569362c8d8558f243dec17"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "cf86158d-9449-4e0a-98da-45be82de7722"
+type_name = "acacia.image.texture"
+object_sha256 = "ec23f3df02c46307aa2959613db45dcd52d2050123cacb3be1f5f53a788aaf5e"
+
+[[records]]
+
+[records.action]
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "19a4180c-6913-4ddb-a24c-438a5fc7dd7f"
+source_key = "project://assets/ui/profiler.html"
+content_sha256 = "28ce46dfe27a209124b07f651c06338bf4b1a4fb62bcd0349631d339464c3181"
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/tooltip.html"
+content_sha256 = "8a1a759f5d28318182596601fb6a79ed30415dded51b6a240c39c456f1c85be5"
+claimed = false
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "19a4180c-6913-4ddb-a24c-438a5fc7dd7f"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "f666755bd9fdce74881de7a122531a465343bca7135d5f9eec1ad92d37063025"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "000139f6-c688-459c-b471-48a67a370fe9"
+source_key = "project://assets/ui/slider.html"
+content_sha256 = "32893a5fb31ac90b7169317d8813139f172d2e2f4f8896d01efd6ef03ee33b6b"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "000139f6-c688-459c-b471-48a67a370fe9"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "e8522a040afa8abd8ec2b7bdca84dfa06542180c57f12656cf75a323232e39d3"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "719546a9-327c-4769-8bc5-31fa8d694c45"
+source_key = "project://assets/ui/tooltip.html"
+content_sha256 = "8a1a759f5d28318182596601fb6a79ed30415dded51b6a240c39c456f1c85be5"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "719546a9-327c-4769-8bc5-31fa8d694c45"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "7082e7bc9ed69d104ddf3bd9b5a4da535248974556c14a6ef97965ee985d7389"
+
+[[records]]
+
+[records.action]
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "470d99db-c03d-4e75-99c6-955dfc02e2c5"
+source_key = "project://assets/ui/transport.html"
+content_sha256 = "34a38e38eb3a8825bf537851df8736c8a3b59c04ec0d077778758d9b828a72d1"
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/tooltip.html"
+content_sha256 = "8a1a759f5d28318182596601fb6a79ed30415dded51b6a240c39c456f1c85be5"
+claimed = false
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "470d99db-c03d-4e75-99c6-955dfc02e2c5"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "ebab70b383a608eb3ed137bf28cd062ed8aeb80c51a7ee35e07709405f550ff3"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "d60b4486-f145-4716-83fa-5557eaafc329"
+source_key = "project://assets/worlds/main.acacia"
+content_sha256 = "013a5bd8b4f4729000b3267023a698e47397fe1556c3deef80ce9e4f6270f4a6"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "node"
+algorithm_version = "binary-node-magic-record-mask"
+action_variant = "binary-node-magic-record-mask"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "d60b4486-f145-4716-83fa-5557eaafc329"
+type_name = "acacia.node.nodeasset"
+object_sha256 = "5fd24b9cdcbaf9d7a6a55e65956a16e21bd2d200abcd2ca3a64b43554f7b8516"

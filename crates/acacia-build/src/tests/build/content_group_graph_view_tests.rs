@@ -68,7 +68,7 @@ compression = "none"
         project_dir,
         &format!(
             r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "{assigned_runtime}"
@@ -181,7 +181,7 @@ fn graph_view_stylesheet_closure_uses_recorded_output_not_source_file() {
 
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "{view_id}"
@@ -235,7 +235,7 @@ fn graph_view_source_file_does_not_replace_missing_manifest_output() {
 
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "{view_id}"
@@ -276,7 +276,7 @@ fn graph_view_output_that_is_not_a_compiled_document_is_refused() {
 
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "{view_id}"

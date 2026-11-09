@@ -28,12 +28,11 @@ impl Importer for VideoImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "video",
-            // v6-profile-1-settings-1-artifact-1: auto also transcodes AV1
-            // outside the engine's 8-bit 4:2:0 layout, and settings and
-            // transcoded artifacts now carry their v1 contracts. Cache entries
-            // written before either change answer neither question, so they are
-            // re-evaluated rather than trusted before v1 freezes.
-            "v6-profile-1-settings-1-artifact-1",
+            // The importer version, then each contract its output answers to:
+            // the transcode profile (auto also transcodes AV1 outside the
+            // engine's 8-bit 4:2:0 layout), the settings contract, and the
+            // transcoded artifact contract.
+            "v1-profile-1-settings-1-artifact-1",
             "acacia-video",
             acacia_video::IMPORTABLE_VIDEO_EXTENSIONS,
             ImportStage::Source,

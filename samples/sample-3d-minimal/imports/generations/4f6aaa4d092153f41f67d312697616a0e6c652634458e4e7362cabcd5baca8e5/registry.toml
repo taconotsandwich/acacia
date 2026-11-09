@@ -1,0 +1,12 @@
+schema = 1
+
+[[assets]]
+id = "a67e12cc-6873-4ea6-80f0-cbc17997aa54"
+path = "assets/worlds/main.acacia"
+key = "project://assets/worlds/main.acacia"
+type_name = "acacia.node.nodeasset"
+
+[assets.importer]
+importer_id = "node"
+
+[assets.importer.settings]

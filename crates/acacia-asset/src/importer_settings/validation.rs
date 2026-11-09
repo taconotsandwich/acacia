@@ -62,29 +62,24 @@ pub(super) fn validate_version_field(
 pub(super) fn validate_initial_version(
     settings: &ImporterSettings,
 ) -> Result<(), ImporterSettingsError> {
+    let path = field_path("$", SETTINGS_VERSION_FIELD);
     let Some(value) = settings.get(SETTINGS_VERSION_FIELD) else {
-        return Err(ImporterSettingsError::MissingInitialVersion);
+        return Err(ImporterSettingsError::MissingField { path });
     };
     let Value::Integer(actual) = value else {
         return Err(ImporterSettingsError::TypeMismatch {
-            path: field_path("$", SETTINGS_VERSION_FIELD),
+            path,
             expected: "an integer",
             actual: value_type_name(value),
         });
     };
-    if *actual == INITIAL_SETTINGS_VERSION {
-        return Ok(());
-    }
-    if *actual > INITIAL_SETTINGS_VERSION {
-        return Err(ImporterSettingsError::NewerVersion {
+    if *actual != INITIAL_SETTINGS_VERSION {
+        return Err(ImporterSettingsError::UnsupportedVersion {
             actual: *actual,
             expected: INITIAL_SETTINGS_VERSION,
         });
     }
-    Err(ImporterSettingsError::UnsupportedInitialVersion {
-        actual: *actual,
-        expected: INITIAL_SETTINGS_VERSION,
-    })
+    Ok(())
 }
 
 pub(super) fn canonicalize_value(
