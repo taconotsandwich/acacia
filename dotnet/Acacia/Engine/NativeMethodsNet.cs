@@ -155,6 +155,13 @@ internal struct FfiNetworkIdentity
     public ulong Owner;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiStandaloneQuicServer
+{
+    public ulong Handle;
+    public ulong ValidatorLease;
+}
+
 internal static partial class NativeMethods
 {
     // Network-FFI cdylib name. Produced by `cargo build --package
@@ -466,8 +473,7 @@ internal static partial class NativeMethods
         int private_key_len,
         IntPtr validator,
         IntPtr validator_context,
-        IntPtr out_handle,
-        IntPtr out_validator_lease);
+        IntPtr out_server);
 
     /// <summary>Drive one schedule tick on a standalone session.</summary>
     [LibraryImport(NetLibName)]

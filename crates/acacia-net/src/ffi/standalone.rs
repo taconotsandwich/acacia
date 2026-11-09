@@ -1,8 +1,8 @@
+#[cfg(feature = "quic")]
+use std::mem::MaybeUninit;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-#[cfg(feature = "quic")]
-use acacia_scripting_core::abi;
 use acacia_scripting_core::abi::{Out, required};
 #[cfg(feature = "quic")]
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -40,6 +40,10 @@ use acacia_scripting_core::ffi::world_ptr::InstalledWorld;
 use std::cell::RefCell;
 
 mod teardown;
+
+#[cfg(all(test, feature = "quic"))]
+#[path = "../tests/ffi/standalone/mod.rs"]
+mod tests;
 
 pub use teardown::{acacia_net_standalone_destroy, stop_and_destroy_all_standalone_sessions};
 
@@ -359,15 +363,28 @@ pub extern "C" fn acacia_net_standalone_create(out_handle: Out<'_, u64>) -> u32 
     status_ok()
 }
 
+/// The two outputs of a standalone QUIC server bootstrap.
+#[cfg(feature = "quic")]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FfiStandaloneQuicServer {
+    /// The standalone session ID, zero when no session is owned.
+    pub handle: u64,
+    /// The validator lease ID, zero when no lease is held.
+    pub validator_lease: u64,
+}
+
 /// Bootstrap a standalone QUIC server with an explicit DER identity.
+///
+/// `out_server` is required. It is zeroed first and then receives the session
+/// handle and the validator lease. When the listen fails after the session
+/// was created, the session is destroyed and the handle stays non-zero only
+/// if that cleanup failed.
 ///
 /// # Safety
 ///
-/// All pointers, lengths, the validator callback, and its context other than
-/// the two outputs follow [`acacia_net_quic_listen_authenticated_v1`].
-/// `out_handle` and `out_validator_lease` must each be writable for one `u64`
-/// during the call and may be uninitialized; null or aliasing outputs are
-/// rejected.
+/// All pointers, lengths, the validator callback, and its context follow
+/// [`acacia_net_quic_listen_authenticated_v1`].
 #[cfg(feature = "quic")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_v1(
@@ -379,33 +396,21 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
     private_key_len: i32,
     validator: Option<FfiJoinTicketValidator>,
     validator_context: usize,
-    out_handle: *mut u64,
-    out_validator_lease: *mut u64,
+    out_server: Out<'_, FfiStandaloneQuicServer>,
 ) -> u32 {
-    if out_handle.is_null()
-        || out_validator_lease.is_null()
-        || std::ptr::eq(out_handle, out_validator_lease)
-    {
-        return status_invalid("standalone output pointers are null or alias");
-    }
-    // SAFETY: C# passes `out ulong` handle storage writable for one `u64`
-    // during the call; the check above keeps it apart from the lease.
-    let out_handle = match unsafe { abi::out_slice(out_handle, 1usize) } {
-        Ok(out) => &mut out[0],
-        Err(err) => return bad_arg("out_handle", err),
+    let out_server = match required(out_server) {
+        Ok(out) => out,
+        Err(err) => return bad_arg("out_server", err),
     };
-    // SAFETY: C# passes `out ulong` lease storage writable for one `u64`
-    // during the call; the check above keeps it apart from the handle.
-    let out_validator_lease = match unsafe { abi::out_slice(out_validator_lease, 1usize) } {
-        Ok(out) => &mut out[0],
-        Err(err) => return bad_arg("out_validator_lease", err),
-    };
-    out_handle.write(0);
-    out_validator_lease.write(0);
-    let create_status = acacia_net_standalone_create(Some(&mut *out_handle));
+    out_server.write(FfiStandaloneQuicServer::default());
+    let mut handle = MaybeUninit::new(0);
+    let create_status = acacia_net_standalone_create(Some(&mut handle));
     if create_status != status_ok() {
         return create_status;
     }
+    // SAFETY: `handle` starts initialized and the export only stores whole values.
+    let mut handle = unsafe { handle.assume_init() };
+    let mut validator_lease = MaybeUninit::new(0);
     // SAFETY: the inputs follow the listen contract, forwarded from this
     // function's own.
     let listen_status = unsafe {
@@ -418,14 +423,15 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
             private_key_len,
             validator,
             validator_context,
-            Some(out_validator_lease),
+            Some(&mut validator_lease),
         )
     };
+    // SAFETY: `validator_lease` starts initialized and the export only stores
+    // whole values.
+    let validator_lease = unsafe { validator_lease.assume_init() };
     if listen_status != status_ok() {
         let listen_error = peek_last_error();
-        // SAFETY: `out_handle` was written above and by the successful create.
-        let handle = unsafe { out_handle.assume_init_mut() };
-        let destroy_status = acacia_net_standalone_destroy(Some(handle));
+        let destroy_status = acacia_net_standalone_destroy(Some(&mut handle));
         let destroy_error = peek_last_error();
         if destroy_status == status_ok() {
             if listen_error.is_empty() {
@@ -451,6 +457,10 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
             ));
         }
     }
+    out_server.write(FfiStandaloneQuicServer {
+        handle,
+        validator_lease,
+    });
     listen_status
 }
 
