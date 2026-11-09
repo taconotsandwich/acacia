@@ -139,7 +139,14 @@ fn unsupported_manifest_version_is_a_typed_error() {
         ),
         "{err:?}"
     );
-    assert!(err.to_string().contains("rebuild the project"), "{err}");
+    assert_eq!(
+        err.to_string(),
+        format!(
+            "runtime manifest: unsupported version {}; expected 1; rebuild the project with this \
+             engine",
+            u32::MAX
+        )
+    );
 }
 
 #[test]

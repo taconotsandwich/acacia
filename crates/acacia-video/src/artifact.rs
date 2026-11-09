@@ -48,7 +48,7 @@ fn parse_inner(bytes: &[u8]) -> Result<&[u8], AssetError> {
     let version = u32::from_le_bytes(bytes[4..8].try_into().expect("four version bytes"));
     if version != CANONICAL_VIDEO_ARTIFACT_V1 {
         return Err(format_error(format!(
-            "canonical video artifact version {version} is unsupported; expected {CANONICAL_VIDEO_ARTIFACT_V1}"
+            "canonical video artifact: unsupported version {version}; expected {CANONICAL_VIDEO_ARTIFACT_V1}"
         )));
     }
 

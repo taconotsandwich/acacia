@@ -93,7 +93,7 @@ pub enum AssetRegistryError {
         #[source]
         cause: Box<AssetRegistryError>,
     },
-    #[error("unsupported {kind} schema version: {version}; expected {expected}")]
+    #[error("{kind}: unsupported version {version}; expected {expected}")]
     UnsupportedSchema {
         kind: &'static str,
         version: u32,

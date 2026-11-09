@@ -192,7 +192,7 @@ fn unsupported_schema_tells_user_to_rerecord() {
     assert_eq!(
         error,
         format!(
-            "unsupported benchmark baseline schema {version}; expected 1; remove the old baseline, then re-record it with --baseline record"
+            "benchmark baseline: unsupported version {version}; expected 1; remove the old baseline, then re-record it with --baseline record"
         )
     );
 }

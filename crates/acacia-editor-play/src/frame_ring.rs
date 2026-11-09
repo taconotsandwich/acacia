@@ -92,7 +92,7 @@ pub enum FrameRingError {
     Io(#[from] io::Error),
     #[error("file is not a frame ring")]
     NotARing,
-    #[error("frame ring version {found} is not {VERSION}")]
+    #[error("frame ring: unsupported version {found}; expected {VERSION}")]
     Version { found: u32 },
     #[error("frame ring format {found} is unknown")]
     Format { found: u32 },
