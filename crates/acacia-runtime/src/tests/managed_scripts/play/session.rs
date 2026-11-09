@@ -23,7 +23,7 @@ thread_local! {
     static GENERATION_EXIT_STATUS: Cell<i32> = const { Cell::new(0) };
 }
 
-unsafe extern "C" fn generation_test_enter(
+extern "C" fn generation_test_enter(
     _buf_ptr: *const u8,
     _buf_len: i32,
     _out_buf_ptr: *mut *mut u8,
@@ -32,22 +32,22 @@ unsafe extern "C" fn generation_test_enter(
     0
 }
 
-unsafe extern "C" fn generation_test_begin() -> i32 {
+extern "C" fn generation_test_begin() -> i32 {
     GENERATION_BEGIN_CALLS.with(|calls| calls.set(calls.get() + 1));
     GENERATION_BEGIN_STATUS.with(Cell::get)
 }
 
-unsafe extern "C" fn generation_test_begin_exit() -> i32 {
+extern "C" fn generation_test_begin_exit() -> i32 {
     GENERATION_BEGIN_EXIT_CALLS.with(|calls| calls.set(calls.get() + 1));
     GENERATION_BEGIN_EXIT_STATUS.with(Cell::get)
 }
 
-unsafe extern "C" fn generation_test_exit() -> i32 {
+extern "C" fn generation_test_exit() -> i32 {
     GENERATION_EXIT_CALLS.with(|calls| calls.set(calls.get() + 1));
     GENERATION_EXIT_STATUS.with(Cell::get)
 }
 
-unsafe extern "C" fn generation_test_free(_ptr: *mut u8) {}
+extern "C" fn generation_test_free(_ptr: *mut u8) {}
 
 fn reset_generation_test_callbacks() {
     GENERATION_BEGIN_CALLS.with(|calls| calls.set(0));
@@ -121,7 +121,7 @@ fn attach_generation_test_script(
         .attachment_identity()
 }
 
-unsafe extern "C" fn world_context_probe() -> i32 {
+extern "C" fn world_context_probe() -> i32 {
     i32::from(acacia_script_cs::ffi::world_ptr::current_world_address().is_some())
 }
 

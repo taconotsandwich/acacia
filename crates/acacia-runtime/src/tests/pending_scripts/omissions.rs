@@ -115,7 +115,7 @@ unsafe extern "C" fn free_classified_response(ptr: *mut u8) {
     FREED_HANDLES.lock().unwrap().extend(handles);
 }
 
-unsafe extern "C" fn noop_managed_play_transition() -> i32 {
+extern "C" fn noop_managed_play_transition() -> i32 {
     0
 }
 

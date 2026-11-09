@@ -1,4 +1,4 @@
-pub(super) unsafe extern "C" fn noop_managed_play_transition() -> i32 {
+pub(super) extern "C" fn noop_managed_play_transition() -> i32 {
     0
 }
 
