@@ -422,7 +422,7 @@ impl PlayerHarness {
             .count()
     }
 
-    fn mixer_voice(&self) -> Option<(usize, VoiceState)> {
+    fn mixer_voice(&self) -> Option<(u64, VoiceState)> {
         let voice = self.mixer.active_voices.iter().next()?;
         Some((voice.playback_position, voice.state))
     }

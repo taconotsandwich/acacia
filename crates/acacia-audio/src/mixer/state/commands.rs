@@ -376,7 +376,7 @@ impl MixerEngine {
             }
             if start.loop_region.as_ref().is_some_and(|region| {
                 region.start >= region.end
-                    || region.end > (usize::MAX / usize::from(stream.channels().max(1))) as u64
+                    || region.end > u64::MAX / u64::from(stream.channels().max(1))
             }) {
                 return true;
             }
@@ -428,9 +428,7 @@ impl MixerEngine {
             release_source: None,
             clip_sample_rate,
             clip_channels,
-            playback_position: usize::try_from(start.start_frame)
-                .unwrap_or(usize::MAX)
-                .saturating_mul(usize::from(clip_channels)),
+            playback_position: start.start_frame.saturating_mul(u64::from(clip_channels)),
             resample_phase: 0.0,
             resample_history: Default::default(),
             bus: start.bus,
