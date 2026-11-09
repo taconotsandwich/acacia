@@ -116,17 +116,16 @@ fn required_singleton_dimensions_fail_closed() {
 }
 
 #[test]
-fn legacy_execution_tags_are_rejected_without_compatibility() {
-    for legacy in ["deterministic", "gpu", "wallclock", "manual"] {
-        let tags = format!("{VALID_TAGS} @{legacy}");
-        let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-            .expect_err("legacy execution tags must be rejected");
-        assert!(
-            error.to_string().contains("legacy execution tag")
-                && error.to_string().contains("is forbidden"),
-            "unexpected rejection for @{legacy}: {error}"
-        );
-    }
+fn tags_outside_the_runner_set_are_unknown() {
+    let tags = format!("{VALID_TAGS} @smoke");
+    let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
+        .expect_err("a tag the runner does not read must be refused")
+        .to_string();
+    assert!(error.contains("unknown tag `@smoke`"), "{error}");
+    let mut feature = valid_feature();
+    feature.tags.push("smoke".to_owned());
+    let error = validate_feature_schema(&[feature]).unwrap_err().to_string();
+    assert!(error.contains("feature: unknown tag `@smoke`"), "{error}");
 }
 
 #[test]
@@ -309,9 +308,9 @@ fn execution_partitions_are_automation_and_environment_exact() {
     let mut malformed = features[0].scenarios[0].tags.clone();
     malformed.push("scenario:not-formal".to_owned());
     assert!(!partition.matches_tags(&malformed));
-    let mut legacy = features[0].scenarios[0].tags.clone();
-    legacy.push("deterministic".to_owned());
-    assert!(!partition.matches_tags(&legacy));
+    let mut unknown = features[0].scenarios[0].tags.clone();
+    unknown.push("smoke".to_owned());
+    assert!(!partition.matches_tags(&unknown));
 }
 
 #[test]

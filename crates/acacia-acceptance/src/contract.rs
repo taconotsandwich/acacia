@@ -53,6 +53,7 @@ pub use metadata::{
     RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
 };
 pub(crate) use metadata::{criticality_tag, independence_tag, platform_binding_violations};
+pub(crate) use schema::is_known_tag;
 
 /// All violations found in one feature-suite preflight.
 #[derive(Clone, Debug, Eq, PartialEq)]
