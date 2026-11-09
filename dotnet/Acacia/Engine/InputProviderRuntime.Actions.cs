@@ -7,7 +7,7 @@ internal static partial class InputProviderRuntime
 {
     private static readonly List<(Entry Entry, InputUser User, IReadOnlyList<InputActionMap> Maps)> MapBatch = new();
     private static bool s_dispatchingMaps, s_openingPanel;
-    internal static unsafe IntPtr PanelCallback => (IntPtr)(delegate* unmanaged[Cdecl]<ulong, int, byte>)&OpenPanel;
+    internal static unsafe delegate* unmanaged[Cdecl]<ulong, int, byte> PanelCallback => &OpenPanel;
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static byte OpenPanel(ulong handle, int index)

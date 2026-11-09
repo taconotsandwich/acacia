@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use super::managed_imports::{ManagedImport, ManagedSlot, csharp_paths};
+use super::managed_imports::{ManagedImport, ManagedSlot, csharp_paths, split_function_pointer};
 
 const BLITTABLE_PRIMITIVES: &[&str] = &[
     "void", "float", "double", "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong",
@@ -242,6 +242,10 @@ fn validate_slot(
 }
 
 fn is_blittable(ty: &str, blittable: &BTreeSet<String>) -> bool {
+    // A function pointer is an address; what it passes must cross unmarshalled too.
+    if let Some((_, types)) = split_function_pointer(ty) {
+        return types.iter().all(|inner| is_blittable(inner, blittable));
+    }
     let base = ty.trim_end_matches('*');
     !base.is_empty() && (BLITTABLE_PRIMITIVES.contains(&base) || blittable.contains(base))
 }

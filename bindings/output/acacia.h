@@ -1997,7 +1997,7 @@ uint8_t acacia_input_binding_glyph(const acacia_input_binding_key* key, uint8_t*
 acacia_status_code acacia_input_user_rumble(int32_t user_index, float low, float high, double duration);
 acacia_status_code acacia_input_user_stop_rumble(int32_t user_index);
 int32_t acacia_input_test_world_haptics(uint8_t* out_ptr, int32_t capacity);
-uint64_t acacia_input_provider_create(uint8_t resolution, const uint8_t* panel);
+uint64_t acacia_input_provider_create(uint8_t resolution, uint8_t (*panel)(uint64_t, int32_t));
 acacia_status_code acacia_input_provider_close(uint64_t context);
 acacia_status_code acacia_input_provider_add_device(uint64_t context, uint32_t layout_id, const uint8_t* name_ptr, int32_t name_len, uint64_t platform_user, uint32_t* out_device);
 acacia_status_code acacia_input_provider_remove_device(uint64_t context, uint32_t device);

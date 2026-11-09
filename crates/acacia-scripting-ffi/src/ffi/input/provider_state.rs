@@ -113,19 +113,15 @@ impl InputProvider for ManagedDevice {
             if lock(&lease.0).closed {
                 return false;
             }
-            // SAFETY: `acacia_input_provider_create` requires the callback to
-            // stay callable with any arguments until this context closes, and
-            // the check above saw it open. The context closes before managed
-            // code unloads. No world or mutex borrow crosses the callback,
-            // which may end that same context.
-            unsafe {
-                callback(
-                    context,
-                    user.index()
-                        .and_then(|index| i32::try_from(index).ok())
-                        .unwrap_or(-1),
-                ) != 0
-            }
+            // The check above saw the context open, so the callback is still
+            // loaded (see `PanelCallback`). No world or mutex borrow crosses
+            // the callback, which may end that same context.
+            callback(
+                context,
+                user.index()
+                    .and_then(|index| i32::try_from(index).ok())
+                    .unwrap_or(-1),
+            ) != 0
         }))
     }
     fn devices(&self) -> &[DeviceInfo] {

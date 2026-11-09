@@ -110,3 +110,50 @@ fn const_pointer_to_const_pointer_has_valid_c_type() {
         "const uint8_t* const*"
     );
 }
+
+#[test]
+fn function_pointer_param_names_the_pointer_and_compiles() {
+    let model = ApiModel::load_str(
+        r#"
+        [[types]]
+        name = "u8"
+        kind = "primitive"
+
+        [[types]]
+        name = "u64"
+        kind = "primitive"
+
+        [[types]]
+        name = "i32"
+        kind = "primitive"
+
+        [[functions]]
+        name = "acacia_listen"
+        returns = "u64"
+        params = [
+            { name = "mode", type = "u8" },
+            { name = "callback", type = "fn(u64, i32) -> u8" },
+        ]
+    "#,
+    )
+    .unwrap();
+    let output = emit_c_header(&model);
+    assert!(
+        output.contains(
+            "uint64_t acacia_listen(uint8_t mode, uint8_t (*callback)(uint64_t, int32_t));"
+        ),
+        "{output}"
+    );
+    #[cfg(unix)]
+    arrays::compile_c(&format!(
+        "{output}\n{}",
+        r#"
+static uint8_t on_event(uint64_t context, int32_t user) {
+    return (uint8_t)(context + (uint64_t)user);
+}
+uint64_t listen(void) {
+    return acacia_listen(0, on_event);
+}
+"#
+    ));
+}

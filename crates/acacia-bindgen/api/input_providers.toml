@@ -14,7 +14,7 @@ name = "acacia_input_provider_create"
 returns = "u64"
 params = [
  { name = "resolution", type = "u8" },
- { name = "panel", type = "*const u8" },
+ { name = "panel", type = "fn(u64, i32) -> u8" },
 ]
 
 [[functions]]

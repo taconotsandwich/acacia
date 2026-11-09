@@ -55,6 +55,8 @@ class AcaciaWebBridge {
           const item = this.preparePointer(name, param, arg, args, prepared, dotHeap, dotMalloc);
           rustArgs.push(item.rustArg);
           prepared.push(item);
+        } else if (param.kind === "fnPointer") {
+          throw new Error(`Acacia web bridge cannot pass function pointer parameter ${i} of ${name}: managed code and Rust have separate function tables in the browser`);
         } else {
           throw new Error(`Acacia web bridge unsupported parameter kind '${param.kind}' for ${name}`);
         }

@@ -86,7 +86,7 @@ pub fn emit_c_header(model: &ApiModel) -> String {
                     out.push_str(", ");
                 }
                 let c_type = rust_type_to_c(&param.ty, model);
-                out.push_str(&format!("{} {}", c_type, param.name));
+                out.push_str(&c_declaration(&c_type, &param.name));
             }
         }
         out.push_str(");\n");
@@ -137,9 +137,30 @@ fn c_type_name(ty: &str, model: &ApiModel) -> String {
     }
 }
 
+/// Declares `name` as C type `ty`. A function pointer type, `ret (*)(args)`,
+/// takes the name inside its `(*)`.
+pub(crate) fn c_declaration(ty: &str, name: &str) -> String {
+    match ty.split_once("(*)") {
+        Some((returns, params)) => format!("{returns}(*{name}){params}"),
+        None => format!("{ty} {name}"),
+    }
+}
+
 fn rust_type_to_c(ty: &str, model: &ApiModel) -> String {
     if crate::schema::parse_asset_ref(ty).is_some() {
         return "acacia_asset_ref_t".to_owned();
+    }
+    if let Some(callback) = crate::schema::parse_fn_pointer(ty) {
+        let params: Vec<String> = callback
+            .params
+            .iter()
+            .map(|param| rust_type_to_c(param, model))
+            .collect();
+        return format!(
+            "{} (*)({})",
+            rust_type_to_c(callback.returns, model),
+            params.join(", ")
+        );
     }
     if let Some(inner) = ty.strip_prefix("*const *const ") {
         return format!("const {}* const*", rust_type_to_c(inner, model));

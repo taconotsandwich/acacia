@@ -28,12 +28,11 @@ pub(super) fn stream(context: u64, device: u32) -> Option<Shared> {
     .flatten()
 }
 
-/// # Safety
-/// A `panel` callback must remain callable with any context and user
-/// arguments until this context closes. It is invoked only outside world
-/// borrows.
+/// Opens a provider context. A `panel` callback opens the binding panel for a
+/// user of this context; it is called only while the context is open and
+/// outside world borrows.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_provider_create(
+pub extern "C" fn acacia_input_provider_create(
     resolution: u8,
     panel: Option<PanelCallback>,
 ) -> u64 {

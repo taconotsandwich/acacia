@@ -17,6 +17,8 @@ pub(crate) enum AbiType {
     I32,
     I64,
     Usize,
+    /// An unmanaged Cdecl function pointer with this signature.
+    FnPointer(Box<AbiSignature>),
     Named(String),
 }
 
@@ -447,22 +449,57 @@ fn parse_managed_declaration(
     Ok((method, returns, params))
 }
 
+/// Splits a parameter list at the commas that separate parameters, not those
+/// inside a function pointer type's `<...>`.
 fn split_managed_params(params: &str) -> Result<Vec<ManagedSlot>, String> {
     if params.trim().is_empty() {
         return Ok(Vec::new());
     }
-    params.split(',').map(parse_managed_slot).collect()
+    let mut slots = Vec::new();
+    let mut depth = 0_usize;
+    let mut start = 0;
+    for (index, character) in params.char_indices() {
+        match character {
+            '<' => depth += 1,
+            '>' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                slots.push(parse_managed_slot(&params[start..index])?);
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    slots.push(parse_managed_slot(&params[start..])?);
+    Ok(slots)
+}
+
+/// Splits a parameter into its modifiers and its type, dropping its name. A
+/// function pointer type holds spaces: `delegate* unmanaged[Cdecl]<ulong, int, byte> panel`.
+fn split_managed_slot(param: &str) -> Option<(&str, &str)> {
+    let (head, _name) = param.trim().rsplit_once(' ')?;
+    if let Some(start) = head.find("delegate*") {
+        return Some(head.split_at(start));
+    }
+    Some(head.rsplit_once(' ').unwrap_or(("", head)))
+}
+
+/// The calling convention and the parameter then return types of a function
+/// pointer type such as `delegate* unmanaged[Cdecl]<ulong, int, byte>`.
+pub(crate) fn split_function_pointer(ty: &str) -> Option<(&str, Vec<&str>)> {
+    let (convention, types) = ty
+        .strip_prefix("delegate* ")?
+        .strip_suffix('>')?
+        .split_once('<')?;
+    Some((convention, types.split(',').map(str::trim).collect()))
 }
 
 fn parse_managed_slot(param: &str) -> Result<ManagedSlot, String> {
-    let tokens = param.split_whitespace().collect::<Vec<_>>();
-    if tokens.len() < 2 {
-        return Err(format!("unexpected managed parameter `{param}`"));
-    }
+    let (modifiers, ty) = split_managed_slot(param)
+        .ok_or_else(|| format!("unexpected managed parameter `{param}`"))?;
     let mut by_reference = false;
     let mut marshal_as = None;
-    for token in &tokens[..tokens.len() - 2] {
-        match *token {
+    for token in modifiers.split_whitespace() {
+        match token {
             "in" | "out" | "ref" => by_reference = true,
             _ if token.starts_with('[') => {
                 let value = token
@@ -477,7 +514,7 @@ fn parse_managed_slot(param: &str) -> Result<ManagedSlot, String> {
         }
     }
     Ok(ManagedSlot {
-        ty: tokens[tokens.len() - 2].to_owned(),
+        ty: ty.to_owned(),
         by_reference,
         marshal_as,
     })
@@ -486,6 +523,17 @@ fn parse_managed_slot(param: &str) -> Result<ManagedSlot, String> {
 fn parse_managed_type(ty: &str, by_reference: bool) -> AbiType {
     if by_reference || ty.ends_with('*') || matches!(ty, "IntPtr" | "nint") {
         return AbiType::Pointer;
+    }
+    if let Some(("unmanaged[Cdecl]", types)) = split_function_pointer(ty)
+        && let Some((returns, params)) = types.split_last()
+    {
+        return AbiType::FnPointer(Box::new(AbiSignature {
+            returns: parse_managed_type(returns, false),
+            params: params
+                .iter()
+                .map(|param| parse_managed_type(param, false))
+                .collect(),
+        }));
     }
     match ty {
         "void" => AbiType::Void,

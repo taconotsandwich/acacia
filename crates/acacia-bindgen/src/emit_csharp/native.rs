@@ -1,4 +1,5 @@
 use super::*;
+use crate::schema::{FnPointer, parse_fn_pointer};
 
 struct CSharpParam {
     ty: String,
@@ -111,12 +112,26 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
             let cs_return = ffi_type_name(base_return, &comp_names);
             let native_name = format!("{}_native", func.name);
             let params = csharp_params(func, emit_out_params, &comp_names);
+            // A function pointer type is only legal in an unsafe context.
+            let unsafe_modifier = if func
+                .params
+                .iter()
+                .any(|param| parse_fn_pointer(&param.ty).is_some())
+            {
+                "unsafe "
+            } else {
+                ""
+            };
 
             out.push_str("    [LibraryImport(BindgenLibName, EntryPoint = \"");
             out.push_str(&func.name);
             out.push_str("\")]\n");
             out.push_str("    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]\n");
-            write!(out, "    private static partial {cs_return} {native_name}(").unwrap();
+            write!(
+                out,
+                "    private static {unsafe_modifier}partial {cs_return} {native_name}("
+            )
+            .unwrap();
             for (i, param) in params.iter().enumerate() {
                 if i > 0 {
                     out.push_str(", ");
@@ -129,7 +144,12 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
             }
             out.push_str(");\n\n");
 
-            write!(out, "    internal static {cs_return} {}(", func.name).unwrap();
+            write!(
+                out,
+                "    internal static {unsafe_modifier}{cs_return} {}(",
+                func.name
+            )
+            .unwrap();
             for (i, param) in params.iter().enumerate() {
                 if i > 0 {
                     out.push_str(", ");
@@ -225,8 +245,10 @@ fn csharp_params(
                     is_out: true,
                 };
             }
-            let base_type = rust_type_to_csharp(&param.ty);
-            let cs_type = ffi_type_name(base_type, comp_names);
+            let cs_type = match parse_fn_pointer(&param.ty) {
+                Some(callback) => csharp_fn_pointer(&callback),
+                None => ffi_type_name(rust_type_to_csharp(&param.ty), comp_names),
+            };
             CSharpParam {
                 ty: cs_type,
                 name: escape_csharp_keyword(&param.name),
@@ -234,6 +256,17 @@ fn csharp_params(
             }
         })
         .collect()
+}
+
+/// `fn(u64, i32) -> u8` is `delegate* unmanaged[Cdecl]<ulong, int, byte>`.
+fn csharp_fn_pointer(callback: &FnPointer) -> String {
+    let types: Vec<&str> = callback
+        .params
+        .iter()
+        .chain([&callback.returns])
+        .map(|ty| rust_type_to_csharp(ty))
+        .collect();
+    format!("delegate* unmanaged[Cdecl]<{}>", types.join(", "))
 }
 
 fn write_native_call(out: &mut String, native_name: &str, params: &[CSharpParam], semicolon: bool) {

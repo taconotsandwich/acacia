@@ -166,3 +166,28 @@ fn parse_asset_ref_invalid() {
     assert_eq!(parse_asset_ref("AssetRef<>"), None);
     assert_eq!(parse_asset_ref("Vec3"), None);
 }
+
+#[test]
+fn parse_fn_pointer_reads_parameter_and_return_types() {
+    assert_eq!(
+        parse_fn_pointer("fn(u64, i32) -> u8"),
+        Some(FnPointer {
+            params: vec!["u64", "i32"],
+            returns: "u8",
+        })
+    );
+    assert_eq!(
+        parse_fn_pointer("fn(f32) -> f64"),
+        Some(FnPointer {
+            params: vec!["f32"],
+            returns: "f64",
+        })
+    );
+}
+
+#[test]
+fn parse_fn_pointer_rejects_other_types() {
+    assert_eq!(parse_fn_pointer("*const u8"), None);
+    assert_eq!(parse_fn_pointer("fn(u64)"), None);
+    assert_eq!(parse_fn_pointer("u8"), None);
+}

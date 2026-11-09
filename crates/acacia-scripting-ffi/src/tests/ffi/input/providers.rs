@@ -15,8 +15,7 @@ fn binding_panel_calls_the_typed_provider_callback() {
     let mut world = setup_world_with_input();
     let layout = super::super::bindings::intern(world.resource_mut::<InputResource>(), "Gamepad");
     enter_world(&mut world, |_| {
-        // SAFETY: `record_panel` stays callable for the whole test.
-        let context = unsafe { acacia_input_provider_create(0, Some(record_panel)) };
+        let context = acacia_input_provider_create(0, Some(record_panel));
         assert_ne!(context, 0);
         let name = b"Pad";
         let mut device = MaybeUninit::uninit();

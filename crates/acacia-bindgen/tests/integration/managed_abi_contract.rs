@@ -281,16 +281,32 @@ fn expected_c_prototype(function: &FunctionDesc) -> String {
         function
             .params
             .iter()
-            .map(|param| format!("{} {}", c_type(&param.ty), param.name))
+            .map(|param| c_declaration(&c_type(&param.ty), &param.name))
             .collect::<Vec<_>>()
             .join(", ")
     };
     format!("{} {}({params});", c_type(&function.returns), function.name)
 }
 
+/// Names a parameter; a function pointer names it inside: `uint8_t (*panel)(uint64_t)`.
+fn c_declaration(ty: &str, name: &str) -> String {
+    match ty.split_once("(*)") {
+        Some((returns, params)) => format!("{returns}(*{name}){params}"),
+        None => format!("{ty} {name}"),
+    }
+}
+
 fn c_type(ty: &str) -> String {
     if acacia_bindgen::parse_asset_ref(ty).is_some() {
         return "acacia_asset_ref_t".to_owned();
+    }
+    if let Some(fn_pointer) = acacia_bindgen::parse_fn_pointer(ty) {
+        let params = fn_pointer.params.iter().map(|param| c_type(param));
+        return format!(
+            "{} (*)({})",
+            c_type(fn_pointer.returns),
+            params.collect::<Vec<_>>().join(", ")
+        );
     }
     if let Some(inner) = ty.strip_prefix("*const *const ") {
         return format!("const {}* const*", c_type(inner));
@@ -342,6 +358,16 @@ fn expected_managed_signature(function: &FunctionDesc, model: &ApiModel) -> AbiS
 fn expected_managed_type(ty: &str, model: &ApiModel) -> AbiType {
     if ty.starts_with("*const ") || ty.starts_with("*mut ") {
         return AbiType::Pointer;
+    }
+    if let Some(fn_pointer) = acacia_bindgen::parse_fn_pointer(ty) {
+        return AbiType::FnPointer(Box::new(AbiSignature {
+            returns: expected_managed_type(fn_pointer.returns, model),
+            params: fn_pointer
+                .params
+                .iter()
+                .map(|param| expected_managed_type(param, model))
+                .collect(),
+        }));
     }
     if acacia_bindgen::parse_asset_ref(ty).is_some() {
         return AbiType::Named("FfiAssetRef".to_owned());

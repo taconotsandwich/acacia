@@ -3,7 +3,12 @@ use acacia_input::{DeviceId, InputResolution, InputUser, MapId, ProviderActionEv
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
-pub(super) type PanelCallback = unsafe extern "C" fn(u64, i32) -> u8;
+/// Opens the binding panel for a context and user index, and reports whether
+/// it opened. It is a safe function pointer: managed code passes a static
+/// unmanaged-callable method that accepts any arguments, and closes every
+/// context before that code unloads; Rust calls it only while its context is
+/// open.
+pub(super) type PanelCallback = extern "C" fn(u64, i32) -> u8;
 pub(super) type SharedSession = Arc<Mutex<SessionState>>;
 
 pub(super) struct PanelLease(pub SharedSession);
