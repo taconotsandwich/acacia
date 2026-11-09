@@ -18,7 +18,7 @@ pub use inspectors::{
     PropertyValue, ValidationResult,
 };
 #[cfg(feature = "plugin")]
-pub use panels::{EditorOverlay, EditorOverlayDescriptor, EditorOverlayRegistry, SettingsPage};
+pub use panels::{EditorOverlay, EditorOverlayDeclaration, EditorOverlayRegistry, SettingsPage};
 #[cfg(feature = "plugin")]
 mod window;
 mod window_state;

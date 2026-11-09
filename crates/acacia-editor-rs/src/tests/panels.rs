@@ -1,5 +1,5 @@
 use crate::{
-    EditorContext, EditorGui, EditorOverlay, EditorOverlayDescriptor, EditorOverlayRegistry,
+    EditorContext, EditorGui, EditorOverlay, EditorOverlayDeclaration, EditorOverlayRegistry,
     SettingsPage, Value,
 };
 use crate::{EditorPluginSession, json};
@@ -169,7 +169,7 @@ impl EditorOverlay for OrderedOverlay {
 fn register_panels() {
     for id in ["c", "b", "a"] {
         EditorOverlayRegistry::register(
-            EditorOverlayDescriptor {
+            EditorOverlayDeclaration {
                 id: id.into(),
                 title: id.into(),
                 default_display: true,
