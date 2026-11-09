@@ -8,44 +8,33 @@ fn value(command: &Command) -> Option<&OsStr> {
 }
 
 #[test]
-fn reads_modern_and_legacy_pins() {
-    for (name, contents, expected) in [
-        (
-            "rust-toolchain.toml",
-            "[toolchain]\nchannel = '1.99.0'\nprofile = 'minimal'\ncomponents = ['rust-src']\n",
-            "1.99.0",
-        ),
-        (
-            "rust-toolchain",
-            "  nightly-2026-10-01\r\n",
-            "nightly-2026-10-01",
-        ),
-        (
-            "rust-toolchain",
-            "[toolchain]\nchannel = 'stable'\n",
-            "stable",
-        ),
-    ] {
-        let temp = tempfile::tempdir().unwrap();
-        fs::write(temp.path().join(name), contents).unwrap();
-        let mut command = Command::new("cargo");
-        configure_with_environment(&mut command, temp.path(), false).unwrap();
-        assert_eq!(value(&command), Some(OsStr::new(expected)));
-    }
+fn reads_the_toml_pin() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(
+        temp.path().join("rust-toolchain.toml"),
+        "[toolchain]\nchannel = '1.99.0'\nprofile = 'minimal'\ncomponents = ['rust-src']\n",
+    )
+    .unwrap();
+    let mut command = Command::new("cargo");
+    configure_with_environment(&mut command, temp.path(), false).unwrap();
+    assert_eq!(value(&command), Some(OsStr::new("1.99.0")));
 }
 
 #[test]
-fn legacy_pin_has_rustups_precedence_over_toml() {
+fn a_pin_without_the_toml_extension_is_not_read() {
     let temp = tempfile::tempdir().unwrap();
     fs::write(temp.path().join("rust-toolchain"), "stable\n").unwrap();
+    let mut command = Command::new("cargo");
+    configure_with_environment(&mut command, temp.path(), false).unwrap();
+    assert_eq!(value(&command), None);
+
     fs::write(
         temp.path().join("rust-toolchain.toml"),
         "[toolchain]\nchannel = 'nightly'\n",
     )
     .unwrap();
-    let mut command = Command::new("cargo");
     configure_with_environment(&mut command, temp.path(), false).unwrap();
-    assert_eq!(value(&command), Some(OsStr::new("stable")));
+    assert_eq!(value(&command), Some(OsStr::new("nightly")));
 }
 
 #[test]

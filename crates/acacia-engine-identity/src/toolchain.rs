@@ -26,27 +26,19 @@ fn configure_with_environment(
     {
         return Ok(());
     }
-    // Match rustup's precedence when both spellings are present.
-    for name in ["rust-toolchain", "rust-toolchain.toml"] {
-        let path = engine_root.join(name);
-        let contents = match fs::read_to_string(&path) {
-            Ok(contents) => contents,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(format!("read {}: {error}", path.display())),
-        };
-        let channel = channel(&contents, name == "rust-toolchain")
-            .map_err(|error| format!("read {}: {error}", path.display()))?;
-        command.env("RUSTUP_TOOLCHAIN", channel);
-        break;
-    }
+    let path = engine_root.join("rust-toolchain.toml");
+    let contents = match fs::read_to_string(&path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(format!("read {}: {error}", path.display())),
+    };
+    let channel =
+        channel(&contents).map_err(|error| format!("read {}: {error}", path.display()))?;
+    command.env("RUSTUP_TOOLCHAIN", channel);
     Ok(())
 }
 
-fn channel(contents: &str, legacy: bool) -> Result<String, String> {
-    let contents = contents.trim();
-    if legacy && !contents.starts_with('[') && !contents.is_empty() && !contents.contains('\n') {
-        return Ok(contents.into());
-    }
+fn channel(contents: &str) -> Result<String, String> {
     let value: toml::Value = toml::from_str(contents).map_err(|error| error.to_string())?;
     value
         .get("toolchain")
