@@ -101,8 +101,11 @@ impl DecodedStream {
                 .loop_region
                 .as_ref()
                 .map_or(requested - decoded, |region| {
-                    (region.end.saturating_sub(self.source_position) as usize)
-                        .min(requested - decoded)
+                    // The cap is a `usize`, so the capped count fits one.
+                    region
+                        .end
+                        .saturating_sub(self.source_position)
+                        .min((requested - decoded) as u64) as usize
                 });
             let start = (old_frames + decoded) * channels;
             let frames = if count == 0 {

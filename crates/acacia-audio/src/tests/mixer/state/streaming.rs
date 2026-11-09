@@ -458,3 +458,109 @@ fn ring_positions_past_two_to_the_thirty_second_play_the_same_samples_as_positio
     assert!(wrapped.0.iter().any(|sample| sample.abs() > 0.1));
     assert_eq!(wrapped, play(0));
 }
+
+#[test]
+fn loop_regions_past_two_to_the_thirty_second_frames_loop_and_release_like_regions_near_zero() {
+    const SOURCE_RATE: u32 = 44_100;
+    const OUTPUT_RATE: u32 = 48_000;
+    const CALLBACK_FRAMES: usize = 512;
+    const CALLBACKS: usize = 24;
+    const KEY_OFF_CALLBACK: usize = 12;
+    const LEAD_IN: u64 = 300;
+    const LOOP_FRAMES: u64 = 1_000;
+    const OUTRO_FRAMES: usize = 2_000;
+    // Every frame and sample position of the voice is past 2^32, so a 32-bit
+    // position or loop bound would truncate it.
+    const PAST: u64 = (1 << 32) + 3_001;
+
+    // The source frame the decoder writes as the ring's `frame`: the lead-in,
+    // then the loop region over and over.
+    let source_frame = |frame: u64| {
+        if frame < LEAD_IN + LOOP_FRAMES {
+            frame
+        } else {
+            LEAD_IN + (frame - LEAD_IN) % LOOP_FRAMES
+        }
+    };
+    let play = |base: u64| {
+        let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+        mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 2), OUTPUT_RATE);
+        let (mut body, stream) = streaming_voice(SOURCE_RATE, 2).expect("valid stream");
+        let (mut outro, release) = streaming_voice(SOURCE_RATE, 2).expect("valid stream");
+        let outro_samples: Vec<f32> = (0..OUTRO_FRAMES)
+            .flat_map(|frame| {
+                let value = 0.5 + (frame % 500) as f32 / 1_000.0;
+                [value, -value]
+            })
+            .collect();
+        assert_eq!(outro.write_interleaved(&outro_samples), OUTRO_FRAMES);
+        outro.finish();
+        mixer
+            .apply_command(AudioCommand::PlayStream {
+                voice_id: VoiceId(60),
+                stream,
+                release: Some(release),
+                start: VoiceStart {
+                    start_frame: base,
+                    looping: true,
+                    loop_region: Some(base + LEAD_IN..base + LEAD_IN + LOOP_FRAMES),
+                    ..VoiceStart::default()
+                },
+            })
+            .unwrap();
+        let mut written = 0_u64;
+        let mut output = Vec::with_capacity(CALLBACKS * CALLBACK_FRAMES * 2);
+        let mut positions = Vec::with_capacity(CALLBACKS);
+        let mut block = [0.0; CALLBACK_FRAMES * 2];
+        for callback in 0..CALLBACKS {
+            if callback == KEY_OFF_CALLBACK {
+                mixer
+                    .apply_command(AudioCommand::KeyOffVoice {
+                        voice_id: VoiceId(60),
+                    })
+                    .unwrap();
+            }
+            let samples: Vec<f32> = (written..written + body.writable_frames() as u64)
+                .flat_map(|frame| {
+                    let value = source_frame(frame) as f32 / 4_000.0;
+                    [value, -value]
+                })
+                .collect();
+            written += body.write_interleaved(&samples) as u64;
+            mixer.render(&mut block, CALLBACK_FRAMES, 2, OUTPUT_RATE);
+            output.extend_from_slice(&block);
+            // Source frames relative to `base`, while the voice plays.
+            positions.push(
+                mixer
+                    .active_voices
+                    .get(&VoiceId(60))
+                    .map(|voice| (voice.playback_position / 2).wrapping_sub(base)),
+            );
+        }
+        (output, positions, body.underrun_frames())
+    };
+
+    let past = play(PAST);
+    let looped = &past.1[..KEY_OFF_CALLBACK];
+    assert!(
+        looped.windows(2).any(|pair| pair[1] < pair[0]),
+        "the body wraps to its loop start before key-off: {looped:?}"
+    );
+    assert!(
+        looped
+            .iter()
+            .flatten()
+            .all(|frame| *frame < LEAD_IN + LOOP_FRAMES),
+        "the body stays inside its loop region before key-off: {looped:?}"
+    );
+    assert!(
+        past.1
+            .iter()
+            .flatten()
+            .any(|frame| *frame > LEAD_IN + LOOP_FRAMES),
+        "key-off plays on past the loop end into the outro: {:?}",
+        past.1
+    );
+    assert_eq!(past.1.last(), Some(&None), "the voice ends with its outro");
+    assert_eq!(past, play(0));
+}

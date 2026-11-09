@@ -272,7 +272,7 @@ fn spatial_with_velocity(velocity: Vec3) -> SpatialParams {
 
 /// Render one callback against a spatial voice with the given source
 /// velocity and return how many source frames it consumed.
-fn source_frames_consumed_for_velocity(velocity: Vec3) -> usize {
+fn source_frames_consumed_for_velocity(velocity: Vec3) -> u64 {
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     let frames = 64usize;

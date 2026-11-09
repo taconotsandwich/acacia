@@ -28,7 +28,11 @@ pub struct ActiveVoice {
     pub release_source: Option<StreamingVoiceSource>,
     pub clip_sample_rate: u32,
     pub clip_channels: u16,
-    pub playback_position: usize,
+    /// Interleaved sample position in the clip: the source frame times
+    /// `clip_channels`. It is u64 on every target, like the loop region, so a
+    /// long stream or a loop region past 2^32 frames keeps its place on a
+    /// 32-bit `usize`.
+    pub playback_position: u64,
     pub resample_phase: f64,
     pub(crate) resample_history: crate::resample::ResampleHistory,
     pub bus: BusId,
