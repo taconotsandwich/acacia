@@ -1,17 +1,6 @@
 schema = 1
 
 [[assets]]
-id = "11111111-2222-4333-8444-555555555555"
-path = "assets/hero.png"
-key = "project://assets/hero.png"
-type_name = "acacia.image.texture"
-
-[assets.importer]
-importer_id = "image"
-
-[assets.importer.settings]
-
-[[assets]]
 id = "5e75c5c2-0bf6-4217-a84d-6bc1f5b95434"
 path = "assets/worlds/main.acacia"
 key = "project://assets/worlds/main.acacia"
