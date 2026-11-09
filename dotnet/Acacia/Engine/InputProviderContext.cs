@@ -26,7 +26,7 @@ public sealed partial class InputProviderContext
 
     private readonly InputResolution _resolution;
 
-    internal InputProviderContext(InputResolution resolution)
+    internal unsafe InputProviderContext(InputResolution resolution)
     {
         if (!Enum.IsDefined(resolution)) throw new ArgumentOutOfRangeException(nameof(resolution));
         _resolution = resolution;

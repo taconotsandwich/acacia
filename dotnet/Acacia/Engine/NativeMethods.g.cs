@@ -10497,9 +10497,9 @@ internal static partial class NativeMethods
 
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_input_provider_create_native(byte resolution, IntPtr panel);
+    private static unsafe partial ulong acacia_input_provider_create_native(byte resolution, delegate* unmanaged[Cdecl]<ulong, int, byte> panel);
 
-    internal static ulong acacia_input_provider_create(byte resolution, IntPtr panel)
+    internal static unsafe ulong acacia_input_provider_create(byte resolution, delegate* unmanaged[Cdecl]<ulong, int, byte> panel)
     {
         if (!FfiCallProfiler.Enabled)
         {
