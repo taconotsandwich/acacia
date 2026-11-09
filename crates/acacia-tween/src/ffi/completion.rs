@@ -1,6 +1,6 @@
 use crate::completion::{CompletionQueueFfi, CompletionTable};
 use crate::pool::{TweenId, TweenPool};
-use acacia_scripting_core::abi::{Out, out_slice, required};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 
@@ -72,10 +72,9 @@ pub unsafe extern "C" fn acacia_tween_drain_completions(
     buffer_capacity: u32,
     out_count: Out<'_, u32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_buffer` as `buffer_capacity` writable entries.
     let out = match unsafe { out_slice(out_buffer, buffer_capacity) } {
         Ok(out) => out,

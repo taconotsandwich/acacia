@@ -1,4 +1,5 @@
 use super::*;
+use acacia_scripting_core::abi::Out;
 
 #[test]
 fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
@@ -27,7 +28,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
         .read_events::<acacia_input::InputUnpairedDeviceUse>()
         .unwrap()
         .to_vec();
-    let mut required = MaybeUninit::new(0);
+    let mut required = 0;
     let mut records = [acacia_scripting_core::FfiInputDeviceEvent {
         device_id: 0,
         layout_id: 0,
@@ -47,7 +48,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
                 0,
                 std::ptr::null_mut(),
                 0,
-                Some(&mut required),
+                Out::from(&mut required),
             )
         };
         // SAFETY: `records` holds two aligned, writable events and only 1 is passed, and `text` is
@@ -59,7 +60,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
                 1,
                 text.as_mut_ptr(),
                 16,
-                Some(&mut required),
+                Out::from(&mut required),
             )
         };
         // SAFETY: `records` holds two events and `text` 16 bytes, exactly the capacities passed,
@@ -70,7 +71,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
                 2,
                 text.as_mut_ptr(),
                 16,
-                Some(&mut required),
+                Out::from(&mut required),
             )
         };
         // SAFETY: Null buffers with capacity 0 make this a size query again, so the export writes
@@ -81,7 +82,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
                 0,
                 std::ptr::null_mut(),
                 0,
-                Some(&mut required),
+                Out::from(&mut required),
             )
         };
         (query, short, copied, repeated)
@@ -121,7 +122,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
             2,
             text.as_mut_ptr(),
             16,
-            Some(&mut required),
+            Out::from(&mut required),
         )
     })
     .expect("no world is bound");
@@ -166,7 +167,7 @@ fn scheme_events_reach_both_consumers_once() {
         current_len: 0,
     }; 2];
     let mut text = [0u8; 64];
-    let mut required = MaybeUninit::new(0);
+    let mut required = 0;
     // SAFETY: `records` holds two `FfiSchemeChange` entries and `text` 64 bytes, exactly the
     // capacities passed, and both outlive this closure.
     let copied = enter_world(&mut app.world, |_| unsafe {
@@ -176,7 +177,7 @@ fn scheme_events_reach_both_consumers_once() {
             2,
             text.as_mut_ptr(),
             64,
-            Some(&mut required),
+            Out::from(&mut required),
         )
     })
     .expect("no world is bound");

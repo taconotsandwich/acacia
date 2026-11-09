@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{self, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::core::net::ConnectionId;
@@ -31,10 +31,9 @@ pub extern "C" fn acacia_net_stop() -> u32 {
 /// queue overflow counters into `out_status`.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_session_status(out_status: Out<'_, FfiSessionStatus>) -> u32 {
-    let out_status = match required(out_status) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_status", err),
-    };
+    if out_status.is_null() {
+        return bad_arg("out_status", ArgError::Null { len: None });
+    }
     match with_net(|net| {
         let status = net.status();
         let (engine_events_dropped, ffi_events_dropped) = net.event_drop_counts();
@@ -58,10 +57,9 @@ pub extern "C" fn acacia_net_session_status(out_status: Out<'_, FfiSessionStatus
 /// Copy the current runtime network counters into `out_stats`.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_session_stats(out_stats: Out<'_, FfiNetStats>) -> u32 {
-    let out_stats = match required(out_stats) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_stats", err),
-    };
+    if out_stats.is_null() {
+        return bad_arg("out_stats", ArgError::Null { len: None });
+    }
     match with_net(|net| Ok(FfiNetStats::from(net.stats()))) {
         Ok(stats) => {
             out_stats.write(stats);
@@ -79,10 +77,9 @@ pub extern "C" fn acacia_net_authenticated_identity_v1(
     conn: u64,
     out_identity: Out<'_, FfiAuthenticatedIdentity>,
 ) -> u32 {
-    let out_identity = match required(out_identity) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_identity", err),
-    };
+    if out_identity.is_null() {
+        return bad_arg("out_identity", ArgError::Null { len: None });
+    }
     if conn == 0 {
         return status_invalid("connection is zero");
     }
@@ -138,10 +135,9 @@ pub unsafe extern "C" fn acacia_net_connections(
     buf_capacity: i32,
     out_count: Out<'_, i32>,
 ) -> u32 {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_count", err),
-    };
+    if out_count.is_null() {
+        return bad_arg("out_count", ArgError::Null { len: None });
+    }
     let conns = match with_net(|net| Ok(net.connections())) {
         Ok(conns) => conns,
         Err(c) => return c,
@@ -182,10 +178,9 @@ pub unsafe extern "C" fn acacia_net_connections(
 ///   `0`. Callers should retry on a later tick.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_local_client_id(out_conn: Out<'_, u64>) -> u32 {
-    let out_conn = match required(out_conn) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_conn", err),
-    };
+    if out_conn.is_null() {
+        return bad_arg("out_conn", ArgError::Null { len: None });
+    }
     match with_net(|net| {
         if net.is_server() {
             // Server: no peer link to ourselves; the sentinel is 0

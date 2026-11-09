@@ -234,7 +234,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
     enter_world(&mut world, |_| {
         let schema_hash = acacia_input_action_value_schema_hash(0, action_id);
 
-        let mut payload_required = MaybeUninit::new(0);
+        let mut payload_required = 0;
         // SAFETY: Both buffers are null, the size query the contract allows, so only the local
         // `payload_required` slot is written, through its exclusive borrow.
         let count = unsafe {
@@ -244,12 +244,11 @@ fn drain_events_with_payloads_copies_custom_payload() {
                 0,
                 std::ptr::null_mut(),
                 0,
-                Some(&mut payload_required),
+                Out::from(&mut payload_required),
             )
         };
         assert_eq!(count, 1);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { payload_required.assume_init() }, 4);
+        assert_eq!(payload_required, 4);
 
         let mut event = FfiActionEvent {
             is_actuated: 0,
@@ -282,7 +281,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
                 1,
                 payload.as_mut_ptr(),
                 payload.len() as i32,
-                Some(&mut payload_required),
+                Out::from(&mut payload_required),
             )
         };
         assert_eq!(count, 1);

@@ -1,5 +1,3 @@
-use std::mem::MaybeUninit;
-
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
@@ -11,6 +9,7 @@ use super::{
     acacia_net_standalone_create_quic_server_authenticated_v1, acacia_net_standalone_destroy,
 };
 use crate::QuicLocalDevelopmentIdentity;
+use acacia_scripting_core::abi::Out;
 
 extern "C" fn accept_validator(_context: usize, _ticket_ptr: *const u8, _ticket_len: i32) -> u8 {
     1
@@ -29,10 +28,9 @@ fn create_quic_server(
     };
     let private_key_len =
         i32::try_from(private_key.len()).expect("private key exceeds i32 capacity");
-    let mut out = MaybeUninit::new(*server);
     // SAFETY: every pointer has its exact checked length, all buffers outlive the synchronous
     // call, and `accept_validator` does not dereference its opaque context or ticket.
-    let status = unsafe {
+    unsafe {
         acacia_net_standalone_create_quic_server_authenticated_v1(
             address.as_ptr(),
             address_len,
@@ -42,12 +40,9 @@ fn create_quic_server(
             private_key_len,
             Some(accept_validator),
             1,
-            Some(&mut out),
+            Out::from(server),
         )
-    };
-    // SAFETY: `out` starts initialized from `*server` and the export only overwrites it.
-    *server = unsafe { out.assume_init() };
-    status
+    }
 }
 
 /// Regression: the handle and the validator lease come back in one out struct.
@@ -110,7 +105,7 @@ fn quic_server_rejects_a_null_out_struct() {
             0,
             None,
             0,
-            None,
+            Out::null(),
         )
     };
     assert_eq!(status, StatusCode::InvalidArgument as u32);

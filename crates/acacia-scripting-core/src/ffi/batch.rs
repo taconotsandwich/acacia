@@ -5,6 +5,9 @@ use std::mem::MaybeUninit;
 
 use acacia_ecs::World;
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::abi::Out;
+
 use crate::error_buffer::set_last_error;
 use crate::ffi::world_ptr::with_world;
 use crate::status::StatusCode;
@@ -31,16 +34,13 @@ pub(crate) fn each_status<I>(
     first_failure
 }
 
-/// Write a successful read into `slot` and return `Ok`, or return the read's
-/// failure and leave `slot` untouched.
+/// Write a successful read into `out` and return `Ok`, or return the read's
+/// failure and leave `out` untouched.
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub(crate) fn write_result<T>(
-    slot: &mut MaybeUninit<T>,
-    result: Result<T, StatusCode>,
-) -> StatusCode {
+pub(crate) fn write_result<T>(out: Out<'_, T>, result: Result<T, StatusCode>) -> StatusCode {
     match result {
         Ok(value) => {
-            slot.write(value);
+            out.write(value);
             StatusCode::Ok
         }
         Err(status) => status,

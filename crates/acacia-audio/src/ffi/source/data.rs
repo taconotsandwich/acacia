@@ -1,6 +1,6 @@
 use super::core::AudioSourceFfiDomain;
 use crate::{AttenuationModel, AudioSourceComponent, AudioSourceSettings};
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode, script_commands};
@@ -44,10 +44,9 @@ pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
     out: Out<'_, FfiAudioSource>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);

@@ -3,7 +3,7 @@ use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry, Comp
 use acacia_gpu::handle::Handle;
 use acacia_gpu::readback::{ReadbackRegistry, ReadbackRequest};
 use acacia_gpu::{BufferStore, GpuDevice};
-use acacia_scripting_core::abi::{Out, copy_truncating, out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
@@ -73,10 +73,9 @@ pub extern "C" fn acacia_compute_buffer_create(
     buffer_type: i32,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
     if count <= 0 || stride <= 0 {
         set_last_error("count and stride must be positive");
         return StatusCode::InvalidArgument;
@@ -194,10 +193,9 @@ pub extern "C" fn acacia_compute_buffer_get_count(
     handle: u64,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let reg = world.resource::<ComputeBufferRegistry>();
@@ -227,10 +225,9 @@ pub extern "C" fn acacia_compute_buffer_get_stride(
     handle: u64,
     out_stride: Out<'_, i32>,
 ) -> StatusCode {
-    let out_stride = match required(out_stride) {
-        Ok(out) => out,
-        Err(err) => return report("out_stride", err),
-    };
+    if out_stride.is_null() {
+        return report("out_stride", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let reg = world.resource::<ComputeBufferRegistry>();
@@ -294,10 +291,9 @@ pub extern "C" fn acacia_readback_request_buffer(
     buffer_handle: u64,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
 
     match with_world_mut(|world| {
         let buf_h: Handle<ComputeBufferEntry> = Handle::from_bits(buffer_handle);
@@ -354,10 +350,9 @@ pub extern "C" fn acacia_readback_request_buffer(
 /// Poll the status of a readback request.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> StatusCode {
-    let out_status = match required(out_status) {
-        Ok(out) => out,
-        Err(err) => return report("out_status", err),
-    };
+    if out_status.is_null() {
+        return report("out_status", ArgError::Null { len: None });
+    }
 
     match with_world_mut(|world| {
         let gpu_resources = RemovedComputeBufferGpuResources::take(world, true);

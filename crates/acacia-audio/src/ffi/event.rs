@@ -57,7 +57,7 @@ pub extern "C" fn acacia_audio_event_create(asset: u64, out: Out<'_, u32>) -> St
         return value::invalid("asset is not a loaded AudioEventAsset");
     };
     value::write(
-        Some(out),
+        out,
         change(|events| events.create(definition).map(|id| id.0)),
     )
 }

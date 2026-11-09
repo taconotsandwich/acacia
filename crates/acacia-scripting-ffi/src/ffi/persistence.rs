@@ -3,7 +3,7 @@ use std::mem::MaybeUninit;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{Out, c_str, copy_exact, required};
+use acacia_scripting_core::abi::{ArgError, Out, c_str, copy_exact};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
@@ -96,10 +96,9 @@ fn write_output(
     out: &mut [MaybeUninit<u8>],
     out_written: Out<'_, u32>,
 ) -> StatusCode {
-    let out_written = match required(out_written) {
-        Ok(out) => out,
-        Err(err) => return report("out_written", err),
-    };
+    if out_written.is_null() {
+        return report("out_written", ArgError::Null { len: None });
+    }
     out_written.write(copy_exact(out, bytes).required as u32);
     StatusCode::Ok
 }

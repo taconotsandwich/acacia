@@ -1,11 +1,10 @@
-use std::mem::MaybeUninit;
-
 use acacia_ecs::world::World;
 
 use super::*;
 mod area;
 mod atmosphere;
 mod buffers;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiLight, FfiLightType, StatusCode};
@@ -18,11 +17,36 @@ fn setup_world() -> World {
     world
 }
 
+fn blank_light() -> FfiLight {
+    FfiLight {
+        light_type: FfiLightType::DIRECTIONAL,
+        color_r: 0.0,
+        color_g: 0.0,
+        color_b: 0.0,
+        intensity: 0.0,
+        range: 0.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        casts_shadows: 0,
+        contact_shadows: 0,
+        angular_diameter: 0.0,
+        source_radius: 0.0,
+        shadow_resolution: 0,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
+    }
+}
+
 fn get_light(entity: FfiEntity) -> FfiLight {
-    let mut out = MaybeUninit::<FfiLight>::uninit();
-    assert_eq!(acacia_light_get(entity, Some(&mut out)), StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    unsafe { out.assume_init() }
+    let mut light = blank_light();
+    assert_eq!(
+        acacia_light_get(entity, Out::from(&mut light)),
+        StatusCode::Ok
+    );
+    light
 }
 
 #[test]
@@ -269,8 +293,7 @@ fn light_get_no_component() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let mut out = MaybeUninit::<FfiLight>::uninit();
-        let status = acacia_light_get(entity, Some(&mut out));
+        let status = acacia_light_get(entity, Out::from(&mut blank_light()));
         assert_eq!(status, StatusCode::ComponentNotFound);
     })
     .expect("no world is bound");
@@ -281,7 +304,7 @@ fn light_get_null_ptr() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = acacia_light_get(entity, None);
+        let status = acacia_light_get(entity, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -294,8 +317,7 @@ fn light_get_dead_entity() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let mut out = MaybeUninit::<FfiLight>::uninit();
-        let status = acacia_light_get(entity, Some(&mut out));
+        let status = acacia_light_get(entity, Out::from(&mut blank_light()));
         assert_eq!(status, StatusCode::EntityDead);
     })
     .expect("no world is bound");
@@ -303,8 +325,7 @@ fn light_get_dead_entity() {
 
 #[test]
 fn light_get_no_world() {
-    let mut out = MaybeUninit::<FfiLight>::uninit();
-    let status = acacia_light_get(FfiEntity(1), Some(&mut out));
+    let status = acacia_light_get(FfiEntity(1), Out::from(&mut blank_light()));
     assert_eq!(status, StatusCode::InternalError);
 }
 

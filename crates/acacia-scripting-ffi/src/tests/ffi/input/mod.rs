@@ -4,13 +4,13 @@ use acacia_input::{
     QueuedInputEvent, RawInputEvent,
 };
 
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
     FfiActionEvent, FfiActionPhase, FfiBool, FfiControlValue, FfiIntentEntry, FfiVec2, StatusCode,
 };
 
 use super::*;
-use std::mem::MaybeUninit;
 
 fn setup_world_with_input() -> World {
     let mut world = World::new();

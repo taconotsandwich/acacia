@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
 
@@ -87,10 +87,9 @@ fn query<T>(
         Ok(data) => *data,
         Err(err) => return report("data", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     let medium = AtmosphereMedium::from(data);
     if !medium.bottom_radius.is_finite()
         || !medium.top_radius.is_finite()
@@ -107,13 +106,11 @@ fn query<T>(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_earth(out: Out<'_, FfiAtmosphereMedium>) -> StatusCode {
-    match required(out) {
-        Ok(out) => {
-            out.write(AtmosphereMedium::EARTH.into());
-            StatusCode::Ok
-        }
-        Err(err) => report("out", err),
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    out.write(AtmosphereMedium::EARTH.into());
+    StatusCode::Ok
 }
 
 #[unsafe(no_mangle)]
@@ -125,10 +122,9 @@ pub extern "C" fn acacia_environment_atmosphere_medium(
         Ok(data) => *data,
         Err(err) => return report("data", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     let atmosphere = Atmosphere::from(data);
     if let Err(error) = atmosphere.validate() {
         set_last_error(&error.to_string());

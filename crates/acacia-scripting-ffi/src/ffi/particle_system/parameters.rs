@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{In, Out, required, utf8};
+use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiParticleParameterValue, StatusCode, report};
 use acacia_vfx::ParameterValue;
@@ -123,10 +123,9 @@ pub unsafe extern "C" fn acacia_particle_system_get_parameter(
     len: i32,
     out: Out<'_, FfiParticleParameterValue>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `name` as `len` readable UTF-8 bytes.
     let name = match unsafe { utf8(name, len) } {
         Ok(name) => name,
@@ -159,10 +158,9 @@ pub unsafe extern "C" fn acacia_particle_system_has_parameter(
     len: i32,
     out_has: Out<'_, FfiBool>,
 ) -> StatusCode {
-    let out_has = match required(out_has) {
-        Ok(out) => out,
-        Err(err) => return report("out_has", err),
-    };
+    if out_has.is_null() {
+        return report("out_has", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `name` as `len` readable UTF-8 bytes.
     let name = match unsafe { utf8(name, len) } {
         Ok(name) => name,
@@ -188,10 +186,9 @@ pub unsafe extern "C" fn acacia_particle_system_reset_parameter(
     len: i32,
     out_removed: Out<'_, FfiBool>,
 ) -> StatusCode {
-    let out_removed = match required(out_removed) {
-        Ok(out) => out,
-        Err(err) => return report("out_removed", err),
-    };
+    if out_removed.is_null() {
+        return report("out_removed", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `name` as `len` readable UTF-8 bytes.
     let name = match unsafe { utf8(name, len) } {
         Ok(name) => name,

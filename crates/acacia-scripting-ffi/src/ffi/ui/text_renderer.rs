@@ -108,10 +108,9 @@ pub extern "C" fn acacia_ui_text_renderer_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiTextRenderer>,
 ) -> StatusCode {
-    let out_data = match required(out_data) {
-        Ok(out) => out,
-        Err(err) => return report("out_data", err),
-    };
+    if out_data.is_null() {
+        return report("out_data", ArgError::Null { len: None });
+    }
     let renderer = match read_renderer(Entity::from(entity)) {
         Ok(renderer) => renderer,
         Err(status) => return status,

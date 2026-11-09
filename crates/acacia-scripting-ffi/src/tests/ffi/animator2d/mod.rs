@@ -1,11 +1,10 @@
-use std::mem::MaybeUninit;
-
 use super::*;
 use acacia_animation2d::{AnimationClip2D, Animator2D};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -98,11 +97,9 @@ fn current_frame_writes_minus_one_for_unloaded_clip() {
         let bytes = *id.uuid().as_bytes();
         acacia_animator2d_play(entity, Some(&bytes));
 
-        let mut frame = MaybeUninit::<i32>::uninit();
-        let status = acacia_animator2d_current_frame(entity, Some(&mut frame));
+        let mut frame = 0_i32;
+        let status = acacia_animator2d_current_frame(entity, Out::from(&mut frame));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let frame = unsafe { frame.assume_init() };
         assert_eq!(frame, -1, "unloaded clip resolves to -1");
     })
     .expect("no world is bound");
@@ -117,11 +114,9 @@ fn just_finished_reads_pulse() {
         let bytes = *id.uuid().as_bytes();
         acacia_animator2d_play(entity, Some(&bytes));
 
-        let mut finished = MaybeUninit::<u8>::uninit();
-        let status = acacia_animator2d_just_finished(entity, Some(&mut finished));
+        let mut finished = 0_u8;
+        let status = acacia_animator2d_just_finished(entity, Out::from(&mut finished));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let finished = unsafe { finished.assume_init() };
         assert_eq!(finished, 0, "freshly played clip has not finished");
     })
     .expect("no world is bound");
@@ -145,14 +140,14 @@ fn methods_report_component_not_found_without_player() {
             StatusCode::ComponentNotFound
         );
 
-        let mut frame = MaybeUninit::<i32>::uninit();
+        let mut frame = 0_i32;
         assert_eq!(
-            acacia_animator2d_current_frame(entity, Some(&mut frame)),
+            acacia_animator2d_current_frame(entity, Out::from(&mut frame)),
             StatusCode::ComponentNotFound
         );
-        let mut finished = MaybeUninit::<u8>::uninit();
+        let mut finished = 0_u8;
         assert_eq!(
-            acacia_animator2d_just_finished(entity, Some(&mut finished)),
+            acacia_animator2d_just_finished(entity, Out::from(&mut finished)),
             StatusCode::ComponentNotFound
         );
 

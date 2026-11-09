@@ -235,13 +235,11 @@ pub unsafe extern "C" fn acacia_input_text_composition(
     read_world(|world| {
         let input = world.get_resource::<InputResource>()?;
         let composition = input.raw_state.keyboard.composition();
-        if let Some(out) = out_selection {
-            let (start, end) = composition
-                .selection
-                .map(|(start, end)| (to_i32(start), to_i32(end)))
-                .unwrap_or((-1, -1));
-            out.write([start, end]);
-        }
+        let (start, end) = composition
+            .selection
+            .map(|(start, end)| (to_i32(start), to_i32(end)))
+            .unwrap_or((-1, -1));
+        out_selection.write([start, end]);
         Some(copy_truncating(out, composition.preedit.as_bytes()).required as i32)
     })
     .flatten()

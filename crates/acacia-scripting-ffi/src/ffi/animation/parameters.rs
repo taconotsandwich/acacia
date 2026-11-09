@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{In, Out, required, utf8};
+use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
@@ -231,10 +231,9 @@ pub unsafe extern "C" fn acacia_animator3d_get_float(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     with_animator!(entity, |animator| {
         if let Some(idx) = animator.parameter_layout.float_index(name) {
@@ -265,10 +264,9 @@ pub unsafe extern "C" fn acacia_animator3d_get_bool(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     with_animator!(entity, |animator| {
         if let Some(idx) = animator.parameter_layout.bool_index(name) {
@@ -298,10 +296,9 @@ pub unsafe extern "C" fn acacia_animator3d_get_int(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     with_animator!(entity, |animator| {
         if let Some(idx) = animator.parameter_layout.int_index(name) {
@@ -331,10 +328,9 @@ pub unsafe extern "C" fn acacia_animator3d_get_vec3(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     with_animator!(entity, |animator| {
         if let Some(idx) = animator.parameter_layout.vec3_index(name) {

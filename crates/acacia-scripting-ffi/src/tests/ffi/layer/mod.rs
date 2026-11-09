@@ -1,28 +1,20 @@
 use super::*;
 use acacia_ecs::World;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use std::mem::MaybeUninit;
 
 /// Resolve `name` through the export; the outputs keep their values when it fails.
 fn preset(name: &[u8], membership: &mut u32, mask: &mut u32) -> StatusCode {
-    let mut membership_slot = MaybeUninit::new(*membership);
-    let mut mask_slot = MaybeUninit::new(*mask);
     // SAFETY: `name` is `name.len()` readable bytes.
-    let status = unsafe {
+    unsafe {
         acacia_collision_preset_get(
             name.as_ptr(),
             name.len() as i32,
-            Some(&mut membership_slot),
-            Some(&mut mask_slot),
+            Out::from(membership),
+            Out::from(mask),
         )
-    };
-    // SAFETY: both slots start initialized and the export only writes whole u32s.
-    unsafe {
-        *membership = membership_slot.assume_init();
-        *mask = mask_slot.assume_init();
     }
-    status
 }
 
 #[test]
@@ -193,22 +185,33 @@ fn collision_preset_names_its_bad_arguments() {
     let mut world = World::new();
     world.insert_resource(acacia_app::CollisionSettings::default());
     enter_world(&mut world, |_| {
-        let (mut membership, mut mask) = (MaybeUninit::new(0), MaybeUninit::new(0));
+        let (mut membership, mut mask) = (0_u32, 0_u32);
         // SAFETY: a null pointer with length 0 is the empty name.
         let status = unsafe {
-            acacia_collision_preset_get(std::ptr::null(), 0, Some(&mut membership), Some(&mut mask))
+            acacia_collision_preset_get(
+                std::ptr::null(),
+                0,
+                Out::from(&mut membership),
+                Out::from(&mut mask),
+            )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "unknown collision preset");
         // SAFETY: the export checks the pointer before reading it.
         let status = unsafe {
-            acacia_collision_preset_get(std::ptr::null(), 4, Some(&mut membership), Some(&mut mask))
+            acacia_collision_preset_get(
+                std::ptr::null(),
+                4,
+                Out::from(&mut membership),
+                Out::from(&mut mask),
+            )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "ptr: null pointer with length 4");
         // SAFETY: the name is 5 readable bytes.
-        let status =
-            unsafe { acacia_collision_preset_get(b"Actor".as_ptr(), 5, None, Some(&mut mask)) };
+        let status = unsafe {
+            acacia_collision_preset_get(b"Actor".as_ptr(), 5, Out::null(), Out::from(&mut mask))
+        };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "membership: null pointer");
     })

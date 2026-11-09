@@ -4,9 +4,10 @@
 //! method or two, and disposes — verifying that the extern wrappers move data
 //! correctly across the boundary and that ownership / disposal is sound.
 
-use std::mem::MaybeUninit;
-
-use acacia_scripting_core::{FfiAabb3D, FfiNearestResult, FfiRayHit};
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::{
+    FfiAabb3D, FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle,
+};
 use acacia_scripting_ffi::ffi::collections::{
     acacia_collections_bvh_tree_build, acacia_collections_bvh_tree_dispose,
     acacia_collections_bvh_tree_insert, acacia_collections_bvh_tree_len,
@@ -37,6 +38,21 @@ fn sorted(mut v: Vec<u64>) -> Vec<u64> {
     v
 }
 
+fn blank_spatial_handle() -> FfiSpatialHandle {
+    FfiSpatialHandle {
+        index: 0,
+        generation: 0,
+    }
+}
+
+fn blank_nearest() -> FfiNearestResult {
+    FfiNearestResult {
+        value: 0,
+        position: Vec3::NAN,
+        distance_sq: f32::NAN,
+    }
+}
+
 // ----- SpatialMap ----------------------------------------------------------
 
 #[test]
@@ -55,11 +71,11 @@ fn spatial_map_insert_query_remove_round_trip() {
         ];
         let mut handles = Vec::new();
         for (aabb, value) in inputs {
-            let mut handle = MaybeUninit::uninit();
-            let ok = acacia_collections_spatial_map_insert(map, aabb, value, Some(&mut handle));
+            let mut handle = blank_spatial_handle();
+            let ok =
+                acacia_collections_spatial_map_insert(map, aabb, value, Out::from(&mut handle));
             assert!(ok, "insert should succeed");
-            // SAFETY: the export returned true, so it wrote the slot.
-            handles.push(handle.assume_init());
+            handles.push(handle);
         }
         assert_eq!(acacia_collections_spatial_map_len(map), 3);
 
@@ -91,15 +107,16 @@ fn spatial_map_insert_query_remove_round_trip() {
         assert_eq!(sphere_hits, vec![300]);
 
         // Remove the middle element via FFI and verify the count drops.
-        let mut removed = MaybeUninit::uninit();
-        let removed_ok = acacia_collections_spatial_map_remove(map, handles[1], Some(&mut removed));
+        let mut removed = 0_u64;
+        let removed_ok =
+            acacia_collections_spatial_map_remove(map, handles[1], Out::from(&mut removed));
         assert!(removed_ok);
-        // SAFETY: the export returned true, so it wrote the slot.
-        assert_eq!(removed.assume_init(), 200);
+        assert_eq!(removed, 200);
         assert_eq!(acacia_collections_spatial_map_len(map), 2);
 
         // Second remove with the same handle must report failure (stale).
-        let stale_ok = acacia_collections_spatial_map_remove(map, handles[1], Some(&mut removed));
+        let stale_ok =
+            acacia_collections_spatial_map_remove(map, handles[1], Out::from(&mut removed));
         assert!(!stale_ok);
 
         acacia_collections_spatial_map_dispose(map);
@@ -113,13 +130,13 @@ fn spatial_map_query_truncates_to_buffer_capacity() {
     unsafe {
         let map = acacia_collections_spatial_map_new(world_bounds(), 4, 3);
         for i in 0..6u64 {
-            let mut handle = MaybeUninit::uninit();
+            let mut handle = blank_spatial_handle();
             let aabb = unit_aabb_at(Vec3::new(i as f32 * 0.25, 0.0, 0.0));
             assert!(acacia_collections_spatial_map_insert(
                 map,
                 aabb,
                 i,
-                Some(&mut handle)
+                Out::from(&mut handle)
             ));
         }
         // Buffer can only hold 3 results; the query should write at most 3.
@@ -159,12 +176,13 @@ fn kd_tree_build_nearest_k_nearest_round_trip() {
         assert_eq!(acacia_collections_kd_tree_len(tree), 5);
 
         // Nearest to (0.1, 0.0, 0.0) should be value 10 (the origin).
-        let mut single = MaybeUninit::uninit();
-        let ok =
-            acacia_collections_kd_tree_nearest(tree, Vec3::new(0.1, 0.0, 0.0), Some(&mut single));
+        let mut single = blank_nearest();
+        let ok = acacia_collections_kd_tree_nearest(
+            tree,
+            Vec3::new(0.1, 0.0, 0.0),
+            Out::from(&mut single),
+        );
         assert!(ok);
-        // SAFETY: the export returned true, so it wrote the slot.
-        let single: FfiNearestResult = single.assume_init();
         assert_eq!(single.value, 10);
         assert_eq!(single.position, Vec3::ZERO);
         assert!(single.distance_sq < 0.02);
@@ -199,8 +217,8 @@ fn kd_tree_nearest_on_empty_returns_false() {
     unsafe {
         let tree = acacia_collections_kd_tree_build(std::ptr::null(), std::ptr::null(), 0);
         assert_ne!(tree, 0);
-        let mut single = MaybeUninit::uninit();
-        let ok = acacia_collections_kd_tree_nearest(tree, Vec3::ZERO, Some(&mut single));
+        let mut single = blank_nearest();
+        let ok = acacia_collections_kd_tree_nearest(tree, Vec3::ZERO, Out::from(&mut single));
         assert!(!ok);
         acacia_collections_kd_tree_dispose(tree);
     }
@@ -227,12 +245,15 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
         assert_eq!(acacia_collections_bvh_tree_len(tree), 2);
 
         // Insert a third box.
-        let mut handle = MaybeUninit::uninit();
+        let mut handle = FfiBvhHandle {
+            index: 0,
+            generation: 0,
+        };
         let inserted = acacia_collections_bvh_tree_insert(
             tree,
             ffi_aabb(Vec3::new(9.0, -1.0, 0.0), Vec3::new(11.0, 1.0, 1.0)),
             3,
-            Some(&mut handle),
+            Out::from(&mut handle),
         );
         assert!(inserted);
         assert_eq!(acacia_collections_bvh_tree_len(tree), 3);

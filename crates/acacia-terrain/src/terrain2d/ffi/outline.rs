@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{In, Out, query_out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, In, Out, query_out_slice, required, slice};
 use acacia_scripting_core::{StatusCode, report};
 use glam::Vec2;
 
@@ -67,10 +67,9 @@ pub unsafe extern "C" fn acacia_shape_outline_evaluate(
     if open_ended > 1 || segment < 0 || !t.is_finite() {
         return invalid("invalid shape evaluation arguments");
     }
-    let out_xy = match required(out_xy) {
-        Ok(out_xy) => out_xy,
-        Err(err) => return report("out_xy", err),
-    };
+    if out_xy.is_null() {
+        return report("out_xy", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `points` readable for `count` points; an empty list
     // may be null.
     let points = match unsafe { slice(points, count) } {
@@ -106,22 +105,18 @@ pub unsafe extern "C" fn acacia_shape_outline_find_nearest(
     if open_ended > 1 || !x.is_finite() || !y.is_finite() {
         return invalid("invalid nearest-shape arguments");
     }
-    let out_found = match required(out_found) {
-        Ok(out_found) => out_found,
-        Err(err) => return report("out_found", err),
-    };
-    let out_segment = match required(out_segment) {
-        Ok(out_segment) => out_segment,
-        Err(err) => return report("out_segment", err),
-    };
-    let out_t = match required(out_t) {
-        Ok(out_t) => out_t,
-        Err(err) => return report("out_t", err),
-    };
-    let out_distance = match required(out_distance) {
-        Ok(out_distance) => out_distance,
-        Err(err) => return report("out_distance", err),
-    };
+    if out_found.is_null() {
+        return report("out_found", ArgError::Null { len: None });
+    }
+    if out_segment.is_null() {
+        return report("out_segment", ArgError::Null { len: None });
+    }
+    if out_t.is_null() {
+        return report("out_t", ArgError::Null { len: None });
+    }
+    if out_distance.is_null() {
+        return report("out_distance", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `points` readable for `count` points; an empty list
     // may be null.
     let points = match unsafe { slice(points, count) } {
@@ -168,18 +163,15 @@ pub extern "C" fn acacia_shape_outline_split(
         Ok(end) => *end,
         Err(err) => return report("end", err),
     };
-    let out_start = match required(out_start) {
-        Ok(out_start) => out_start,
-        Err(err) => return report("out_start", err),
-    };
-    let out_inserted = match required(out_inserted) {
-        Ok(out_inserted) => out_inserted,
-        Err(err) => return report("out_inserted", err),
-    };
-    let out_end = match required(out_end) {
-        Ok(out_end) => out_end,
-        Err(err) => return report("out_end", err),
-    };
+    if out_start.is_null() {
+        return report("out_start", ArgError::Null { len: None });
+    }
+    if out_inserted.is_null() {
+        return report("out_inserted", ArgError::Null { len: None });
+    }
+    if out_end.is_null() {
+        return report("out_end", ArgError::Null { len: None });
+    }
     let start = match start.try_into() {
         Ok(start) => start,
         Err(status) => return status,

@@ -1,6 +1,6 @@
 use crate::PhysicsWorld3D;
 use crate::queries::QueryShape3D;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
 use glam::Quat;
 
@@ -23,13 +23,10 @@ pub extern "C" fn acacia_physics_spherecast(
     query: FfiPhysicsQuery,
     out_hit: Out<'_, FfiRaycastHit>,
 ) -> FfiBool {
-    let out_hit = match required(out_hit) {
-        Ok(out_hit) => out_hit,
-        Err(err) => {
-            report("out_hit", err);
-            return FfiBool::FALSE;
-        }
-    };
+    if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
+        return FfiBool::FALSE;
+    }
 
     let origin = match vec3_from_ffi_checked(origin, "spherecast origin") {
         Ok(value) => value,
@@ -89,13 +86,10 @@ pub extern "C" fn acacia_physics_boxcast(
     query: FfiPhysicsQuery,
     out_hit: Out<'_, FfiRaycastHit>,
 ) -> FfiBool {
-    let out_hit = match required(out_hit) {
-        Ok(out_hit) => out_hit,
-        Err(err) => {
-            report("out_hit", err);
-            return FfiBool::FALSE;
-        }
-    };
+    if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
+        return FfiBool::FALSE;
+    }
 
     let center = match vec3_from_ffi_checked(center, "boxcast center") {
         Ok(value) => value,
@@ -154,13 +148,10 @@ pub extern "C" fn acacia_physics_capsulecast(
     query: FfiPhysicsQuery,
     out_hit: Out<'_, FfiRaycastHit>,
 ) -> FfiBool {
-    let out_hit = match required(out_hit) {
-        Ok(out_hit) => out_hit,
-        Err(err) => {
-            report("out_hit", err);
-            return FfiBool::FALSE;
-        }
-    };
+    if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
+        return FfiBool::FALSE;
+    }
 
     if vec3_from_ffi_checked(point_a, "capsule point A").is_err()
         || vec3_from_ffi_checked(point_b, "capsule point B").is_err()

@@ -12,7 +12,7 @@ use core::fmt::Display;
 use acacia_core::Entity;
 use acacia_ecs::Component;
 
-use crate::abi::{In, Out, required};
+use crate::abi::{ArgError, In, Out, required};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::access::{read_world, write_world};
 use crate::script_commands;
@@ -83,10 +83,9 @@ where
     C: ScriptedComponent,
     F: for<'a> From<&'a C>,
 {
-    let out_data = match required(out_data) {
-        Ok(out) => out,
-        Err(err) => return report("out_data", err),
-    };
+    if out_data.is_null() {
+        return report("out_data", ArgError::Null { len: None });
+    }
     match read_component::<C>(Entity::from(entity)) {
         Ok(component) => {
             out_data.write(F::from(&component));

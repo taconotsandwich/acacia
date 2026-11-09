@@ -4,6 +4,7 @@ use std::mem::MaybeUninit;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
@@ -28,10 +29,12 @@ fn world_with_surface() -> (World, Entity) {
 }
 
 fn get(entity: Entity) -> Result<FfiWaterSurface, StatusCode> {
-    let mut data = MaybeUninit::uninit();
-    match acacia_water_surface_get(FfiEntity::from(entity), Some(&mut data)) {
-        // SAFETY: the getter wrote `data` before it returned `Ok`.
-        StatusCode::Ok => Ok(unsafe { data.assume_init() }),
+    let mut data = FfiWaterSurface {
+        wind_speed: -1.0,
+        ..FfiWaterSurface::from(&WaterSurface::default())
+    };
+    match acacia_water_surface_get(FfiEntity::from(entity), Out::from(&mut data)) {
+        StatusCode::Ok => Ok(data),
         status => Err(status),
     }
 }
@@ -80,7 +83,7 @@ fn surface_ffi_rejects_invalid_values_before_world_access() {
     );
     assert_eq!(peek_last_error(), "data: null pointer");
     assert_eq!(
-        acacia_water_surface_get(entity, None),
+        acacia_water_surface_get(entity, Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_data: null pointer");

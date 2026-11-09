@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use acacia_scripting_core::abi::{self, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, Out};
 
 use crate::core::error::DisconnectReason;
 use crate::core::net::NetEvent;
@@ -22,10 +22,9 @@ pub unsafe extern "C" fn acacia_net_drain_events(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> u32 {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_count", err),
-    };
+    if out_count.is_null() {
+        return bad_arg("out_count", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_events` as a `NetEvent` array of `capacity` slots
     // that nothing else touches during the call.
     let slots = match unsafe { abi::out_slice(out_events, capacity) } {

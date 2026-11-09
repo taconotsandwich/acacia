@@ -7,7 +7,6 @@
 //! FFI contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
-use std::mem::MaybeUninit;
 use std::path::Path;
 
 use acacia_core::{AssetId, Entity};
@@ -18,6 +17,7 @@ use acacia_environment::ffi::{
     acacia_environment_sky_cubemap_set,
 };
 use acacia_environment::{Atmosphere, SkyCubemap};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -35,10 +35,12 @@ fn world_with_atmosphere() -> (World, Entity) {
 }
 
 fn get(entity: Entity) -> Result<FfiAtmosphere, StatusCode> {
-    let mut data = MaybeUninit::uninit();
-    match acacia_environment_atmosphere_get(FfiEntity::from(entity), Some(&mut data)) {
-        // SAFETY: the getter wrote `data` before it returned `Ok`.
-        StatusCode::Ok => Ok(unsafe { data.assume_init() }),
+    let mut data = FfiAtmosphere {
+        thickness: 0.0,
+        ..FfiAtmosphere::from(&Atmosphere::default())
+    };
+    match acacia_environment_atmosphere_get(FfiEntity::from(entity), Out::from(&mut data)) {
+        StatusCode::Ok => Ok(data),
         status => Err(status),
     }
 }
@@ -77,7 +79,7 @@ fn atmosphere_ffi_rejects_invalid_values_before_world_access() {
     );
     assert_eq!(peek_last_error(), "data: null pointer");
     assert_eq!(
-        acacia_environment_atmosphere_get(entity, None),
+        acacia_environment_atmosphere_get(entity, Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_data: null pointer");
@@ -200,10 +202,12 @@ fn world_with_sky() -> (World, Entity) {
 }
 
 fn get_sky(entity: Entity) -> Result<SkyCubemap, StatusCode> {
-    let mut data = MaybeUninit::<FfiSkyCubemap>::uninit();
-    match acacia_environment_sky_cubemap_get(FfiEntity::from(entity), Some(&mut data)) {
-        // SAFETY: the getter wrote `data` before it returned `Ok`.
-        StatusCode::Ok => Ok(SkyCubemap::from(unsafe { data.assume_init() })),
+    let mut data = FfiSkyCubemap {
+        luminance: -1.0,
+        ..FfiSkyCubemap::from(&SkyCubemap::default())
+    };
+    match acacia_environment_sky_cubemap_get(FfiEntity::from(entity), Out::from(&mut data)) {
+        StatusCode::Ok => Ok(SkyCubemap::from(data)),
         status => Err(status),
     }
 }
@@ -239,7 +243,7 @@ fn sky_cubemap_ffi_rejects_invalid_values_before_world_access() {
     );
     assert_eq!(peek_last_error(), "data: null pointer");
     assert_eq!(
-        acacia_environment_sky_cubemap_get(entity, None),
+        acacia_environment_sky_cubemap_get(entity, Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_data: null pointer");

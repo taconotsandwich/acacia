@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, query_out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
@@ -81,10 +81,9 @@ pub unsafe extern "C" fn acacia_save_read(
         Ok(out) => out,
         Err(err) => return report("out_buf", err),
     };
-    let out_schema_version = match required(out_schema_version) {
-        Ok(out) => out,
-        Err(err) => return report("out_schema_version", err),
-    };
+    if out_schema_version.is_null() {
+        return report("out_schema_version", ArgError::Null { len: None });
+    }
 
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
@@ -172,10 +171,9 @@ pub extern "C" fn acacia_save_delete(slot_index: u32) -> StatusCode {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_exists(slot_index: u32, out_exists: Out<'_, u8>) -> StatusCode {
-    let out_exists = match required(out_exists) {
-        Ok(out) => out,
-        Err(err) => return report("out_exists", err),
-    };
+    if out_exists.is_null() {
+        return report("out_exists", ArgError::Null { len: None });
+    }
 
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {

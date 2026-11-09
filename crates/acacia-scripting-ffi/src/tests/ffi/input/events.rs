@@ -73,7 +73,7 @@ fn drain_events_reports_actuated_after_phase_changes() {
             unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
             1
         );
-        let mut required = MaybeUninit::new(-1);
+        let mut required = -1;
         assert_eq!(
             // SAFETY: Both buffers are null, the documented size query, so only the local
             // `required` slot is written.
@@ -84,13 +84,12 @@ fn drain_events_reports_actuated_after_phase_changes() {
                     0,
                     std::ptr::null_mut(),
                     0,
-                    Some(&mut required),
+                    Out::from(&mut required),
                 )
             },
             1
         );
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { required.assume_init() }, 0);
+        assert_eq!(required, 0);
     })
     .expect("no world is bound");
 }
@@ -130,7 +129,7 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
             unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
             1
         );
-        let mut required = MaybeUninit::new(-1);
+        let mut required = -1;
         assert_eq!(
             // SAFETY: Null event and payload buffers make this the size query the contract allows,
             // which writes only `required`.
@@ -141,13 +140,12 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
                     0,
                     std::ptr::null_mut(),
                     0,
-                    Some(&mut required),
+                    Out::from(&mut required),
                 )
             },
             1
         );
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { required.assume_init() }, 4);
+        assert_eq!(required, 4);
         let mut events = [EMPTY_EVENT; 1];
         let mut payload = [0; 4];
         assert_eq!(
@@ -160,7 +158,7 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
                     1,
                     payload.as_mut_ptr(),
                     4,
-                    Some(&mut required),
+                    Out::from(&mut required),
                 )
             },
             1
@@ -196,7 +194,7 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
         });
     input.poll_tick(0.125).unwrap();
     enter_world(&mut world, |_| {
-        let mut required = MaybeUninit::new(0);
+        let mut required = 0;
         assert_eq!(
             // SAFETY: Both buffers are null with capacity 0, the size query the contract allows;
             // only `required` is written.
@@ -207,13 +205,12 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
                     0,
                     std::ptr::null_mut(),
                     0,
-                    Some(&mut required),
+                    Out::from(&mut required),
                 )
             },
             2
         );
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { required.assume_init() }, 8);
+        assert_eq!(required, 8);
         let mut events = vec![EMPTY_EVENT; 2];
         let mut payload = vec![0; 8];
         assert_eq!(
@@ -226,7 +223,7 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
                     2,
                     payload.as_mut_ptr(),
                     8,
-                    Some(&mut required),
+                    Out::from(&mut required),
                 )
             },
             2

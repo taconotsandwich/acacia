@@ -129,15 +129,9 @@ pub unsafe extern "C" fn acacia_tiled_nav_find_path(
         slot.write(waypoint.into());
     }
     let total = waypoints.len() as u32;
-    if let Some(out_count) = out_count {
-        out_count.write(total);
-    }
-    if let Some(out_is_complete) = out_is_complete {
-        out_is_complete.write(u8::from(path.is_complete()));
-    }
-    if let Some(out_total_length) = out_total_length {
-        out_total_length.write(path.total_length());
-    }
+    out_count.write(total);
+    out_is_complete.write(u8::from(path.is_complete()));
+    out_total_length.write(path.total_length());
     if total > out_capacity {
         TRUNCATED
     } else {

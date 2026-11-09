@@ -1,4 +1,5 @@
 use super::*;
+use crate::abi::Out;
 use crate::ffi::world_ptr::enter_world;
 use crate::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
@@ -136,11 +137,26 @@ fn camera(zoom: f32, priority: i32) -> FfiCamera2D {
 }
 
 fn get_cam(entity: FfiEntity) -> FfiCamera2D {
-    let mut out = std::mem::MaybeUninit::uninit();
-    let status = acacia_camera2d_get(entity, Some(&mut out));
+    let mut out = FfiCamera2D {
+        zoom: 0.0,
+        background_color_r: 0.0,
+        background_color_g: 0.0,
+        background_color_b: 0.0,
+        background_color_a: 0.0,
+        viewport_x: 0.0,
+        viewport_y: 0.0,
+        viewport_width: 0.0,
+        viewport_height: 0.0,
+        target_texture: 0,
+        culling_mask: 0,
+        zone_layers: 0,
+        priority: 0,
+        clear_mode: 0,
+        renderer_id: [0; 16],
+    };
+    let status = acacia_camera2d_get(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    unsafe { out.assume_init() }
+    out
 }
 
 fn set_cam(entity: FfiEntity, cam: FfiCamera2D) -> StatusCode {
@@ -401,7 +417,7 @@ fn camera_2d_null_arguments_report_uniform_errors() {
     let (mut world, entity) = setup();
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_camera2d_get(entity, None),
+            acacia_camera2d_get(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(crate::error_buffer::peek_last_error(), "out: null pointer");
@@ -421,31 +437,31 @@ fn camera_2d_null_arguments_report_uniform_errors() {
 fn camera_2d_projection_rejects_null_arguments_by_name() {
     let (mut world, entity) = setup();
     let point = FfiVec2 { x: 1.0, y: 2.0 };
-    let mut out = std::mem::MaybeUninit::uninit();
-    let mut zoom = std::mem::MaybeUninit::uninit();
+    let mut out = FfiVec2 { x: 0.0, y: 0.0 };
+    let mut zoom = 0.0_f32;
     enter_world(&mut world, |_| {
         let expect = |status: StatusCode, message: &str| {
             assert_eq!(status, StatusCode::InvalidArgument, "{message}");
             assert_eq!(crate::error_buffer::peek_last_error(), message);
         };
         expect(
-            acacia_camera2d_screen_to_world(entity, None, Some(&mut out)),
+            acacia_camera2d_screen_to_world(entity, None, Out::from(&mut out)),
             "screen_point: null pointer",
         );
         expect(
-            acacia_camera2d_screen_to_world(entity, Some(&point), None),
+            acacia_camera2d_screen_to_world(entity, Some(&point), Out::null()),
             "out: null pointer",
         );
         expect(
-            acacia_camera2d_world_to_screen(entity, None, Some(&mut out)),
+            acacia_camera2d_world_to_screen(entity, None, Out::from(&mut out)),
             "world_point: null pointer",
         );
         expect(
-            acacia_camera2d_fit_zoom(entity, None, Some(&mut zoom)),
+            acacia_camera2d_fit_zoom(entity, None, Out::from(&mut zoom)),
             "world_size: null pointer",
         );
         expect(
-            acacia_camera2d_fit_zoom(entity, Some(&point), None),
+            acacia_camera2d_fit_zoom(entity, Some(&point), Out::null()),
             "out: null pointer",
         );
     })

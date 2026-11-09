@@ -4,7 +4,7 @@
 //! every call but `new`, `decode` and `dispose` fails with `InvalidArgument`
 //! on id `0` and `InvalidHandle` on an id that is not live.
 
-use acacia_scripting_core::abi::{Out, copy_exact, out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 use glam::IVec2;
@@ -79,10 +79,9 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_encode(
     buf_len: i32,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    let out_len = match required(out_len) {
-        Ok(out) => out,
-        Err(err) => return report("out_len", err),
-    };
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null with a
     // zero length.
     let out_buf = match unsafe { out_slice(out_buf, buf_len) } {
@@ -133,10 +132,9 @@ pub extern "C" fn acacia_tilemap_tile_data_get_tile(
     y: i32,
     out_tile: Out<'_, i32>,
 ) -> StatusCode {
-    let out_tile = match required(out_tile) {
-        Ok(out) => out,
-        Err(err) => return report("out_tile", err),
-    };
+    if out_tile.is_null() {
+        return report("out_tile", ArgError::Null { len: None });
+    }
     match TILE_DATA.with(data, |data| data.get_tile(IVec2::new(x, y))) {
         Ok(tile) => {
             out_tile.write(tile_id_out(tile));

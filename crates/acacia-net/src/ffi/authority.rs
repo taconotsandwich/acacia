@@ -1,4 +1,6 @@
-use std::{mem::MaybeUninit, net::SocketAddr, sync::Arc, time::Duration};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
+
+use acacia_scripting_core::abi::Out;
 
 use super::FfiJoinTicketValidator;
 use super::support::{map_net_error, status_invalid, status_ok, with_net};
@@ -14,7 +16,7 @@ pub(super) fn start_authority(
     host: bool,
     validator: Option<FfiJoinTicketValidator>,
     context: usize,
-    output: &mut MaybeUninit<u64>,
+    output: Out<'_, u64>,
     transport: impl FnOnce(Arc<dyn AuthHandler>) -> TransportConfig,
 ) -> u32 {
     let Some(validator) = validator else {

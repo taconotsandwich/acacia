@@ -1,7 +1,7 @@
 use core::mem::MaybeUninit;
 
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 
 pub(super) fn invalid(message: &str) -> StatusCode {
@@ -21,9 +21,12 @@ pub(super) fn name<'a>(
     }
 }
 
-/// The output slot a script passed as `out`.
-pub(super) fn output<T>(out: Out<'_, T>) -> Result<&mut MaybeUninit<T>, StatusCode> {
-    required(out).map_err(|err| report("out", err))
+/// The output slot a script passed as `out`, refused when null.
+pub(super) fn output<T>(out: Out<'_, T>) -> Result<Out<'_, T>, StatusCode> {
+    if out.is_null() {
+        return Err(report("out", ArgError::Null { len: None }));
+    }
+    Ok(out)
 }
 
 /// Writes the successful `result` to `out`.

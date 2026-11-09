@@ -26,7 +26,7 @@ fn set_test_scheme(name: &str) -> StatusCode {
 }
 
 fn read_scheme_batch() -> Vec<(String, String)> {
-    let mut required = MaybeUninit::new(0);
+    let mut required = 0;
     // SAFETY: Both buffers are null, the size query `acacia_input_drain_scheme_changes` documents,
     // so only `required`, a local slot borrowed exclusively, is written.
     let count = unsafe {
@@ -36,7 +36,7 @@ fn read_scheme_batch() -> Vec<(String, String)> {
             0,
             std::ptr::null_mut(),
             0,
-            Some(&mut required),
+            Out::from(&mut required),
         )
     };
     if count == 0 {
@@ -51,8 +51,7 @@ fn read_scheme_batch() -> Vec<(String, String)> {
         };
         count as usize
     ];
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    let utf8_len = unsafe { required.assume_init() };
+    let utf8_len = required;
     let mut utf8 = vec![0; utf8_len as usize];
     // SAFETY: `records` holds exactly `count` entries and `utf8` exactly `utf8_len` bytes, and
     // those lengths are the capacities passed, so the export writes only inside these two live
@@ -64,7 +63,7 @@ fn read_scheme_batch() -> Vec<(String, String)> {
             count,
             utf8.as_mut_ptr(),
             utf8_len,
-            Some(&mut required),
+            Out::from(&mut required),
         )
     };
     assert_eq!(written, count);
@@ -219,7 +218,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
         .resolve_current_raw_state(0.125);
     let (batch, queried, repeated, too_few_bytes, too_few_records) =
         enter_world(&mut world, |_| {
-            let mut required = MaybeUninit::new(0);
+            let mut required = 0;
             // SAFETY: Null record and UTF-8 buffers make this the documented size query, so the
             // export writes only the local `required` slot.
             let queried = unsafe {
@@ -229,7 +228,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
                     0,
                     std::ptr::null_mut(),
                     0,
-                    Some(&mut required),
+                    Out::from(&mut required),
                 )
             };
             let mut records = [acacia_scripting_core::FfiSchemeChange {
@@ -238,8 +237,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
                 current_offset: 0,
                 current_len: 0,
             }; 2];
-            // SAFETY: the slot starts initialized and the export only stores whole values.
-            let utf8_len = unsafe { required.assume_init() };
+            let utf8_len = required;
             let mut bytes = vec![0; utf8_len as usize];
             // SAFETY: `records` has two writable entries and only 1 is passed as the capacity, and
             // `bytes` holds exactly `utf8_len` bytes, the UTF-8 capacity passed, so all writes stay
@@ -251,7 +249,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
                     1,
                     bytes.as_mut_ptr(),
                     utf8_len,
-                    Some(&mut required),
+                    Out::from(&mut required),
                 )
             };
             // SAFETY: `records` has two entries and 2 is passed; `bytes` holds `utf8_len` bytes and
@@ -264,7 +262,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
                     2,
                     bytes.as_mut_ptr(),
                     utf8_len - 1,
-                    Some(&mut required),
+                    Out::from(&mut required),
                 )
             };
             let batch = read_scheme_batch();

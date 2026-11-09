@@ -1,5 +1,5 @@
 use acacia_behavior::BehaviorSnapshot;
-use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, required};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -102,10 +102,9 @@ pub extern "C" fn acacia_behavior_snapshot_len(
     handle: u64,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    let out_len = match required(out_len) {
-        Ok(out) => out,
-        Err(err) => return report("out_len", err),
-    };
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
     out_len.write(0);
     match capture_snapshot(entity, script_type_id, attachment_identity, handle) {
         Ok(bytes) => {
@@ -129,10 +128,9 @@ pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
     buffer_len: i32,
     out_written: Out<'_, i32>,
 ) -> StatusCode {
-    let out_written = match required(out_written) {
-        Ok(out) => out,
-        Err(err) => return report("out_written", err),
-    };
+    if out_written.is_null() {
+        return report("out_written", ArgError::Null { len: None });
+    }
     out_written.write(0);
     // SAFETY: C# passes `buffer` as `buffer_len` writable bytes.
     let buffer = unsafe { out_slice(buffer, buffer_len) };

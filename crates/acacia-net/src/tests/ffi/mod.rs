@@ -1,8 +1,7 @@
-use std::mem::MaybeUninit;
-
 use super::*;
 #[cfg(feature = "quic")]
 use crate::AuthHandler;
+use acacia_scripting_core::abi::Out;
 
 pub(super) static STANDALONE_TEST_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -20,12 +19,7 @@ pub(super) fn reset_standalone_test_state() {
 }
 
 pub(super) fn call_standalone_create(handle: &mut u64) -> u32 {
-    let mut out = MaybeUninit::new(*handle);
-    let status = acacia_net_standalone_create(Some(&mut out));
-    // SAFETY: `out` starts initialized from `*handle` and the export only
-    // overwrites it.
-    *handle = unsafe { out.assume_init() };
-    status
+    acacia_net_standalone_create(Out::from(handle))
 }
 
 fn call_standalone_tick(handle: u64) -> u32 {
@@ -92,10 +86,9 @@ fn call_quic_listen_authenticated(
         ptr: certificate.as_ptr(),
         len: certificate_len,
     };
-    let mut out = MaybeUninit::new(*lease);
     // SAFETY: every pointer has its exact checked length, all buffers outlive the synchronous
     // call, and `accept_validator` does not dereference its opaque context or ticket.
-    let status = unsafe {
+    unsafe {
         acacia_net_quic_listen_authenticated_v1(
             address.as_ptr(),
             address_len,
@@ -105,13 +98,9 @@ fn call_quic_listen_authenticated(
             private_key_len,
             Some(accept_validator),
             1,
-            Some(&mut out),
+            Out::from(lease),
         )
-    };
-    // SAFETY: `out` starts initialized from `*lease` and the export only
-    // overwrites it.
-    *lease = unsafe { out.assume_init() };
-    status
+    }
 }
 
 #[cfg(feature = "quic")]
@@ -211,13 +200,15 @@ fn session_stats_exports_every_counter_and_rejects_null_output() {
         .runtime
         .record_stats(|stats| *stats = expected_stats);
     let actual = enter_world(&mut app.world, |_| {
-        let mut actual = MaybeUninit::uninit();
-        assert_eq!(acacia_net_session_stats(Some(&mut actual)), status_ok());
-        // SAFETY: `acacia_net_session_stats` writes the stats when it returns Ok.
-        unsafe { actual.assume_init() }
+        let mut actual = FfiNetStats::default();
+        assert_eq!(
+            acacia_net_session_stats(Out::from(&mut actual)),
+            status_ok()
+        );
+        actual
     })
     .expect("no world is bound");
-    let null_status = acacia_net_session_stats(None);
+    let null_status = acacia_net_session_stats(Out::null());
     let null_error = peek_last_error();
     app.shutdown().expect("network test app shutdown");
     reset_standalone_test_state();

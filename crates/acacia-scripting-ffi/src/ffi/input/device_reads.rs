@@ -1,7 +1,7 @@
 use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use super::names::name;
 use acacia_input::{ActionValue, ControlId, DeviceId, InputProvider, InputResource};
-use acacia_scripting_core::abi::{Out, query_out_slice, required};
+use acacia_scripting_core::abi::{ArgError, Out, query_out_slice};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
@@ -148,10 +148,9 @@ pub extern "C" fn acacia_input_read_device_control(
     control: u32,
     out_value: Out<'_, FfiControlValue>,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out) => out,
-        Err(err) => return report("out_value", err),
-    };
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
     let value = read_resource::<InputResource, _>(|input| {
         let value = control.checked_sub(1).map_or(ActionValue::None, |id| {
             input.device_control_value(DeviceId(device), ControlId(id))

@@ -1,7 +1,7 @@
 use acacia_light3d::{
     ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate,
 };
-use acacia_scripting_core::abi::{In, Out, copy_exact, query_out_slice, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_commands;
@@ -93,10 +93,9 @@ pub extern "C" fn acacia_reflection_probe_get(
     entity: FfiEntity,
     out: Out<'_, FfiReflectionProbe>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     read_world(|world| {
         let entity = entity.into();
         if !world.is_alive(entity) {
@@ -232,9 +231,7 @@ pub unsafe extern "C" fn acacia_reflection_probe_data_values(
         set_last_error("lighting data output is too small");
         return -1;
     }
-    if let Some(out_dimensions) = out_dimensions {
-        out_dimensions.write([data.face_size(), data.mip_count()]);
-    }
+    out_dimensions.write([data.face_size(), data.mip_count()]);
     copy_exact(out, channels).required as i32
 }
 

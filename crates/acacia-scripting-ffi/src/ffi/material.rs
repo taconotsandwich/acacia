@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{IdIn, IdOut, Out, required};
+use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 use acacia_scripting_core::{StatusCode, report};

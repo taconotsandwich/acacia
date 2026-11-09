@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{
@@ -108,10 +108,9 @@ pub extern "C" fn acacia_tilemap_get_projection(
     entity: FfiEntity,
     out_projection: Out<'_, u8>,
 ) -> StatusCode {
-    let out_projection = match required(out_projection) {
-        Ok(out) => out,
-        Err(err) => return report("out_projection", err),
-    };
+    if out_projection.is_null() {
+        return report("out_projection", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |_, _, tilemap| {
         out_projection.write(match tilemap.projection() {
             Projection::Orthogonal => 0,
@@ -131,10 +130,9 @@ pub extern "C" fn acacia_tilemap_get_tile(
     y: i32,
     out_tile: Out<'_, i32>,
 ) -> StatusCode {
-    let out_tile = match required(out_tile) {
-        Ok(out) => out,
-        Err(err) => return report("out_tile", err),
-    };
+    if out_tile.is_null() {
+        return report("out_tile", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |_, e, tilemap| {
         out_tile.write(tile_id_out(observed_tile(e, tilemap, IVec2::new(x, y))));
         StatusCode::Ok
@@ -232,10 +230,9 @@ pub extern "C" fn acacia_tilemap_cell_has_collision(
     y: i32,
     out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
-    let out_has_collision = match required(out_has_collision) {
-        Ok(out) => out,
-        Err(err) => return report("out_has_collision", err),
-    };
+    if out_has_collision.is_null() {
+        return report("out_has_collision", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |world, e, tilemap| {
         let tileset = match loaded_tileset(world, tilemap) {
             Ok(tileset) => tileset,
@@ -258,10 +255,9 @@ pub extern "C" fn acacia_tilemap_tile_has_collision(
     tile_id: i32,
     out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
-    let out_has_collision = match required(out_has_collision) {
-        Ok(out) => out,
-        Err(err) => return report("out_has_collision", err),
-    };
+    if out_has_collision.is_null() {
+        return report("out_has_collision", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |world, _, tilemap| {
         let tileset = match loaded_tileset(world, tilemap) {
             Ok(tileset) => tileset,

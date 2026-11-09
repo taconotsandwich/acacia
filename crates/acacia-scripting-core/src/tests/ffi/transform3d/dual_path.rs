@@ -4,6 +4,7 @@ mod dual_path_tests {
     //! happy-path read-your-writes tests above do not reach.
 
     use super::*;
+    use crate::abi::Out;
     use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
@@ -57,10 +58,8 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = with_transform(&mut world);
         enter_world(&mut world, |_| {
-
             let status = acacia_entity_set_position_3d(entity, None);
             assert_eq!(status, StatusCode::InvalidArgument);
-
         })
         .expect("no world is bound");
     }
@@ -70,10 +69,8 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = with_transform(&mut world);
         enter_world(&mut world, |_| {
-
-            let status = acacia_entity_get_position_3d(entity, None);
+            let status = acacia_entity_get_position_3d(entity, Out::null());
             assert_eq!(status, StatusCode::InvalidArgument);
-
         })
         .expect("no world is bound");
     }
@@ -84,8 +81,8 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = with_transform(&mut world);
 
-        let mut out = MaybeUninit::uninit();
-        let status = acacia_entity_get_position_3d(entity, Some(&mut out));
+        let status =
+            acacia_entity_get_position_3d(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -95,11 +92,9 @@ mod dual_path_tests {
         let entity = with_transform(&mut world);
         world.despawn(acacia_core::Entity::from(entity));
         enter_world(&mut world, |_| {
-
-            let mut out = MaybeUninit::uninit();
-            let status = acacia_entity_get_position_3d(entity, Some(&mut out));
+            let status =
+                acacia_entity_get_position_3d(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
             assert_eq!(status, StatusCode::EntityDead);
-
         })
         .expect("no world is bound");
     }
@@ -109,11 +104,9 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = FfiEntity::from(world.spawn());
         enter_world(&mut world, |_| {
-
-            let mut out = MaybeUninit::uninit();
-            let status = acacia_entity_get_position_3d(entity, Some(&mut out));
+            let status =
+                acacia_entity_get_position_3d(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
             assert_eq!(status, StatusCode::ComponentNotFound);
-
         })
         .expect("no world is bound");
     }
@@ -123,7 +116,6 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = FfiEntity::from(world.spawn());
         enter_world(&mut world, |_| {
-
             let pos = FfiVec3 {
                 x: 1.0,
                 y: 2.0,
@@ -135,7 +127,6 @@ mod dual_path_tests {
                 take_commands().is_empty(),
                 "immediate path must not enqueue"
             );
-
         })
         .expect("no world is bound");
     }
@@ -176,10 +167,8 @@ mod dual_path_tests {
         let e = world.spawn();
         let entity = FfiEntity::from(e);
         enter_world(&mut world, |_| {
-            let status =
-                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
+            let status = acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::Ok);
-
         })
         .expect("no world is bound");
 
@@ -224,10 +213,8 @@ mod dual_path_tests {
         insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
         enter_world(&mut world, |_| {
-            let status =
-                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
+            let status = acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::DimensionMismatch);
-
         })
         .expect("no world is bound");
         assert!(
@@ -246,15 +233,15 @@ mod dual_path_tests {
         insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_2D);
         enter_world(&mut world, |_| {
-            let status =
-                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
+            let status = acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::DimensionMismatch);
-
         })
         .expect("no world is bound");
-        assert!(world
-            .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
-            .is_none());
+        assert!(
+            world
+                .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+                .is_none()
+        );
     }
 
     /// A 3D-marked node still accepts a 3D transform insert.
@@ -264,15 +251,15 @@ mod dual_path_tests {
         insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
         enter_world(&mut world, |_| {
-            let status =
-                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
+            let status = acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::Ok);
-
         })
         .expect("no world is bound");
-        assert!(world
-            .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
-            .is_some());
+        assert!(
+            world
+                .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+                .is_some()
+        );
     }
 
     /// Deferred set_transform_3d on a general node is rejected up front and
@@ -286,8 +273,7 @@ mod dual_path_tests {
             enter_deferred();
             begin_script_overlay();
 
-            let status =
-                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
+            let status = acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::DimensionMismatch);
 
             end_script_overlay();
@@ -315,8 +301,8 @@ mod dual_path_tests {
                 acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(set_status, StatusCode::Ok);
 
-            let mut out = MaybeUninit::uninit();
-            let get_status = acacia_entity_get_transform_3d(entity, Some(&mut out));
+            let get_status =
+                acacia_entity_get_transform_3d(entity, Out::from(&mut identity_ffi_transform()));
             assert_eq!(get_status, StatusCode::ComponentNotFound);
 
             end_script_overlay();
@@ -341,7 +327,10 @@ mod dual_path_tests {
                         begin_script_overlay();
                     }
                     assert_eq!(
-                        acacia_entity_teleport_transform_3d(entity, Some(&identity_ffi_transform())),
+                        acacia_entity_teleport_transform_3d(
+                            entity,
+                            Some(&identity_ffi_transform())
+                        ),
                         StatusCode::DimensionMismatch
                     );
                     end_script_overlay();
@@ -349,10 +338,17 @@ mod dual_path_tests {
                 })
                 .expect("no world is bound");
                 assert!(take_commands().is_empty());
-                assert!(world.get_resource::<acacia_ecs::TransformMotionResets>().is_none());
-                assert!(world.get_component::<LocalTransform3D>(entity.into()).is_none());
+                assert!(
+                    world
+                        .get_resource::<acacia_ecs::TransformMotionResets>()
+                        .is_none()
+                );
+                assert!(
+                    world
+                        .get_component::<LocalTransform3D>(entity.into())
+                        .is_none()
+                );
             }
         }
     }
-
 }

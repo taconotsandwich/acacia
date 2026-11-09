@@ -1,9 +1,8 @@
-use std::mem::MaybeUninit;
 use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands::{is_deferred, overlay_get_tilemap_tile};
@@ -91,10 +90,10 @@ pub(super) fn tile_id_out(tile: TileCell) -> i32 {
 
 /// The four outputs of a bounds read: the min cell, then the size.
 pub(super) struct BoundsOut<'a> {
-    x: &'a mut MaybeUninit<i32>,
-    y: &'a mut MaybeUninit<i32>,
-    width: &'a mut MaybeUninit<i32>,
-    height: &'a mut MaybeUninit<i32>,
+    x: Out<'a, i32>,
+    y: Out<'a, i32>,
+    width: Out<'a, i32>,
+    height: Out<'a, i32>,
 }
 
 impl<'a> BoundsOut<'a> {
@@ -105,11 +104,20 @@ impl<'a> BoundsOut<'a> {
         width: Out<'a, i32>,
         height: Out<'a, i32>,
     ) -> Result<Self, StatusCode> {
+        let nulls = [
+            (x.is_null(), "out_x"),
+            (y.is_null(), "out_y"),
+            (width.is_null(), "out_width"),
+            (height.is_null(), "out_height"),
+        ];
+        if let Some((_, name)) = nulls.into_iter().find(|&(null, _)| null) {
+            return Err(report(name, ArgError::Null { len: None }));
+        }
         Ok(Self {
-            x: required(x).map_err(|err| report("out_x", err))?,
-            y: required(y).map_err(|err| report("out_y", err))?,
-            width: required(width).map_err(|err| report("out_width", err))?,
-            height: required(height).map_err(|err| report("out_height", err))?,
+            x,
+            y,
+            width,
+            height,
         })
     }
 

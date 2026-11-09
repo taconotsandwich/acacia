@@ -1,27 +1,19 @@
 use super::*;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{self, DeferredCommandScope};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
-use std::mem::MaybeUninit;
 
 /// Read the enable bit through the export; `output` keeps its value when the
 /// export fails.
 fn get_enabled(entity: FfiEntity, kind: u32, output: &mut FfiBool) -> StatusCode {
-    let mut slot = MaybeUninit::new(*output);
-    let status = acacia_component_get_enabled(entity, kind, Some(&mut slot));
-    // SAFETY: `slot` starts initialized and the export only writes a whole FfiBool.
-    *output = unsafe { slot.assume_init() };
-    status
+    acacia_component_get_enabled(entity, kind, Out::from(output))
 }
 
 /// Read the first kind in `category`; `output` keeps its value on failure.
 #[cfg(any(feature = "acacia-terrain3d", feature = "acacia-tilemap3d"))]
 fn component_first(entity: FfiEntity, category: u32, output: &mut u32) -> StatusCode {
-    let mut slot = MaybeUninit::new(*output);
-    let status = acacia_component_first(entity, category, Some(&mut slot));
-    // SAFETY: `slot` starts initialized and the export only writes a whole u32.
-    *output = unsafe { slot.assume_init() };
-    status
+    acacia_component_first(entity, category, Out::from(output))
 }
 
 #[test]
@@ -354,22 +346,22 @@ fn null_outputs_name_the_argument() {
     use acacia_scripting_core::error_buffer::peek_last_error;
     let entity = FfiEntity::from(World::new().spawn());
     assert_eq!(
-        acacia_component_get_enabled(entity, 12, None),
+        acacia_component_get_enabled(entity, 12, Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_enabled: null pointer");
     assert_eq!(
-        acacia_component_first(entity, COMPONENT_CATEGORY, None),
+        acacia_component_first(entity, COMPONENT_CATEGORY, Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_kind: null pointer");
     assert_eq!(
-        acacia_component_count(entity, COMPONENT_CATEGORY, None),
+        acacia_component_count(entity, COMPONENT_CATEGORY, Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_count: null pointer");
     assert_eq!(
-        acacia_component_at(entity, COMPONENT_CATEGORY, 0, None),
+        acacia_component_at(entity, COMPONENT_CATEGORY, 0, Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_kind: null pointer");

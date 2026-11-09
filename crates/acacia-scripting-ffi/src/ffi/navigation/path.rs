@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_navigation_core::{NavigationWorld, PathHandle};
-use acacia_scripting_core::abi::{query_out_slice, required};
+use acacia_scripting_core::abi::{ArgError, query_out_slice};
 use acacia_scripting_core::report;
 
 use super::*;
@@ -232,13 +232,10 @@ pub extern "C" fn acacia_nav_sample_position(
     agent_type_id: u32,
     out_hit: Out<'_, FfiNavMeshHit>,
 ) -> u8 {
-    let out_hit = match required(out_hit) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_hit", err);
-            return FFI_ERROR;
-        }
-    };
+    if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
+        return FFI_ERROR;
+    }
     let hit = match read_resource_optional::<NavigationWorld, _>(|nav| {
         nav.sample_position(vec3_from_ffi(world_pos), max_distance, agent_type_id)
     }) {
@@ -276,13 +273,10 @@ pub extern "C" fn acacia_nav_raycast(
     agent_type_id: u32,
     out_hit: Out<'_, FfiNavMeshHit>,
 ) -> u8 {
-    let out_hit = match required(out_hit) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_hit", err);
-            return FFI_ERROR;
-        }
-    };
+    if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
+        return FFI_ERROR;
+    }
     let result = match read_resource_optional::<NavigationWorld, _>(|nav| {
         nav.get_query(agent_type_id)
             .map(|q| q.raycast(vec3_from_ffi(start), vec3_from_ffi(end)))

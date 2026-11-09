@@ -12,22 +12,11 @@ fn reset_dispatch_state() {
     clear_commands();
 }
 
-fn live_rigidbody(gravity_scale: f32) -> FfiRigidbody3D {
-    FfiRigidbody3D {
-        gravity_scale,
-        linear_damping: 0.0,
-        angular_damping: 0.0,
-        mass_override: 0.0,
-        freeze_rotation: FfiBVec3 { x: 0, y: 0, z: 0 },
-        freeze_position: FfiBVec3 { x: 0, y: 0, z: 0 },
-        body_type: FfiBodyType3D::DYNAMIC,
-        ccd_enabled: 0,
-        has_mass_override: 0,
-    }
-}
-
 fn get_rb(entity: FfiEntity) -> FfiRigidbody3D {
-    written(|out| acacia_rigidbody3d_get(entity, out)).expect("the body is readable")
+    written(live_rigidbody(0.0), |out| {
+        acacia_rigidbody3d_get(entity, out)
+    })
+    .expect("the body is readable")
 }
 
 /// Read-your-writes: in deferred mode, `acacia_rigidbody3d_set` then

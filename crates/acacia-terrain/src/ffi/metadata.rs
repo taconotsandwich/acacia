@@ -1,5 +1,5 @@
 use crate::Terrain3D;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, StatusCode, report};
@@ -13,14 +13,12 @@ pub extern "C" fn acacia_terrain_get_height_range(
     out_min: Out<'_, f32>,
     out_max: Out<'_, f32>,
 ) -> StatusCode {
-    let out_min = match required(out_min) {
-        Ok(out_min) => out_min,
-        Err(err) => return report("out_min", err),
-    };
-    let out_max = match required(out_max) {
-        Ok(out_max) => out_max,
-        Err(err) => return report("out_max", err),
-    };
+    if out_min.is_null() {
+        return report("out_min", ArgError::Null { len: None });
+    }
+    if out_max.is_null() {
+        return report("out_max", ArgError::Null { len: None });
+    }
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -53,14 +51,12 @@ pub extern "C" fn acacia_terrain_get_grid_size(
     out_width: Out<'_, u32>,
     out_height: Out<'_, u32>,
 ) -> StatusCode {
-    let out_width = match required(out_width) {
-        Ok(out_width) => out_width,
-        Err(err) => return report("out_width", err),
-    };
-    let out_height = match required(out_height) {
-        Ok(out_height) => out_height,
-        Err(err) => return report("out_height", err),
-    };
+    if out_width.is_null() {
+        return report("out_width", ArgError::Null { len: None });
+    }
+    if out_height.is_null() {
+        return report("out_height", ArgError::Null { len: None });
+    }
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -128,14 +124,12 @@ pub extern "C" fn acacia_terrain_get_resolutions(
     out_heightmap: Out<'_, u32>,
     out_splatmap: Out<'_, u32>,
 ) -> StatusCode {
-    let out_heightmap = match required(out_heightmap) {
-        Ok(out_heightmap) => out_heightmap,
-        Err(err) => return report("out_heightmap", err),
-    };
-    let out_splatmap = match required(out_splatmap) {
-        Ok(out_splatmap) => out_splatmap,
-        Err(err) => return report("out_splatmap", err),
-    };
+    if out_heightmap.is_null() {
+        return report("out_heightmap", ArgError::Null { len: None });
+    }
+    if out_splatmap.is_null() {
+        return report("out_splatmap", ArgError::Null { len: None });
+    }
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -168,10 +162,9 @@ pub extern "C" fn acacia_terrain_get_physics(
     entity: FfiEntity,
     out: Out<'_, FfiTerrainPhysics>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {

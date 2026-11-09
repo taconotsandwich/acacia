@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -79,10 +79,9 @@ pub extern "C" fn acacia_camera3d_get_overlay(
     index: i32,
     out: Out<'_, FfiEntity>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     if index < 0 {
         set_last_error("overlay index must be non-negative");
         return StatusCode::InvalidArgument;

@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::{with_world, with_world_mut};
 use acacia_scripting_core::script_commands::{
@@ -44,10 +44,9 @@ pub(super) fn get_property<T>(
     out_value: Out<'_, T>,
     value: impl FnOnce(&Terrain2D) -> T,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out_value) => out_value,
-        Err(err) => return report("out_value", err),
-    };
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
     match read(entity) {
         Ok(terrain) => {
             out_value.write(value(&terrain));

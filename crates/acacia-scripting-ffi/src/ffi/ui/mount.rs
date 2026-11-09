@@ -16,10 +16,9 @@ pub extern "C" fn acacia_ui_canvas_mount_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiUiCanvasMount>,
 ) -> StatusCode {
-    let out_data = match required(out_data) {
-        Ok(out) => out,
-        Err(err) => return report("out_data", err),
-    };
+    if out_data.is_null() {
+        return report("out_data", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);

@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{In, Out, copy_exact, query_out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
@@ -149,10 +149,9 @@ pub unsafe extern "C" fn acacia_window_create(
     descriptor: In<'_, FfiWindowDescriptor>,
     out_window_id: Out<'_, u64>,
 ) -> StatusCode {
-    let out_window_id = match required(out_window_id) {
-        Ok(out) => out,
-        Err(err) => return report("out_window_id", err),
-    };
+    if out_window_id.is_null() {
+        return report("out_window_id", ArgError::Null { len: None });
+    }
     let descriptor = match required(descriptor) {
         Ok(descriptor) => descriptor,
         Err(err) => return report("descriptor", err),

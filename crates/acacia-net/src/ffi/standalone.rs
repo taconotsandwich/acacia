@@ -1,9 +1,8 @@
 #[cfg(feature = "quic")]
-use std::mem::MaybeUninit;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 #[cfg(feature = "quic")]
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -288,11 +287,11 @@ pub(super) fn shutdown_and_drop_standalone_session(
 /// made this call.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_standalone_create(out_handle: Out<'_, u64>) -> u32 {
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_handle", err),
-    };
-    out_handle.write(0);
+    if out_handle.is_null() {
+        return bad_arg("out_handle", ArgError::Null { len: None });
+    }
+    let mut out_handle = out_handle;
+    out_handle.reborrow().write(0);
     let _lifecycle = match STANDALONE_LIFECYCLE_GATE.lock() {
         Ok(guard) => guard,
         Err(_) => return status_invalid("standalone network lifecycle gate is poisoned"),
@@ -398,19 +397,19 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
     validator_context: usize,
     out_server: Out<'_, FfiStandaloneQuicServer>,
 ) -> u32 {
-    let out_server = match required(out_server) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_server", err),
-    };
-    out_server.write(FfiStandaloneQuicServer::default());
-    let mut handle = MaybeUninit::new(0);
-    let create_status = acacia_net_standalone_create(Some(&mut handle));
+    if out_server.is_null() {
+        return bad_arg("out_server", ArgError::Null { len: None });
+    }
+    let mut out_server = out_server;
+    out_server
+        .reborrow()
+        .write(FfiStandaloneQuicServer::default());
+    let mut handle = 0;
+    let create_status = acacia_net_standalone_create(Out::from(&mut handle));
     if create_status != status_ok() {
         return create_status;
     }
-    // SAFETY: `handle` starts initialized and the export only stores whole values.
-    let mut handle = unsafe { handle.assume_init() };
-    let mut validator_lease = MaybeUninit::new(0);
+    let mut validator_lease = 0;
     // SAFETY: the inputs follow the listen contract, forwarded from this
     // function's own.
     let listen_status = unsafe {
@@ -423,12 +422,9 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
             private_key_len,
             validator,
             validator_context,
-            Some(&mut validator_lease),
+            Out::from(&mut validator_lease),
         )
     };
-    // SAFETY: `validator_lease` starts initialized and the export only stores
-    // whole values.
-    let validator_lease = unsafe { validator_lease.assume_init() };
     if listen_status != status_ok() {
         let listen_error = peek_last_error();
         let destroy_status = acacia_net_standalone_destroy(Some(&mut handle));

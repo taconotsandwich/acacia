@@ -1,6 +1,5 @@
-use std::mem::MaybeUninit;
-
 use super::*;
+use acacia_scripting_core::abi::Out;
 
 #[test]
 fn drain_events_rejects_misaligned_records_and_negative_capacity() {
@@ -10,9 +9,9 @@ fn drain_events_rejects_misaligned_records_and_negative_capacity() {
         .cast::<u8>()
         .wrapping_add(1)
         .cast::<FfiNetEvent>();
-    let mut count = MaybeUninit::new(-1);
+    let mut count = -1;
     // SAFETY: the misaligned record pointer is rejected before any write.
-    let status = unsafe { ffi::acacia_net_drain_events(misaligned, 1, Some(&mut count)) };
+    let status = unsafe { ffi::acacia_net_drain_events(misaligned, 1, Out::from(&mut count)) };
     assert_eq!(status, StatusCode::InvalidArgument as u32);
     assert_eq!(
         read_error(),
@@ -23,7 +22,7 @@ fn drain_events_rejects_misaligned_records_and_negative_capacity() {
     );
     // SAFETY: the negative capacity is rejected before the pointer is used.
     let status =
-        unsafe { ffi::acacia_net_drain_events(std::ptr::null_mut(), -1, Some(&mut count)) };
+        unsafe { ffi::acacia_net_drain_events(std::ptr::null_mut(), -1, Out::from(&mut count)) };
     assert_eq!(status, StatusCode::InvalidArgument as u32);
     assert_eq!(read_error(), "out_events: negative length -1");
     acacia_clear_error();

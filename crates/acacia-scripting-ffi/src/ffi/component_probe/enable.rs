@@ -1,6 +1,6 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
 use acacia_scripting_core::script_commands::{self, CoreCommand};
@@ -42,10 +42,9 @@ pub extern "C" fn acacia_component_get_enabled(
     kind: u32,
     out_enabled: Out<'_, FfiBool>,
 ) -> StatusCode {
-    let out_enabled = match required(out_enabled) {
-        Ok(out) => out,
-        Err(err) => return report("out_enabled", err),
-    };
+    if out_enabled.is_null() {
+        return report("out_enabled", ArgError::Null { len: None });
+    }
     let entity = Entity::from(entity);
     let result = access::read_world(|world| {
         let id = resolve(world, entity, kind)?;

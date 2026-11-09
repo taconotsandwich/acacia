@@ -7,13 +7,12 @@
 //! declares, and every name in it is carried by the runtime's generated
 //! retention list.
 
-use std::mem::MaybeUninit;
 use std::path::Path;
 
 use acacia_core::Entity;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
-use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -58,12 +57,12 @@ fn spawn_with_transform(world: &mut World) -> Entity {
 }
 
 /// Calls an export with one output slot and returns what it wrote on `Ok`.
-fn written<T>(call: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
-    let mut slot = MaybeUninit::uninit();
-    match call(Some(&mut slot)) {
-        // SAFETY: the tween exports write their output before returning Ok.
-        StatusCode::Ok => Ok(unsafe { slot.assume_init() }),
-        status => Err(status),
+fn written<T: Copy + Default>(
+    call: impl FnOnce(Out<'_, T>) -> StatusCode,
+) -> Result<T, StatusCode> {
+    match out_value(call) {
+        (StatusCode::Ok, value) => Ok(value),
+        (status, _) => Err(status),
     }
 }
 
@@ -72,11 +71,10 @@ fn written<T>(call: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCo
 fn create(
     call: impl FnOnce(Out<'_, u32>, Out<'_, u32>) -> StatusCode,
 ) -> Result<(u32, u32), StatusCode> {
-    let mut index = MaybeUninit::uninit();
-    let mut generation = MaybeUninit::uninit();
-    match call(Some(&mut index), Some(&mut generation)) {
-        // SAFETY: a create entry point writes both slots before returning Ok.
-        StatusCode::Ok => Ok(unsafe { (index.assume_init(), generation.assume_init()) }),
+    let mut index = u32::MAX;
+    let mut generation = u32::MAX;
+    match call(Out::from(&mut index), Out::from(&mut generation)) {
+        StatusCode::Ok => Ok((index, generation)),
         status => Err(status),
     }
 }

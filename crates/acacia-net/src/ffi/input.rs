@@ -1,5 +1,5 @@
 use super::support::{bad_arg, status_invalid, status_ok};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::{FfiEntity, ManagedScriptStore, ScriptTypeId, ffi::access::read_world};
 
 #[repr(C)]
@@ -35,10 +35,9 @@ pub extern "C" fn acacia_net_input_ack(
     attachment: u64,
     out_ack: Out<'_, FfiNetworkInputAck>,
 ) -> u32 {
-    let out_ack = match required(out_ack) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_ack", err),
-    };
+    if out_ack.is_null() {
+        return bad_arg("out_ack", ArgError::Null { len: None });
+    }
     if attachment == 0 {
         return status_invalid("invalid input acknowledgment query");
     }

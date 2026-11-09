@@ -1,6 +1,6 @@
 use acacia_scripting_core::{
     FfiEntity, StatusCode,
-    abi::{Out, required},
+    abi::{ArgError, Out},
     error_buffer::set_last_error,
     ffi::access::{ffi_entity, read_world, write_world},
     script_commands::is_deferred,
@@ -43,10 +43,9 @@ pub extern "C" fn acacia_net_peer_ready(peer: u64) -> u8 {
 /// Resolve a live replicated entity; a zero result means no unambiguous active mapping exists.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_entity_find(id: u64, out_entity: Out<'_, FfiEntity>) -> u32 {
-    let out_entity = match required(out_entity) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_entity", err),
-    };
+    if out_entity.is_null() {
+        return bad_arg("out_entity", ArgError::Null { len: None });
+    }
     let Some(id) = NetworkEntityId::new(id) else {
         return status_invalid("network entity id is zero");
     };
@@ -64,10 +63,9 @@ pub extern "C" fn acacia_net_entity_identity(
     entity: FfiEntity,
     out_identity: Out<'_, FfiNetworkIdentity>,
 ) -> u32 {
-    let out_identity = match required(out_identity) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_identity", err),
-    };
+    if out_identity.is_null() {
+        return bad_arg("out_identity", ArgError::Null { len: None });
+    }
     let result = read_world(|world| {
         let entity = entity.into();
         if !world.is_alive(entity) {

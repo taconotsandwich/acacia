@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{self, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, Out};
 
 use crate::core::net::ConnectionId;
 
@@ -62,10 +62,9 @@ pub extern "C" fn acacia_net_ecs_ir_peer_disconnected(peer: u64) -> u32 {
 pub extern "C" fn acacia_net_ecs_ir_disconnect_lease(
     out_lease: Out<'_, FfiReplicationBridgeDisconnectLease>,
 ) -> u32 {
-    let out_lease = match required(out_lease) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_lease", err),
-    };
+    if out_lease.is_null() {
+        return bad_arg("out_lease", ArgError::Null { len: None });
+    }
     match with_replication_bridge(|bridge| {
         bridge
             .lease_disconnect_request()
@@ -132,10 +131,9 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_push_inbound(
 #[unsafe(no_mangle)]
 /// Read the next outbound ECS IR payload length, or `-1` when idle.
 pub extern "C" fn acacia_net_ecs_ir_outbound_next_len(out_len: Out<'_, i32>) -> u32 {
-    let out_len = match required(out_len) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_len", err),
-    };
+    if out_len.is_null() {
+        return bad_arg("out_len", ArgError::Null { len: None });
+    }
     match with_replication_bridge(|bridge| {
         bridge
             .next_outbound_len()
@@ -167,10 +165,9 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_lease(
     payload_ptr: *mut u8,
     payload_capacity: i32,
 ) -> u32 {
-    let out_lease = match required(out_lease) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_lease", err),
-    };
+    if out_lease.is_null() {
+        return bad_arg("out_lease", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `payload_ptr` as an initialized byte array of
     // `payload_capacity` elements that nothing else touches during the call.
     let payload = match unsafe { abi::slice_mut(payload_ptr, payload_capacity) } {

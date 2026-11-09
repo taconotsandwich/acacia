@@ -1,7 +1,5 @@
 //! Handle lifetime, tile load/unload and cross-tile pathfinding.
 
-use std::mem::MaybeUninit;
-
 use acacia_navigation_core::ffi::{
     ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_FALSE, FFI_TRUE, acacia_tiled_nav_create,
     acacia_tiled_nav_destroy, acacia_tiled_nav_find_path, acacia_tiled_nav_load_tile_from_bytes,
@@ -11,6 +9,7 @@ use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 use super::grid_tile_bytes;
+use acacia_scripting_core::abi::Out;
 
 const ZERO: FfiVec3 = FfiVec3 {
     x: 0.0,
@@ -65,7 +64,16 @@ fn load_tile_refuses_null_and_empty_blobs() {
 fn find_path_returns_error_for_invalid_handle() {
     // SAFETY: a zero handle is refused before any out parameter is touched.
     let rc = unsafe {
-        acacia_tiled_nav_find_path(0, ZERO, ZERO, std::ptr::null_mut(), 0, None, None, None)
+        acacia_tiled_nav_find_path(
+            0,
+            ZERO,
+            ZERO,
+            std::ptr::null_mut(),
+            0,
+            Out::null(),
+            Out::null(),
+            Out::null(),
+        )
     };
     assert_eq!(rc, ERROR_INVALID_HANDLE);
 }
@@ -79,7 +87,7 @@ fn find_path_refuses_null_waypoints_with_capacity() {
         unsafe { acacia_tiled_nav_load_tile_from_bytes(h, bytes.as_ptr(), bytes.len() as u32) };
     assert!(rc >= 0, "load failed: {rc}");
 
-    let mut count = MaybeUninit::new(u32::MAX);
+    let mut count = u32::MAX;
     // SAFETY: a null waypoint buffer with capacity 8 is refused before any
     // write.
     let rc = unsafe {
@@ -89,9 +97,9 @@ fn find_path_refuses_null_waypoints_with_capacity() {
             ZERO,
             std::ptr::null_mut(),
             8,
-            Some(&mut count),
-            None,
-            None,
+            Out::from(&mut count),
+            Out::null(),
+            Out::null(),
         )
     };
     assert_eq!(rc, ERROR_INVALID_ARG);
@@ -99,8 +107,7 @@ fn find_path_refuses_null_waypoints_with_capacity() {
         peek_last_error(),
         "out_waypoints: null pointer with length 8"
     );
-    // SAFETY: `count` was initialized with `MaybeUninit::new`.
-    assert_eq!(unsafe { count.assume_init() }, u32::MAX);
+    assert_eq!(count, u32::MAX);
     acacia_tiled_nav_destroy(h);
 }
 
@@ -118,9 +125,9 @@ fn load_then_find_path_via_ffi() {
     assert!(rc >= 0, "load failed: {}", rc);
 
     let mut waypoints = [ZERO; 8];
-    let mut count = MaybeUninit::uninit();
-    let mut complete = MaybeUninit::uninit();
-    let mut length = MaybeUninit::uninit();
+    let mut count = 0_u32;
+    let mut complete = 0_u8;
+    let mut length = 0.0_f32;
     // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
     let written = unsafe {
         acacia_tiled_nav_find_path(
@@ -137,20 +144,12 @@ fn load_then_find_path_via_ffi() {
             },
             waypoints.as_mut_ptr(),
             waypoints.len() as u32,
-            Some(&mut count),
-            Some(&mut complete),
-            Some(&mut length),
+            Out::from(&mut count),
+            Out::from(&mut complete),
+            Out::from(&mut length),
         )
     };
     assert!(written > 0, "path was empty (rc={})", written);
-    // SAFETY: a found path writes every out parameter it was given.
-    let (count, complete, length): (u32, u8, f32) = unsafe {
-        (
-            count.assume_init(),
-            complete.assume_init(),
-            length.assume_init(),
-        )
-    };
     assert_eq!(count, written as u32);
     assert_eq!(complete, 1);
     assert!(length > 0.0);

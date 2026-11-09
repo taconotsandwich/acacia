@@ -1,5 +1,5 @@
 use acacia_collections::{BvhHandle, BvhTree};
-use acacia_scripting_core::abi::{Out, out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiAabb3D, FfiBvhHandle, FfiRayHit, report};
 use glam::Vec3;
@@ -88,13 +88,10 @@ pub extern "C" fn acacia_collections_bvh_tree_insert(
 ) -> bool {
     TREES
         .with(tree, |tree| {
-            let out_handle = match required(out_handle) {
-                Ok(out) => out,
-                Err(err) => {
-                    report("out_handle", err);
-                    return false;
-                }
-            };
+            if out_handle.is_null() {
+                report("out_handle", ArgError::Null { len: None });
+                return false;
+            }
             if !validate_aabb(aabb) {
                 return false;
             }
@@ -116,13 +113,10 @@ pub extern "C" fn acacia_collections_bvh_tree_remove(
 ) -> bool {
     TREES
         .with(tree, |tree| {
-            let out_value = match required(out_value) {
-                Ok(out) => out,
-                Err(err) => {
-                    report("out_value", err);
-                    return false;
-                }
-            };
+            if out_value.is_null() {
+                report("out_value", ArgError::Null { len: None });
+                return false;
+            }
             match tree.remove(bvh_handle_from_ffi(handle)) {
                 Some(value) => {
                     out_value.write(value);

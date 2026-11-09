@@ -2,13 +2,13 @@ use super::*;
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor, WindowId,
     WindowSafeArea, WindowState, Windows,
 };
-use std::mem::MaybeUninit;
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -191,14 +191,12 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
             cursor_visible: 1,
             cursor_lock_mode: 0,
         };
-        let mut window_id = MaybeUninit::<u64>::uninit();
+        let mut window_id = 0_u64;
 
         assert_eq!(
-            create(title, &descriptor, Some(&mut window_id)),
+            create(title, &descriptor, Out::from(&mut window_id)),
             StatusCode::Ok
         );
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let window_id = unsafe { window_id.assume_init() };
 
         assert_ne!(window_id, PRIMARY_WINDOW_ID.0);
         assert_eq!(acacia_window_exists(window_id), 1);
@@ -348,11 +346,16 @@ fn window_buffers_name_rejected_arguments() {
         assert_eq!(peek_last_error(), "out_ids: negative length -1");
 
         let descriptor = tool_descriptor();
-        let mut window_id = MaybeUninit::<u64>::uninit();
+        let mut window_id = 0_u64;
         assert_eq!(
             // SAFETY: the null title is rejected before it is read.
             unsafe {
-                acacia_window_create(std::ptr::null(), 4, Some(&descriptor), Some(&mut window_id))
+                acacia_window_create(
+                    std::ptr::null(),
+                    4,
+                    Some(&descriptor),
+                    Out::from(&mut window_id),
+                )
             },
             StatusCode::InvalidArgument
         );
@@ -365,16 +368,16 @@ fn window_buffers_name_rejected_arguments() {
 #[test]
 fn window_create_names_a_null_argument() {
     let descriptor = tool_descriptor();
-    let mut window_id = MaybeUninit::<u64>::uninit();
+    let mut window_id = 0_u64;
 
     assert_eq!(
-        create(b"Tool", &descriptor, None),
+        create(b"Tool", &descriptor, Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_window_id: null pointer");
     assert_eq!(
         // SAFETY: `b"Tool"` spans the length passed with it.
-        unsafe { acacia_window_create(b"Tool".as_ptr(), 4, None, Some(&mut window_id)) },
+        unsafe { acacia_window_create(b"Tool".as_ptr(), 4, None, Out::from(&mut window_id)) },
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "descriptor: null pointer");
@@ -384,7 +387,7 @@ fn window_create_names_a_null_argument() {
 fn create(
     title: &[u8],
     descriptor: &FfiWindowDescriptor,
-    out_window_id: Option<&mut MaybeUninit<u64>>,
+    out_window_id: Out<'_, u64>,
 ) -> StatusCode {
     // SAFETY: `title_ptr` and `title_len` describe the `title` slice.
     unsafe {

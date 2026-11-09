@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component, read_world as with_world, write_world as with_world_mut,
@@ -110,10 +110,9 @@ fn ffi_from_pending_camera(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3D>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -192,10 +191,9 @@ pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| match acacia_render3d::main_camera3d(world) {
         Some((entity, _, _)) => {
@@ -223,10 +221,9 @@ pub extern "C" fn acacia_camera3d_get_exposure_ev100(
     entity: FfiEntity,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);

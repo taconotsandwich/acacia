@@ -45,6 +45,7 @@ fn fitting_and_projection_observe_pending_camera_settings_without_changing_live_
 
 #[test]
 fn fitting_ffi_rejects_null_invalid_and_dead_entities() {
+    use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::camera_2d::acacia_camera2d_fit_zoom;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::types::FfiEntity;
@@ -63,16 +64,15 @@ fn fitting_ffi_rejects_null_invalid_and_dead_entities() {
         let ffi_entity = FfiEntity::from(entity);
         let invalid = FfiVec2 { x: -1.0, y: 1.0 };
         let valid = FfiVec2 { x: 8.0, y: 6.0 };
-        let mut zoom = std::mem::MaybeUninit::new(-1.0);
+        let mut zoom = -1.0_f32;
         let statuses = [
-            acacia_camera2d_fit_zoom(ffi_entity, None, Some(&mut zoom)),
-            acacia_camera2d_fit_zoom(ffi_entity, Some(&valid), None),
-            acacia_camera2d_fit_zoom(ffi_entity, Some(&invalid), Some(&mut zoom)),
-            acacia_camera2d_fit_zoom(dead.into(), Some(&valid), Some(&mut zoom)),
-            acacia_camera2d_fit_zoom(ffi_entity, Some(&valid), Some(&mut zoom)),
+            acacia_camera2d_fit_zoom(ffi_entity, None, Out::from(&mut zoom)),
+            acacia_camera2d_fit_zoom(ffi_entity, Some(&valid), Out::null()),
+            acacia_camera2d_fit_zoom(ffi_entity, Some(&invalid), Out::from(&mut zoom)),
+            acacia_camera2d_fit_zoom(dead.into(), Some(&valid), Out::from(&mut zoom)),
+            acacia_camera2d_fit_zoom(ffi_entity, Some(&valid), Out::from(&mut zoom)),
         ];
-        // SAFETY: `zoom` starts initialized and the export only writes values into it.
-        (statuses, unsafe { zoom.assume_init() })
+        (statuses, zoom)
     })
     .expect("no world is bound");
     assert_eq!(

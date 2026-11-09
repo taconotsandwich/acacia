@@ -66,10 +66,9 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_morph_binding_weight(
     name_len: i32,
     out_weight: Out<'_, f32>,
 ) -> StatusCode {
-    let out_weight = match required(out_weight) {
-        Ok(out) => out,
-        Err(err) => return report("out_weight", err),
-    };
+    if out_weight.is_null() {
+        return report("out_weight", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
     let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,

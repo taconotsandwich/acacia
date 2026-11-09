@@ -1,5 +1,5 @@
 use acacia_loader::catalog::GroupId;
-use acacia_scripting_core::abi::{IdOut, Out, copy_truncating, query_out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, IdOut, Out, copy_truncating, query_out_slice, utf8};
 use acacia_scripting_core::assets::{
     AssetOpError, dispose_group, group_error_at, group_error_count, group_failed_count,
     group_has_failed, group_is_complete, group_loaded_count, group_total_count, load_group,
@@ -42,10 +42,9 @@ pub unsafe extern "C" fn acacia_asset_load_label(
         Ok(label) => label,
         Err(err) => return report("label_ptr", err),
     };
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
     let Some(label) = non_blank(label, "label") else {
         return StatusCode::InvalidArgument;
     };
@@ -102,10 +101,9 @@ pub extern "C" fn acacia_group_error_id(
     index: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    let out_asset_id_ptr = match required(out_asset_id_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id_ptr", err),
-    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
+    }
 
     let (id, _) = match error_at(handle, index) {
         Ok(error) => error,
@@ -175,10 +173,9 @@ pub unsafe extern "C" fn acacia_asset_preload(
         Ok(label) => label,
         Err(err) => return report("label_ptr", err),
     };
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
     let Some(label) = non_blank(label, "label") else {
         return StatusCode::InvalidArgument;
     };
@@ -196,10 +193,9 @@ pub unsafe extern "C" fn acacia_asset_preload(
 /// Returns a group handle via `out_handle`.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_load_group(group_id: u32, out_handle: Out<'_, u64>) -> StatusCode {
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
 
     match asset_op(|world| load_group(world, GroupId(group_id))) {
         Ok(handle) => {

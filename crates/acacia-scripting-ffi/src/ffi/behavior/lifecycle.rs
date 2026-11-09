@@ -1,6 +1,6 @@
 use acacia_behavior::{BehaviorInstance, BehaviorInstanceId, BehaviorRuntimeSet, BehaviorVm};
 use acacia_core::ComponentTypeId;
-use acacia_scripting_core::abi::{Out, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -19,10 +19,9 @@ pub unsafe extern "C" fn acacia_behavior_create(
     graph_len: i32,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
     out_handle.write(0);
     // SAFETY: C# passes `graph_ptr` as `graph_len` readable bytes.
     let graph = match unsafe { slice(graph_ptr, graph_len) } {

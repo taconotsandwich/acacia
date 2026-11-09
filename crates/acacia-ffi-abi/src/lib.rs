@@ -6,7 +6,9 @@
 //!
 //! - single values: [`In`], [`Out`], [`IdIn`] and [`IdOut`] are ABI-identical
 //!   to `*const T` / `*mut T`, so an export declares them as its parameter
-//!   types, and [`required`] turns a null into [`ArgError::Null`];
+//!   types. [`required`] turns a null input into [`ArgError::Null`], and an
+//!   [`Out`] can only report a null or take one whole value, which
+//!   [`out_value`] reads back without `unsafe`;
 //! - buffers: [`slice`], [`slice_mut`], [`out_slice`] and [`utf8`] check a
 //!   pointer and length pair and return a slice or an [`ArgError`], and
 //!   [`query_out_slice`] also treats a null output pointer as a size query;
@@ -25,6 +27,7 @@ extern crate std;
 mod error;
 mod handle;
 mod len;
+mod out;
 mod read;
 mod write;
 
@@ -33,6 +36,7 @@ use core::mem::MaybeUninit;
 pub use error::ArgError;
 pub use handle::HandleTable;
 pub use len::Len;
+pub use out::{Out, out_value};
 pub use read::{c_str, out_slice, query_out_slice, slice, slice_mut, utf8};
 pub use write::{Copied, copy_exact, copy_truncating};
 
@@ -42,31 +46,24 @@ pub use write::{Copied, copy_exact, copy_truncating};
 /// an initialized `T` that stays unchanged for the call.
 pub type In<'a, T> = Option<&'a T>;
 
-/// A single-value output parameter, ABI-identical to `*mut T`.
-///
-/// `None` is a null pointer. Otherwise the caller passes an aligned pointer to
-/// a writable `T` slot, initialized or not, that nothing else touches for the
-/// call. The export fills it with [`MaybeUninit::write`].
-pub type Out<'a, T> = Option<&'a mut MaybeUninit<T>>;
-
 /// A 16-byte id input parameter, ABI-identical to `*const [u8; 16]`.
 pub type IdIn<'a> = In<'a, [u8; 16]>;
 
 /// A 16-byte id output parameter, ABI-identical to `*mut [u8; 16]`.
 pub type IdOut<'a> = Out<'a, [u8; 16]>;
 
-/// Unwraps a single-value parameter, turning a null pointer into
+/// Unwraps a single-value input, turning a null pointer into
 /// [`ArgError::Null`] without a length.
 ///
 /// ```
-/// use acacia_ffi_abi::{ArgError, Out, required};
+/// use acacia_ffi_abi::{ArgError, In, required};
 ///
-/// fn write_answer(out: Out<'_, u32>) -> Result<(), ArgError> {
-///     required(out)?.write(42);
-///     Ok(())
+/// fn doubled(value: In<'_, u32>) -> Result<u32, ArgError> {
+///     Ok(required(value)? * 2)
 /// }
 ///
-/// assert_eq!(write_answer(None), Err(ArgError::Null { len: None }));
+/// assert_eq!(doubled(Some(&21)), Ok(42));
+/// assert_eq!(doubled(None), Err(ArgError::Null { len: None }));
 /// ```
 ///
 /// # Errors
@@ -80,9 +77,21 @@ const fn same_layout<A, B>() -> bool {
     size_of::<A>() == size_of::<B>() && align_of::<A>() == align_of::<B>()
 }
 
-// The language guarantees these: `Option<&T>` uses the null-pointer niche and
-// `MaybeUninit<T>` is `repr(transparent)`. The asserts keep the aliases honest.
+// The language guarantees these: `Option<&T>` and `Option<&mut T>` use the
+// null-pointer niche, `MaybeUninit<T>` has the layout of `T`, and `Out` is
+// `repr(transparent)` over `Option<&mut MaybeUninit<T>>`. The asserts keep the
+// aliases and the newtype honest.
 const _: () = {
+    assert!(same_layout::<Option<&'static mut MaybeUninit<u8>>, *mut u8>());
+    assert!(same_layout::<Option<&'static mut MaybeUninit<u64>>, *mut u64>());
+    assert!(same_layout::<
+        Out<'static, u8>,
+        Option<&'static mut MaybeUninit<u8>>,
+    >());
+    assert!(same_layout::<
+        Out<'static, u64>,
+        Option<&'static mut MaybeUninit<u64>>,
+    >());
     assert!(same_layout::<In<'static, u8>, *const u8>());
     assert!(same_layout::<In<'static, u64>, *const u64>());
     assert!(same_layout::<In<'static, [f32; 4]>, *const [f32; 4]>());

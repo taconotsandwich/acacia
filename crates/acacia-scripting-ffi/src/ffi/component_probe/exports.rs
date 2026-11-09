@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -55,10 +55,9 @@ pub extern "C" fn acacia_component_first(
     category: u32,
     out_kind: Out<'_, u32>,
 ) -> StatusCode {
-    let out_kind = match required(out_kind) {
-        Ok(out) => out,
-        Err(err) => return report("out_kind", err),
-    };
+    if out_kind.is_null() {
+        return report("out_kind", ArgError::Null { len: None });
+    }
 
     if !managed_component_category_exists(category) {
         set_last_error("unknown managed component category");
@@ -95,10 +94,9 @@ pub extern "C" fn acacia_component_count(
     category: u32,
     out_count: Out<'_, u32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
 
     if !managed_component_category_exists(category) {
         set_last_error("unknown managed component category");
@@ -132,10 +130,9 @@ pub extern "C" fn acacia_component_at(
     index: u32,
     out_kind: Out<'_, u32>,
 ) -> StatusCode {
-    let out_kind = match required(out_kind) {
-        Ok(out) => out,
-        Err(err) => return report("out_kind", err),
-    };
+    if out_kind.is_null() {
+        return report("out_kind", ArgError::Null { len: None });
+    }
 
     if !managed_component_category_exists(category) {
         set_last_error("unknown managed component category");

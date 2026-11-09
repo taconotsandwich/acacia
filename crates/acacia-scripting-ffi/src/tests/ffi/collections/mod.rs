@@ -1,6 +1,7 @@
 use super::*;
-use acacia_scripting_core::FfiRayHit;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::{FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle};
 use std::mem::MaybeUninit;
 
 fn ffi_aabb(min: Vec3, max: Vec3) -> FfiAabb3D {
@@ -9,6 +10,28 @@ fn ffi_aabb(min: Vec3, max: Vec3) -> FfiAabb3D {
 
 fn unit_aabb_at(center: Vec3) -> FfiAabb3D {
     ffi_aabb(center - Vec3::splat(0.5), center + Vec3::splat(0.5))
+}
+
+fn blank_spatial_handle() -> FfiSpatialHandle {
+    FfiSpatialHandle {
+        index: 0,
+        generation: 0,
+    }
+}
+
+fn blank_bvh_handle() -> FfiBvhHandle {
+    FfiBvhHandle {
+        index: 0,
+        generation: 0,
+    }
+}
+
+fn blank_nearest() -> FfiNearestResult {
+    FfiNearestResult {
+        value: 0,
+        position: Vec3::ZERO,
+        distance_sq: 0.0,
+    }
 }
 
 fn empty_kd_tree() -> u64 {
@@ -27,12 +50,12 @@ fn spatial_map_zero_handle_ops_are_no_ops() {
     acacia_collections_spatial_map_clear(0);
     acacia_collections_spatial_map_rebuild(0);
     assert_eq!(acacia_collections_spatial_map_len(0), 0);
-    let mut handle = MaybeUninit::uninit();
+    let mut handle = blank_spatial_handle();
     assert!(!acacia_collections_spatial_map_insert(
         0,
         unit_aabb_at(Vec3::ZERO),
         42,
-        Some(&mut handle),
+        Out::from(&mut handle),
     ));
 }
 
@@ -44,12 +67,12 @@ fn collections_refuse_stale_double_disposed_and_forged_handles() {
     for live in [map, kd, bvh] {
         assert_ne!(live, 0);
     }
-    let mut handle = MaybeUninit::uninit();
+    let mut handle = blank_spatial_handle();
     assert!(acacia_collections_spatial_map_insert(
         map,
         unit_aabb_at(Vec3::ZERO),
         7,
-        Some(&mut handle),
+        Out::from(&mut handle),
     ));
 
     // A forged id keeps the slot index but flips a generation bit.
@@ -71,23 +94,23 @@ fn collections_refuse_stale_double_disposed_and_forged_handles() {
         map,
         unit_aabb_at(Vec3::ZERO),
         8,
-        Some(&mut handle),
+        Out::from(&mut handle),
     ));
     acacia_collections_spatial_map_clear(map);
     assert_eq!(acacia_collections_kd_tree_len(kd), 0);
-    let mut nearest = MaybeUninit::uninit();
+    let mut nearest = blank_nearest();
     assert!(!acacia_collections_kd_tree_nearest(
         kd,
         Vec3::ZERO,
-        Some(&mut nearest)
+        Out::from(&mut nearest)
     ));
     assert_eq!(acacia_collections_bvh_tree_len(bvh), 0);
-    let mut bvh_handle = MaybeUninit::uninit();
+    let mut bvh_handle = blank_bvh_handle();
     assert!(!acacia_collections_bvh_tree_insert(
         bvh,
         unit_aabb_at(Vec3::ZERO),
         9,
-        Some(&mut bvh_handle),
+        Out::from(&mut bvh_handle),
     ));
     acacia_collections_bvh_tree_rebuild(bvh);
 
@@ -104,19 +127,27 @@ fn collections_outputs_name_a_null_argument() {
         map,
         unit_aabb_at(Vec3::ZERO),
         1,
-        None
+        Out::null()
     ));
     assert_eq!(peek_last_error(), "out_handle: null pointer");
     let handle = acacia_scripting_core::FfiSpatialHandle {
         index: 0,
         generation: 0,
     };
-    assert!(!acacia_collections_spatial_map_remove(map, handle, None));
+    assert!(!acacia_collections_spatial_map_remove(
+        map,
+        handle,
+        Out::null()
+    ));
     assert_eq!(peek_last_error(), "out_value: null pointer");
     acacia_collections_spatial_map_dispose(map);
 
     let kd = empty_kd_tree();
-    assert!(!acacia_collections_kd_tree_nearest(kd, Vec3::ZERO, None));
+    assert!(!acacia_collections_kd_tree_nearest(
+        kd,
+        Vec3::ZERO,
+        Out::null()
+    ));
     assert_eq!(peek_last_error(), "out_result: null pointer");
     acacia_collections_kd_tree_dispose(kd);
 
@@ -125,7 +156,7 @@ fn collections_outputs_name_a_null_argument() {
         bvh,
         unit_aabb_at(Vec3::ZERO),
         1,
-        None
+        Out::null()
     ));
     assert_eq!(peek_last_error(), "out_handle: null pointer");
     acacia_collections_bvh_tree_dispose(bvh);
@@ -223,28 +254,28 @@ fn collections_ffi_rejects_invalid_geometry() {
     let kd = empty_kd_tree();
     let bvh = empty_bvh_tree();
 
-    let mut spatial_handle = MaybeUninit::uninit();
+    let mut spatial_handle = blank_spatial_handle();
     assert!(!acacia_collections_spatial_map_insert(
         map,
         inverted_aabb,
         42,
-        Some(&mut spatial_handle),
+        Out::from(&mut spatial_handle),
     ));
     assert_eq!(acacia_collections_spatial_map_len(map), 0);
 
-    let mut nearest = MaybeUninit::uninit();
+    let mut nearest = blank_nearest();
     assert!(!acacia_collections_kd_tree_nearest(
         kd,
         Vec3::new(0.0, 0.0, f32::NAN),
-        Some(&mut nearest),
+        Out::from(&mut nearest),
     ));
 
-    let mut bvh_handle = MaybeUninit::uninit();
+    let mut bvh_handle = blank_bvh_handle();
     assert!(!acacia_collections_bvh_tree_insert(
         bvh,
         invalid_aabb,
         7,
-        Some(&mut bvh_handle),
+        Out::from(&mut bvh_handle),
     ));
     assert_eq!(acacia_collections_bvh_tree_len(bvh), 0);
 
@@ -279,7 +310,7 @@ fn collections_ffi_rejects_invalid_geometry() {
             0
         );
         assert_eq!(
-            acacia_collections_kd_tree_k_nearest(kd, Vec3::ZERO, -1, nearest.as_mut_ptr(), 1),
+            acacia_collections_kd_tree_k_nearest(kd, Vec3::ZERO, -1, &raw mut nearest, 1),
             0
         );
 

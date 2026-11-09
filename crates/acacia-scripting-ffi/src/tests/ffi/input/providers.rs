@@ -1,4 +1,6 @@
 use super::*;
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::out_value;
 use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 
 static PANEL_CONTEXT: AtomicU64 = AtomicU64::new(0);
@@ -18,27 +20,25 @@ fn binding_panel_calls_the_typed_provider_callback() {
         let context = acacia_input_provider_create(0, Some(record_panel));
         assert_ne!(context, 0);
         let name = b"Pad";
-        let mut device = MaybeUninit::uninit();
         // SAFETY: `name` borrows the static 3-byte literal `Pad` and its exact length is passed as
         // `name_len`; `device` is a local slot borrowed exclusively for the out parameter.
-        let status = unsafe {
+        let (status, _) = out_value(|out| unsafe {
             acacia_input_provider_add_device(
                 context,
                 layout,
                 name.as_ptr(),
                 name.len() as i32,
                 0,
-                Some(&mut device),
+                out,
             )
-        };
+        });
         assert_eq!(status, StatusCode::Ok);
-        let mut opened = MaybeUninit::uninit();
+        let mut opened = 0_u8;
         assert_eq!(
-            acacia_input_open_binding_panel(0, Some(&mut opened)),
+            acacia_input_open_binding_panel(0, Out::from(&mut opened)),
             StatusCode::Ok
         );
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        assert_eq!(unsafe { opened.assume_init() }, 1);
+        assert_eq!(opened, 1);
         assert_eq!(PANEL_CONTEXT.load(Ordering::Relaxed), context);
         assert_eq!(PANEL_USER.load(Ordering::Relaxed), 0);
         assert_eq!(acacia_input_provider_close(context), StatusCode::Ok);

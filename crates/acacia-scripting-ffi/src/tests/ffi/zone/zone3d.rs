@@ -3,13 +3,13 @@ use acacia_binary::binary_value;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, HandleState};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::ZoneProfile;
 use glam::Vec3;
-use std::mem::MaybeUninit;
 
 fn zone_world() -> World {
     let mut world = World::new();
@@ -50,10 +50,12 @@ fn defaults() -> FfiZone3D {
 }
 
 fn get(entity: FfiEntity) -> Result<FfiZone3D, StatusCode> {
-    let mut out = MaybeUninit::uninit();
-    match acacia_zone3d_get(entity, Some(&mut out)) {
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+    let mut out = FfiZone3D {
+        layers: 0,
+        ..defaults()
+    };
+    match acacia_zone3d_get(entity, Out::from(&mut out)) {
+        StatusCode::Ok => Ok(out),
         status => Err(status),
     }
 }
@@ -244,7 +246,7 @@ fn null_pointers_are_refused() {
     enter_world(&mut world, |_| {
         let entity = create_zone();
 
-        let status = acacia_zone3d_get(entity, None);
+        let status = acacia_zone3d_get(entity, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
         let status = acacia_zone3d_set(entity, None);

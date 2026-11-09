@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use acacia_scripting_core::abi::{self, Len, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, Len, Out};
 
 use crate::core::transport::quic::{
     MAX_CERTIFICATE_CHAIN_LENGTH, MAX_CERTIFICATE_DER_BYTES, MAX_PRIVATE_KEY_DER_BYTES,
@@ -143,14 +143,12 @@ pub unsafe extern "C" fn acacia_net_quic_generate_local_development_identity(
     private_key_capacity: i32,
     out_private_key_len: Out<'_, i32>,
 ) -> u32 {
-    let out_certificate_len = match required(out_certificate_len) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_certificate_len", err),
-    };
-    let out_private_key_len = match required(out_private_key_len) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_private_key_len", err),
-    };
+    if out_certificate_len.is_null() {
+        return bad_arg("out_certificate_len", ArgError::Null { len: None });
+    }
+    if out_private_key_len.is_null() {
+        return bad_arg("out_private_key_len", ArgError::Null { len: None });
+    }
     let certificate_capacity = match certificate_capacity.to_usize() {
         Ok(capacity) => capacity,
         Err(err) => return bad_arg("certificate_capacity", err),
@@ -208,11 +206,11 @@ fn start_quic_authority(
     out_validator_lease: Out<'_, u64>,
     server: impl FnOnce() -> Result<(SocketAddr, QuicServerIdentity), u32>,
 ) -> u32 {
-    let out_validator_lease = match required(out_validator_lease) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_validator_lease", err),
-    };
-    out_validator_lease.write(0);
+    if out_validator_lease.is_null() {
+        return bad_arg("out_validator_lease", ArgError::Null { len: None });
+    }
+    let mut out_validator_lease = out_validator_lease;
+    out_validator_lease.reborrow().write(0);
     if let Some(code) = reject_managed_play_service_start() {
         return code;
     }

@@ -2,12 +2,12 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_video::{
     BackendId, PlaybackSession, PlaybackState, Readiness, SourceRequest, VideoError,
     VideoErrorCategory, VideoFit, VideoSurfaceId,
 };
-use std::mem::MaybeUninit;
 
 fn blank_snapshot() -> FfiVideoSnapshot {
     FfiVideoSnapshot {
@@ -59,10 +59,9 @@ fn world_with_surface() -> (World, VideoSurfaceId) {
 }
 
 fn read(surface: u64) -> (StatusCode, FfiVideoSnapshot) {
-    let mut snapshot = MaybeUninit::new(blank_snapshot());
-    let status = acacia_video_read_snapshot(VIDEO_ABI_V1, surface, Some(&mut snapshot));
-    // SAFETY: the slot starts initialized and the export only ever writes a whole snapshot.
-    (status, unsafe { snapshot.assume_init() })
+    let mut snapshot = blank_snapshot();
+    let status = acacia_video_read_snapshot(VIDEO_ABI_V1, surface, Out::from(&mut snapshot));
+    (status, snapshot)
 }
 
 fn read_message() -> String {
@@ -105,18 +104,16 @@ fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
     let mut before = blank_snapshot();
     before.surface = 0xABCD;
     before.abi_version = u32::MAX;
-    let mut snapshot = MaybeUninit::new(before);
+    let mut snapshot = before;
 
     for (version, reason) in [
         (0, "predates first supported version"),
         (u32::MAX, "is newer than supported version"),
     ] {
-        let status = acacia_video_read_snapshot(version, 1, Some(&mut snapshot));
+        let status = acacia_video_read_snapshot(version, 1, Out::from(&mut snapshot));
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
-            // SAFETY: the slot starts initialized and the export only ever writes a whole snapshot.
-            unsafe { snapshot.assume_init() },
-            before,
+            snapshot, before,
             "ABI rejection must not write the output record"
         );
 

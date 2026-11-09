@@ -18,11 +18,9 @@
     }
 
     fn get_cam(entity: FfiEntity) -> FfiCamera3D {
-        let mut out = MaybeUninit::<FfiCamera3D>::uninit();
-        let status = acacia_camera3d_get(entity, Some(&mut out));
+        let (status, out) = out_value(|out| acacia_camera3d_get(entity, out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        unsafe { out.assume_init() }
+        out
     }
 
     /// Read-your-writes: in deferred mode, `acacia_camera3d_set` then
@@ -243,10 +241,7 @@
             enter_deferred();
             begin_script_overlay();
             camera.zone_layers = 0b0101;
-            assert_eq!(
-                acacia_camera3d_set(entity, Some(&camera)),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_camera3d_set(entity, Some(&camera)), StatusCode::Ok);
             assert_eq!(
                 acacia_camera3d_set_culling_mask(entity, 0b10),
                 StatusCode::Ok
@@ -275,20 +270,14 @@
         enter_world(&mut world, |scope| {
             let entity = acacia_entity_create();
             let data = FfiCamera3D::default();
-            assert_eq!(
-                acacia_camera3d_set(entity, Some(&data)),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_camera3d_set(entity, Some(&data)), StatusCode::Ok);
             enter_deferred();
             begin_script_overlay();
             let edited = FfiCamera3D {
                 environment_effects: acacia_render::EnvironmentEffects::FOG.bits(),
                 ..data
             };
-            assert_eq!(
-                acacia_camera3d_set(entity, Some(&edited)),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_camera3d_set(entity, Some(&edited)), StatusCode::Ok);
             assert_eq!(
                 get_cam(entity).environment_effects,
                 edited.environment_effects

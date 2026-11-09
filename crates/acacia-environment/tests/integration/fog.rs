@@ -5,13 +5,15 @@ use acacia_environment::ffi::{
 use acacia_environment::{VolumetricFog, register_fog_descriptor};
 
 fn get_fog(entity: Entity) -> FfiVolumetricFog {
-    let mut value = MaybeUninit::uninit();
+    let mut value = FfiVolumetricFog {
+        anisotropy: 1.0,
+        ..FfiVolumetricFog::from(&VolumetricFog::default())
+    };
     assert_eq!(
-        acacia_environment_fog_get(entity.into(), Some(&mut value)),
+        acacia_environment_fog_get(entity.into(), Out::from(&mut value)),
         StatusCode::Ok
     );
-    // SAFETY: the getter wrote `value` before it returned `Ok`.
-    unsafe { value.assume_init() }
+    value
 }
 
 #[test]
@@ -95,7 +97,7 @@ fn fog_rejects_nonfinite_coefficients_and_invalid_pointer_calls() {
         .is_err()
     );
     assert_eq!(
-        acacia_environment_fog_get(FfiEntity(1), None),
+        acacia_environment_fog_get(FfiEntity(1), Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_data: null pointer");

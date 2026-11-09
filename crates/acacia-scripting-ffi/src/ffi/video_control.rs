@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::status::StatusCode;
@@ -117,13 +117,10 @@ pub extern "C" fn acacia_video_read_snapshot(
         park_message(String::new());
         return status;
     }
-    let out_snapshot = match required(out_snapshot) {
-        Ok(out) => out,
-        Err(err) => {
-            park_message(String::new());
-            return report("out_snapshot", err);
-        }
-    };
+    if out_snapshot.is_null() {
+        park_message(String::new());
+        return report("out_snapshot", ArgError::Null { len: None });
+    }
     let token = VideoSurfaceToken::from_raw(surface);
     if token == VideoSurfaceToken::NONE {
         set_last_error("video surface token names no surface");

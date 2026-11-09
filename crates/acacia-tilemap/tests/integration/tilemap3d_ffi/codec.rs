@@ -244,10 +244,16 @@ fn ffi_tile_data_refuses_bad_bytes_and_null_handles() {
     assert!(!peek_last_error().is_empty());
     // SAFETY: a null pointer with a nonzero length is refused before it is
     // read.
-    assert_eq!(unsafe { acacia_tilemap3d_tile_data_decode(std::ptr::null(), 4) }, 0);
+    assert_eq!(
+        unsafe { acacia_tilemap3d_tile_data_decode(std::ptr::null(), 4) },
+        0
+    );
     assert_eq!(peek_last_error(), "bytes_ptr: null pointer with length 4");
     // SAFETY: a negative length is refused before `junk` is read.
-    assert_eq!(unsafe { acacia_tilemap3d_tile_data_decode(junk.as_ptr(), -1) }, 0);
+    assert_eq!(
+        unsafe { acacia_tilemap3d_tile_data_decode(junk.as_ptr(), -1) },
+        0
+    );
     assert_eq!(peek_last_error(), "bytes_ptr: negative length -1");
 
     let mut out = Slot::new([0i32; 6]);
@@ -281,7 +287,7 @@ fn ffi_tile_data_refuses_bad_bytes_and_null_handles() {
     };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out_cells: negative length -1");
-    let status = acacia_tilemap3d_tile_data_get_cell_bounds(data, None);
+    let status = acacia_tilemap3d_tile_data_get_cell_bounds(data, Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out_bounds: null pointer");
 

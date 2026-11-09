@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 use dashmap::DashMap;
 
 use acacia_node::{LoadedNodeOwner, NodeLoadOperation};
-use acacia_scripting_core::abi::{IdIn, IdOut, Out, out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, Out, out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
@@ -37,14 +37,12 @@ pub unsafe extern "C" fn acacia_node_load(
         Ok(path) => path,
         Err(err) => return report("path_ptr", err),
     };
-    let out_root_entity = match required(out_root_entity) {
-        Ok(out) => out,
-        Err(err) => return report("out_root_entity", err),
-    };
-    let out_node_id = match required(out_node_id) {
-        Ok(out) => out,
-        Err(err) => return report("out_node_id", err),
-    };
+    if out_root_entity.is_null() {
+        return report("out_root_entity", ArgError::Null { len: None });
+    }
+    if out_node_id.is_null() {
+        return report("out_node_id", ArgError::Null { len: None });
+    }
     let path_str = match require_non_blank(path_str, "path") {
         Ok(path) => path,
         Err(status) => return status,
@@ -252,10 +250,9 @@ pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capaci
 /// Returns `StatusCode::Ok` if written, `StatusCode::NotFound` if not yet available.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_get_node_id(handle: u64, out: IdOut<'_>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match node_load_ops().get(&handle) {
         Some(op) => match op.node_id() {
@@ -285,10 +282,9 @@ pub extern "C" fn acacia_node_load_get_root(
         Ok(bytes) => bytes,
         Err(err) => return report("node_id_ptr", err),
     };
-    let out_root_entity = match required(out_root_entity) {
-        Ok(out) => out,
-        Err(err) => return report("out_root_entity", err),
-    };
+    if out_root_entity.is_null() {
+        return report("out_root_entity", ArgError::Null { len: None });
+    }
     let node_id = match parse_node_id(node_id_ptr) {
         Ok(node_id) => node_id,
         Err(status) => return status,

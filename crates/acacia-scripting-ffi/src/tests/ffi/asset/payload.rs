@@ -1,5 +1,3 @@
-#[cfg(feature = "acacia-rendering3d")]
-use std::mem::MaybeUninit;
 #[cfg(feature = "acacia-audio")]
 use std::sync::Arc;
 
@@ -23,6 +21,8 @@ use crate::ffi::asset::{
 };
 #[cfg(feature = "acacia-rendering")]
 use acacia_scripting_core::StatusCode;
+#[cfg(feature = "acacia-rendering3d")]
+use acacia_scripting_core::abi::{Out, out_value};
 
 #[test]
 fn binary_asset_bytes_negative_len_returns_negative() {
@@ -146,14 +146,11 @@ fn diffusion_profile_values_copy_every_field_in_order() {
     }));
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&typed));
 
-    let mut values = MaybeUninit::<[f32; 10]>::uninit();
-    let status = acacia_material_diffusion_profile_values(handle, Some(&mut values));
+    let (status, values) = out_value(|out| acacia_material_diffusion_profile_values(handle, out));
 
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
-        // SAFETY: the export returned `Ok`, and its only `Ok` path is `out_ptr.write(values)`,
-        // which initializes all ten `f32`s of this slot.
-        unsafe { values.assume_init() },
+        values,
         [1.0, 0.4, 0.25, 0.004, 0.9, 0.3, 0.2, 1.33, 0.001, 0.01]
     );
     assert_eq!(acacia_handle_release(handle), StatusCode::Ok);
@@ -165,16 +162,14 @@ fn diffusion_profile_values_refuse_other_handles_and_a_null_output() {
     use acacia_scripting_core::StatusCode;
 
     let text = make_loaded_text_handle("not a profile");
-    let mut values = MaybeUninit::new([0.0f32; 10]);
+    let mut values = [0.0f32; 10];
 
     for handle in [99999, text] {
-        let status = acacia_material_diffusion_profile_values(handle, Some(&mut values));
+        let status = acacia_material_diffusion_profile_values(handle, Out::from(&mut values));
         assert_eq!(status, StatusCode::InvalidArgument);
     }
-    let status = acacia_material_diffusion_profile_values(text, None);
+    let status = acacia_material_diffusion_profile_values(text, Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    let values = unsafe { values.assume_init() };
     assert_eq!(values, [0.0; 10], "a refused call writes nothing");
 
     acacia_handle_release(text);
@@ -192,19 +187,17 @@ fn diffusion_profile_values_refuse_pending_and_released_profiles() {
     let typed = Handle::<DiffusionProfile>::new(AssetId::new());
     typed.set_loading();
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&typed));
-    let mut values = MaybeUninit::new([42.0f32; 10]);
+    let mut values = [42.0f32; 10];
     assert_eq!(
-        acacia_material_diffusion_profile_values(handle, Some(&mut values)),
+        acacia_material_diffusion_profile_values(handle, Out::from(&mut values)),
         StatusCode::InvalidArgument
     );
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    assert_eq!(unsafe { values.assume_init() }, [42.0; 10]);
+    assert_eq!(values, [42.0; 10]);
     assert!(typed.set_loaded(DiffusionProfile::default()));
     assert_eq!(acacia_handle_release(handle), StatusCode::Ok);
     assert_eq!(
-        acacia_material_diffusion_profile_values(handle, Some(&mut values)),
+        acacia_material_diffusion_profile_values(handle, Out::from(&mut values)),
         StatusCode::InvalidArgument
     );
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    assert_eq!(unsafe { values.assume_init() }, [42.0; 10]);
+    assert_eq!(values, [42.0; 10]);
 }

@@ -3,7 +3,7 @@ use crate::{
     Terrain3D, TileSampleData, TileSplatSample, is_hole_at_world_xz, try_sample_normal_world_xz,
     try_sample_splat_world_xz, try_sample_terrain_height_world_xz,
 };
-use acacia_scripting_core::abi::{Out, copy_truncating, out_slice, required};
+use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -26,10 +26,9 @@ pub extern "C" fn acacia_terrain_try_sample_height(
     world_z: f32,
     out_height: Out<'_, f32>,
 ) -> StatusCode {
-    let out_height = match required(out_height) {
-        Ok(out_height) => out_height,
-        Err(err) => return report("out_height", err),
-    };
+    if out_height.is_null() {
+        return report("out_height", ArgError::Null { len: None });
+    }
     if !world_x.is_finite() || !world_z.is_finite() {
         set_last_error("terrain sample position must be finite");
         return StatusCode::InvalidArgument;
@@ -141,18 +140,15 @@ pub extern "C" fn acacia_terrain_sample_normal(
     out_ny: Out<'_, f32>,
     out_nz: Out<'_, f32>,
 ) -> StatusCode {
-    let out_nx = match required(out_nx) {
-        Ok(out_nx) => out_nx,
-        Err(err) => return report("out_nx", err),
-    };
-    let out_ny = match required(out_ny) {
-        Ok(out_ny) => out_ny,
-        Err(err) => return report("out_ny", err),
-    };
-    let out_nz = match required(out_nz) {
-        Ok(out_nz) => out_nz,
-        Err(err) => return report("out_nz", err),
-    };
+    if out_nx.is_null() {
+        return report("out_nx", ArgError::Null { len: None });
+    }
+    if out_ny.is_null() {
+        return report("out_ny", ArgError::Null { len: None });
+    }
+    if out_nz.is_null() {
+        return report("out_nz", ArgError::Null { len: None });
+    }
     if !world_x.is_finite() || !world_z.is_finite() {
         set_last_error("terrain normal position must be finite");
         return StatusCode::InvalidArgument;

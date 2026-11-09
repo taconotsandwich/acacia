@@ -1,13 +1,12 @@
     #[test]
     fn get_main_null_ptr() {
-        let status = acacia_camera3d_get_main(None);
+        let status = acacia_camera3d_get_main(Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]
     fn get_main_no_world() {
-        let mut out = MaybeUninit::<FfiEntity>::uninit();
-        let status = acacia_camera3d_get_main(Some(&mut out));
+        let status = acacia_camera3d_get_main(Out::from(&mut FfiEntity(u64::MAX)));
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -15,8 +14,7 @@
     fn get_main_no_cameras() {
         let mut world = setup_world();
         enter_world(&mut world, |_| {
-            let mut out = MaybeUninit::<FfiEntity>::uninit();
-            let status = acacia_camera3d_get_main(Some(&mut out));
+            let status = acacia_camera3d_get_main(Out::from(&mut FfiEntity(u64::MAX)));
             assert_eq!(status, StatusCode::ComponentNotFound);
         })
         .expect("no world is bound");
@@ -43,11 +41,10 @@
     }
 
     fn main_camera() -> FfiEntity {
-        let mut out = MaybeUninit::<FfiEntity>::uninit();
-        let status = acacia_camera3d_get_main(Some(&mut out));
+        let mut out = FfiEntity(u64::MAX);
+        let status = acacia_camera3d_get_main(Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        unsafe { out.assume_init() }
+        out
     }
 
     #[test]

@@ -1,5 +1,3 @@
-use std::mem::MaybeUninit;
-
 use acacia_environment::ffi::{FfiAtmosphere, acacia_environment_atmosphere_medium};
 use acacia_environment::ffi_medium::*;
 use acacia_environment::{Atmosphere, AtmosphereMedium};
@@ -13,32 +11,50 @@ type AltitudeQuery = extern "C" fn(Medium<'_>, f32, Out<'_, f32>) -> StatusCode;
 type RayQuery = extern "C" fn(Medium<'_>, f32, f32, Out<'_, f32>) -> StatusCode;
 type SegmentQuery = extern "C" fn(Medium<'_>, f32, f32, f32, Out<'_, FfiVec3>) -> StatusCode;
 
+/// A vector no query writes: every queried vector is non-negative.
+const NEGATIVE: FfiVec3 = FfiVec3 {
+    x: -1.0,
+    y: -1.0,
+    z: -1.0,
+};
+
 fn vector(value: FfiVec3) -> Vec3 {
     Vec3::new(value.x, value.y, value.z)
 }
 
-/// What `query` wrote to a fresh output, or the status it failed with.
-fn queried<T>(query: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
-    let mut out = MaybeUninit::uninit();
-    match query(Some(&mut out)) {
-        // SAFETY: every query writes its output before it returns `Ok`.
-        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
-        status => Err(status),
+/// A medium no query writes: its top lies below its ground.
+fn blank_medium() -> FfiAtmosphereMedium {
+    FfiAtmosphereMedium {
+        top_radius: 0.0,
+        ..FfiAtmosphereMedium::from(AtmosphereMedium::EARTH)
+    }
+}
+
+/// What `query` wrote over `before`, or the status it failed with.
+fn queried<T: Copy>(
+    before: T,
+    query: impl FnOnce(Out<'_, T>) -> StatusCode,
+) -> Result<T, StatusCode> {
+    match after_query(before, query) {
+        (StatusCode::Ok, value) => Ok(value),
+        (status, _) => Err(status),
     }
 }
 
 /// The output after a query ran against one that already held `before`.
-fn after_query<T>(before: T, query: impl FnOnce(Out<'_, T>) -> StatusCode) -> (StatusCode, T) {
-    let mut out = MaybeUninit::new(before);
-    let status = query(Some(&mut out));
-    // SAFETY: `out` started initialised and a query only ever writes a whole value.
-    (status, unsafe { out.assume_init() })
+fn after_query<T: Copy>(
+    before: T,
+    query: impl FnOnce(Out<'_, T>) -> StatusCode,
+) -> (StatusCode, T) {
+    let mut out = before;
+    let status = query(Out::from(&mut out));
+    (status, out)
 }
 
 #[test]
 fn medium_queries_share_the_rust_model_without_a_world() {
     let native = AtmosphereMedium::EARTH;
-    let medium = queried(|out| acacia_environment_medium_earth(out)).unwrap();
+    let medium = queried(blank_medium(), |out| acacia_environment_medium_earth(out)).unwrap();
     assert_eq!(AtmosphereMedium::from(medium), native);
     for (query, expected) in [
         (
@@ -54,10 +70,16 @@ fn medium_queries_share_the_rust_model_without_a_world() {
             native.ozone_density(2.0),
         ),
     ] {
-        assert_eq!(queried(|out| query(Some(&medium), 2.0, out)), Ok(expected));
+        assert_eq!(
+            queried(-1.0, |out| query(Some(&medium), 2.0, out)),
+            Ok(expected)
+        );
     }
     assert_eq!(
-        queried(|out| acacia_environment_medium_thickness(Some(&medium), out)),
+        queried(-1.0, |out| acacia_environment_medium_thickness(
+            Some(&medium),
+            out
+        )),
         Ok(native.thickness())
     );
     let r = native.bottom_radius + 2.0;
@@ -73,12 +95,17 @@ fn medium_queries_share_the_rust_model_without_a_world() {
         ),
     ] {
         assert_eq!(
-            queried(|out| query(Some(&medium), r, mu, out)),
+            queried(-1.0, |out| query(Some(&medium), r, mu, out)),
             Ok(expected)
         );
     }
     assert_eq!(
-        queried(|out| acacia_environment_medium_ray_hits_ground(Some(&medium), r, -1.0, out)),
+        queried(0, |out| acacia_environment_medium_ray_hits_ground(
+            Some(&medium),
+            r,
+            -1.0,
+            out
+        )),
         Ok(1)
     );
     for (query, expected) in [
@@ -91,15 +118,23 @@ fn medium_queries_share_the_rust_model_without_a_world() {
             native.transmittance(r, mu, 10.0),
         ),
     ] {
-        let output = queried(|out| query(Some(&medium), r, mu, 10.0, out)).unwrap();
+        let output = queried(NEGATIVE, |out| query(Some(&medium), r, mu, 10.0, out)).unwrap();
         assert_eq!(vector(output), expected);
     }
-    let output =
-        queried(|out| acacia_environment_medium_transmittance_to_top(Some(&medium), r, mu, out))
-            .unwrap();
+    let output = queried(NEGATIVE, |out| {
+        acacia_environment_medium_transmittance_to_top(Some(&medium), r, mu, out)
+    })
+    .unwrap();
     assert_eq!(vector(output), native.transmittance_to_top(r, mu));
     assert_eq!(
-        queried(|out| acacia_environment_medium_sample(Some(&medium), 2.0, out)),
+        queried(
+            FfiMediumSample {
+                rayleigh_scattering: NEGATIVE,
+                mie_scattering: NEGATIVE,
+                extinction: NEGATIVE,
+            },
+            |out| acacia_environment_medium_sample(Some(&medium), 2.0, out)
+        ),
         Ok(FfiMediumSample::from(native.sample(2.0)))
     );
     assert_eq!(
@@ -119,7 +154,10 @@ fn authored_medium_queries_validate_and_use_the_authored_fields() {
         ..Atmosphere::default()
     };
     let mut data = FfiAtmosphere::from(&atmosphere);
-    let output = queried(|out| acacia_environment_atmosphere_medium(Some(&data), out)).unwrap();
+    let output = queried(blank_medium(), |out| {
+        acacia_environment_atmosphere_medium(Some(&data), out)
+    })
+    .unwrap();
     assert_eq!(AtmosphereMedium::from(output), atmosphere.medium());
     data.haze = f32::INFINITY;
     assert_eq!(
@@ -135,22 +173,24 @@ fn authored_medium_queries_validate_and_use_the_authored_fields() {
 fn medium_queries_reject_null_pointers() {
     let medium = FfiAtmosphereMedium::from(AtmosphereMedium::EARTH);
     assert_eq!(
-        queried(|out| acacia_environment_medium_thickness(None, out)),
+        queried(-1.0, |out| acacia_environment_medium_thickness(None, out)),
         Err(StatusCode::InvalidArgument)
     );
     assert_eq!(peek_last_error(), "data: null pointer");
     assert_eq!(
-        acacia_environment_medium_thickness(Some(&medium), None),
+        acacia_environment_medium_thickness(Some(&medium), Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out: null pointer");
     assert_eq!(
-        acacia_environment_medium_earth(None),
+        acacia_environment_medium_earth(Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out: null pointer");
     assert_eq!(
-        queried(|out| acacia_environment_atmosphere_medium(None, out)),
+        queried(blank_medium(), |out| acacia_environment_atmosphere_medium(
+            None, out
+        )),
         Err(StatusCode::InvalidArgument)
     );
     assert_eq!(peek_last_error(), "data: null pointer");

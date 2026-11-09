@@ -7,7 +7,6 @@
 //! needs `AudioMixer`, and only the global and playback surface reaches for
 //! the config and the DSP clock.
 
-use std::mem::MaybeUninit;
 #[cfg(feature = "wav")]
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -23,10 +22,10 @@ use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_loader::handle::{Handle, UntypedHandle};
-use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::script_commands::{clear_commands, end_script_overlay, exit_deferred};
+use acacia_scripting_core::{FfiAudioSource, StatusCode};
 use crossbeam_channel::Receiver;
 
 fn world_with_audio_state(config: &AudioConfig) -> (World, Receiver<AudioCommand>) {
@@ -90,21 +89,42 @@ pub fn source_world_with_queue_capacity(capacity: usize) -> (World, Receiver<Aud
 }
 
 /// What `export` wrote to a fresh output, or the status it failed with.
-pub fn written<T>(export: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
-    let mut out = MaybeUninit::uninit();
-    match export(Some(&mut out)) {
-        // SAFETY: every audio export writes its output before it returns `Ok`.
-        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
-        status => Err(status),
+pub fn written<T: Copy + Default>(
+    export: impl FnOnce(Out<'_, T>) -> StatusCode,
+) -> Result<T, StatusCode> {
+    match out_value(export) {
+        (StatusCode::Ok, value) => Ok(value),
+        (status, _) => Err(status),
     }
 }
 
 /// The status `export` returned and the output it left, starting from `before`.
-pub fn kept<T>(before: T, export: impl FnOnce(Out<'_, T>) -> StatusCode) -> (StatusCode, T) {
-    let mut out = MaybeUninit::new(before);
-    let status = export(Some(&mut out));
-    // SAFETY: `out` started initialized, and an export only writes whole values.
-    (status, unsafe { out.assume_init() })
+pub fn kept<T: Copy>(before: T, export: impl FnOnce(Out<'_, T>) -> StatusCode) -> (StatusCode, T) {
+    let mut out = before;
+    let status = export(Out::from(&mut out));
+    (status, out)
+}
+
+/// Source data an `FfiAudioSource` output starts from before an export
+/// writes it.
+pub fn blank_source_data() -> FfiAudioSource {
+    FfiAudioSource {
+        bus_id: 0,
+        volume: 0.0,
+        pitch: 0.0,
+        pan: 0.0,
+        min_distance: 0.0,
+        max_distance: 0.0,
+        falloff_model: 0,
+        loop_enabled: 0,
+        is_playing: 0,
+        cone_enabled: 0,
+        cone_inner_angle: 360.0,
+        cone_outer_angle: 360.0,
+        cone_outer_gain: 1.0,
+        occlusion: 0.0,
+        obstruction: 0.0,
+    }
 }
 
 /// The voice `acacia_audio_play` starts for `asset`, or the status it failed

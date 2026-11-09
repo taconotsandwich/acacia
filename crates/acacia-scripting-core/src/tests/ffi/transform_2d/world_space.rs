@@ -13,6 +13,7 @@ mod world_space_read_your_writes_tests_2d {
     //! overlaid reads equal the post-flush propagated globals.
 
     use super::*;
+    use crate::abi::{Out, out_value};
     use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
@@ -84,28 +85,35 @@ mod world_space_read_your_writes_tests_2d {
     }
 
     fn get_global_position(entity: FfiEntity) -> Vec2 {
-        let mut out = std::mem::MaybeUninit::uninit();
-        let status = acacia_entity_get_global_position_2d(entity, Some(&mut out));
+        let mut out = FfiVec2 {
+            x: f32::NAN,
+            y: f32::NAN,
+        };
+        let status = acacia_entity_get_global_position_2d(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let out: FfiVec2 = unsafe { out.assume_init() };
         Vec2::new(out.x, out.y)
     }
 
     fn get_global_rotation(entity: FfiEntity) -> f32 {
-        let mut out = std::mem::MaybeUninit::uninit();
-        let status = acacia_entity_get_global_rotation_2d(entity, Some(&mut out));
+        let (status, out) = out_value(|out| acacia_entity_get_global_rotation_2d(entity, out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        unsafe { out.assume_init() }
+        out
     }
 
     fn get_global_transform(entity: FfiEntity) -> (Vec2, f32, Vec2) {
-        let mut out = std::mem::MaybeUninit::uninit();
-        let status = acacia_entity_get_global_transform_2d(entity, Some(&mut out));
+        let mut out = FfiTransform2D {
+            position: FfiVec2 {
+                x: f32::NAN,
+                y: f32::NAN,
+            },
+            rotation: f32::NAN,
+            scale: FfiVec2 {
+                x: f32::NAN,
+                y: f32::NAN,
+            },
+        };
+        let status = acacia_entity_get_global_transform_2d(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let out: FfiTransform2D = unsafe { out.assume_init() };
         (
             Vec2::new(out.position.x, out.position.y),
             out.rotation,

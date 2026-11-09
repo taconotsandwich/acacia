@@ -1,5 +1,5 @@
 use acacia_behavior::{BehaviorVm, LayerStatus, LeafResult, VmError, VmYield};
-use acacia_scripting_core::abi::{Out, required, slice, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBehaviorYield, FfiEntity, StatusCode, report};
 
@@ -15,10 +15,9 @@ fn advance(
     out_yield: Out<'_, FfiBehaviorYield>,
     operation: impl FnOnce(&mut BehaviorVm) -> Result<VmYield, VmError>,
 ) -> StatusCode {
-    let out_yield = match required(out_yield) {
-        Ok(out) => out,
-        Err(err) => return report("out_yield", err),
-    };
+    if out_yield.is_null() {
+        return report("out_yield", ArgError::Null { len: None });
+    }
     let owner = owner(entity, script_type_id, attachment_identity);
     let result = with_instance_mut(owner, handle, |vm| {
         let yielded = operation(vm).map_err(map_vm_error)?;

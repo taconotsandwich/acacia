@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_storage::{PersistenceError, SaveDocument, SaveSlotInfo, decode_fields, encode_fields};
@@ -240,18 +240,15 @@ pub unsafe extern "C" fn acacia_save_async_take(
         Ok(out) => out,
         Err(err) => return report("out_buf", err),
     };
-    let out_written = match required(out_written) {
-        Ok(out) => out,
-        Err(err) => return report("out_written", err),
-    };
-    let out_schema_version = match required(out_schema_version) {
-        Ok(out) => out,
-        Err(err) => return report("out_schema_version", err),
-    };
-    let out_bool = match required(out_bool) {
-        Ok(out) => out,
-        Err(err) => return report("out_bool", err),
-    };
+    if out_written.is_null() {
+        return report("out_written", ArgError::Null { len: None });
+    }
+    if out_schema_version.is_null() {
+        return report("out_schema_version", ArgError::Null { len: None });
+    }
+    if out_bool.is_null() {
+        return report("out_bool", ArgError::Null { len: None });
+    }
 
     let mut ops = save_async_ops()
         .lock()

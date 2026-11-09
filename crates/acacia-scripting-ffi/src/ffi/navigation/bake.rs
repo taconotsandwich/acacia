@@ -159,15 +159,9 @@ pub extern "C" fn acacia_nav_bake_tiled_get_tile(
         Some(s) => s,
         None => return false,
     };
-    if let Some(out_x) = out_x {
-        out_x.write(slot.0.x);
-    }
-    if let Some(out_z) = out_z {
-        out_z.write(slot.0.z);
-    }
-    if let Some(out_byte_len) = out_byte_len {
-        out_byte_len.write(slot.1.len() as u32);
-    }
+    out_x.write(slot.0.x);
+    out_z.write(slot.0.z);
+    out_byte_len.write(slot.1.len() as u32);
     true
 }
 

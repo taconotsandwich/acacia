@@ -1,6 +1,6 @@
 use super::helpers::control_id_for;
 use acacia_input::InputResource;
-use acacia_scripting_core::abi::{Out, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 
@@ -97,10 +97,9 @@ pub unsafe extern "C" fn acacia_input_mouse_is_up(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_position(out: Out<'_, FfiVec2>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let input = world.resource::<InputResource>();
         let p = input.raw_state.mouse.position;
@@ -117,10 +116,9 @@ pub extern "C" fn acacia_input_mouse_position(out: Out<'_, FfiVec2>) -> StatusCo
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_delta(out: Out<'_, FfiVec2>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let input = world.resource::<InputResource>();
         let d = input.raw_state.mouse.delta;
@@ -137,10 +135,9 @@ pub extern "C" fn acacia_input_mouse_delta(out: Out<'_, FfiVec2>) -> StatusCode 
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let input = world.resource::<InputResource>();
         let s = input.raw_state.mouse.scroll_delta;

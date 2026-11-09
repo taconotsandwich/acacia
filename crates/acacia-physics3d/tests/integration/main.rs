@@ -1,10 +1,9 @@
-use std::mem::MaybeUninit;
 use std::path::Path;
 
 use acacia_physics3d::ffi::DOMAIN_FFI_EXPORTS;
-use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
+use acacia_scripting_core::{FfiVec3, StatusCode};
 
 // Six descriptor domains share this target, so the cases stay in a module each
 // rather than being `include!`d into one namespace: several halves declare
@@ -17,15 +16,24 @@ mod physics_debug;
 mod physics_query;
 mod rigidbody;
 
-/// Calls an export with one output slot and returns what it wrote on `Ok`.
-fn written<T>(call: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
-    let mut slot = MaybeUninit::uninit();
-    match call(Some(&mut slot)) {
-        // SAFETY: the physics3d exports write their output before returning Ok.
-        StatusCode::Ok => Ok(unsafe { slot.assume_init() }),
+/// Calls an export with one output slot that starts at `value` and returns
+/// what the slot holds on `Ok`.
+fn written<T: Copy>(
+    mut value: T,
+    call: impl FnOnce(Out<'_, T>) -> StatusCode,
+) -> Result<T, StatusCode> {
+    match call(Out::from(&mut value)) {
+        StatusCode::Ok => Ok(value),
         status => Err(status),
     }
 }
+
+/// The vector a read-back slot starts from: no case reads back zero.
+const ZERO: FfiVec3 = FfiVec3 {
+    x: 0.0,
+    y: 0.0,
+    z: 0.0,
+};
 
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

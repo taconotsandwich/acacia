@@ -44,15 +44,9 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
     mut out_overrun: Out<'_, u8>,
     mut out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    if let Some(out) = out_tick.as_deref_mut() {
-        out.write(0);
-    }
-    if let Some(out) = out_overrun.as_deref_mut() {
-        out.write(0);
-    }
-    if let Some(out) = out_payload_required.as_deref_mut() {
-        out.write(0);
-    }
+    out_tick.reborrow().write(0);
+    out_overrun.reborrow().write(0);
+    out_payload_required.reborrow().write(0);
     // A null sample buffer is a size query: the frame is reported, not consumed.
     let size_query = out_ptr.is_null();
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable samples, or null to query the count.
@@ -85,15 +79,9 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
                     _ => 0,
                 },
             ))?;
-        if let Some(out) = out_tick {
-            out.write(prepared.frame.tick);
-        }
-        if let Some(out) = out_overrun {
-            out.write(u8::from(prepared.frame.overrun));
-        }
-        if let Some(out) = out_payload_required {
-            out.write(required);
-        }
+        out_tick.write(prepared.frame.tick);
+        out_overrun.write(u8::from(prepared.frame.overrun));
+        out_payload_required.write(required);
         if size_query
             || out.len() < prepared.frame.actions.len()
             || payload.len() < required as usize

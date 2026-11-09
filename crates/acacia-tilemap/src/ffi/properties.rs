@@ -1,6 +1,4 @@
-use std::mem::MaybeUninit;
-
-use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -25,7 +23,7 @@ fn tile_property(
     entity: FfiEntity,
     tile_id: i32,
     key: &str,
-    out_found: &mut MaybeUninit<u8>,
+    out_found: Out<'_, u8>,
     extract: impl FnOnce(&acacia_binary::Value) -> bool,
 ) -> StatusCode {
     with_tilemap(entity, |world, _, tilemap| {
@@ -59,14 +57,12 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_bool(
     out_value: Out<'_, u8>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out) => out,
-        Err(err) => return report("out_value", err),
-    };
-    let out_found = match required(out_found) {
-        Ok(out) => out,
-        Err(err) => return report("out_found", err),
-    };
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
+    if out_found.is_null() {
+        return report("out_found", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `key_ptr` as `key_len` readable bytes, or null with a
     // zero length.
     let key = match property_key(unsafe { utf8(key_ptr, key_len) }) {
@@ -99,14 +95,12 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_i64(
     out_value: Out<'_, i64>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out) => out,
-        Err(err) => return report("out_value", err),
-    };
-    let out_found = match required(out_found) {
-        Ok(out) => out,
-        Err(err) => return report("out_found", err),
-    };
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
+    if out_found.is_null() {
+        return report("out_found", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `key_ptr` as `key_len` readable bytes, or null with a
     // zero length.
     let key = match property_key(unsafe { utf8(key_ptr, key_len) }) {
@@ -139,14 +133,12 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_f64(
     out_value: Out<'_, f64>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out) => out,
-        Err(err) => return report("out_value", err),
-    };
-    let out_found = match required(out_found) {
-        Ok(out) => out,
-        Err(err) => return report("out_found", err),
-    };
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
+    if out_found.is_null() {
+        return report("out_found", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `key_ptr` as `key_len` readable bytes, or null with a
     // zero length.
     let key = match property_key(unsafe { utf8(key_ptr, key_len) }) {
@@ -184,14 +176,12 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_string(
     out_len: Out<'_, i32>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    let out_len = match required(out_len) {
-        Ok(out) => out,
-        Err(err) => return report("out_len", err),
-    };
-    let out_found = match required(out_found) {
-        Ok(out) => out,
-        Err(err) => return report("out_found", err),
-    };
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
+    if out_found.is_null() {
+        return report("out_found", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null with a
     // zero length.
     let out_buf = match unsafe { out_slice(out_buf, buf_len) } {
@@ -204,12 +194,13 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_string(
         Ok(key) => key,
         Err(status) => return status,
     };
-    let out_len = out_len.write(0);
+    let mut out_len = out_len;
+    out_len.reborrow().write(0);
     tile_property(entity, tile_id, key, out_found, |value| {
         match value.as_str() {
             Some(s) => {
                 let bytes = s.as_bytes();
-                *out_len = bytes.len() as i32;
+                out_len.write(bytes.len() as i32);
                 let _ = copy_exact(out_buf, bytes);
                 true
             }

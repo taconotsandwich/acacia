@@ -3,8 +3,8 @@ use acacia_app::FrameExecution;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_loader::loader::{AssetLoader, LoadContext};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
-use std::mem::MaybeUninit;
 use std::sync::{Arc, Mutex};
 
 mod direct;
@@ -72,10 +72,12 @@ fn canvas_build_config() -> acacia_ui::systems::UICanvasBuildConfig {
 
 /// What the FFI reports for the canvas on `entity`.
 fn canvas_of(entity: FfiEntity) -> Result<FfiUiCanvas, StatusCode> {
-    let mut out = MaybeUninit::uninit();
-    match acacia_ui_canvas_get(entity, Some(&mut out)) {
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+    let mut out = FfiUiCanvas {
+        target_camera: u64::MAX,
+        ..default_ffi_canvas()
+    };
+    match acacia_ui_canvas_get(entity, Out::from(&mut out)) {
+        StatusCode::Ok => Ok(out),
         status => Err(status),
     }
 }
@@ -120,7 +122,7 @@ fn canvas_get_no_world() {
 fn canvas_get_null_ptr() {
     let mut world = setup();
     enter_world(&mut world, |_| {
-        let status = acacia_ui_canvas_get(FfiEntity(1), None);
+        let status = acacia_ui_canvas_get(FfiEntity(1), Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
             acacia_scripting_core::error_buffer::peek_last_error(),

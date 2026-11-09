@@ -1,5 +1,5 @@
 use acacia_animation2d::Animator2D;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::ffi::access::write_component_or_report;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -11,10 +11,9 @@ pub extern "C" fn acacia_animator2d_just_finished(
     entity: FfiEntity,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     let e = acacia_core::Entity::from(entity);
     write_component_or_report::<Animator2D, _>(e, "entity has no Animator2D", |player| {
         out.write(u8::from(player.just_finished()));
@@ -31,10 +30,9 @@ pub extern "C" fn acacia_animator2d_current_frame(
     entity: FfiEntity,
     out: Out<'_, i32>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     let e = acacia_core::Entity::from(entity);
     write_component_or_report::<Animator2D, _>(e, "entity has no Animator2D", |player| {
         out.write(player.current_frame().map_or(-1, |f| f as i32));

@@ -1,5 +1,5 @@
 use crate::Collider3D;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -13,10 +13,9 @@ use super::types::{
 /// Write the discriminant of the entity's `Collider3D` enum variant to `out`.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);

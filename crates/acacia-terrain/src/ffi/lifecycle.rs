@@ -1,6 +1,6 @@
 use super::common::{coord_in_grid, find_tile_child, tile_state_to_u32};
 use crate::{Terrain3D, TerrainGpuReleaseQueue, TerrainTile, TileState};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -84,10 +84,9 @@ pub extern "C" fn acacia_terrain_get_tile_state(
     y: u32,
     out_state: Out<'_, u32>,
 ) -> StatusCode {
-    let out_state = match required(out_state) {
-        Ok(out_state) => out_state,
-        Err(err) => return report("out_state", err),
-    };
+    if out_state.is_null() {
+        return report("out_state", ArgError::Null { len: None });
+    }
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {

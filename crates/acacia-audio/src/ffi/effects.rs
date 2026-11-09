@@ -28,7 +28,7 @@ pub extern "C" fn acacia_audio_bus_add_effect(bus: u32, kind: u8, out: Out<'_, u
             .add_effect(BusId(bus), &config)
             .map(|handle| handle.slot as u32)
     });
-    value::write(Some(out), result)
+    value::write(out, result)
 }
 
 #[unsafe(no_mangle)]

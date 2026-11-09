@@ -76,7 +76,7 @@ fn ffi_settings_round_trip_and_reject_invalid_values() {
         scope.with_mut(|world| assert!(live(world, entity, Tilemap3D::cast_shadows)));
 
         assert_eq!(
-            acacia_tilemap3d_get_cell_size(entity, None),
+            acacia_tilemap3d_get_cell_size(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_cell_size: null pointer");
@@ -142,7 +142,7 @@ fn ffi_coordinates_follow_the_cell_size_and_global_transform() {
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_tilemap3d_local_to_tile(entity, ffi(Vec3::ZERO), None),
+            acacia_tilemap3d_local_to_tile(entity, ffi(Vec3::ZERO), Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_cell: null pointer");

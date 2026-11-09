@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiRootMotionDelta, FfiRootMotionMode};
@@ -65,10 +65,9 @@ pub use graph::{acacia_animator3d_graph, acacia_animator3d_set_graph};
 /// Get the playback speed multiplier of the Animator3D.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_get_speed(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     with_animator!(entity, |animator| {
         out.write(animator.speed);
         StatusCode::Ok
@@ -100,10 +99,9 @@ pub extern "C" fn acacia_animator3d_get_root_motion_mode(
     entity: FfiEntity,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     with_animator!(entity, |animator| {
         out.write(crate::conversions::root_motion_mode_to_ffi(animator.root_motion_mode).0);
         StatusCode::Ok
@@ -140,10 +138,9 @@ pub extern "C" fn acacia_animator3d_get_root_motion_delta(
     entity: FfiEntity,
     out: Out<'_, FfiRootMotionDelta>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -196,10 +193,9 @@ pub unsafe extern "C" fn acacia_animator3d_is_tag_active(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     with_animator!(entity, |animator| {
         out.write(animator.is_tag_active(name) as u8);

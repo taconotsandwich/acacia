@@ -61,17 +61,14 @@ fn find_path_with_null_waypoints_still_measures_against_the_capacity() {
                 )
             }
         };
-        let mut count = MaybeUninit::<u32>::uninit();
+        let mut count = 0_u32;
         let written = find(64, &mut count);
-        // SAFETY: the export found a path, so it wrote the slot.
-        let count = unsafe { count.assume_init() };
         assert!(count >= 2, "expected at least 2 waypoints, got {count}");
         assert_eq!(written, count as i32);
 
-        let mut short_count = MaybeUninit::<u32>::uninit();
+        let mut short_count = 0_u32;
         assert_eq!(find(1, &mut short_count), TRUNCATED);
-        // SAFETY: the export found a path, so it wrote the slot.
-        assert_eq!(unsafe { short_count.assume_init() }, count);
+        assert_eq!(short_count, count);
     })
     .expect("no world is bound");
 }

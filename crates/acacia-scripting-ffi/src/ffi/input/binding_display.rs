@@ -1,7 +1,7 @@
 use super::bindings::{intern, resolve};
 use super::names::name;
 use acacia_input::{DeviceId, InputProvider, InputResource};
-use acacia_scripting_core::abi::{IdOut, In, required};
+use acacia_scripting_core::abi::{ArgError, IdOut, In, required};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{FfiInputBindingKey, report};
 use std::mem::MaybeUninit;
@@ -31,12 +31,7 @@ pub extern "C" fn acacia_input_device_display_name(device_id: u32, path: u32) ->
     .unwrap_or(0)
 }
 
-fn glyph(
-    input: &InputResource,
-    device: DeviceId,
-    path: &str,
-    out: &mut MaybeUninit<[u8; 16]>,
-) -> u8 {
+fn glyph(input: &InputResource, device: DeviceId, path: &str, out: Out<'_, [u8; 16]>) -> u8 {
     let Some(glyph) = input.providers.glyph(device, path) else {
         return 0;
     };
@@ -46,13 +41,10 @@ fn glyph(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_glyph(device_id: u32, path: u32, out_glyph: IdOut<'_>) -> u8 {
-    let out_glyph = match required(out_glyph) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_glyph", err);
-            return 0;
-        }
-    };
+    if out_glyph.is_null() {
+        report("out_glyph", ArgError::Null { len: None });
+        return 0;
+    }
     read_resource::<InputResource, _>(|input| {
         name(input, path).map_or(0, |path| glyph(input, DeviceId(device_id), path, out_glyph))
     })
@@ -71,13 +63,10 @@ pub extern "C" fn acacia_input_binding_glyph(
             return 0;
         }
     };
-    let out_glyph = match required(out_glyph) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_glyph", err);
-            return 0;
-        }
-    };
+    if out_glyph.is_null() {
+        report("out_glyph", ArgError::Null { len: None });
+        return 0;
+    }
     read_resource::<InputResource, _>(|input| {
         let slot = resolve(input, key).ok()?;
         let device = input.binding_device(&slot).ok()??;

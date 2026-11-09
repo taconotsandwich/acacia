@@ -1,9 +1,8 @@
-use std::mem::MaybeUninit;
-
 use super::*;
 use acacia_ecs::world::World;
 #[cfg(feature = "acacia-particles3d")]
 use acacia_scripting_core::FfiParticleEmitParams;
+use acacia_scripting_core::abi::Out;
 #[cfg(feature = "acacia-particles3d")]
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -91,10 +90,18 @@ fn authored() -> FfiParticleSystem {
 }
 
 fn get(entity: FfiEntity, kind: u8) -> Result<FfiParticleSystem, StatusCode> {
-    let mut out = MaybeUninit::<FfiParticleSystem>::uninit();
-    match acacia_particle_system_get(entity, kind, Some(&mut out)) {
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+    let mut out = FfiParticleSystem {
+        effect: [0; 16],
+        seed: 0,
+        max_particles: 0,
+        sorting_order: 0,
+        simulation_speed: 0.0,
+        seed_mode: 0,
+        auto_play: 0,
+        finished_action: 0,
+    };
+    match acacia_particle_system_get(entity, kind, Out::from(&mut out)) {
+        StatusCode::Ok => Ok(out),
         status => Err(status),
     }
 }
@@ -104,11 +111,17 @@ fn set(entity: FfiEntity, kind: u8, data: FfiParticleSystem) -> StatusCode {
 }
 
 fn status(entity: FfiEntity, kind: u8) -> FfiParticleSystemStatus {
-    let mut out = MaybeUninit::<FfiParticleSystemStatus>::uninit();
-    let code = acacia_particle_system_get_status(entity, kind, Some(&mut out));
+    let mut out = FfiParticleSystemStatus {
+        particle_count: u32::MAX,
+        pending_emit: u32::MAX,
+        playback_time: -1.0,
+        state: u8::MAX,
+        emitting: u8::MAX,
+        alive: u8::MAX,
+    };
+    let code = acacia_particle_system_get_status(entity, kind, Out::from(&mut out));
     assert_eq!(code, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    unsafe { out.assume_init() }
+    out
 }
 
 #[cfg(feature = "acacia-particles3d")]
@@ -387,7 +400,7 @@ fn bad_targets_are_reported() {
         let bare = acacia_entity_create();
         assert_eq!(get(bare, CPU_3D), Err(StatusCode::ComponentNotFound));
         assert_eq!(
-            acacia_particle_system_get(bare, CPU_3D, None),
+            acacia_particle_system_get(bare, CPU_3D, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");
@@ -397,7 +410,7 @@ fn bad_targets_are_reported() {
         );
         assert_eq!(peek_last_error(), "data: null pointer");
         assert_eq!(
-            acacia_particle_system_get_status(bare, CPU_3D, None),
+            acacia_particle_system_get_status(bare, CPU_3D, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");

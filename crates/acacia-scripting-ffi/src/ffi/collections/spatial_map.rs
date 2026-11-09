@@ -1,5 +1,5 @@
 use acacia_collections::{SpatialHandle, SpatialMap, SpatialMapConfig};
-use acacia_scripting_core::abi::{Out, out_slice, required};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiAabb3D, FfiSpatialHandle, report};
 use glam::Vec3;
@@ -62,13 +62,10 @@ pub extern "C" fn acacia_collections_spatial_map_insert(
     out_handle: Out<'_, FfiSpatialHandle>,
 ) -> bool {
     MAPS.with(map, |map| {
-        let out_handle = match required(out_handle) {
-            Ok(out) => out,
-            Err(err) => {
-                report("out_handle", err);
-                return false;
-            }
-        };
+        if out_handle.is_null() {
+            report("out_handle", ArgError::Null { len: None });
+            return false;
+        }
         if !validate_aabb(aabb) {
             return false;
         }
@@ -90,13 +87,10 @@ pub extern "C" fn acacia_collections_spatial_map_remove(
     out_value: Out<'_, u64>,
 ) -> bool {
     MAPS.with(map, |map| {
-        let out_value = match required(out_value) {
-            Ok(out) => out,
-            Err(err) => {
-                report("out_value", err);
-                return false;
-            }
-        };
+        if out_value.is_null() {
+            report("out_value", ArgError::Null { len: None });
+            return false;
+        }
         match map.remove(spatial_handle_from_ffi(handle)) {
             Some(value) => {
                 out_value.write(value);

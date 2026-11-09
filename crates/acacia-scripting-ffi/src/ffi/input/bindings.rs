@@ -1,6 +1,6 @@
 use super::names::name;
 use acacia_input::{ActionId, BindingError, InputBindingSlot, InputCompositePart, InputResource};
-use acacia_scripting_core::abi::{In, Out, required, utf8};
+use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{FfiInputBindingKey, FfiInputBindingState, StatusCode, report};
@@ -136,10 +136,9 @@ pub unsafe extern "C" fn acacia_input_binding_resolve(
         Ok(scheme) => scheme,
         Err(err) => return report("scheme_ptr", err),
     };
-    let out_key = match required(out_key) {
-        Ok(out) => out,
-        Err(err) => return report("out_key", err),
-    };
+    if out_key.is_null() {
+        return report("out_key", ArgError::Null { len: None });
+    }
     write_resource::<InputResource, _>(|input| {
         status((|| {
             let user = u32::try_from(user_index)
@@ -164,10 +163,9 @@ pub extern "C" fn acacia_input_binding_get_state(
         Ok(key) => key,
         Err(err) => return report("key", err),
     };
-    let out_state = match required(out_state) {
-        Ok(out) => out,
-        Err(err) => return report("out_state", err),
-    };
+    if out_state.is_null() {
+        return report("out_state", ArgError::Null { len: None });
+    }
     write_resource::<InputResource, _>(|input| {
         status((|| {
             let slot = resolve(input, key)?;
@@ -257,10 +255,9 @@ pub extern "C" fn acacia_input_binding_conflict(
         Ok(key) => key,
         Err(err) => return report("key", err),
     };
-    let out_key = match required(out_key) {
-        Ok(out) => out,
-        Err(err) => return report("out_key", err),
-    };
+    if out_key.is_null() {
+        return report("out_key", ArgError::Null { len: None });
+    }
     write_resource::<InputResource, _>(|input| {
         status((|| {
             let slot = resolve(input, key)?;

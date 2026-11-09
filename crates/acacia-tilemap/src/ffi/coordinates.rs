@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::{IVec2, Vec2};
@@ -57,14 +57,12 @@ pub extern "C" fn acacia_tilemap_world_to_tile(
     out_x: Out<'_, i32>,
     out_y: Out<'_, i32>,
 ) -> StatusCode {
-    let out_x = match required(out_x) {
-        Ok(out) => out,
-        Err(err) => return report("out_x", err),
-    };
-    let out_y = match required(out_y) {
-        Ok(out) => out,
-        Err(err) => return report("out_y", err),
-    };
+    if out_x.is_null() {
+        return report("out_x", ArgError::Null { len: None });
+    }
+    if out_y.is_null() {
+        return report("out_y", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |world, e, tilemap| {
         let frame = match map_frame(world, e, tilemap) {
             Ok(frame) => frame,
@@ -90,10 +88,9 @@ pub extern "C" fn acacia_tilemap_tile_to_world(
     cell_y: i32,
     out_world_position: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    let out_world_position = match required(out_world_position) {
-        Ok(out) => out,
-        Err(err) => return report("out_world_position", err),
-    };
+    if out_world_position.is_null() {
+        return report("out_world_position", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |world, e, tilemap| {
         let frame = match map_frame(world, e, tilemap) {
             Ok(frame) => frame,

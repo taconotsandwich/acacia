@@ -1,5 +1,4 @@
 use std::io::Write;
-use std::mem::MaybeUninit;
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -19,7 +18,7 @@ use acacia_http::{
     HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1, HTTP_RESPONSE_HEADER_FRAME_MAGIC,
     HTTP_RESPONSE_HEADER_FRAME_V1, HttpLimits, HttpPlugin, StatusCode,
 };
-use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode as ScriptStatusCode};
@@ -36,12 +35,10 @@ static DESTROY_TARGET: AtomicU64 = AtomicU64::new(0);
 static DESTROY_TARGET_ALIVE_DURING_PUMP: AtomicBool = AtomicBool::new(false);
 
 /// What `export` wrote to a fresh output, or the status it failed with.
-fn written<T>(export: impl FnOnce(Out<'_, T>) -> u32) -> Result<T, u32> {
-    let mut out = MaybeUninit::uninit();
-    match export(Some(&mut out)) {
-        // SAFETY: every HTTP export writes its output before it returns zero.
-        0 => Ok(unsafe { out.assume_init() }),
-        status => Err(status),
+fn written<T: Copy + Default>(export: impl FnOnce(Out<'_, T>) -> u32) -> Result<T, u32> {
+    match out_value(export) {
+        (0, value) => Ok(value),
+        (status, _) => Err(status),
     }
 }
 
@@ -274,44 +271,42 @@ fn pump_registration_reports_missing_world_and_plugin() {
 #[test]
 fn ffi_arguments_are_checked_before_the_server_is_reached() {
     let invalid = ScriptStatusCode::InvalidArgument as u32;
-    assert_eq!(acacia_http_server_status(None), invalid);
+    assert_eq!(acacia_http_server_status(Out::null()), invalid);
     assert_eq!(peek_last_error(), "out_status: null pointer");
 
     let template = b"/ffi";
-    let mut route_id = MaybeUninit::uninit();
     // SAFETY: `template` is readable for its length; the null method is
     // rejected before it is read.
-    let status = unsafe {
+    let (status, _) = out_value(|out| unsafe {
         acacia_http_server_register_route(
             std::ptr::null(),
             4,
             template.as_ptr(),
             template.len() as i32,
             0,
-            Some(&mut route_id),
+            out,
         )
-    };
+    });
     assert_eq!(status, invalid);
     assert_eq!(peek_last_error(), "method: null pointer with length 4");
     // SAFETY: a negative length is rejected before any buffer is read.
-    let status = unsafe {
+    let (status, _) = out_value(|out| unsafe {
         acacia_http_server_register_route(
             template.as_ptr(),
             -1,
             template.as_ptr(),
             template.len() as i32,
             0,
-            Some(&mut route_id),
+            out,
         )
-    };
+    });
     assert_eq!(status, invalid);
     assert_eq!(peek_last_error(), "method length must be positive");
 
-    let mut copied = MaybeUninit::uninit();
     // SAFETY: the null output is rejected before it is written.
-    let status = unsafe {
-        acacia_http_server_request_copy(1, 1, std::ptr::null_mut(), 0, Some(&mut copied))
-    };
+    let (status, _) = out_value(|out| unsafe {
+        acacia_http_server_request_copy(1, 1, std::ptr::null_mut(), 0, out)
+    });
     assert_eq!(status, invalid);
     assert_eq!(peek_last_error(), "output_ptr: null pointer");
 
@@ -319,7 +314,8 @@ fn ffi_arguments_are_checked_before_the_server_is_reached() {
         .as_ptr()
         .wrapping_byte_add(1);
     // SAFETY: the misaligned output is rejected before it is written.
-    let status = unsafe { acacia_http_server_aborted_drain(misaligned, 1, Some(&mut copied)) };
+    let (status, _) =
+        out_value(|out| unsafe { acacia_http_server_aborted_drain(misaligned, 1, out) });
     assert_eq!(status, invalid);
     assert_eq!(
         peek_last_error(),

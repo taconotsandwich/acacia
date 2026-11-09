@@ -2,7 +2,7 @@ use super::bindings::{empty_key, encode, intern, resolve};
 use super::names::name;
 use acacia_input::rebind::RebindStatus;
 use acacia_input::{InputConflictPolicy, InputRebind, InputRebindOptions, InputResource};
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource;
 use acacia_scripting_core::{FfiInputBindingKey, FfiInputRebindState, report};
@@ -68,13 +68,10 @@ pub extern "C" fn acacia_input_rebind_get_state(
     handle: u64,
     out_state: Out<'_, FfiInputRebindState>,
 ) -> u8 {
-    let out_state = match required(out_state) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_state", err);
-            return 0;
-        }
-    };
+    if out_state.is_null() {
+        report("out_state", ArgError::Null { len: None });
+        return 0;
+    }
     write_resource::<InputResource, _>(|input| {
         let user = input.user_at(u32::try_from(user_index).ok()?)?;
         let handle = InputRebind::from_raw(user, handle);

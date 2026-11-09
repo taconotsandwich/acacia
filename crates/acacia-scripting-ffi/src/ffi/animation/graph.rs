@@ -2,7 +2,7 @@ use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::graph::node::AnimationGraph;
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;
-use acacia_scripting_core::abi::{IdIn, IdOut, required};
+use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -90,10 +90,9 @@ pub extern "C" fn acacia_animator3d_graph(
     entity: FfiEntity,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    let out_asset_id_ptr = match required(out_asset_id_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id_ptr", err),
-    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
+    }
 
     with_animator!(entity, |animator| {
         out_asset_id_ptr.write(*animator.graph_instance.graph_id().uuid().as_bytes());

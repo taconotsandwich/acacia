@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::script_commands::{
     overlay_record_sprite_renderer_color, overlay_record_sprite_renderer_fill,
@@ -32,10 +32,9 @@ fn write_rgba(
     name: &'static str,
     read: impl FnOnce(&crate::SpriteRenderer) -> [f32; 4],
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report(name, err),
-    };
+    if out.is_null() {
+        return report(name, ArgError::Null { len: None });
+    }
     let [r, g, b, a] = match read_sprite_renderer(entity) {
         Ok(renderer) => read(&renderer),
         Err(status) => return status,

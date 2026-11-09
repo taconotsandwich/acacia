@@ -7,7 +7,7 @@ use acacia_ecs::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::{Quat, Vec3, Vec4};
@@ -121,14 +121,12 @@ fn create_tween(
     out_index: Out<'_, u32>,
     out_generation: Out<'_, u32>,
 ) -> StatusCode {
-    let out_index = match required(out_index) {
-        Ok(out) => out,
-        Err(err) => return report("out_index", err),
-    };
-    let out_generation = match required(out_generation) {
-        Ok(out) => out,
-        Err(err) => return report("out_generation", err),
-    };
+    if out_index.is_null() {
+        return report("out_index", ArgError::Null { len: None });
+    }
+    if out_generation.is_null() {
+        return report("out_generation", ArgError::Null { len: None });
+    }
     let result = with_world_mut(|world| {
         let e = Entity::from(entity);
         let Some(value_from) = read_current_value(world, e, &property) else {

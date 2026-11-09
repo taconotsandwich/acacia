@@ -1,7 +1,6 @@
-use std::mem::MaybeUninit;
 use std::net::SocketAddr;
 
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 
 use crate::core::join_ticket::MAX_JOIN_TICKET_BYTES;
 use crate::core::transport::quic::MAX_CERTIFICATE_DER_BYTES;
@@ -34,10 +33,9 @@ pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
     credentials_len: i32,
     out_conn: Out<'_, u64>,
 ) -> u32 {
-    let out_conn = match required(out_conn) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_conn", err),
-    };
+    if out_conn.is_null() {
+        return bad_arg("out_conn", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes the address and server-name bytes readable during the
     // call.
     let (addr, server_name) =
@@ -78,10 +76,9 @@ pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
     credentials_len: i32,
     out_conn: Out<'_, u64>,
 ) -> u32 {
-    let out_conn = match required(out_conn) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_conn", err),
-    };
+    if out_conn.is_null() {
+        return bad_arg("out_conn", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes the address and server-name bytes readable during the
     // call.
     let (addr, server_name) =
@@ -129,10 +126,9 @@ pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate_authenticate
     credentials_len: i32,
     out_conn: Out<'_, u64>,
 ) -> u32 {
-    let out_conn = match required(out_conn) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_conn", err),
-    };
+    if out_conn.is_null() {
+        return bad_arg("out_conn", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes the address and server-name bytes readable during the
     // call.
     let (addr, server_name) =
@@ -206,7 +202,7 @@ fn connect_with_quic_trust(
     addr: SocketAddr,
     trust: QuicClientTrust,
     credentials: NetworkCredentials,
-    out_conn: &mut MaybeUninit<u64>,
+    out_conn: Out<'_, u64>,
 ) -> u32 {
     if let Some(code) = reject_managed_play_service_start() {
         return code;

@@ -3,7 +3,7 @@
 //! [`super::colliders`].
 
 use acacia_core::Entity;
-use acacia_scripting_core::abi::{In, Out, out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, In, Out, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -36,10 +36,9 @@ pub extern "C" fn acacia_capsule_collider_2d_get(
     entity: FfiEntity,
     out: Out<'_, FfiCapsuleCollider2D>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -221,10 +220,9 @@ pub extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
     entity: FfiEntity,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out_count) => out_count,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -393,10 +391,9 @@ pub extern "C" fn acacia_edge_collider_2d_get_point_count(
     entity: FfiEntity,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out_count) => out_count,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {

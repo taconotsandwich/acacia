@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{self, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands;
@@ -152,18 +152,15 @@ pub extern "C" fn acacia_line_renderer3d_get_position(
     out_y: Out<'_, f32>,
     out_z: Out<'_, f32>,
 ) -> StatusCode {
-    let out_x = match required(out_x) {
-        Ok(out) => out,
-        Err(err) => return report("out_x", err),
-    };
-    let out_y = match required(out_y) {
-        Ok(out) => out,
-        Err(err) => return report("out_y", err),
-    };
-    let out_z = match required(out_z) {
-        Ok(out) => out,
-        Err(err) => return report("out_z", err),
-    };
+    if out_x.is_null() {
+        return report("out_x", ArgError::Null { len: None });
+    }
+    if out_y.is_null() {
+        return report("out_y", ArgError::Null { len: None });
+    }
+    if out_z.is_null() {
+        return report("out_z", ArgError::Null { len: None });
+    }
 
     if index < 0 {
         set_last_error("index out of bounds");

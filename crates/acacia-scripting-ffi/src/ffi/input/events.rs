@@ -63,9 +63,7 @@ pub unsafe extern "C" fn acacia_input_drain_events_with_payloads(
     payload_capacity: i32,
     mut out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    if let Some(out) = out_payload_required.as_deref_mut() {
-        out.write(0);
-    }
+    out_payload_required.reborrow().write(0);
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable events, or null to query the count.
     let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
         Ok(out) => out,
@@ -88,9 +86,7 @@ pub unsafe extern "C" fn acacia_input_drain_events_with_payloads(
         };
         let payload_required =
             custom_payload_required(frame_events(snapshot).map(|(state, _)| &state.value));
-        if let Some(out) = out_payload_required {
-            out.write(payload_required);
-        }
+        out_payload_required.write(payload_required);
 
         let actions = frame_events(snapshot);
         let count = actions.clone().count() as i32;

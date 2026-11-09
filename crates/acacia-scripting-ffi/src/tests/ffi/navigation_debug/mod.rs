@@ -1,5 +1,3 @@
-use std::mem::MaybeUninit;
-
 use acacia_ecs::World;
 use acacia_navigation_core::area::AREA_WALKABLE;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
@@ -12,6 +10,7 @@ use acacia_scripting_core::{FfiVec3, StatusCode};
 use glam::Vec3;
 
 use super::*;
+use acacia_scripting_core::abi::{Out, out_value};
 
 fn simple_navmesh() -> NavMesh3D {
     let vertices = vec![
@@ -71,11 +70,9 @@ fn set_get_flags_round_trips() {
         let bits = (NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::AGENT_PATHS).bits();
         let status = acacia_nav_debug_set_flags(bits);
         assert_eq!(status, StatusCode::Ok);
-        let mut out = MaybeUninit::<u32>::uninit();
-        let status = acacia_nav_debug_get_flags(Some(&mut out));
+        let (status, out) = out_value(|out| acacia_nav_debug_get_flags(out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        assert_eq!(unsafe { out.assume_init() }, bits);
+        assert_eq!(out, bits);
     })
     .expect("no world is bound");
 }
@@ -85,17 +82,14 @@ fn set_get_overlay_alpha_clamps_to_unit_range() {
     let mut world = world_with_nav(0);
     enter_world(&mut world, |_| {
         assert_eq!(acacia_nav_debug_set_overlay_alpha(2.0), StatusCode::Ok);
-        let mut alpha = MaybeUninit::<f32>::uninit();
-        let status = acacia_nav_debug_get_overlay_alpha(Some(&mut alpha));
+        let (status, alpha) = out_value(|out| acacia_nav_debug_get_overlay_alpha(out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        assert!((unsafe { alpha.assume_init() } - 1.0).abs() < 1e-5);
+        assert!((alpha - 1.0).abs() < 1e-5);
 
         assert_eq!(acacia_nav_debug_set_overlay_alpha(-1.0), StatusCode::Ok);
-        let status = acacia_nav_debug_get_overlay_alpha(Some(&mut alpha));
+        let (status, alpha) = out_value(|out| acacia_nav_debug_get_overlay_alpha(out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        assert!((unsafe { alpha.assume_init() } - 0.0).abs() < 1e-5);
+        assert!((alpha - 0.0).abs() < 1e-5);
     })
     .expect("no world is bound");
 }
@@ -105,14 +99,12 @@ fn loaded_agent_types_returns_count_and_writes_buffer() {
     let mut world = world_with_nav(7);
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 4];
-        let mut required = MaybeUninit::<u32>::uninit();
         // SAFETY: `buf` holds 4 writable `u32` slots.
-        let status = unsafe {
-            acacia_nav_debug_loaded_agent_types(buf.as_mut_ptr(), 4, Some(&mut required))
-        };
+        let (status, required) = out_value(|out| unsafe {
+            acacia_nav_debug_loaded_agent_types(buf.as_mut_ptr(), 4, out)
+        });
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the count.
-        assert_eq!(unsafe { required.assume_init() }, 1);
+        assert_eq!(required, 1);
         assert_eq!(buf[0], 7);
     })
     .expect("no world is bound");
@@ -129,14 +121,12 @@ fn loaded_agent_types_truncated_reports_the_total_and_succeeds() {
         .load_navmesh(8, simple_navmesh());
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 1];
-        let mut required = MaybeUninit::<u32>::uninit();
         // SAFETY: `buf` holds 1 writable `u32` slot.
-        let status = unsafe {
-            acacia_nav_debug_loaded_agent_types(buf.as_mut_ptr(), 1, Some(&mut required))
-        };
+        let (status, required) = out_value(|out| unsafe {
+            acacia_nav_debug_loaded_agent_types(buf.as_mut_ptr(), 1, out)
+        });
         assert_eq!(status, StatusCode::Ok, "truncation is not an error");
-        // SAFETY: the export returned Ok, so it wrote the count.
-        assert_eq!(unsafe { required.assume_init() }, 2);
+        assert_eq!(required, 2);
     })
     .expect("no world is bound");
 }
@@ -146,22 +136,42 @@ fn loaded_agent_types_null_required_reports_the_argument() {
     let mut world = world_with_nav(7);
     enter_world(&mut world, |_| {
         // SAFETY: a null buffer is a size query and is never written.
-        let status = unsafe { acacia_nav_debug_loaded_agent_types(std::ptr::null_mut(), 0, None) };
+        let status =
+            unsafe { acacia_nav_debug_loaded_agent_types(std::ptr::null_mut(), 0, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_required: null pointer");
     })
     .expect("no world is bound");
 }
 
+/// Stats no export writes: `vertex_count` is 99 and every other field is zero.
+fn unwritten_stats() -> FfiNavMeshStats {
+    FfiNavMeshStats {
+        estimated_bytes: 0,
+        vertex_count: 99,
+        polygon_count: 0,
+        off_mesh_link_count: 0,
+        _padding: 0,
+        bounds_min: FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        bounds_max: FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    }
+}
+
 #[test]
 fn get_stats_populates_struct() {
     let mut world = world_with_nav(0);
     enter_world(&mut world, |_| {
-        let mut stats = MaybeUninit::<FfiNavMeshStats>::uninit();
-        let ok = acacia_nav_debug_get_stats(0, Some(&mut stats));
+        let mut stats = unwritten_stats();
+        let ok = acacia_nav_debug_get_stats(0, Out::from(&mut stats));
         assert_eq!(ok, 1);
-        // SAFETY: the export returned 1, so it wrote the slot.
-        let stats = unsafe { stats.assume_init() };
         assert_eq!(stats.polygon_count, 1);
         assert_eq!(stats.vertex_count, 3);
     })
@@ -172,27 +182,10 @@ fn get_stats_populates_struct() {
 fn get_stats_unknown_agent_returns_zero() {
     let mut world = world_with_nav(0);
     enter_world(&mut world, |_| {
-        let mut stats = MaybeUninit::new(FfiNavMeshStats {
-            estimated_bytes: 0,
-            vertex_count: 99,
-            polygon_count: 0,
-            off_mesh_link_count: 0,
-            _padding: 0,
-            bounds_min: FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            },
-            bounds_max: FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            },
-        });
-        let ok = acacia_nav_debug_get_stats(99, Some(&mut stats));
+        let mut stats = unwritten_stats();
+        let ok = acacia_nav_debug_get_stats(99, Out::from(&mut stats));
         assert_eq!(ok, 0);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { stats.assume_init() }.vertex_count, 99);
+        assert_eq!(stats.vertex_count, 99);
     })
     .expect("no world is bound");
 }
@@ -202,7 +195,7 @@ fn get_flags_null_out_reports_the_argument() {
     let mut world = world_with_nav(0);
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_nav_debug_get_flags(None),
+            acacia_nav_debug_get_flags(Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_flags: null pointer");
@@ -215,18 +208,12 @@ fn loaded_agent_types_null_buffer_reports_the_count() {
     let mut world = world_with_nav(7);
     enter_world(&mut world, |_| {
         for capacity in [0, 4] {
-            let mut required = MaybeUninit::<u32>::uninit();
             // SAFETY: a null buffer is a size query and is never written.
-            let status = unsafe {
-                acacia_nav_debug_loaded_agent_types(
-                    std::ptr::null_mut(),
-                    capacity,
-                    Some(&mut required),
-                )
-            };
+            let (status, required) = out_value(|out| unsafe {
+                acacia_nav_debug_loaded_agent_types(std::ptr::null_mut(), capacity, out)
+            });
             assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the count.
-            assert_eq!(unsafe { required.assume_init() }, 1);
+            assert_eq!(required, 1);
         }
     })
     .expect("no world is bound");

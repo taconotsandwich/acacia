@@ -31,11 +31,17 @@ fn ffi_global_transform_3d(gt: GlobalTransform3D) -> FfiTransform3D {
 
 /// Copy the entity's `GlobalTransform3D` into `out`.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_global_transform_3d(entity: FfiEntity, out: Out<'_, FfiTransform3D>) -> StatusCode {
-    match required(out) {
-        Ok(out) => write_result(out, global_transform_3d(entity).map(ffi_global_transform_3d)),
-        Err(err) => report("out", err),
+pub extern "C" fn acacia_entity_get_global_transform_3d(
+    entity: FfiEntity,
+    out: Out<'_, FfiTransform3D>,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(
+        out,
+        global_transform_3d(entity).map(ffi_global_transform_3d),
+    )
 }
 
 /// Copy a batch of entities' `GlobalTransform3D` values.
@@ -76,26 +82,41 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_3d_batch(
     };
     let items = entities.iter().copied().zip(out);
     each_status(items, statuses, |(entity, slot)| {
-        write_result(slot, global_transform_3d(entity).map(ffi_global_transform_3d))
+        write_result(
+            Out::from(slot),
+            global_transform_3d(entity).map(ffi_global_transform_3d),
+        )
     })
 }
 
 /// Copy the entity's world-space position (from its `GlobalTransform3D`) into `out`.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_global_position_3d(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
-    match required(out) {
-        Ok(out) => write_result(out, global_transform_3d(entity).map(|gt| FfiVec3::from(gt.position))),
-        Err(err) => report("out", err),
+pub extern "C" fn acacia_entity_get_global_position_3d(
+    entity: FfiEntity,
+    out: Out<'_, FfiVec3>,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(
+        out,
+        global_transform_3d(entity).map(|gt| FfiVec3::from(gt.position)),
+    )
 }
 
 /// Copy the entity's world-space rotation (from its `GlobalTransform3D`) into `out`.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_global_rotation_3d(entity: FfiEntity, out: Out<'_, FfiQuat>) -> StatusCode {
-    match required(out) {
-        Ok(out) => write_result(out, global_transform_3d(entity).map(|gt| FfiQuat::from(gt.rotation))),
-        Err(err) => report("out", err),
+pub extern "C" fn acacia_entity_get_global_rotation_3d(
+    entity: FfiEntity,
+    out: Out<'_, FfiQuat>,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(
+        out,
+        global_transform_3d(entity).map(|gt| FfiQuat::from(gt.rotation)),
+    )
 }
 
 /// Copy world-space 3D positions for a batch of entities.
@@ -136,7 +157,10 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_3d_batch(
     };
     let items = entities.iter().copied().zip(out);
     each_status(items, statuses, |(entity, slot)| {
-        write_result(slot, global_transform_3d(entity).map(|gt| FfiVec3::from(gt.position)))
+        write_result(
+            Out::from(slot),
+            global_transform_3d(entity).map(|gt| FfiVec3::from(gt.position)),
+        )
     })
 }
 
@@ -178,6 +202,9 @@ pub unsafe extern "C" fn acacia_entity_get_global_rotation_3d_batch(
     };
     let items = entities.iter().copied().zip(out);
     each_status(items, statuses, |(entity, slot)| {
-        write_result(slot, global_transform_3d(entity).map(|gt| FfiQuat::from(gt.rotation)))
+        write_result(
+            Out::from(slot),
+            global_transform_3d(entity).map(|gt| FfiQuat::from(gt.rotation)),
+        )
     })
 }

@@ -281,7 +281,7 @@ fn single_value_arguments_report_uniform_errors() {
     let (mut world, entity) = setup();
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_entity_get_transform_2d(entity, None),
+            acacia_entity_get_transform_2d(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(crate::error_buffer::peek_last_error(), "out: null pointer");
@@ -294,7 +294,7 @@ fn single_value_arguments_report_uniform_errors() {
             "position: null pointer"
         );
         assert_eq!(
-            acacia_entity_get_global_rotation_2d(entity, None),
+            acacia_entity_get_global_rotation_2d(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(crate::error_buffer::peek_last_error(), "out: null pointer");
@@ -349,7 +349,10 @@ fn batch_arguments_report_uniform_errors() {
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
             crate::error_buffer::peek_last_error(),
-            format!("rotations: misaligned pointer for alignment {}", align_of::<f32>())
+            format!(
+                "rotations: misaligned pointer for alignment {}",
+                align_of::<f32>()
+            )
         );
 
         let rotations = [0.5f32];

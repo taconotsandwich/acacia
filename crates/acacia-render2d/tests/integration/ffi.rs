@@ -6,7 +6,6 @@
 //! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
-use std::mem::MaybeUninit;
 use std::path::Path;
 
 use acacia_core::AssetId;
@@ -21,6 +20,7 @@ use acacia_render2d::ffi::{
     acacia_render2d_sprite_renderer_set_sprite, acacia_render2d_sprite_renderer_set_visible,
 };
 use acacia_render2d::sprite_asset::Sprite;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -39,20 +39,23 @@ mod lifecycle;
 
 /// The sprite id `get_sprite` writes, or the status it fails with.
 fn sprite_of(entity: FfiEntity) -> Result<[u8; 16], StatusCode> {
-    let mut out = MaybeUninit::uninit();
-    match acacia_render2d_sprite_renderer_get_sprite(entity, Some(&mut out)) {
-        // SAFETY: an Ok status means the export wrote the id.
-        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+    let mut out = [0_u8; 16];
+    match acacia_render2d_sprite_renderer_get_sprite(entity, Out::from(&mut out)) {
+        StatusCode::Ok => Ok(out),
         status => Err(status),
     }
 }
 
 /// The colour `get_color` writes, or the status it fails with.
 fn color_of(entity: FfiEntity) -> Result<FfiColor, StatusCode> {
-    let mut out = MaybeUninit::uninit();
-    match acacia_render2d_sprite_renderer_get_color(entity, Some(&mut out)) {
-        // SAFETY: an Ok status means the export wrote the colour.
-        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+    let mut out = FfiColor {
+        r: -1.0,
+        g: -1.0,
+        b: -1.0,
+        a: -1.0,
+    };
+    match acacia_render2d_sprite_renderer_get_color(entity, Out::from(&mut out)) {
+        StatusCode::Ok => Ok(out),
         status => Err(status),
     }
 }
@@ -117,7 +120,7 @@ fn set_sprite_updates_handle_on_existing_component() {
         );
         assert_eq!(peek_last_error(), "sprite id must not be empty");
         assert_eq!(
-            acacia_render2d_sprite_renderer_get_sprite(entity, None),
+            acacia_render2d_sprite_renderer_get_sprite(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_asset_id_ptr: null pointer");

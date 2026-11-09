@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{Out, out_slice, required};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode, report};
@@ -98,13 +98,10 @@ pub extern "C" fn acacia_physics_2d_raycast(
     query: FfiPhysicsQuery2D,
     out_hit: Out<'_, FfiRaycastHit2D>,
 ) -> FfiBool {
-    let out_hit = match required(out_hit) {
-        Ok(out_hit) => out_hit,
-        Err(err) => {
-            report("out_hit", err);
-            return FfiBool::FALSE;
-        }
-    };
+    if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
+        return FfiBool::FALSE;
+    }
     let origin = match vec2_from_ffi_checked(origin, "ray origin") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
@@ -202,13 +199,10 @@ pub extern "C" fn acacia_physics_2d_shapecast_circle(
     query: FfiPhysicsQuery2D,
     out_hit: Out<'_, FfiRaycastHit2D>,
 ) -> FfiBool {
-    let out_hit = match required(out_hit) {
-        Ok(out_hit) => out_hit,
-        Err(err) => {
-            report("out_hit", err);
-            return FfiBool::FALSE;
-        }
-    };
+    if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
+        return FfiBool::FALSE;
+    }
     let origin = match vec2_from_ffi_checked(origin, "circlecast origin") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
@@ -266,13 +260,10 @@ pub extern "C" fn acacia_physics_2d_shapecast_box(
     query: FfiPhysicsQuery2D,
     out_hit: Out<'_, FfiRaycastHit2D>,
 ) -> FfiBool {
-    let out_hit = match required(out_hit) {
-        Ok(out_hit) => out_hit,
-        Err(err) => {
-            report("out_hit", err);
-            return FfiBool::FALSE;
-        }
-    };
+    if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
+        return FfiBool::FALSE;
+    }
     let origin = match vec2_from_ffi_checked(origin, "boxcast origin") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,

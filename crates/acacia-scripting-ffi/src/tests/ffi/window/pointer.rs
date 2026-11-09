@@ -42,26 +42,25 @@ fn unsupported_creation_does_not_publish_a_window_id_or_command() {
     world.insert_resource(PointerCapabilities::default());
     enter_world(&mut world, |scope| {
         let mut descriptor = tool_descriptor();
-        let mut id = MaybeUninit::new(u64::MAX);
+        let mut id = u64::MAX;
         for (click_through, visible, lock) in [(1, 1, 0), (0, 0, 0)] {
             descriptor.click_through = click_through;
             descriptor.cursor_visible = visible;
             descriptor.cursor_lock_mode = lock;
             assert_eq!(
-                create(b"Tool", &descriptor, Some(&mut id)),
+                create(b"Tool", &descriptor, Out::from(&mut id)),
                 StatusCode::Unsupported
             );
-            // SAFETY: the slot was initialized before the call, and the export
-            // only ever writes an initialized id into it.
-            assert_eq!(unsafe { id.assume_init() }, u64::MAX);
+            assert_eq!(id, u64::MAX);
             scope.with_mut(|world| assert!(world.resource::<WindowCommands>().queue.is_empty()));
             assert_eq!(acacia_windows_count(), 1);
         }
         descriptor.cursor_visible = 1;
         descriptor.cursor_lock_mode = 1;
-        assert_eq!(create(b"Tool", &descriptor, Some(&mut id)), StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let id = unsafe { id.assume_init() };
+        assert_eq!(
+            create(b"Tool", &descriptor, Out::from(&mut id)),
+            StatusCode::Ok
+        );
         assert_eq!(acacia_windows_count(), 2);
         assert_eq!(acacia_window_get_cursor_lock_mode_by_id(id), 0);
     })

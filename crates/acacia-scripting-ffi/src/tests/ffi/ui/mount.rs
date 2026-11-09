@@ -23,15 +23,12 @@ fn canvases(world: &mut World) -> (acacia_core::Entity, acacia_core::Entity) {
 /// What the FFI reports `entity` is mounted at, as host bits, slot and
 /// generation.
 fn mount_of(entity: acacia_core::Entity) -> (StatusCode, (u64, u64, u32)) {
-    let mut out = MaybeUninit::new(FfiUiCanvasMount {
+    let mut out = FfiUiCanvasMount {
         host: u64::MAX,
         element_slot: u64::MAX,
         element_generation: u32::MAX,
-    });
-    let status = acacia_ui_canvas_mount_get(FfiEntity::from(entity), Some(&mut out));
-    // SAFETY: the slot was initialized above, and the export only ever
-    // writes a whole mount into it.
-    let out = unsafe { out.assume_init() };
+    };
+    let status = acacia_ui_canvas_mount_get(FfiEntity::from(entity), Out::from(&mut out));
     (status, (out.host, out.element_slot, out.element_generation))
 }
 
@@ -156,7 +153,7 @@ fn canvas_mount_set_rejects_a_host_that_is_not_a_live_canvas_or_no_element() {
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_ui_canvas_mount_get(FfiEntity::from(child), None),
+            acacia_ui_canvas_mount_get(FfiEntity::from(child), Out::null()),
             StatusCode::InvalidArgument
         );
     })

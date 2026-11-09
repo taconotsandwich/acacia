@@ -7,7 +7,6 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::Handle;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
-use std::mem::MaybeUninit;
 
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::{
@@ -175,19 +174,25 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
 fn native_samples(world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
     acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
         let entity = FfiEntity::from(terrain);
-        let mut height = MaybeUninit::uninit();
-        let mut normal = [MaybeUninit::uninit(); 3];
+        let mut height = 0.0_f32;
+        let mut normal = [0.0_f32; 3];
         assert_eq!(
-            acacia_terrain_try_sample_height(entity, PROBE_X, PROBE_Z, Some(&mut height)),
+            acacia_terrain_try_sample_height(entity, PROBE_X, PROBE_Z, Out::from(&mut height)),
             StatusCode::Ok
         );
         let [nx, ny, nz] = &mut normal;
         assert_eq!(
-            acacia_terrain_sample_normal(entity, PROBE_X, PROBE_Z, Some(nx), Some(ny), Some(nz)),
+            acacia_terrain_sample_normal(
+                entity,
+                PROBE_X,
+                PROBE_Z,
+                Out::from(nx),
+                Out::from(ny),
+                Out::from(nz),
+            ),
             StatusCode::Ok
         );
-        // SAFETY: both samples returned Ok, so each wrote all of its outputs.
-        unsafe { (height.assume_init(), normal.map(|n| n.assume_init())) }
+        (height, normal)
     })
     .expect("no world is bound")
 }

@@ -9,7 +9,7 @@ use crate::{
 use acacia_ecs::Active;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -139,10 +139,9 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     spatializer: &[u8],
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    let out_voice_id = match required(out_voice_id) {
-        Ok(out) => out,
-        Err(err) => return report("out_voice_id", err),
-    };
+    if out_voice_id.is_null() {
+        return report("out_voice_id", ArgError::Null { len: None });
+    }
 
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);

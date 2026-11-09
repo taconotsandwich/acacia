@@ -1,7 +1,6 @@
 #![cfg(all(feature = "script-replication", not(target_arch = "wasm32")))]
 
 #[cfg(feature = "ffi-quic")]
-use std::mem::MaybeUninit;
 use std::net::SocketAddr;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -83,9 +82,8 @@ fn call_blocked_authority(authority: BlockedAuthority, validator_lease: &mut u64
         BlockedAuthority::Listen => acacia_net_quic_listen_authenticated_v1,
         BlockedAuthority::Host => acacia_net_quic_host_authenticated_v1,
     };
-    let mut lease = MaybeUninit::new(*validator_lease);
     // SAFETY: every absent input buffer is represented as null plus zero.
-    let status = unsafe {
+    unsafe {
         start(
             std::ptr::null(),
             0,
@@ -95,13 +93,9 @@ fn call_blocked_authority(authority: BlockedAuthority, validator_lease: &mut u64
             0,
             None,
             0,
-            Some(&mut lease),
+            Out::from(validator_lease),
         )
-    };
-    // SAFETY: `lease` starts initialized from `*validator_lease` and the export
-    // only overwrites it.
-    *validator_lease = unsafe { lease.assume_init() };
-    status
+    }
 }
 
 #[test]

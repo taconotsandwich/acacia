@@ -34,7 +34,7 @@ pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>
         stream_underrun_frames: value.stream_underrun_frames,
         reclaim_overflow: value.reclaim_overflow,
     });
-    super::value::write(Some(out), result)
+    super::value::write(out, result)
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 use acacia_navigation_core::{NavDebugConfig, NavDebugFlags};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 use acacia_scripting_core::{StatusCode, report};
@@ -42,10 +42,9 @@ pub extern "C" fn acacia_nav_debug_set_flags(flags: u32) -> StatusCode {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_get_flags(out_flags: Out<'_, u32>) -> StatusCode {
-    let out_flags = match required(out_flags) {
-        Ok(out) => out,
-        Err(err) => return report("out_flags", err),
-    };
+    if out_flags.is_null() {
+        return report("out_flags", ArgError::Null { len: None });
+    }
     match read_resource_optional::<NavDebugConfig, _>(|config| {
         out_flags.write(config.flags.bits());
         StatusCode::Ok
@@ -86,10 +85,9 @@ pub extern "C" fn acacia_nav_debug_set_overlay_alpha(alpha: f32) -> StatusCode {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_get_overlay_alpha(out_alpha: Out<'_, f32>) -> StatusCode {
-    let out_alpha = match required(out_alpha) {
-        Ok(out) => out,
-        Err(err) => return report("out_alpha", err),
-    };
+    if out_alpha.is_null() {
+        return report("out_alpha", ArgError::Null { len: None });
+    }
     match read_resource_optional::<NavDebugConfig, _>(|config| {
         out_alpha.write(config.overlay_alpha);
         StatusCode::Ok

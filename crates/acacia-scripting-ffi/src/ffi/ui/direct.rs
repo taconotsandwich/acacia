@@ -22,14 +22,12 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
     out_message: Out<'_, *mut u8>,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    let out_message = match required(out_message) {
-        Ok(out) => out,
-        Err(err) => return report("out_message", err),
-    };
-    let out_len = match required(out_len) {
-        Ok(out) => out,
-        Err(err) => return report("out_len", err),
-    };
+    if out_message.is_null() {
+        return report("out_message", ArgError::Null { len: None });
+    }
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
     out_message.write(std::ptr::null_mut());
     out_len.write(0);
     // SAFETY: C# passes `input` as `input_len` readable bytes.

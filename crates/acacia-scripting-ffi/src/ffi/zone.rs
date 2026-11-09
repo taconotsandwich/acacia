@@ -18,7 +18,7 @@ pub use zone3d::{acacia_zone3d_get, acacia_zone3d_set};
 
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_loader::Handle;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component_or_report, read_world, write_component_or_report,
@@ -61,10 +61,9 @@ fn read_zone<Z: 'static, F>(
     missing: &str,
     encode: impl FnOnce(&Z) -> F,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     read_component_or_report::<Z, _>(Entity::from(entity), missing, |zone| {
         out.write(encode(zone));
         StatusCode::Ok

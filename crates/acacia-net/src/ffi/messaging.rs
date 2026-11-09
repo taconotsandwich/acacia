@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{self, ArgError, Len, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, Len, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::core::channel::ChannelKind;
@@ -87,10 +87,9 @@ pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
     if path_ptr.is_null() {
         return bad_arg("path_ptr", ArgError::Null { len: None });
     }
-    let out_id = match required(out_id) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_id", err),
-    };
+    if out_id.is_null() {
+        return bad_arg("out_id", ArgError::Null { len: None });
+    }
     let len = match path_len.to_usize() {
         Ok(len) => len,
         Err(err) => return bad_arg("path_len", err),
@@ -234,14 +233,12 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
     out_count: Out<'_, i32>,
     out_payload_used: Out<'_, i32>,
 ) -> u32 {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_count", err),
-    };
-    let out_payload_used = match required(out_payload_used) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_payload_used", err),
-    };
+    if out_count.is_null() {
+        return bad_arg("out_count", ArgError::Null { len: None });
+    }
+    if out_payload_used.is_null() {
+        return bad_arg("out_payload_used", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_records` as a `RawIncoming` array of `capacity`
     // slots that nothing else touches during the call.
     let records = match unsafe { abi::out_slice(out_records, capacity) } {
@@ -303,10 +300,9 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
 /// "should I bother allocating drain buffers?" probe.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: Out<'_, i32>) -> u32 {
-    let out_len = match required(out_len) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_len", err),
-    };
+    if out_len.is_null() {
+        return bad_arg("out_len", ArgError::Null { len: None });
+    }
     match with_net(|net| {
         let Some(queue) = net.runtime().raw_inbox_handle(MessageTypeId(type_id)) else {
             return Ok(0);
@@ -334,10 +330,9 @@ pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: Out<'_, i32>) -> u
 /// without removing the record.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: Out<'_, i32>) -> u32 {
-    let out_len = match required(out_len) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_len", err),
-    };
+    if out_len.is_null() {
+        return bad_arg("out_len", ArgError::Null { len: None });
+    }
     match with_net(|net| {
         let Some(queue) = net.runtime().raw_inbox_handle(MessageTypeId(type_id)) else {
             return Ok(0);

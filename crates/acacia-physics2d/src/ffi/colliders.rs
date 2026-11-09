@@ -3,7 +3,7 @@
 //! colliders live in [`super::extended_colliders`].
 
 use acacia_core::Entity;
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -26,10 +26,9 @@ use super::types::{
 /// Write the variant discriminant of the entity's `Collider2D` to `out`.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_2d_get_type(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -81,10 +80,9 @@ pub extern "C" fn acacia_collider_props_2d_get(
     entity: FfiEntity,
     out: Out<'_, FfiColliderProps2D>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -179,10 +177,9 @@ pub extern "C" fn acacia_circle_collider_2d_get(
     entity: FfiEntity,
     out: Out<'_, FfiCircleCollider2D>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -280,10 +277,9 @@ pub extern "C" fn acacia_box_collider_2d_get(
     entity: FfiEntity,
     out: Out<'_, FfiBoxCollider2D>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {

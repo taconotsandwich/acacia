@@ -7,10 +7,9 @@ pub extern "C" fn acacia_cone_collider_get(
     entity: FfiEntity,
     out: Out<'_, FfiConeCollider>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);

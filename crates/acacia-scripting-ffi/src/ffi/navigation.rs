@@ -105,15 +105,9 @@ fn write_path_into_buffer(
     for (slot, &point) in out_waypoints.iter_mut().zip(waypoints) {
         slot.write(FfiVec3::from(point));
     }
-    if let Some(out) = out_count {
-        out.write(waypoints.len() as u32);
-    }
-    if let Some(out) = out_is_complete {
-        out.write(path.is_complete() as u8);
-    }
-    if let Some(out) = out_total_length {
-        out.write(path.total_length());
-    }
+    out_count.write(waypoints.len() as u32);
+    out_is_complete.write(path.is_complete() as u8);
+    out_total_length.write(path.total_length());
     if waypoints.len() > capacity as usize {
         TRUNCATED
     } else {

@@ -93,9 +93,7 @@ pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
             return 0;
         }
     };
-    if let Some(out) = out_utf8_required.as_deref_mut() {
-        out.write(0);
-    }
+    out_utf8_required.reborrow().write(0);
     write_user(user_index, |input, handle| {
         let frame = input.frame;
         let user = input.user_mut(handle).expect("user was validated");
@@ -119,9 +117,7 @@ pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
         let Ok(required) = i32::try_from(names.len()) else {
             return 0;
         };
-        if let Some(out) = out_utf8_required {
-            out.write(required);
-        }
+        out_utf8_required.write(required);
         if count == 0
             || out.len() < eligible.len()
             || !copy_exact(utf8, names.as_bytes()).is_complete()

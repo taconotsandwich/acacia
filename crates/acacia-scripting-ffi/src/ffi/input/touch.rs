@@ -1,7 +1,7 @@
 use acacia_input::provider::DeviceInfo;
 use acacia_input::raw::touch::{TouchPhase, TouchState};
 use acacia_input::{InputProvider, InputResource};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiInputTouch, report};
 
@@ -35,13 +35,10 @@ pub extern "C" fn acacia_input_get_touch(index: i32, out_touch: Out<'_, FfiInput
     let Ok(index) = usize::try_from(index) else {
         return 0;
     };
-    let out_touch = match required(out_touch) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_touch", err);
-            return 0;
-        }
-    };
+    if out_touch.is_null() {
+        report("out_touch", ArgError::Null { len: None });
+        return 0;
+    }
     read_resource::<InputResource, _>(|input| {
         let finger = state(input)?.active_touches().nth(index)?;
         let phase = match finger.phase {

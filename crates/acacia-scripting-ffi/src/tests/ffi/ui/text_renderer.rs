@@ -4,10 +4,12 @@ use acacia_scripting_core::types::FfiColor;
 
 /// What the FFI reports for the text renderer on `entity`.
 fn renderer_of(entity: FfiEntity) -> Result<FfiTextRenderer, StatusCode> {
-    let mut out = MaybeUninit::uninit();
-    match acacia_ui_text_renderer_get(entity, Some(&mut out)) {
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+    let mut out = FfiTextRenderer {
+        pixels_per_unit: 0.0,
+        ..data()
+    };
+    match acacia_ui_text_renderer_get(entity, Out::from(&mut out)) {
+        StatusCode::Ok => Ok(out),
         status => Err(status),
     }
 }

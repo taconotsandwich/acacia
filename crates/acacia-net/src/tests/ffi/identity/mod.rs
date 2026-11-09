@@ -1,5 +1,3 @@
-use std::mem::MaybeUninit;
-
 use acacia_core::Entity;
 
 use super::*;
@@ -8,6 +6,7 @@ use crate::replication::{
     NetworkEntityRegistryDomain, ReplicationBridgeRole, ReplicationBridgeSession,
 };
 use acacia_ecs::World;
+use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::{
     access::ffi_entity,
@@ -16,22 +15,16 @@ use acacia_scripting_core::ffi::{
 use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
 
 fn identity_of(entity: Entity) -> Result<FfiNetworkIdentity, u32> {
-    let mut snapshot = MaybeUninit::uninit();
-    match acacia_net_entity_identity(ffi_entity(entity), Some(&mut snapshot)) {
-        0 => {
-            // SAFETY: `acacia_net_entity_identity` writes the snapshot when it
-            // returns Ok.
-            Ok(unsafe { snapshot.assume_init() })
-        }
-        status => Err(status),
+    match out_value(|out| acacia_net_entity_identity(ffi_entity(entity), out)) {
+        (0, snapshot) => Ok(snapshot),
+        (status, _) => Err(status),
     }
 }
 
 fn find_entity(id: u64) -> FfiEntity {
-    let mut resolved = MaybeUninit::uninit();
-    assert_eq!(acacia_net_entity_find(id, Some(&mut resolved)), 0);
-    // SAFETY: `acacia_net_entity_find` writes the entity when it returns Ok.
-    unsafe { resolved.assume_init() }
+    let mut resolved = FfiEntity(u64::MAX);
+    assert_eq!(acacia_net_entity_find(id, Out::from(&mut resolved)), 0);
+    resolved
 }
 
 #[test]
@@ -117,7 +110,7 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
             Some(StatusCode::EntityDead as u32)
         );
         assert_eq!(
-            acacia_net_entity_identity(ffi_entity(reserved), None),
+            acacia_net_entity_identity(ffi_entity(reserved), Out::null()),
             StatusCode::InvalidArgument as u32
         );
         assert_eq!(peek_last_error(), "out_identity: null pointer");

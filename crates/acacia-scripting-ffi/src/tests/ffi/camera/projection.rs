@@ -25,43 +25,45 @@
     }
 
     fn world_to_screen(entity: FfiEntity, point: FfiVec3) -> FfiVec3 {
-        let mut screen = MaybeUninit::<FfiVec3>::uninit();
-        let status =
-            acacia_camera3d_world_to_screen(entity, Some(&point), 1600.0, 900.0, Some(&mut screen));
+        let mut screen = FfiVec3::from(glam::Vec3::NAN);
+        let status = acacia_camera3d_world_to_screen(
+            entity,
+            Some(&point),
+            1600.0,
+            900.0,
+            Out::from(&mut screen),
+        );
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        unsafe { screen.assume_init() }
+        screen
     }
 
     fn screen_to_world(entity: FfiEntity, point: FfiVec3) -> FfiVec3 {
-        let mut world_point = MaybeUninit::<FfiVec3>::uninit();
+        let mut world_point = FfiVec3::from(glam::Vec3::NAN);
         let status = acacia_camera3d_screen_to_world(
             entity,
             Some(&point),
             1600.0,
             900.0,
-            Some(&mut world_point),
+            Out::from(&mut world_point),
         );
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        unsafe { world_point.assume_init() }
+        world_point
     }
 
     fn screen_point_to_ray(entity: FfiEntity, x: f32, y: f32) -> (FfiVec3, FfiVec3) {
-        let mut origin = MaybeUninit::<FfiVec3>::uninit();
-        let mut dir = MaybeUninit::<FfiVec3>::uninit();
+        let mut origin = FfiVec3::from(glam::Vec3::NAN);
+        let mut dir = FfiVec3::from(glam::Vec3::NAN);
         let status = acacia_camera3d_screen_point_to_ray(
             entity,
             x,
             y,
             1600.0,
             900.0,
-            Some(&mut origin),
-            Some(&mut dir),
+            Out::from(&mut origin),
+            Out::from(&mut dir),
         );
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote both slots.
-        unsafe { (origin.assume_init(), dir.assume_init()) }
+        (origin, dir)
     }
 
     fn ortho_camera(priority: i32) -> FfiCamera3D {
@@ -310,24 +312,24 @@
             300.0,
             800.0,
             600.0,
-            None,
-            None,
+            Out::null(),
+            Out::null(),
         );
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]
     fn screen_point_to_ray_no_world() {
-        let mut origin = MaybeUninit::<FfiVec3>::uninit();
-        let mut dir = MaybeUninit::<FfiVec3>::uninit();
+        let mut origin = FfiVec3::from(glam::Vec3::NAN);
+        let mut dir = FfiVec3::from(glam::Vec3::NAN);
         let status = acacia_camera3d_screen_point_to_ray(
             FfiEntity(1),
             400.0,
             300.0,
             800.0,
             600.0,
-            Some(&mut origin),
-            Some(&mut dir),
+            Out::from(&mut origin),
+            Out::from(&mut dir),
         );
         assert_eq!(status, StatusCode::InternalError);
     }

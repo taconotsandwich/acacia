@@ -1,6 +1,6 @@
 use crate::pool::{TweenId, TweenPool, TweenState};
 use acacia_core::Entity;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -50,10 +50,9 @@ pub extern "C" fn acacia_tween_is_active(
     generation: u32,
     out_active: Out<'_, u8>,
 ) -> StatusCode {
-    let out_active = match required(out_active) {
-        Ok(out) => out,
-        Err(err) => return report("out_active", err),
-    };
+    if out_active.is_null() {
+        return report("out_active", ArgError::Null { len: None });
+    }
     let result = with_world_mut(|world| {
         let Some(pool) = world.get_resource_mut::<TweenPool>() else {
             return StatusCode::InternalError;
@@ -89,10 +88,9 @@ pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusC
 /// Write the number of currently-live tweens into `out_count`.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_active_count(out_count: Out<'_, u32>) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     let result = with_world_mut(|world| {
         let count = world
             .get_resource::<TweenPool>()

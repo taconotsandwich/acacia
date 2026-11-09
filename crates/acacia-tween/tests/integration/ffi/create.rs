@@ -9,6 +9,7 @@
 
 use super::*;
 use acacia_core::ComponentTypeId;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_tween::ffi::{
     acacia_tween_create_color, acacia_tween_create_float, acacia_tween_create_rotation,
@@ -355,27 +356,28 @@ fn create_entry_points_refuse_missing_out_params() {
     ];
     enter_world(&mut world, |scope| {
         for (name, entry_point) in entry_points {
-            let mut generation = MaybeUninit::new(u32::MAX);
+            let mut generation = u32::MAX;
             assert_eq!(
-                entry_point(ffi_entity(entity), raw, None, Some(&mut generation)),
+                entry_point(
+                    ffi_entity(entity),
+                    raw,
+                    Out::null(),
+                    Out::from(&mut generation)
+                ),
                 StatusCode::InvalidArgument,
                 "{name}"
             );
             assert_eq!(peek_last_error(), "out_index: null pointer", "{name}");
-            // SAFETY: the slot was initialized above and a refused call writes
-            // nothing.
-            assert_eq!(unsafe { generation.assume_init() }, u32::MAX, "{name}");
+            assert_eq!(generation, u32::MAX, "{name}");
 
-            let mut index = MaybeUninit::new(u32::MAX);
+            let mut index = u32::MAX;
             assert_eq!(
-                entry_point(ffi_entity(entity), raw, Some(&mut index), None),
+                entry_point(ffi_entity(entity), raw, Out::from(&mut index), Out::null()),
                 StatusCode::InvalidArgument,
                 "{name}"
             );
             assert_eq!(peek_last_error(), "out_generation: null pointer", "{name}");
-            // SAFETY: the slot was initialized above and a refused call writes
-            // nothing.
-            assert_eq!(unsafe { index.assume_init() }, u32::MAX, "{name}");
+            assert_eq!(index, u32::MAX, "{name}");
 
             assert!(
                 create(|i, g| entry_point(ffi_entity(entity), raw, i, g)).is_ok(),

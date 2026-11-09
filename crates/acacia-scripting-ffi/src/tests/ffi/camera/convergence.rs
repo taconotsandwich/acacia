@@ -10,14 +10,13 @@
             let entity = acacia_entity_create();
             let camera = acacia_core::Entity::from(entity);
             let read = || {
-                let mut converged = MaybeUninit::new(255);
-                let status = acacia_camera3d_get_convergence(entity, Some(&mut converged));
-                // SAFETY: the slot starts initialized and the export only stores whole values.
-                (status, unsafe { converged.assume_init() })
+                let mut converged = 255;
+                let status = acacia_camera3d_get_convergence(entity, Out::from(&mut converged));
+                (status, converged)
             };
             assert_eq!(read().0, StatusCode::ComponentNotFound);
             assert_eq!(
-                acacia_camera3d_get_convergence(entity, None),
+                acacia_camera3d_get_convergence(entity, Out::null()),
                 StatusCode::InvalidArgument
             );
             scope.with_mut(|world| {

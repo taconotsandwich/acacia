@@ -3,7 +3,7 @@ use super::provider_session::{PanelCallback, Session, SessionState};
 use super::provider_state::{ManagedDevice, Metadata, Providers, Shared, Stream, lock};
 use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, PlatformUserId};
 use acacia_input::{ActionValueType, ControlBindingKind, DeviceId, InputResource};
-use acacia_scripting_core::abi::{Out, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::ffi::access::{read_resource, write_world};
 use acacia_scripting_core::{FfiInputProviderRumble, StatusCode, report};
 use std::collections::HashMap;
@@ -114,10 +114,9 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    let out_device = match required(out_device) {
-        Ok(out) => out,
-        Err(err) => return report("out_device", err),
-    };
+    if out_device.is_null() {
+        return report("out_device", ArgError::Null { len: None });
+    }
     write_world(|world| {
         if !world
             .get_resource::<Providers>()
@@ -220,13 +219,10 @@ pub extern "C" fn acacia_input_provider_take_rumble(
     device: u32,
     out_rumble: Out<'_, FfiInputProviderRumble>,
 ) -> u8 {
-    let out_rumble = match required(out_rumble) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_rumble", err);
-            return 0;
-        }
-    };
+    if out_rumble.is_null() {
+        report("out_rumble", ArgError::Null { len: None });
+        return 0;
+    }
     let Some(shared) = stream(context, device) else {
         return 0;
     };

@@ -35,13 +35,13 @@ pub extern "C" fn acacia_entity_get_global_transform_2d(
     entity: FfiEntity,
     out: Out<'_, FfiTransform2D>,
 ) -> StatusCode {
-    match required(out) {
-        Ok(out) => write_result(
-            out,
-            global_transform_2d(entity).map(ffi_transform_2d_from_global),
-        ),
-        Err(err) => report("out", err),
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(
+        out,
+        global_transform_2d(entity).map(ffi_transform_2d_from_global),
+    )
 }
 
 /// Copy a batch of entities' `GlobalTransform2D` values.
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_2d_batch(
     let items = entities.iter().copied().zip(out);
     each_status(items, statuses, |(entity, slot)| {
         write_result(
-            slot,
+            Out::from(slot),
             global_transform_2d(entity).map(ffi_transform_2d_from_global),
         )
     })
@@ -95,10 +95,10 @@ pub extern "C" fn acacia_entity_get_global_position_2d(
     entity: FfiEntity,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    match required(out) {
-        Ok(out) => write_result(out, global_position_2d(entity)),
-        Err(err) => report("out", err),
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(out, global_position_2d(entity))
 }
 
 /// Read the entity's world-space 2D rotation (radians).
@@ -107,10 +107,10 @@ pub extern "C" fn acacia_entity_get_global_rotation_2d(
     entity: FfiEntity,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    match required(out) {
-        Ok(out) => write_result(out, global_rotation_2d(entity)),
-        Err(err) => report("out", err),
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(out, global_rotation_2d(entity))
 }
 
 /// Read world-space 2D positions for a batch of entities.
@@ -151,7 +151,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_2d_batch(
     };
     let items = entities.iter().copied().zip(out);
     each_status(items, statuses, |(entity, slot)| {
-        write_result(slot, global_position_2d(entity))
+        write_result(Out::from(slot), global_position_2d(entity))
     })
 }
 
@@ -193,6 +193,6 @@ pub unsafe extern "C" fn acacia_entity_get_global_rotation_2d_batch(
     };
     let items = entities.iter().copied().zip(out);
     each_status(items, statuses, |(entity, slot)| {
-        write_result(slot, global_rotation_2d(entity))
+        write_result(Out::from(slot), global_rotation_2d(entity))
     })
 }

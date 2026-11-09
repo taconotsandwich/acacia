@@ -9,10 +9,9 @@ pub extern "C" fn acacia_material_get_stylized_texture(
     slot: u8,
     out_asset_id: IdOut<'_>,
 ) -> StatusCode {
-    let out_asset_id = match required(out_asset_id) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id", err),
-    };
+    if out_asset_id.is_null() {
+        return report("out_asset_id", ArgError::Null { len: None });
+    }
     let Some(slot) = stylized_texture_slot_from_u8(slot) else {
         set_last_error("invalid stylized texture slot");
         return StatusCode::InvalidArgument;
@@ -89,22 +88,18 @@ pub extern "C" fn acacia_material_get_stylized_color(
     out_b: Out<'_, f32>,
     out_a: Out<'_, f32>,
 ) -> StatusCode {
-    let out_r = match required(out_r) {
-        Ok(out) => out,
-        Err(err) => return report("out_r", err),
-    };
-    let out_g = match required(out_g) {
-        Ok(out) => out,
-        Err(err) => return report("out_g", err),
-    };
-    let out_b = match required(out_b) {
-        Ok(out) => out,
-        Err(err) => return report("out_b", err),
-    };
-    let out_a = match required(out_a) {
-        Ok(out) => out,
-        Err(err) => return report("out_a", err),
-    };
+    if out_r.is_null() {
+        return report("out_r", ArgError::Null { len: None });
+    }
+    if out_g.is_null() {
+        return report("out_g", ArgError::Null { len: None });
+    }
+    if out_b.is_null() {
+        return report("out_b", ArgError::Null { len: None });
+    }
+    if out_a.is_null() {
+        return report("out_a", ArgError::Null { len: None });
+    }
     let Some(slot) = stylized_color_slot_from_u8(slot) else {
         set_last_error("invalid stylized color slot");
         return StatusCode::InvalidArgument;
@@ -176,10 +171,9 @@ pub extern "C" fn acacia_material_get_stylized_scalar(
     slot: u8,
     out_value: Out<'_, f32>,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out) => out,
-        Err(err) => return report("out_value", err),
-    };
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
     let Some(slot) = stylized_scalar_slot_from_u8(slot) else {
         set_last_error("invalid stylized scalar slot");
         return StatusCode::InvalidArgument;
@@ -244,10 +238,9 @@ pub extern "C" fn acacia_material_get_stylized_double_sided(
     id_hi: u64,
     out_value: Out<'_, u8>,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out) => out,
-        Err(err) => return report("out_value", err),
-    };
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
