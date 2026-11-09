@@ -6,13 +6,16 @@
 //! interned strings, resolved identities, parsed declarations, and the engine
 //! packages the document needs. The runtime reads exactly those bytes, so a
 //! document that fails to compile never reaches a screen, and every problem is
-//! reported here against the line the author wrote.
+//! reported here against the line the author wrote. The compiled document
+//! names each file it was composed from by its project key, so the bytes are
+//! the same from every checkout of the project.
 
 use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetKey, AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
 };
 use acacia_ui_authoring::ui_authoring_manifest;
 use acacia_ui_compiler::{compile_ui_source, source::load_ui_source};
@@ -59,14 +62,15 @@ impl Importer for UIDocumentImporter {
         ctx: &ImportExecuteRequest,
         _progress: &mut dyn acacia_asset::ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(ctx.source_path());
-        let authored = load_ui_source(source)
+        let mut authored = load_ui_source(Path::new(ctx.source_path()))
             .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
+        let asset_root = Path::new(ctx.asset_root()).canonicalize()?;
+        authored.rename_documents(|path| project_key(&asset_root, Path::new(path)))?;
         let manifest = ui_authoring_manifest().map_err(|error| {
             AssetRegistryError::Import(format!("the authoring manifest does not assemble: {error}"))
         })?;
         let document: CompiledUiDocument =
-            compile_ui_source(&source.to_string_lossy(), &authored, &manifest)
+            compile_ui_source(ctx.source_key().as_str(), &authored, &manifest)
                 .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
 
         let output_path_str = ctx.output_path(ctx.asset_id());
@@ -86,6 +90,24 @@ impl Importer for UIDocumentImporter {
                 .collect(),
         ))
     }
+}
+
+/// The project key of `path`, a canonical file the composition read.
+fn project_key(asset_root: &Path, path: &Path) -> Result<String, AssetRegistryError> {
+    let relative = path
+        .strip_prefix(asset_root)
+        .ok()
+        .and_then(Path::to_str)
+        .ok_or_else(|| {
+            AssetRegistryError::Import(format!(
+                "UI source `{}` is not a UTF-8 path below asset root `{}`",
+                path.display(),
+                asset_root.display()
+            ))
+        })?;
+    AssetKey::project(format!("assets/{relative}"))
+        .map(|key| key.as_str().to_owned())
+        .map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))
 }
 
 #[cfg(test)]

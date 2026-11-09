@@ -1,4 +1,4 @@
-use acacia_asset::{ImportRole, ImporterImplementation};
+use acacia_asset::{AssetKey, ImportRole, ImporterImplementation};
 
 use crate::{Sha256Digest, WorkerInitialization, WorkerReady};
 
@@ -7,6 +7,12 @@ impl WorkerReady {
         &self,
         initialization: &WorkerInitialization,
     ) -> Result<(), WorkerCatalogProvenanceError> {
+        if self.catalog().script_crates() != initialization.script_crates() {
+            return Err(WorkerCatalogProvenanceError::ScriptCrates {
+                expected: initialization.script_crates().to_vec(),
+                actual: self.catalog().script_crates().to_vec(),
+            });
+        }
         for entry in self.catalog().importers() {
             let importer_id = &entry.metadata().id;
             if entry.engine_identity() != initialization.engine_identity() {
@@ -127,5 +133,10 @@ pub enum WorkerCatalogProvenanceError {
         artifact_key: String,
         package: String,
         library_sha256: Sha256Digest,
+    },
+    #[error("worker ready catalog keeps out script crates {actual:?} instead of {expected:?}")]
+    ScriptCrates {
+        expected: Vec<AssetKey>,
+        actual: Vec<AssetKey>,
     },
 }

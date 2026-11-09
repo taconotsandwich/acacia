@@ -4,6 +4,7 @@ use std::path::Path;
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
+use crate::AssetKey;
 use crate::error::AssetRegistryError;
 use crate::import_action::{
     ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
@@ -227,12 +228,14 @@ impl From<ImporterCatalogEntry> for ImporterCatalogEntryFields {
 #[serde(try_from = "ImporterCatalogFields", into = "ImporterCatalogFields")]
 pub struct ImporterCatalog {
     importers: Vec<ImporterCatalogEntry>,
+    script_crates: Vec<AssetKey>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct ImporterCatalogFields {
     importers: Vec<ImporterCatalogEntry>,
+    script_crates: Vec<AssetKey>,
 }
 
 impl ImporterCatalog {
@@ -256,12 +259,16 @@ impl ImporterCatalog {
             }
         }
         importers.sort_by(|left, right| left.metadata().id.cmp(&right.metadata().id));
-        Ok(Self { importers })
+        Ok(Self {
+            importers,
+            script_crates: Vec::new(),
+        })
     }
 
     pub fn empty() -> Self {
         Self {
             importers: Vec::new(),
+            script_crates: Vec::new(),
         }
     }
 
@@ -409,7 +416,7 @@ impl ImporterCatalog {
         let owner = self.entry_for_source_extension(path);
         match (&entry.importer, owner) {
             (Some(binding), Some(owner)) => {
-                if !owner.owns_source(path) {
+                if !self.claims_source(owner, path) {
                     return Ok(RegistryEntryValidation::UnboundImporter);
                 }
                 let metadata = owner.metadata();
@@ -434,7 +441,7 @@ impl ImporterCatalog {
                 Ok(RegistryEntryValidation::Valid)
             }
             (Some(_), None) => Ok(RegistryEntryValidation::UnboundImporter),
-            (None, Some(owner)) if owner.owns_source(path) => {
+            (None, Some(owner)) if self.claims_source(owner, path) => {
                 Err(AssetRegistryError::Import(format!(
                     "importable source '{}' is missing its '{}' importer binding",
                     entry.path,
@@ -523,7 +530,7 @@ impl ImporterCatalog {
 
     pub fn entry_for_source(&self, path: &Path) -> Option<&ImporterCatalogEntry> {
         self.entry_for_source_extension(path)
-            .filter(|entry| entry.owns_source(path))
+            .filter(|entry| self.claims_source(entry, path))
     }
 
     fn entry_for_source_extension(&self, path: &Path) -> Option<&ImporterCatalogEntry> {
@@ -547,7 +554,7 @@ impl TryFrom<ImporterCatalogFields> for ImporterCatalog {
     type Error = ImporterCatalogError;
 
     fn try_from(fields: ImporterCatalogFields) -> Result<Self, Self::Error> {
-        Self::new(fields.importers)
+        Self::new(fields.importers)?.with_script_crates(fields.script_crates)
     }
 }
 
@@ -555,6 +562,7 @@ impl From<ImporterCatalog> for ImporterCatalogFields {
     fn from(catalog: ImporterCatalog) -> Self {
         Self {
             importers: catalog.importers,
+            script_crates: catalog.script_crates,
         }
     }
 }

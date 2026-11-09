@@ -264,6 +264,10 @@ impl WorkerRuntime {
         if let Some(managed) = initialization.managed_importers() {
             runtime.load_managed_importers(managed)?;
         }
+        runtime.catalog = runtime
+            .catalog
+            .with_script_crates(initialization.script_crates().to_vec())
+            .map_err(|source| WorkerRuntimeInitializationError::ScriptCrates(Box::new(source)))?;
         Ok(runtime)
     }
 
@@ -408,7 +412,11 @@ impl WorkerRuntime {
             ImporterRequest::Analyze(request) => Some(request.source_key()),
             ImporterRequest::Execute(request) => Some(request.source_key()),
         };
-        if source_key.is_some_and(|key| !entry.owns_source(std::path::Path::new(key.as_str()))) {
+        if source_key.is_some_and(|key| {
+            !self
+                .catalog
+                .claims_source(entry, std::path::Path::new(key.as_str()))
+        }) {
             return Err(format!(
                 "source is outside the extension and folder scope of importer `{}`",
                 entry.metadata().id
