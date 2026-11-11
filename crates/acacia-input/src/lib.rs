@@ -88,6 +88,7 @@ mod provider_tests;
 #[path = "tests/raw_only/mod.rs"]
 mod raw_only_tests;
 
+pub mod project_input;
 mod settings;
 pub use settings::InputSettings;
 

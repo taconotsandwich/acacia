@@ -66,6 +66,34 @@ fn prepared_apply_merges_top_level_provider_fields_into_input_config() {
 }
 
 #[test]
+fn input_value_types_reach_the_runtime_config() {
+    let settings = settings_from_source(
+        "type = \"InputSettings\"\n[input.valueTypes.Marker]\nactuation = \"presence\"\n",
+    );
+    let mut world = World::new();
+    world.insert_resource(plugin::InputResource::new());
+    settings.prepare_apply(&world).unwrap()(&mut world);
+    let input = world.resource::<plugin::InputResource>();
+    let marker = input
+        .action_maps
+        .custom_value_schema(crate::types::custom_value_type_id("Marker"))
+        .expect("[input.valueTypes] reaches the runtime config");
+    assert!(marker.value([]).as_bool());
+}
+
+#[test]
+fn root_value_types_are_an_unknown_settings_field() {
+    let table = acacia_app::settings::decode_authored_settings_table(
+        b"type = \"InputSettings\"\n[valueTypes.Marker]\nactuation = \"presence\"\n",
+    )
+    .unwrap();
+    let error = InputSettings::from_settings_table(&table)
+        .expect_err("value types are declared under [input.valueTypes]")
+        .to_string();
+    assert!(error.contains("unknown field `valueTypes`"), "{error}");
+}
+
+#[test]
 fn prepared_apply_preserves_asset_maps_and_their_bindings() {
     let settings = settings_from_source(PROJECT);
     let mut world = World::new();
@@ -141,7 +169,10 @@ fn programmatic_maps_are_rejected_before_world_mutation() {
         .prepare_apply(&world)
         .err()
         .expect("project maps must be rejected");
-    assert!(error.to_string().contains("unknown field `maps`"), "{error}");
+    assert!(
+        error.to_string().contains("unknown field `maps`"),
+        "{error}"
+    );
     assert_eq!(&*world.resource::<InputSettings>(), &original);
 }
 

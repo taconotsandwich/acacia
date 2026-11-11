@@ -9,6 +9,7 @@ use crate::mapping::{
     ActionDef, ActionMap, ActionMapSet, Binding, BindingSource, CompositeBinding, ControlScheme,
 };
 use crate::processor::Processor;
+use crate::project_input::{TomlAccessibility, TomlValueActuation, TomlValueType};
 use crate::types::{
     AccessibilityMode, ActionType, ActionValueType, CustomValueActuation, CustomValueActuationMode,
     CustomValueFieldSchema, CustomValueSchema, custom_value_schema_hash, custom_value_type_id,
@@ -30,6 +31,7 @@ pub struct InputConfig {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TomlActionMap {
     pub id: Option<String>,
     #[serde(default)]
@@ -39,6 +41,7 @@ pub struct TomlActionMap {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TomlAction {
     pub id: Option<String>,
     #[serde(rename = "type")]
@@ -49,6 +52,7 @@ pub struct TomlAction {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TomlBinding {
     pub id: Option<String>,
     pub scheme: Option<String>,
@@ -63,6 +67,7 @@ pub struct TomlBinding {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TomlCompositeParts {
     pub up: Option<String>,
     pub down: Option<String>,
@@ -74,46 +79,6 @@ pub struct TomlCompositeParts {
     pub modifier1: Option<String>,
     pub modifier2: Option<String>,
     pub binding: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct TomlAccessibility {
-    #[serde(default)]
-    pub overrides: StdHashMap<String, StdHashMap<String, TomlAccessibilityOverride>>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct TomlAccessibilityOverride {
-    pub mode: String,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct TomlValueType {
-    pub actuation: Option<TomlValueActuation>,
-    #[serde(default)]
-    pub fields: Vec<TomlValueTypeField>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct TomlValueTypeField {
-    pub name: String,
-    #[serde(rename = "type")]
-    pub field_type: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-pub enum TomlValueActuation {
-    Named(String),
-    Field(TomlValueActuationField),
-}
-
-#[derive(Debug, Deserialize)]
-pub struct TomlValueActuationField {
-    pub field: String,
-    pub equals: Option<bool>,
-    pub mode: Option<String>,
-    pub threshold: Option<f32>,
 }
 
 // ---------------------------------------------------------------------------
