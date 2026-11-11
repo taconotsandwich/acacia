@@ -22,7 +22,9 @@ pub(crate) enum AnimationGraphDecodeError {
     UnexpectedEof,
     #[error("animation graph binary has invalid magic")]
     InvalidMagic,
-    #[error("unsupported animation graph binary version {0}; expected v1")]
+    #[error(
+        "animation graph binary: unsupported version {0}; expected {ANIMATION_GRAPH_BINARY_V1}"
+    )]
     UnsupportedVersion(u16),
     #[error("animation graph binary has trailing bytes")]
     TrailingBytes,

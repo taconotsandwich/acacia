@@ -55,8 +55,8 @@ impl GraphCompiler for AnimationGraphCompiler {
                 GraphDiagnostic::error(
                     "animation3d.domain_version",
                     format!(
-                        "expected Animation Graph domain version {}, found {}",
-                        ANIMATION_GRAPH_DOMAIN_VERSION, graph.domain_version
+                        "Animation Graph domain: unsupported version {}; expected {}",
+                        graph.domain_version, ANIMATION_GRAPH_DOMAIN_VERSION
                     ),
                 ),
             ));
