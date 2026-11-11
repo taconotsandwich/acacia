@@ -1,6 +1,5 @@
 #![cfg(all(feature = "script-replication", not(target_arch = "wasm32")))]
 
-#[cfg(feature = "ffi-quic")]
 use std::net::SocketAddr;
 use std::sync::Mutex;
 use std::time::Duration;
