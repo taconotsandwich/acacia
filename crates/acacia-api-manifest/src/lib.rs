@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
-    #[error("descriptor manifest version {actual} is not supported; expected {expected}")]
+    #[error("descriptor manifest: unsupported version {actual}; expected {expected}")]
     UnsupportedVersion { expected: u32, actual: u32 },
 
     #[error("descriptor conflict for key '{key}'")]
