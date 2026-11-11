@@ -45,7 +45,11 @@ fn committed_sample_baselines_read_their_missing_outputs_as_stale() {
         )
         .unwrap();
         let store = acacia_asset::ProjectImportStore::open(&project).unwrap();
-        assert!(store.is_baseline(), "sample '{}' ships more than its baseline", template.id);
+        assert!(
+            store.is_baseline(),
+            "sample '{}' ships more than its baseline",
+            template.id
+        );
         let manifest = store
             .manifest(&target)
             .unwrap_or_else(|| panic!("sample '{}' commits no web client import", template.id));

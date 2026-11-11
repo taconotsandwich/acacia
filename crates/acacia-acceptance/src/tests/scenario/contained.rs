@@ -1,13 +1,19 @@
 use std::{
     fs::{self, File},
     process::{Command, Stdio},
-    time::Duration,
+    sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use super::super::super::{ScenarioProcessRegistry, unique_feature_directory};
+use super::{ScenarioProcessRegistry, unique_feature_directory};
 
 const HELPER_TIMEOUT: Duration = Duration::from_secs(60);
+const VERIFY_PROCESS_TOKEN_ENV: &str = "ACACIA_VERIFY_PROCESS_TOKEN";
 
+static NEXT_HELPER_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+/// Runs `exact_test` in a child of this test process that leads its own
+/// process group, with a verifier marker this process owns.
 pub(super) fn require_contained_helper_passes(exact_test: &str, marker_name: &str, contract: &str) {
     let log_root = unique_feature_directory().join("contained-helper-child");
     fs::create_dir_all(&log_root).expect("contained helper child log root must be created");
@@ -25,6 +31,7 @@ pub(super) fn require_contained_helper_passes(exact_test: &str, marker_name: &st
             "--test-threads=1",
         ])
         .env(marker_name, "1")
+        .env(VERIFY_PROCESS_TOKEN_ENV, verifier_process_token())
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr));
 
@@ -68,4 +75,18 @@ pub(super) fn require_helper_marker(marker_name: &str) {
         Some(std::ffi::OsStr::new("1")),
         "contained helper requires its parent-owned marker"
     );
+}
+
+/// The `acacia-verify-<owner>-<sequence>-<timestamp>` marker the verifier
+/// runner exports, owned by this process as the helper's parent.
+fn verifier_process_token() -> String {
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system clock must follow the Unix epoch")
+        .as_nanos();
+    format!(
+        "acacia-verify-{}-{}-{timestamp}",
+        std::process::id(),
+        NEXT_HELPER_SEQUENCE.fetch_add(1, Ordering::Relaxed)
+    )
 }

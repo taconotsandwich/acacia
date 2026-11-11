@@ -7,10 +7,8 @@ use cucumber::gherkin::{Feature, Scenario};
 
 use super::{
     FeatureContractError, ScenarioCaseId, ScenarioCaseMetadata, ScenarioMetadata,
-    execution::validate_automation_oracle,
-    execution_identity::valid_case_id,
-    expand_feature_examples,
-    steps::validate_scenario_step_phases,
+    execution::validate_automation_oracle, execution_identity::valid_case_id,
+    expand_feature_examples, steps::validate_scenario_step_phases,
 };
 use metadata_values::*;
 

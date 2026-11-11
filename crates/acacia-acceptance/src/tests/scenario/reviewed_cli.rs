@@ -1,6 +1,9 @@
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
-use super::*;
+use super::{
+    contained::{require_contained_helper_passes, require_helper_marker},
+    *,
+};
 use crate::{
     AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeLease, ProcessContainmentGuarantee,
     ReviewedCliAssertion, contract::runner_capability,
@@ -8,8 +11,45 @@ use crate::{
 
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
 
+const HELPER_ENV: &str = "ACACIA_ACCEPTANCE_REVIEWED_CLI_HELPER";
+const INVALID_BUILD_HELPER_TEST: &str =
+    "scenario::tests::reviewed_cli::reviewed_invalid_build_subprocess_helper";
+const DIAMOND_HELPER_TEST: &str =
+    "scenario::tests::reviewed_cli::reviewed_package_diamond_subprocess_helper";
+const CYCLE_HELPER_TEST: &str =
+    "scenario::tests::reviewed_cli::reviewed_package_cycle_subprocess_helper";
+
 #[test]
 fn reviewed_invalid_build_driver_executes_both_outline_rows() {
+    require_contained_helper_passes(
+        INVALID_BUILD_HELPER_TEST,
+        HELPER_ENV,
+        "reviewed invalid build driver",
+    );
+}
+
+#[test]
+fn reviewed_package_driver_records_diamond_product_observations() {
+    require_contained_helper_passes(
+        DIAMOND_HELPER_TEST,
+        HELPER_ENV,
+        "reviewed package diamond driver",
+    );
+}
+
+#[test]
+fn reviewed_package_driver_records_cycle_product_observations() {
+    require_contained_helper_passes(
+        CYCLE_HELPER_TEST,
+        HELPER_ENV,
+        "reviewed package cycle driver",
+    );
+}
+
+#[test]
+#[ignore = "subprocess helper"]
+fn reviewed_invalid_build_subprocess_helper() {
+    require_helper_marker(HELPER_ENV);
     for (target, profile, error_class, error_message) in [
         (
             "switch-2",
@@ -73,7 +113,9 @@ fn reviewed_invalid_build_driver_executes_both_outline_rows() {
 }
 
 #[test]
-fn reviewed_package_driver_records_diamond_product_observations() {
+#[ignore = "subprocess helper"]
+fn reviewed_package_diamond_subprocess_helper() {
+    require_helper_marker(HELPER_ENV);
     let (mut world, drafts) =
         reviewed_cli_world("package-diamond-resolution-001", "c11_package_registry");
     world.prepare_reviewed_cli().unwrap();
@@ -111,7 +153,9 @@ fn reviewed_package_driver_records_diamond_product_observations() {
 }
 
 #[test]
-fn reviewed_package_driver_records_cycle_product_observations() {
+#[ignore = "subprocess helper"]
+fn reviewed_package_cycle_subprocess_helper() {
+    require_helper_marker(HELPER_ENV);
     let (mut world, drafts) =
         reviewed_cli_world("package-cycle-rejection-001", "c11_package_registry");
     world.prepare_reviewed_cli().unwrap();

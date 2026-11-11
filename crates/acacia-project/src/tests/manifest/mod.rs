@@ -387,10 +387,8 @@ enabled = ["acacia-core"]
 
 #[test]
 fn unknown_top_level_table_is_rejected_by_name() {
-    let error = ProjectManifest::from_toml(&with_engine_packages(
-        "[unexpected]\nenabled = true\n",
-    ))
-    .unwrap_err();
+    let error = ProjectManifest::from_toml(&with_engine_packages("[unexpected]\nenabled = true\n"))
+        .unwrap_err();
     assert!(matches!(error, ManifestError::Parse(_)), "{error}");
     assert!(
         error.to_string().contains("unknown field `unexpected`"),

@@ -489,8 +489,14 @@ fn allow_skipped_is_forbidden_at_feature_and_scenario_scope() {
         .tags
         .push("ALLOW_SKIPPED:reason".to_owned());
     let display = validate_feature_schema(&[feature]).unwrap_err().to_string();
-    assert!(display.contains("unknown tag `@allow-skipped`"), "{display}");
-    assert!(display.contains("unknown tag `@ALLOW_SKIPPED:reason`"), "{display}");
+    assert!(
+        display.contains("unknown tag `@allow-skipped`"),
+        "{display}"
+    );
+    assert!(
+        display.contains("unknown tag `@ALLOW_SKIPPED:reason`"),
+        "{display}"
+    );
 }
 
 #[test]
