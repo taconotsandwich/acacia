@@ -118,13 +118,7 @@ fn reload(state: &EditorState) -> EditorState {
     let text = acacia_node::to_toml_string(&saved).unwrap();
     let saved: NodeFile = toml::from_str(&text).unwrap();
     let (mut loaded, _, _) = instance_state();
-    loaded.set_nodes(
-        saved
-            .nodes
-            .into_iter()
-            .map(|node| Node::from_node_data(node, 1))
-            .collect(),
-    );
+    loaded.set_nodes(saved.nodes.into_iter().map(Node::from_node_data).collect());
     loaded
 }
 

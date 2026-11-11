@@ -10,8 +10,6 @@
 
 use std::sync::Arc;
 
-use acacia_node::NODE_FILE_FORMAT;
-
 use crate::play::{PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldView};
 use crate::state::Node;
 
@@ -63,7 +61,7 @@ impl PlayWorld {
             self.mirror
                 .nodes()
                 .iter()
-                .map(|node| Node::from_node_data(node.clone(), NODE_FILE_FORMAT))
+                .map(|node| Node::from_node_data(node.clone()))
                 .collect(),
         );
         self.generation += 1;

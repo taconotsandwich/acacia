@@ -170,9 +170,8 @@ impl EditorState {
             node_asset_path,
         )
         .ok()?;
-        let version = node_file.header.format_version;
         let root = node_file.nodes.iter().find(|node| node.parent.is_none())?;
-        Some(resolve_node_data_dimension(root, version))
+        Some(resolve_node_data_dimension(root))
     }
 
     pub(super) fn root_node_ids(&self) -> Vec<String> {

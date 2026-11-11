@@ -313,21 +313,13 @@ fn collect_source_asset_files(
     assets_dir: &Path,
     service: &ProjectImportService,
 ) -> Result<Vec<PathBuf>, EditorProjectError> {
-    let script_crates = service
-        .catalog_snapshot()?
-        .script_crates()
-        .iter()
-        .filter_map(|key| key.path_without_scheme().strip_prefix("assets/"))
-        .map(PathBuf::from)
-        .collect::<Vec<_>>();
+    let script_crates = script_crate_dirs(service)?;
     let files = walk_files_pruned(
         assets_dir,
         WalkOptions::default()
             .skip_hidden()
             .symlinks(SymlinkPolicy::Skip),
-        move |below| {
-            script_crates.iter().any(|crate_dir| crate_dir == below) || is_build_output_dir(below)
-        },
+        move |below| is_script_crate_dir(&script_crates, below) || is_build_output_dir(below),
     )?;
     let mut sources = Vec::new();
     for path in files {
@@ -336,6 +328,39 @@ fn collect_source_asset_files(
         }
     }
     Ok(sources)
+}
+
+/// The native script crate directories the importer catalog names, relative
+/// to the project's assets folder.
+fn script_crate_dirs(service: &ProjectImportService) -> Result<Vec<PathBuf>, EditorProjectError> {
+    Ok(service
+        .catalog_snapshot()?
+        .script_crates()
+        .iter()
+        .filter_map(|key| key.path_without_scheme().strip_prefix("assets/"))
+        .map(PathBuf::from)
+        .collect())
+}
+
+fn is_script_crate_dir(script_crates: &[PathBuf], below_assets: &Path) -> bool {
+    script_crates
+        .iter()
+        .any(|crate_dir| crate_dir == below_assets)
+}
+
+/// Whether the project path `relative_path` lies inside a native script crate,
+/// under the crate list and rule the asset scan prunes by.
+fn in_script_crate(
+    service: &ProjectImportService,
+    relative_path: &str,
+) -> Result<bool, EditorProjectError> {
+    let Ok(below_assets) = Path::new(relative_path).strip_prefix("assets") else {
+        return Ok(false);
+    };
+    let script_crates = script_crate_dirs(service)?;
+    Ok(below_assets
+        .ancestors()
+        .any(|dir| is_script_crate_dir(&script_crates, dir)))
 }
 
 fn is_direct_authored_asset(path: &Path) -> bool {

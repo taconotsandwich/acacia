@@ -31,7 +31,7 @@ public sealed partial class Tier1FieldWeavePass
         if (schemaVersion != EcsManifestSchemaV1)
         {
             throw new WeaverException(
-                $"unsupported ECS field manifest schema version {schemaVersion}; expected v1. " +
+                $"ECS field manifest: unsupported version {schemaVersion}; expected {EcsManifestSchemaV1}. " +
                 "The source generator and the weaver are out of step.");
         }
 

@@ -69,7 +69,9 @@ impl EditorSession {
             relative_path,
         ) {
             Ok((path, node_file)) => {
-                self.workspace.state.load_world_document(path, node_file);
+                if let Err(error) = self.workspace.state.load_world_document(path, node_file) {
+                    return self.report_project_error("Open world failed", "project", error.into());
+                }
                 self.presentation.reparent_marked_node.clear();
                 if let Err(error) = self.workspace.state.validate_and_sweep_reference_graphs() {
                     let message = format!("Open world failed: {error}");

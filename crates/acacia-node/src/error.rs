@@ -2,6 +2,9 @@ use alloc::string::String;
 
 use thiserror::Error;
 
+use crate::file::NODE_FILE_FORMAT;
+use crate::node_instance::OVERRIDE_SCHEMA;
+
 #[derive(Debug, Error)]
 pub enum NodeError {
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
@@ -114,7 +117,7 @@ pub enum NodeError {
     #[error("node file must have exactly 1 root node, found {0}")]
     InvalidRootCount(usize),
 
-    #[error("unknown node-file format_version {0}; this build accepts only format 1")]
+    #[error("node file: unsupported version {0}; expected {NODE_FILE_FORMAT}")]
     UnknownFormatVersion(u32),
 
     #[error(
@@ -164,13 +167,13 @@ pub enum NodeError {
     )]
     DimensionNotOverridable { node: uuid::Uuid },
 
-    #[error("instance override delta is missing required `schema = 1`")]
+    #[error("instance override delta: version is missing")]
     MissingOverrideSchema,
 
-    #[error("instance override delta `schema` must be the integer 1")]
+    #[error("instance override delta: version must be an integer")]
     InvalidOverrideSchemaType,
 
-    #[error("unknown instance override schema {0}; this build accepts only `schema = 1`")]
+    #[error("instance override delta: unsupported version {0}; expected {OVERRIDE_SCHEMA}")]
     UnknownOverrideSchema(i64),
 
     #[error("invalid instance override at `{path}`: expected {expected}")]

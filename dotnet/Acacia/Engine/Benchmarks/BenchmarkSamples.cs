@@ -188,6 +188,7 @@ internal static class BenchmarkSamples
 
     private static void RequireStartupWorldV1(string world, string path)
     {
+        const string NodeFileFormatV1 = "1";
         bool inNodeFile = false;
         foreach (string rawLine in world.Split('\n'))
         {
@@ -202,13 +203,12 @@ internal static class BenchmarkSamples
 
             int equals = line.IndexOf('=');
             string value = equals >= 0 ? line[(equals + 1)..].Trim() : string.Empty;
-            if (string.Equals(value, "1", StringComparison.Ordinal))
+            if (string.Equals(value, NodeFileFormatV1, StringComparison.Ordinal))
                 return;
             throw new InvalidOperationException(
-                $"Startup world must use node-file format V1: {path}");
+                $"Startup world {path} node file: unsupported version {value}; expected {NodeFileFormatV1}.");
         }
-        throw new InvalidOperationException(
-            $"Startup world must declare node_file.format_version = 1 (V1): {path}");
+        throw new InvalidOperationException($"Startup world {path} node file: version is missing.");
     }
 
     private static string ReadNonempty(string path, string label)

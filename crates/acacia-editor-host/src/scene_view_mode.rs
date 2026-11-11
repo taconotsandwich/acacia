@@ -39,11 +39,15 @@ pub fn load(paths: &AcaciaPaths, project_root: &Path) -> io::Result<Option<Viewp
         )
     };
     let table: toml::Table = toml::from_str(&text).map_err(|error| invalid(error.to_string()))?;
-    let schema = table.get("schema").and_then(toml::Value::as_integer);
-    if schema != Some(SCENE_VIEW_SCHEMA_V1) {
-        return Err(invalid(format!(
-            "schema {schema:?} is unsupported; expected v1"
-        )));
+    match table.get("schema").map(toml::Value::as_integer) {
+        Some(Some(SCENE_VIEW_SCHEMA_V1)) => {}
+        None => return Err(invalid("version is missing".to_string())),
+        Some(Some(found)) => {
+            return Err(invalid(format!(
+                "unsupported version {found}; expected {SCENE_VIEW_SCHEMA_V1}"
+            )));
+        }
+        Some(None) => return Err(invalid("version must be an integer".to_string())),
     }
     let mode = match table.get("mode").and_then(toml::Value::as_str) {
         Some("2d") => ViewportViewMode::D2,

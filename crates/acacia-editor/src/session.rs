@@ -507,6 +507,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::AssetNotFound(_)
         | EditorProjectError::EmptyAssetPath
         | EditorProjectError::InvalidAssetPath(_)
+        | EditorProjectError::SourceInScriptCrate(_)
         | EditorProjectError::AssetPathExists(_)
         | EditorProjectError::NotEditableUiDocument(_)
         | EditorProjectError::NotEditableCssStylesheet(_)

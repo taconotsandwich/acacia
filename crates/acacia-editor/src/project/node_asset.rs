@@ -50,7 +50,6 @@ pub fn edit_node_asset_node_field_journaled(
         .map_err(|_| EditorProjectError::NotEditableNodeAsset(asset_id.to_string()))?;
     let mut node_file = acacia_node::parse_node_file(&content)?;
     canonicalize_node_file_script_fields(&project_dir, &mut node_file)?;
-    let format_version = node_file.header.format_version;
     let Some(index) = node_file
         .nodes
         .iter()
@@ -61,7 +60,7 @@ pub fn edit_node_asset_node_field_journaled(
         ));
     };
 
-    let mut node = Node::from_node_data(node_file.nodes[index].clone(), format_version);
+    let mut node = Node::from_node_data(node_file.nodes[index].clone());
     match field {
         "name" => {
             let name = value.trim();

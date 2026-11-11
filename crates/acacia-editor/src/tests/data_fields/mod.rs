@@ -284,6 +284,13 @@ fn unsupported_version_is_rejected() {
             expected: 1,
         }
     ));
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "data manifest `{DATA_MANIFEST_FILE}`: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
 }
 
 #[test]

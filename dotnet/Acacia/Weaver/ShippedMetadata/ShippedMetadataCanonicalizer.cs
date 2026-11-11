@@ -35,8 +35,8 @@ internal static partial class ShippedMetadataCanonicalizer
         if (manifest.SchemaVersion != EcsManifestSchemaV1)
         {
             throw new WeaverException(
-                $"assembly '{assemblyIdentity}' has unsupported ECS field manifest schema " +
-                $"version {manifest.SchemaVersion}; expected v1.");
+                $"assembly '{assemblyIdentity}' ECS field manifest: unsupported version " +
+                $"{manifest.SchemaVersion}; expected {EcsManifestSchemaV1}.");
         }
 
         ManifestType[] scriptTypes = manifest.Types

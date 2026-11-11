@@ -281,12 +281,11 @@ fn instance_override_writer_rejects_unversioned_existing_delta_without_mutation(
         state.expanded_nodes().is_empty(),
         "malformed instance data is rejected instead of exposed as an authored fallback"
     );
-    assert!(
-        state
-            .console_entries
-            .last()
-            .is_some_and(|entry| entry.message.contains("missing required `schema = 1`"))
-    );
+    assert!(state.console_entries.last().is_some_and(|entry| {
+        entry
+            .message
+            .contains("instance override delta: version is missing")
+    }));
 }
 
 #[test]

@@ -500,9 +500,12 @@ fn native_manifest_rejects_unsupported_schema_version() {
     })
     .to_string();
     let error = parse_native_script_behaviors(&json).unwrap_err();
-    assert!(
-        error.contains("schema version"),
-        "unexpected error: {error}"
+    assert_eq!(
+        error,
+        format!(
+            "native behavior manifest: unsupported version {}; expected 1",
+            u32::MAX
+        )
     );
 }
 

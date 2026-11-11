@@ -32,13 +32,7 @@ fn instance_member_active_state_overrides_round_trip_and_revert() {
     assert!(!knob(&state).active);
     let saved = state.to_node_file().unwrap();
     let mut reloaded = fragment_world(path, imported_fragment_node_file());
-    reloaded.set_nodes(
-        saved
-            .nodes
-            .into_iter()
-            .map(|node| Node::from_node_data(node, 1))
-            .collect(),
-    );
+    reloaded.set_nodes(saved.nodes.into_iter().map(Node::from_node_data).collect());
     assert!(!knob(&reloaded).active);
 
     state.undo();

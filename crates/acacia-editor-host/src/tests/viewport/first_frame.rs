@@ -78,10 +78,12 @@ pub(super) fn camera_and_sprite_world(sprite_id: AssetId) -> NodeFile {
 
 fn camera_and_sprite_session(sprite_id: AssetId) -> EditorSession {
     let mut state = EditorState::default();
-    state.load_world_document(
-        "assets/worlds/main.acacia",
-        camera_and_sprite_world(sprite_id),
-    );
+    state
+        .load_world_document(
+            "assets/worlds/main.acacia",
+            camera_and_sprite_world(sprite_id),
+        )
+        .unwrap();
     EditorSession::from_state(state)
 }
 

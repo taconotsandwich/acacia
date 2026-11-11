@@ -38,9 +38,11 @@ shadow_resolution = 1024
     std::fs::write(project.path().join("assets/scene.acacia"), source).unwrap();
     let mut state = EditorState::default();
     state.set_project("Lighting", project.path().to_string_lossy(), "Ready");
-    state.load_world_document(
-        "assets/scene.acacia",
-        acacia_node::parse_node_file(source).unwrap(),
-    );
+    state
+        .load_world_document(
+            "assets/scene.acacia",
+            acacia_node::parse_node_file(source).unwrap(),
+        )
+        .unwrap();
     (project, EditorSession::from_state(state))
 }

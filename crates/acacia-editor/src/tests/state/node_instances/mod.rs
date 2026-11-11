@@ -1,5 +1,5 @@
 use super::*;
-use acacia_node::{NodeData, NodeHeader, NodeSettings, TransformData3D};
+use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeHeader, NodeSettings, TransformData3D};
 use uuid::Uuid;
 
 use crate::state::test_project_import::publish_node_artifact;

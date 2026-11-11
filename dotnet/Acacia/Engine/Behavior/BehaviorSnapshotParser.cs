@@ -84,7 +84,7 @@ internal static class BehaviorSnapshotParser
         if (version != SnapshotV1)
         {
             throw new InvalidOperationException(
-                $"Native behavior snapshot version {version} is unsupported; expected v1.");
+                $"Native behavior snapshot: unsupported version {version}; expected {SnapshotV1}.");
         }
 
         ushort reserved = reader.ReadUInt16("reserved header");

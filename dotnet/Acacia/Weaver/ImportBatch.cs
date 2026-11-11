@@ -175,8 +175,8 @@ public static class ImportBatch
 
             throw new WeaverException(
                 $"import candidate '{assembly.Name.Name}' carries " +
-                $"{MarkerPass.MarkerFullName} version {markerVersion}, but this import weaver requires " +
-                $"v1 ({Weaver.V1}). Supply the original unweaved DLL so it can be fully " +
+                $"{MarkerPass.MarkerFullName}: unsupported version {markerVersion}; expected {Weaver.V1}. " +
+                "Supply the original unweaved DLL so it can be fully " +
                 "qualified and validated.");
         }
         return ImportCandidateKind.NeedsWeave;

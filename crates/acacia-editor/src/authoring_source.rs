@@ -60,11 +60,10 @@ pub fn node_asset_source_path(path: &str) -> Option<String> {
 
 pub fn read_node_asset_nodes(project_path: &str, asset: &AssetEntry) -> Result<Vec<Node>, String> {
     let (_, node_file) = read_node_asset(project_path, asset)?;
-    let format_version = node_file.header.format_version;
     Ok(node_file
         .nodes
         .into_iter()
-        .map(|node| Node::from_node_data(node, format_version))
+        .map(Node::from_node_data)
         .collect())
 }
 

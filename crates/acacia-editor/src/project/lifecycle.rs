@@ -372,10 +372,9 @@ pub fn load_project_world_file(
 }
 
 fn nodes_from_file(node_file: NodeFile) -> Vec<Node> {
-    let format_version = node_file.header.format_version;
     node_file
         .nodes
         .into_iter()
-        .map(|node| Node::from_node_data(node, format_version))
+        .map(Node::from_node_data)
         .collect()
 }

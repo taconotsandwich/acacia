@@ -239,8 +239,9 @@ public class PersistenceCodecTests
     {
         Assert.Equal(1, SaveSystem.SaveSchema);
         SaveSystem.RequireSaveSchema(SaveSystem.SaveSchema);
-        Assert.Throws<InvalidOperationException>(() =>
+        var error = Assert.Throws<InvalidOperationException>(() =>
             SaveSystem.RequireSaveSchema(long.MaxValue));
+        Assert.Equal($"Save data: unsupported version {long.MaxValue}; expected 1.", error.Message);
     }
 
     internal sealed class TestSaveData

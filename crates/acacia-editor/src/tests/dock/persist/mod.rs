@@ -81,7 +81,10 @@ fn load_requires_schema_v1() {
     let error = load(&paths, project.path(), &all_panels(), &[])
         .err()
         .expect("unsupported schemas must fail");
-    assert!(error.to_string().contains("expected v1"));
+    assert_eq!(
+        error.to_string(),
+        format!("dock layout: unsupported version {}; expected 1", u32::MAX)
+    );
 }
 
 #[test]

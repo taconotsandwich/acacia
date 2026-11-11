@@ -33,10 +33,7 @@ pub(super) fn member_fields_reach_the_live_inspector(project: &Path) {
     let mut state = EditorState::default();
     state.set_project("Native Snapshot", project.to_str().unwrap(), "Ready");
     state.set_world_document("assets/worlds/native-snapshot.acacia", &source.header);
-    state.set_nodes(vec![Node::from_node_data(
-        root,
-        source.header.format_version,
-    )]);
+    state.set_nodes(vec![Node::from_node_data(root)]);
     let mut session = EditorSession::from_state(state);
     session.install_play_backend(PlayChild::new()).unwrap();
     assert!(session.enter_play_mode().unwrap().is_success());
