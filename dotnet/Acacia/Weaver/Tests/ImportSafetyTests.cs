@@ -28,13 +28,14 @@ public sealed partial class ImportSafetyTests
     {
         var dll = StageFixture();
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
-        RewriteMarkerVersion(dll, 0);
+        RewriteMarkerVersion(dll, int.MaxValue);
 
         var error = Assert.Throws<WeaverException>(
             () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
 
-        Assert.Contains("version 0", error.Message);
-        Assert.Contains($"v1 ({Weaver.V1})", error.Message);
+        Assert.Contains(
+            $"{MarkerPass.MarkerFullName}: unsupported version {int.MaxValue}; expected 1.",
+            error.Message);
     }
 
     [Fact]

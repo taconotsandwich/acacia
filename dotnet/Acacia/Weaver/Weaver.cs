@@ -91,8 +91,8 @@ public static class Weaver
             {
                 throw new WeaverException(
                     $"target assembly '{module.Assembly.Name.Name}' carries " +
-                    $"{MarkerPass.MarkerFullName} version {existingVersion}, but this weaver requires " +
-                    $"v1 ({V1}). Rebuild from an unweaved original so the v1 weaver can " +
+                    $"{MarkerPass.MarkerFullName}: unsupported version {existingVersion}; expected {V1}. " +
+                    "Rebuild from an unweaved original so the v1 weaver can " +
                     "validate and rewrite the complete assembly.");
             }
 

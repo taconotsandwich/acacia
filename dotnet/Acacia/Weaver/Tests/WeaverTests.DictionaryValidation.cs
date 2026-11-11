@@ -493,7 +493,9 @@ public sealed partial class WeaverTests
             $"{{\"schemaVersion\":{unsupportedVersion},\"referenceTypes\":[],\"types\":[]}}");
         var error = Assert.Throws<WeaverException>(
             () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
-        Assert.Contains("expected v1", error.Message);
+        Assert.Contains(
+            $"ECS field manifest: unsupported version {unsupportedVersion}; expected 1.",
+            error.Message);
     }
 
     [Fact]
@@ -516,8 +518,9 @@ public sealed partial class WeaverTests
 
         var error = Assert.Throws<WeaverException>(
             () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
-        Assert.Contains($"version {unsupportedVersion}", error.Message);
-        Assert.Contains($"v1 ({Weaver.V1})", error.Message);
+        Assert.Contains(
+            $"{MarkerPass.MarkerFullName}: unsupported version {unsupportedVersion}; expected 1.",
+            error.Message);
         Assert.Contains("Rebuild from an unweaved original", error.Message);
     }
 
