@@ -30,6 +30,7 @@ pub struct InputConfig {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TomlActionMap {
     pub id: Option<String>,
     #[serde(default)]
@@ -39,6 +40,7 @@ pub struct TomlActionMap {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TomlAction {
     pub id: Option<String>,
     #[serde(rename = "type")]
@@ -49,6 +51,7 @@ pub struct TomlAction {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TomlBinding {
     pub id: Option<String>,
     pub scheme: Option<String>,
@@ -63,6 +66,7 @@ pub struct TomlBinding {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TomlCompositeParts {
     pub up: Option<String>,
     pub down: Option<String>,

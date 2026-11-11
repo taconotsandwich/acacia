@@ -79,6 +79,21 @@ fn unknown_input_keys_get_the_generic_unknown_field_error() {
 }
 
 #[test]
+fn nested_input_asset_tables_refuse_unknown_keys() {
+    for source in [
+        "[maps.Gameplay]\nstray = 1\n",
+        "[maps.Gameplay.actions.Jump]\ntype = \"Button\"\nstray = 1\n",
+        "[maps.Gameplay.actions.Jump]\ntype = \"Button\"\n[[maps.Gameplay.actions.Jump.bindings]]\npath = \"Keyboard/Space\"\nstray = 1\n",
+        "[maps.Gameplay.actions.Move]\ntype = \"Axis\"\n[[maps.Gameplay.actions.Move.bindings]]\ncomposite = \"TwoKey\"\nparts = { negative = \"Keyboard/KeyA\", positive = \"Keyboard/KeyD\", stray = \"Keyboard/KeyW\" }\n",
+    ] {
+        let error = InputConfig::from_asset_toml(source)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("unknown field `stray`"), "{source}: {error}");
+    }
+}
+
+#[test]
 fn input_asset_envelope_and_generator_namespace_are_accepted() {
     InputConfig::from_asset_toml(
         "type = \"InputActionMapAsset\"\nnamespace = \"Demo.Input\"\n[maps.Gameplay.actions.Jump]\ntype = \"Button\"\n",
