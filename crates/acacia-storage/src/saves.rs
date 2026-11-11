@@ -108,7 +108,7 @@ fn decode_document(input: &[u8]) -> Result<SaveDocument, PersistenceError> {
     let format = reader.read_u32()?;
     if format != FORMAT {
         return Err(invalid(format!(
-            "save format {format} is unsupported; expected {FORMAT}"
+            "save file: unsupported version {format}; expected {FORMAT}"
         )));
     }
 
