@@ -63,7 +63,7 @@ fn validate_descriptor_header(
 ) -> Result<(), String> {
     if descriptor.schema != MATERIAL_SHADER_SCHEMA {
         return Err(format!(
-            "material shader schema must be {MATERIAL_SHADER_SCHEMA}, found {}",
+            "material shader: unsupported version {}; expected {MATERIAL_SHADER_SCHEMA}",
             descriptor.schema
         ));
     }
