@@ -1,4 +1,5 @@
 use super::*;
+use crate::project_input::ProjectInput;
 use acacia_binary::{Table, Value};
 
 /// The keys an input asset defines once its `type` envelope is removed.
@@ -31,18 +32,6 @@ impl<'de> Deserialize<'de> for InputConfig {
             project_settings: false,
         })
     }
-}
-
-/// The keys the project settings `[input]` table defines.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ProjectInput {
-    log_capacity: Option<usize>,
-    simulate_touch: Option<bool>,
-    schemes: Option<Value>,
-    accessibility: Option<TomlAccessibility>,
-    #[serde(rename = "valueTypes", default)]
-    value_types: StdHashMap<String, TomlValueType>,
 }
 
 #[derive(Deserialize)]

@@ -96,8 +96,8 @@ impl SettingsProvider for InputSettings {
         let table_order = fields.remove(acacia_app::settings::SETTINGS_TABLE_ORDER_KEY);
         let fields: InputSettingsFields = acacia_binary::from_value(Value::Table(fields))?;
         let input = match fields.input {
-            None => Some(Table::new()),
-            Some(Value::Table(input)) => Some(input),
+            None => Table::new(),
+            Some(Value::Table(input)) => input,
             Some(_) => {
                 return Err(SettingsError::InvalidValue {
                     field: "input".into(),
@@ -106,11 +106,15 @@ impl SettingsProvider for InputSettings {
             }
         };
         #[cfg(not(feature = "action-maps"))]
-        drop(input);
+        acacia_binary::from_value::<crate::project_input::ProjectInput>(Value::Table(input))
+            .map_err(|error| SettingsError::InvalidValue {
+                field: "input".into(),
+                message: error.to_string(),
+            })?;
         let settings = Self {
             log_capacity: fields.log_capacity.unwrap_or(Self::default().log_capacity),
             #[cfg(feature = "action-maps")]
-            action_map: input,
+            action_map: Some(input),
             table_order,
         };
         settings.validate()?;
