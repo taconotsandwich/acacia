@@ -74,7 +74,7 @@ pub fn decode_prefix<'a, T: DeserializeOwned>(
     let version = read_u16(bytes, &mut pos)?;
     if version != FORMAT_VERSION {
         return Err(crate::BinaryError::Deserialize(format!(
-            "typed payload: unsupported version: {version}"
+            "typed payload: unsupported version {version}; expected {FORMAT_VERSION}"
         )));
     }
 
