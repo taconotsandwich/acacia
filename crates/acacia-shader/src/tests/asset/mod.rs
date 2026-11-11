@@ -40,6 +40,20 @@ fn baked_shader_asset_round_trips() {
 }
 
 #[test]
+fn decoder_rejects_unsupported_version() {
+    let mut encoded = fixture().encode().unwrap();
+    assert_eq!(&encoded[4..8], &1u32.to_le_bytes());
+    encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert_eq!(
+        Shader::decode(&encoded).unwrap_err().to_string(),
+        format!(
+            "invalid baked shader asset: shader asset: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
+}
+
+#[test]
 fn raw_wgsl_is_not_a_baked_shader_asset() {
     assert!(Shader::decode(b"@compute fn main() {}").is_err());
 }
