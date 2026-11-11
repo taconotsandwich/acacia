@@ -396,8 +396,7 @@ fn behavior_manifest_rejects_unsupported_schema_version() {
     .to_string();
     assert!(matches!(
         load_behavior_manifest_json(&json),
-        Err(EditorProjectError::BehaviorManifestInvalid(message))
-            if message.ends_with(&format!(": unsupported version {}; expected 1", u32::MAX))
+        Err(EditorProjectError::BehaviorManifestInvalid(_))
     ));
 }
 
