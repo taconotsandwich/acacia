@@ -66,7 +66,7 @@ pub(in crate::project) fn load_script_behavior_manifest(
     // in the editor and generator together.
     if parsed.schema_version != MANAGED_BEHAVIOR_SCHEMA_V1 {
         return Err(EditorProjectError::BehaviorManifestInvalid(format!(
-            "{}: unsupported schema version {}; expected v1",
+            "{}: unsupported version {}; expected {MANAGED_BEHAVIOR_SCHEMA_V1}",
             display_relative(&manifest_path, project_dir),
             parsed.schema_version
         )));
@@ -196,7 +196,7 @@ pub(in crate::project) fn parse_native_script_behaviors(
         serde_json::from_str(text).map_err(|err| err.to_string())?;
     if parsed.schema_version != NATIVE_BEHAVIOR_SCHEMA_V1 {
         return Err(format!(
-            "unsupported native schema version {}; expected v1",
+            "native behavior manifest: unsupported version {}; expected {NATIVE_BEHAVIOR_SCHEMA_V1}",
             parsed.schema_version
         ));
     }

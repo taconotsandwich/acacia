@@ -121,7 +121,7 @@ impl SessionReplayLog {
     fn validate_contract(&self) -> Result<(), String> {
         if self.format_version != SESSION_LOG_FORMAT_VERSION {
             return Err(format!(
-                "unsupported session replay log format {}; expected {}",
+                "session replay log: unsupported version {}; expected {}",
                 self.format_version, SESSION_LOG_FORMAT_VERSION
             ));
         }

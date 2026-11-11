@@ -396,7 +396,8 @@ fn behavior_manifest_rejects_unsupported_schema_version() {
     .to_string();
     assert!(matches!(
         load_behavior_manifest_json(&json),
-        Err(EditorProjectError::BehaviorManifestInvalid(_))
+        Err(EditorProjectError::BehaviorManifestInvalid(message))
+            if message.ends_with(&format!(": unsupported version {}; expected 1", u32::MAX))
     ));
 }
 
@@ -500,9 +501,12 @@ fn native_manifest_rejects_unsupported_schema_version() {
     })
     .to_string();
     let error = parse_native_script_behaviors(&json).unwrap_err();
-    assert!(
-        error.contains("schema version"),
-        "unexpected error: {error}"
+    assert_eq!(
+        error,
+        format!(
+            "native behavior manifest: unsupported version {}; expected 1",
+            u32::MAX
+        )
     );
 }
 
