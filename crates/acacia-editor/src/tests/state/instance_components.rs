@@ -65,7 +65,7 @@ fn reloaded(state: &EditorState) -> EditorState {
         saved
             .nodes
             .into_iter()
-            .map(|node| Node::from_node_data(node, 1))
+            .map(Node::from_node_data)
             .collect(),
     );
     reloaded.set_script_behavior_manifest(vec![script_behavior("Game.Mover")], None);

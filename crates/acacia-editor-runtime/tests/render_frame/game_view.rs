@@ -364,7 +364,9 @@ impl Parity {
         let mut state = EditorState::default();
         let root = self.project.to_str().expect("the project path is UTF-8");
         state.set_project("PlayerParity", root, "");
-        state.load_world_document("assets/worlds/parity.acacia", self.world.clone());
+        state
+            .load_world_document("assets/worlds/parity.acacia", self.world.clone())
+            .expect("the parity world is a v1 node file");
         state.set_component_manifest(
             acacia_editor_manifest::build_project_component_manifest(&self.project)
                 .expect("the project's component descriptors"),

@@ -7,17 +7,14 @@ use uuid::Uuid;
 use super::component_tables::{node_components_active, normalize_active_components};
 use super::node_validation::transform_3d_from_transform_2d;
 use super::value_format::{format_euler_degrees, format_f32, format_vec2, format_vec3};
-use super::{EditorStateError, InspectorField, NODE_FILE_FORMAT, transform_section_title};
+use super::{EditorStateError, InspectorField, transform_section_title};
 
 /// Resolve a `NodeData`'s authoritative kind under the strict v1 node-file rule:
 /// the `dimension` key is required and authoritative, including `"general"`.
 /// The engine loader rejects missing/unknown keys before runtime loading; if
 /// malformed data reaches editor state, fail loudly instead of inferring a kind.
-pub(super) fn resolve_node_data_dimension(node: &NodeData, format_version: u32) -> NodeDimension {
-    assert_eq!(
-        format_version, NODE_FILE_FORMAT,
-        "unsupported node-file format_version {format_version}; expected {NODE_FILE_FORMAT}"
-    );
+/// The node file's version is checked where the file is read, never per node.
+pub(super) fn resolve_node_data_dimension(node: &NodeData) -> NodeDimension {
     node.dimension
         .as_deref()
         .and_then(NodeDimension::from_serialized_key)
@@ -89,9 +86,9 @@ impl Node {
     /// Ingest a `NodeData` whose containing file is strict v1. The kind is
     /// resolved from the required `dimension` key; there is no transform-presence
     /// inference path.
-    pub fn from_node_data(node: NodeData, format_version: u32) -> Self {
+    pub fn from_node_data(node: NodeData) -> Self {
         let active = node_components_active(&node.components);
-        let dimension = resolve_node_data_dimension(&node, format_version);
+        let dimension = resolve_node_data_dimension(&node);
         // A general or 2D node has no 3D transform table; the editor keeps the
         // 3D position/rotation/scale at identity for those (they are unused).
         let transform_3d = node.transform_3d.unwrap_or_default();

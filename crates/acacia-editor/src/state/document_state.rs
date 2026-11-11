@@ -1,6 +1,8 @@
 use acacia_api_desc::ComponentDescriptor;
 use acacia_api_manifest::DescriptorManifest;
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D, TransformData3D};
+use acacia_node::{
+    NodeData, NodeError, NodeFile, NodeHeader, NodeSettings, TransformData2D, TransformData3D,
+};
 use uuid::Uuid;
 
 use super::node_instances::canonicalized_authored_nodes;
@@ -119,27 +121,33 @@ impl EditorState {
             overrides: None,
         };
         self.set_world_document(relative_path, &header);
-        self.set_nodes(vec![Node::from_node_data(root, header.format_version)]);
+        self.set_nodes(vec![Node::from_node_data(root)]);
         self.selected_node_id.clear();
         self.selected_node_ids.clear();
         self.inspector_locked_target = None;
     }
 
     /// Replace the active world document with one loaded from disk (Open World /
-    /// switch active world). Clears the selection and undo history.
-    pub fn load_world_document(&mut self, relative_path: impl Into<String>, node_file: NodeFile) {
-        let format_version = node_file.header.format_version;
+    /// switch active world). Clears the selection and undo history. A file of
+    /// another node-file version is refused and leaves the open world as it was.
+    pub fn load_world_document(
+        &mut self,
+        relative_path: impl Into<String>,
+        node_file: NodeFile,
+    ) -> Result<(), NodeError> {
+        acacia_node::require_node_format(node_file.header.format_version)?;
         self.set_world_document(relative_path, &node_file.header);
         self.set_nodes(
             node_file
                 .nodes
                 .into_iter()
-                .map(|node| Node::from_node_data(node, format_version))
+                .map(Node::from_node_data)
                 .collect(),
         );
         self.selected_node_id.clear();
         self.selected_node_ids.clear();
         self.inspector_locked_target = None;
+        Ok(())
     }
 
     /// Point the active world document at a new project-relative path (Save As).

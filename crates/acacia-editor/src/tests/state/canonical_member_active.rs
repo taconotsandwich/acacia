@@ -36,7 +36,7 @@ fn instance_member_active_state_overrides_round_trip_and_revert() {
         saved
             .nodes
             .into_iter()
-            .map(|node| Node::from_node_data(node, 1))
+            .map(Node::from_node_data)
             .collect(),
     );
     assert!(!knob(&reloaded).active);

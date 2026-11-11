@@ -122,7 +122,7 @@ fn reload(state: &EditorState) -> EditorState {
         saved
             .nodes
             .into_iter()
-            .map(|node| Node::from_node_data(node, 1))
+            .map(Node::from_node_data)
             .collect(),
     );
     loaded

@@ -265,7 +265,9 @@ dimension = "general"
 "#;
     let node_file = acacia_node::parse_node_file(toml_str).expect("strict general file parses");
     let mut state = EditorState::default();
-    state.load_world_document("assets/worlds/logic.acacia", node_file);
+    state
+        .load_world_document("assets/worlds/logic.acacia", node_file)
+        .unwrap();
 
     let node = state
         .nodes
@@ -300,7 +302,7 @@ fn strict_dimension_key_is_authoritative_in_editor_model() {
         instance: None,
         overrides: None,
     };
-    let node = Node::from_node_data(node, 1);
+    let node = Node::from_node_data(node);
     assert_eq!(
         node.dimension(),
         NodeDimension::General,
@@ -326,7 +328,7 @@ fn missing_dimension_node_data_is_rejected() {
         instance: None,
         overrides: None,
     };
-    let result = std::panic::catch_unwind(|| Node::from_node_data(node, 1));
+    let result = std::panic::catch_unwind(|| Node::from_node_data(node));
     assert!(result.is_err(), "missing dimension must fail loudly");
 }
 
