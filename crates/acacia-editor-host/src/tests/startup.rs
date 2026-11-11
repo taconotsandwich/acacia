@@ -309,7 +309,10 @@ fn a_scene_view_file_of_another_version_is_refused() {
             format!("schema = {}\nmode = \"3d\"\n", i64::MAX),
             format!("unsupported version {}; expected 1", i64::MAX),
         ),
-        ("mode = \"3d\"\n".to_string(), "version is missing".to_string()),
+        (
+            "mode = \"3d\"\n".to_string(),
+            "version is missing".to_string(),
+        ),
     ] {
         std::fs::write(&saved, text).unwrap();
         let error = crate::scene_view_mode::load(&paths, &root).unwrap_err();

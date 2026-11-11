@@ -181,32 +181,33 @@ fn editor_world_round_trip_preserves_serialized_reference_tables() {
     .unwrap();
 
     let mut state = EditorState::default();
-    state.load_world_document(
-        "Assets/Worlds/references.acacia",
-        NodeFile {
-            header: NodeHeader {
-                id: Uuid::new_v4(),
-                name: "References".to_string(),
-                format_version: NODE_FILE_FORMAT,
-                settings: NodeSettings::default(),
+    state
+        .load_world_document(
+            "Assets/Worlds/references.acacia",
+            NodeFile {
+                header: NodeHeader {
+                    id: Uuid::new_v4(),
+                    name: "References".to_string(),
+                    format_version: NODE_FILE_FORMAT,
+                    settings: NodeSettings::default(),
+                },
+                nodes: vec![NodeData {
+                    id: node_id,
+                    name: "Root".into(),
+                    order: 0,
+                    parent: None,
+                    dimension: Some("general".into()),
+                    transform_3d: None,
+                    transform_2d: None,
+                    components: acacia_binary::Table::new(),
+                    scripts: acacia_binary::Table::new(),
+                    refs: refs.clone(),
+                    instance: None,
+                    overrides: None,
+                }],
             },
-            nodes: vec![NodeData {
-                id: node_id,
-                name: "Root".into(),
-                order: 0,
-                parent: None,
-                dimension: Some("general".into()),
-                transform_3d: None,
-                transform_2d: None,
-                components: acacia_binary::Table::new(),
-                scripts: acacia_binary::Table::new(),
-                refs: refs.clone(),
-                instance: None,
-                overrides: None,
-            }],
-        },
-    )
-    .unwrap();
+        )
+        .unwrap();
 
     state.select_node(&node_id.to_string());
     state.rename_selected_node("Edited Root").unwrap();
@@ -248,7 +249,10 @@ fn load_world_document_refuses_an_unsupported_node_file_version() {
         error.to_string(),
         format!("node file: unsupported version {}; expected 1", u32::MAX)
     );
-    assert_eq!(state.world_document_path(), Some("assets/worlds/kept.acacia"));
+    assert_eq!(
+        state.world_document_path(),
+        Some("assets/worlds/kept.acacia")
+    );
     assert_eq!(
         state
             .nodes

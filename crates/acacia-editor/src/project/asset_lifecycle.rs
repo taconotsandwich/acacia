@@ -343,7 +343,9 @@ fn script_crate_dirs(service: &ProjectImportService) -> Result<Vec<PathBuf>, Edi
 }
 
 fn is_script_crate_dir(script_crates: &[PathBuf], below_assets: &Path) -> bool {
-    script_crates.iter().any(|crate_dir| crate_dir == below_assets)
+    script_crates
+        .iter()
+        .any(|crate_dir| crate_dir == below_assets)
 }
 
 /// Whether the project path `relative_path` lies inside a native script crate,

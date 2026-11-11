@@ -181,7 +181,9 @@ pub(crate) fn register_project_source_asset(
     // A script crate's files belong to the crate, never to the registry: the
     // asset scan prunes them and no importer claims them.
     if super::in_script_crate(service, relative_path)? {
-        return Err(EditorProjectError::SourceInScriptCrate(relative_path.to_owned()));
+        return Err(EditorProjectError::SourceInScriptCrate(
+            relative_path.to_owned(),
+        ));
     }
     let type_name = type_name.into();
     let source_path = Path::new(relative_path);
