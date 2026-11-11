@@ -37,6 +37,17 @@ fn override_delta_requires_integer_schema() {
         OverrideDelta::new(Some(&unsupported)),
         Err(NodeError::UnknownOverrideSchema(i64::MAX))
     ));
+    assert_eq!(
+        NodeError::MissingOverrideSchema.to_string(),
+        "instance override delta: version is missing"
+    );
+    assert_eq!(
+        NodeError::UnknownOverrideSchema(i64::MAX).to_string(),
+        format!(
+            "instance override delta: unsupported version {}; expected 1",
+            i64::MAX
+        )
+    );
 
     let delta = override_delta(acacia_binary::Table::new());
     assert!(OverrideDelta::new(Some(&delta)).is_ok());

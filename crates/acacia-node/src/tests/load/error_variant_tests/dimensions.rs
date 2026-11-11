@@ -180,6 +180,10 @@ dimension = "3d"
         "expected UnknownFormatVersion(u32::MAX), got {:?}",
         result
     );
+    assert_eq!(
+        result.unwrap_err().to_string(),
+        format!("node file: unsupported version {}; expected 1", u32::MAX)
+    );
     assert_load_rejected_without_spawning(toml);
 }
 
