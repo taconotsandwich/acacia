@@ -294,6 +294,32 @@ fn the_chosen_scene_view_mode_is_restored_when_the_project_reopens() {
     );
 }
 
+/// A saved scene view file of another version, or without one, is refused
+/// and the error says which.
+#[test]
+fn a_scene_view_file_of_another_version_is_refused() {
+    let state = tempfile::tempdir().unwrap();
+    let paths = acacia_paths::AcaciaPaths::from_root(state.path());
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path().canonicalize().unwrap();
+    let saved = paths.scene_view_file(&root);
+    std::fs::create_dir_all(saved.parent().unwrap()).unwrap();
+    for (text, detail) in [
+        (
+            format!("schema = {}\nmode = \"3d\"\n", i64::MAX),
+            format!("unsupported version {}; expected 1", i64::MAX),
+        ),
+        ("mode = \"3d\"\n".to_string(), "version is missing".to_string()),
+    ] {
+        std::fs::write(&saved, text).unwrap();
+        let error = crate::scene_view_mode::load(&paths, &root).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("scene view state {}: {detail}", saved.display())
+        );
+    }
+}
+
 /// The rendering path an authored renderer names for the forward path.
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 const FORWARD: i64 = 0;

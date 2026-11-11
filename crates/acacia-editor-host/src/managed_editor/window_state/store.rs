@@ -6,6 +6,8 @@ use std::{collections::BTreeSet, io::Write, path::Path};
 const MAX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_WINDOWS: usize = 4096;
 const VERSION: u16 = 1;
+const ENTRY_VERSION: u16 = 1;
+const CODEC_VERSION: u16 = 1;
 
 #[derive(Clone, Debug, PartialEq)]
 struct Entry {
@@ -33,9 +35,9 @@ pub(crate) fn read(
                 return Err("Unsupported Rust window entry format".into());
             }
             let version = reader.u16()?;
-            if version != 1 {
+            if version != ENTRY_VERSION {
                 return Err(format!(
-                    "Rust window entry: unsupported version {version}; expected 1"
+                    "Rust window entry: unsupported version {version}; expected {ENTRY_VERSION}"
                 ));
             }
             let fields = reader.blob()?.to_vec();
@@ -95,7 +97,7 @@ pub(crate) fn write(
             .remove("fields");
         let metadata = serde_json::to_vec(&metadata).map_err(|error| error.to_string())?;
         let mut payload = b"ARWS".to_vec();
-        payload.extend(1u16.to_le_bytes());
+        payload.extend(ENTRY_VERSION.to_le_bytes());
         blob(&mut payload, &fields)?;
         blob(&mut payload, &metadata)?;
         entries.push(Entry {
@@ -136,9 +138,9 @@ fn decode_entries(
         ));
     }
     let codec = reader.u16()?;
-    if codec != 1 {
+    if codec != CODEC_VERSION {
         return Err(format!(
-            "Window state codec: unsupported version {codec}; expected 1"
+            "Window state codec: unsupported version {codec}; expected {CODEC_VERSION}"
         ));
     }
     let body = reader.blob()?;
@@ -208,7 +210,7 @@ fn write_entries(location: &EditorWindowStateLocation, entries: &[Entry]) -> Res
     let mut output = std::fs::File::create(&pending).map_err(|error| error.to_string())?;
     let mut bytes = b"AEWS".to_vec();
     bytes.extend(VERSION.to_le_bytes());
-    bytes.extend(1u16.to_le_bytes());
+    bytes.extend(CODEC_VERSION.to_le_bytes());
     blob(&mut bytes, &body)?;
     bytes.extend(Sha256::digest(&body));
     output
