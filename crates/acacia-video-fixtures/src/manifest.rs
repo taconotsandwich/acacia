@@ -17,6 +17,8 @@ use preserve::{PreservedEntries, write_entry as write_preserved_entry};
 
 /// Name shared by checked-in and on-demand manifest files.
 pub(super) const MANIFEST_FILE: &str = "manifest.json";
+/// The `schema` every manifest is written with and the only one it is read at.
+const MANIFEST_SCHEMA: u64 = 1;
 
 /// Which intentionally separate fixture collection a manifest describes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +41,7 @@ pub(super) fn write_manifest(
     let format_version = version_string(ff::format::version());
     let mut json = String::new();
     writeln!(json, "{{").expect("write to String");
-    writeln!(json, "  \"schema\": 1,").expect("write to String");
+    writeln!(json, "  \"schema\": {MANIFEST_SCHEMA},").expect("write to String");
     writeln!(
         json,
         "  \"profile_set\": {},",
