@@ -257,6 +257,52 @@ fn refresh_project_assets_never_reads_a_script_crate() {
     );
 }
 
+/// Registering a file by hand follows the scan: a file inside a native script
+/// crate belongs to the crate and is refused, whatever its type, while a file
+/// in a sibling folder whose name merely starts the same is an asset.
+#[test]
+fn register_project_asset_refuses_a_file_inside_a_script_crate() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("script-crate-project");
+    let script_crate = project_dir.join("assets/scripts/rust");
+    std::fs::create_dir_all(script_crate.join("src")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/scripts/rustic")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[engine.packages]\nenabled = []\n\n[native_plugins]\n\
+         game = { path = \"assets/scripts/rust\", importers = false }\n",
+    )
+    .unwrap();
+    let mut state = EditorState::default();
+    let (_, service) = open_project_into_state(&mut state, &project_dir).unwrap();
+    std::fs::write(script_crate.join("src/fixture.txt"), "embedded").unwrap();
+    std::fs::write(script_crate.join("src/Drawer.cs"), "class Drawer {}").unwrap();
+    std::fs::write(project_dir.join("assets/scripts/rustic/notes.txt"), "notes").unwrap();
+
+    for path in [
+        "assets/scripts/rust/src/fixture.txt",
+        "assets/scripts/rust/src/Drawer.cs",
+    ] {
+        assert!(matches!(
+            register_project_asset(&service, &mut state, path),
+            Err(EditorProjectError::SourceInScriptCrate(refused)) if refused == path
+        ));
+    }
+    assert!(
+        !read_test_registry(&project_dir)
+            .all_entries()
+            .iter()
+            .any(|entry| entry.path().starts_with("assets/scripts/rust/"))
+    );
+    register_project_asset(&service, &mut state, "assets/scripts/rustic/notes.txt").unwrap();
+    assert!(
+        read_test_registry(&project_dir)
+            .all_entries()
+            .iter()
+            .any(|entry| entry.path() == "assets/scripts/rustic/notes.txt")
+    );
+}
+
 #[test]
 fn register_project_asset_rejects_outside_paths() {
     let temp = tempfile::tempdir().unwrap();

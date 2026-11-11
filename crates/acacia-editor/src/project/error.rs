@@ -51,6 +51,9 @@ pub enum EditorProjectError {
     #[error("asset path '{0}' must stay inside the project")]
     InvalidAssetPath(String),
 
+    #[error("asset path '{0}' lies inside a native script crate")]
+    SourceInScriptCrate(String),
+
     #[error("asset path already exists: {0}")]
     AssetPathExists(String),
 
