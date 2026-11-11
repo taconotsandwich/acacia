@@ -14,7 +14,7 @@ pub fn compile_material_instance_descriptor(
 ) -> Result<MaterialInstance, String> {
     if descriptor.schema != MATERIAL_INSTANCE_SCHEMA {
         return Err(format!(
-            "material instance schema must be {MATERIAL_INSTANCE_SCHEMA}, found {}",
+            "material instance: unsupported version {}; expected {MATERIAL_INSTANCE_SCHEMA}",
             descriptor.schema
         ));
     }

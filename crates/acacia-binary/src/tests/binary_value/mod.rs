@@ -143,10 +143,13 @@ fn decode_rejects_short_buffer_for_magic() {
 fn decode_rejects_unsupported_version() {
     let mut bytes = encode(&Value::Integer(1));
     // The u16 version sits directly after the 4-byte magic.
-    bytes[4] = 2;
-    bytes[5] = 0;
+    bytes[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
     let err = decode(&bytes).expect_err("bad version must fail");
     assert!(matches!(err, crate::BinaryError::Deserialize(_)));
+    assert_eq!(
+        err.to_string(),
+        format!("binary value: unsupported version {}; expected 1", u16::MAX)
+    );
 }
 
 #[test]

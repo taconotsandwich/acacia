@@ -126,8 +126,8 @@ impl GraphCompiler for ShaderGraphCompiler {
                 [GraphDiagnostic::error(
                     "shader.domain_version",
                     format!(
-                        "expected Shader Graph domain version {}, found {}",
-                        SHADER_GRAPH_DOMAIN_VERSION, graph.domain_version
+                        "Shader Graph domain: unsupported version {}; expected {}",
+                        graph.domain_version, SHADER_GRAPH_DOMAIN_VERSION
                     ),
                 )],
             ));
@@ -294,7 +294,7 @@ fn lower(graph: &GraphDocument) -> Result<LoweredGraph, GraphCompileFailure> {
                 GraphDiagnostic::error(
                     "shader.node_version",
                     format!(
-                        "node kind '{}' version {} is unsupported; expected version 1",
+                        "node kind '{}': unsupported version {}; expected 1",
                         node.kind.key, node.kind_version
                     ),
                 )

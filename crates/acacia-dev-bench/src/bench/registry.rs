@@ -120,7 +120,7 @@ impl BenchmarkRegistry {
             toml::from_str(text).map_err(|err| format!("parse benchmarks.toml: {err}"))?;
         if file.schema_version != BENCHMARK_MANIFEST_SCHEMA_V1 {
             return Err(format!(
-                "unsupported benchmark registry schema {}; expected v1",
+                "benchmark registry: unsupported version {}; expected {BENCHMARK_MANIFEST_SCHEMA_V1}",
                 file.schema_version
             ));
         }

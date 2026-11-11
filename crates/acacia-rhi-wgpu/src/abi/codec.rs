@@ -5,9 +5,9 @@ use acacia_rhi::{ShaderAbiCore, ShaderAbiEntry, ShaderEntryPointId, ShaderStage,
 use super::{WgpuAbiError, WgpuBackendAbi, WgpuOverrideMap};
 
 const MAGIC: &[u8; 4] = b"WGPA";
-const MAJOR: u16 = 1;
-const MINOR: u16 = 0;
-const WGPU_API_MAJOR: u16 = 29;
+const VERSION: u32 = 1;
+/// The major version of the wgpu crate the workspace pins, not an acacia format version.
+const WGPU_API_MAJOR: u16 = 30;
 
 #[must_use = "encoded ABI bytes must be stored in ShaderArtifact::backend_abi"]
 #[cfg(any(feature = "authoring", test))]
@@ -15,8 +15,7 @@ pub fn encode_wgpu_backend_abi(abi: &WgpuBackendAbi) -> Result<Vec<u8>, WgpuAbiE
     validate(abi)?;
     let mut writer = Writer::default();
     writer.bytes(MAGIC);
-    writer.u16(MAJOR);
-    writer.u16(MINOR);
+    writer.u32(VERSION);
     writer.u16(WGPU_API_MAJOR);
     writer.u16(0);
     writer.bytes(&abi.shader.interface_digest);
@@ -44,11 +43,10 @@ pub fn decode_wgpu_backend_abi(bytes: &[u8]) -> Result<WgpuBackendAbi, WgpuAbiEr
     if reader.array::<4>("magic")? != *MAGIC {
         return Err(WgpuAbiError::new("wgpu ABI magic is not WGPA"));
     }
-    let major = reader.u16("major version")?;
-    let minor = reader.u16("minor version")?;
-    if major != MAJOR || minor != MINOR {
+    let version = reader.u32("version")?;
+    if version != VERSION {
         return Err(WgpuAbiError::new(format!(
-            "unsupported wgpu ABI version {major}.{minor}"
+            "wgpu shader ABI: unsupported version {version}; expected {VERSION}"
         )));
     }
     let api = reader.u16("wgpu API major")?;

@@ -19,10 +19,6 @@ impl Writer {
         self.output.push(value);
     }
 
-    pub(super) fn u16(&mut self, value: u16) {
-        self.bytes(&value.to_le_bytes());
-    }
-
     pub(super) fn u32(&mut self, value: u32) {
         self.bytes(&value.to_le_bytes());
     }
@@ -111,10 +107,6 @@ impl<'a> Reader<'a> {
 
     pub(super) fn u8(&mut self, field: &str) -> Result<u8, ShaderLibraryCodecError> {
         Ok(self.array::<1>(field)?[0])
-    }
-
-    pub(super) fn u16(&mut self, field: &str) -> Result<u16, ShaderLibraryCodecError> {
-        Ok(u16::from_le_bytes(self.array(field)?))
     }
 
     pub(super) fn u32(&mut self, field: &str) -> Result<u32, ShaderLibraryCodecError> {

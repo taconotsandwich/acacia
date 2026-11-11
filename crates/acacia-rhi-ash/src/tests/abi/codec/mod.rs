@@ -142,8 +142,7 @@ fn codec_round_trips_canonical_abi() {
     let expected = fixture();
     let encoded = encode_ash_backend_abi(&expected).unwrap();
     assert_eq!(&encoded[0..4], b"ASHA");
-    assert_eq!(&encoded[4..6], &1u16.to_le_bytes());
-    assert_eq!(&encoded[6..8], &1u16.to_le_bytes());
+    assert_eq!(&encoded[4..8], &VERSION.to_le_bytes());
     assert_eq!(&encoded[8..14], &[1, 0, 1, 0, 0, 0]);
     assert_eq!(&encoded[14..18], &[1, 0, 3, 0]);
     assert_eq!(&encoded[18..20], &[0, 0]);
@@ -230,14 +229,15 @@ fn decoder_rejects_wrong_magic() {
 
 #[test]
 fn decoder_rejects_unsupported_version() {
-    let encoded = encode_ash_backend_abi(&fixture()).unwrap();
-    let mut wrong_major = encoded.clone();
-    wrong_major[4..6].copy_from_slice(&2u16.to_le_bytes());
-    assert_decoder_rejects(&wrong_major);
-
-    let mut wrong_minor = encoded;
-    wrong_minor[6..8].copy_from_slice(&0u16.to_le_bytes());
-    assert_decoder_rejects(&wrong_minor);
+    let mut encoded = encode_ash_backend_abi(&fixture()).unwrap();
+    encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert_eq!(
+        decode_ash_backend_abi(&encoded).unwrap_err().to_string(),
+        format!(
+            "Vulkan shader ABI: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
 }
 
 #[test]

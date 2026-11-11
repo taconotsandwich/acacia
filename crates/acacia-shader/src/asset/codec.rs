@@ -12,15 +12,13 @@ use super::{Shader, ShaderCodecError};
 use crate::VariantKey;
 
 const MAGIC: &[u8; 4] = b"ACSA";
-const MAJOR: u16 = 1;
-const MINOR: u16 = 0;
+const VERSION: u32 = 1;
 
 #[cfg(any(feature = "authoring", test))]
 pub(super) fn encode(asset: &Shader) -> Result<Vec<u8>, ShaderCodecError> {
     let mut writer = Writer::default();
     writer.bytes(MAGIC);
-    writer.u16(MAJOR);
-    writer.u16(MINOR);
+    writer.u32(VERSION);
     writer.string(&asset.key.shader, "shader key")?;
     writer.count(asset.key.defines.len(), "define count")?;
     for define in &asset.key.defines {
@@ -47,11 +45,10 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
     if reader.array::<4>("magic")? != *MAGIC {
         return Err(ShaderCodecError::new("magic is not ACSA"));
     }
-    let major = reader.u16("major version")?;
-    let minor = reader.u16("minor version")?;
-    if major != MAJOR || minor != MINOR {
+    let version = reader.u32("version")?;
+    if version != VERSION {
         return Err(ShaderCodecError::new(format!(
-            "unsupported format version {major}.{minor}"
+            "shader asset: unsupported version {version}; expected {VERSION}"
         )));
     }
 
@@ -256,10 +253,6 @@ impl Writer {
         self.output.push(value);
     }
 
-    fn u16(&mut self, value: u16) {
-        self.bytes(&value.to_le_bytes());
-    }
-
     fn u32(&mut self, value: u32) {
         self.bytes(&value.to_le_bytes());
     }
@@ -319,10 +312,6 @@ impl<'a> Reader<'a> {
 
     fn u8(&mut self, field: &str) -> Result<u8, ShaderCodecError> {
         Ok(self.array::<1>(field)?[0])
-    }
-
-    fn u16(&mut self, field: &str) -> Result<u16, ShaderCodecError> {
-        Ok(u16::from_le_bytes(self.array(field)?))
     }
 
     fn u32(&mut self, field: &str) -> Result<u32, ShaderCodecError> {

@@ -7,6 +7,7 @@ fn declined_entry_is_retained_only_after_its_hash_is_verified() {
     let source = fs::read_to_string(directory.join(MANIFEST_FILE))
         .expect("read checked-in fixture manifest");
     let manifest: Value = serde_json::from_str(&source).expect("parse fixture manifest");
+    check_schema(&manifest).expect("the checked-in manifest is at the current version");
 
     let preserved = preserve_absent_entries(
         &directory,
@@ -18,4 +19,19 @@ fn declined_entry_is_retained_only_after_its_hash_is_verified() {
 
     assert_eq!(preserved.len(), 1);
     assert_eq!(preserved[0]["file"].as_str(), Some("author/h264_aac.mp4"));
+}
+
+#[test]
+fn a_manifest_at_another_version_is_refused() {
+    assert_eq!(
+        check_schema(&serde_json::json!({ "schema": u64::MAX })),
+        Err(format!(
+            "fixture manifest: unsupported version {}; expected 1",
+            u64::MAX
+        ))
+    );
+    assert_eq!(
+        check_schema(&serde_json::json!({})),
+        Err("fixture manifest: version is missing".to_owned())
+    );
 }

@@ -57,7 +57,13 @@ fn registry_requires_manifest_schema_v1() {
         1,
     );
     let error = BenchmarkRegistry::parse(&unsupported).unwrap_err();
-    assert!(error.contains("expected v1"), "{error}");
+    assert_eq!(
+        error,
+        format!(
+            "benchmark registry: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
 }
 
 #[test]

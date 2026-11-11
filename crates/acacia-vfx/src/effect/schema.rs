@@ -57,7 +57,7 @@ impl fmt::Display for EffectDecodeError {
             }
             Self::UnsupportedSchema { found } => write!(
                 f,
-                "unsupported particle effect schema {found}; expected {CURRENT_SCHEMA}"
+                "particle effect: unsupported version {found}; expected {CURRENT_SCHEMA}"
             ),
             Self::Malformed { schema, message } => {
                 write!(f, "particle effect (schema {schema}): {message}")

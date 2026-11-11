@@ -134,7 +134,7 @@ impl TomlCatalog {
         let file: TomlCatalogFile = toml::from_str(s)?;
         if file.schema != TOML_CATALOG_SCHEMA_V1 {
             return Err(toml::de::Error::custom(format!(
-                "unsupported catalog schema version: {}; expected v1",
+                "catalog: unsupported version {}; expected {TOML_CATALOG_SCHEMA_V1}",
                 file.schema
             )));
         }

@@ -137,6 +137,6 @@ pub enum GraphClipboardError {
     Decode(#[from] toml::de::Error),
     #[error("failed to encode Graph clipboard TOML: {0}")]
     Encode(#[from] toml::ser::Error),
-    #[error("Graph clipboard version {actual} is unsupported")]
+    #[error("Graph clipboard: unsupported version {actual}; expected {GRAPH_CLIPBOARD_VERSION}")]
     UnsupportedVersion { actual: u32 },
 }

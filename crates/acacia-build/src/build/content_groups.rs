@@ -356,7 +356,7 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
         .map_err(|e| CliError::Other(format!("failed to parse catalog staging: {e}")))?;
     if staging.schema != CATALOG_STAGING_SCHEMA {
         return Err(CliError::Other(format!(
-            "unsupported catalog staging schema version: {}; expected 1",
+            "catalog staging: unsupported version {}; expected {CATALOG_STAGING_SCHEMA}",
             staging.schema
         )));
     }

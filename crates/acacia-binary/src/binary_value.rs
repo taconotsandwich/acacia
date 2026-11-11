@@ -181,7 +181,7 @@ pub fn decode(bytes: &[u8]) -> Result<Value, BinaryError> {
     let version = read_u16(bytes, &mut pos)?;
     if version != FORMAT_VERSION {
         return Err(BinaryError::Deserialize(format!(
-            "binary value: unsupported version: {version}"
+            "binary value: unsupported version {version}; expected {FORMAT_VERSION}"
         )));
     }
 
