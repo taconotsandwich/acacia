@@ -7,7 +7,8 @@ use super::{WgpuAbiError, WgpuBackendAbi, WgpuOverrideMap};
 const MAGIC: &[u8; 4] = b"WGPA";
 const MAJOR: u16 = 1;
 const MINOR: u16 = 0;
-const WGPU_API_MAJOR: u16 = 29;
+/// The major version of the wgpu crate the workspace pins, not an acacia format version.
+const WGPU_API_MAJOR: u16 = 30;
 
 #[must_use = "encoded ABI bytes must be stored in ShaderArtifact::backend_abi"]
 #[cfg(any(feature = "authoring", test))]
