@@ -17,6 +17,7 @@ window = ["dep:acacia-window"]
 ui = ["input", "window", "dep:acacia-ui"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary", default-features = false }
 pollster = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }

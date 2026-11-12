@@ -124,7 +124,7 @@ fn apply_config_reports_each_deferred_feature_a_forward_renderer_turns_on() {
     let source = std::str::from_utf8(FORWARD_DECAL_RENDERER).unwrap();
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
     let config =
-        acacia_render::PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value))
+        acacia_render::PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap())
             .unwrap();
     let registry = populated_registry();
 

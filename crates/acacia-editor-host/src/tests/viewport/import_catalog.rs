@@ -25,7 +25,7 @@ pub(super) fn sprite_bytes(atlas: AssetId, pixels_per_unit: f32) -> Vec<u8> {
         filter: Default::default(),
         wrap: Default::default(),
     };
-    acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap())
+    acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap()).unwrap()
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn viewport_import_catalog_loads_refreshes_and_removes_sprites_and_ui_without_a_
     publish::<acacia_render2d::TextureAtlas>(
         project.path(),
         atlas_id,
-        &acacia_binary::binary_value::encode(&acacia_binary::to_value(atlas).unwrap()),
+        &acacia_binary::binary_value::encode(&acacia_binary::to_value(atlas).unwrap()).unwrap(),
     );
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 1.0));
     let original =

@@ -432,7 +432,7 @@ pub fn fixture_with(
     let mut scripts = PendingScriptFields::default();
     scripts.insert_authored_fields_with_enabled(
         "acacia_editor_ui::EditorShell".to_owned(),
-        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
         true,
     );
     app.world.add_component(entity, scripts);

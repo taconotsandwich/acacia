@@ -88,10 +88,13 @@ static FIELD_METADATA: [FieldMeta; 2] = [
 /// The defaults blob as the `'static` bytes a record borrows - leaked here for
 /// the same reason the derive leaks its own.
 fn default_payload() -> &'static [u8] {
-    Vec::leak(encode_fields(&[
-        ("damage".to_owned(), AuthoredValue::Integer(11)),
-        ("title".to_owned(), AuthoredValue::Str("starter".to_owned())),
-    ]))
+    Vec::leak(
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([
+            ("damage".to_owned(), Value::Integer(11)),
+            ("title".to_owned(), Value::String("starter".to_owned())),
+        ]))
+        .unwrap(),
+    )
 }
 
 #[test]
@@ -125,7 +128,7 @@ fn data_records_round_trip_layout_fields_and_defaults() {
                 kind: FieldKind::U32,
                 asset_type: None,
                 list: false,
-                default: Some(AuthoredValue::Integer(11)),
+                default: Some(Value::Integer(11)),
                 attributes: &[],
             },
             ScriptFieldInfo {
@@ -134,7 +137,7 @@ fn data_records_round_trip_layout_fields_and_defaults() {
                 kind: FieldKind::String,
                 asset_type: None,
                 list: false,
-                default: Some(AuthoredValue::Str("starter".to_owned())),
+                default: Some(Value::String("starter".to_owned())),
                 attributes: &[],
             },
         ]
@@ -168,13 +171,11 @@ fn registered_data_construct_and_deserialize_thunks_work_on_real_storage() {
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::WeaponData"))
         .unwrap();
-    let payload = encode_fields(&[
-        ("damage".to_owned(), AuthoredValue::Integer(99)),
-        (
-            "title".to_owned(),
-            AuthoredValue::Str("legendary".to_owned()),
-        ),
-    ]);
+    let payload = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([
+        ("damage".to_owned(), Value::Integer(99)),
+        ("title".to_owned(), Value::String("legendary".to_owned())),
+    ]))
+    .unwrap();
     let mut instance = (entry.construct())();
     assert_eq!(
         instance.downcast_ref::<WeaponData>().unwrap(),

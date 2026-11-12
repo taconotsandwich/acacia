@@ -5,7 +5,7 @@ use acacia_node::{
     ensure_node_runtime, instantiate_node_file_with_sources,
 };
 use acacia_scripting_core::{
-    PendingScriptFields, ScriptReferenceField, ScriptReferenceFieldRegistry, field_tlv,
+    PendingScriptFields, ScriptReferenceField, ScriptReferenceFieldRegistry,
 };
 use uuid::Uuid;
 
@@ -106,7 +106,7 @@ fn native_reference_metadata_remaps_reusable_node_targets() {
     let pending = world
         .get_component::<PendingScriptFields>(root_entity)
         .unwrap();
-    let fields = field_tlv::decode_value_table(&pending.scripts[SCRIPT_NAME]).unwrap();
+    let fields = acacia_binary::binary_value::decode_table(&pending.scripts[SCRIPT_NAME]).unwrap();
     assert_eq!(fields["target"].as_str(), Some(expected.as_str()));
     assert_eq!(
         fields["asset"].as_str(),

@@ -39,11 +39,11 @@ pub(crate) const TEST_LAYOUT_FINGERPRINT: u64 = 0x9a6d_4467_667b_832d;
 
 pub(crate) fn authored_fields(source: &str) -> Vec<u8> {
     let table = toml::from_str::<acacia_binary::Table>(source).expect("parse authored test fields");
-    acacia_scripting_core::field_tlv::encode_value_table(&table)
+    acacia_binary::binary_value::encode_table(&table).unwrap()
 }
 
 pub(crate) fn empty_authored_fields() -> Vec<u8> {
-    acacia_scripting_core::field_tlv::encode_fields(&[])
+    acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap()
 }
 
 pub(crate) fn field_map_script_type_id() -> FfiScriptTypeId {

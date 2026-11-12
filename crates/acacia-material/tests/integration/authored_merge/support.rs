@@ -40,7 +40,7 @@ pub(super) fn full_registry() -> RenderFeatureConstructorRegistry {
 /// authority consumes -- the exact shape the boot consumer applies.
 pub(super) fn config_from_toml(source: &str) -> PipelineConfig {
     let value: Value = toml::from_str(source).expect("test config must parse");
-    let payload = acacia_binary::binary_value::encode(&value);
+    let payload = acacia_binary::binary_value::encode(&value).unwrap();
     PipelineConfig::from_binary(&payload).expect("compiled config decodes")
 }
 

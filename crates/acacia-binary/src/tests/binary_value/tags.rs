@@ -55,7 +55,7 @@ fn every_tag_has_a_shared_fixture() {
     for (name, tag, value) in tag_cases() {
         let fixture_name = format!("tag_{name}.aval");
         let root = table(vec![("v", value)]);
-        let fixture = assert_fixture(&fixture_name, &encode(&root));
+        let fixture = assert_fixture(&fixture_name, &encode(&root).unwrap());
         assert_eq!(
             fixture[TAG_OFFSET],
             tag,

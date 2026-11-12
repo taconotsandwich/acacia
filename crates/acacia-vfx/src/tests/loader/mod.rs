@@ -7,7 +7,7 @@ use glam::Vec3;
 
 fn bake(source: &str) -> Vec<u8> {
     let value = toml::from_str::<acacia_binary::Value>(source).expect("particle fixture parses");
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 fn load(source: &str) -> (Result<ParticleEffect, AssetError>, LoadContext) {

@@ -555,8 +555,8 @@ fn build_mesh_encodes_deterministically_for_fixed_input() {
         colors: Vec::new(),
         indices: indices.clone(),
     };
-    let first = encode_mesh(&build_mesh_from_channels(to_channels()).unwrap());
-    let second = encode_mesh(&build_mesh_from_channels(to_channels()).unwrap());
+    let first = encode_mesh(&build_mesh_from_channels(to_channels()).unwrap()).unwrap();
+    let second = encode_mesh(&build_mesh_from_channels(to_channels()).unwrap()).unwrap();
     assert_eq!(first, second, "same input must encode to identical bytes");
 }
 
@@ -581,7 +581,7 @@ fn two_create_calls_store_identical_bytes() {
                 .unwrap()
                 .get()
                 .unwrap();
-            assert_eq!(encode_mesh(&mesh_a), encode_mesh(&mesh_b));
+            assert_eq!(encode_mesh(&mesh_a).unwrap(), encode_mesh(&mesh_b).unwrap());
         });
     })
     .expect("no world is bound");

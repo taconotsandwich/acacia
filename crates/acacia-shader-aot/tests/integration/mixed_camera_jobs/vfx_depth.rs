@@ -39,7 +39,8 @@ fn assert_scaled_depth(on_gpu: bool) {
                 effect.initial.color = ParticleColor::constant(glam::Vec4::new(1.0, 0.0, 0.0, 1.0));
                 let id = AssetId::new();
                 let bytes =
-                    acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap());
+                    acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap())
+                        .unwrap();
                 let handle = app
                     .world
                     .resource_mut::<AssetServer>()

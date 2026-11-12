@@ -1,8 +1,8 @@
+use acacia_binary::{Table, Value, binary_value::encode_table};
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_script_rs::{
     ScriptFieldAccess, ScriptFieldAccessError, read_component, register_script_components,
 };
-use acacia_scripting_core::{AuthoredValue, encode_fields};
 
 use super::{Collector, Holder, derived, id_of, load};
 
@@ -36,12 +36,12 @@ fn generated_bindings_stage_updates_without_touching_live_storage() {
     assert_eq!(
         before,
         vec![
-            ("label".into(), AuthoredValue::Integer(42)),
-            ("name".into(), AuthoredValue::Str("before".into())),
-            ("target".into(), AuthoredValue::Str(String::new())),
+            ("label".into(), Value::Integer(42)),
+            ("name".into(), Value::String("before".into())),
+            ("target".into(), Value::String(String::new())),
         ]
     );
-    let payload = encode_fields(&[("label".into(), AuthoredValue::Integer(7))]);
+    let payload = encode_table(&Table::from([("label".into(), Value::Integer(7))])).unwrap();
     let staged = (access.prepare)(&world, Some(entity), component, &payload).unwrap();
     let value = staged.downcast_ref::<Holder>().unwrap();
     assert_eq!(value.label, 7);
@@ -67,23 +67,30 @@ fn invalid_update_or_missing_attachment_cannot_change_the_live_script() {
     let (mut world, entity, component, access) = holder();
     let cursor = world.change_cursor();
     let before = (access.capture)(&world, entity, component).unwrap();
-    let invalid = encode_fields(&[
-        ("label".into(), AuthoredValue::Integer(7)),
-        ("name".into(), AuthoredValue::Integer(8)),
-    ]);
+    let invalid = encode_table(&Table::from([
+        ("label".into(), Value::Integer(7)),
+        ("name".into(), Value::Integer(8)),
+    ]))
+    .unwrap();
     assert_eq!(
         (access.prepare)(&world, Some(entity), component, &invalid).err(),
         Some(ScriptFieldAccessError::FieldTypeMismatch),
     );
     assert_eq!(
-        (access.prepare)(&world, Some(entity), component, b"bad TLV").err(),
+        (access.prepare)(&world, Some(entity), component, b"bad AVAL").err(),
         Some(ScriptFieldAccessError::InvalidPayload),
     );
     assert_eq!((access.capture)(&world, entity, component).unwrap(), before);
     assert_eq!(world.change_cursor(), cursor);
     world.despawn(entity);
     assert_eq!(
-        (access.prepare)(&world, Some(entity), component, &encode_fields(&[])).err(),
+        (access.prepare)(
+            &world,
+            Some(entity),
+            component,
+            &encode_table(&Table::new()).unwrap()
+        )
+        .err(),
         Some(ScriptFieldAccessError::MissingComponent),
     );
     assert_eq!(
@@ -114,7 +121,13 @@ fn captured_dynamic_fields_initialize_a_new_typed_script() {
         )
         .unwrap();
     let fields = (access.capture)(&world, entity, component).unwrap();
-    let staged = (access.prepare)(&world, None, component, &encode_fields(&fields)).unwrap();
+    let staged = (access.prepare)(
+        &world,
+        None,
+        component,
+        &encode_table(&fields.iter().cloned().collect()).unwrap(),
+    )
+    .unwrap();
     let replica = world.spawn();
     world
         .add_boxed_component_by_id(replica, component, staged)
@@ -182,7 +195,7 @@ fn native_fields_round_trip_through_the_canonical_script_codec() {
     assert!(staged._internal);
     assert_eq!(
         (entry.field_access().unwrap().capture)(&world, entity, component).unwrap()[0].1,
-        AuthoredValue::Integer(42)
+        Value::Integer(42)
     );
 
     let collector = registry.get(id_of(&derived("Collector"))).unwrap();

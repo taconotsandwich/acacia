@@ -24,13 +24,13 @@ fn painted() -> TileData3D {
 #[test]
 fn tile_data3d_round_trips_and_rejects_unsorted_cells() {
     let data = painted();
-    let bytes = data.to_bytes();
+    let bytes = data.to_bytes().unwrap();
     let decoded = TileData3D::from_bytes(&bytes).unwrap();
     assert_eq!(decoded, data);
     assert_eq!(decoded.cell_bounds(), data.cell_bounds());
     assert_eq!(decoded.used_cell_count(), 3);
     assert_eq!(
-        decoded.to_bytes(),
+        decoded.to_bytes().unwrap(),
         bytes,
         "equal cells encode to equal bytes"
     );
@@ -52,7 +52,7 @@ fn tile_data3d_round_trips_and_rejects_unsorted_cells() {
 fn tile_data3d_keeps_an_emptied_chunk_out_of_the_payload() {
     let mut data = painted();
     data.set_tile(IVec3::ZERO, TileCell3D::EMPTY).unwrap();
-    let decoded = TileData3D::from_bytes(&data.to_bytes()).unwrap();
+    let decoded = TileData3D::from_bytes(&data.to_bytes().unwrap()).unwrap();
     assert_eq!(decoded, data);
     assert!(decoded.chunk(IVec3::ZERO).is_none());
 }
@@ -106,13 +106,15 @@ fn tile_data3d_decode_rejects_every_non_canonical_payload() {
 fn tile_data3d_loader_decodes_the_payload() {
     let data = painted();
     let mut ctx = LoadContext::new(acacia_core::AssetId::new());
-    let loaded = TileData3DLoader.load(&data.to_bytes(), &mut ctx).unwrap();
+    let loaded = TileData3DLoader
+        .load(&data.to_bytes().unwrap(), &mut ctx)
+        .unwrap();
     assert_eq!(loaded, data);
     assert!(ctx.dependencies.is_empty());
     assert_eq!(TileData3DLoader.extensions(), &["acaciadata"]);
     assert!(TileData3DLoader.load(b"bad", &mut ctx).is_err());
     assert_eq!(
-        TileData3D::from_bytes(&TileData3D::new().to_bytes())
+        TileData3D::from_bytes(&TileData3D::new().to_bytes().unwrap())
             .unwrap()
             .cell_bounds(),
         BoundsInt::default()
@@ -128,10 +130,10 @@ fn tile_data3d_authored_source_and_baked_payload_have_one_cell_contract() {
         let decoded = TileData3D::from_source(&source).unwrap();
         assert_eq!(decoded, data);
         assert_eq!(decoded.to_source().unwrap(), source);
-        assert_eq!(decoded.to_bytes(), data.to_bytes());
+        assert_eq!(decoded.to_bytes().unwrap(), data.to_bytes().unwrap());
         assert!(TileData3D::from_bytes(source.as_bytes()).is_err());
         assert!(
-            std::str::from_utf8(&data.to_bytes())
+            std::str::from_utf8(&data.to_bytes().unwrap())
                 .ok()
                 .is_none_or(|text| TileData3D::from_source(text).is_err())
         );

@@ -89,7 +89,11 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_encode(
         Err(err) => return report("out_buf", err),
     };
     let bytes = match TILE_DATA.with(data, |data| data.to_bytes()) {
-        Ok(bytes) => bytes,
+        Ok(Ok(bytes)) => bytes,
+        Ok(Err(error)) => {
+            set_last_error(&format!("tile data cannot be encoded: {error}"));
+            return StatusCode::InternalError;
+        }
         Err(status) => return status,
     };
     let Ok(len) = i32::try_from(bytes.len()) else {

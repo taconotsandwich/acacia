@@ -1,7 +1,7 @@
 //! Unit tests for [`FieldValue`] and [`field_deserialize_thunk`].
 //!
-//! Field values are authored as TOML for readability, then encoded to the TLV
-//! wire format the runtime actually stages, so these tests exercise the exact
+//! Field values are authored as TOML for readability, then encoded to the AVAL
+//! table payload the runtime actually stages, so these tests exercise the exact
 //! `authoring TOML -> binary -> strict read` path the pipeline runs.
 
 #[cfg(not(feature = "std"))]
@@ -9,16 +9,16 @@ use crate::test_prelude::*;
 use alloc::{format, vec};
 
 use super::*;
-use acacia_scripting_core::field_tlv::{AuthoredValue, encode_value_table};
+use acacia_binary::Value;
 
-/// Author fields as TOML and encode them to the TLV payload the runtime stages.
-fn tlv(toml_text: &str) -> Vec<u8> {
+/// Author fields as TOML and encode them to the AVAL payload the runtime stages.
+fn aval(toml_text: &str) -> Vec<u8> {
     let table: acacia_binary::Table = toml::from_str(toml_text).expect("valid TOML");
-    encode_value_table(&table)
+    acacia_binary::binary_value::encode_table(&table).unwrap()
 }
 
 fn parse(toml_text: &str) -> AuthoredScriptFields {
-    AuthoredScriptFields::parse(&tlv(toml_text)).expect("valid TLV")
+    AuthoredScriptFields::parse(&aval(toml_text)).expect("valid AVAL payload")
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn run_thunk(payload: &[u8]) -> (DeserializeStatus, Demo) {
 
 #[test]
 fn thunk_applies_authored_fields_and_leaves_transient_default() {
-    let (status, demo) = run_thunk(&tlv("speed = 4.5\nname = \"knob\"\ncount = 9\n"));
+    let (status, demo) = run_thunk(&aval("speed = 4.5\nname = \"knob\"\ncount = 9\n"));
     assert!(status.is_ok());
     assert_eq!(
         demo,
@@ -105,7 +105,7 @@ fn thunk_applies_authored_fields_and_leaves_transient_default() {
 #[test]
 fn thunk_keeps_defaults_for_unauthored_fields() {
     // Only `count` is authored; the others keep their Default.
-    let (status, demo) = run_thunk(&tlv("count = 3\n"));
+    let (status, demo) = run_thunk(&aval("count = 3\n"));
     assert!(status.is_ok());
     assert_eq!(demo.speed, 0.0);
     assert_eq!(demo.name, "");
@@ -114,7 +114,7 @@ fn thunk_keeps_defaults_for_unauthored_fields() {
 
 #[test]
 fn empty_binary_table_is_ok_and_keeps_all_defaults() {
-    let (status, demo) = run_thunk(&tlv(""));
+    let (status, demo) = run_thunk(&aval(""));
     assert!(status.is_ok());
     assert_eq!(demo, Demo::default());
 }
@@ -129,7 +129,7 @@ fn zero_byte_payload_is_rejected() {
 #[test]
 fn instance_type_mismatch_is_reported_without_mutation() {
     let mut wrong = String::from("unchanged");
-    let status = field_deserialize_thunk::<Demo>(&mut wrong, &tlv("speed = 4.5\n"));
+    let status = field_deserialize_thunk::<Demo>(&mut wrong, &aval("speed = 4.5\n"));
     assert_eq!(status, DeserializeStatus::INSTANCE_TYPE_MISMATCH);
     assert_eq!(wrong, "unchanged");
 }
@@ -145,7 +145,7 @@ fn invalid_payload_reports_invalid_payload_status() {
 #[test]
 fn wrong_typed_field_reports_field_type_mismatch() {
     // `count` must be an integer; a string is a hard mismatch.
-    let (status, demo) = run_thunk(&tlv("speed = 1.0\ncount = \"nope\"\n"));
+    let (status, demo) = run_thunk(&aval("speed = 1.0\ncount = \"nope\"\n"));
     assert_eq!(status, DeserializeStatus::FIELD_TYPE_MISMATCH);
     // `speed` was applied before `count` failed; the instance is partially
     // applied, which is why the router must drop (never attach) it.
@@ -175,10 +175,11 @@ fn field_kinds_match_their_types() {
 #[test]
 fn a_u64_beyond_i64_reads_from_its_canonical_decimal_string() {
     let big = u64::MAX;
-    let payload = acacia_scripting_core::field_tlv::encode_fields(&[(
+    let payload = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([(
         "k".to_owned(),
-        AuthoredValue::Str(big.to_string()),
-    )]);
+        Value::String(big.to_string()),
+    )]))
+    .unwrap();
     let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
     assert_eq!(
         <u64 as FieldValue>::read_authored(&fields, "k").unwrap(),
@@ -211,10 +212,11 @@ fn asset_reference_field_values_carry_the_target_catalog_type() {
 #[test]
 fn node_ref_reads_an_authored_uuid() {
     let id = Uuid::from_u128(0x1234_5678_9abc_def0_1122_3344_5566_7788);
-    let payload = acacia_scripting_core::field_tlv::encode_fields(&[(
+    let payload = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([(
         "k".to_owned(),
-        AuthoredValue::Str(id.to_string()),
-    )]);
+        Value::String(id.to_string()),
+    )]))
+    .unwrap();
     let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
     let read = <NodeRef as FieldValue>::read_authored(&fields, "k")
         .unwrap()
@@ -279,10 +281,11 @@ fn a_reference_tolerates_ascii_padding_only() {
 #[test]
 fn asset_ref_reads_an_authored_uuid() {
     let id = Uuid::from_u128(0xdead_beef_dead_beef_dead_beef_dead_beef);
-    let payload = acacia_scripting_core::field_tlv::encode_fields(&[(
+    let payload = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([(
         "k".to_owned(),
-        AuthoredValue::Str(id.to_string()),
-    )]);
+        Value::String(id.to_string()),
+    )]))
+    .unwrap();
     let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
     let value = <AssetRef<TestAsset> as FieldValue>::read_authored(&fields, "k")
         .unwrap()
@@ -402,24 +405,25 @@ fn a_bad_vec_element_is_reported_against_its_index() {
 fn reference_lists_read_and_report_like_their_scalars() {
     let a = Uuid::from_u128(0x1111_2222_3333_4444_5555_6666_7777_8888);
     let b = Uuid::from_u128(0xaaaa_bbbb_cccc_dddd_eeee_ffff_0000_1111);
-    let payload = acacia_scripting_core::field_tlv::encode_fields(&[
+    let payload = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([
         (
             "nodes".to_owned(),
-            AuthoredValue::Array(vec![
-                AuthoredValue::Str(a.to_string()),
+            Value::Array(vec![
+                Value::String(a.to_string()),
                 // An empty entry is the same explicit "unset" it is for a scalar.
-                AuthoredValue::Str(String::new()),
+                Value::String(String::new()),
             ]),
         ),
         (
             "assets".to_owned(),
-            AuthoredValue::Array(vec![AuthoredValue::Str(b.to_string())]),
+            Value::Array(vec![Value::String(b.to_string())]),
         ),
         (
             "broken".to_owned(),
-            AuthoredValue::Array(vec![AuthoredValue::Str("not-a-uuid".to_owned())]),
+            Value::Array(vec![Value::String("not-a-uuid".to_owned())]),
         ),
-    ]);
+    ]))
+    .unwrap();
     let f = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
 
     let nodes = <Vec<NodeRef> as FieldValue>::read_authored(&f, "nodes")
@@ -469,7 +473,7 @@ impl DeserializeFields for ListDemo {
 
 #[test]
 fn the_thunk_applies_list_fields() {
-    let payload = tlv("weights = [1.0, 2.5]\nnames = [\"a\"]\n");
+    let payload = aval("weights = [1.0, 2.5]\nnames = [\"a\"]\n");
     let mut demo = ListDemo {
         weights: vec![9.0],
         names: vec!["stale".to_owned()],
@@ -488,7 +492,7 @@ fn the_thunk_applies_list_fields() {
 
     // An authored empty array overwrites a non-empty default; an absent field
     // does not.
-    let payload = tlv("weights = []\n");
+    let payload = aval("weights = []\n");
     let mut demo = ListDemo {
         weights: vec![9.0],
         names: vec!["kept".to_owned()],

@@ -121,7 +121,7 @@ fn unknown_snapshots_contribute_nothing() {
 #[test]
 fn snapshot_loader_decodes_a_binary_value_blob() {
     let data = snapshot("Pause", 10, -12.0, 400.0);
-    let bytes = binary_value::encode(&to_value(&data).expect("snapshot serializes"));
+    let bytes = binary_value::encode(&to_value(&data).expect("snapshot serializes")).unwrap();
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = AudioSnapshotLoader
         .load(&bytes, &mut ctx)

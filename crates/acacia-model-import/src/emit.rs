@@ -174,7 +174,8 @@ pub fn emit_model(
                     lod_id,
                     Some(registry_fragment),
                     Mesh::TYPE_NAME,
-                    &encode_mesh(&level.mesh),
+                    &encode_mesh(&level.mesh)
+                        .map_err(|err| AssetRegistryError::Import(err.to_string()))?,
                     Vec::new(),
                 )?);
                 thresholds.push(level.screen_threshold);
@@ -185,7 +186,8 @@ pub fn emit_model(
                 encode_mesh(&base)
             } else {
                 encode_mesh_with_lod_refs(&base, &thresholds)
-            };
+            }
+            .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
             let mut dependencies = if index == 0 {
                 ctx.asset_dependencies()
                     .iter()

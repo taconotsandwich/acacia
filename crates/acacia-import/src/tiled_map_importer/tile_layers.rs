@@ -128,7 +128,9 @@ pub(super) fn emit_tile_layer_data(
                     TileData::new(layer_bounds(tile_layer)?, tiles).map_err(|error| {
                         AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name))
                     })?;
-                let bytes = tile_data.to_bytes();
+                let bytes = tile_data.to_bytes().map_err(|error| {
+                    AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name))
+                })?;
 
                 let output_path = ctx.output_path(tile_data_id);
                 fs::write(&output_path, &bytes)?;

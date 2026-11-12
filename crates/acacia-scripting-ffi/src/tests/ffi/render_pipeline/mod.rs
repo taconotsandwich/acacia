@@ -74,7 +74,7 @@ fn feature_id(index: i32) -> String {
 fn apply_config(source: &[u8]) -> StatusCode {
     let source = std::str::from_utf8(source).expect("test config must be UTF-8");
     let value: acacia_binary::Value = toml::from_str(source).expect("test config must parse");
-    apply_binary_config(&acacia_binary::binary_value::encode(&value))
+    apply_binary_config(&acacia_binary::binary_value::encode(&value).unwrap())
 }
 
 fn apply_binary_config(payload: &[u8]) -> StatusCode {

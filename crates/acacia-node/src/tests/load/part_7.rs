@@ -125,7 +125,7 @@ scale = [1.0, 1.0, 1.0]
     let pending = world
         .get_component::<PendingScriptFields>(parent_entity)
         .expect("parent must have PendingScriptFields");
-    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+    let parsed = acacia_binary::binary_value::decode_table(
         &pending.scripts["RefHolder"],
     )
     .unwrap();
@@ -202,7 +202,7 @@ TargetNode = "{external}"
     let pending = world
         .get_component::<PendingScriptFields>(root_entity)
         .expect("root must have PendingScriptFields");
-    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+    let parsed = acacia_binary::binary_value::decode_table(
         &pending.scripts["RefHolder"],
     )
     .unwrap();
@@ -330,7 +330,7 @@ scale = [1.0, 1.0, 1.0]
     let pending = world
         .get_component::<PendingScriptFields>(parent_entity)
         .expect("parent must have PendingScriptFields");
-    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+    let parsed = acacia_binary::binary_value::decode_table(
         &pending.scripts["RefListHolder"],
     )
     .unwrap();

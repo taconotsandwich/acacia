@@ -63,7 +63,7 @@ fn compiled_conditions_preserve_evaluation_and_dependencies() {
 #[test]
 fn condition_loading_rejects_invalid_numeric_bounds() {
     let condition = parse_media_condition("(min-width: 600px)").unwrap();
-    let bytes = typed_payload::encode("condition", &condition);
+    let bytes = typed_payload::encode("condition", &condition).unwrap();
     assert!(bytes.ends_with(&600.0_f32.to_le_bytes()));
     for invalid in [-1.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
         let mut malformed = bytes.clone();
@@ -81,12 +81,12 @@ fn container_loading_rejects_non_size_features_and_reserved_names() {
         "(min-resolution: 2dppx)",
     ] {
         let condition = parse_media_condition(source).unwrap();
-        let bytes = typed_payload::encode("condition", &(Some("card"), condition));
+        let bytes = typed_payload::encode("condition", &(Some("card"), condition)).unwrap();
         assert!(typed_payload::decode::<ContainerCondition>("condition", &bytes).is_err());
     }
     for name in ["", "none", "NOT"] {
         let condition = parse_media_condition("(min-width: 100px)").unwrap();
-        let bytes = typed_payload::encode("condition", &(Some(name), condition));
+        let bytes = typed_payload::encode("condition", &(Some(name), condition)).unwrap();
         assert!(typed_payload::decode::<ContainerCondition>("condition", &bytes).is_err());
     }
 }

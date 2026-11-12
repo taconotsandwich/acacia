@@ -177,7 +177,7 @@ fn mesh_tiles_bake_their_render_meshes_into_their_area() {
     {
         let server = app.world.resource_mut::<AssetServer>();
         server.register_loader(MeshLoader);
-        server.load_from_bytes::<Mesh>(cube, &encode_mesh(&cube_mesh()));
+        server.load_from_bytes::<Mesh>(cube, &encode_mesh(&cube_mesh()).unwrap());
     }
     let world = &mut app.world;
     // No collision, so only the render meshes can give the floor.

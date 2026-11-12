@@ -111,7 +111,11 @@ pub(crate) fn write_material(
     Ok(RenderedMaterial {
         extension: "acaciadata",
         type_name,
-        bytes: acacia_binary::binary_value::encode(&value),
+        bytes: acacia_binary::binary_value::encode(&value).map_err(|error| {
+            AssetRegistryError::Import(format!(
+                "failed to encode the {type_name} envelope: {error}"
+            ))
+        })?,
         dependencies,
     })
 }

@@ -36,7 +36,11 @@ fn load_behavior_data(
     Vec<acacia_loader::Handle<ProbeVolumeData>>,
 ) {
     let keys: Vec<_> = (0..data.len()).map(behavior_key).collect();
-    let payloads: Vec<_> = data.iter().map(ProbeVolumeData::encode).collect();
+    let payloads: Vec<_> = data
+        .iter()
+        .map(ProbeVolumeData::encode)
+        .collect::<Result<_, _>>()
+        .unwrap();
     let (id, handles) = reflection_assets::packed_assets::<ProbeVolumeData>(
         scene,
         BEHAVIOR_SCENE,
@@ -456,7 +460,7 @@ fn check_cold_arrival(gpu: &GpuDevice, role: &str) {
             &mut scene,
             BEHAVIOR_SCENE,
             &[behavior_key(0)],
-            &[data.encode()],
+            &[data.encode().unwrap()],
             19,
         );
         {

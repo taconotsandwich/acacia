@@ -18,6 +18,7 @@ linkme = { workspace = true, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, optional = true }
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 
 [lints]

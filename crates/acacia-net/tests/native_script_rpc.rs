@@ -189,7 +189,7 @@ impl Fixture {
         let mut pending = PendingScriptFields::default();
         pending.scripts.insert(
             SCRIPT.into(),
-            acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+            acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
         );
         self.app.world.add_component(entity, pending);
         self.app.world.add_component(entity, NetworkOwner(PEER));
@@ -385,7 +385,7 @@ fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
     let mut pending = PendingScriptFields::default();
     pending.scripts.insert(
         name.into(),
-        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
     );
     server.app.world.add_component(entity, pending);
     server.app.world.add_component(entity, NetworkOwner(PEER));

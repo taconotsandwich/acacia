@@ -100,7 +100,7 @@ fn save_mixed_script_stores_and_reload_native_fields() {
     ] {
         pending.insert_authored_fields(
             name.into(),
-            acacia_scripting_core::field_tlv::encode_value_table(&table),
+            acacia_binary::binary_value::encode_table(&table).unwrap(),
         );
     }
     PendingScriptFields::register(&mut world);
@@ -178,14 +178,8 @@ fn save_rejects_native_capture_errors_and_duplicate_fields() {
             .capture = Arc::new(move |_, _, _| {
             if duplicate {
                 Ok(vec![
-                    (
-                        "count".into(),
-                        acacia_scripting_core::AuthoredValue::Integer(1),
-                    ),
-                    (
-                        "count".into(),
-                        acacia_scripting_core::AuthoredValue::Integer(2),
-                    ),
+                    ("count".into(), acacia_binary::Value::Integer(1)),
+                    ("count".into(), acacia_binary::Value::Integer(2)),
                 ])
             } else {
                 Err("capture fault".into())

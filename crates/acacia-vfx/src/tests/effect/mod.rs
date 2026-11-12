@@ -155,7 +155,8 @@ fn a_full_effect_round_trips_through_toml_json_and_binary() {
 
     let bytes = acacia_binary::binary_value::encode(
         &acacia_binary::to_value(&effect).expect("effect encodes"),
-    );
+    )
+    .unwrap();
     let value = acacia_binary::binary_value::decode(&bytes).expect("binary decodes");
     assert_eq!(
         ParticleEffect::try_from(value).expect("binary effect"),

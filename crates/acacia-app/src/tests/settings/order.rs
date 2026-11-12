@@ -20,7 +20,7 @@ fn settings_table_order_survives_source_decode_and_binary_bake() {
         settings_table_key_order(&table, &["choices"]).unwrap(),
         vec!["Zulu", "Alpha"]
     );
-    let bytes = acacia_binary::binary_value::encode(&Value::Table(table));
+    let bytes = acacia_binary::binary_value::encode(&Value::Table(table)).unwrap();
     let table = decode_settings_table(&bytes).unwrap();
     assert_eq!(
         settings_table_key_order(&table, &["choices"]).unwrap(),

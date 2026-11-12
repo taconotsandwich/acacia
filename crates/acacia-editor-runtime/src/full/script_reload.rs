@@ -114,7 +114,12 @@ fn stage_reload_pending_script_fields(
             let (bytes, enabled) = match value.as_table() {
                 Some(script_table) => {
                     let fields = component_fields_without_metadata(script_table);
-                    let bytes = acacia_scripting_core::field_tlv::encode_value_table(&fields);
+                    let bytes =
+                        acacia_binary::binary_value::encode_table(&fields).map_err(|error| {
+                            PlayError::backend(format!(
+                                "reload fields for script '{script_name}' cannot be encoded: {error}"
+                            ))
+                        })?;
                     (bytes, component_table_enabled(script_table))
                 }
                 None => {

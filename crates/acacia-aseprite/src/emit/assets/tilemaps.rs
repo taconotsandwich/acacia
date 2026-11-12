@@ -202,13 +202,15 @@ pub(super) fn emit_tilemaps(
                 (0, 0, Vec::new())
             };
             let bounds = tilemap_bounds(width, height, layer_index, frame)?;
+            let frame_error = |error: &dyn std::fmt::Display| {
+                AsepriteError::Import(format!(
+                    "tilemap layer {layer_index} frame {frame}: {error}"
+                ))
+            };
             let bytes = TileData::new(bounds, cells)
-                .map_err(|error| {
-                    AsepriteError::Import(format!(
-                        "tilemap layer {layer_index} frame {frame}: {error}"
-                    ))
-                })?
-                .to_bytes();
+                .map_err(|error| frame_error(&error))?
+                .to_bytes()
+                .map_err(|error| frame_error(&error))?;
             let fragment = format!("tilemap/{layer_index:04}/frame/{frame:04}.acaciadata");
             let asset_id = derived_asset_id(ctx, &fragment)?;
             let path = ctx.output_path(asset_id);

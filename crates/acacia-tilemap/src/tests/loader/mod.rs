@@ -7,7 +7,7 @@ use crate::tileset::StoredTileDef;
 
 fn serialise(stored: &StoredTileset) -> Vec<u8> {
     let value = acacia_binary::to_value(stored).expect("serialize");
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn loader_rejects_non_binary_text_bytes() {
 fn loader_rejects_binary_payload_missing_required_fields() {
     let value = toml::from_str::<acacia_binary::Value>("tiles = []\n")
         .expect("structurally valid value tree");
-    let bytes = acacia_binary::binary_value::encode(&value);
+    let bytes = acacia_binary::binary_value::encode(&value).unwrap();
     let mut ctx = LoadContext::new(AssetId::new());
     let err = TilesetLoader
         .load(&bytes, &mut ctx)

@@ -19,7 +19,7 @@ requires = ["TouchScreen"]
         ["Zulu", "Alpha", "Middle"]
     );
     let root = acacia_app::settings::decode_authored_settings_table(source.as_bytes()).unwrap();
-    let bytes = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(root));
+    let bytes = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(root)).unwrap();
     let root = acacia_app::settings::decode_settings_table(&bytes).unwrap();
     let config = InputConfig::from_value(acacia_binary::Value::Table(root)).unwrap();
     let (maps, _, _) = config.build(&mut ControlPathInterner::new()).unwrap();

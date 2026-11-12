@@ -18,6 +18,8 @@ pub enum CompiledUiDocumentError {
     InvalidTable { node: u32 },
     #[error("compiled ui document: {0}")]
     Decode(String),
+    #[error("compiled ui document: {0}")]
+    Encode(String),
     #[error("compiled ui document: unsupported version {found}; expected {expected}")]
     UnsupportedSchemaVersion { found: u32, expected: u32 },
     #[error("compiled ui document: no nodes")]

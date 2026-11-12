@@ -1,6 +1,8 @@
 use acacia_script_rs::__private::DeserializeFields;
 use acacia_script_rs::{data, inspector_attribute, script};
-use acacia_scripting_core::{encode_fields, AuthoredScriptFields, AuthoredValue};
+use acacia_binary::binary_value::encode_table;
+use acacia_binary::{Table, Value};
+use acacia_scripting_core::AuthoredScriptFields;
 
 #[inspector_attribute]
 struct Slider {
@@ -34,13 +36,13 @@ struct Settings {
 fn main() {
     fn require_enablement<T: acacia_ecs::EnableableComponent>() {}
     require_enablement::<Motion>();
-    let payload = encode_fields(&[
-        ("speed".into(), AuthoredValue::Float(2.5)),
+    let payload = encode_table(&Table::from([
+        ("speed".into(), Value::Float(2.5)),
         (
             "waypoints".into(),
-            AuthoredValue::Array(vec![AuthoredValue::Float(4.0)]),
+            Value::Array(vec![Value::Float(4.0)]),
         ),
-    ]);
+    ])).unwrap();
     let fields = AuthoredScriptFields::parse(&payload).unwrap();
     let mut motion = Motion::default();
     motion.acacia_deserialize_fields(&fields).unwrap();
@@ -48,14 +50,14 @@ fn main() {
     assert_eq!(motion.waypoints, [4.0]);
     assert_eq!(motion.transient, None);
 
-    let payload = encode_fields(&[
-        ("label".into(), AuthoredValue::Str("configured".into())),
-        ("active".into(), AuthoredValue::Bool(true)),
+    let payload = encode_table(&Table::from([
+        ("label".into(), Value::String("configured".into())),
+        ("active".into(), Value::Boolean(true)),
         (
             "counts".into(),
-            AuthoredValue::Array(vec![AuthoredValue::Integer(3)]),
+            Value::Array(vec![Value::Integer(3)]),
         ),
-    ]);
+    ])).unwrap();
     let fields = AuthoredScriptFields::parse(&payload).unwrap();
     let mut settings = Settings::default();
     settings.acacia_deserialize_fields(&fields).unwrap();

@@ -258,7 +258,7 @@ pub(super) fn collect_script_tables(
                 continue;
             }
             let mut value = acacia_binary::Value::Table(
-                acacia_scripting_core::field_tlv::decode_value_table(blob).map_err(|error| {
+                acacia_binary::binary_value::decode_table(blob).map_err(|error| {
                     pending_script_storage_error(
                         node_id,
                         script_name,

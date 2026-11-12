@@ -564,10 +564,13 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     ];
     // A record borrows its defaults for as long as the plugin image lives; the
     // derive leaks them for that reason, and so does this fixture.
-    let defaults: &'static [u8] = Vec::leak(acacia_scripting_core::encode_fields(&[(
-        DAMAGE_FIELD.to_owned(),
-        acacia_scripting_core::AuthoredValue::Integer(7),
-    )]));
+    let defaults: &'static [u8] = Vec::leak(
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([(
+            DAMAGE_FIELD.to_owned(),
+            acacia_binary::Value::Integer(7),
+        )]))
+        .unwrap(),
+    );
     let records = [acacia_script_rs::DataRecord {
         name: DATA_NAME,
         size: std::mem::size_of::<u32>(),

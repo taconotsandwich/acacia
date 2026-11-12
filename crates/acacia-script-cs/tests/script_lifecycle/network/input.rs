@@ -244,7 +244,7 @@ fn verify_compiled_client_prediction(
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
     pending.scripts.insert(
         entry.name().as_str().to_owned(),
-        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
     );
     server.world.add_component(entity, pending);
     let report = acacia_script_rs::attach_pending_native_scripts(&mut server.world, registry);

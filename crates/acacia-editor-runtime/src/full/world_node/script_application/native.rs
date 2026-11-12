@@ -44,7 +44,11 @@ pub(super) fn prepare(
         })?;
         acacia_node::file::validate_component_table_metadata(table).map_err(PlayError::backend)?;
         let fields = component_fields_without_metadata(table);
-        let payload = acacia_scripting_core::field_tlv::encode_value_table(&fields);
+        let payload = acacia_binary::binary_value::encode_table(&fields).map_err(|error| {
+            PlayError::backend(format!(
+                "native script '{name}' fields cannot be encoded: {error}"
+            ))
+        })?;
         let access = entry.field_access().ok_or_else(|| {
             PlayError::backend(format!(
                 "native script '{name}' has no field access bindings"

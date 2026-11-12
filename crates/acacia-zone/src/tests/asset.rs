@@ -20,7 +20,7 @@ fn loader() -> ZoneProfileLoader {
 
 fn load(document: &Value) -> Result<ZoneProfile, AssetError> {
     loader().load(
-        &binary_value::encode(document),
+        &binary_value::encode(document).unwrap(),
         &mut LoadContext::new(AssetId::new()),
     )
 }
@@ -30,7 +30,7 @@ fn save(profile: &ZoneProfile) -> Value {
 }
 
 fn baked(density: f32) -> Vec<u8> {
-    binary_value::encode(&save(&ZoneProfile::new().with(fog(density))))
+    binary_value::encode(&save(&ZoneProfile::new().with(fog(density)))).unwrap()
 }
 
 fn partial_fog() -> Fog {

@@ -35,7 +35,7 @@ fixed = [1, 0, 0, 0, 0, 0, 0, 0]
         .unwrap()
         .insert_authored_fields(
             "game::Native".to_string(),
-            acacia_scripting_core::field_tlv::encode_fields(&[]),
+            acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
         );
 
     let saved = save_node(
@@ -380,10 +380,10 @@ fn unknown_reference_owners_fail_load_and_save_transactionally() {
         .unwrap()
         .insert_authored_fields(
             "Game.UnknownOwner".to_string(),
-            acacia_scripting_core::field_tlv::encode_value_table(&acacia_binary::Table::from_iter([(
+            acacia_binary::binary_value::encode_table(&acacia_binary::Table::from_iter([(
                 "Value".to_string(),
                 acacia_binary::Value::Integer(7),
-            )])),
+            )])).unwrap(),
         );
     let before_len = save_world
         .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)

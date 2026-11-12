@@ -352,7 +352,7 @@ Ranges = []
 
     assert!(pending.scripts.contains_key("EnemyAI"));
     let parsed =
-        acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["EnemyAI"]).unwrap();
+        acacia_binary::binary_value::decode_table(&pending.scripts["EnemyAI"]).unwrap();
     assert_eq!(parsed["Speed"], acacia_binary::Value::Float(5.0));
 
     // Authored arrays survive the staging encode as arrays, and read back as the
@@ -420,11 +420,11 @@ enabled = false
     assert_eq!(pending.is_enabled("EnabledAI"), Some(true));
     assert_eq!(pending.is_enabled("DisabledAI"), Some(false));
     let parsed =
-        acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["EnabledAI"])
+        acacia_binary::binary_value::decode_table(&pending.scripts["EnabledAI"])
             .unwrap();
     assert!(!parsed.contains_key(crate::file::COMPONENT_METADATA_TABLE));
     let parsed =
-        acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["DisabledAI"])
+        acacia_binary::binary_value::decode_table(&pending.scripts["DisabledAI"])
             .unwrap();
     assert_eq!(parsed["Speed"], acacia_binary::Value::Float(7.0));
     assert!(!parsed.contains_key(crate::file::COMPONENT_METADATA_TABLE));
@@ -565,7 +565,7 @@ fn staged_speed(world: &World, entity: acacia_core::Entity, script: &str) -> aca
         .scripts
         .get(script)
         .expect("authored script name must survive load");
-    acacia_scripting_core::field_tlv::decode_value_table(blob).unwrap()["Speed"].clone()
+    acacia_binary::binary_value::decode_table(blob).unwrap()["Speed"].clone()
 }
 
 #[cfg(feature = "scripting")]

@@ -120,7 +120,7 @@ fn ffi_tile_data_keeps_the_flips_of_untouched_cells() {
         vec![TileCell::transformed(3, true, false, true), TileCell::EMPTY],
     )
     .unwrap();
-    let data = decode(&original.to_bytes());
+    let data = decode(&original.to_bytes().unwrap());
     assert_ne!(data, 0);
     assert_eq!(
         acacia_tilemap_tile_data_set_tile(data, 1, 0, 4),

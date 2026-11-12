@@ -192,7 +192,7 @@ pub(super) fn save_active_dynamic_script(
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         "DynamicScript".to_string(),
-        acacia_scripting_core::field_tlv::encode_value_table(&authored),
+        acacia_binary::binary_value::encode_table(&authored).unwrap(),
     );
     PendingScriptFields::register(&mut world);
     world.add_component(entity, pending);

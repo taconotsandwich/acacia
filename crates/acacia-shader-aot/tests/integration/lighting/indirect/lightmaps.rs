@@ -111,7 +111,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             &mut scene,
             source_path,
             &[key],
-            &[data.encode()],
+            &[data.encode().unwrap()],
             21,
         );
         assert_eq!(handles[0].get().as_deref(), Some(&data));
@@ -214,7 +214,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             &mut scene,
             source_path,
             &[right_key],
-            &[right_data.encode()],
+            &[right_data.encode().unwrap()],
             22,
         );
         assert_eq!(right_handles[0].get().as_deref(), Some(&right_data));

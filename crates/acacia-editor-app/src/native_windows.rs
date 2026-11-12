@@ -328,7 +328,8 @@ fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Ent
     let mut fields = PendingScriptFields::default();
     fields.insert_authored_fields_with_enabled(
         "acacia_editor_ui::EditorShell".into(),
-        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new())
+            .expect("an empty table always encodes"),
         true,
     );
     world.add_component(entity, fields);

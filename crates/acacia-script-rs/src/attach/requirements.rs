@@ -10,8 +10,10 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use acacia_binary::Table;
+use acacia_binary::binary_value::encode_table;
 use acacia_ecs::{Entity, World};
-use acacia_scripting_core::{ScriptTypeId, field_tlv};
+use acacia_scripting_core::ScriptTypeId;
 
 use super::{NativeAttachError, NativeAttachFailure, Staged};
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
@@ -136,7 +138,7 @@ fn staged_default(entity: Entity, entry: &ScriptTypeEntry) -> Staged {
         entity,
         name: entry.name().as_str().into(),
         id: entry.type_id(),
-        blob: field_tlv::encode_fields(&[]),
+        blob: encode_table(&Table::new()).expect("an empty table always encodes"),
         enabled: true,
         #[cfg(feature = "replication")]
         existing_storage: false,

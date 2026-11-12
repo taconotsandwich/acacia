@@ -226,7 +226,7 @@ fn input_receipt_does_not_survive_local_script_replacement() {
     let mut pending = PendingScriptFields::default();
     pending.scripts.insert(
         SCRIPT.into(),
-        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
     );
     client.app.world.add_component(replica, pending);
     let report = attach_pending_native_scripts(&mut client.app.world, &client.registry);

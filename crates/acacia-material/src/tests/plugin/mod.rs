@@ -121,7 +121,7 @@ fn the_plugin_loads_diffusion_profiles_and_holds_their_table() {
         "type = \"acacia.material.diffusionprofile\"\nior = 1.5\n",
     )
     .expect("profile fixture parses");
-    let bytes = acacia_binary::binary_value::encode(&value);
+    let bytes = acacia_binary::binary_value::encode(&value).unwrap();
     let profile = app
         .world
         .resource::<AssetServer>()

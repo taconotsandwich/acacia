@@ -70,7 +70,7 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
             &mut scene,
             source_path,
             &[key],
-            &[data.encode()],
+            &[data.encode().unwrap()],
             18,
         );
         assert_eq!(handles[0].get().as_deref(), Some(&data));

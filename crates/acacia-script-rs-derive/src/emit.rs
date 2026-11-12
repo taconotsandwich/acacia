@@ -575,7 +575,7 @@ fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
 
 /// Build the field-defaults blob statements for the builder: render
 /// `T::default()`, encode each `#[field]`'s value through its `FieldValue`
-/// inverse, and leak the TLV bytes into the record (the manifest is `'static`
+/// inverse, and leak the encoded bytes into the record (the manifest is `'static`
 /// and built once). A field-less script emits nothing and the record's slice
 /// stays empty.
 fn field_defaults(

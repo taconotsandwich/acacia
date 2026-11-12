@@ -11,7 +11,7 @@ use crate::{
 
 fn bake_asset<T: serde::Serialize>(value: T) -> Vec<u8> {
     let value = acacia_binary::to_value(value).unwrap();
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 #[test]

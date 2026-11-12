@@ -71,7 +71,7 @@ fn registered_profile_roundtrips_and_blends_authored_atmosphere_fields() {
     let loaded = registry
         .loader()
         .load(
-            &acacia_binary::binary_value::encode(&document),
+            &acacia_binary::binary_value::encode(&document).unwrap(),
             &mut LoadContext::new(AssetId::new()),
         )
         .unwrap();

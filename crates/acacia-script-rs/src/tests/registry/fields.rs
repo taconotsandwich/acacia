@@ -288,8 +288,9 @@ fn register_err(record: &ScriptRecord) -> RegistryError {
 
 /// Encode a defaults blob into the `'static` bytes a record borrows. Leaking is
 /// what the derive does too: a record's spans live as long as the plugin image.
-fn defaults_blob(entries: &[(String, AuthoredValue)]) -> &'static [u8] {
-    Vec::leak(encode_fields(entries))
+fn defaults_blob(entries: &[(String, Value)]) -> &'static [u8] {
+    let table = entries.iter().cloned().collect::<acacia_binary::Table>();
+    Vec::leak(acacia_binary::binary_value::encode_table(&table).unwrap())
 }
 
 #[test]
@@ -342,10 +343,10 @@ fn defaulted_record(blob: &'static [u8]) -> ScriptRecord {
 #[test]
 fn field_defaults_attach_to_their_declared_fields() {
     let blob = defaults_blob(&[
-        (String::from("speed"), AuthoredValue::Float(1.5)),
+        (String::from("speed"), Value::Float(1.5)),
         (
             String::from("tags"),
-            AuthoredValue::Array(vec![AuthoredValue::Str(String::from("fast"))]),
+            Value::Array(vec![Value::String(String::from("fast"))]),
         ),
     ]);
     let registry = register_one(&defaulted_record(blob)).unwrap();
@@ -353,10 +354,10 @@ fn field_defaults_attach_to_their_declared_fields() {
         .get(ScriptTypeId::from_name("test_game::Mover"))
         .unwrap();
     let by_name = |name: &str| entry.fields().iter().find(|f| f.name == name).unwrap();
-    assert_eq!(by_name("speed").default, Some(AuthoredValue::Float(1.5)));
+    assert_eq!(by_name("speed").default, Some(Value::Float(1.5)));
     assert_eq!(
         by_name("tags").default,
-        Some(AuthoredValue::Array(vec![AuthoredValue::Str(
+        Some(Value::Array(vec![Value::String(
             String::from("fast")
         )]))
     );
@@ -364,7 +365,7 @@ fn field_defaults_attach_to_their_declared_fields() {
 
 #[test]
 fn a_field_missing_from_the_defaults_blob_stays_default_free() {
-    let blob = defaults_blob(&[(String::from("speed"), AuthoredValue::Float(0.25))]);
+    let blob = defaults_blob(&[(String::from("speed"), Value::Float(0.25))]);
     let registry = register_one(&defaulted_record(blob)).unwrap();
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::Mover"))
@@ -375,7 +376,7 @@ fn a_field_missing_from_the_defaults_blob_stays_default_free() {
 
 #[test]
 fn a_defaults_key_without_a_declared_field_is_rejected() {
-    let blob = defaults_blob(&[(String::from("ghost"), AuthoredValue::Bool(true))]);
+    let blob = defaults_blob(&[(String::from("ghost"), Value::Boolean(true))]);
     let err = register_err(&defaulted_record(blob));
     assert!(
         malformed_reason(&err, "carries unknown key `ghost`"),
@@ -385,20 +386,31 @@ fn a_defaults_key_without_a_declared_field_is_rejected() {
 
 #[test]
 fn a_repeated_defaults_key_is_rejected() {
-    let blob = defaults_blob(&[
-        (String::from("speed"), AuthoredValue::Float(1.0)),
-        (String::from("speed"), AuthoredValue::Float(2.0)),
-    ]);
-    let err = register_err(&defaulted_record(blob));
+    // A `Table` holds each key once, so the writer cannot produce this blob:
+    // spell out the AVAL bytes of a root table that carries `speed` twice.
+    let mut bytes = b"AVAL".to_vec();
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.push(6); // table
+    bytes.extend_from_slice(&2u32.to_le_bytes());
+    for value in [1.0f64, 2.0] {
+        bytes.extend_from_slice(&5u32.to_le_bytes());
+        bytes.extend_from_slice(b"speed");
+        bytes.push(2); // float
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    let err = register_err(&defaulted_record(Vec::leak(bytes)));
     assert!(
-        malformed_reason(&err, "repeats the key `speed`"),
+        malformed_reason(
+            &err,
+            "not a valid payload: byte 29: table keys are duplicate or not strictly sorted"
+        ),
         "expected a repeated-defaults-key error, got {err:?}"
     );
 }
 
 #[test]
 fn an_undecodable_defaults_blob_is_rejected() {
-    let err = register_err(&defaulted_record(b"not a tlv payload"));
+    let err = register_err(&defaulted_record(b"not an aval payload"));
     assert!(
         malformed_reason(&err, "not a valid payload"),
         "expected an undecodable-blob error, got {err:?}"
@@ -409,7 +421,7 @@ fn an_undecodable_defaults_blob_is_rejected() {
 fn a_default_of_the_wrong_kind_is_rejected() {
     let blob = defaults_blob(&[(
         String::from("speed"),
-        AuthoredValue::Str(String::from("fast")),
+        Value::String(String::from("fast")),
     )]);
     let err = register_err(&defaulted_record(blob));
     assert!(
@@ -441,14 +453,14 @@ fn a_reference_default_tolerates_ascii_padding_only() {
     let uuid = "0b7ff2b4-3d2f-4c62-9e3a-6f5f2c1a9d84";
     let spaced = defaults_blob(&[(
         String::from("target"),
-        AuthoredValue::Str(format!(" {uuid} ")),
+        Value::String(format!(" {uuid} ")),
     )]);
     register_one(&ref_record(spaced)).unwrap();
 
     // A no-break space rides into `Uuid::parse_str`, which rejects it.
     let padded = defaults_blob(&[(
         String::from("target"),
-        AuthoredValue::Str(format!("\u{a0}{uuid}")),
+        Value::String(format!("\u{a0}{uuid}")),
     )]);
     let err = register_err(&ref_record(padded));
     assert!(

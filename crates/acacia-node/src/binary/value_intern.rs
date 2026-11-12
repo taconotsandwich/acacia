@@ -172,7 +172,6 @@ fn decode_packed_value(
     let mut position = 0;
     let value = acacia_binary::binary_value::ValueDecode {
         entries: Some(entries),
-        strict_keys: true,
     }
     .decode(bytes, &mut position)?;
     if position != bytes.len() {

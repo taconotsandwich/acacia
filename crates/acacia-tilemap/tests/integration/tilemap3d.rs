@@ -53,7 +53,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     )
     .unwrap();
     let data_id = AssetId::new();
-    let bytes = data.to_bytes();
+    let bytes = data.to_bytes().unwrap();
 
     let mut app = App::new();
     app.add_plugin(TilemapPlugin3D);

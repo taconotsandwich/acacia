@@ -95,7 +95,8 @@ impl Importer for AudioDefinitionImporter {
             }
         };
         let value = value.map_err(|error| AssetRegistryError::Import(error.to_string()))?;
-        let bytes = acacia_binary::binary_value::encode(&value);
+        let bytes = acacia_binary::binary_value::encode(&value)
+            .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
         let output = request.output_path(request.asset_id());
         if let Some(parent) = Path::new(&output).parent() {
             fs::create_dir_all(parent)?;

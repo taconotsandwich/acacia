@@ -55,7 +55,7 @@ const FRAME_D: FrameSpec = FrameSpec {
 
 fn compiled_material(source: &str) -> Vec<u8> {
     let value = toml::from_str::<acacia_binary::Value>(source).unwrap();
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 fn write_manifest_output(
@@ -130,7 +130,7 @@ fn publish_scene_assets(project_root: &Path) {
         "assets/photometric-exposure-cube.mesh",
         mesh_id,
         "acacia.mesh.mesh",
-        &encode_mesh(&cube_mesh()),
+        &encode_mesh(&cube_mesh()).unwrap(),
     );
     write_manifest_output(
         project_root,

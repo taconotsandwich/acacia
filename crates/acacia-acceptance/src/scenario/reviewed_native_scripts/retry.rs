@@ -1,13 +1,14 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
+use acacia_binary::{Table, binary_value::encode_table};
 use acacia_ecs::{Entity, Phase, Resource};
 use acacia_script_rs::{
     NATIVE_SCRIPT_UPDATE_PHASE, NativeAttachError, NativeAttachReport, NativeScriptRegistry,
     NativeStageReport, ScriptTypeId, attach_pending_native_scripts, register_script_components,
     run_native_update,
 };
-use acacia_scripting_core::{PendingScriptFields, field_tlv::encode_fields};
+use acacia_scripting_core::PendingScriptFields;
 
 use super::fixture::{self, PROBE_SCRIPT_NAME, TRACE_ATTACH, TRACE_UPDATE_1};
 use crate::RuntimePlayAdapter;
@@ -105,7 +106,8 @@ fn configure_retry(app: &mut App) -> Result<RetrySetup, String> {
     PendingScriptFields::register(&mut app.world);
     app.world.insert_resource(RetryScheduleEvidence::default());
     let entity = app.world.spawn();
-    let authored_payload = encode_fields(&[]);
+    let authored_payload = encode_table(&Table::new())
+        .map_err(|error| format!("empty authored fields cannot be encoded: {error}"))?;
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(PROBE_SCRIPT_NAME.to_owned(), authored_payload.clone());
     app.world.add_component(entity, pending);

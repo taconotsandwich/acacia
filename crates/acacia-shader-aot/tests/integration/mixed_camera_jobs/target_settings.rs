@@ -367,7 +367,7 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 
 /// `value` in the binary form a project build bakes an asset in.
 fn baked<T: serde::Serialize>(value: &T) -> Vec<u8> {
-    acacia_binary::binary_value::encode(&acacia_binary::to_value(value).unwrap())
+    acacia_binary::binary_value::encode(&acacia_binary::to_value(value).unwrap()).unwrap()
 }
 
 /// The catalog entry naming the asset `id` of type `T` at the project path

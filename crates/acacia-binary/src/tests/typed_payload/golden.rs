@@ -18,7 +18,7 @@ fn fixture_path(name: &str) -> PathBuf {
 
 #[test]
 fn test_asset_encodes_to_its_fixture() {
-    let actual = encode(ASSET_TYPE, &test_asset());
+    let actual = encode(ASSET_TYPE, &test_asset()).unwrap();
     let path = fixture_path("test_asset.atyp");
     if std::env::var(UPDATE_ENV).as_deref() == Ok("1") {
         fs::create_dir_all(path.parent().unwrap()).unwrap();

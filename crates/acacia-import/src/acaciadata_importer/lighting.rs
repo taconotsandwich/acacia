@@ -18,7 +18,8 @@ pub(super) fn import(
             .encode(),
         LightmapData::TYPE_NAME => LightmapData::from_source(source).map_err(invalid)?.encode(),
         _ => return Err(invalid("unsupported lighting data type".to_owned())),
-    };
+    }
+    .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", request.source_path())))?;
     typed::write_payload(request, type_name.to_owned(), &bytes)
 }
 

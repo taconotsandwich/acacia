@@ -5,12 +5,12 @@ use std::{
 };
 
 use acacia_app::App;
+use acacia_binary::{Table, binary_value::encode_table};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_runtime::install_pending_script_attach_pass;
 use acacia_scripting_core::{
     PendingScriptFields, ScriptTypeMap,
     dispatch::{ManagedPlayDispatcher, ScriptDispatchScope},
-    field_tlv::encode_fields,
 };
 use tracing::{
     Event, Level, Subscriber,
@@ -179,7 +179,8 @@ pub(in crate::scenario) fn exercise_unroutable_script(
 fn configure_unroutable_app(app: &mut App) -> Result<UnroutableSetup, String> {
     PendingScriptFields::register(&mut app.world);
     let entity = app.world.spawn();
-    let authored_payload = encode_fields(&[]);
+    let authored_payload = encode_table(&Table::new())
+        .map_err(|error| format!("empty authored fields cannot be encoded: {error}"))?;
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(SCRIPT_NAME.to_owned(), authored_payload.clone());
     app.world.add_component(entity, pending);

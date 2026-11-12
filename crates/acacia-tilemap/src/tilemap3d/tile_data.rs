@@ -202,7 +202,7 @@ impl TileData3D {
         feature = "ffi",
         test
     ))]
-    pub fn to_bytes(&self) -> Vec<u8> {
+    pub fn to_bytes(&self) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         typed_payload::encode(Self::TYPE_NAME, &RawTileData3D::from(self))
     }
 
@@ -254,5 +254,5 @@ pub(super) fn encode_raw(
             .map(|(key, cells)| RawChunk3D { key, cells })
             .collect(),
     };
-    typed_payload::encode(TileData3D::TYPE_NAME, &raw)
+    typed_payload::encode(TileData3D::TYPE_NAME, &raw).unwrap()
 }

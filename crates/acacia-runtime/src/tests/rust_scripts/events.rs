@@ -53,7 +53,7 @@ fn author(world: &mut World, entity: Entity, script: &str) {
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields_with_enabled(
         script.to_owned(),
-        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
         true,
     );
     world.add_component(entity, pending);

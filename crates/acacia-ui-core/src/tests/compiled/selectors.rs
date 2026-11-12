@@ -4,7 +4,7 @@ use acacia_ui_style::{CanonicalSelector, DomAccess, PseudoElement, parse_selecto
 
 fn decoded(source: &str) -> CanonicalSelector {
     let selector = parse_selector_list(source).unwrap().remove(0);
-    let bytes = typed_payload::encode("selector", &selector);
+    let bytes = typed_payload::encode("selector", &selector).unwrap();
     let restored = typed_payload::decode::<CanonicalSelector>("selector", &bytes).unwrap();
     assert_eq!(selector, restored);
     assert_eq!(
@@ -64,7 +64,7 @@ fn custom_states_serialize_names_and_pseudo_targets_keep_specificity() {
     let selector = parse_selector_list(".panel:not(:state(closed))::before")
         .unwrap()
         .remove(0);
-    let bytes = typed_payload::encode("selector", &selector);
+    let bytes = typed_payload::encode("selector", &selector).unwrap();
     assert!(
         bytes.windows(6).any(|part| part == b"closed"),
         "state IDs are process-local; artifacts carry names"

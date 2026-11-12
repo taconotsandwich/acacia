@@ -57,7 +57,11 @@ pub(super) fn packed_probes(
                 .into_owned()
         })
         .collect();
-    let payloads: Vec<_> = data.iter().map(ReflectionProbeData::encode).collect();
+    let payloads: Vec<_> = data
+        .iter()
+        .map(ReflectionProbeData::encode)
+        .collect::<Result<_, _>>()
+        .unwrap();
     let (scene_id, handles) =
         packed_assets::<ReflectionProbeData>(scene, source_path, &keys, &payloads, 17);
     for (handle, data) in handles.iter().zip(&data) {

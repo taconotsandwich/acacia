@@ -47,7 +47,13 @@ pub extern "C" fn acacia_mesh_create_primitive(
         set_last_error("unknown primitive kind");
         return StatusCode::InvalidArgument;
     };
-    let encoded = encode_mesh(&mesh);
+    let encoded = match encode_mesh(&mesh) {
+        Ok(encoded) => encoded,
+        Err(err) => {
+            set_last_error(&format!("mesh cannot be encoded: {err}"));
+            return StatusCode::InternalError;
+        }
+    };
 
     match super::read_resource_optional::<AssetServer, _>(|server| {
         let handle = server.load_from_bytes::<Mesh>(asset_id, &encoded);

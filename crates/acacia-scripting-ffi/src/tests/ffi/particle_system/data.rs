@@ -94,7 +94,10 @@ fn effect_app(max_particles: u32) -> (App, AssetId) {
     let handle = app
         .world
         .resource_mut::<AssetServer>()
-        .load_from_bytes::<ParticleEffect>(id, &acacia_binary::binary_value::encode(&value));
+        .load_from_bytes::<ParticleEffect>(
+            id,
+            &acacia_binary::binary_value::encode(&value).unwrap(),
+        );
     assert_eq!(handle.state(), HandleState::Loaded);
     (app, id)
 }
