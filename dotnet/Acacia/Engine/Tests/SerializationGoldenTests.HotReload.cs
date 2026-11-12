@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Timeline;
@@ -11,7 +12,9 @@ namespace Acacia.Engine.Tests;
 internal partial class HotReloadPinScript : AcaciaScript
 {
     public float Speed;
+#pragma warning disable CS0649 // Native-backed: the engine binds it, nothing here assigns it.
     public Node? Target;
+#pragma warning restore CS0649
     public TextureAsset? Icon;
 }
 
@@ -36,7 +39,7 @@ public partial class SerializationGoldenTests
         var script = new HotReloadPinScript { Speed = 3.5f };
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, StrictUtf8, leaveOpen: true))
-            GeneratedScriptSerializer.SerializePayload(script, writer);
+            PinModule.SerializePayload(script, writer);
 
         byte[] fixture = SerializationFixtures.AssertBytes("hot_reload/payload.bin", stream.ToArray());
 
@@ -50,7 +53,7 @@ public partial class SerializationGoldenTests
         ScriptSerializer.ClearGeneratedBindings();
         try
         {
-            GeneratedScriptSerializer.Register();
+            PinModule.Register();
             HotReloadPinScript script = BindPin(new HotReloadPinScript { Speed = 3.5f });
 
             byte[] fixture = SerializationFixtures.AssertBytes("hot_reload/snapshot.bin", ScriptSerializer.SerializeAll());
@@ -75,7 +78,7 @@ public partial class SerializationGoldenTests
         ScriptSerializer.ClearGeneratedBindings();
         try
         {
-            GeneratedScriptSerializer.Register();
+            PinModule.Register();
             HotReloadPinScript script = BindPin(new HotReloadPinScript { Speed = 9f });
 
             ScriptSerializer.DeserializeAll(SerializationFixtures.Read("hot_reload/snapshot.bin"));
@@ -122,7 +125,7 @@ public partial class SerializationGoldenTests
     {
         using var reader = new BinaryReader(new MemoryStream(fixture), StrictUtf8);
         int count = reader.ReadInt32();
-        GeneratedScriptSerializer.DeserializeFields(script, reader, count);
+        PinModule.DeserializeFields(script, reader, count);
         return reader.BaseStream.Position;
     }
 
@@ -144,5 +147,27 @@ public partial class SerializationGoldenTests
         }
         Assert.Equal(payload.Length, reader.BaseStream.Position);
         return names;
+    }
+
+    /// <summary>
+    /// This assembly's generated serializer module. The engine assembly exposes
+    /// its own <c>Acacia.Engine.GeneratedScriptSerializer</c> to these tests, so
+    /// naming the type directly would bind ambiguously (CS0436).
+    /// </summary>
+    private static class PinModule
+    {
+        private static readonly Type Serializer = typeof(HotReloadPinScript).Assembly
+            .GetType("Acacia.Engine.GeneratedScriptSerializer", throwOnError: true)!;
+
+        internal static readonly Action Register = Method<Action>("Register");
+
+        internal static readonly Action<AcaciaScript, BinaryWriter> SerializePayload =
+            Method<Action<AcaciaScript, BinaryWriter>>("SerializePayload");
+
+        internal static readonly Action<AcaciaScript, BinaryReader, int> DeserializeFields =
+            Method<Action<AcaciaScript, BinaryReader, int>>("DeserializeFields");
+
+        private static T Method<T>(string name) where T : Delegate =>
+            Serializer.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)!.CreateDelegate<T>();
     }
 }
