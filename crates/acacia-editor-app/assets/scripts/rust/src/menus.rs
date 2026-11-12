@@ -167,10 +167,8 @@ impl Menus {
         if kind == UiActionKind::PointerDown {
             self.pressed = None;
         }
-        if let Some(group) = model::GROUPS
-            .iter()
-            .map(|(_, group)| *group)
-            .find(|group| event.authored_id().strip_suffix("-open") == Some(*group))
+        if let Some(group) =
+            model::popups().find(|group| event.authored_id().strip_suffix("-open") == Some(*group))
         {
             let show = match kind {
                 // Slint's `MenuBarItem` shows its menu as the press lands.
@@ -585,6 +583,16 @@ impl Menus {
             presentation::text(commands, document, group, title);
             let records = rows::records(find(menus, group), self.current(group), text_focused);
             rows.publish(commands, document, group, records);
+        }
+        // A declared menu's slot takes its title, and a bar slot shows its
+        // title only while a menu holds it.
+        for slot in model::BAR_SLOTS.into_iter().chain(model::SUBMENU_SLOTS) {
+            let menu = find(menus, slot);
+            let title = menu.map_or("", |menu| menu.label.as_str());
+            presentation::text(commands, document, slot, title);
+            presentation::flag(commands, document, &format!("{slot}-shown"), menu.is_some());
+            let records = rows::records(menu, self.current(slot), text_focused);
+            rows.publish(commands, document, slot, records);
         }
     }
 }

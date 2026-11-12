@@ -157,6 +157,8 @@ impl Elements {
             "menu-data-assets",
         ]
         .into_iter()
+        .chain(crate::menus::model::BAR_SLOTS)
+        .chain(crate::menus::model::SUBMENU_SLOTS)
         .chain(
             crate::dock::PANEL_ELEMENTS
                 .into_iter()

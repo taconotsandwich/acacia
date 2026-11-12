@@ -3,7 +3,7 @@ use acacia_window::{WindowMenu, WindowMenuEntry as Entry};
 
 use std::collections::BTreeSet;
 
-use super::model::managed_item;
+use super::model::{BAR_SLOTS, SUBMENU_SLOTS, managed_item};
 
 /// The id prefix of a menu a declared path opened.
 const DECLARED: &str = "menu-declared:";
@@ -65,6 +65,80 @@ pub(super) fn place<'a>(
         let mut entry = entry.clone();
         entry.title = (*label).to_owned();
         append(menu, managed_item(&entry), &mut separated);
+    }
+}
+
+/// The window's own bar shows a menu only through a popup its document
+/// holds, so each menu [`place`] opened takes a slot: one of [`BAR_SLOTS`] on
+/// the bar, one of [`SUBMENU_SLOTS`] inside another menu, in bar order. A
+/// menu left without a slot gives its items to Managed, each titled with its
+/// full path.
+pub(super) fn slot(menus: &mut Vec<WindowMenu>, managed: &mut WindowMenu) {
+    let mut bar = BAR_SLOTS.into_iter();
+    let mut submenus = SUBMENU_SLOTS.into_iter();
+    menus.retain_mut(|menu| {
+        if !take_slot(menu, &mut bar, managed) {
+            return false;
+        }
+        slot_entries(&mut menu.entries, &mut submenus, managed);
+        true
+    });
+}
+
+fn slot_entries(
+    entries: &mut Vec<Entry>,
+    slots: &mut impl Iterator<Item = &'static str>,
+    managed: &mut WindowMenu,
+) {
+    entries.retain_mut(|entry| {
+        let Entry::Menu(menu) = entry else {
+            return true;
+        };
+        if !take_slot(menu, slots, managed) {
+            return false;
+        }
+        slot_entries(&mut menu.entries, slots, managed);
+        true
+    });
+}
+
+/// Gives a declared `menu` the next slot; false when none is left and its
+/// items went to Managed. A built-in menu keeps its own popup.
+fn take_slot(
+    menu: &mut WindowMenu,
+    slots: &mut impl Iterator<Item = &'static str>,
+    managed: &mut WindowMenu,
+) -> bool {
+    let Some(path) = menu.id.strip_prefix(DECLARED).map(str::to_owned) else {
+        return true;
+    };
+    match slots.next() {
+        Some(slot) => {
+            menu.id = slot.to_owned();
+            true
+        }
+        None => {
+            flatten(&path, menu, managed);
+            false
+        }
+    }
+}
+
+/// Each item under the declared `menu` at `path`, in Managed with its full
+/// path as its label.
+fn flatten(path: &str, menu: &WindowMenu, managed: &mut WindowMenu) {
+    for entry in &menu.entries {
+        match entry {
+            Entry::Item(item) => {
+                let mut item = item.clone();
+                item.label = format!("{path}/{}", item.label);
+                managed.entries.push(Entry::Item(item));
+            }
+            Entry::Menu(submenu) => {
+                flatten(&format!("{path}/{}", submenu.label), submenu, managed);
+            }
+            Entry::Separator | Entry::System(_) => {}
+        }
     }
 }
 
@@ -195,6 +269,70 @@ mod tests {
         assert_eq!(
             outline(&managed.entries),
             ["Rebuild=managed:rebuild", "/Rebuild/=managed:.rebuild."]
+        );
+    }
+
+    fn slotted(titles: &[&str]) -> (Vec<WindowMenu>, WindowMenu) {
+        let (mut menus, mut managed) = placed(titles);
+        slot(&mut menus, &mut managed);
+        (menus, managed)
+    }
+
+    #[test]
+    fn the_window_bar_gives_each_declared_menu_a_slot_in_bar_order() {
+        let (menus, managed) = slotted(&["Probe/Run", "Tools/Bake/Lights", "Assets/Create/Noise"]);
+
+        let ids: Vec<_> = menus.iter().map(|menu| menu.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "menu-file",
+                "menu-assets",
+                "menu-declared-bar-0",
+                "menu-declared-bar-1",
+                "menu-window",
+            ]
+        );
+        assert_eq!(outline(&menus[2].entries), ["Run=managed:probe.run"]);
+        let Entry::Menu(bake) = &menus[3].entries[0] else {
+            panic!("Bake is a submenu");
+        };
+        assert_eq!(bake.id, "menu-declared-sub-0");
+        let Entry::Menu(create) = &menus[1].entries[0] else {
+            panic!("Create is a submenu");
+        };
+        assert_eq!(create.id, "menu-asset-create");
+        assert!(managed.entries.is_empty());
+    }
+
+    #[test]
+    fn a_declared_menu_past_the_slots_gives_its_items_to_managed() {
+        let mut titles: Vec<String> = ["A", "B", "C", "D", "E"]
+            .iter()
+            .map(|top| format!("{top}/Run"))
+            .collect();
+        titles.extend((0..9).map(|index| format!("A/S{index}/Run")));
+        titles.push("A/S8/Nested/Run".into());
+        let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+
+        let (menus, managed) = slotted(&titles);
+
+        let labels: Vec<_> = menus.iter().map(|menu| menu.label.as_str()).collect();
+        assert_eq!(labels, ["File", "Assets", "A", "B", "C", "D", "Window"]);
+        let Entry::Menu(last) = menus[2].entries.last().unwrap() else {
+            panic!("A ends with a submenu");
+        };
+        assert_eq!(
+            (last.label.as_str(), last.id.as_str()),
+            ("S7", "menu-declared-sub-7")
+        );
+        assert_eq!(
+            outline(&managed.entries),
+            [
+                "A/S8/Run=managed:a.s8.run",
+                "A/S8/Nested/Run=managed:a.s8.nested.run",
+                "E/Run=managed:e.run",
+            ]
         );
     }
 }

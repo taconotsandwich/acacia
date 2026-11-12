@@ -21,9 +21,37 @@ pub const GROUPS: [(&str, &str); 14] = [
     ("Managed", "menu-managed"),
 ];
 
-/// The bar's menus. A `native` bar (macOS) places each declared item by its
-/// path; the window's own bar holds fixed groups, so there declared items
-/// stay in Managed and the Assets menu.
+/// The popups the window's own bar keeps for declared menus: one for each
+/// menu on the bar, then one for each submenu.
+pub const BAR_SLOTS: [&str; 4] = [
+    "menu-declared-bar-0",
+    "menu-declared-bar-1",
+    "menu-declared-bar-2",
+    "menu-declared-bar-3",
+];
+pub const SUBMENU_SLOTS: [&str; 8] = [
+    "menu-declared-sub-0",
+    "menu-declared-sub-1",
+    "menu-declared-sub-2",
+    "menu-declared-sub-3",
+    "menu-declared-sub-4",
+    "menu-declared-sub-5",
+    "menu-declared-sub-6",
+    "menu-declared-sub-7",
+];
+
+/// Every popup of the bar: the fixed groups, then the declared slots.
+pub fn popups() -> impl Iterator<Item = &'static str> {
+    GROUPS
+        .iter()
+        .map(|(_, group)| *group)
+        .chain(BAR_SLOTS)
+        .chain(SUBMENU_SLOTS)
+}
+
+/// The bar's menus, with each declared item where its path says. The
+/// window's own bar (not `native`) shows a declared menu through one of its
+/// slots, and always declares Managed, as Slint does.
 pub fn build(
     snapshot: &EditorPanelSnapshot,
     workflow: &EditorWorkflow,
@@ -209,21 +237,7 @@ pub fn build(
         panels.push(overlays);
     }
     panels.push(item("reset-layout", "Reset Layout", true, None, true));
-    let mut assets = super::assets::menu(snapshot, capabilities);
-    if !native {
-        // A declared `Assets/...` item ends the Assets menu, titled with the
-        // rest of its path.
-        if !authoring.declarations.asset_menus.is_empty() {
-            assets.entries.push(Entry::Separator);
-        }
-        for entry in &authoring.declarations.asset_menus {
-            let mut entry = entry.clone();
-            if let Some(title) = entry.title.strip_prefix("Assets/") {
-                entry.title = title.to_owned();
-            }
-            assets.entries.push(managed_item(&entry));
-        }
-    }
+    let assets = super::assets::menu(snapshot, capabilities);
     let mut menus = vec![
         file,
         edit,
@@ -292,25 +306,16 @@ pub fn build(
         WindowMenu::new("menu-window", "Window", panels),
     ];
     let mut managed = WindowMenu::new("menu-managed", "Managed", Vec::new());
-    if native {
-        let declared = authoring
-            .declarations
-            .menus
-            .iter()
-            .chain(&authoring.declarations.asset_menus);
-        super::declared::place(&mut menus, &mut managed, declared);
-        if !managed.entries.is_empty() {
-            menus.push(managed);
-        }
-    } else {
-        // Slint always declares Managed, with each command's title; a
-        // validator disables an item, and a declared chord is its shortcut.
-        managed.entries = authoring
-            .declarations
-            .menus
-            .iter()
-            .map(managed_item)
-            .collect();
+    let declared = authoring
+        .declarations
+        .menus
+        .iter()
+        .chain(&authoring.declarations.asset_menus);
+    super::declared::place(&mut menus, &mut managed, declared);
+    if !native {
+        super::declared::slot(&mut menus, &mut managed);
+    }
+    if !native || !managed.entries.is_empty() {
         menus.push(managed);
     }
     menus
