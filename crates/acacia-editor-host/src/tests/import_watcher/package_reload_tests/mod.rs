@@ -126,22 +126,70 @@ fn failed_package_manifest_reload_is_observed_once_and_recovers() {
 
     let invalid = b"[project\nname = \"broken\"\n".to_vec();
     std::fs::write(&manifest_path, &invalid).expect("write invalid manifest");
-    importable_extensions_if_packages_changed(&service, project_dir, &mut observed)
-        .expect_err("invalid changed manifest must fail reload");
+    let change = package_manifest_change(project_dir, &mut observed)
+        .expect("read invalid manifest")
+        .expect("invalid bytes are a change");
+    assert!(
+        !change.packages_changed,
+        "an invalid manifest keeps its packages"
+    );
+    reload_importable_extensions(&service).expect_err("invalid changed manifest must fail reload");
     assert_eq!(observed.bytes, invalid);
 
     assert!(
-        importable_extensions_if_packages_changed(&service, project_dir, &mut observed)
-            .expect("already-observed invalid bytes must not retry reload")
-            .is_none()
+        package_manifest_change(project_dir, &mut observed)
+            .expect("read invalid manifest again")
+            .is_none(),
+        "already-observed invalid bytes must not retry reload"
     );
 
     let corrected = b"[project]\nname = \"watcher-recovered\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n";
     std::fs::write(&manifest_path, corrected).expect("write corrected manifest");
-    let extensions =
-        importable_extensions_if_packages_changed(&service, project_dir, &mut observed)
-            .expect("corrected manifest must recover importer catalog")
-            .expect("corrected bytes must be observed as a change");
+    let change = package_manifest_change(project_dir, &mut observed)
+        .expect("read corrected manifest")
+        .expect("corrected bytes must be observed as a change");
+    assert!(
+        !change.packages_changed,
+        "the corrected manifest enables what the last good one did"
+    );
+    let extensions = reload_importable_extensions(&service)
+        .expect("corrected manifest must recover importer catalog");
     assert!(extensions.contains("txt"));
     assert_eq!(observed.bytes, corrected);
+}
+
+#[test]
+fn package_manifest_change_reports_a_changed_package_set_only() {
+    let project = tempfile::tempdir().expect("create project temp dir");
+    let project_dir = project.path();
+    let manifest_path = project_dir.join("acacia.toml");
+    let manifest = |name: &str, enabled: &str| {
+        format!(
+            "[project]\nname = \"{name}\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{enabled}]\n"
+        )
+    };
+    std::fs::write(&manifest_path, manifest("packages", "")).expect("write initial manifest");
+    let mut observed = PackageManifest::read(project_dir).expect("read initial manifest");
+    let mut packages_changed = |text: &str| {
+        std::fs::write(&manifest_path, text).expect("write manifest");
+        package_manifest_change(project_dir, &mut observed)
+            .expect("read manifest")
+            .expect("manifest bytes changed")
+            .packages_changed
+    };
+
+    assert!(packages_changed(&manifest("packages", "\"acacia-ui\"")));
+    assert!(
+        !packages_changed(&manifest("renamed", "\"acacia-ui\"")),
+        "a rename leaves the packages"
+    );
+    assert!(
+        !packages_changed("[project\nname = \"broken\"\n"),
+        "an invalid manifest keeps the packages it last resolved to"
+    );
+    assert!(
+        !packages_changed(&manifest("fixed", "\"acacia-ui\"")),
+        "the fixed manifest enables what the last good one did"
+    );
+    assert!(packages_changed(&manifest("fixed", "")));
 }

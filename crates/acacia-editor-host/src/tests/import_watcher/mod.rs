@@ -209,8 +209,8 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
     let service = fixture_project_import_service(project_dir.path());
     let mut observed = PackageManifest::read(project_dir.path()).expect("read initial manifest");
     assert!(
-        importable_extensions_if_packages_changed(&service, project_dir.path(), &mut observed)
-            .expect("unchanged package manifest")
+        package_manifest_change(project_dir.path(), &mut observed)
+            .expect("read unchanged package manifest")
             .is_none()
     );
 
@@ -219,10 +219,12 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
         "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-import-aseprite\"]\n",
     )
     .expect("enable Aseprite package");
+    let change = package_manifest_change(project_dir.path(), &mut observed)
+        .expect("read package manifest")
+        .expect("package manifest changed");
+    assert!(change.packages_changed);
     let extensions =
-        importable_extensions_if_packages_changed(&service, project_dir.path(), &mut observed)
-            .expect("refresh package import extensions")
-            .expect("package manifest changed");
+        reload_importable_extensions(&service).expect("refresh package import extensions");
     assert!(extensions.contains("ase"));
     assert!(extensions.contains("aseprite"));
 
@@ -231,10 +233,12 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
         "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
     )
     .expect("disable Aseprite package");
+    let change = package_manifest_change(project_dir.path(), &mut observed)
+        .expect("read package manifest")
+        .expect("package manifest changed");
+    assert!(change.packages_changed);
     let extensions =
-        importable_extensions_if_packages_changed(&service, project_dir.path(), &mut observed)
-            .expect("refresh package import extensions")
-            .expect("package manifest changed");
+        reload_importable_extensions(&service).expect("refresh package import extensions");
     assert!(!extensions.contains("ase"));
     assert!(!extensions.contains("aseprite"));
 }

@@ -107,7 +107,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
                 entry.level == acacia_editor::state::ConsoleLevel::Warn
                     && entry
                         .message
-                        .contains("Reloading editor plugins after script rebuild failed:")
+                        .contains("Reloading editor plugins failed:")
                     && entry.message.contains("Managed/Show Managed Editor Info")
             })
             .count()

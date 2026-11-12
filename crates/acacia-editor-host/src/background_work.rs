@@ -349,6 +349,14 @@ impl BackgroundWorkCoordinator {
             .map(|watcher| watcher.tick(session))
             .unwrap_or_default();
         extend_hints(&mut update.refresh_hints, &imports.refresh_hints);
+        // The package editors a project runs follow the packages it enables,
+        // so the extensions load again for the new set.
+        if imports.packages_changed {
+            update
+                .builds
+                .extension_reload
+                .get_or_insert(crate::builds::EditorExtensionReload { assembly: None });
+        }
         let mut asset_changes = imports.changes;
         let scan_due = now.saturating_duration_since(state.last_import_action_scan)
             >= IMPORT_ACTION_SCAN_INTERVAL;
