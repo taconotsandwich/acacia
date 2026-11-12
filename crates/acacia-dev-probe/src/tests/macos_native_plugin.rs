@@ -1,6 +1,7 @@
-// A real project on the staged bundle: an editor plugin crate, editor C# that
-// imports it, a command from each reached through the native menu bar, a
-// rebuild that swaps both, and Play. Driven like the smoke: System Events
+// A real project on the staged bundle: an editor plugin crate that opening the
+// project builds, editor C# that imports it, a command from each reached
+// through its declared path in the native menu bar, a rebuild that swaps both,
+// and Play. Driven like the smoke: System Events
 // against the spawned pid, plus the control socket. Both sides append to one
 // events file, so the order of loads and commands is on record.
 
@@ -149,10 +150,8 @@ fn mac_ui_native_plugin_editor() {
         restore_macos_front(&process, previous);
     }
 
-    // The session took its source snapshot at start, so this edit is the change
-    // that marks the plugin for the build.
-    write_probe_plugin(&project, 1, &events);
-    build_probe(&socket, &artifact_dir, "build-1");
+    // Nothing built the plugin the project opts in to the editor, so opening
+    // the project builds it without being asked.
     wait_for_probe_events(
         &socket,
         &events,
@@ -276,7 +275,7 @@ fn stage_probe_project(root: &Path, project: &Path, editor_dll: &Path, events: &
     // The workspace lock pins every crate acacia-dylib needs, so the plugin
     // resolves from the local registry cache.
     std::fs::copy(root.join("Cargo.lock"), plugin.join("Cargo.lock")).expect("copy lockfile");
-    write_probe_plugin(project, 0, events);
+    write_probe_plugin(project, 1, events);
 
     let scripts = project.join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts).expect("create C# folder");
@@ -357,8 +356,8 @@ struct ProbeMenus {
     csharp: Vec<String>,
 }
 
-/// Wait until the menu bar shows both probe commands, and keep the whole menu
-/// tree as an artifact so where they landed is on record.
+/// Wait until the menu bar shows both probe commands where their declared
+/// `Probe/...` paths place them, and keep the whole menu tree as an artifact.
 fn wait_for_probe_menus(process: &MacProcessInfo, artifact: &Path) -> ProbeMenus {
     let started = Instant::now();
     loop {
@@ -372,6 +371,8 @@ fn wait_for_probe_menus(process: &MacProcessInfo, artifact: &Path) -> ProbeMenus
         if let (Some(native), Some(csharp)) = (find("Native command"), find("CSharp command")) {
             let tree: Vec<String> = paths.iter().map(|path| path.join(" > ")).collect();
             std::fs::write(artifact, tree.join("\n")).expect("write menu artifact");
+            assert_eq!(native, ["Probe", "Native command"], "menu tree: {tree:#?}");
+            assert_eq!(csharp, ["Probe", "CSharp command"], "menu tree: {tree:#?}");
             return ProbeMenus { native, csharp };
         }
         assert!(
