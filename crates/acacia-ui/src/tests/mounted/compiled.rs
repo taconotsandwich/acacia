@@ -376,8 +376,11 @@ fn bytes_from_another_schema_version_do_not_load() {
         panic!("a document from another schema version is refused");
     };
     assert!(
-        error.to_string().contains("schema version"),
-        "the refusal names the schema version: {error}"
+        error.to_string().contains(&format!(
+            "compiled ui document: unsupported version {}; expected 1",
+            u32::MAX
+        )),
+        "the refusal names the version: {error}"
     );
 }
 
