@@ -17,15 +17,6 @@ namespace Acacia.SourceGenerator
         private const string DataBaseName = "AcaciaData";
         private const int DataManifestSchemaV1 = 1;
 
-        // Manifest type tag for a nested [table] field: the editor inspector renders
-        // it as a nested object whose own fields are described by the nested type's
-        // populate helper. The element of an array-of-tables uses the same tag.
-        // Internal (not private) because DataFieldInfo's factory methods reference it.
-        internal const string TableTypeTagJson = "{\"kind\":\"table\"}";
-
-        // Manifest type tag for an array/List of nested tables ([[array-of-tables]]).
-        internal const string TableArrayTypeTagJson = "{\"kind\":\"array\",\"element\":{\"kind\":\"table\"}}";
-
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             IncrementalValuesProvider<DataAssetInfo?> dataProvider =
@@ -306,68 +297,33 @@ namespace Acacia.SourceGenerator
                         variants.Add(enumMember.Name);
                     }
                 }
-                return "{\"kind\":\"enum\",\"variants\":" + JsonStringArray(variants) + "}";
+                return FieldTypeJson.ForEnum(JsonStringArray(variants));
             }
 
-            switch (type.SpecialType)
-            {
-                case SpecialType.System_Int32:
-                    return "{\"kind\":\"i32\"}";
-                case SpecialType.System_Single:
-                    return "{\"kind\":\"f32\"}";
-                case SpecialType.System_Double:
-                    return "{\"kind\":\"f64\"}";
-                case SpecialType.System_Boolean:
-                    return "{\"kind\":\"bool\"}";
-                case SpecialType.System_Int64:
-                    return "{\"kind\":\"i64\"}";
-                case SpecialType.System_Byte:
-                    return "{\"kind\":\"u32\"}";
-                case SpecialType.System_String:
-                    return "{\"kind\":\"string\"}";
-            }
-
-            switch (type.Name)
-            {
-                case "Vector2":
-                    return "{\"kind\":\"vec2\"}";
-                case "Vector3":
-                    return "{\"kind\":\"vec3\"}";
-                case "Vector4":
-                    return "{\"kind\":\"vec4\"}";
-                case "Quaternion":
-                    return "{\"kind\":\"quat\"}";
-            }
+            string? scalar = FieldTypeJson.ForScalar(ScalarCategory(type));
+            if (scalar != null)
+                return scalar;
 
             if (type is IArrayTypeSymbol arrayType)
             {
                 string? element = ElementTypeTagJson(arrayType.ElementType);
                 if (element != null)
                 {
-                    return "{\"kind\":\"array\",\"element\":" + element + "}";
+                    return FieldTypeJson.ForArray(element);
                 }
             }
 
             // AssetRef<T> harvests as the typed `assetRef` variant of
-            // acacia_api_desc::FieldType. The asset_type DescriptorRef carries the
-            // target asset's canonical catalog key and the matching UUIDv5 id, so
+            // acacia_api_desc::FieldType, carrying the target asset's catalog key so
             // the editor's reference picker can kind-filter against T without
-            // wrapper-name aliases. Both id and key are required by the Rust
-            // DescriptorRef deserializer. NOTE the snake_case `asset_type` key:
-            // serde's `rename_all = "camelCase"` on the FieldType enum renames
-            // the VARIANT tags only, not struct-variant fields, and a camelCase key
-            // would be silently ignored (the Option field defaults to None, losing
-            // the picker filter).
+            // wrapper-name aliases.
             if (type is INamedTypeSymbol named &&
                 GeneratorTypes.IsExactEngineType(named.ConstructedFrom, "AssetRef") &&
                 named.TypeArguments.Length == 1)
             {
                 if (named.TypeArguments[0] is not INamedTypeSymbol assetType)
                     return null;
-                string key = DescriptorKeys.AssetKey(assetType);
-                string id = DescriptorKeys.DescriptorId(key);
-                return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
-                    JsonString(id) + ",\"key\":" + JsonString(key) + "}}";
+                return FieldTypeJson.ForAssetRef(DescriptorKeys.AssetKey(assetType), JsonString);
             }
 
             return null;
@@ -450,13 +406,13 @@ namespace Acacia.SourceGenerator
         public static DataFieldInfo Scalar(string name, string conversionExpression, string? typeTagJson) =>
             new DataFieldInfo(
                 name, FieldKind.Scalar, conversionExpression, null, false,
-                typeTagJson ?? "{\"kind\":\"string\"}");
+                typeTagJson ?? FieldTypeJson.StringType);
 
         public static DataFieldInfo Table(string name, string nestedCode) =>
-            new DataFieldInfo(name, FieldKind.Table, string.Empty, nestedCode, false, DataAssetGenerator.TableTypeTagJson);
+            new DataFieldInfo(name, FieldKind.Table, string.Empty, nestedCode, false, FieldTypeJson.TableType);
 
         public static DataFieldInfo TableArray(string name, string nestedCode, bool isList) =>
-            new DataFieldInfo(name, FieldKind.TableArray, string.Empty, nestedCode, isList, DataAssetGenerator.TableArrayTypeTagJson);
+            new DataFieldInfo(name, FieldKind.TableArray, string.Empty, nestedCode, isList, FieldTypeJson.TableArrayType);
     }
 
     // A distinct nested plain-class type bound from a [table] / [[array-of-tables]] section.

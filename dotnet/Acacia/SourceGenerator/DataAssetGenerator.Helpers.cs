@@ -18,13 +18,46 @@ namespace Acacia.SourceGenerator
             switch (elementType.SpecialType)
             {
                 case SpecialType.System_Int64:
-                    return "{\"kind\":\"i64\"}";
                 case SpecialType.System_Int32:
-                    return "{\"kind\":\"i32\"}";
                 case SpecialType.System_Single:
-                    return "{\"kind\":\"f32\"}";
                 case SpecialType.System_String:
-                    return "{\"kind\":\"string\"}";
+                    return FieldTypeJson.ForScalar(ScalarCategory(elementType));
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// The serialization category (<c>int</c>, <c>float</c>, <c>Vector3</c>, ...) of a
+        /// scalar data field type, or null. Vectors match by simple name.
+        /// </summary>
+        private static string? ScalarCategory(ITypeSymbol type)
+        {
+            switch (type.SpecialType)
+            {
+                case SpecialType.System_Int32:
+                    return "int";
+                case SpecialType.System_Single:
+                    return "float";
+                case SpecialType.System_Double:
+                    return "double";
+                case SpecialType.System_Boolean:
+                    return "bool";
+                case SpecialType.System_Int64:
+                    return "long";
+                case SpecialType.System_Byte:
+                    return "byte";
+                case SpecialType.System_String:
+                    return "string";
+            }
+
+            switch (type.Name)
+            {
+                case "Vector2":
+                case "Vector3":
+                case "Vector4":
+                case "Quaternion":
+                    return type.Name;
                 default:
                     return null;
             }
