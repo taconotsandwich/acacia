@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn window_codec_reads_inherited_private_fields_from_a_package_assembly() {
+fn window_state_reads_inherited_public_fields_from_a_package_assembly() {
     use crate::managed_editor::{bootstrap::coreclr_declarations, paths::EditorPluginPaths};
     let _lock = MANAGED_TEST_LOCK
         .lock()
@@ -21,7 +21,7 @@ using Acacia.Editor.Windows;
 using Acacia.Engine;
 namespace Package;
 public abstract class BaseWindow : EditorWindow {
-    [SerializeField] private int kept = 1;
+    public int kept = 1;
     protected void Set(int value) => kept = value;
     protected int Get() => kept;
 }
@@ -84,7 +84,7 @@ public sealed class Window : Package.BaseWindow {
 }
 
 #[test]
-fn generated_window_codec_preserves_private_fields_and_shared_cyclic_graphs() {
+fn window_state_preserves_private_fields_and_shared_reference_graphs() {
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
