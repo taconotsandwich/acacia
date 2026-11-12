@@ -28,6 +28,9 @@ namespace Acacia.SourceGenerator
                 _references = new BehaviourRegistrationGenerator.TreeReferenceModel(compilation);
             }
 
+            /// <summary>Every object found, with a codec or not.</summary>
+            public IEnumerable<ObjectModel> Objects => _objects.Values;
+
             /// <summary>The roots of the compilation: its data assets and its <c>[Serializable]</c> classes and structs.</summary>
             public List<ObjectModel> AddRoots()
             {
@@ -77,7 +80,7 @@ namespace Acacia.SourceGenerator
                             Problem? problem = ProblemOf(field.Shape);
                             if (problem == null)
                                 continue;
-                            model.Problem = problem.Under(field.Name);
+                            model.Problem = problem.Under(field.Symbol);
                             changed = true;
                             break;
                         }
@@ -169,7 +172,7 @@ namespace Acacia.SourceGenerator
                             ProblemKind.InaccessibleType,
                             field.ContainingType.ToDisplayString(),
                             "a non-public field of a type nested in a generic type cannot be reached",
-                            field.Name);
+                            field);
                         return;
                     }
                     string? ownerCast = !needsAccessor && GeneratorFields.FindHidingField(type, field) != null

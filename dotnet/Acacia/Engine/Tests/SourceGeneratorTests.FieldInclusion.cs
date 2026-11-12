@@ -70,8 +70,10 @@ public partial class SourceGeneratorTests
             weapon.GetProperty("fields").EnumerateArray().Select(field =>
                 field.GetProperty("name").GetString() + ":" +
                 field.GetProperty("type").GetProperty("kind").GetString()));
-        string binder = string.Join("\n", result.GeneratedSources.Select(g => g.SourceText.ToString()));
-        Assert.Matches(@"\(\(global::Game\.BaseData\)__data\d+\)\.Kept = ", binder);
+        GeneratorRunResult codecs = RunTreeCodecGenerator(source, out Compilation codecOutput, out ImmutableArray<Diagnostic> codecDiagnostics);
+        AssertNoErrors(codecDiagnostics, codecOutput);
+        string codec = Assert.Single(codecs.GeneratedSources).SourceText.ToString();
+        Assert.Contains("((global::Game.BaseData)value).Kept", codec, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -90,16 +92,16 @@ public partial class SourceGeneratorTests
             """;
 
         GeneratorRunResult result = RunGeneratorWithLibrary(
-            new DataAssetGenerator(),
+            new TreeCodecGenerator(),
             HiddenFieldLibrary,
             source,
             out Compilation output,
             out ImmutableArray<Diagnostic> diagnostics);
 
         AssertNoErrors(diagnostics, output);
-        string binder = string.Join("\n", result.GeneratedSources.Select(g => g.SourceText.ToString()));
-        Assert.Contains("\"global::Library.Loadout\", \"Shown\");", binder, StringComparison.Ordinal);
-        Assert.DoesNotContain("Hidden", binder, StringComparison.Ordinal);
+        string codec = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        Assert.Matches(@"K_\d+ = \{ ""Shown"" \};", codec);
+        Assert.DoesNotContain("Hidden", codec, StringComparison.Ordinal);
     }
 
     [Fact]

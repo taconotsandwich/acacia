@@ -1,5 +1,8 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine;
 
+[IgnoreUnknownKeys]
 [ProjectSettings("collision")]
 public class CollisionSettings : AcaciaData
 {
@@ -7,6 +10,7 @@ public class CollisionSettings : AcaciaData
     public Dictionary<string, CollisionPreset> presets = new();
 }
 
+[Serializable]
 public class CollisionPreset
 {
     public uint membership = 1;

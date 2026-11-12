@@ -114,46 +114,6 @@ public static partial class DataValueReader
         return System.Numerics.Quaternion.Normalize(value);
     }
 
-    public static long[] ToLongArray(object value)
-    {
-        var list = RequireArray(value, expectedCount: null, nameof(ToLongArray));
-        var result = new long[list.Count];
-        for (int i = 0; i < list.Count; i++)
-            result[i] = ToInt64Strict(list[i], i.ToString(CultureInfo.InvariantCulture));
-        return result;
-    }
-
-    public static int[] ToIntArray(object value)
-    {
-        var list = RequireArray(value, expectedCount: null, nameof(ToIntArray));
-        var result = new int[list.Count];
-        for (int i = 0; i < list.Count; i++)
-            result[i] = checked((int)ToInt64Strict(list[i], i.ToString(CultureInfo.InvariantCulture)));
-        return result;
-    }
-
-    public static float[] ToFloatArray(object value)
-    {
-        var list = RequireArray(value, expectedCount: null, nameof(ToFloatArray));
-        var result = new float[list.Count];
-        for (int i = 0; i < list.Count; i++)
-            result[i] = ToFiniteSingle(list[i], i.ToString(CultureInfo.InvariantCulture));
-        return result;
-    }
-
-    public static string[] ToStringArray(object value)
-    {
-        var list = RequireArray(value, expectedCount: null, nameof(ToStringArray));
-        var result = new string[list.Count];
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (list[i] is not string text)
-                throw new FormatException($"Array item {i} must be a string.");
-            result[i] = text;
-        }
-        return result;
-    }
-
     /// <summary>
     /// Reads an enum from a member name as declared, that name in snake_case
     /// (<c>OnDemand</c> is also <c>on_demand</c>), or the integer value of a declared
@@ -232,38 +192,6 @@ public static partial class DataValueReader
         }
     }
 
-    public static Dictionary<string, object> ToTable(object value, string name)
-    {
-        if (value is Dictionary<string, object> table)
-            return table;
-        throw new FormatException($"Field '{name}' expected a table.");
-    }
-
-    public static List<Dictionary<string, object>> ToTableArray(object value, string name)
-    {
-        if (value is not List<object> list)
-            throw new FormatException($"Field '{name}' expected an array of tables.");
-
-        var result = new List<Dictionary<string, object>>(list.Count);
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (list[i] is not Dictionary<string, object> table)
-                throw new FormatException($"Field '{name}' element {i} must be a table.");
-            result.Add(table);
-        }
-        return result;
-    }
-
-    public static void RequireKnownTableKeys(
-        Dictionary<string, object> table, string typeName, params string[] known)
-    {
-        foreach (var key in table.Keys)
-        {
-            if (Array.IndexOf(known, key) < 0)
-                throw new FormatException($"Unknown field '{key}' in data table for '{typeName}'.");
-        }
-    }
-
     private static long IntegerInRange(object value, long least, long most, string type)
     {
         long number = ToInt64(value);
@@ -297,13 +225,6 @@ public static partial class DataValueReader
         if (expectedCount.HasValue && list.Count != expectedCount.Value)
             throw new FormatException($"{name} expected {expectedCount.Value} elements, got {list.Count}.");
         return list;
-    }
-
-    private static long ToInt64Strict(object value, string label)
-    {
-        if (value is long number)
-            return number;
-        throw new FormatException($"Array item {label} must be an integer.");
     }
 
     private static float ToFiniteSingle(object value, string label)

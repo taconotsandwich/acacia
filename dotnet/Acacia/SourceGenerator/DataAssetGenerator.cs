@@ -62,10 +62,7 @@ namespace Acacia.SourceGenerator
             string fullyQualifiedName = symbol.CanonicalName();
             ulong typeId = GeneratorTypes.TypeId(fullyQualifiedName);
 
-            // Distinct nested plain-class types reachable from this asset's fields (transitively).
-            // Keyed by code-qualified name so a type shared across fields emits one populate helper.
-            Dictionary<string, NestedTypeInfo> nestedTypes = new Dictionary<string, NestedTypeInfo>();
-            List<DataFieldInfo> fields = CollectFields(symbol, nestedTypes, ctx.SemanticModel.Compilation);
+            List<DataFieldInfo> fields = CollectFields(symbol, ctx.SemanticModel.Compilation);
 
             return new DataAssetInfo(
                 fullyQualifiedName,
@@ -74,85 +71,39 @@ namespace Acacia.SourceGenerator
                 typeId,
                 symbol.IsAbstract,
                 fields,
-                new List<NestedTypeInfo>(nestedTypes.Values),
                 GetProjectSettingsName(symbol));
         }
 
-        // Gather the bindable fields of a data class. Scalar/vector/array fields carry a conversion
-        // expression; a field whose type is a nested plain class (or an array/List of one) is bound
-        // through a generated populate helper, and the nested type is registered (recursively) in
-        // <paramref name="nestedTypes"/>. Every emitted field also carries a manifest type tag
-        // (the <c>{"kind":...}</c> schema encoding) so the harvested data-asset manifest describes
-        // exactly the fields the runtime populate path binds.
-        private static List<DataFieldInfo> CollectFields(
-            INamedTypeSymbol owner, Dictionary<string, NestedTypeInfo> nestedTypes, Compilation compilation)
+        // The manifest fields of a data class, each with its <c>{"kind":...}</c> type tag: the
+        // scalar, vector, array and asset reference fields, a nested plain class, and an array
+        // or List of one. The tree codec loads the asset; the manifest describes what the
+        // editor's inspector edits.
+        private static List<DataFieldInfo> CollectFields(INamedTypeSymbol owner, Compilation compilation)
         {
             List<DataFieldInfo> fields = new List<DataFieldInfo>();
-            int fieldIndex = 0;
             foreach (IFieldSymbol field in GetDataFields(owner, compilation))
             {
-                // A base field whose name a non-bound derived field takes is reached through a cast.
-                string? ownerCast = GeneratorFields.FindHidingField(owner, field) == null
-                    ? null
-                    : field.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                // The conversion template may bake a per-field temporary name (e.g. the
-                // AssetRef TryParse `out var`), so each field gets a unique index. Increment
-                // for every candidate, converted or not, so the index stays stable
-                // regardless of which are dropped. Each type's fields are emitted in their
-                // own populate method, so restarting at 0 per collection keeps the
-                // temporaries unique within that scope.
-                int index = fieldIndex++;
-                string? conversion = GetConversionExpression(field.Type, index);
-                if (conversion != null)
+                string? tag = GetFieldTypeTagJson(field.Type);
+                if (tag != null)
                 {
-                    // A scalar/vector/array reaches here only when the conversion succeeded, so the
-                    // matching type tag is always non-null; the manifest never promises a field that
-                    // cannot load.
-                    fields.Add(DataFieldInfo.Scalar(field.Name, conversion, GetFieldTypeTagJson(field.Type), ownerCast));
+                    fields.Add(new DataFieldInfo(field.Name, tag));
                     continue;
                 }
 
                 // Check the collection (array / List<T>) shape first: a List<T> is itself a class
                 // with a public parameterless ctor, so it would otherwise match AsNestedClass.
-                INamedTypeSymbol? element = AsNestedClassElement(field.Type, compilation, out bool isList);
-                if (element != null)
+                if (AsNestedClassElement(field.Type, compilation) != null)
                 {
-                    RegisterNested(element, nestedTypes, compilation);
-                    fields.Add(DataFieldInfo.TableArray(field.Name, NestedCode(element), isList, ownerCast));
+                    fields.Add(new DataFieldInfo(field.Name, FieldTypeJson.TableArrayType));
                     continue;
                 }
 
-                INamedTypeSymbol? nested = AsNestedClass(field.Type, compilation);
-                if (nested != null)
-                {
-                    RegisterNested(nested, nestedTypes, compilation);
-                    fields.Add(DataFieldInfo.Table(field.Name, NestedCode(nested), ownerCast));
-                    continue;
-                }
-
-                // Unrecognized field type: skipped, matching the existing flat-field behavior, so
-                // the manifest never promises a field the runtime cannot bind.
+                if (AsNestedClass(field.Type, compilation) != null)
+                    fields.Add(new DataFieldInfo(field.Name, FieldTypeJson.TableType));
             }
 
             return fields;
         }
-
-        private static void RegisterNested(
-            INamedTypeSymbol nested, Dictionary<string, NestedTypeInfo> nestedTypes, Compilation compilation)
-        {
-            string code = NestedCode(nested);
-            if (nestedTypes.ContainsKey(code))
-                return;
-
-            // Reserve the slot before recursing so a self/mutually referential nested type
-            // (rare, but possible) does not loop forever.
-            nestedTypes[code] = new NestedTypeInfo(code, new List<DataFieldInfo>());
-            List<DataFieldInfo> nestedFields = CollectFields(nested, nestedTypes, compilation);
-            nestedTypes[code] = new NestedTypeInfo(code, nestedFields);
-        }
-
-        private static string NestedCode(INamedTypeSymbol type) =>
-            type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
         // A bindable nested-table field type: a concrete (non-abstract) class with a parameterless
         // constructor the generated code can call, excluding string and the engine value types
@@ -179,85 +130,13 @@ namespace Acacia.SourceGenerator
 
         // The element type of an array/List<T> field whose elements are bindable nested classes,
         // or null when the field is not such a collection.
-        private static INamedTypeSymbol? AsNestedClassElement(ITypeSymbol type, Compilation compilation, out bool isList)
+        private static INamedTypeSymbol? AsNestedClassElement(ITypeSymbol type, Compilation compilation)
         {
-            isList = false;
-
             if (type is IArrayTypeSymbol array)
                 return AsNestedClass(array.ElementType, compilation);
 
             if (GeneratorTypes.IsListType(type, out ITypeSymbol? listElement))
-            {
-                isList = true;
                 return AsNestedClass(listElement!, compilation);
-            }
-
-            return null;
-        }
-
-        private static string? GetConversionExpression(ITypeSymbol type, int fieldIndex)
-        {
-            if (type.TypeKind == TypeKind.Enum)
-            {
-                string enumName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                return "DataValueReader.ToEnum<" + enumName + ">({0})";
-            }
-
-            // Strict readers: no text or fractions into integers, finite floats only.
-            switch (type.SpecialType)
-            {
-                case SpecialType.System_Int32:
-                    return "DataValueReader.ToInt32({0})";
-                case SpecialType.System_Single:
-                    return "DataValueReader.ToSingle({0})";
-                case SpecialType.System_Double:
-                    return "DataValueReader.ToDouble({0})";
-                case SpecialType.System_Boolean:
-                    return "DataValueReader.ToBoolean({0})";
-                case SpecialType.System_Int64:
-                    return "DataValueReader.ToInt64({0})";
-                case SpecialType.System_Byte:
-                    return "DataValueReader.ToByte({0})";
-                case SpecialType.System_String:
-                    return "DataValueReader.ToString({0})";
-            }
-
-            string typeName = type.Name;
-
-            switch (typeName)
-            {
-                case "Vector2":
-                    return "DataValueReader.ToVector2({0})";
-                case "Vector3":
-                    return "DataValueReader.ToVector3({0})";
-                case "Vector4":
-                    return "DataValueReader.ToVector4({0})";
-                case "Quaternion":
-                    return "DataValueReader.ToQuaternion({0})";
-            }
-
-            if (type is IArrayTypeSymbol arrayType)
-            {
-                if (arrayType.ElementType.SpecialType == SpecialType.System_Int64)
-                    return "DataValueReader.ToLongArray({0})";
-                if (arrayType.ElementType.SpecialType == SpecialType.System_Int32)
-                    return "DataValueReader.ToIntArray({0})";
-                if (arrayType.ElementType.SpecialType == SpecialType.System_Single)
-                    return "DataValueReader.ToFloatArray({0})";
-                if (arrayType.ElementType.SpecialType == SpecialType.System_String)
-                    return "DataValueReader.ToStringArray({0})";
-            }
-
-            // AssetRef<T>: the authored value is an asset id string. An absent key and the
-            // empty string (the editor's unset forms) give the empty ref; anything else
-            // that is not an asset id fails the populate pass.
-            if (type is INamedTypeSymbol named &&
-                GeneratorTypes.IsExactEngineType(named.ConstructedFrom, "AssetRef") &&
-                named.TypeArguments.Length == 1)
-            {
-                string asset = named.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                return "DataValueReader.ToAssetRef<" + asset + ">({0})";
-            }
 
             return null;
         }
@@ -265,13 +144,9 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// Field type tag JSON for the harvested data-asset schema, mirroring the
         /// <c>acacia_api_desc::FieldType</c> <c>{"kind":...}</c> encoding the editor
-        /// inspector already edits. Only the scalar/vector/array types
-        /// <see cref="GetConversionExpression"/> supports reach here (nested-table and
-        /// array-of-tables fields are tagged separately by <see cref="CollectFields"/>),
-        /// so this never needs a fallback for an unsupported scalar; the array branch
-        /// covers the four element types the runtime binary value reader loads. Returns
-        /// <c>null</c> only for a shape that slipped past the conversion check, which the
-        /// caller drops.
+        /// inspector already edits: enums, the scalar and vector types, arrays of
+        /// long/int/float/string and asset references. Returns <c>null</c> for any other
+        /// type; <see cref="CollectFields"/> tags nested-table and array-of-tables fields.
         /// </summary>
         private static string? GetFieldTypeTagJson(ITypeSymbol type)
         {
@@ -310,7 +185,7 @@ namespace Acacia.SourceGenerator
                 named.TypeArguments.Length == 1)
             {
                 if (named.TypeArguments[0] is not INamedTypeSymbol assetType)
-                    return null;
+                    return FieldTypeJson.StringType;
                 return FieldTypeJson.ForAssetRef(DescriptorKeys.AssetKey(assetType), GeneratorStrings.JsonString);
             }
 
@@ -326,7 +201,6 @@ namespace Acacia.SourceGenerator
         public ulong TypeId { get; }
         public bool IsAbstract { get; }
         public List<DataFieldInfo> Fields { get; }
-        public List<NestedTypeInfo> NestedTypes { get; }
         public string? ProjectSettingsName { get; }
 
         public DataAssetInfo(
@@ -336,7 +210,6 @@ namespace Acacia.SourceGenerator
             ulong typeId,
             bool isAbstract,
             List<DataFieldInfo> fields,
-            List<NestedTypeInfo> nestedTypes,
             string? projectSettingsName)
         {
             FullyQualifiedName = fullyQualifiedName;
@@ -345,83 +218,21 @@ namespace Acacia.SourceGenerator
             TypeId = typeId;
             IsAbstract = isAbstract;
             Fields = fields;
-            NestedTypes = nestedTypes;
             ProjectSettingsName = projectSettingsName;
         }
     }
 
-    // How a data-asset field binds from its parsed TOML value.
-    internal enum FieldKind
-    {
-        Scalar,     // scalar/vector/array via a conversion expression
-        Table,      // [table] -> a nested plain-class field
-        TableArray, // [[array-of-tables]] -> an array/List of nested plain-class elements
-    }
-
+    /// <summary>A manifest field: its name and its <c>acacia_api_desc::FieldType</c> <c>{"kind":...}</c> tag.</summary>
     internal sealed class DataFieldInfo
     {
         public string Name { get; }
-        public FieldKind Kind { get; }
 
-        // Scalar: the conversion-expression format string ("{0}" = the boxed TOML value).
-        public string ConversionExpression { get; }
-
-        // Table / TableArray: the code-qualified nested element type.
-        public string? NestedCode { get; }
-
-        // TableArray: true for List<T>, false for T[].
-        public bool IsList { get; }
-
-        /// <summary>
-        /// Field type tag JSON for the harvested manifest (the
-        /// <c>acacia_api_desc::FieldType</c> <c>{"kind":...}</c> encoding). Always
-        /// non-null: a scalar field whose tag could not be computed is never constructed,
-        /// and nested-table / array-of-tables fields carry a table (or array-of-table) tag.
-        /// </summary>
         public string TypeTagJson { get; }
 
-        /// <summary>
-        /// The code-qualified declaring type to cast the target to when a more-derived field
-        /// that is not bound hides this one; null when the name binds to this field.
-        /// </summary>
-        public string? OwnerCast { get; }
-
-        private DataFieldInfo(
-            string name, FieldKind kind, string conversionExpression, string? nestedCode, bool isList, string typeTagJson,
-            string? ownerCast)
+        public DataFieldInfo(string name, string typeTagJson)
         {
             Name = name;
-            Kind = kind;
-            ConversionExpression = conversionExpression;
-            NestedCode = nestedCode;
-            IsList = isList;
             TypeTagJson = typeTagJson;
-            OwnerCast = ownerCast;
-        }
-
-        public static DataFieldInfo Scalar(string name, string conversionExpression, string? typeTagJson, string? ownerCast) =>
-            new DataFieldInfo(
-                name, FieldKind.Scalar, conversionExpression, null, false,
-                typeTagJson ?? FieldTypeJson.StringType, ownerCast);
-
-        public static DataFieldInfo Table(string name, string nestedCode, string? ownerCast) =>
-            new DataFieldInfo(name, FieldKind.Table, string.Empty, nestedCode, false, FieldTypeJson.TableType, ownerCast);
-
-        public static DataFieldInfo TableArray(string name, string nestedCode, bool isList, string? ownerCast) =>
-            new DataFieldInfo(
-                name, FieldKind.TableArray, string.Empty, nestedCode, isList, FieldTypeJson.TableArrayType, ownerCast);
-    }
-
-    // A distinct nested plain-class type bound from a [table] / [[array-of-tables]] section.
-    internal sealed class NestedTypeInfo
-    {
-        public string CodeQualifiedName { get; }
-        public List<DataFieldInfo> Fields { get; }
-
-        public NestedTypeInfo(string codeQualifiedName, List<DataFieldInfo> fields)
-        {
-            CodeQualifiedName = codeQualifiedName;
-            Fields = fields;
         }
     }
 }

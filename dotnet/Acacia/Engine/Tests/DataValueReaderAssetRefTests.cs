@@ -53,10 +53,10 @@ public class DataValueReaderAssetRefTests
         DataBridge.ClearCache();
         var toml = "type = \"AssetRefDataAsset\"\nicon = \"Textures/icon.png\"\n";
 
-        var error = Assert.Throws<FormatException>(
+        var error = Assert.Throws<TreeValueException>(
             () => DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml)));
 
-        Assert.Contains("Expected an asset id, found the string 'Textures/icon.png'.", error.Message);
+        Assert.Equal("icon: Expected an asset id, found the string 'Textures/icon.png'.", error.Message);
     }
 }
 

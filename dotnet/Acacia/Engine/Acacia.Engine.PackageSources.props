@@ -204,6 +204,7 @@
     <Compile Include="Serialization/DataValueReader.Values.cs" />
     <Compile Include="Serialization/DataValueReader.cs" />
     <Compile Include="Serialization/DynamicFieldEncoding.cs" />
+    <Compile Include="Serialization/IgnoreUnknownKeysAttribute.cs" />
     <Compile Include="Serialization/ScriptCollectionCodec.Comparers.cs" />
     <Compile Include="Serialization/ScriptCollectionCodec.cs" />
     <Compile Include="Serialization/ScriptSerializer.Types.cs" />

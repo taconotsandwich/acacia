@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Acacia.Engine.Serialization;
 using Xunit;
 
@@ -55,19 +56,6 @@ public class DataAssetTests
     public void DataValueReader_RejectsMalformedRuntimeDataShapes()
     {
         Assert.Throws<FormatException>(() => DataValueReader.ToVector3(new List<object> { 1L, 2L }));
-        Assert.Throws<FormatException>(() => DataValueReader.ToStringArray(new List<object> { 1L }));
-    }
-
-    [Fact]
-    public void ToTable_RejectsNonTable()
-    {
-        Assert.Throws<FormatException>(() => DataValueReader.ToTable(5L, "atlas"));
-    }
-
-    [Fact]
-    public void ToTableArray_RejectsNonArray()
-    {
-        Assert.Throws<FormatException>(() => DataValueReader.ToTableArray(5L, "blocks"));
     }
 
     [Fact]
@@ -221,32 +209,59 @@ public class DataAssetTests
         Assert.Equal(9, asset.ores[1].block);
     }
 
-    [Fact]
-    public void Load_UnknownNestedField_ThrowsLoudly()
+    [Theory]
+    [InlineData("[atlas]\ncolumns = 4\nbogus = 3\n", "atlas.bogus", "unknown key.")]
+    [InlineData("atlas = 5\n", "atlas", "Expected a table, found an integer.")]
+    [InlineData("[[blocks]]\nid = 1\n[[blocks]]\nid = \"two\"\n", "blocks[1].id", "Expected an integer, found the string 'two'.")]
+    [InlineData("weights = [1.0, \"x\"]\n", "weights[1]", "Expected a number, found the string 'x'.")]
+    [InlineData("bogus = 3\n", "bogus", "unknown key.")]
+    public void Load_ABadValueNamesItsFieldPath(string body, string path, string detail)
     {
         DataBridge.ClearCache();
-        var id = AssetId.New();
-        // `bogus` is not a field on AtlasGrid -> loud error from RequireKnownTableKeys, no silent skip.
-        var toml =
-            "type = \"NestedDataAsset\"\n" +
-            "[atlas]\n" +
-            "columns = 4\n" +
-            "bogus = 3\n";
-        Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
+        var toml = "type = \"NestedDataAsset\"\n" + body;
+
+        var error = Assert.Throws<TreeValueException>(
+            () => DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml)));
+
+        Assert.Equal(path, error.Path);
+        Assert.Equal(detail, error.Detail);
     }
 
     [Fact]
-    public void Load_ScalarWhereTableExpected_ThrowsLoudly()
+    public void InvokeLoadDataAsset_KeepsTheErrorForTheCaller()
     {
         DataBridge.ClearCache();
         var id = AssetId.New();
-        // `atlas` authored as a scalar, not a [table] -> loud error from ToTable.
-        var toml =
-            "type = \"NestedDataAsset\"\n" +
-            "atlas = 5\n";
-        Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
+
+        int status = InvokeLoad(id, "type = \"NestedDataAsset\"\n[[blocks]]\nid = 1.5\n");
+
+        Assert.Equal(-2, status);
+        Assert.Equal("blocks[0].id: Expected an integer, found the number 1.5.", DataBridge.TakeLoadError(id));
+        Assert.Null(DataBridge.TakeLoadError(id));
+        Assert.Null(DataBridge.GetCached(id));
+    }
+
+    [Fact]
+    public void InvokeLoadDataAsset_NamesATypeWithoutARegistration()
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+
+        Assert.Equal(-1, InvokeLoad(id, "type = \"MissingDataAsset\"\n"));
+        Assert.Equal("No managed data type 'MissingDataAsset' is registered.", DataBridge.TakeLoadError(id));
+    }
+
+    [Fact]
+    public void InvokeLoadDataAsset_ClearsAnEarlierError()
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        Assert.Equal(-2, InvokeLoad(id, "type = \"NestedDataAsset\"\nname = 1\n"));
+
+        Assert.Equal(0, InvokeLoad(id, "type = \"NestedDataAsset\"\nname = \"ok\"\n"));
+
+        Assert.Null(DataBridge.TakeLoadError(id));
+        Assert.Equal("ok", Assert.IsType<NestedDataAsset>(DataBridge.GetCached(id)).name);
     }
 
     // ---- Native-serde data types must pass through the managed pre-cache without aborting ----
@@ -285,6 +300,25 @@ public class DataAssetTests
         Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
         Assert.IsType<InputActionMapAsset>(DataBridge.GetCached(id));
     }
+
+    private static int InvokeLoad(AssetId id, string toml)
+    {
+        byte[] name = System.Text.Encoding.UTF8.GetBytes(id.ToString());
+        byte[] payload = TestDataPayload.Encode(toml);
+        nint namePtr = Marshal.AllocHGlobal(name.Length);
+        nint payloadPtr = Marshal.AllocHGlobal(payload.Length);
+        try
+        {
+            Marshal.Copy(name, 0, namePtr, name.Length);
+            Marshal.Copy(payload, 0, payloadPtr, payload.Length);
+            return DataBridge.InvokeLoadDataAsset(namePtr, name.Length, typeId: 0, payloadPtr, payload.Length);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(payloadPtr);
+            Marshal.FreeHGlobal(namePtr);
+        }
+    }
 }
 
 // Test-only concrete AcaciaData subclass. The source generator runs against the test assembly
@@ -307,6 +341,7 @@ public class NestedDataAsset : AcaciaData
     public List<BlockRecord>? blocks;
 }
 
+[Serializable]
 public class AtlasGrid
 {
     public int columns = 1;
@@ -314,6 +349,7 @@ public class AtlasGrid
     public float uv_inset;
 }
 
+[Serializable]
 public class BlockRecord
 {
     public int id;
@@ -326,6 +362,7 @@ public class NestedArrayDataAsset : AcaciaData
     public OreRule[]? ores;
 }
 
+[Serializable]
 public class OreRule
 {
     public int block;

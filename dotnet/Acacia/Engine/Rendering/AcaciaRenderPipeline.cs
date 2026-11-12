@@ -6,6 +6,8 @@ using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
 #endif
 
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine.Rendering;
 
 public enum AcaciaRenderSourceKind
@@ -193,6 +195,7 @@ public readonly record struct AcaciaRenderPipelineFeatureInfo(
     bool Enabled);
 
 /// <summary>Project-level Acacia render pipeline asset.</summary>
+[IgnoreUnknownKeys]
 [ProjectSettings("render_pipeline")]
 public class AcaciaRenderPipelineAsset : AcaciaData
 {

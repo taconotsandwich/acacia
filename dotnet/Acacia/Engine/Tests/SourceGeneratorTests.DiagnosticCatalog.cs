@@ -49,6 +49,19 @@ public partial class SourceGeneratorTests
             CompareDescriptorCatalog(
                 [descriptor],
                 [correct with { Category = "Other" }]));
+        Assert.Equal(
+            ["descriptor contains duplicate rule ACACIA_TEST_001"],
+            CompareDescriptorCatalog([descriptor, descriptor], [correct]));
+
+        ReleaseRule shared = new("ACAPERSIST001", "Acacia.Persistence", "Error");
+        DiagnosticDescriptor persistence = new(
+            "ACAPERSIST001", "persistence", "persistence", "Acacia.Persistence", DiagnosticSeverity.Error, isEnabledByDefault: true);
+        DiagnosticDescriptor dataAsset = new(
+            "ACAPERSIST001", "data asset", "data asset", "Acacia.Persistence", DiagnosticSeverity.Warning, isEnabledByDefault: true);
+        Assert.Empty(CompareDescriptorCatalog([persistence, persistence], [shared]));
+        Assert.Equal(
+            ["ACAPERSIST001 severity differs: descriptor Warning, catalog Error"],
+            CompareDescriptorCatalog([persistence, dataAsset], [shared]));
     }
 
     private static IReadOnlyList<DiagnosticDescriptor> CollectDescriptors(Assembly assembly)
@@ -157,12 +170,11 @@ public partial class SourceGeneratorTests
         IReadOnlyList<ReleaseRule> rules)
     {
         var errors = new List<string>();
-        IReadOnlyDictionary<string, DiagnosticDescriptor> descriptorById =
-            UniqueById(
-                descriptors,
-                descriptor => descriptor.Id,
-                "descriptor",
-                errors);
+        UniqueById(
+            descriptors.Where(descriptor => !SharedDescriptorIds.Contains(descriptor.Id)),
+            descriptor => descriptor.Id,
+            "descriptor",
+            errors);
         IReadOnlyDictionary<string, ReleaseRule> ruleById =
             UniqueById(
                 rules,
@@ -170,8 +182,9 @@ public partial class SourceGeneratorTests
                 "analyzer release catalog rule",
                 errors);
 
-        foreach ((string id, DiagnosticDescriptor descriptor) in descriptorById)
+        foreach (DiagnosticDescriptor descriptor in descriptors)
         {
+            string id = descriptor.Id;
             if (!ruleById.TryGetValue(id, out ReleaseRule? rule))
             {
                 errors.Add($"descriptor {id} is absent from the analyzer release catalog");
@@ -191,7 +204,7 @@ public partial class SourceGeneratorTests
         }
         foreach (string id in ruleById.Keys)
         {
-            if (!descriptorById.ContainsKey(id))
+            if (!descriptors.Any(descriptor => descriptor.Id == id))
             {
                 errors.Add($"analyzer release catalog contains retired or unknown rule {id}");
             }
@@ -199,6 +212,18 @@ public partial class SourceGeneratorTests
         errors.Sort(StringComparer.Ordinal);
         return errors.ToArray();
     }
+
+    /// <summary>
+    /// Ids that two generators declare: a data asset's codec problems report under the
+    /// persistence ids, from TreeCodecGenerator as well as PersistenceGenerator. Each
+    /// declaration must still match the catalog row.
+    /// </summary>
+    private static readonly HashSet<string> SharedDescriptorIds = new(StringComparer.Ordinal)
+    {
+        "ACAPERSIST001",
+        "ACAPERSIST002",
+        "ACAPERSIST003",
+    };
 
     private static IReadOnlyDictionary<string, T> UniqueById<T>(
         IEnumerable<T> values,

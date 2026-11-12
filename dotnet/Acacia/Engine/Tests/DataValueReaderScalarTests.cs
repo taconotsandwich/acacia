@@ -44,20 +44,20 @@ public class DataValueReaderScalarTests
     }
 
     [Theory]
-    [InlineData("Level = 3.7", "Expected an integer, found the number 3.7.")]
-    [InlineData("Level = \"1\"", "Expected an integer, found the string '1'.")]
-    [InlineData("Damage = \"1.5\"", "Expected a number, found the string '1.5'.")]
-    [InlineData("Damage = 1e39", "Expected a number in Single range")]
-    [InlineData("Name = 5", "Expected a string, found the integer 5.")]
+    [InlineData("Level = 3.7", "Level: Expected an integer, found the number 3.7.")]
+    [InlineData("Level = \"1\"", "Level: Expected an integer, found the string '1'.")]
+    [InlineData("Damage = \"1.5\"", "Damage: Expected a number, found the string '1.5'.")]
+    [InlineData("Damage = 1e39", "Damage: Expected a number in Single range")]
+    [InlineData("Name = 5", "Name: Expected a string, found the integer 5.")]
     public void Load_ScalarOfTheWrongKind_ThrowsLoudly(string line, string message)
     {
         DataBridge.ClearCache();
         var toml = "type = \"TestDataAsset\"\n" + line + "\n";
 
-        var error = Assert.Throws<FormatException>(
+        var error = Assert.Throws<TreeValueException>(
             () => DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml)));
 
-        Assert.Contains(message, error.Message);
+        Assert.StartsWith(message, error.Message, StringComparison.Ordinal);
     }
 
     private static void AssertRejected(Func<object> read, string message) =>

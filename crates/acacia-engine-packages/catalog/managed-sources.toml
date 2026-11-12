@@ -221,6 +221,7 @@ files = [
   "Serialization/DataValueReader.Values.cs",
   "Serialization/DataValueReader.cs",
   "Serialization/DynamicFieldEncoding.cs",
+  "Serialization/IgnoreUnknownKeysAttribute.cs",
   "Serialization/ScriptCollectionCodec.Comparers.cs",
   "Serialization/ScriptCollectionCodec.cs",
   "Serialization/ScriptSerializer.Types.cs",

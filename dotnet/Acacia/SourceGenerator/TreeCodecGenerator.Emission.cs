@@ -63,12 +63,16 @@ namespace Acacia.SourceGenerator
             {
                 int n = model.Index;
                 List<FieldModel> fields = model.Fields;
-                _sb.AppendLine();
-                _sb.Append("        private static readonly string[] K_").Append(n).Append(" = ");
-                if (fields.Count == 0)
-                    _sb.AppendLine("Array.Empty<string>();");
-                else
-                    _sb.Append("{ ").Append(string.Join(", ", fields.Select(field => GeneratorStrings.Quote(field.Name)))).AppendLine(" };");
+                bool checkKeys = !model.IgnoreUnknownKeys;
+                if (checkKeys)
+                {
+                    _sb.AppendLine();
+                    _sb.Append("        private static readonly string[] K_").Append(n).Append(" = ");
+                    if (fields.Count == 0)
+                        _sb.AppendLine("Array.Empty<string>();");
+                    else
+                        _sb.Append("{ ").Append(string.Join(", ", fields.Select(field => GeneratorStrings.Quote(field.Name)))).AppendLine(" };");
+                }
 
                 string[] access = fields.Select(Access).ToArray();
 
@@ -104,7 +108,8 @@ namespace Acacia.SourceGenerator
                 _sb.Append("        private static void R_").Append(n).Append("(ref ").Append(model.Code)
                     .AppendLine(" value, Dictionary<string, object> table, TreeReader r, int reserved)");
                 _sb.AppendLine("        {");
-                _sb.AppendLine("            int found = reserved;");
+                if (checkKeys)
+                    _sb.AppendLine("            int found = reserved;");
                 if (fields.Count > 0)
                     _sb.AppendLine("            object v;");
                 for (int j = 0; j < fields.Count; j++)
@@ -112,7 +117,8 @@ namespace Acacia.SourceGenerator
                     string key = GeneratorStrings.Quote(fields[j].Name);
                     _sb.Append("            if (table.TryGetValue(").Append(key).AppendLine(", out v))");
                     _sb.AppendLine("            {");
-                    _sb.AppendLine("                found++;");
+                    if (checkKeys)
+                        _sb.AppendLine("                found++;");
                     _sb.AppendLine("                try");
                     _sb.AppendLine("                {");
                     _sb.Append("                    ").Append(access[j]).Append(" = ").Append(Read(fields[j].Shape, "v", access[j])).AppendLine(";");
@@ -123,7 +129,8 @@ namespace Acacia.SourceGenerator
                     _sb.AppendLine("                }");
                     _sb.AppendLine("            }");
                 }
-                _sb.Append("            r.EndTable(table, found, K_").Append(n).AppendLine(", reserved != 0);");
+                if (checkKeys)
+                    _sb.Append("            r.EndTable(table, found, K_").Append(n).AppendLine(", reserved != 0);");
                 EmitAfterFill(model);
                 _sb.AppendLine("        }");
             }

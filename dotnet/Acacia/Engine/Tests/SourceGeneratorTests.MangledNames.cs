@@ -48,47 +48,6 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void MangledNames_DataAssetNestedPopulatorsStayDistinctAndCompile()
-    {
-        const string source = """
-            using System;
-            using Acacia.Engine;
-
-            namespace A
-            {
-                public sealed class B_C { public int Value; }
-            }
-
-            namespace A_B
-            {
-                public sealed class C { public int Value; }
-            }
-
-            namespace Game
-            {
-                public sealed class Holder : AcaciaData
-                {
-                    public A.B_C First = new();
-                    public A_B.C Second = new();
-                }
-            }
-            """;
-
-        GeneratorRunResult result = RunDataAssetGenerator(
-            source,
-            out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
-
-        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken),
-            d => d.Severity == DiagnosticSeverity.Error);
-        string registration = Assert.Single(result.GeneratedSources, g => g.HintName == "DataRegistration.g.cs")
-            .SourceText.ToString();
-        Assert.Equal(2, DistinctDefinitions(registration, "__PopulateNested_"));
-    }
-
-    [Fact]
     public void MangledNames_MaterialHintNamesStayDistinct()
     {
         const string first = """

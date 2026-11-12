@@ -55,8 +55,9 @@ public partial class ProjectSettingsTests
         var payload = TestDataPayload.Encode(
             $"type = \"PhysicsSettings3D\"\nfriction_combine = {value}");
 
-        Assert.Throws<FormatException>(() =>
+        TreeValueException error = Assert.Throws<TreeValueException>(() =>
             DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload));
+        Assert.Equal("friction_combine", error.Path);
     }
 
     [Fact]
@@ -66,9 +67,9 @@ public partial class ProjectSettingsTests
         var payload = TestDataPayload.Encode(
             "type = \"PhysicsSettings3D\"\nfriction_combine = 300");
 
-        Assert.Contains(
-            "300 is not a declared CombineMode3D value",
-            Assert.Throws<FormatException>(() =>
+        Assert.Equal(
+            "friction_combine: 300 is not a declared CombineMode3D value.",
+            Assert.Throws<TreeValueException>(() =>
                 DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload)).Message);
     }
 

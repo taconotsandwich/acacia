@@ -248,6 +248,7 @@ public partial class SourceGeneratorTests
             {
                 new BehaviourRegistrationGenerator().AsSourceGenerator(),
                 new DataAssetGenerator().AsSourceGenerator(),
+                new TreeCodecGenerator().AsSourceGenerator(),
                 new PersistenceGenerator().AsSourceGenerator(),
                 new NetworkingGenerator().AsSourceGenerator(),
                 new HttpGenerator().AsSourceGenerator(),

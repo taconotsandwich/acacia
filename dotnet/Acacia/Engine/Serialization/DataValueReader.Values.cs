@@ -137,12 +137,12 @@ public static partial class DataValueReader
     public static string EnumName<TEnum>(TEnum value) where TEnum : struct, Enum =>
         Enum.GetName(value) ?? throw Undeclared(typeof(TEnum), value);
 
-    /// <summary>The enum write rule for a type known only at run time.</summary>
-    internal static string EnumName(Type enumType, object value) =>
-        Enum.GetName(enumType, value) ?? throw Undeclared(enumType, value);
+    /// <summary>The enum write rule for a type known only at run time; <paramref name="field"/> names the value in errors.</summary>
+    internal static string EnumName(Type enumType, object value, string? field) =>
+        Enum.GetName(enumType, value) ?? throw Undeclared(enumType, value, field);
 
-    private static FormatException Undeclared(Type enumType, object value) =>
-        new($"{Convert.ToString(value, CultureInfo.InvariantCulture)} is not a declared {enumType.Name} member, so it cannot be stored.");
+    private static FormatException Undeclared(Type enumType, object value, string? field = null) =>
+        new($"{FieldPrefix(field)}{Convert.ToString(value, CultureInfo.InvariantCulture)} is not a declared {enumType.Name} member, so it cannot be stored.");
 
     private static List<object> RequireArray(object value, int least, int most, string name)
     {

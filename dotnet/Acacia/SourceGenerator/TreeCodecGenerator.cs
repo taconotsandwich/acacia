@@ -18,14 +18,21 @@ namespace Acacia.SourceGenerator
         {
             context.RegisterSourceOutput(context.CompilationProvider, static (spc, compilation) =>
             {
-                string? source = Generate(compilation);
+                var diagnostics = new List<Diagnostic>();
+                string? source = Generate(compilation, diagnostics);
+                foreach (Diagnostic diagnostic in diagnostics)
+                    spc.ReportDiagnostic(diagnostic);
                 if (source != null)
                     spc.AddSource(HintName, SourceText.From(source, Encoding.UTF8));
             });
         }
 
-        /// <summary>The codecs of <paramref name="compilation"/>, or null when it has none or does not reference the engine.</summary>
-        internal static string? Generate(Compilation compilation)
+        /// <summary>
+        /// The codecs of <paramref name="compilation"/>, or null when it has none or does not
+        /// reference the engine; adds an error to <paramref name="diagnostics"/> for each data
+        /// asset without a codec.
+        /// </summary>
+        internal static string? Generate(Compilation compilation, List<Diagnostic> diagnostics)
         {
             if (compilation.GetTypeByMetadataName("Acacia.Engine.Serialization.TreeSerializer") == null)
                 return null;
@@ -33,6 +40,7 @@ namespace Acacia.SourceGenerator
             builder.AddRoots();
             builder.Complete();
             List<ObjectModel> objects = builder.Resolve();
+            diagnostics.AddRange(DataAssetDiagnostics(builder.Objects));
             return objects.Count == 0 ? null : new Emitter().Emit(objects);
         }
     }

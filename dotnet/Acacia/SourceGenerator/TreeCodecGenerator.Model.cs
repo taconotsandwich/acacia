@@ -41,12 +41,22 @@ namespace Acacia.SourceGenerator
         /// <summary>Why a type or field has no codec: what is wrong, with which type, at which field path.</summary>
         internal sealed class Problem
         {
-            public Problem(ProblemKind kind, string type, string detail, string path = "")
+            public Problem(ProblemKind kind, string type, string detail, IFieldSymbol? field = null)
             {
                 Kind = kind;
                 Type = type;
                 Detail = detail;
-                Path = path;
+                Field = field;
+                Path = field?.Name ?? string.Empty;
+            }
+
+            private Problem(Problem inner, IFieldSymbol field)
+            {
+                Kind = inner.Kind;
+                Type = inner.Type;
+                Detail = inner.Detail;
+                Field = field;
+                Path = inner.Path.Length == 0 ? field.Name : field.Name + "." + inner.Path;
             }
 
             public ProblemKind Kind { get; }
@@ -59,9 +69,15 @@ namespace Acacia.SourceGenerator
             /// <summary>The field path from the object that has the problem, empty for the object itself.</summary>
             public string Path { get; }
 
+            /// <summary>The first field of <see cref="Path"/>, where a diagnostic points; null for the object itself.</summary>
+            public IFieldSymbol? Field { get; }
+
             /// <summary>This problem seen from the field <paramref name="field"/> that leads to it.</summary>
-            public Problem Under(string field) =>
-                new Problem(Kind, Type, Detail, Path.Length == 0 ? field : field + "." + Path);
+            public Problem Under(IFieldSymbol field) => new Problem(this, field);
+
+            /// <summary>The problem as a sentence: the bare detail for the object itself, else the field path and type.</summary>
+            public string Describe() =>
+                Path.Length == 0 ? Detail : "field '" + Path + "' uses '" + Type + "' (" + Detail + ")";
         }
 
         /// <summary>
@@ -173,6 +189,17 @@ namespace Acacia.SourceGenerator
             public bool Owned { get; }
 
             public bool DataAsset { get; }
+
+            /// <summary>
+            /// Marked <c>[IgnoreUnknownKeys]</c> (or a base is): its file carries keys only
+            /// native code reads, so its codec skips the unknown-key check.
+            /// </summary>
+            public bool IgnoreUnknownKeys =>
+                IsIgnoreUnknownKeys(Symbol) || GeneratorTypes.InheritsFrom(Symbol, IsIgnoreUnknownKeys);
+
+            private static bool IsIgnoreUnknownKeys(INamedTypeSymbol type) =>
+                GeneratorTypes.HasAttribute(type, attribute =>
+                    GeneratorTypes.IsEngineType(attribute, "Acacia.Engine.Serialization", "IgnoreUnknownKeysAttribute"));
 
             /// <summary>Implements <c>ISerializationCallbacks</c>, so its codec calls the hooks.</summary>
             public bool Callbacks =>

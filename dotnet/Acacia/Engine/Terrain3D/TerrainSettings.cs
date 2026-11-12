@@ -1,6 +1,9 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine.Terrain3D;
 
 /// <summary>Project-wide terrain configuration including grid dimensions, resolution, and streaming distances.</summary>
+[IgnoreUnknownKeys]
 [ProjectSettings("terrain")]
 public class TerrainSettings : AcaciaData
 {

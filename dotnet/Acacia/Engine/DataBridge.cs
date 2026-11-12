@@ -15,6 +15,7 @@ public static class DataBridge
     private static readonly Dictionary<AssetId, DataAssetSource> _sources = new();
     private static readonly Dictionary<ulong, DataTypeRegistration> _typesById = new();
     private static readonly Dictionary<string, DataTypeRegistration> _typesByName = new(StringComparer.Ordinal);
+    private static readonly Dictionary<AssetId, string> _loadErrors = new();
 
     public static void RegisterDataType(
         ulong typeId,
@@ -49,16 +50,41 @@ public static class DataBridge
     public static unsafe int InvokeLoadDataAsset(
         nint assetIdPtr, int assetIdLen,
         ulong typeId,
-        nint payloadPtr, int payloadLen)
+        nint payloadPtr, int payloadLen) =>
+        Guarded(assetIdPtr, assetIdLen, assetId =>
+            CacheDataAsset(assetId, typeId, RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr))));
+
+    /// <summary>
+    /// Why the last load or reload of <paramref name="assetId"/> failed, once: -1 names the
+    /// missing registration, -2 carries the error message, which names the field path.
+    /// </summary>
+    internal static string? TakeLoadError(AssetId assetId) =>
+        _loadErrors.Remove(assetId, out string? error) ? error : null;
+
+    /// <summary>
+    /// Runs a load of the asset the id names. A failed load returns -2 and keeps the error
+    /// for <see cref="TakeLoadError"/>; an id that does not parse returns -2 with nothing kept.
+    /// </summary>
+    private static int Guarded(nint assetIdPtr, int assetIdLen, Func<AssetId, int> load)
     {
+        AssetId assetId;
         try
         {
-            var assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
-            var payload = RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr));
-            return CacheDataAsset(assetId, typeId, payload);
+            assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
         }
         catch
         {
+            return -2;
+        }
+
+        _loadErrors.Remove(assetId);
+        try
+        {
+            return load(assetId);
+        }
+        catch (Exception error)
+        {
+            _loadErrors[assetId] = error.Message;
             return -2;
         }
     }
@@ -94,7 +120,7 @@ public static class DataBridge
 
         var registration = ResolveRegistration(typeId, typeName);
         if (registration == null)
-            return -1;
+            return Unregistered(assetId, typeName);
 
         var instance = registration.Create();
         registration.Populate(instance, fields);
@@ -170,24 +196,15 @@ public static class DataBridge
 
     public static unsafe int InvokeReloadDataAsset(
         nint assetIdPtr, int assetIdLen,
-        nint payloadPtr, int payloadLen)
-    {
-        try
-        {
-            var assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
-            var payload = RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr));
-            return ReloadCachedDataAsset(assetId, payload);
-        }
-        catch
-        {
-            return -2;
-        }
-    }
+        nint payloadPtr, int payloadLen) =>
+        Guarded(assetIdPtr, assetIdLen, assetId =>
+            ReloadCachedDataAsset(assetId, RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr))));
 
     internal static void ClearCache()
     {
         _cache.Clear();
         _sources.Clear();
+        _loadErrors.Clear();
     }
 
     internal static void ReleaseGameplayAssembly(AssemblyLoadContext context)
@@ -233,7 +250,11 @@ public static class DataBridge
     internal static int ReloadCachedDataAsset(AssetId assetId, ReadOnlySpan<byte> payload)
     {
         RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
-        if (!_cache.TryGetValue(assetId, out var instance)) return -1;
+        if (!_cache.TryGetValue(assetId, out var instance))
+        {
+            _loadErrors[assetId] = $"Data asset '{assetId}' is not loaded, so it cannot be reloaded.";
+            return -1;
+        }
 
         var (typeName, fields) = BinaryValueReader.Parse(payload);
         return ApplyReload(instance, assetId, typeName, fields, payload.ToArray());
@@ -256,11 +277,17 @@ public static class DataBridge
         }
 
         var registration = ResolveRegistration(0, typeName);
-        if (registration == null) return -1;
+        if (registration == null) return Unregistered(assetId, typeName);
 
         registration.Populate(instance, fields);
         RememberSource(assetId, typeId, sourcePayload);
         return 0;
+    }
+
+    private static int Unregistered(AssetId assetId, string typeName)
+    {
+        _loadErrors[assetId] = $"No managed data type '{typeName}' is registered.";
+        return -1;
     }
 
     private static void RememberSource(AssetId assetId, ulong typeId, byte[] sourcePayload)

@@ -441,9 +441,12 @@ public static partial class Assets
                 progress: () => 1f);
         }
 
+        // The managed loader keeps why it failed; the native status alone does not say.
+        string? detail = DataBridge.TakeLoadError(asset.Id);
         var error = status == StatusCode.Ok
             ? $"Data asset '{asset}' did not produce a compatible managed instance."
-            : NativeErrors.Describe($"Data asset load failed for '{asset}'", status);
+            : NativeErrors.Describe($"Data asset load failed for '{asset}'", status)
+                + (detail == null ? string.Empty : ": " + detail);
 
         return new AssetHandle<T>(
             asset,
