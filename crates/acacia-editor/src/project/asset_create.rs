@@ -188,7 +188,8 @@ fn default_field_toml(ty: &acacia_api_desc::FieldType) -> String {
         FieldType::Reference { .. } => "0".to_string(),
         FieldType::Vec2 => "[0.0, 0.0]".to_string(),
         FieldType::Vec3 => "[0.0, 0.0, 0.0]".to_string(),
-        FieldType::Vec4 | FieldType::Quat => "[0.0, 0.0, 0.0, 0.0]".to_string(),
+        FieldType::Vec4 => "[0.0, 0.0, 0.0, 0.0]".to_string(),
+        FieldType::Quat => "[0.0, 0.0, 0.0, 1.0]".to_string(),
         FieldType::Color => "[0.0, 0.0, 0.0, 1.0]".to_string(),
         FieldType::Enum { variants } => match variants.first() {
             Some(variant) => format!("\"{variant}\""),

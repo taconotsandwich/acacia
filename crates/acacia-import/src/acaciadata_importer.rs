@@ -61,6 +61,7 @@ struct AnimationClip2DDocument {
     #[serde(default, rename = "name")]
     _name: Option<String>,
     repeat_count: u32,
+    #[serde(deserialize_with = "authored_enum::playback_direction")]
     direction: PlaybackDirection,
     frames: Vec<AnimationClip2DFrame>,
 }
@@ -84,7 +85,10 @@ struct AnimationClip3DDocument {
     _name: Option<String>,
     duration: f32,
     sample_rate: f32,
-    #[serde(default = "default_loop_mode_once")]
+    #[serde(
+        default = "default_loop_mode_once",
+        deserialize_with = "authored_enum::loop_mode"
+    )]
     loop_mode: LoopMode3D,
     #[serde(default)]
     skeleton: Option<AssetId>,
@@ -126,7 +130,10 @@ struct AnimationClip3DRootMotionDocument {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationCurveDocument<T> {
-    #[serde(default = "default_interpolation_linear")]
+    #[serde(
+        default = "default_interpolation_linear",
+        deserialize_with = "authored_enum::interpolation_mode"
+    )]
     interpolation: InterpolationMode,
     keyframes: Vec<AnimationKeyframeDocument<T>>,
 }
@@ -182,9 +189,10 @@ fn quat_from_array(
         ensure_finite(*item, &format!("{field}[{index}]"), source_path)?;
     }
     let quat = Quat::from_xyzw(value[0], value[1], value[2], value[3]);
-    if quat.length_squared() <= f32::EPSILON {
+    let length_squared = quat.length_squared();
+    if !length_squared.is_finite() || length_squared <= f32::EPSILON {
         return Err(AssetRegistryError::Import(format!(
-            "{source_path} {field} must not be a zero quaternion"
+            "{source_path} {field} must be a non-zero quaternion with a finite length"
         )));
     }
     Ok(quat.normalize())
@@ -618,6 +626,8 @@ fn import_animation_clip_3d(
 mod tests;
 
 mod analysis;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+mod authored_enum;
 #[cfg(feature = "acacia-rendering3d")]
 mod lighting;
 mod materials;

@@ -1,6 +1,6 @@
 /// A manifest exercising every default-bearing field kind the creation flow can
-/// emit: scalars (string/int/float/bool), a fixed-arity vector, an enum, and an
-/// array. The short name `LootData` is what the created file's header carries.
+/// emit: scalars (string/int/float/bool), a fixed-arity vector, a quaternion,
+/// an enum, and an array. The short name `LootData` is what the created file's header carries.
 const CREATE_MANIFEST_FIXTURE: &str = r#"{
     "schemaVersion": 1,
     "types": [{
@@ -13,6 +13,7 @@ const CREATE_MANIFEST_FIXTURE: &str = r#"{
             { "name": "weight", "tomlKey": "weight", "type": { "kind": "f32" } },
             { "name": "unique", "tomlKey": "unique", "type": { "kind": "bool" } },
             { "name": "offset", "tomlKey": "offset", "type": { "kind": "vec3" } },
+            { "name": "facing", "tomlKey": "facing", "type": { "kind": "quat" } },
             { "name": "rarity", "tomlKey": "rarity", "type": { "kind": "enum", "variants": ["Common", "Rare", "Epic"] } },
             { "name": "tags", "tomlKey": "tags", "type": { "kind": "array", "element": { "kind": "string" } } }
         ]
@@ -79,6 +80,8 @@ fn create_data_asset_writes_typed_defaults_and_imports() {
     assert!(body.contains("weight = 0.0\n"));
     assert!(body.contains("unique = false\n"));
     assert!(body.contains("offset = [0.0, 0.0, 0.0]\n"));
+    // A zero quaternion is not a rotation and fails to load; seed the identity.
+    assert!(body.contains("facing = [0.0, 0.0, 0.0, 1.0]\n"));
     // Enum seeds the first variant; array seeds an empty list.
     assert!(body.contains("rarity = \"Common\""));
     assert!(body.contains("tags = []\n"));

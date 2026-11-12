@@ -33,16 +33,16 @@ namespace Acacia.Engine
                 static (instance, fields) =>
                 {
                     var __data0 = (global::SnapshotData.WeaponData)instance;
-                    if (fields.TryGetValue("Damage", out var __v0)) __data0.Damage = Convert.ToInt32(__v0);
-                    if (fields.TryGetValue("Serial", out var __v1)) __data0.Serial = Convert.ToInt64(__v1);
-                    if (fields.TryGetValue("Range", out var __v2)) __data0.Range = Convert.ToSingle(__v2);
-                    if (fields.TryGetValue("Spread", out var __v3)) __data0.Spread = Convert.ToDouble(__v3);
-                    if (fields.TryGetValue("TwoHanded", out var __v4)) __data0.TwoHanded = Convert.ToBoolean(__v4);
-                    if (fields.TryGetValue("Title", out var __v5)) __data0.Title = Convert.ToString(__v5) ?? "";
+                    if (fields.TryGetValue("Damage", out var __v0)) __data0.Damage = DataValueReader.ToInt32(__v0);
+                    if (fields.TryGetValue("Serial", out var __v1)) __data0.Serial = DataValueReader.ToInt64(__v1);
+                    if (fields.TryGetValue("Range", out var __v2)) __data0.Range = DataValueReader.ToSingle(__v2);
+                    if (fields.TryGetValue("Spread", out var __v3)) __data0.Spread = DataValueReader.ToDouble(__v3);
+                    if (fields.TryGetValue("TwoHanded", out var __v4)) __data0.TwoHanded = DataValueReader.ToBoolean(__v4);
+                    if (fields.TryGetValue("Title", out var __v5)) __data0.Title = DataValueReader.ToString(__v5);
                     if (fields.TryGetValue("Element", out var __v6)) __data0.Element = DataValueReader.ToEnum<global::SnapshotData.Element>(__v6);
                     if (fields.TryGetValue("Levels", out var __v7)) __data0.Levels = DataValueReader.ToIntArray(__v7);
                     if (fields.TryGetValue("Upgrade", out var __v8)) __data0.Upgrade = __PopulateNested_global__SnapshotData_Upgrade(DataValueReader.ToTable(__v8, "Upgrade"));
-                    if (fields.TryGetValue("Icon", out var __v9)) __data0.Icon = (global::Acacia.Engine.AssetRef<global::Acacia.Engine.TextureAsset>.TryParse(Convert.ToString(__v9), out var __ref11) ? __ref11 : __ref11);
+                    if (fields.TryGetValue("Icon", out var __v9)) __data0.Icon = DataValueReader.ToAssetRef<global::Acacia.Engine.TextureAsset>(__v9);
                 });
         }
 
@@ -50,8 +50,8 @@ namespace Acacia.Engine
         {
             var __t = new global::SnapshotData.Upgrade();
             DataValueReader.RequireKnownTableKeys(fields, "global::SnapshotData.Upgrade", "Cost", "Name");
-            if (fields.TryGetValue("Cost", out var __v10)) __t.Cost = Convert.ToInt32(__v10);
-            if (fields.TryGetValue("Name", out var __v11)) __t.Name = Convert.ToString(__v11) ?? "";
+            if (fields.TryGetValue("Cost", out var __v10)) __t.Cost = DataValueReader.ToInt32(__v10);
+            if (fields.TryGetValue("Name", out var __v11)) __t.Name = DataValueReader.ToString(__v11);
             return __t;
         }
     }

@@ -8,6 +8,7 @@ using Acacia.Editor.World;
 using Acacia.Editor.Viewports;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor;
 
@@ -157,7 +158,7 @@ internal static partial class NativeEditorHostWire
 
         if (nonNullableExpectedType == typeof(PlayModeState))
         {
-            return Enum.Parse<PlayModeState>(value.AsString(), ignoreCase: false);
+            return DataValueReader.ParseEnum<PlayModeState>(value.AsString(), "value");
         }
 
         if (nonNullableExpectedType == typeof(EditorSession))

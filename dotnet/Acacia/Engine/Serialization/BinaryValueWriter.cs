@@ -105,9 +105,17 @@ internal static class BinaryValueWriter
     {
         WriteByte(writer, TagTable);
         WriteU32(writer, checked((uint)table.Count));
-        foreach ((string key, object value) in table.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+        // Keys sort by their UTF-8 bytes, as the Rust writer does. UTF-16 code-unit
+        // order differs for a supplementary-plane character against U+E000..U+FFFF.
+        var entries = new (byte[] Key, object Value)[table.Count];
+        int index = 0;
+        foreach ((string key, object value) in table)
+            entries[index++] = (RuntimeReferenceGuards.StrictUtf8.GetBytes(key), value);
+        Array.Sort(entries, static (left, right) => left.Key.AsSpan().SequenceCompareTo(right.Key));
+        foreach ((byte[] key, object value) in entries)
         {
-            WriteString(writer, key);
+            WriteU32(writer, checked((uint)key.Length));
+            writer.Write(key);
             WriteValue(writer, value);
         }
     }

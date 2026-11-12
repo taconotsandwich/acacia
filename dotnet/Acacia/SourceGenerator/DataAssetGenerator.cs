@@ -210,22 +210,23 @@ namespace Acacia.SourceGenerator
                 return "DataValueReader.ToEnum<" + enumName + ">({0})";
             }
 
+            // Strict readers: no text or fractions into integers, finite floats only.
             switch (type.SpecialType)
             {
                 case SpecialType.System_Int32:
-                    return "Convert.ToInt32({0})";
+                    return "DataValueReader.ToInt32({0})";
                 case SpecialType.System_Single:
-                    return "Convert.ToSingle({0})";
+                    return "DataValueReader.ToSingle({0})";
                 case SpecialType.System_Double:
-                    return "Convert.ToDouble({0})";
+                    return "DataValueReader.ToDouble({0})";
                 case SpecialType.System_Boolean:
-                    return "Convert.ToBoolean({0})";
+                    return "DataValueReader.ToBoolean({0})";
                 case SpecialType.System_Int64:
-                    return "Convert.ToInt64({0})";
+                    return "DataValueReader.ToInt64({0})";
                 case SpecialType.System_Byte:
-                    return "Convert.ToByte({0})";
+                    return "DataValueReader.ToByte({0})";
                 case SpecialType.System_String:
-                    return "Convert.ToString({0}) ?? \"\"";
+                    return "DataValueReader.ToString({0})";
             }
 
             string typeName = type.Name;
@@ -254,21 +255,15 @@ namespace Acacia.SourceGenerator
                     return "DataValueReader.ToStringArray({0})";
             }
 
-            // AssetRef<T>: load the authored UUID from the TOML string into a typed
-            // ref. AssetRef<T>.TryParse never throws and yields the empty ref for a
-            // missing/blank/invalid value, so an absent or malformed UUID degrades to
-            // AssetRef<T>.Empty rather than failing the whole populate pass. The
-            // ternary returns the same `out var` on both arms (its value is the
-            // populated-or-empty ref); the per-field `__ref{i}` name keeps the
-            // temporary unique across the flattened populate delegate.
+            // AssetRef<T>: the authored value is an asset id string. An absent key and the
+            // empty string (the editor's unset forms) give the empty ref; anything else
+            // that is not an asset id fails the populate pass.
             if (type is INamedTypeSymbol named &&
                 GeneratorTypes.IsExactEngineType(named.ConstructedFrom, "AssetRef") &&
                 named.TypeArguments.Length == 1)
             {
-                string assetRef = named.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string temp = "__ref" + fieldIndex.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                return "(" + assetRef + ".TryParse(Convert.ToString({0}), out var " + temp + ") ? " +
-                    temp + " : " + temp + ")";
+                string asset = named.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                return "DataValueReader.ToAssetRef<" + asset + ">({0})";
             }
 
             return null;
