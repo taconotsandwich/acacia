@@ -152,7 +152,8 @@ namespace Acacia.SourceGenerator
         private static Location SymbolLocation(ISymbol symbol)
             => symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? Location.None;
 
-        private static readonly Dictionary<string, string> SerializablePrimitiveCategories = new Dictionary<string, string>
+        /// <summary>Field category of each built-in serializable value type, keyed by CLR name.</summary>
+        private static readonly Dictionary<string, string> SerializableFieldCategories = new Dictionary<string, string>
         {
             { "System.Int32", "int" },
             { "System.Single", "float" },
@@ -167,19 +168,11 @@ namespace Acacia.SourceGenerator
             { "System.UInt32", "uint" },
             { "System.UInt64", "ulong" },
             { "System.String", "string" },
-        };
-
-        private static readonly Dictionary<string, string> SerializableMathCategories = new Dictionary<string, string>
-        {
             { "System.Numerics.Vector2", "Vector2" },
             { "System.Numerics.Vector3", "Vector3" },
             { "System.Numerics.Vector4", "Vector4" },
             { "System.Numerics.Quaternion", "Quaternion" },
             { "System.Numerics.Matrix4x4", "Matrix4x4" },
-        };
-
-        private static readonly Dictionary<string, string> SerializableEngineCategories = new Dictionary<string, string>
-        {
             { "Acacia.Engine.Mathematics.Color", "Color" },
             { "Acacia.Engine.Mathematics.Color32", "Color32" },
             { "Acacia.Engine.Mathematics.Rect", "Rect" },

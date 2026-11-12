@@ -92,10 +92,7 @@ namespace Acacia.SourceGenerator
             {
                 if (values.TryGetValue(symbol, out WindowValueModel? existing)) return existing;
                 string full = symbol.ClrName();
-                string? category = null;
-                if (!SerializablePrimitiveCategories.TryGetValue(full, out category) &&
-                    !SerializableMathCategories.TryGetValue(full, out category))
-                    SerializableEngineCategories.TryGetValue(full, out category);
+                SerializableFieldCategories.TryGetValue(full, out string? category);
                 string kind;
                 if (category != null || symbol.TypeKind == TypeKind.Enum) kind = "scalar";
                 else if (full == "System.Guid" || full == "System.Decimal" || full == "System.DateTime" ||

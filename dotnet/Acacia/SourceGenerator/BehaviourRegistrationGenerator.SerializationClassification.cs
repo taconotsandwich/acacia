@@ -27,22 +27,10 @@ namespace Acacia.SourceGenerator
                     useAccessor: useAccessor);
             }
 
-            // Primitives + string
-            if (SerializablePrimitiveCategories.TryGetValue(fullTypeName, out string? primCategory))
+            // Primitives, string, math and engine value types
+            if (SerializableFieldCategories.TryGetValue(fullTypeName, out string? category))
             {
-                return new SerializableFieldInfo(fieldName, codeTypeName, primCategory, useAccessor: useAccessor);
-            }
-
-            // Math types
-            if (SerializableMathCategories.TryGetValue(fullTypeName, out string? mathCategory))
-            {
-                return new SerializableFieldInfo(fieldName, codeTypeName, mathCategory, useAccessor: useAccessor);
-            }
-
-            // Engine types
-            if (SerializableEngineCategories.TryGetValue(fullTypeName, out string? engineCategory))
-            {
-                return new SerializableFieldInfo(fieldName, codeTypeName, engineCategory, useAccessor: useAccessor);
+                return new SerializableFieldInfo(fieldName, codeTypeName, category, useAccessor: useAccessor);
             }
 
             // Enum
@@ -353,12 +341,8 @@ namespace Acacia.SourceGenerator
 
         private static string? ClassifyElementType(string fullTypeName, ITypeSymbol typeSymbol)
         {
-            if (SerializablePrimitiveCategories.TryGetValue(fullTypeName, out string? primCat))
-                return primCat;
-            if (SerializableMathCategories.TryGetValue(fullTypeName, out string? mathCat))
-                return mathCat;
-            if (SerializableEngineCategories.TryGetValue(fullTypeName, out string? engCat))
-                return engCat;
+            if (SerializableFieldCategories.TryGetValue(fullTypeName, out string? category))
+                return category;
             if (typeSymbol.TypeKind == TypeKind.Enum)
                 return "enum";
             if (typeSymbol is INamedTypeSymbol nt && GeneratorTypes.InheritsFrom(nt, "AcaciaData"))
@@ -444,9 +428,7 @@ namespace Acacia.SourceGenerator
 
         private static bool IsSerializableElementType(string fullTypeName, ITypeSymbol typeSymbol)
         {
-            if (SerializablePrimitiveCategories.ContainsKey(fullTypeName)) return true;
-            if (SerializableMathCategories.ContainsKey(fullTypeName)) return true;
-            if (SerializableEngineCategories.ContainsKey(fullTypeName)) return true;
+            if (SerializableFieldCategories.ContainsKey(fullTypeName)) return true;
             if (typeSymbol.TypeKind == TypeKind.Enum) return true;
             if (typeSymbol is INamedTypeSymbol nt && GeneratorTypes.InheritsFrom(nt, "AcaciaData")) return true;
             if ((typeSymbol.TypeKind == TypeKind.Class || typeSymbol.TypeKind == TypeKind.Struct) &&
