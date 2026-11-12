@@ -2,7 +2,7 @@
 // subclasses and emits ScriptRegistration.g.cs + ScriptFactory.g.cs
 // + ScriptSerializer.g.cs + FieldMetadata.g.cs.
 // Also reports ACACIA001 diagnostics when callback interfaces are implemented
-// on classes that don't inherit from the required base class, and ACACIA002
+// on classes that don't inherit from the required base class, and ACASER001
 // diagnostics when a serialized field cannot be represented by the ECS data layer.
 
 using System;
@@ -42,14 +42,6 @@ namespace Acacia.SourceGenerator
             id: "ACACIA001",
             title: "Callback interface requires specific base class",
             messageFormat: "'{0}' implements '{1}' but does not inherit from '{2}'. This interface is only invoked on '{2}' subclasses.",
-            category: "Acacia.Usage",
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
-
-        private static readonly DiagnosticDescriptor UnsupportedNativeFieldRule = new DiagnosticDescriptor(
-            id: "ACACIA002",
-            title: "Unsupported ECS serialized field type",
-            messageFormat: "Field '{0}' on '{1}' has unsupported ECS serialized type '{2}'. Use [NonSerialized] to exclude it, or use a supported fixed or dynamic serialized type.",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -317,8 +309,9 @@ namespace Acacia.SourceGenerator
                 foreach (var entry in violation!.Fields)
                 {
                     spc.ReportDiagnostic(Diagnostic.Create(
-                        UnsupportedNativeFieldRule, violation.Location,
-                        entry.FieldName, violation.ClassName, entry.TypeName));
+                        SerializationDiagnostics.UnsupportedFieldRule, violation.Location,
+                        entry.FieldName, violation.ClassName, entry.TypeName, "the ECS data layer",
+                        "it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out"));
                 }
             });
 

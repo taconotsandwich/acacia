@@ -3,7 +3,6 @@
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 ACACIA001 | Acacia.Usage | Error | Callback interface requires specific base class
-ACACIA002 | Acacia.Usage | Error | Unsupported ECS serialized field type
 ACACIA005 | Acacia.Usage | Error | Script class must be top-level and non-generic
 ACACIA006 | Acacia.Usage | Error | Referenced game assembly was not woven by Acacia
 ACACIA007 | Acacia.Usage | Error | Constructor writes an ECS-backed serialized field
@@ -17,12 +16,11 @@ ACACIA015 | Acacia.Usage | Error | Replicated field must use native ECS storage
 ACACIA016 | Acacia.Usage | Error | Invalid script class attribute
 ACACIA017 | Acacia.Usage | Error | Serialized field is hidden by a non-serialized field
 ACACIA_TWEEN_001 | Acacia.Usage | Error | TweenBinding selector must target a float or Vector4 field
-ACAPERSIST001 | Acacia.Persistence | Error | Unsupported persistence field type
-ACAPERSIST002 | Acacia.Persistence | Error | Persistence type must be accessible to generated codecs
-ACAPERSIST003 | Acacia.Persistence | Error | Nested persistence field type must be marked Serializable
+ACASER001 | Acacia.Serialization | Error | Unsupported serialized field type
 ACASER002 | Acacia.Serialization | Error | Data asset [Reference] implementations need distinct short names
+ACASER003 | Acacia.Serialization | Error | [FormerlyNamed] name is already in use
 ACASER004 | Acacia.Serialization | Error | Data asset [Reference] implementation has a field named 'type'
-ACACIA101 | Acacia.Networking | Error | Unsupported [NetMessage] field type
+ACASER005 | Acacia.Serialization | Error | Serialized type cannot be stored
 ACACIA102 | Acacia.Networking | Error | [ServerRpc] / [ClientRpc] methods must return void
 ACACIA103 | Acacia.Networking | Warning | [ServerOnly] / [ClientOnly] requires AcaciaScript
 ACACIA104 | Acacia.Networking | Error | Unsupported [ServerRpc] / [ClientRpc] parameter type

@@ -9,4 +9,4 @@ hints:
   ScriptRegistration.g.cs
   ScriptSerializer.g.cs
 diagnostics:
-  ACACIA002 Error: Field 'Value' on 'Bonus' has unsupported ECS serialized type 'System.Int32?'. Use [NonSerialized] to exclude it, or use a supported fixed or dynamic serialized type.
+  ACASER001 Error: Field 'Value' on 'Bonus' uses 'System.Int32?', which the ECS data layer cannot store: it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out

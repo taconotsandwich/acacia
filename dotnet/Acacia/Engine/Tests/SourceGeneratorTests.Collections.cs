@@ -366,7 +366,7 @@ public partial class SourceGeneratorTests
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
 
         Diagnostic[] unsupportedTypes = diagnostics
-            .Where(diagnostic => diagnostic.Id == "ACACIA002")
+            .Where(diagnostic => diagnostic.Id == "ACASER001")
             .ToArray();
         Assert.Equal(4, unsupportedTypes.Length);
         Assert.Contains(unsupportedTypes, diagnostic => diagnostic.GetMessage().Contains("InvalidReferenceKeys"));

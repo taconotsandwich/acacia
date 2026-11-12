@@ -30,7 +30,7 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
 
         Assert.Equal(
-            new[] { "ACAPERSIST001: Persistence type 'MyGame.BadOptions' cannot be stored: field 'Grid' uses 'int[*,*]' (only one-dimensional arrays are supported)" },
+            new[] { "ACASER001: Field 'Grid' on 'MyGame.BadOptions' uses 'int[*,*]', which an options type cannot store: only one-dimensional arrays are supported" },
             diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken))
                 .Where(d => d.Severity == DiagnosticSeverity.Error)
                 .Select(d => d.Id + ": " + d.GetMessage(System.Globalization.CultureInfo.InvariantCulture)));
@@ -60,7 +60,9 @@ public partial class SourceGeneratorTests
 
         GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACAPERSIST003");
+        Assert.Contains(
+            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
+            d => d.Id == "ACASER001" && d.GetMessage().Contains("must be [Serializable]", StringComparison.Ordinal));
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -82,7 +84,9 @@ public partial class SourceGeneratorTests
 
         GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACAPERSIST002");
+        Assert.Contains(
+            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
+            d => d.Id == "ACASER005" && d.GetMessage() == "'Container.HiddenOptions' cannot be stored as an options type: generated code cannot name the type");
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -164,9 +168,9 @@ public partial class SourceGeneratorTests
         ImmutableArray<Diagnostic> allDiagnostics =
             diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)).ToImmutableArray();
         Assert.Contains(allDiagnostics, d =>
-            d.Id == "ACAPERSIST003" && d.GetMessage().Contains("Nested", StringComparison.Ordinal));
+            d.Id == "ACASER001" && d.GetMessage().Contains("Nested", StringComparison.Ordinal));
         Assert.Contains(allDiagnostics, d =>
-            d.Id == "ACAPERSIST003" && d.GetMessage().Contains("Values", StringComparison.Ordinal));
+            d.Id == "ACASER001" && d.GetMessage().Contains("Values", StringComparison.Ordinal));
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -260,7 +264,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(
             diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
-            d => d.Id == "ACAPERSIST001");
+            d => d.Id is "ACASER001" or "ACASER005");
         Assert.Single(result.GeneratedSources);
     }
 
@@ -530,7 +534,7 @@ public partial class SourceGeneratorTests
         Assert.Contains("ClassElements.element", messages, StringComparison.Ordinal);
         Assert.Contains("NestedCollections.element.Values", messages, StringComparison.Ordinal);
         Assert.Contains("exceeds the maximum nesting depth of 16", messages, StringComparison.Ordinal);
-        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Id == "ACASER001");
     }
 
     [Fact]
@@ -565,7 +569,7 @@ public partial class SourceGeneratorTests
         Diagnostic aggregateDiagnostic = Assert.Single(
             diagnostics.Where(diagnostic => diagnostic.Id == "ACACIA009"));
         Assert.Contains("Data.Unsupported", aggregateDiagnostic.GetMessage(), StringComparison.Ordinal);
-        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACASER001");
 
         string serializer = Assert.Single(
                 result.GeneratedSources,

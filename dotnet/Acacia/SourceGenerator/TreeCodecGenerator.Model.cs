@@ -26,24 +26,11 @@ namespace Acacia.SourceGenerator
             UInt64,
         }
 
-        internal enum ProblemKind
-        {
-            /// <summary>The type has no tree encoding.</summary>
-            UnsupportedType,
-
-            /// <summary>Generated code cannot name the type.</summary>
-            InaccessibleType,
-
-            /// <summary>A by-value class or struct without <c>[Serializable]</c>.</summary>
-            NeedsSerializable,
-        }
-
         /// <summary>Why a type or field has no codec: what is wrong, with which type, at which field path.</summary>
         internal sealed class Problem
         {
-            public Problem(ProblemKind kind, string type, string detail, IFieldSymbol? field = null)
+            public Problem(string type, string detail, IFieldSymbol? field = null)
             {
-                Kind = kind;
                 Type = type;
                 Detail = detail;
                 Field = field;
@@ -52,14 +39,11 @@ namespace Acacia.SourceGenerator
 
             private Problem(Problem inner, IFieldSymbol field)
             {
-                Kind = inner.Kind;
                 Type = inner.Type;
                 Detail = inner.Detail;
                 Field = field;
                 Path = inner.Path.Length == 0 ? field.Name : field.Name + "." + inner.Path;
             }
-
-            public ProblemKind Kind { get; }
 
             /// <summary>The offending type, as C# displays it.</summary>
             public string Type { get; }
@@ -74,10 +58,6 @@ namespace Acacia.SourceGenerator
 
             /// <summary>This problem seen from the field <paramref name="field"/> that leads to it.</summary>
             public Problem Under(IFieldSymbol field) => new Problem(this, field);
-
-            /// <summary>The problem as a sentence: the bare detail for the object itself, else the field path and type.</summary>
-            public string Describe() =>
-                Path.Length == 0 ? Detail : "field '" + Path + "' uses '" + Type + "' (" + Detail + ")";
         }
 
         /// <summary>

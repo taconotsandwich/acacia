@@ -13,7 +13,7 @@ public sealed class TreeScriptData : AcaciaData
 
 // Speed and Title live in native storage across a reload, so the script's tree holds
 // only the bare assets, the private one through an accessor. A data asset field is
-// rejected on scripts (ACACIA002), so the data asset below is read through the helper.
+// rejected on scripts (ACASER001), so the data asset below is read through the helper.
 internal partial class TreeScriptRoot : AcaciaScript
 {
 #pragma warning disable CS0649 // Native-backed: the engine binds them, nothing here assigns them.

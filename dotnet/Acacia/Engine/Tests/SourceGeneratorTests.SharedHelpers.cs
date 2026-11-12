@@ -68,7 +68,7 @@ public partial class SourceGeneratorTests
             }
             """);
 
-        Diagnostic error = Assert.Single(fixture.Errors, diagnostic => diagnostic.Id == "ACACIA702");
+        Diagnostic error = Assert.Single(fixture.Errors, diagnostic => diagnostic.Id == "ACASER001");
         Assert.Contains("'System.Collections.Generic.List<int>'", error.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("must be [Serializable]", error.GetMessage(), StringComparison.Ordinal);
     }

@@ -33,8 +33,7 @@ namespace Acacia.SourceGenerator
                         if (needsAccessor && IsNestedInGeneric(field.ContainingType))
                         {
                             model.Problem = new Problem(
-                                ProblemKind.InaccessibleType,
-                                field.ContainingType.ToDisplayString(),
+                                field.Type.ToDisplayString(),
                                 "a non-public field of a type nested in a generic type cannot be reached",
                                 field);
                             break;

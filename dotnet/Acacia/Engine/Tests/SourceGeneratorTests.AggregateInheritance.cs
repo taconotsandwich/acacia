@@ -85,7 +85,7 @@ public partial class SourceGeneratorTests
         Assert.Contains("HiddenData.Value", messages, StringComparison.Ordinal);
         Assert.Contains("hidden duplicate serialized field name 'Value'", messages, StringComparison.Ordinal);
         Assert.Contains("non-[Serializable] base type 'AggregateHierarchyValidation.PlainBase'", messages, StringComparison.Ordinal);
-        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACASER001");
 
         Assert.Empty(ReloadTreeKeys(output, "global::AggregateHierarchyValidation.InvalidHierarchyScript"));
     }
@@ -188,7 +188,7 @@ public partial class SourceGeneratorTests
         Assert.Contains("NestedRoot.Empty", messages, StringComparison.Ordinal);
         Assert.All(aggregateDiagnostics, diagnostic =>
             Assert.Contains("contains no serialized leaves", diagnostic.GetMessage(), StringComparison.Ordinal));
-        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACASER001");
 
         string manifestSource = Assert.Single(
                 result.GeneratedSources,
