@@ -23,14 +23,18 @@ pub(crate) struct ScriptRefresh {
 }
 
 impl ScriptRefresh {
+    /// An editor plugin image that is missing or outdated when the project
+    /// opens gets built once the save debounce passes, as an edit would.
     pub(crate) fn new(session: &EditorSession) -> Self {
         let project = PathBuf::from(session.project_path());
+        let sources = script_sources(&project).unwrap_or_default();
+        let outdated = editor_image_outdated(&project, &sources);
         Self {
-            sources: script_sources(&project).unwrap_or_default(),
+            sources,
             project,
             scanned_at: None,
-            changed_at: None,
-            native_changed: false,
+            changed_at: outdated.then(Instant::now),
+            native_changed: outdated,
         }
     }
 
@@ -77,6 +81,9 @@ impl ScriptRefresh {
             native_changed |= enabled && native_sources_changed(&self.sources, &sources);
             self.sources = sources;
         }
+        // Any build brings the editor's plugins up to date, whether or not
+        // edits are watched.
+        native_changed |= editor_image_outdated(&self.project, &self.sources);
         self.changed_at = None;
         self.native_changed = false;
         native_changed
@@ -85,6 +92,29 @@ impl ScriptRefresh {
     pub(crate) fn native_build_failed(&mut self) {
         self.native_changed = true;
     }
+}
+
+/// Whether the project opts plugins in to the editor and their published image
+/// is missing, built for other plugins, or older than a watched native source.
+/// It reads the manifest and the image pointer only; Cargo never runs.
+fn editor_image_outdated(project: &Path, sources: &BTreeMap<PathBuf, SourceStamp>) -> bool {
+    if project.as_os_str().is_empty() {
+        return false;
+    }
+    let Ok(manifest) = acacia_project::manifest::ProjectManifest::load(project) else {
+        return false;
+    };
+    if !manifest.native_plugins.values().any(|plugin| plugin.editor) {
+        return false;
+    }
+    let pointer = acacia_project::native_plugins::editor_native::pointer(project);
+    let Ok(built) = pointer.metadata().and_then(|metadata| metadata.modified()) else {
+        return true;
+    };
+    acacia_project::native_plugins::editor_native::EditorNativeImage::load(project).is_err()
+        || sources
+            .values()
+            .any(|stamp| stamp.native && stamp.modified.is_some_and(|modified| modified > built))
 }
 
 fn native_sources_changed(

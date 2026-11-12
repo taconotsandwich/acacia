@@ -47,3 +47,98 @@ fn a_plugin_in_the_editor_is_watched_without_rust_scripts() {
         .map(PathBuf::from)
     );
 }
+
+const EDITOR_MANIFEST: &str = "[project]\nname = \"watch\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = { path = \"plugins/opted\", importers = false, editor = true }\n";
+
+fn editor_project(manifest: &str) -> tempfile::TempDir {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("acacia.toml"), manifest).unwrap();
+    let source = temp.path().join("plugins/opted/src/lib.rs");
+    std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+    std::fs::write(&source, "").unwrap();
+    std::fs::write(temp.path().join("plugins/opted/Cargo.toml"), "").unwrap();
+    temp
+}
+
+fn touch(path: &Path, modified: SystemTime) {
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+}
+
+/// Publish the image a build for `declared` plugins would leave, with every
+/// watched source an hour older than it.
+fn publish_image(project: &Path, declared: &[&str]) {
+    let canonical = project.canonicalize().unwrap();
+    let declared: Vec<_> = declared
+        .iter()
+        .map(|key| {
+            serde_json::json!([
+                key,
+                canonical.join("plugins").join(key),
+                { "default-features": true, "features": [] },
+            ])
+        })
+        .collect();
+    let pointer = acacia_project::native_plugins::editor_native::pointer(project);
+    std::fs::create_dir_all(pointer.parent().unwrap()).unwrap();
+    std::fs::write(
+        &pointer,
+        serde_json::json!({ "plugins": [], "project": canonical, "declared": declared })
+            .to_string(),
+    )
+    .unwrap();
+    let earlier = SystemTime::now() - Duration::from_secs(3600);
+    for file in ["plugins/opted/src/lib.rs", "plugins/opted/Cargo.toml"] {
+        touch(&project.join(file), earlier);
+    }
+}
+
+fn outdated(project: &Path) -> bool {
+    editor_image_outdated(project, &script_sources(project).unwrap())
+}
+
+#[test]
+fn an_editor_image_never_built_is_outdated() {
+    let project = editor_project(EDITOR_MANIFEST);
+
+    assert!(outdated(project.path()));
+}
+
+#[test]
+fn an_editor_image_newer_than_its_sources_is_current() {
+    let project = editor_project(EDITOR_MANIFEST);
+    publish_image(project.path(), &["opted"]);
+
+    assert!(!outdated(project.path()));
+}
+
+#[test]
+fn a_source_edited_after_the_editor_image_outdates_it() {
+    let project = editor_project(EDITOR_MANIFEST);
+    publish_image(project.path(), &["opted"]);
+    touch(
+        &project.path().join("plugins/opted/src/lib.rs"),
+        SystemTime::now() + Duration::from_secs(60),
+    );
+
+    assert!(outdated(project.path()));
+}
+
+#[test]
+fn an_editor_image_of_other_plugins_is_outdated() {
+    let project = editor_project(EDITOR_MANIFEST);
+    publish_image(project.path(), &[]);
+
+    assert!(outdated(project.path()));
+}
+
+#[test]
+fn a_project_without_editor_plugins_has_no_image_to_build() {
+    let project = editor_project(&EDITOR_MANIFEST.replace(", editor = true", ""));
+
+    assert!(!outdated(project.path()));
+}

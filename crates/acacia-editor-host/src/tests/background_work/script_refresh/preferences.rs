@@ -116,3 +116,17 @@ fn manual_build_captures_a_rust_save_before_the_next_background_tick() {
     f.tick(QUIET * 2);
     assert_eq!(f.builds(), 1);
 }
+
+#[test]
+fn manual_build_brings_editor_plugins_up_to_date_when_auto_refresh_is_off() {
+    let mut f = Fixture::with_editor_plugin();
+    user_preferences(&f, false);
+    f.tick(QUIET * 2);
+    assert_eq!(f.builds(), 0);
+    let start = f
+        .background
+        .start_script_build(&mut f.session.borrow_mut(), false);
+    assert!(start.worker_started);
+    f.finish();
+    assert_eq!(*f.builder.requests.lock().unwrap(), [true]);
+}

@@ -66,6 +66,16 @@ impl Fixture {
     }
 
     fn with_native(native: bool) -> Self {
+        Self::with_plugin(native, false)
+    }
+
+    /// A project whose native plugin also runs in the editor, which has
+    /// never built it.
+    fn with_editor_plugin() -> Self {
+        Self::with_plugin(true, true)
+    }
+
+    fn with_plugin(native: bool, editor: bool) -> Self {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         std::fs::create_dir_all(root.join("assets/scripts/csharp")).unwrap();
@@ -81,7 +91,8 @@ impl Fixture {
         )
         .unwrap();
         if native {
-            std::fs::write(root.join("acacia.toml"), "[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n[native_plugins]\ngame = { path = \"gameplay\", importers = false }\n").unwrap();
+            let editor = if editor { ", editor = true" } else { "" };
+            std::fs::write(root.join("acacia.toml"), format!("[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n[native_plugins]\ngame = {{ path = \"gameplay\", importers = false{editor} }}\n")).unwrap();
             std::fs::create_dir_all(root.join("gameplay/src")).unwrap();
             std::fs::write(
                 root.join("gameplay/Cargo.toml"),
