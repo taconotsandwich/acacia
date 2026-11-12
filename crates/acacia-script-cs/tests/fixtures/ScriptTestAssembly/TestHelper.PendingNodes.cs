@@ -65,7 +65,7 @@ public static partial class TestHelper
         try
         {
             EnsureGeneratedRuntime();
-            var assetId = AssetId.From(UuidConvert.FromBigEndian(assetIdPtr));
+            var assetId = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetIdPtr, 16)));
 
             MarkScriptThread();
             if (MarshalHelper.GetBehaviour(gcHandle) is not SerializedNodeSpawner spawner)
