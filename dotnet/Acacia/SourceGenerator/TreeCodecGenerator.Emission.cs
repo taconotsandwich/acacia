@@ -45,8 +45,8 @@ namespace Acacia.SourceGenerator
                 {
                     _sb.Append("            TreeSerializer.Register<").Append(model.Code).Append(">(W_").Append(model.Index)
                         .Append(", static (ref ").Append(model.Code).Append(" value, Dictionary<string, object> table, TreeReader r) => R_")
-                        .Append(model.Index).Append("(ref value, table, r, 0), static () => new ").Append(model.Code)
-                        .Append("(), owned: ").Append(model.Owned ? "true" : "false").AppendLine(");");
+                        .Append(model.Index).Append("(ref value, table, r, 0), ").Append(Create(model))
+                        .Append(", owned: ").Append(model.Owned ? "true" : "false").AppendLine(");");
                 }
                 _sb.AppendLine("        }");
                 foreach (ObjectModel model in objects)

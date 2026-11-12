@@ -97,16 +97,15 @@ namespace Acacia.SourceGenerator
             public string Run { get; }
         }
 
-        // An EditorWindow subclass, whether the generated code can construct
-        // it, and the fields a reload keeps as (declaring type, field name).
+        // An EditorWindow subclass and whether the generated code can construct
+        // it. The tree codec generator emits the codec for the fields a reload keeps.
         private sealed class EditorWindowModel
         {
-            public EditorWindowModel(string typeName, string codeName, bool creatable, WindowCodecModel codec, string? descriptor)
+            public EditorWindowModel(string typeName, string codeName, bool creatable, string? descriptor)
             {
                 TypeName = typeName;
                 CodeName = codeName;
                 Creatable = creatable;
-                Codec = codec;
                 Descriptor = descriptor;
             }
 
@@ -114,7 +113,6 @@ namespace Acacia.SourceGenerator
             public string CodeName { get; }
             public bool Creatable { get; }
             public string? Descriptor { get; }
-            public WindowCodecModel Codec { get; }
         }
 
         private static void RegisterEditorDeclarations(IncrementalGeneratorInitializationContext context)
@@ -133,8 +131,6 @@ namespace Acacia.SourceGenerator
                     spc.AddSource(
                         "EditorDeclarations.g.cs",
                         SourceText.From(BuildEditorDeclarations(result), Encoding.UTF8));
-                    if (result.Windows.Count != 0)
-                        spc.AddSource("EditorWindowCodecs.g.cs", SourceText.From(BuildWindowCodecs(result), Encoding.UTF8));
                 }
             });
         }
@@ -282,13 +278,9 @@ namespace Acacia.SourceGenerator
                 return;
             if (OverridesWindowUpdate(type, windowBase))
                 scan.WindowUpdates.Add(MetadataFullName(type));
-            WindowCodecModel codec;
-            try { codec = BuildWindowCodec(compilation, type, windowBase); }
-            catch (WindowCodecError error)
+            if (WindowStateDiagnostic(compilation, type, windowBase) is { } invalid)
             {
-                scan.Diagnostics.Add(Diagnostic.Create(InvalidWindowStateRule,
-                    error.Symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? type.Locations.FirstOrDefault(),
-                    error.Message));
+                scan.Diagnostics.Add(invalid);
                 return;
             }
             if (IsInGenericType(type) || !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
@@ -299,7 +291,6 @@ namespace Acacia.SourceGenerator
                 MetadataFullName(type),
                 type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                 creatable,
-                codec,
                 descriptor));
         }
 
@@ -416,22 +407,10 @@ namespace Acacia.SourceGenerator
             foreach (string typeName in scan.WindowUpdates)
                 sb.Append("            table.WindowUpdates(")
                     .Append(SymbolDisplay.FormatLiteral(typeName, true)).AppendLine(");");
-            for (int windowIndex = 0; windowIndex < scan.Windows.Count; windowIndex++)
+            foreach (EditorWindowModel window in scan.Windows)
             {
-                EditorWindowModel window = scan.Windows[windowIndex];
-                sb.Append("            table.Window(typeof(").Append(window.CodeName).Append("), ")
-                    .Append(window.Creatable ? "static () => new " + window.CodeName + "()" : "null")
-                    .AppendLine(", new global::Acacia.Editor.EditorWindowField[]")
-                    .AppendLine("            {");
-                foreach (WindowFieldModel field in window.Codec.Fields)
-                {
-                    sb.Append("                new global::Acacia.Editor.EditorWindowField(")
-                        .Append(GeneratorStrings.Quote(MetadataFullName(field.Field.ContainingType))).Append(", ")
-                        .Append(GeneratorStrings.Quote(field.Field.Name)).Append(", ").Append(GeneratorStrings.Quote(field.Schema)).AppendLine("),");
-                }
-
-                sb.Append("            }, new global::Acacia.Editor.EditorWindowCodec(WindowCodec_")
-                    .Append(windowIndex).Append(".Save, WindowCodec_").Append(windowIndex).Append(".Load)");
+                sb.Append("            table.Window<").Append(window.CodeName).Append(">(")
+                    .Append(window.Creatable ? "static () => new " + window.CodeName + "()" : "null");
                 if (window.Descriptor is not null)
                     sb.Append(", ").Append(window.Descriptor);
                 sb.AppendLine(");");

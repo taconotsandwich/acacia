@@ -1,6 +1,5 @@
 hints:
   EditorDeclarations.g.cs
-  EditorWindowCodecs.g.cs
   FieldMetadata.g.cs
   GeneratedBehaviorManifest.g.cs
   GeneratedDescriptorManifest.g.cs
@@ -11,4 +10,5 @@ hints:
   ScriptFieldAccessors.g.cs
   ScriptRegistration.g.cs
   ScriptSerializer.g.cs
+  TreeCodecs.g.cs
 diagnostics:

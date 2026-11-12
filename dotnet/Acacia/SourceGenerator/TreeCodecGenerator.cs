@@ -43,6 +43,7 @@ namespace Acacia.SourceGenerator
             List<ObjectModel> objects = builder.Resolve();
             diagnostics.AddRange(DataAssetDiagnostics(builder.Objects));
             diagnostics.AddRange(DataAssetReferenceDiagnostics(builder.Objects));
+            diagnostics.AddRange(WindowDiagnostics(builder.Objects));
             return objects.Count == 0 ? null : new Emitter().Emit(objects);
         }
     }

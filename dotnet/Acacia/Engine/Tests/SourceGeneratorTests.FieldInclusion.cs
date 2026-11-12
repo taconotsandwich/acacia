@@ -189,6 +189,7 @@ public partial class SourceGeneratorTests
     {
         EditorFixture fixture = RunEditorGenerator("""
             using Acacia.Editor.Windows;
+            using Acacia.Engine.Serialization;
 
             namespace Probe
             {
@@ -199,17 +200,28 @@ public partial class SourceGeneratorTests
                 }
 
                 public sealed class Panel : BasePanel { public new int Value; }
+
+                public static class Pins
+                {
+                    public static byte[] Save()
+                    {
+                        var panel = new Panel { Kept = 1, Value = 2 };
+                        ((BasePanel)panel).Value = 3;
+                        return TreeSerializer.Write(panel);
+                    }
+                }
             }
             """);
 
         Assert.Empty(fixture.Errors);
-        string codec = Assert.Single(
-            fixture.Output.SyntaxTrees,
-            tree => tree.FilePath.EndsWith("EditorWindowCodecs.g.cs", StringComparison.Ordinal))
-            .ToString();
-        Assert.Contains("\"EditorDeclarationFixture:Probe.Panel:Value|", codec, StringComparison.Ordinal);
-        Assert.Contains("\"EditorDeclarationFixture:Probe.BasePanel:Kept|", codec, StringComparison.Ordinal);
-        Assert.DoesNotContain("Probe.BasePanel:Value|", codec, StringComparison.Ordinal);
+        fixture.Run(declared =>
+        {
+            Type pins = declared.Fixture.GetType("Probe.Pins", throwOnError: true)!;
+            Dictionary<string, object> table =
+                Serialization.BinaryValueReader.DecodeTable((byte[])pins.GetMethod("Save")!.Invoke(null, null)!);
+            Assert.Equal(new[] { "Kept", "Value" }, table.Keys.ToArray());
+            Assert.Equal(2L, table["Value"]);
+        });
     }
 
     private static IEnumerable<string?> EcsFieldNames(GeneratorRunResult result, string section)

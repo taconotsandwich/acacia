@@ -173,6 +173,7 @@ public partial class SourceGeneratorTests
 
         Diagnostic error = Assert.Single(fixture.Errors);
         Assert.Equal("ACACIA702", error.Id);
+        Assert.Contains("field 'Head' uses 'Probe.Node'", error.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("needs an accessible parameterless constructor", error.GetMessage(), StringComparison.Ordinal);
     }
 
