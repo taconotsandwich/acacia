@@ -62,6 +62,39 @@ public sealed class AuthoredValueDecodingTests
         Assert.Contains(message, DecodeError<PropertyValue>(value));
     }
 
+    [Fact]
+    public void Colors_TakeThreeOrFourChannels_AndAlphaDefaultsToOne()
+    {
+        var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject
+        {
+            ["Tint"] = new JsonArray(0.25, 0.5, 0.75),
+        });
+        Assert.Equal(new Color(0.25f, 0.5f, 0.75f, 1f), target.Get(s => s.Tint));
+
+        var three = Decode<PropertyValue>("""{"kind":"Color","colorValue":[0.25,0.5,0.75]}""");
+        Assert.Equal(new Color(0.25f, 0.5f, 0.75f, 1f), three.ColorValue);
+        var four = Decode<PropertyValue>("""{"kind":"Color","colorValue":[0.25,0.5,0.75,0.5]}""");
+        Assert.Equal(new Color(0.25f, 0.5f, 0.75f, 0.5f), four.ColorValue);
+    }
+
+    [Theory]
+    [InlineData("[1,1]", 2)]
+    [InlineData("[1,1,1,1,1]", 5)]
+    public void Colors_RejectAnyOtherChannelCount(string channels, int count)
+    {
+        var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject
+        {
+            ["Tint"] = JsonNode.Parse(channels),
+        });
+        Assert.Contains(
+            $"'Tint' expected 3 to 4 numbers, found {count}",
+            Assert.Throws<FormatException>(() => target.Get(s => s.Tint)).Message);
+
+        Assert.Contains(
+            $"field 'colorValue' requires 3 to 4 numbers, got {count}",
+            DecodeError<PropertyValue>($$"""{"kind":"Color","colorValue":{{channels}}}"""));
+    }
+
     internal static T Decode<T>(string value)
     {
         var response = NativeEditorHostWire.DeserializeResponse(Envelope(value), typeof(T));

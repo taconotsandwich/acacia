@@ -300,10 +300,11 @@ internal static partial class NativeEditorHostWire
         return new Quaternion(values[0], values[1], values[2], values[3]);
     }
 
+    // A colour is three or four channels everywhere; alpha defaults to 1.
     private static Color ColorValue(EditorHostWireValue value, string name)
     {
-        var values = FiniteF32List(value, name, 4, 4);
-        return new Color(values[0], values[1], values[2], values[3]);
+        var values = FiniteF32List(value, name, 3, 4);
+        return new Color(values[0], values[1], values[2], values.Length == 4 ? values[3] : 1f);
     }
 
     private static float[] FiniteF32List(EditorHostWireValue value, string name, int least, int most)
