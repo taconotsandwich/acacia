@@ -202,4 +202,5 @@ fn managed_reference_script_state(
 }
 
 mod foreign;
+mod generic;
 mod lifecycle;

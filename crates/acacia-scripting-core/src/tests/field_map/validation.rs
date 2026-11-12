@@ -92,6 +92,38 @@ fn field_map_parses_normalized_reference_contracts_types_and_role_bindings() {
 }
 
 #[test]
+fn field_map_accepts_closed_generic_reference_type_names() {
+    let metadata = parse_field_map(&build_named_reference_field_map_bin(
+        "Game.IEffect<Game.Fire>",
+        "Game.Burn<Game.Fire>",
+    ))
+    .unwrap();
+
+    assert_eq!(
+        metadata.reference_contracts[0].declared_type,
+        "Game.IEffect<Game.Fire>"
+    );
+    assert_eq!(
+        metadata.reference_types[0].full_name,
+        "Game.Burn<Game.Fire>"
+    );
+}
+
+#[test]
+fn field_map_rejects_a_malformed_reference_type_name() {
+    let error =
+        parse_field_map(&build_named_reference_field_map_bin("Game.IEffect<Game.Fire", "Game.Burn"))
+            .unwrap_err();
+
+    assert!(
+        error
+            .to_string()
+            .contains("reference contract declaredType has invalid canonical type name"),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
 fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
     assert_eq!(super::element_fixed_size(FIELD_TAG_REFERENCE_RID), Some(8));
     let field = FieldEntry {

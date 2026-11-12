@@ -10,26 +10,30 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public partial class DataAssetTests
 {
+    /// <summary>The plan's <c>AbilityData</c> example.</summary>
+    private const string AbilityExample = """
+        type = "AbilityData"
+        abilityName = "Toxic Detonation"
+        cooldown = { min = 1.0, max = 2.5 }
+        [[actions]]
+        type = "ApplyDamageAction"
+        damageType = "Poison"
+        rawDamage = { inputType = "EffectStacks", multiplier = 3.0 }
+        [[actions]]
+        type = "CompareStatusAction"
+        op = "GreaterThan"
+        [actions.actionToExecute]
+        type = "ApplyHealAction"
+        [[onHit]]
+        type = "Burn"
+        dps = 4.0
+        """;
+
     [Fact]
-    public void Load_AReferenceNamesItsImplementationWithType()
+    public void Load_AReferenceNamesItsImplementationWithType() => AssertAbilityExample(LoadAbility(AbilityExample));
+
+    private static void AssertAbilityExample(AbilityData ability)
     {
-        const string toml = """
-            type = "AbilityData"
-            abilityName = "Toxic Detonation"
-            cooldown = { min = 1.0, max = 2.5 }
-            [[actions]]
-            type = "ApplyDamageAction"
-            damageType = "Poison"
-            rawDamage = { inputType = "EffectStacks", multiplier = 3.0 }
-            [[actions]]
-            type = "CompareStatusAction"
-            op = "GreaterThan"
-            [actions.actionToExecute]
-            type = "ApplyHealAction"
-            """;
-
-        AbilityData ability = LoadAbility(toml);
-
         Assert.Equal("Toxic Detonation", ability.abilityName);
         Assert.Equal((1f, 2.5f), (ability.cooldown.min, ability.cooldown.max));
         Assert.Equal(2, ability.actions.Count);
@@ -38,6 +42,7 @@ public partial class DataAssetTests
         var compare = Assert.IsType<CompareStatusAction>(ability.actions[1]);
         Assert.Equal(ComparisonOperator.GreaterThan, compare.op);
         Assert.Equal(5f, Assert.IsType<ApplyHealAction>(compare.actionToExecute).amount);
+        Assert.Equal(4f, Assert.IsType<Burn<Fire>>(Assert.Single(ability.onHit)).dps);
     }
 
     [Fact]
@@ -46,6 +51,27 @@ public partial class DataAssetTests
         AbilityData ability = LoadAbility("type = \"AbilityData\"\n[[actions]]\ntype = \"Acacia.Engine.Tests.Abilities.ApplyHealAction\"\namount = 2.0\n");
 
         Assert.Equal(2f, Assert.IsType<ApplyHealAction>(Assert.Single(ability.actions)).amount);
+    }
+
+    [Fact]
+    public void Load_AGenericImplementationTakesItsTypeArgumentsFromTheField()
+    {
+        AbilityData ability = LoadAbility(
+            "type = \"AbilityData\"\n[[onHit]]\ntype = \"Acacia.Engine.Tests.Abilities.Burn<Acacia.Engine.Tests.Abilities.Fire>\"\ndps = 2.0\n");
+
+        Assert.Equal(2f, Assert.IsType<Burn<Fire>>(Assert.Single(ability.onHit)).dps);
+    }
+
+    [Fact]
+    public void Write_AGenericImplementationIsNamedByItsClosedName()
+    {
+        var ability = new AbilityData();
+        ability.onHit.Add(new Burn<Fire> { dps = 1f });
+
+        Dictionary<string, object> table = TreeSerializer.WriteTable(ability);
+
+        var burn = Assert.IsType<Dictionary<string, object>>(Assert.Single(Assert.IsType<List<object>>(table["onHit"])));
+        Assert.Equal("Acacia.Engine.Tests.Abilities.Burn<Acacia.Engine.Tests.Abilities.Fire>", burn["$type"]);
     }
 
     [Theory]

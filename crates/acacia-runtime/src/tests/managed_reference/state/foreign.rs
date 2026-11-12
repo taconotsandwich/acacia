@@ -230,7 +230,10 @@ impl ForeignPlay {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn field_offset(layout: &acacia_scripting_core::field_map::FieldBlobEntry, name: &str) -> usize {
+pub(super) fn field_offset(
+    layout: &acacia_scripting_core::field_map::FieldBlobEntry,
+    name: &str,
+) -> usize {
     usize::from(
         layout
             .fields
@@ -242,7 +245,7 @@ fn field_offset(layout: &acacia_scripting_core::field_map::FieldBlobEntry, name:
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn i32_at(bytes: &[u8], offset: usize) -> i32 {
+pub(super) fn i32_at(bytes: &[u8], offset: usize) -> i32 {
     i32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
 }
 

@@ -28,12 +28,15 @@ namespace Acacia.SourceGenerator
 
             /// <summary>
             /// The concrete types a <c>[Reference]</c> field can hold, ordered by canonical name.
-            /// False when the reference model rejects the field.
+            /// False when the reference model rejects the field. <paramref name="unclosed"/> is
+            /// why a generic implementation of the field's base cannot be closed from it, if one
+            /// cannot: the model leaves it out, which a tree must not do silently.
             /// </summary>
-            internal bool TryAnalyze(IFieldSymbol field, out List<INamedTypeSymbol> implementers)
+            internal bool TryAnalyze(IFieldSymbol field, out List<INamedTypeSymbol> implementers, out string? unclosed)
             {
                 implementers = new List<INamedTypeSymbol>();
                 ReferenceContractInfo? contract = _builder.AnalyzeField(field);
+                unclosed = _builder.Unclosed(field);
                 if (contract == null)
                     return false;
                 foreach (ReferenceImplementerInfo implementer in contract.Implementers)
@@ -52,6 +55,10 @@ namespace Acacia.SourceGenerator
             /// <summary>The implementer symbol the model accepted under <paramref name="canonicalName"/>.</summary>
             internal INamedTypeSymbol? QueuedImplementer(string canonicalName) =>
                 _queuedTypes.Keys.FirstOrDefault(type => type.CanonicalName() == canonicalName);
+
+            /// <summary>Why a generic implementation of <paramref name="field"/>'s base cannot be closed from it, or null.</summary>
+            internal string? Unclosed(IFieldSymbol field) =>
+                _unclosed.TryGetValue(field, out string? detail) ? detail : null;
         }
     }
 }

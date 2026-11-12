@@ -8,6 +8,7 @@ public sealed class AbilityData : AcaciaData
     public string abilityName = "";
     public Range<float> cooldown;
     [Reference] public List<AbilityAction> actions = new();
+    [Reference] public List<IEffect<Fire>> onHit = new();
 }
 
 [Serializable]
@@ -65,4 +66,20 @@ public sealed class CompareStatusAction : AbilityAction
 public sealed class ApplyHealAction : AbilityAction
 {
     public float amount = 5f;
+}
+
+/// <summary>An element an effect applies, closing <see cref="IEffect{TElement}"/>.</summary>
+public sealed class Fire
+{
+}
+
+public interface IEffect<TElement>
+{
+}
+
+/// <summary>A generic implementation: <c>IEffect&lt;Fire&gt;</c> closes it as <c>Burn&lt;Fire&gt;</c>.</summary>
+[Serializable]
+public sealed class Burn<T> : IEffect<T>
+{
+    public float dps;
 }

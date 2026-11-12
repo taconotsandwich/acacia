@@ -133,6 +133,67 @@ public partial class SourceGeneratorTests
         Assert.Contains("string type = r.TypeName(table, N_", codecs, StringComparison.Ordinal);
     }
 
+    private const string Effects = """
+        public sealed class Fire { }
+        public interface IEffect<TElement> { }
+        [Serializable] public sealed class Burn<T> : IEffect<T> { public float dps; }
+        """;
+
+    private const string OnHit = """
+        public sealed class AbilityData : AcaciaData
+        {
+            [Reference] public List<IEffect<Fire>> onHit = new();
+        }
+        """;
+
+    [Fact]
+    public void DataAssets_AGenericImplementationTakesItsTypeArgumentsFromTheField()
+    {
+        GeneratorRunResult result = RunTreeCodecGenerator(
+            AbilitySource(Effects, OnHit), out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string codecs = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        Assert.Contains("= { \"Burn\", \"Game.Burn<Game.Fire>\" };", codecs, StringComparison.Ordinal);
+        Assert.Contains("new global::Game.Burn<global::Game.Fire>()", codecs, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(
+        "[Serializable] public sealed class Spread<T, TRadius> : IEffect<T> { }",
+        "generic implementation 'Game.Spread<T, TRadius>' for 'Game.IEffect<Game.Fire>' has type parameters that cannot be inferred from the closed contract")]
+    [InlineData(
+        "[Serializable] public sealed class Chill<T> : IEffect<T> where T : struct { }",
+        "generic implementation 'Game.Chill<T>' cannot be constructed for closed contract 'Game.IEffect<Game.Fire>' because its generic constraints are not satisfied")]
+    public void DataAssets_AGenericImplementationThatCannotBeClosedIsAnError(string implementation, string reason)
+    {
+        RunTreeCodecGenerator(
+            AbilitySource(Effects + "\n" + implementation, OnHit), out _, out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic error = Assert.Single(diagnostics);
+        Assert.Equal(("ACAPERSIST001", DiagnosticSeverity.Error), (error.Id, error.Severity));
+        Assert.Contains(reason, error.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Equal("onHit", LocationText(error));
+    }
+
+    [Theory]
+    [InlineData("[Serializable] public sealed class Spread<T, TRadius> : IEffect<T> { }", "cannot be inferred from the closed contract")]
+    [InlineData("[Serializable] public sealed class Chill<T> : IEffect<T> where T : struct { }", "generic constraints are not satisfied")]
+    public void ScriptReferences_AGenericImplementationThatCannotBeClosedIsAnError(string implementation, string reason)
+    {
+        string source = AbilitySource(Effects + "\n" + implementation, """
+            public partial class Caster : AcaciaScript
+            {
+                [Reference] public IEffect<Fire>? effect;
+            }
+            """);
+
+        RunBehaviourGenerator(source, out _, out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic error = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "ACACIA013");
+        Assert.Contains(reason, error.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
     private static string AbilitySource(string types, string members) => $$"""
         using System;
         using System.Collections.Generic;

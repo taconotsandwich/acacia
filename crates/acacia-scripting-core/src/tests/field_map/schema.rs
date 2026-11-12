@@ -342,7 +342,11 @@ fn write_test_string(data: &mut Vec<u8>, value: &str) {
 }
 
 fn build_reference_field_map_bin() -> Vec<u8> {
-    let implementer_name = "Game.FireAbility";
+    build_named_reference_field_map_bin("Game.IAbility", "Game.FireAbility")
+}
+
+/// The reference fixture with its contract and its one implementer renamed.
+fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &str) -> Vec<u8> {
     let implementer_id = xxhash_rust::xxh64::xxh64(implementer_name.as_bytes(), 0);
     let script_entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
@@ -419,7 +423,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
         },
     };
     let contract = ReferenceContract {
-        declared_type: "Game.IAbility".into(),
+        declared_type: declared_type.into(),
         implementers: vec![ReferenceImplementer {
             full_name: implementer_name.into(),
             type_id: implementer_id,
@@ -478,7 +482,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     data.extend_from_slice(MAGIC);
     data.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
-    write_test_string(&mut data, "Game.IAbility");
+    write_test_string(&mut data, declared_type);
     data.extend_from_slice(&1u16.to_le_bytes());
     write_test_string(&mut data, implementer_name);
     data.extend_from_slice(&implementer_id.to_le_bytes());

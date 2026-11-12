@@ -5,7 +5,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 
-use crate::{DescriptorError, DescriptorKey, DescriptorRef};
+use crate::{DescriptorError, DescriptorKey, DescriptorRef, is_canonical_type_name};
 
 #[cfg(feature = "authoring")]
 use serde::{Deserialize, Serialize};
@@ -150,18 +150,18 @@ pub struct ReferenceContract {
 
 impl ReferenceContract {
     fn validate(&self) -> Result<(), String> {
-        if !is_valid_dotted_type_name(&self.declared_type) {
+        if !is_canonical_type_name(&self.declared_type) {
             return Err(format!(
-                "declared_type '{}' is not a valid dotted type name",
+                "declared_type '{}' is not a canonical type name",
                 self.declared_type
             ));
         }
 
         let mut previous: Option<&ReferenceImplementer> = None;
         for implementer in &self.implementers {
-            if !is_valid_dotted_type_name(&implementer.full_name) {
+            if !is_canonical_type_name(&implementer.full_name) {
                 return Err(format!(
-                    "implementer full_name '{}' is not a valid dotted type name",
+                    "implementer full_name '{}' is not a canonical type name",
                     implementer.full_name
                 ));
             }
@@ -196,17 +196,6 @@ impl ReferenceContract {
 
         Ok(())
     }
-}
-
-fn is_valid_dotted_type_name(value: &str) -> bool {
-    !value.is_empty()
-        && value.split('.').all(|segment| {
-            let mut characters = segment.chars();
-            characters
-                .next()
-                .is_some_and(|character| character == '_' || character.is_alphabetic())
-                && characters.all(|character| character == '_' || character.is_alphanumeric())
-        })
 }
 
 pub(crate) fn dotnet_ordinal_compare(left: &str, right: &str) -> Ordering {

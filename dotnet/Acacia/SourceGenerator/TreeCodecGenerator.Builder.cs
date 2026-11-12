@@ -261,8 +261,10 @@ namespace Acacia.SourceGenerator
                 ITypeSymbol type = field.Type;
                 if (!IsAccessible(type))
                     return Unsupported(type, ProblemKind.InaccessibleType, "generated code cannot name the type");
-                if (!_references.TryAnalyze(field, out List<INamedTypeSymbol> implementers))
+                if (!_references.TryAnalyze(field, out List<INamedTypeSymbol> implementers, out string? unclosed))
                     return Unsupported(type, ProblemKind.UnsupportedType, "the [Reference] field is not supported; see the [Reference] diagnostics");
+                if (unclosed != null)
+                    return Unsupported(type, ProblemKind.UnsupportedType, unclosed);
                 ITypeSymbol role = RoleOf(type);
                 var models = implementers.Select(implementer => Object(implementer, dataAsset: false)).ToList();
                 Shape reference = Cached(Shape.Reference(
