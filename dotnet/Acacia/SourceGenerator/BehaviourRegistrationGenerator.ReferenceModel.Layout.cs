@@ -63,7 +63,7 @@ namespace Acacia.SourceGenerator
                     return true;
                 }
 
-                if (IsDictionaryType(field.Type, out ITypeSymbol? keyType, out _))
+                if (GeneratorTypes.IsDictionaryType(field.Type, out ITypeSymbol? keyType, out _))
                 {
                     error = $"dictionary key type '{keyType!.ClrName()}' must be a supported " +
                         "scalar, enum, string, or reference-free valid [Serializable] struct layout";
@@ -264,14 +264,14 @@ namespace Acacia.SourceGenerator
                     error = null;
                     return true;
                 }
-                if (IsListType(field.Type, out ITypeSymbol? listElement) ||
-                    IsHashSetType(field.Type, out listElement))
+                if (GeneratorTypes.IsListType(field.Type, out ITypeSymbol? listElement) ||
+                    GeneratorTypes.IsHashSetType(field.Type, out listElement))
                 {
                     roleType = listElement;
                     error = null;
                     return true;
                 }
-                if (IsDictionaryType(field.Type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
+                if (GeneratorTypes.IsDictionaryType(field.Type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
                 {
                     if (keyType != null &&
                         keyType.SpecialType != SpecialType.System_String &&

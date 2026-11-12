@@ -82,9 +82,9 @@ namespace Acacia.SourceGenerator
         private static bool IsDirectReferenceFieldType(ITypeSymbol type)
             => IsDirectReferenceType(type) &&
                 type is not IArrayTypeSymbol &&
-                !IsListType(type, out _) &&
-                !IsHashSetType(type, out _) &&
-                !IsDictionaryType(type, out _, out _);
+                !GeneratorTypes.IsListType(type, out _) &&
+                !GeneratorTypes.IsHashSetType(type, out _) &&
+                !GeneratorTypes.IsDictionaryType(type, out _, out _);
 
         private static bool IsAssignableTo(INamedTypeSymbol candidate, ITypeSymbol contract)
         {

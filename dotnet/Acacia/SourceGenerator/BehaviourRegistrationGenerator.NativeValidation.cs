@@ -335,7 +335,7 @@ namespace Acacia.SourceGenerator
                 return roles;
             }
 
-            if (IsListType(type, out ITypeSymbol? listElement) &&
+            if (GeneratorTypes.IsListType(type, out ITypeSymbol? listElement) &&
                 listElement is INamedTypeSymbol listAggregate &&
                 IsSerializableAggregateType(listAggregate))
             {
@@ -343,7 +343,7 @@ namespace Acacia.SourceGenerator
                 return roles;
             }
 
-            if (IsHashSetType(type, out ITypeSymbol? setElement) &&
+            if (GeneratorTypes.IsHashSetType(type, out ITypeSymbol? setElement) &&
                 setElement is INamedTypeSymbol setAggregate &&
                 IsSerializableAggregateType(setAggregate))
             {
@@ -351,7 +351,7 @@ namespace Acacia.SourceGenerator
                 return roles;
             }
 
-            if (IsDictionaryType(type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
+            if (GeneratorTypes.IsDictionaryType(type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
             {
                 if (keyType is INamedTypeSymbol keyAggregate &&
                     IsSerializableAggregateType(keyAggregate))

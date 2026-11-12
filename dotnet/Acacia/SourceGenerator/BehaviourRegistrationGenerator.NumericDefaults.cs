@@ -352,7 +352,7 @@ namespace Acacia.SourceGenerator
                         out json);
             }
 
-            if (IsListType(targetType, out ITypeSymbol? listElementType))
+            if (GeneratorTypes.IsListType(targetType, out ITypeSymbol? listElementType))
             {
                 return descriptorValues
                     ? TrySerializeDescriptorSequence(
@@ -365,7 +365,7 @@ namespace Acacia.SourceGenerator
                         out json);
             }
 
-            if (IsHashSetType(targetType, out ITypeSymbol? setElementType))
+            if (GeneratorTypes.IsHashSetType(targetType, out ITypeSymbol? setElementType))
             {
                 return TrySerializeHashSetElements(
                     collection.Elements,
@@ -374,7 +374,7 @@ namespace Acacia.SourceGenerator
                     out json);
             }
 
-            if (IsDictionaryType(targetType, out _, out _) && collection.Elements.Length == 0)
+            if (GeneratorTypes.IsDictionaryType(targetType, out _, out _) && collection.Elements.Length == 0)
             {
                 json = "[]";
                 return true;

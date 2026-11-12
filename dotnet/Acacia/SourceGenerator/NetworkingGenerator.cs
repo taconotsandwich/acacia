@@ -369,13 +369,12 @@ namespace Acacia.SourceGenerator
             }
 
             // List<T>
-            if (type is INamedTypeSymbol named && named.IsGenericType
-                && named.ConstructedFrom.ToDisplayString() == "System.Collections.Generic.List<T>"
-                && named.TypeArguments.Length == 1)
+            if (GeneratorTypes.IsListType(type, out ITypeSymbol? listElement))
             {
-                NetFieldKind? elemKind = ClassifySimple(named.TypeArguments[0]);
+                ITypeSymbol element = listElement!;
+                NetFieldKind? elemKind = ClassifySimple(element);
                 if (elemKind == null) return null;
-                string elemCode = DisplayType(named.TypeArguments[0]);
+                string elemCode = DisplayType(element);
                 return new NetFieldInfo(name, NetFieldKind.List, elemKind, false, elemCode, code, null);
             }
 

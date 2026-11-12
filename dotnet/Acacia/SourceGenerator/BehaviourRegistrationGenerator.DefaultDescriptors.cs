@@ -95,13 +95,13 @@ namespace Acacia.SourceGenerator
                 }
             }
 
-            if (IsListType(targetType, out ITypeSymbol? elementType) &&
+            if (GeneratorTypes.IsListType(targetType, out ITypeSymbol? elementType) &&
                 operation is IObjectCreationOperation listCreation)
             {
                 return TrySerializeDescriptorListCreation(listCreation, elementType!, out json);
             }
 
-            if (IsDictionaryType(targetType, out ITypeSymbol? keyType, out ITypeSymbol? valueType) &&
+            if (GeneratorTypes.IsDictionaryType(targetType, out ITypeSymbol? keyType, out ITypeSymbol? valueType) &&
                 operation is IObjectCreationOperation dictionaryCreation)
             {
                 return TrySerializeDictionaryCreation(
@@ -112,7 +112,7 @@ namespace Acacia.SourceGenerator
                     out json);
             }
 
-            if (IsHashSetType(targetType, out ITypeSymbol? setElementType) &&
+            if (GeneratorTypes.IsHashSetType(targetType, out ITypeSymbol? setElementType) &&
                 operation is IObjectCreationOperation hashSetCreation)
             {
                 return TrySerializeHashSetCreation(

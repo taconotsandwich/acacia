@@ -192,14 +192,10 @@ namespace Acacia.SourceGenerator
             if (type is IArrayTypeSymbol array)
                 return AsNestedClass(array.ElementType);
 
-            if (type is INamedTypeSymbol named &&
-                named.IsGenericType &&
-                named.ConstructedFrom.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                    == "global::System.Collections.Generic.List<T>" &&
-                named.TypeArguments.Length == 1)
+            if (GeneratorTypes.IsListType(type, out ITypeSymbol? listElement))
             {
                 isList = true;
-                return AsNestedClass(named.TypeArguments[0]);
+                return AsNestedClass(listElement!);
             }
 
             return null;

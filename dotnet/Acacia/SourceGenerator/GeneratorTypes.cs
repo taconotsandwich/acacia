@@ -81,5 +81,63 @@ namespace Acacia.SourceGenerator
             }
             return false;
         }
+
+        /// <summary>True for <c>System.Collections.Generic.List&lt;T&gt;</c>, with its element type.</summary>
+        internal static bool IsListType(ITypeSymbol type, out ITypeSymbol? elementType)
+        {
+            elementType = null;
+            if (type is not INamedTypeSymbol namedType ||
+                !namedType.IsGenericType ||
+                namedType.TypeArguments.Length != 1)
+            {
+                return false;
+            }
+
+            string constructedFrom = namedType.ConstructedFrom.ClrName();
+            if (constructedFrom != "System.Collections.Generic.List<T>")
+                return false;
+
+            elementType = namedType.TypeArguments[0];
+            return true;
+        }
+
+        /// <summary>True for <c>System.Collections.Generic.Dictionary&lt;TKey, TValue&gt;</c>, with its key and value types.</summary>
+        internal static bool IsDictionaryType(
+            ITypeSymbol type,
+            out ITypeSymbol? keyType,
+            out ITypeSymbol? valueType)
+        {
+            keyType = null;
+            valueType = null;
+            if (type is not INamedTypeSymbol namedType ||
+                !namedType.IsGenericType ||
+                namedType.TypeArguments.Length != 2 ||
+                namedType.ConstructedFrom.ClrName() !=
+                    "System.Collections.Generic.Dictionary<TKey, TValue>")
+            {
+                return false;
+            }
+
+            keyType = namedType.TypeArguments[0];
+            valueType = namedType.TypeArguments[1];
+            return true;
+        }
+
+        /// <summary>True for <c>System.Collections.Generic.HashSet&lt;T&gt;</c>, with its element type.</summary>
+        internal static bool IsHashSetType(ITypeSymbol type, out ITypeSymbol? elementType)
+        {
+            elementType = null;
+            if (type is not INamedTypeSymbol namedType ||
+                !namedType.IsGenericType ||
+                namedType.TypeArguments.Length != 1 ||
+                namedType.ConstructedFrom.ClrName() !=
+                    "System.Collections.Generic.HashSet<T>")
+            {
+                return false;
+            }
+
+            elementType = namedType.TypeArguments[0];
+            return true;
+        }
     }
 }

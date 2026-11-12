@@ -96,12 +96,9 @@ namespace Acacia.SourceGenerator
             }
 
             // List<T>
-            if (typeSymbol is INamedTypeSymbol namedType1 &&
-                namedType1.IsGenericType &&
-                namedType1.ConstructedFrom.ClrName() == "System.Collections.Generic.List<T>" &&
-                namedType1.TypeArguments.Length == 1)
+            if (GeneratorTypes.IsListType(typeSymbol, out ITypeSymbol? listElement))
             {
-                var elemType = namedType1.TypeArguments[0];
+                var elemType = listElement!;
                 string elemCode = elemType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string elemFull = elemType.ClrName();
                 string? refCat = referenceContract != null
@@ -135,12 +132,9 @@ namespace Acacia.SourceGenerator
             // HashSet<T>. The native collection uses the platform's default scalar
             // equality (ordinal for strings), so only scalar/string/enum and UUID
             // reference elements are accepted.
-            if (typeSymbol is INamedTypeSymbol hashSetType &&
-                hashSetType.IsGenericType &&
-                hashSetType.ConstructedFrom.ClrName() == "System.Collections.Generic.HashSet<T>" &&
-                hashSetType.TypeArguments.Length == 1)
+            if (GeneratorTypes.IsHashSetType(typeSymbol, out ITypeSymbol? setElement))
             {
-                ITypeSymbol elementType = hashSetType.TypeArguments[0];
+                ITypeSymbol elementType = setElement!;
                 string elementCode = elementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string elementFull = elementType.ClrName();
                 string? referenceCategory = referenceContract != null
@@ -174,13 +168,10 @@ namespace Acacia.SourceGenerator
             }
 
             // Dictionary<K,V>
-            if (typeSymbol is INamedTypeSymbol namedType2 &&
-                namedType2.IsGenericType &&
-                namedType2.ConstructedFrom.ClrName() == "System.Collections.Generic.Dictionary<TKey, TValue>" &&
-                namedType2.TypeArguments.Length == 2)
+            if (GeneratorTypes.IsDictionaryType(typeSymbol, out ITypeSymbol? dictionaryKey, out ITypeSymbol? dictionaryValue))
             {
-                var keyType = namedType2.TypeArguments[0];
-                var valType = namedType2.TypeArguments[1];
+                var keyType = dictionaryKey!;
+                var valType = dictionaryValue!;
                 string keyCode = keyType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string valCode = valType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string keyFull = keyType.ClrName();
