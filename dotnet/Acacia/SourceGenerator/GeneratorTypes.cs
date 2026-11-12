@@ -116,6 +116,21 @@ namespace Acacia.SourceGenerator
             return Array.Empty<string>();
         }
 
+        /// <summary>The version <c>[Version]</c> gives <paramref name="type"/> itself; 1 without one.</summary>
+        internal static int VersionOf(INamedTypeSymbol type)
+        {
+            foreach (AttributeData attribute in type.OriginalDefinition.GetAttributes())
+            {
+                if (IsExactEngineType(attribute.AttributeClass, "VersionAttribute") &&
+                    attribute.ConstructorArguments.Length == 1 &&
+                    attribute.ConstructorArguments[0].Value is int version)
+                {
+                    return version;
+                }
+            }
+            return 1;
+        }
+
         /// <summary>The type id of <paramref name="canonicalName"/>: xxh64, seed 0, of its UTF-8 bytes.</summary>
         internal static ulong TypeId(string canonicalName) => XxHash64.HashUtf8(canonicalName);
 

@@ -30,10 +30,24 @@ public partial class SourceGeneratorTests
             [Reference] public IEffect? Next;
         }
 
-        [Serializable, FormerlyNamed("SnapshotTree.Chill")]
+        [Serializable, FormerlyNamed("SnapshotTree.Chill"), Version(3)]
         public sealed class Freeze : IEffect
         {
             public int Turns;
+        }
+
+        [Serializable, Version(2)]
+        public sealed class Wizard : IUpgradable
+        {
+            public int Level;
+
+            void IUpgradable.Upgrade(int fromVersion, StoredFields stored)
+            {
+                if (fromVersion < 2 && stored.TryGet("Rank", out int rank))
+                    Level = rank;
+                if (stored.TryGet("Titles", out List<string>? titles))
+                    Level += titles!.Count;
+            }
         }
 
         [Serializable]

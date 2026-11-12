@@ -137,7 +137,7 @@ public static partial class DataValueReader
         return value switch
         {
             string name when members.ByName.TryGetValue(name, out object? member) => member,
-            string name => throw new FormatException(
+            string name => throw new UnknownEnumNameException(
                 $"{FieldPrefix(field)}'{name}' is not a {enumType.Name} member."),
             long number when members.ByValue.TryGetValue(number, out object? member) => member,
             long number => throw new FormatException(
@@ -252,3 +252,6 @@ public static partial class DataValueReader
             : throw new FormatException($"Array item {label} must be a finite number in Single range.");
     }
 }
+
+/// <summary>A stored enum name that is not a member of the enum.</summary>
+internal sealed class UnknownEnumNameException(string message) : FormatException(message);

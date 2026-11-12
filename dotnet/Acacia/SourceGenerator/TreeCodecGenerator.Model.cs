@@ -224,6 +224,19 @@ namespace Acacia.SourceGenerator
             public bool Callbacks =>
                 Symbol.AllInterfaces.Any(type => GeneratorTypes.IsExactEngineType(type, "ISerializationCallbacks"));
 
+            /// <summary>The <c>[Version]</c> of the type, 1 without one.</summary>
+            public int Version => GeneratorTypes.VersionOf(Symbol);
+
+            /// <summary>
+            /// Implements <c>IUpgradable</c>, so its codec calls <c>Upgrade</c> and leaves unknown
+            /// keys and unknown enum names to it.
+            /// </summary>
+            public bool Upgradable =>
+                Symbol.AllInterfaces.Any(type => GeneratorTypes.IsExactEngineType(type, "IUpgradable"));
+
+            /// <summary>Reads its stored <c>$version</c>: its version is not 1, or it upgrades.</summary>
+            public bool Versioned => Version != 1 || Upgradable;
+
             public List<FieldModel> Fields { get; } = new List<FieldModel>();
 
             public Problem? Problem { get; set; }

@@ -3,6 +3,8 @@
 // their fields, and registers each pair with TreeSerializer.
 
 using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -16,10 +18,14 @@ namespace Acacia.SourceGenerator
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            context.RegisterSourceOutput(context.CompilationProvider, static (spc, compilation) =>
+            IncrementalValueProvider<ImmutableArray<ITypeSymbol?>> storedValues = context.SyntaxProvider
+                .CreateSyntaxProvider(static (node, _) => IsTryGetCall(node), static (ctx, cancellation) => StoredValueType(ctx, cancellation))
+                .Where(static type => type != null)
+                .Collect();
+            context.RegisterSourceOutput(context.CompilationProvider.Combine(storedValues), static (spc, input) =>
             {
                 var diagnostics = new List<Diagnostic>();
-                string? source = Generate(compilation, diagnostics);
+                string? source = Generate(input.Left, input.Right.Select(type => type!), diagnostics);
                 foreach (Diagnostic diagnostic in diagnostics)
                     spc.ReportDiagnostic(diagnostic);
                 if (source != null)
@@ -30,21 +36,23 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// The codecs of <paramref name="compilation"/>, or null when it has none or does not
         /// reference the engine; adds an error to <paramref name="diagnostics"/> for each data
-        /// asset without a codec.
+        /// asset without a codec. <paramref name="storedValues"/> are the types the
+        /// compilation's <c>StoredFields.TryGet</c> calls read.
         /// </summary>
-        internal static string? Generate(Compilation compilation, List<Diagnostic> diagnostics)
+        internal static string? Generate(Compilation compilation, IEnumerable<ITypeSymbol> storedValues, List<Diagnostic> diagnostics)
         {
             if (compilation.GetTypeByMetadataName("Acacia.Engine.Serialization.TreeSerializer") == null)
                 return null;
             var builder = new ModelBuilder(compilation);
             builder.AddRoots();
             builder.AddScriptRoots();
+            builder.AddStoredValues(storedValues);
             builder.Complete();
             List<ObjectModel> objects = builder.Resolve();
             diagnostics.AddRange(DataAssetDiagnostics(builder.Objects));
             diagnostics.AddRange(DataAssetReferenceDiagnostics(builder.Objects));
             diagnostics.AddRange(WindowDiagnostics(builder.Objects));
-            return objects.Count == 0 ? null : new Emitter().Emit(objects);
+            return objects.Count == 0 ? null : new Emitter().Emit(objects, builder.StoredValues());
         }
     }
 }

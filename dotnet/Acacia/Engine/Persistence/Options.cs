@@ -107,6 +107,9 @@ public static class Options
         if (!defaults.TryGetValue(fieldName, out object? value))
             throw new MissingMemberException(typeof(T).FullName, fieldName);
         var field = new Dictionary<string, object>(StringComparer.Ordinal) { [fieldName] = value };
+        // The current version, so an upgrade does not take the one field for an older tree.
+        if (defaults.TryGetValue(TreeWriter.VersionKey, out object? version))
+            field[TreeWriter.VersionKey] = version;
         TreeSerializer.ReadInto(ref instance, field, TreeLoadMode.Strict);
     }
 

@@ -42,13 +42,50 @@ public sealed class TreeReader
         where T : ISerializationCallbacks => value.OnAfterLoad();
 
     /// <summary>
+    /// Runs <see cref="IUpgradable.Upgrade"/> on a value whose known fields are filled, in place,
+    /// with every key of its <paramref name="table"/>. <paramref name="reference"/> marks a
+    /// <c>[Reference]</c> object; <paramref name="readers"/> are the generated readers of the
+    /// assembly that emitted the codec.
+    /// </summary>
+    public void Upgrade<T>(ref T value, int fromVersion, Dictionary<string, object> table, bool reference, StoredValueReaders readers)
+        where T : IUpgradable => value.Upgrade(fromVersion, new StoredFields(table, this, readers, reference));
+
+    /// <summary>
+    /// The version a versioned type's <paramref name="table"/> was stored at: its
+    /// <c>$version</c>, or 1 when none is stored. A version that is not a positive integer, or
+    /// one newer than <paramref name="current"/>, fails a strict read at <c>$version</c>; a
+    /// lenient read returns false, and the value keeps what it held.
+    /// </summary>
+    public bool Version(Dictionary<string, object> table, int current, out int version)
+    {
+        version = 1;
+        if (!table.TryGetValue(TreeWriter.VersionKey, out object? stored))
+            return true;
+        string? problem = VersionProblem(stored, current, out version);
+        if (problem is null)
+            return true;
+        return Mode == TreeLoadMode.Lenient ? false : throw new TreeValueException(TreeWriter.VersionKey, problem);
+    }
+
+    /// <summary>
     /// The field <paramref name="name"/> could not be read. Strict throws with its path;
     /// lenient returns, so the field keeps its value.
     /// </summary>
     public void Field(Exception error, string name)
     {
         if (Mode == TreeLoadMode.Strict)
-            throw TreeValueException.At(error, name);
+            throw TreeValueException.At(error, name, field: true);
+    }
+
+    /// <summary>
+    /// A field of an <see cref="IUpgradable"/> type could not be read. A stored enum name that is
+    /// not a member, alone or inside a collection, leaves the field as it was, for
+    /// <see cref="IUpgradable.Upgrade"/> to read; any other error is handled as by <see cref="Field"/>.
+    /// </summary>
+    public void UpgradableField(Exception error, string name)
+    {
+        if (!TreeValueException.IsUnknownEnumName(error))
+            Field(error, name);
     }
 
     /// <summary>
@@ -60,7 +97,8 @@ public sealed class TreeReader
 
     /// <summary>
     /// Ends an object's table. <paramref name="found"/> counts the keys the read used; any
-    /// other key is unknown, an error in strict mode and dropped in lenient mode.
+    /// other key is unknown, an error in strict mode and dropped in lenient mode. On a type
+    /// that reads no <c>$version</c>, a stored one must be 1.
     /// <paramref name="reference"/> marks a <c>[Reference]</c> object, whose <c>$id</c> and
     /// <c>$type</c> keys, or <c>type</c> key in a data asset, are counted in <paramref name="found"/>.
     /// </summary>
@@ -74,8 +112,25 @@ public sealed class TreeReader
                 continue;
             if (reference && (DataAsset ? key == DataTypeKey : key is TreeWriter.IdKey or TreeWriter.TypeKey))
                 continue;
-            throw new TreeValueException(key, "unknown key.");
+            if (key != TreeWriter.VersionKey)
+                throw new TreeValueException(key, "unknown key.");
+            if (VersionProblem(table[key], 1, out _) is { } problem)
+                throw new TreeValueException(key, problem);
         }
+    }
+
+    /// <summary>A reader with this one's kind of tree that reads strictly, for <see cref="StoredFields.TryGet{T}"/>.</summary>
+    internal TreeReader Strict() => new(TreeLoadMode.Strict, DataAsset);
+
+    private static string? VersionProblem(object stored, int current, out int version)
+    {
+        version = 1;
+        if (stored is not long number || number < 1)
+            return $"Expected a positive integer, found {Kind(stored)}.";
+        if (number > current)
+            return $"version {number.ToString(CultureInfo.InvariantCulture)} is newer than {current.ToString(CultureInfo.InvariantCulture)}, the newest this build reads.";
+        version = (int)number;
+        return null;
     }
 
     /// <summary>True for <c>{"$null": true}</c>.</summary>

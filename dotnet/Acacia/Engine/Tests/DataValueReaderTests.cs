@@ -53,7 +53,11 @@ public class DataValueReaderTests
     [MemberData(nameof(NotAnAuthoredMode))]
     public void ToEnum_RejectsAnythingElse(object value, string message)
     {
-        Assert.Contains(message, Assert.Throws<FormatException>(() => DataValueReader.ToEnum<AuthoredMode>(value)).Message);
+        FormatException error = Assert.ThrowsAny<FormatException>(() => DataValueReader.ToEnum<AuthoredMode>(value));
+
+        Assert.Contains(message, error.Message);
+        // Text that names no member is the one failure an IUpgradable type leaves for Upgrade.
+        Assert.Equal(value is string, error is UnknownEnumNameException);
     }
 
     [Fact]
