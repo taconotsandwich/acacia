@@ -180,6 +180,7 @@ namespace Game
     [InlineData("public Plain Value;", "'Game.Plain' is not marked [Serializable]")]
     [InlineData("public Holder Value;", "field 'Set' of 'Game.Holder' has type 'System.Collections.Generic.HashSet<System.Int32>': HashSet<T> cannot be sent")]
     [InlineData("public Tree Value;", "'Game.Tree' contains itself")]
+    [InlineData("public Grow<int> Value;", "nests generic type arguments more than 8 deep")]
     public void UnsupportedNetworkFieldNamesTheFieldTheTypeAndTheReason(string field, string reason)
     {
         string userCode = $$"""
@@ -195,6 +196,7 @@ namespace Game
                 public struct Plain { public int A; }
                 [Serializable] public struct Holder { public HashSet<int> Set; }
                 [Serializable] public struct Tree { public List<Tree> Children; }
+                [Serializable] public struct Grow<T> { public Grow<Grow<T>>[] Next; }
 
                 [NetMessage]
                 public struct Broken : INetMessage { {{field}} }

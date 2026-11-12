@@ -249,19 +249,50 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            return value;");
             sb.AppendLine("        }");
             sb.AppendLine();
-            foreach (NetStructField field in codec.Fields.Where(field => !field.Accessible))
+            List<NetStructField> hidden = codec.Fields.Where(field => !field.Accessible).ToList();
+            if (hidden.Count == 0)
+                return;
+            // A generic struct's accessors live in a class generic over its type
+            // parameters, which UnsafeAccessor requires to find the field.
+            bool generic = codec.TypeArguments.Count > 0;
+            string indent = generic ? "            " : "        ";
+            if (generic)
             {
-                sb.AppendLine($"        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = \"{GeneratorStrings.LiteralBody(field.Name)}\")]");
-                sb.AppendLine($"        private static extern ref {field.Type.CodeType} {AccessorName(codec, field)}(ref {codec.CodeType} value);");
-                sb.AppendLine();
+                string parameters = string.Join(", ", codec.TypeArguments.Select((_, index) => AccessorTypeParameter(index)));
+                sb.AppendLine($"        private static class Fields_{codec.Name}<{parameters}>");
+                sb.AppendLine("        {");
             }
+            for (int index = 0; index < hidden.Count; index++)
+            {
+                NetStructField field = hidden[index];
+                if (index > 0)
+                    sb.AppendLine();
+                sb.AppendLine($"{indent}[UnsafeAccessor(UnsafeAccessorKind.Field, Name = \"{GeneratorStrings.LiteralBody(field.Name)}\")]");
+                string visibility = generic ? "internal" : "private";
+                sb.AppendLine($"{indent}{visibility} static extern ref {field.AccessorType} {AccessorName(codec, field)}(ref {codec.AccessorOwner} value);");
+            }
+            if (generic)
+                sb.AppendLine("        }");
+            sb.AppendLine();
         }
 
         /// <summary>The field of the codec's <c>value</c>, through its accessor when generated code cannot name it.</summary>
-        private static string FieldAccess(NetStructCodec codec, NetStructField field) =>
-            field.Accessible ? "value.@" + field.Name : AccessorName(codec, field) + "(ref value)";
+        private static string FieldAccess(NetStructCodec codec, NetStructField field)
+        {
+            if (field.Accessible)
+                return "value.@" + field.Name;
+            string accessor = AccessorName(codec, field) + "(ref value)";
+            return codec.TypeArguments.Count == 0
+                ? accessor
+                : $"Fields_{codec.Name}<{string.Join(", ", codec.TypeArguments)}>.{accessor}";
+        }
 
         private static string AccessorName(NetStructCodec codec, NetStructField field) =>
-            "Field_" + codec.Name + "_" + GeneratorNaming.Mangle(field.Name);
+            codec.TypeArguments.Count == 0
+                ? "Field_" + codec.Name + "_" + GeneratorNaming.Mangle(field.Name)
+                : "Field_" + GeneratorNaming.Mangle(field.Name);
+
+        /// <summary>The name of a generic accessor class's type parameter at <paramref name="index"/>.</summary>
+        private static string AccessorTypeParameter(int index) => "__T" + index;
     }
 }

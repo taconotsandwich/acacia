@@ -1,7 +1,8 @@
 // How field and parameter types go on the wire. A type is classified once
 // into a NetWireType: a primitive, math struct or engine type written inline, an array,
-// List<T> or Nullable<T> of an element, or an enum or [Serializable] struct
-// that has its own codec in the generated NetworkCodecs class. A struct's fields come
+// List<T> or Nullable<T> of an element, or an enum or [Serializable] struct,
+// closed generic ones included, that has its own codec in the generated
+// NetworkCodecs class. A struct's fields come
 // in declaration order through GeneratorFields, so a struct from another
 // assembly contributes its public fields only. A type the wire cannot send
 // classifies to null with the reason the diagnostic names.
@@ -19,6 +20,9 @@ namespace Acacia.SourceGenerator
             "a list directly inside a list cannot be sent; wrap the inner list in a [Serializable] struct";
 
         private const string ReferenceReason = "[Reference] fields cannot be sent";
+
+        /// <summary>The deepest nesting of generic type arguments a sent struct may have.</summary>
+        private const int MaxGenericDepth = 8;
 
         /// <summary>How one value goes on the wire.</summary>
         private sealed class NetWireType
@@ -55,17 +59,26 @@ namespace Acacia.SourceGenerator
         /// <summary>The codec of one [Serializable] struct: its serialized fields in order.</summary>
         private sealed class NetStructCodec
         {
-            public NetStructCodec(string canonicalName, string codeType)
+            public NetStructCodec(string canonicalName, string codeType, string accessorOwner, List<string> typeArguments)
             {
                 CanonicalName = canonicalName;
                 CodeType = codeType;
                 Name = GeneratorNaming.Mangle(canonicalName);
+                AccessorOwner = accessorOwner;
+                TypeArguments = typeArguments;
             }
 
             public string CanonicalName { get; }
             public string CodeType { get; }
             /// <summary>The suffix of the codec's Write_ and Read_ methods.</summary>
             public string Name { get; }
+            /// <summary>
+            /// The struct as its field accessors name it: <see cref="CodeType"/>, or for a
+            /// generic struct its definition over the accessor class's type parameters.
+            /// </summary>
+            public string AccessorOwner { get; }
+            /// <summary>The struct's type arguments, outermost containing type first; empty unless generic.</summary>
+            public List<string> TypeArguments { get; }
             public List<NetStructField> Fields { get; } = new List<NetStructField>();
         }
 
@@ -96,17 +109,20 @@ namespace Acacia.SourceGenerator
 
         private sealed class NetStructField
         {
-            public NetStructField(string name, NetWireType type, bool accessible)
+            public NetStructField(string name, NetWireType type, bool accessible, string accessorType)
             {
                 Name = name;
                 Type = type;
                 Accessible = accessible;
+                AccessorType = accessorType;
             }
 
             public string Name { get; }
             public NetWireType Type { get; }
             /// <summary>False for a non-public [SerializeField] field, which the codec reaches through an accessor.</summary>
             public bool Accessible { get; }
+            /// <summary>The field's type as its accessor returns it, over the same type parameters as <see cref="NetStructCodec.AccessorOwner"/>.</summary>
+            public string AccessorType { get; }
         }
 
         /// <summary>Classifies field and parameter types for the wire within one compilation.</summary>
@@ -296,9 +312,12 @@ namespace Acacia.SourceGenerator
                     reason = $"'{name}' is not marked [Serializable]";
                     return null;
                 }
-                if (type.IsGenericType)
+                // A closed generic struct gets its own codec. Bounding how deep type
+                // arguments nest stops a struct whose fields construct it with ever
+                // larger arguments (S<T> holding S<S<T>>[]) from expanding forever.
+                if (GenericDepth(type) > MaxGenericDepth)
                 {
-                    reason = $"'{name}' is a generic struct";
+                    reason = $"'{name}' nests generic type arguments more than {MaxGenericDepth} deep";
                     return null;
                 }
                 if (!_compilation.IsSymbolAccessibleWithin(type, _compilation.Assembly))
@@ -307,7 +326,15 @@ namespace Acacia.SourceGenerator
                     return null;
                 }
 
-                var codec = new NetStructCodec(name, code);
+                // UnsafeAccessor reaches a field of a generic struct only from a class
+                // generic over the same type parameters, so accessors name the
+                // struct's definition with those parameters renamed to the class's.
+                List<ITypeParameterSymbol> parameters = Nesting(type.OriginalDefinition).SelectMany(owner => owner.TypeParameters).ToList();
+                List<string> arguments = Nesting(type)
+                    .SelectMany(owner => owner.TypeArguments)
+                    .Select(argument => argument.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))
+                    .ToList();
+                var codec = new NetStructCodec(name, code, OverParameters(type.OriginalDefinition, parameters), arguments);
                 _open.Add(name);
                 try
                 {
@@ -319,7 +346,8 @@ namespace Acacia.SourceGenerator
                             reason = $"field '{field.Name}' of '{name}' has type '{field.Type.CanonicalName()}': {fieldReason}";
                             return null;
                         }
-                        codec.Fields.Add(new NetStructField(field.Name, fieldType, IsAccessible(field)));
+                        string accessorType = OverParameters(field.OriginalDefinition.Type, parameters);
+                        codec.Fields.Add(new NetStructField(field.Name, fieldType, IsAccessible(field), accessorType));
                     }
                 }
                 finally
@@ -329,6 +357,35 @@ namespace Acacia.SourceGenerator
                 _structs[name] = codec;
                 return new NetWireType(NetFieldKind.Struct, code, structCodec: codec);
             }
+
+            /// <summary>How deep generic type arguments nest in <paramref name="type"/>: 0 for a non-generic type.</summary>
+            private static int GenericDepth(ITypeSymbol type)
+            {
+                if (type is IArrayTypeSymbol array)
+                    return GenericDepth(array.ElementType);
+                if (!(type is INamedTypeSymbol named) || named.TypeArguments.Length == 0)
+                    return 0;
+                return 1 + named.TypeArguments.Max(GenericDepth);
+            }
+
+            /// <summary>The type and the types that contain it, outermost first.</summary>
+            private static IEnumerable<INamedTypeSymbol> Nesting(INamedTypeSymbol type)
+            {
+                var chain = new List<INamedTypeSymbol>();
+                for (INamedTypeSymbol? current = type; current != null; current = current.ContainingType)
+                    chain.Insert(0, current);
+                return chain;
+            }
+
+            /// <summary>The type's code with each of <paramref name="parameters"/> named as the accessor class's <c>__T</c> parameter at its index.</summary>
+            private static string OverParameters(ITypeSymbol type, List<ITypeParameterSymbol> parameters) =>
+                string.Concat(type.ToDisplayParts(SymbolDisplayFormat.FullyQualifiedFormat).Select(part =>
+                {
+                    int index = part.Symbol is ITypeParameterSymbol parameter
+                        ? parameters.FindIndex(candidate => SymbolEqualityComparer.Default.Equals(candidate, parameter))
+                        : -1;
+                    return index < 0 ? part.ToString() : AccessorTypeParameter(index);
+                }));
 
             private static bool IsAccessible(IFieldSymbol field) =>
                 field.DeclaredAccessibility == Accessibility.Public
