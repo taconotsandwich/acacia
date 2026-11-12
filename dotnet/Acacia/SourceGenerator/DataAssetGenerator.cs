@@ -62,7 +62,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            if (!InheritsFromAcaciaData(symbol))
+            if (!GeneratorTypes.InheritsFrom(symbol, DataBaseName))
             {
                 return null;
             }
@@ -275,7 +275,7 @@ namespace Acacia.SourceGenerator
             // populated-or-empty ref); the per-field `__ref{i}` name keeps the
             // temporary unique across the flattened populate delegate.
             if (type is INamedTypeSymbol named &&
-                IsExactEngineType(named.ConstructedFrom, "AssetRef") &&
+                GeneratorTypes.IsExactEngineType(named.ConstructedFrom, "AssetRef") &&
                 named.TypeArguments.Length == 1)
             {
                 string assetRef = named.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
@@ -363,7 +363,7 @@ namespace Acacia.SourceGenerator
             // would be silently ignored (the Option field defaults to None, losing
             // the picker filter).
             if (type is INamedTypeSymbol named &&
-                IsExactEngineType(named.ConstructedFrom, "AssetRef") &&
+                GeneratorTypes.IsExactEngineType(named.ConstructedFrom, "AssetRef") &&
                 named.TypeArguments.Length == 1)
             {
                 if (named.TypeArguments[0] is not INamedTypeSymbol assetType)
@@ -381,7 +381,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attr in assetType.GetAttributes())
             {
-                if (!IsExactEngineType(attr.AttributeClass, "AssetCatalogTypeAttribute"))
+                if (!GeneratorTypes.IsExactEngineType(attr.AttributeClass, "AssetCatalogTypeAttribute"))
                 {
                     continue;
                 }

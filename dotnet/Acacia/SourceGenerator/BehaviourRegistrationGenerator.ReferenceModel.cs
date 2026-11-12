@@ -139,7 +139,7 @@ namespace Acacia.SourceGenerator
                 }
                 if (candidate.TypeKind != TypeKind.Class || candidate.IsAbstract || candidate.IsStatic)
                     return;
-                if (InheritsFrom(candidate, "Component"))
+                if (GeneratorTypes.InheritsFrom(candidate, "Component"))
                 {
                     ReportUnsupported(
                         field,
@@ -155,7 +155,7 @@ namespace Acacia.SourceGenerator
                         SymbolLocation(candidate));
                     return;
                 }
-                if (!HasSerializableAttribute(candidate))
+                if (!GeneratorTypes.HasSerializableAttribute(candidate))
                 {
                     ReportUnsupported(
                         field,

@@ -156,7 +156,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            if (!InheritsFrom(symbol, BehaviourName))
+            if (!GeneratorTypes.InheritsFrom(symbol, BehaviourName))
             {
                 return null;
             }
@@ -217,7 +217,7 @@ namespace Acacia.SourceGenerator
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
             if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
                 symbol.IsAbstract ||
-                !InheritsFrom(symbol, BehaviourName) ||
+                !GeneratorTypes.InheritsFrom(symbol, BehaviourName) ||
                 IsUnsupportedScriptShape(symbol))
             {
                 return null;
@@ -404,7 +404,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            if (!InheritsFrom(symbol, BehaviourName))
+            if (!GeneratorTypes.InheritsFrom(symbol, BehaviourName))
             {
                 return null;
             }
@@ -417,7 +417,7 @@ namespace Acacia.SourceGenerator
             var fields = new List<string>();
             var seenNames = new HashSet<string>();
             INamedTypeSymbol? current = symbol;
-            while (current != null && !IsExactEngineType(current, BehaviourName))
+            while (current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName))
             {
                 bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
                 foreach (ISymbol member in current.GetMembers())
@@ -473,7 +473,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            if (!InheritsFrom(symbol, BehaviourName))
+            if (!GeneratorTypes.InheritsFrom(symbol, BehaviourName))
             {
                 return null;
             }

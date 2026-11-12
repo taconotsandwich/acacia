@@ -34,7 +34,7 @@ namespace Acacia.SourceGenerator
         {
             HashSet<string> seen = new HashSet<string>();
             INamedTypeSymbol? current = symbol;
-            while (current != null && !IsExactEngineType(current, DataBaseName))
+            while (current != null && !GeneratorTypes.IsExactEngineType(current, DataBaseName))
             {
                 foreach (ISymbol member in current.GetMembers())
                 {
@@ -64,24 +64,10 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                if (IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"))
+                if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"))
                     return true;
             }
 
-            return false;
-        }
-
-        private static bool InheritsFromAcaciaData(INamedTypeSymbol symbol)
-        {
-            INamedTypeSymbol? current = symbol.BaseType;
-            while (current != null)
-            {
-                if (IsExactEngineType(current, DataBaseName))
-                {
-                    return true;
-                }
-                current = current.BaseType;
-            }
             return false;
         }
 
@@ -89,7 +75,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                if (!IsExactEngineType(attr.AttributeClass, "ProjectSettingsAttribute"))
+                if (!GeneratorTypes.IsExactEngineType(attr.AttributeClass, "ProjectSettingsAttribute"))
                     continue;
 
                 if (attr.ConstructorArguments.Length == 1 &&
@@ -100,14 +86,6 @@ namespace Acacia.SourceGenerator
             }
 
             return null;
-        }
-
-        private static bool IsExactEngineType(INamedTypeSymbol? symbol, string name)
-        {
-            return symbol != null &&
-                symbol.Name == name &&
-                symbol.ContainingNamespace?.ToDisplayString() == "Acacia.Engine" &&
-                symbol.ContainingAssembly?.Name == "Acacia.Engine";
         }
 
         private static string BuildRegistration(List<DataAssetInfo> dataAssets)

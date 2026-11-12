@@ -12,7 +12,6 @@ namespace Acacia.SourceGenerator
     [Generator]
     public sealed partial class PersistenceGenerator : IIncrementalGenerator
     {
-        private const string EngineAssemblyName = "Acacia.Engine";
         private const string PersistenceNamespace = "Acacia.Engine.Persistence";
 
         private static readonly DiagnosticDescriptor UnsupportedFieldRule =
@@ -103,7 +102,7 @@ namespace Acacia.SourceGenerator
             InvocationExpressionSyntax invocation = (InvocationExpressionSyntax)ctx.Node;
             if (ctx.SemanticModel.GetSymbolInfo(invocation).Symbol is not IMethodSymbol method)
                 return null;
-            if (!IsExactEnginePersistenceType(method.ContainingType, "SaveSystem"))
+            if (!GeneratorTypes.IsEngineType(method.ContainingType, PersistenceNamespace, "SaveSystem"))
                 return null;
             if (!IsSaveCodecMethod(method.Name))
                 return null;
@@ -133,35 +132,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                if (IsExactEnginePersistenceType(attr.AttributeClass, name))
-                    return true;
-            }
-
-            return false;
-        }
-
-        private static bool IsExactEnginePersistenceType(INamedTypeSymbol? symbol, string name)
-        {
-            return symbol != null &&
-                symbol.Name == name &&
-                symbol.ContainingNamespace?.ToDisplayString() == PersistenceNamespace &&
-                symbol.ContainingAssembly?.Name == EngineAssemblyName;
-        }
-
-        private static bool HasSystemSerializableAttribute(ISymbol symbol)
-        {
-            foreach (AttributeData attr in symbol.GetAttributes())
-            {
-                INamedTypeSymbol? attributeType = attr.AttributeClass;
-                if (attributeType == null ||
-                    attributeType.Name != "SerializableAttribute" ||
-                    attributeType.ContainingNamespace?.ToDisplayString() != "System")
-                {
-                    continue;
-                }
-
-                string? assemblyName = attributeType.ContainingAssembly?.Name;
-                if (assemblyName is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard")
+                if (GeneratorTypes.IsEngineType(attr.AttributeClass, PersistenceNamespace, name))
                     return true;
             }
 

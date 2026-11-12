@@ -294,11 +294,11 @@ namespace Acacia.SourceGenerator
                 return false;
             }
 
-            if (!IsExactEngineType(namedType.ConstructedFrom, "AssetRef"))
+            if (!GeneratorTypes.IsExactEngineType(namedType.ConstructedFrom, "AssetRef"))
                 return false;
 
             if (namedType.TypeArguments[0] is not INamedTypeSymbol assetType ||
-                !InheritsFrom(assetType, "Asset"))
+                !GeneratorTypes.InheritsFrom(assetType, "Asset"))
             {
                 return false;
             }
@@ -312,7 +312,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attr in assetType.GetAttributes())
             {
-                if (!IsExactEngineType(attr.AttributeClass, "AssetCatalogTypeAttribute"))
+                if (!GeneratorTypes.IsExactEngineType(attr.AttributeClass, "AssetCatalogTypeAttribute"))
                 {
                     continue;
                 }

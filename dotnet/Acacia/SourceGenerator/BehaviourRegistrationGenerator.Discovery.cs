@@ -24,7 +24,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            if (!InheritsFrom(symbol, BehaviourName))
+            if (!GeneratorTypes.InheritsFrom(symbol, BehaviourName))
             {
                 return null;
             }
@@ -155,11 +155,7 @@ namespace Acacia.SourceGenerator
             interpolate = false;
             foreach (AttributeData attribute in field.GetAttributes())
             {
-                INamedTypeSymbol? attributeType = attribute.AttributeClass;
-                if (attributeType == null ||
-                    attributeType.Name != "ReplicatedAttribute" ||
-                    attributeType.ContainingNamespace?.ToDisplayString() != "Acacia.Engine" ||
-                    attributeType.ContainingAssembly?.Name != "Acacia.Engine")
+                if (!GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "ReplicatedAttribute"))
                     continue;
                 if (attribute.ConstructorArguments.Length >= 1 &&
                     attribute.ConstructorArguments[0].Value is bool constructorPredict)
@@ -198,7 +194,7 @@ namespace Acacia.SourceGenerator
         private static bool IsSerializableAggregateType(ITypeSymbol type)
         {
             return (type.TypeKind == TypeKind.Class || type.TypeKind == TypeKind.Struct) &&
-                HasSerializableAttribute(type);
+                GeneratorTypes.HasSerializableAttribute(type);
         }
 
         private static bool TryAnalyzeAggregateType(
@@ -390,7 +386,7 @@ namespace Acacia.SourceGenerator
             foreach (INamedTypeSymbol hierarchyType in hierarchy)
             {
                 string hierarchyTypeName = hierarchyType.ClrName();
-                if (!HasSerializableAttribute(hierarchyType))
+                if (!GeneratorTypes.HasSerializableAttribute(hierarchyType))
                 {
                     error = $"aggregate path '{currentPath}' uses type '{type.ClrName()}' with non-[Serializable] base type '{hierarchyTypeName}'";
                     return false;

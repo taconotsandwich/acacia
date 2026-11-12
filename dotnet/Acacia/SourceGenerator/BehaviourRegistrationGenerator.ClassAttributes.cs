@@ -53,7 +53,7 @@ namespace Acacia.SourceGenerator
             bool selectionBase = false;
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                if (IsExactEngineType(attr.AttributeClass, "AddComponentMenuAttribute") &&
+                if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "AddComponentMenuAttribute") &&
                     attr.ConstructorArguments.Length == 1)
                 {
                     string? path = attr.ConstructorArguments[0].Value as string;
@@ -74,15 +74,15 @@ namespace Acacia.SourceGenerator
                             menuOrder = order;
                     }
                 }
-                else if (IsExactEngineType(attr.AttributeClass, "HideInAddComponentMenuAttribute"))
+                else if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "HideInAddComponentMenuAttribute"))
                 {
                     hide = attr;
                 }
-                else if (IsExactEngineType(attr.AttributeClass, "SelectionBaseAttribute"))
+                else if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "SelectionBaseAttribute"))
                 {
                     selectionBase = true;
                 }
-                else if (IsExactEngineType(attr.AttributeClass, "HelpURLAttribute") &&
+                else if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "HelpURLAttribute") &&
                     attr.ConstructorArguments.Length == 1)
                 {
                     string? url = attr.ConstructorArguments[0].Value as string;
@@ -98,7 +98,7 @@ namespace Acacia.SourceGenerator
                             AttributeLocation(attr)));
                     }
                 }
-                else if (IsExactEngineType(attr.AttributeClass, "IconAttribute") &&
+                else if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "IconAttribute") &&
                     attr.ConstructorArguments.Length == 1)
                 {
                     string? path = attr.ConstructorArguments[0].Value as string;
@@ -141,7 +141,7 @@ namespace Acacia.SourceGenerator
             {
                 foreach (AttributeData attr in current.GetAttributes())
                 {
-                    if (!IsExactEngineType(attr.AttributeClass, "RequireComponentAttribute") ||
+                    if (!GeneratorTypes.IsExactEngineType(attr.AttributeClass, "RequireComponentAttribute") ||
                         attr.ConstructorArguments.Length != 1 ||
                         attr.ConstructorArguments[0].Value is not INamedTypeSymbol requiredType)
                     {
@@ -151,7 +151,7 @@ namespace Acacia.SourceGenerator
                     if (!keys.Add(key))
                         continue;
                     ulong? scriptTypeId = null;
-                    if (InheritsFrom(requiredType, BehaviourName))
+                    if (GeneratorTypes.InheritsFrom(requiredType, BehaviourName))
                     {
                         string name = requiredType
                             .FullName();

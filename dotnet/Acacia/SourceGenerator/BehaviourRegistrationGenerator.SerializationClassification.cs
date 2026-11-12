@@ -246,7 +246,7 @@ namespace Acacia.SourceGenerator
 
             // World reference: a component on a node. Serialized as the OWNING node's
             // NodeId Guid and resolved via World.TryGetNode + node.TryGet<T> on read.
-            if (typeSymbol is INamedTypeSymbol componentType && InheritsFrom(componentType, "Component"))
+            if (typeSymbol is INamedTypeSymbol componentType && GeneratorTypes.InheritsFrom(componentType, "Component"))
             {
                 return new SerializableFieldInfo(
                     fieldName,
@@ -258,14 +258,14 @@ namespace Acacia.SourceGenerator
 
             // AcaciaData subclass. Kept as a distinct category so the existing data-asset
             // handling (and its tests) is unchanged; serialized as the AssetId Guid.
-            if (typeSymbol is INamedTypeSymbol namedType3 && InheritsFrom(namedType3, "AcaciaData"))
+            if (typeSymbol is INamedTypeSymbol namedType3 && GeneratorTypes.InheritsFrom(namedType3, "AcaciaData"))
             {
                 return new SerializableFieldInfo(fieldName, codeTypeName, "data", useAccessor: useAccessor);
             }
 
             // Library reference: any other bare Asset subclass (NodeAsset, etc.).
             // Serialized as the AssetId Guid and resolved via Assets.TryGetLoaded on read.
-            if (typeSymbol is INamedTypeSymbol assetType && InheritsFrom(assetType, "Asset"))
+            if (typeSymbol is INamedTypeSymbol assetType && GeneratorTypes.InheritsFrom(assetType, "Asset"))
             {
                 return new SerializableFieldInfo(fieldName, codeTypeName, "assetRefBare", useAccessor: useAccessor);
             }
@@ -273,7 +273,7 @@ namespace Acacia.SourceGenerator
             // [Serializable] class/struct
             if (depth < 16 &&
                 (typeSymbol.TypeKind == TypeKind.Class || typeSymbol.TypeKind == TypeKind.Struct) &&
-                HasSerializableAttribute(typeSymbol))
+                GeneratorTypes.HasSerializableAttribute(typeSymbol))
             {
                 List<SerializableFieldInfo>? subFields = null;
                 if (typeSymbol is INamedTypeSymbol serNamedType)
@@ -370,10 +370,10 @@ namespace Acacia.SourceGenerator
                 return engCat;
             if (typeSymbol.TypeKind == TypeKind.Enum)
                 return "enum";
-            if (typeSymbol is INamedTypeSymbol nt && InheritsFrom(nt, "AcaciaData"))
+            if (typeSymbol is INamedTypeSymbol nt && GeneratorTypes.InheritsFrom(nt, "AcaciaData"))
                 return "data";
             if ((typeSymbol.TypeKind == TypeKind.Class || typeSymbol.TypeKind == TypeKind.Struct) &&
-                HasSerializableAttribute(typeSymbol))
+                GeneratorTypes.HasSerializableAttribute(typeSymbol))
                 return "serializable";
             return null;
         }
@@ -392,14 +392,14 @@ namespace Acacia.SourceGenerator
                 return "assetRef";
             if (IsNodeType(typeSymbol))
                 return "nodeRef";
-            if (typeSymbol is INamedTypeSymbol named && InheritsFrom(named, "Component"))
+            if (typeSymbol is INamedTypeSymbol named && GeneratorTypes.InheritsFrom(named, "Component"))
                 return "componentRef";
             return null;
         }
 
         private static string DescriptorKeyForComponentType(INamedTypeSymbol componentType)
         {
-            if (InheritsFrom(componentType, BehaviourName))
+            if (GeneratorTypes.InheritsFrom(componentType, BehaviourName))
             {
                 string fullName = componentType
                     .ClrName();
@@ -457,25 +457,15 @@ namespace Acacia.SourceGenerator
             if (SerializableMathCategories.ContainsKey(fullTypeName)) return true;
             if (SerializableEngineCategories.ContainsKey(fullTypeName)) return true;
             if (typeSymbol.TypeKind == TypeKind.Enum) return true;
-            if (typeSymbol is INamedTypeSymbol nt && InheritsFrom(nt, "AcaciaData")) return true;
+            if (typeSymbol is INamedTypeSymbol nt && GeneratorTypes.InheritsFrom(nt, "AcaciaData")) return true;
             if ((typeSymbol.TypeKind == TypeKind.Class || typeSymbol.TypeKind == TypeKind.Struct) &&
-                HasSerializableAttribute(typeSymbol)) return true;
+                GeneratorTypes.HasSerializableAttribute(typeSymbol)) return true;
             return false;
         }
 
         private static bool IsSerializableStructType(ITypeSymbol typeSymbol)
         {
-            return typeSymbol.TypeKind == TypeKind.Struct && HasSerializableAttribute(typeSymbol);
-        }
-
-        private static bool HasSerializableAttribute(ITypeSymbol typeSymbol)
-        {
-            foreach (AttributeData attr in typeSymbol.GetAttributes())
-            {
-                if (IsExactSystemType(attr.AttributeClass, "SerializableAttribute"))
-                    return true;
-            }
-            return false;
+            return typeSymbol.TypeKind == TypeKind.Struct && GeneratorTypes.HasSerializableAttribute(typeSymbol);
         }
 
         /// <summary>
@@ -484,7 +474,7 @@ namespace Acacia.SourceGenerator
         private static bool IsNodeType(ITypeSymbol typeSymbol)
         {
             return typeSymbol is INamedTypeSymbol named &&
-                IsExactEngineType(named, "Node");
+                GeneratorTypes.IsExactEngineType(named, "Node");
         }
 
         private static bool IsFixedNativeField(IFieldSymbol field)
@@ -496,7 +486,7 @@ namespace Acacia.SourceGenerator
             if (IsNodeType(field.Type))
                 return true;
             if (field.Type is INamedTypeSymbol componentType &&
-                InheritsFrom(componentType, "Component"))
+                GeneratorTypes.InheritsFrom(componentType, "Component"))
                 return true;
 
             if (field.Type.TypeKind == TypeKind.Enum)

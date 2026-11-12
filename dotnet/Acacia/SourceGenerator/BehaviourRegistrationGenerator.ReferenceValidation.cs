@@ -52,7 +52,7 @@ namespace Acacia.SourceGenerator
             => field.GetAttributes().Any(IsReferenceAttribute);
 
         private static bool IsReferenceAttribute(AttributeData attribute)
-            => IsExactEngineType(attribute.AttributeClass, "ReferenceAttribute");
+            => GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "ReferenceAttribute");
 
         private static Location ReferenceAttributeLocation(IFieldSymbol field)
         {
@@ -197,7 +197,7 @@ namespace Acacia.SourceGenerator
             List<SerializableFieldInfo> fields = new List<SerializableFieldInfo>();
             HashSet<string> seenNames = new HashSet<string>();
             INamedTypeSymbol? current = symbol;
-            while (current != null && !IsExactEngineType(current, BehaviourName))
+            while (current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName))
             {
                 bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
                 foreach (ISymbol member in current.GetMembers())
@@ -339,11 +339,11 @@ namespace Acacia.SourceGenerator
                     continue;
 
                 if (KnownPropertyAttributes.TryGetValue(attrClass.Name, out var info) &&
-                    IsExactEngineType(attrClass, attrClass.Name))
+                    GeneratorTypes.IsExactEngineType(attrClass, attrClass.Name))
                 {
                     result.Add(FieldAttributeFrom(info.Kind, attr, info.ParamNames, includeNamed: false));
                 }
-                else if (InheritsFrom(attrClass, "InspectorAttribute"))
+                else if (GeneratorTypes.InheritsFrom(attrClass, "InspectorAttribute"))
                 {
                     string[] paramNames = attr.AttributeConstructor?.Parameters
                         .Select(parameter => parameter.Name)

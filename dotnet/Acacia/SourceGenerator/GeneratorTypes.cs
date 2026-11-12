@@ -28,5 +28,58 @@ namespace Acacia.SourceGenerator
         /// </summary>
         internal static string FullName(this ISymbol symbol) =>
             symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", string.Empty);
+
+        /// <summary>
+        /// True when <paramref name="symbol"/> is the type <paramref name="name"/> declared in
+        /// <paramref name="containingNamespace"/> by the Acacia.Engine assembly, so a user type
+        /// that reuses the name does not match.
+        /// </summary>
+        internal static bool IsEngineType(INamedTypeSymbol? symbol, string containingNamespace, string name) =>
+            symbol != null &&
+            symbol.Name == name &&
+            symbol.ContainingNamespace?.ToDisplayString() == containingNamespace &&
+            symbol.ContainingAssembly?.Name == "Acacia.Engine";
+
+        /// <summary>True when <paramref name="symbol"/> is <c>Acacia.Engine.</c><paramref name="name"/>.</summary>
+        internal static bool IsExactEngineType(INamedTypeSymbol? symbol, string name) =>
+            IsEngineType(symbol, "Acacia.Engine", name);
+
+        /// <summary>True when <paramref name="symbol"/> is <c>System.</c><paramref name="name"/> from a core library.</summary>
+        internal static bool IsExactSystemType(INamedTypeSymbol? symbol, string name)
+        {
+            if (symbol == null || symbol.Name != name ||
+                symbol.ContainingNamespace?.ToDisplayString() != "System")
+            {
+                return false;
+            }
+            string? assembly = symbol.ContainingAssembly?.Name;
+            return assembly is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard";
+        }
+
+        /// <summary>True when a base type of <paramref name="symbol"/> is <c>Acacia.Engine.</c><paramref name="baseName"/>.</summary>
+        internal static bool InheritsFrom(INamedTypeSymbol symbol, string baseName)
+        {
+            INamedTypeSymbol? current = symbol.BaseType;
+            while (current != null)
+            {
+                if (IsExactEngineType(current, baseName))
+                {
+                    return true;
+                }
+                current = current.BaseType;
+            }
+            return false;
+        }
+
+        /// <summary>True when <paramref name="symbol"/> carries <c>[System.Serializable]</c>.</summary>
+        internal static bool HasSerializableAttribute(ISymbol symbol)
+        {
+            foreach (AttributeData attr in symbol.GetAttributes())
+            {
+                if (IsExactSystemType(attr.AttributeClass, "SerializableAttribute"))
+                    return true;
+            }
+            return false;
+        }
     }
 }

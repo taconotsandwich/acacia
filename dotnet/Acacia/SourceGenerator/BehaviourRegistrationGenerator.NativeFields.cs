@@ -167,7 +167,7 @@ namespace Acacia.SourceGenerator
                     memberPath: memberPath);
             }
 
-            if (field.Type is INamedTypeSymbol componentType && InheritsFrom(componentType, "Component"))
+            if (field.Type is INamedTypeSymbol componentType && GeneratorTypes.InheritsFrom(componentType, "Component"))
             {
                 return new FixedNativeFieldInfo(
                     name,
@@ -388,7 +388,7 @@ namespace Acacia.SourceGenerator
         {
             var hierarchy = new List<INamedTypeSymbol>();
             INamedTypeSymbol? current = symbol;
-            while (current != null && !IsExactEngineType(current, BehaviourName) &&
+            while (current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName) &&
                    current.SpecialType != SpecialType.System_Object)
             {
                 hierarchy.Add(current);

@@ -216,7 +216,7 @@ namespace Acacia.SourceGenerator
                     && (named.TypeKind == TypeKind.Class || named.TypeKind == TypeKind.Struct)
                     && HasParameterlessConstructor(named))
                 {
-                    if (!HasSystemSerializableAttribute(named))
+                    if (!GeneratorTypes.HasSerializableAttribute(named))
                     {
                         Report(Diagnostic.Create(
                             SerializableNestedTypeRule,

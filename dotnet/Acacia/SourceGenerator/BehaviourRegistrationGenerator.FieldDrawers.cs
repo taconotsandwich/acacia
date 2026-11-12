@@ -79,7 +79,7 @@ namespace Acacia.SourceGenerator
             string? error = null;
             if (drawn is null || drawn.TypeKind == TypeKind.Error)
                 error = $"Field drawer '{name}' must name the attribute it draws with [CustomFieldDrawer(typeof(...))].";
-            else if (!InheritsFrom(drawn, "InspectorAttribute"))
+            else if (!GeneratorTypes.InheritsFrom(drawn, "InspectorAttribute"))
                 error = $"Field drawer '{name}' draws '{drawn.ToDisplayString()}', which is not an InspectorAttribute.";
             else if (drawn.IsAbstract)
                 error = $"Field drawer '{name}' draws '{drawn.ToDisplayString()}', which is abstract and so on no field.";

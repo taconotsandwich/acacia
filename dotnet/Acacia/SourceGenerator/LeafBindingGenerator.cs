@@ -30,7 +30,6 @@ namespace Acacia.SourceGenerator
         private const string TaskAttributeName = "TaskAttribute";
         private const string ActionAttributeName = "ActionAttribute";
 
-        private const string EngineAssemblyName = "Acacia.Engine";
         private const string BehaviorNamespace = "Acacia.Engine.Behavior";
 
         private const string LeafTableType = "global::Acacia.Engine.Behavior.LeafTable";
@@ -194,7 +193,7 @@ namespace Acacia.SourceGenerator
             foreach (AttributeData attr in method.GetAttributes())
             {
                 string? attrName = attr.AttributeClass?.Name;
-                if (!IsExactBehaviorType(attr.AttributeClass, attrName))
+                if (attrName == null || !GeneratorTypes.IsEngineType(attr.AttributeClass, BehaviorNamespace, attrName))
                     continue;
                 LeafKind? matched = attrName switch
                 {
@@ -275,7 +274,7 @@ namespace Acacia.SourceGenerator
                     {
                         bool returnsStatus =
                             method.ReturnType is INamedTypeSymbol namedReturn &&
-                            IsExactBehaviorType(namedReturn, "LayerStatus");
+                            GeneratorTypes.IsEngineType(namedReturn, BehaviorNamespace, "LayerStatus");
                         if (returnsStatus && noParams && noTypeParams && notStatic)
                             return null;
                         return $"[Task] method '{method.Name}' must be a non-static parameterless method returning Acacia.Engine.Behavior.LayerStatus (LayerStatus {method.Name}()).";
@@ -289,15 +288,6 @@ namespace Acacia.SourceGenerator
                 default:
                     return null;
             }
-        }
-
-        private static bool IsExactBehaviorType(INamedTypeSymbol? symbol, string? name)
-        {
-            return symbol != null &&
-                name != null &&
-                symbol.Name == name &&
-                symbol.ContainingNamespace?.ToDisplayString() == BehaviorNamespace &&
-                symbol.ContainingAssembly?.Name == EngineAssemblyName;
         }
 
         private static void EmitForClass(SourceProductionContext spc, LeafClassInfo info)

@@ -106,7 +106,7 @@ namespace Acacia.SourceGenerator
                     (named.Name == "List" || named.Name == "Dictionary" || named.Name == "HashSet")) kind = named.Name;
                 else if (symbol is INamedTypeSymbol nullable && nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T) kind = "nullable";
                 else if (TryGetAssetRefType(symbol, out _, out _)) { kind = "scalar"; category = "assetRef"; }
-                else if (symbol is INamedTypeSymbol aggregate && HasSerializableAttribute(aggregate)) kind = "aggregate";
+                else if (symbol is INamedTypeSymbol aggregate && GeneratorTypes.HasSerializableAttribute(aggregate)) kind = "aggregate";
                 else throw new WindowCodecError(symbol, $"Window state type '{full}' is unsupported; use scalar values, one-dimensional arrays, List, Dictionary, HashSet or concrete [Serializable] graphs.");
 
                 if (!compilation.IsSymbolAccessibleWithin(symbol, compilation.Assembly))

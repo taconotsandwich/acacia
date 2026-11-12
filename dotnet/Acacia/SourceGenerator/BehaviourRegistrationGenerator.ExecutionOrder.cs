@@ -13,7 +13,7 @@ namespace Acacia.SourceGenerator
             {
                 foreach (AttributeData attribute in current.GetAttributes())
                 {
-                    if (IsExactEngineType(attribute.AttributeClass, "ExecutionOrderAttribute") &&
+                    if (GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "ExecutionOrderAttribute") &&
                         attribute.ConstructorArguments.Length == 1 &&
                         attribute.ConstructorArguments[0].Value is int order)
                         return order;
