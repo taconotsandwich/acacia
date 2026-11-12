@@ -7,7 +7,7 @@ namespace Acacia.SourceGenerator
 {
     public partial class BehaviourRegistrationGenerator
     {
-        private static readonly DiagnosticDescriptor InvalidWindowStateRule = new DiagnosticDescriptor(
+        internal static readonly DiagnosticDescriptor InvalidWindowStateRule = new DiagnosticDescriptor(
             "ACACIA702", "Unsupported editor window state", "{0}", "Acacia.Editor",
             DiagnosticSeverity.Error, true);
 

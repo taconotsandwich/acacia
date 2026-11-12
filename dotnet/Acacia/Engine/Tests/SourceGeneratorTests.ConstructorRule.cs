@@ -171,9 +171,12 @@ public partial class SourceGeneratorTests
             }
             """);
 
-        Diagnostic error = Assert.Single(fixture.Errors);
-        Assert.Equal("ACACIA702", error.Id);
-        Assert.Contains("needs an accessible parameterless constructor", error.GetMessage(), StringComparison.Ordinal);
+        Assert.NotEmpty(fixture.Errors);
+        Assert.All(fixture.Errors, error =>
+        {
+            Assert.Equal("ACACIA702", error.Id);
+            Assert.Contains("needs an accessible parameterless constructor", error.GetMessage(), StringComparison.Ordinal);
+        });
     }
 
     private static void AssertNoErrors(ImmutableArray<Diagnostic> diagnostics, Compilation output)

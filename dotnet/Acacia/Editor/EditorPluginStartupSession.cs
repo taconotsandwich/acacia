@@ -5,6 +5,7 @@ using Acacia.Editor.Inspection;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor;
 
@@ -307,6 +308,7 @@ public static partial class EditorPluginBootstrap
                 assemblies = Array.Empty<Assembly>();
                 if (loadContext is not null)
                 {
+                    TreeSerializer.ReleaseGameplayAssembly(loadContext);
                     loadContext.Unload();
                     UnloadedContext = new WeakReference(loadContext);
                     loadContext = null;

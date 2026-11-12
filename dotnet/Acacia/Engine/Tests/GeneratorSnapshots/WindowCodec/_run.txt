@@ -11,4 +11,5 @@ hints:
   ScriptFieldAccessors.g.cs
   ScriptRegistration.g.cs
   ScriptSerializer.g.cs
+  TreeCodecs.g.cs
 diagnostics:

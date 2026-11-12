@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Loader;
+using Acacia.Engine.Serialization;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -503,12 +504,12 @@ public partial class SourceGeneratorTests
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator(), new TreeCodecGenerator().AsSourceGenerator() });
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation output,
             out ImmutableArray<Diagnostic> generatorDiagnostics);
-        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        GeneratorRunResult[] results = driver.GetRunResult().Results.ToArray();
         Diagnostic[] errors = generatorDiagnostics
             .Concat(output.GetDiagnostics())
             .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
@@ -516,7 +517,7 @@ public partial class SourceGeneratorTests
         return new EditorFixture(
             editorImage,
             output,
-            result.GeneratedSources.Select(generated => generated.HintName).ToArray(),
+            results.SelectMany(result => result.GeneratedSources).Select(generated => generated.HintName).ToArray(),
             errors);
     }
 
@@ -572,6 +573,7 @@ public partial class SourceGeneratorTests
             }
             finally
             {
+                TreeSerializer.ReleaseGameplayAssembly(context);
                 context.Unload();
             }
         }

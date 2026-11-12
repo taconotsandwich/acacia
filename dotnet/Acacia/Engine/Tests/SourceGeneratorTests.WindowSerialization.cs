@@ -1,3 +1,4 @@
+using Acacia.Engine.Serialization;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -23,5 +24,75 @@ public partial class SourceGeneratorTests
         var fixture = RunEditorGenerator("using Acacia.Editor.Windows; using Acacia.Engine; " + declaration);
         Assert.Contains(fixture.Errors, error => error.Id == "ACACIA702" &&
             error.GetMessage().Contains(reason, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// A window gets a tree codec over the fields between it and <c>EditorWindow</c>: its
+    /// public and private <c>[SerializeField]</c> fields and those of a window base in the
+    /// same assembly, keyed by field name. The host creates windows, so the codec only
+    /// reads into an existing one.
+    /// </summary>
+    [Fact]
+    public void WindowState_RoundTripsThroughTheTreeCodec()
+    {
+        EditorFixture fixture = RunEditorGenerator("""
+            using System;
+            using Acacia.Editor.Windows;
+            using Acacia.Engine;
+            using Acacia.Engine.Serialization;
+
+            namespace Studio
+            {
+                public abstract class ToolWindow : EditorWindow
+                {
+                    public float Zoom = 1f;
+                    [SerializeField] private string dock = "left";
+                    public string Dock { get => dock; set => dock = value; }
+                }
+
+                public sealed class LaterWindow : ToolWindow
+                {
+                    public int Count;
+                    [SerializeField] private string note = "default";
+                    [NonSerialized] public int Transient;
+                    public string Note { get => note; set => note = value; }
+                }
+
+                public static class Pins
+                {
+                    public static byte[] Save()
+                    {
+                        var window = new LaterWindow { Count = 7, Zoom = 2.5f, Transient = 9, Dock = "bottom", Note = "kept" };
+                        return TreeSerializer.Write(window);
+                    }
+
+                    public static string Load(byte[] bytes)
+                    {
+                        var window = new LaterWindow();
+                        TreeSerializer.ReadInto(ref window, bytes, TreeLoadMode.Strict);
+                        string create;
+                        try
+                        {
+                            TreeSerializer.Read<LaterWindow>(bytes, TreeLoadMode.Strict);
+                            create = "created";
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            create = "no-create";
+                        }
+                        return $"{window.Count}|{window.Zoom.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{window.Dock}|{window.Note}|{window.Transient}|{create}";
+                    }
+                }
+            }
+            """);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared =>
+        {
+            Type pins = declared.Fixture.GetType("Studio.Pins", throwOnError: true)!;
+            byte[] bytes = (byte[])pins.GetMethod("Save")!.Invoke(null, null)!;
+            Assert.Equal(new[] { "Count", "Zoom", "dock", "note" }, BinaryValueReader.DecodeTable(bytes).Keys.ToArray());
+            Assert.Equal("7|2.5|bottom|kept|0|no-create", (string)pins.GetMethod("Load")!.Invoke(null, new object[] { bytes })!);
+        });
     }
 }

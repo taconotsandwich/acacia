@@ -13,7 +13,7 @@ namespace Acacia.SourceGenerator
         /// fields reach by value, and every <c>[Reference]</c> implementation, then marks the
         /// ones a field problem leaves without a codec.
         /// </summary>
-        internal sealed class ModelBuilder
+        internal sealed partial class ModelBuilder
         {
             private readonly Compilation _compilation;
             private readonly BehaviourRegistrationGenerator.TreeReferenceModel _references;
@@ -38,6 +38,8 @@ namespace Acacia.SourceGenerator
                 foreach (INamedTypeSymbol type in BehaviourRegistrationGenerator.TreeReferenceModel.CompilationTypes(_compilation))
                 {
                     if (!IsRootCandidate(type))
+                        continue;
+                    if (AddWindowRoot(type, roots))
                         continue;
                     bool dataAsset = type.TypeKind == TypeKind.Class && GeneratorTypes.InheritsFrom(type, "AcaciaData");
                     if (!dataAsset &&
@@ -160,7 +162,7 @@ namespace Acacia.SourceGenerator
                 INamedTypeSymbol type = model.Symbol;
                 Func<INamedTypeSymbol, bool>? stopAt = model.DataAsset
                     ? current => GeneratorTypes.IsExactEngineType(current, "AcaciaData")
-                    : (Func<INamedTypeSymbol, bool>?)null;
+                    : WindowStop(type);
                 List<IFieldSymbol> fields = GeneratorFields.Collect(type, _compilation.Assembly, stopAt);
                 fields.Sort((left, right) => CompareUtf8(left.Name, right.Name));
                 foreach (IFieldSymbol field in fields)
@@ -229,6 +231,8 @@ namespace Acacia.SourceGenerator
                     return Unsupported(type, ProblemKind.UnsupportedType, "the type has no tree encoding");
                 if (GeneratorTypes.InheritsFrom(named, "AcaciaData") || GeneratorTypes.InheritsFrom(named, "Component"))
                     return Unsupported(type, ProblemKind.UnsupportedType, "an asset or component is stored by reference, not by value");
+                if (IsWindow(named))
+                    return WindowValue(type);
                 return Cached(Shape.ForObject(Object(named, dataAsset: false)));
             }
 
