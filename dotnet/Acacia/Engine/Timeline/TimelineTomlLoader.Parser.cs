@@ -196,12 +196,13 @@ public static partial class TimelineTomlLoader
             ? mode
             : throw new FormatException($"timeline TOML: unknown control mode '{raw}'");
 
+    // An empty sound is the empty ref; anything else must be an asset id.
     private static AssetRef<AudioClipAsset> ParseAudioRef(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return AssetRef<AudioClipAsset>.Empty;
+        if (string.IsNullOrEmpty(raw)) return AssetRef<AudioClipAsset>.Empty;
         return AssetRef<AudioClipAsset>.TryParse(raw, out var parsed)
             ? parsed
-            : AssetRef<AudioClipAsset>.From(AssetId.FromStableName(raw));
+            : throw new FormatException($"timeline TOML: invalid sound asset id '{raw}'");
     }
 
 }

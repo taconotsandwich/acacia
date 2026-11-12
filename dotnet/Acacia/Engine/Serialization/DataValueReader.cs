@@ -45,6 +45,18 @@ public static class DataValueReader
     public static string ToString(object value) =>
         value as string ?? throw Expected("a string", value);
 
+    /// <summary>
+    /// An asset reference is an asset id. The empty string is the editor's unset form and
+    /// reads as the empty ref; any other text that is not an asset id is an error.
+    /// </summary>
+    public static AssetRef<TAsset> ToAssetRef<TAsset>(object value) where TAsset : Asset =>
+        value switch
+        {
+            "" => AssetRef<TAsset>.Empty,
+            string text when AssetRef<TAsset>.TryParse(text, out AssetRef<TAsset> asset) => asset,
+            _ => throw Expected("an asset id", value),
+        };
+
     public static System.Numerics.Vector2 ToVector2(object value)
     {
         var list = RequireArray(value, 2, nameof(ToVector2));
