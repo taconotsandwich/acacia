@@ -137,3 +137,58 @@ fn key_order_fixture_pins_utf8_byte_order() {
     assert_eq!(&fixture[15..18], "\u{ff21}".as_bytes());
     assert_eq!(decode(&fixture).unwrap(), key_order_value());
 }
+
+/// Datetimes ride as their TOML text. One entry per TOML datetime form, so the
+/// C# reader is pinned against every spelling the Rust writer produces.
+fn datetime_value() -> Value {
+    let datetime = |text: &str| Value::Datetime(text.to_owned());
+    table(vec![
+        ("offset", datetime("1979-05-27T07:32:00Z")),
+        (
+            "offset_fraction",
+            datetime("1979-05-27T00:32:00.999999-07:00"),
+        ),
+        ("local", datetime("1979-05-27T07:32:00")),
+        ("date", datetime("1979-05-27")),
+        ("time", datetime("07:32:00")),
+    ])
+}
+
+#[test]
+fn datetime_fixture_pins_each_toml_form() {
+    let fixture = assert_fixture("datetime.rust.aval", &encode(&datetime_value()).unwrap());
+    assert_eq!(decode(&fixture).unwrap(), datetime_value());
+}
+
+/// `{ "v": [[...[true]...]] }` with `containers` containers around the `true`
+/// leaf: the root table and `containers - 1` nested one-element arrays, so the
+/// leaf sits at nesting depth `containers`.
+fn nested(containers: u32) -> Value {
+    let mut value = Value::Boolean(true);
+    for _ in 1..containers {
+        value = Value::Array(vec![value]);
+    }
+    table(vec![("v", value)])
+}
+
+#[test]
+fn depth_64_fixture_decodes() {
+    let fixture = assert_fixture("depth_64.rust.aval", &encode(&nested(MAX_DEPTH)).unwrap());
+    assert_eq!(decode(&fixture).unwrap(), nested(MAX_DEPTH));
+}
+
+#[test]
+fn depth_65_fixture_is_rejected() {
+    let fixture = assert_fixture(
+        "depth_65.rust.aval",
+        &encode(&nested(MAX_DEPTH + 1)).unwrap(),
+    );
+    let err = decode(&fixture).expect_err("nesting past the limit must fail");
+    // Header (6), root table tag and count (5), key `v` (5), then 64 arrays of
+    // tag and count (5 each): the leaf tag at depth 65 is the first byte past
+    // the limit.
+    assert_eq!(
+        err.to_string(),
+        "byte 336: value nesting exceeds the 64 level limit"
+    );
+}
