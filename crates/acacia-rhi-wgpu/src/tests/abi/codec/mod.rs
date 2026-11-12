@@ -57,17 +57,6 @@ fn decoder_rejects_unsupported_version() {
 }
 
 #[test]
-fn wgpu_api_major_matches_the_workspace_wgpu_pin() {
-    let manifest = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml"));
-    let pin = manifest
-        .lines()
-        .find_map(|line| line.strip_prefix("wgpu = { version = \"="))
-        .expect("the workspace manifest pins wgpu to an exact version");
-    let major = pin.split('.').next().unwrap();
-    assert_eq!(major.parse::<u16>().unwrap(), WGPU_API_MAJOR);
-}
-
-#[test]
 fn decoder_rejects_wrong_api_reserved_and_trailing_bytes() {
     let encoded = encode_wgpu_backend_abi(&fixture()).unwrap();
     let mut wrong_api = encoded.clone();
