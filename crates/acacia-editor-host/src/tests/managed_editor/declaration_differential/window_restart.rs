@@ -93,7 +93,7 @@ fn install_persisted(
 ) {
     let _host = services.extension_scope();
     let document = CoreClrDeclarationProducer
-        .startup_declarations(Some(assembly), Some(storage), &|_| Ok(()))
+        .startup_declarations(Some(assembly), Some(storage), &[], &|_| Ok(()))
         .unwrap();
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
@@ -170,7 +170,7 @@ public sealed class PersistentWindow : EditorWindow
             .unwrap();
     let install = |services: &std::rc::Rc<crate::editor_services::EditorServices>| {
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly), Some(&storage), &|_| Ok(()))
+            .startup_declarations(Some(&assembly), Some(&storage), &[], &|_| Ok(()))
             .unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(
@@ -260,7 +260,7 @@ public sealed class Window : EditorWindow {
     let services = super::windows::window_services();
     let install = |path: &std::path::Path| {
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(path), None, &|_| Ok(()))
+            .startup_declarations(Some(path), None, &[], &|_| Ok(()))
             .unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(

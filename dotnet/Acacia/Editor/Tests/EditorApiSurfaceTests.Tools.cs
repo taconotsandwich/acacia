@@ -17,7 +17,7 @@ public sealed partial class EditorApiSurfaceTests
     public void ToolBuiltinIcon_RequiresTheEngineDeclarationAssembly(bool engine)
     {
         var assembly = engine ? typeof(EditorDeclarationTable).Assembly : typeof(DeclaredTool).Assembly;
-        var table = EditorDeclarationTable.Read(assembly)!;
+        var table = EditorDeclarationTable.Read(assembly, null)!;
         table.Tool(
             new EditorToolDescriptor("acacia.tests.builtin-icon", "Shape", EditorTargetDimensions.D2, "builtin:shape-edit", 0),
             () => new UndeclaredTool());

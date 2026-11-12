@@ -14,7 +14,7 @@ namespace Acacia.SourceGenerator
     {
         private const string EditorSettingsNamespace = EditorNamespace + ".Settings";
 
-        private sealed class EditorOverlayModel
+        private sealed class EditorOverlayModel : EditorDeclarationModel
         {
             public EditorOverlayModel(string id, string title, bool defaultDisplay, string codeName)
             {
@@ -30,7 +30,7 @@ namespace Acacia.SourceGenerator
             public string CodeName { get; }
         }
 
-        private sealed class EditorSettingsPageModel
+        private sealed class EditorSettingsPageModel : EditorDeclarationModel
         {
             public EditorSettingsPageModel(string path, string scope, string[] keywords, string codeName)
             {
@@ -91,11 +91,11 @@ namespace Acacia.SourceGenerator
                     defaultDisplay = display;
             }
 
-            scan.Overlays.Add(new EditorOverlayModel(
+            scan.Overlays.Add(scan.Owned(new EditorOverlayModel(
                 id!,
                 title,
                 defaultDisplay,
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)));
+                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), type));
         }
 
         private static void AddEditorSettingsPage(
@@ -151,11 +151,11 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            scan.SettingsPages.Add(new EditorSettingsPageModel(
+            scan.SettingsPages.Add(scan.Owned(new EditorSettingsPageModel(
                 path!,
                 scope!,
                 keywords.ToArray(),
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)));
+                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), type));
         }
 
         private static AttributeData? EditorClassAttribute(INamedTypeSymbol type, string name, string ns) =>
@@ -218,7 +218,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (EditorOverlayModel overlay in scan.Overlays)
             {
-                sb.Append("            table.Overlay<").Append(overlay.CodeName).Append(">(")
+                sb.Append(TableCall(overlay)).Append("Overlay<").Append(overlay.CodeName).Append(">(")
                     .Append(SymbolDisplay.FormatLiteral(overlay.Id, true)).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(overlay.Title, true)).Append(", ")
                     .Append(overlay.DefaultDisplay ? "true" : "false")
@@ -233,7 +233,7 @@ namespace Acacia.SourceGenerator
                 string keywords = string.Join(
                     ", ",
                     page.Keywords.Select(keyword => SymbolDisplay.FormatLiteral(keyword, true)));
-                sb.Append("            table.SettingsPage<").Append(page.CodeName).Append(">(")
+                sb.Append(TableCall(page)).Append("SettingsPage<").Append(page.CodeName).Append(">(")
                     .Append(SymbolDisplay.FormatLiteral(page.Path, true)).Append(", ")
                     .Append("global::").Append(EditorSettingsNamespace).Append(".SettingsScope.").Append(page.Scope)
                     .Append(", new string[] {").Append(keywords.Length == 0 ? "" : " " + keywords + " ")

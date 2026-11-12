@@ -93,14 +93,14 @@ pub fn load_project_startup_declarations(
         state
     });
     let mut rust = match RustDeclarationProducer::for_project(project_root)? {
-        Some(producer) => producer.startup_declarations(None, None, &|_| Ok(()))?,
+        Some(producer) => producer.startup_declarations(None, None, &[], &|_| Ok(()))?,
         None => ManagedEditorDeclarations::default(),
     };
     let rust_image = acacia_project::native_plugins::editor_image::EditorImage::load(project_root)
         .map_err(ManagedEditorLoadError::Project)?;
     if let Some(image) = &rust_image {
         let editor = RustDeclarationProducer::new(image.declarations.clone())
-            .startup_declarations(None, None, &|_| Ok(()))?;
+            .startup_declarations(None, None, &[], &|_| Ok(()))?;
         // SAFETY: The separate editor builder publishes this image and its
         // generated C ABI. Validate its document before retiring old code.
         let executable = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }
@@ -131,6 +131,8 @@ pub fn load_project_startup_declarations(
             producer.reload_declarations(
                 extra_plugin_assembly,
                 window_state.as_ref(),
+                &crate::project_packages::enabled_packages_for_project(project_root)
+                    .map_err(ManagedEditorLoadError::Project)?,
                 &|candidate| {
                     let mut composed = candidate.clone();
                     composed.append(

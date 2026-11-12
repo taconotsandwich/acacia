@@ -167,3 +167,68 @@ fn networking_sources_are_selected_only_with_the_networking_package() {
     assert!(networking.is_subset(&with_networking));
     assert!(without_networking.is_subset(&with_networking));
 }
+
+#[test]
+fn editor_owner_keeps_only_clauses_the_editor_lacks() {
+    let editor = editor_packages();
+    let owner = |requirements: &[&[&str]]| {
+        ManagedSourceGroup {
+            requirements: requirements
+                .iter()
+                .map(|clause| clause.iter().map(|package| (*package).into()).collect())
+                .collect(),
+            files: vec!["Owned.cs".into()],
+        }
+        .editor_owner(&editor)
+    };
+    assert_eq!(owner(&[]), "");
+    assert_eq!(owner(&[&["acacia-rendering"], &["acacia-ui"]]), "");
+    assert_eq!(
+        owner(&[&["acacia-terrain2d"], &["acacia-rendering"], &["acacia-ui"]]),
+        "acacia-terrain2d"
+    );
+    assert_eq!(
+        owner(&[
+            &["acacia-navigation2d", "acacia-navigation3d"],
+            &["acacia-post"]
+        ]),
+        "acacia-navigation2d|acacia-navigation3d,acacia-post"
+    );
+}
+
+#[test]
+fn editor_props_name_the_packages_that_own_editor_surfaces() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let catalog = ManagedSourceCatalog::load(root).unwrap();
+    let props = |project: &str| {
+        catalog
+            .projects
+            .iter()
+            .find(|candidate| candidate.project == project)
+            .unwrap()
+            .generated_props()
+    };
+    let editor = props(PROJECTS[1]);
+    assert!(editor.contains(
+        "<CompilerVisibleItemMetadata Include=\"Compile\" MetadataName=\"AcaciaEnginePackages\" />"
+    ));
+    for (file, owner) in [
+        ("Terrain2D/Terrain2DPointOverlay.cs", "acacia-terrain2d"),
+        ("Terrain2D/Terrain2DShapeTool.cs", "acacia-terrain2d"),
+        ("Tilemap3D/Tilemap3DPaletteOverlay.cs", "acacia-tilemap3d"),
+        ("Tilemap3D/Tilemap3DPaintTool.cs", "acacia-tilemap3d"),
+    ] {
+        assert!(
+            editor.contains(&format!(
+                "<Compile Include=\"{file}\" AcaciaEnginePackages=\"{owner}\" />"
+            )),
+            "{file}"
+        );
+    }
+    assert!(editor.contains("<Compile Include=\"Authoring.cs\" />"));
+    assert!(!props(PROJECTS[0]).contains("AcaciaEnginePackages"));
+}

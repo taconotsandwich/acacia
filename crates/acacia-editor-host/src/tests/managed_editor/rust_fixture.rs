@@ -23,6 +23,6 @@ pub(super) fn declarations() -> super::ManagedEditorDeclarations {
     let artifact = dir.path().join("editor-declarations.json");
     std::fs::write(&artifact, document_json()).unwrap();
     super::RustDeclarationProducer::new(artifact)
-        .startup_declarations(None, None, &|_| Ok(()))
+        .startup_declarations(None, None, &[], &|_| Ok(()))
         .unwrap()
 }

@@ -61,7 +61,7 @@ public sealed class Hooks : EditorWindow
     let services = window_services();
     services.session().borrow_mut().new_world(None);
     let document = CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
@@ -149,7 +149,7 @@ public static class RuntimeCommands
     );
     let services = window_services();
     let document = CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
     assert!(document.windows.is_empty());
     services
@@ -215,7 +215,7 @@ public static class PaletteCommands
     let services = window_services();
     let install = || {
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+            .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
             .unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(
@@ -288,7 +288,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
     let services = window_services();
     let install = || {
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+            .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
             .unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(
@@ -385,7 +385,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     assert!(
         CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly), None, &|_| {
+            .startup_declarations(Some(&assembly), None, &[], &|_| {
                 Err(ManagedEditorLoadError::Project("rejected".into()))
             })
             .is_err()
@@ -433,7 +433,7 @@ fn open_window_documents_and_repaints_reach_their_panel_views() {
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source(&marker, "first"));
     let services = window_services();
     let document = CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(

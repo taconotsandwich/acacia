@@ -118,7 +118,9 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void EditorPluginBootstrap_LoadsStartupDeclarations()
     {
-        var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(Array.Empty<string>());
+        var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(
+            Array.Empty<string>(),
+            enginePackages: ["acacia-terrain2d"]);
 
         Assert.Contains(declarations.LoadedPluginAssemblies, assembly => assembly == "Acacia.Editor");
         Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.general");
@@ -137,7 +139,7 @@ public sealed partial class EditorApiSurfaceTests
     public void EditorPluginBootstrap_RegistersEngineAssemblyMenuDeclaration()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
-        var table = EditorDeclarationTable.Read(typeof(EditorDeclarationTable).Assembly);
+        var table = EditorDeclarationTable.Read(typeof(EditorDeclarationTable).Assembly, null);
         Assert.NotNull(table);
 
         const string commandId = "menu:Managed/Show Managed Editor Info";

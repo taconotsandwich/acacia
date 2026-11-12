@@ -161,11 +161,16 @@ public static partial class EditorPluginBootstrap
 
 /// <summary>
 /// The editor assemblies a startup session loads after Acacia.Editor: the
-/// configured plugin packages, then the open project's script assembly.
+/// configured plugin packages, then the open project's script assembly; and
+/// the engine packages the project enables, whose editor surfaces it shows.
 /// </summary>
-internal sealed record EditorPluginPaths(IReadOnlyList<string> Packages, string? Project, EditorWindowStateLocation? State = null)
+internal sealed record EditorPluginPaths(
+    IReadOnlyList<string> Packages,
+    string? Project,
+    IReadOnlyList<string> EnginePackages,
+    EditorWindowStateLocation? State = null)
 {
-    public static EditorPluginPaths None { get; } = new(Array.Empty<string>(), null);
+    public static EditorPluginPaths None { get; } = new(Array.Empty<string>(), null, Array.Empty<string>());
 
     public IReadOnlyList<string> All => Project is null ? Packages : [.. Packages, Project];
 }

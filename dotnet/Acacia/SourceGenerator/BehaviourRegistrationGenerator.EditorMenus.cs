@@ -14,7 +14,7 @@ namespace Acacia.SourceGenerator
 {
     public partial class BehaviourRegistrationGenerator
     {
-        private sealed class EditorMenuItemModel
+        private sealed class EditorMenuItemModel : EditorDeclarationModel
         {
             public EditorMenuItemModel(string path, int order, string? shortcut, string run)
             {
@@ -30,7 +30,7 @@ namespace Acacia.SourceGenerator
             public string Run { get; }
         }
 
-        private sealed class EditorMenuValidatorModel
+        private sealed class EditorMenuValidatorModel : EditorDeclarationModel
         {
             public EditorMenuValidatorModel(string path, string validate)
             {
@@ -44,7 +44,7 @@ namespace Acacia.SourceGenerator
 
         // A [Shortcut] method: its command id, the method name the command is
         // shown by, the chord, and the window type it is limited to, if any.
-        private sealed class EditorShortcutModel
+        private sealed class EditorShortcutModel : EditorDeclarationModel
         {
             public EditorShortcutModel(string id, string methodName, string chord, string? contextCode, string run)
             {
@@ -115,7 +115,7 @@ namespace Acacia.SourceGenerator
 
                 menus.Validators.Add(new KeyValuePair<IMethodSymbol, EditorMenuValidatorModel>(
                     method,
-                    new EditorMenuValidatorModel(path!, run)));
+                    scan.Owned(new EditorMenuValidatorModel(path!, run), method)));
                 return;
             }
 
@@ -141,7 +141,7 @@ namespace Acacia.SourceGenerator
             }
 
             int order = NamedArgument(attribute, "Order") is int value ? value : 0;
-            scan.MenuItems.Add(new EditorMenuItemModel(path!, order, shortcut, run));
+            scan.MenuItems.Add(scan.Owned(new EditorMenuItemModel(path!, order, shortcut, run), method));
         }
 
         private static void AddEditorShortcut(
@@ -195,7 +195,7 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            scan.Shortcuts.Add(new EditorShortcutModel(id!, method.Name, chord!, contextCode, run));
+            scan.Shortcuts.Add(scan.Owned(new EditorShortcutModel(id!, method.Name, chord!, contextCode, run), method));
         }
 
         // Each validator to the item of its path; one with no such item, or a
@@ -295,7 +295,7 @@ namespace Acacia.SourceGenerator
                 string path = SymbolDisplay.FormatLiteral(item.Path, true);
                 string displayName = SymbolDisplay.FormatLiteral(segments[segments.Length - 1], true);
                 string order = item.Order.ToString(CultureInfo.InvariantCulture);
-                sb.Append("            table.Command(")
+                sb.Append(TableCall(item)).Append("Command(")
                     .Append(commandId).Append(", ")
                     .Append(displayName).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(segments[0], true)).Append(", \"\", ")
@@ -303,39 +303,39 @@ namespace Acacia.SourceGenerator
                 switch (segments[0])
                 {
                     case "Assets":
-                        sb.Append("            table.AssetAction(").Append(commandId).Append(", ").Append(path)
+                        sb.Append(TableCall(item)).Append("AssetAction(").Append(commandId).Append(", ").Append(path)
                             .Append(", ").Append(displayName).Append(", ").Append(order).AppendLine(");");
                         break;
                     case "Create":
-                        sb.Append("            table.NodeCreation(").Append(commandId).Append(", ").Append(path)
+                        sb.Append(TableCall(item)).Append("NodeCreation(").Append(commandId).Append(", ").Append(path)
                             .Append(", ").Append(displayName).Append(", ").Append(order).AppendLine(");");
                         break;
                     default:
-                        sb.Append("            table.MenuItem(").Append(path).Append(", ").Append(commandId)
+                        sb.Append(TableCall(item)).Append("MenuItem(").Append(path).Append(", ").Append(commandId)
                             .Append(", ").Append(order).AppendLine(");");
                         break;
                 }
 
                 if (item.Shortcut is not null)
                 {
-                    sb.Append("            table.Shortcut(").Append(commandId).Append(", ")
+                    sb.Append(TableCall(item)).Append("Shortcut(").Append(commandId).Append(", ")
                         .Append(SymbolDisplay.FormatLiteral(item.Shortcut, true)).AppendLine(", null);");
                 }
             }
 
             foreach (EditorMenuValidatorModel validator in scan.MenuValidators)
             {
-                sb.Append("            table.MenuValidator(").Append(MenuCommandLiteral(validator.Path)).Append(", ")
+                sb.Append(TableCall(validator)).Append("MenuValidator(").Append(MenuCommandLiteral(validator.Path)).Append(", ")
                     .Append(validator.Validate).AppendLine(");");
             }
 
             foreach (EditorShortcutModel shortcut in scan.Shortcuts)
             {
                 string commandId = SymbolDisplay.FormatLiteral(shortcut.Id, true);
-                sb.Append("            table.Command(").Append(commandId).Append(", ")
+                sb.Append(TableCall(shortcut)).Append("Command(").Append(commandId).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(shortcut.MethodName, true)).Append(", \"Shortcuts\", \"\", ")
                     .Append(shortcut.Run).AppendLine(");");
-                sb.Append("            table.Shortcut(").Append(commandId).Append(", ")
+                sb.Append(TableCall(shortcut)).Append("Shortcut(").Append(commandId).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(shortcut.Chord, true)).Append(", ")
                     .Append(shortcut.ContextCode is null ? "null" : "typeof(" + shortcut.ContextCode + ")")
                     .AppendLine(");");

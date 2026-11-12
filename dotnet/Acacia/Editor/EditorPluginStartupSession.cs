@@ -108,8 +108,9 @@ public static partial class EditorPluginBootstrap
                     var assemblies = session.assemblies
                         .Select(assembly => (Level: levels[assembly], Assembly: assembly))
                         .ToArray();
+                    var enginePackages = paths.EnginePackages.ToHashSet(StringComparer.Ordinal);
                     var tables = assemblies
-                        .Select(source => (source.Level, source.Assembly, Table: EditorDeclarationTable.Read(source.Assembly)))
+                        .Select(source => (source.Level, source.Assembly, Table: EditorDeclarationTable.Read(source.Assembly, enginePackages)))
                         .Where(source => source.Table is not null)
                         .Select(source => (source.Level, source.Assembly, Table: source.Table!))
                         .ToArray();

@@ -16,7 +16,7 @@ namespace Acacia.SourceGenerator
         private const string BuildProcessorType = EditorNamespace + ".Build.BuildProcessor";
         private const string AssetPostprocessorType = EditorNamespace + ".Assets.AssetPostprocessor";
 
-        private sealed class EditorProcessorModel
+        private sealed class EditorProcessorModel : EditorDeclarationModel
         {
             public EditorProcessorModel(int order, string typeName, string codeName)
             {
@@ -57,10 +57,10 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            processors.Add(new EditorProcessorModel(
+            processors.Add(scan.Owned(new EditorProcessorModel(
                 ExecutionOrder(type) ?? 0,
                 MetadataFullName(type),
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)));
+                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), type));
         }
 
         // The run order: [ExecutionOrder] on the class, then type full name,
@@ -82,7 +82,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (EditorProcessorModel processor in processors)
             {
-                sb.Append("            table.").Append(entry).Append("(typeof(").Append(processor.CodeName).Append("), ")
+                sb.Append(TableCall(processor)).Append(entry).Append("(typeof(").Append(processor.CodeName).Append("), ")
                     .Append(processor.Order.ToString(CultureInfo.InvariantCulture))
                     .Append(", static () => new ").Append(processor.CodeName).AppendLine("());");
             }

@@ -26,7 +26,7 @@ fn a_scope_a_command_leaves_open_is_closed_and_reported_once() {
     let fixture = tempfile::tempdir().unwrap();
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), PLUGIN_SOURCE);
     let declarations = CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
     let services =
         crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());

@@ -10,6 +10,9 @@ pub const PROJECTS: [&str; 2] = [
     "dotnet/Acacia/Engine/Acacia.Engine.csproj",
     "dotnet/Acacia/Editor/Acacia.Editor.csproj",
 ];
+/// Compile item metadata naming the engine packages that own a source's
+/// editor surfaces; the editor's source generator reads it.
+const EDITOR_OWNER_METADATA: &str = "AcaciaEnginePackages";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -48,6 +51,30 @@ impl ManagedSourceGroup {
             .iter()
             .all(|clause| clause.iter().any(|package| packages.contains(package)))
     }
+
+    /// The engine packages that own this group's editor surfaces: the
+    /// clauses the managed editor's own `packages` do not satisfy, `,`
+    /// between clauses and `|` between a clause's packages. Empty for
+    /// editor core sources, whose surfaces every project shows.
+    pub fn editor_owner(&self, packages: &BTreeSet<String>) -> String {
+        self.requirements
+            .iter()
+            .filter(|clause| !clause.iter().any(|package| packages.contains(package)))
+            .map(|clause| clause.join("|"))
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+}
+
+/// The packages every managed editor runs with: `acacia-editor` and the
+/// packages it requires.
+fn editor_packages() -> BTreeSet<String> {
+    crate::resolve_engine_packages([crate::EDITOR_CORE_PACKAGE])
+        .expect("the catalog resolves the editor package")
+        .enabled()
+        .iter()
+        .cloned()
+        .collect()
 }
 
 impl ManagedSourceCatalog {
@@ -171,6 +198,14 @@ impl ManagedProjectSources {
         let mut text = String::from(
             "<Project>\n  <!-- Generated from catalog/managed-sources.toml by the package sync command. -->\n  <PropertyGroup>\n    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>\n  </PropertyGroup>\n",
         );
+        // The editor build compiles every package's sources; the metadata
+        // tells its startup session which surfaces a project's packages own.
+        let editor = (self.project == PROJECTS[1]).then(editor_packages);
+        if editor.is_some() {
+            text.push_str(&format!(
+                "  <ItemGroup>\n    <CompilerVisibleItemMetadata Include=\"Compile\" MetadataName=\"{EDITOR_OWNER_METADATA}\" />\n  </ItemGroup>\n"
+            ));
+        }
         for group in &self.groups {
             text.push_str("  <ItemGroup");
             if !group.requirements.is_empty() {
@@ -197,8 +232,18 @@ impl ManagedProjectSources {
                 ));
             }
             text.push_str(">\n");
+            let owner = editor
+                .as_ref()
+                .map(|packages| group.editor_owner(packages))
+                .unwrap_or_default();
             for file in &group.files {
-                text.push_str(&format!("    <Compile Include=\"{file}\" />\n"));
+                if owner.is_empty() {
+                    text.push_str(&format!("    <Compile Include=\"{file}\" />\n"));
+                } else {
+                    text.push_str(&format!(
+                        "    <Compile Include=\"{file}\" {EDITOR_OWNER_METADATA}=\"{owner}\" />\n"
+                    ));
+                }
             }
             text.push_str("  </ItemGroup>\n");
         }

@@ -48,6 +48,7 @@ impl DeclarationProducer for RustDeclarationProducer {
         &self,
         _extra_plugin_assembly: Option<&Path>,
         _window_state: Option<&super::EditorWindowStateLocation>,
+        _engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         _replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {

@@ -51,6 +51,7 @@ public sealed class Window : Package.BaseWindow {
     dotnet_build(&csproj, project.path(), &[]);
     let paths = EditorPluginPaths {
         state: None,
+        engine_packages: Vec::new(),
         packages: vec![package_dll.to_str().unwrap().to_owned()],
         project: Some(
             project
@@ -103,7 +104,7 @@ fn window_state_preserves_private_fields_and_shared_reference_graphs() {
     let services = super::windows::window_services();
     let install = || {
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+            .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
             .unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(

@@ -179,6 +179,7 @@ impl DeclarationProducer for FixedJsonProducer {
         &self,
         _extra_plugin_assembly: Option<&Path>,
         _window_state: Option<&super::EditorWindowStateLocation>,
+        _engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         _replace_native_plugins: &dyn Fn() -> NativeLibraries,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
@@ -193,7 +194,7 @@ fn a_producer_yields_the_same_declarations_as_the_direct_parse() {
     let producer: &dyn DeclarationProducer = &FixedJsonProducer(PRODUCER_FIXTURE_JSON);
 
     let produced = producer
-        .startup_declarations(None, None, &|_| Ok(()))
+        .startup_declarations(None, None, &[], &|_| Ok(()))
         .unwrap();
     let parsed_directly = parse_declarations(PRODUCER_FIXTURE_JSON).unwrap();
 

@@ -16,7 +16,7 @@ namespace Acacia.SourceGenerator
         // A drawer: the script it draws for, as the manifest names it and as
         // code names it, the drawer's metadata name, its GizmoType flags and
         // the delegate expression that calls it.
-        private sealed class EditorGizmoModel
+        private sealed class EditorGizmoModel : EditorDeclarationModel
         {
             public EditorGizmoModel(string component, string componentCode, string typeName, string methodName, int type, string draw)
             {
@@ -88,13 +88,13 @@ namespace Acacia.SourceGenerator
                 ? "static (target, type) => " + containing + "." + method.Name + "(target, type)"
                 : "global::Acacia.Editor.EditorDeclarationTable.StaticGizmo<" + componentCode + ">(typeof(" + containing + "), " +
                     SymbolDisplay.FormatLiteral(method.Name, true) + ")";
-            scan.Gizmos.Add(new EditorGizmoModel(
+            scan.Gizmos.Add(scan.Owned(new EditorGizmoModel(
                 componentCode.Replace("global::", string.Empty),
                 componentCode,
                 MetadataFullName(method.ContainingType),
                 method.Name,
                 type,
-                draw));
+                draw), method));
         }
 
         // The run order of one script type's drawers: type full name, then
@@ -110,7 +110,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (EditorGizmoModel gizmo in scan.Gizmos)
             {
-                sb.Append("            table.Gizmo<").Append(gizmo.ComponentCode).Append(">(")
+                sb.Append(TableCall(gizmo)).Append("Gizmo<").Append(gizmo.ComponentCode).Append(">(")
                     .Append(SymbolDisplay.FormatLiteral(gizmo.Component, true)).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(gizmo.TypeName, true)).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(gizmo.MethodName, true)).Append(", ")

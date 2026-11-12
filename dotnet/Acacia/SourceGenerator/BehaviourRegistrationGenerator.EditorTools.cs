@@ -22,7 +22,7 @@ namespace Acacia.SourceGenerator
         // EditorTargetDimensions.General | D2 | D3.
         private const int AllEditorTargetDimensions = 7;
 
-        private sealed class EditorToolModel
+        private sealed class EditorToolModel : EditorDeclarationModel
         {
             public EditorToolModel(
                 string id,
@@ -121,14 +121,14 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            scan.Tools.Add(new EditorToolModel(
+            scan.Tools.Add(scan.Owned(new EditorToolModel(
                 id!,
                 name,
                 dimensions,
                 icon,
                 order,
                 componentTarget,
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)));
+                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), type));
         }
 
         // Why the generated code cannot create `type` as a tool, or null.
@@ -161,7 +161,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (EditorToolModel tool in scan.Tools)
             {
-                sb.Append("            table.Tool(new global::Acacia.Editor.Authoring.EditorToolDescriptor(")
+                sb.Append(TableCall(tool)).Append("Tool(new global::Acacia.Editor.Authoring.EditorToolDescriptor(")
                     .Append(SymbolDisplay.FormatLiteral(tool.Id, true)).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(tool.Name, true)).Append(", ")
                     .Append("(global::Acacia.Editor.Authoring.EditorTargetDimensions)")

@@ -1,7 +1,9 @@
 // Lists the editor extensions an assembly declares with attributes and emits
 // EditorDeclarations.g.cs: a table the editor reads through one assembly
 // attribute, so loading an editor assembly never scans its types and never
-// runs its code just to learn what it declares.
+// runs its code just to learn what it declares. A declaration from a source
+// an engine package owns is listed only when the open project enables that
+// package.
 
 using System;
 using System.Collections.Generic;
@@ -9,6 +11,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Acacia.SourceGenerator
@@ -17,6 +20,11 @@ namespace Acacia.SourceGenerator
     {
         private const string EditorNamespace = "Acacia.Editor";
         private const string EditorTableType = EditorNamespace + ".EditorDeclarationTable";
+
+        // The Compile item metadata the managed-sources catalog gives a source
+        // an engine package owns: clauses joined by ',' that each need one of
+        // their '|'-joined packages.
+        private const string EnginePackagesMetadata = "build_metadata.Compile.AcaciaEnginePackages";
 
         private static readonly DiagnosticDescriptor InvalidEditorDeclarationRule = new DiagnosticDescriptor(
             id: "ACACIA701",
@@ -41,7 +49,14 @@ namespace Acacia.SourceGenerator
 
         private sealed class EditorDeclarationScan
         {
-            public static readonly EditorDeclarationScan Empty = new EditorDeclarationScan();
+            public static readonly EditorDeclarationScan Empty = new EditorDeclarationScan(null);
+
+            private readonly AnalyzerConfigOptionsProvider? options;
+
+            public EditorDeclarationScan(AnalyzerConfigOptionsProvider? options)
+            {
+                this.options = options;
+            }
 
             public readonly List<Diagnostic> Diagnostics = new List<Diagnostic>();
             public readonly List<EditorHookModel> Hooks = new List<EditorHookModel>();
@@ -77,9 +92,35 @@ namespace Acacia.SourceGenerator
                 && FieldDrawers.Count == 0
                 && BuildProcessors.Count == 0
                 && AssetPostprocessors.Count == 0;
+
+            // `model`, owned by the engine packages of every source that
+            // declares `symbol`.
+            public T Owned<T>(T model, ISymbol symbol)
+                where T : EditorDeclarationModel
+            {
+                if (options is not null)
+                {
+                    model.Requires = string.Join(",", symbol.DeclaringSyntaxReferences
+                        .Select(reference => options.GetOptions(reference.SyntaxTree)
+                            .TryGetValue(EnginePackagesMetadata, out string? value) ? value.Trim() : string.Empty)
+                        .Where(value => value.Length != 0)
+                        .Distinct(StringComparer.Ordinal)
+                        .OrderBy(value => value, StringComparer.Ordinal));
+                }
+
+                return model;
+            }
         }
 
-        private sealed class EditorHookModel
+        // One declaration of the table. Requires names the engine packages
+        // that own it, as EnginePackagesMetadata spells them; empty for the
+        // editor core and for any assembly the catalog does not cover.
+        private abstract class EditorDeclarationModel
+        {
+            public string Requires { get; set; } = string.Empty;
+        }
+
+        private sealed class EditorHookModel : EditorDeclarationModel
         {
             public EditorHookModel(int hookIndex, int order, string typeName, string methodName, string run)
             {
@@ -99,7 +140,7 @@ namespace Acacia.SourceGenerator
 
         // An EditorWindow subclass and whether the generated code can construct
         // it. The tree codec generator emits the codec for the fields a reload keeps.
-        private sealed class EditorWindowModel
+        private sealed class EditorWindowModel : EditorDeclarationModel
         {
             public EditorWindowModel(string typeName, string codeName, bool creatable, string? descriptor)
             {
@@ -117,8 +158,9 @@ namespace Acacia.SourceGenerator
 
         private static void RegisterEditorDeclarations(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValueProvider<EditorDeclarationScan> scan =
-                context.CompilationProvider.Select(static (compilation, _) => ScanEditorDeclarations(compilation));
+            IncrementalValueProvider<EditorDeclarationScan> scan = context.CompilationProvider
+                .Combine(context.AnalyzerConfigOptionsProvider)
+                .Select(static (inputs, _) => ScanEditorDeclarations(inputs.Left, inputs.Right));
             context.RegisterSourceOutput(scan, static (spc, result) =>
             {
                 foreach (Diagnostic diagnostic in result.Diagnostics)
@@ -135,7 +177,9 @@ namespace Acacia.SourceGenerator
             });
         }
 
-        private static EditorDeclarationScan ScanEditorDeclarations(Compilation compilation)
+        private static EditorDeclarationScan ScanEditorDeclarations(
+            Compilation compilation,
+            AnalyzerConfigOptionsProvider options)
         {
             compilation = compilation.WithOptions(compilation.Options.WithMetadataImportOptions(MetadataImportOptions.All));
             if (compilation.GetTypeByMetadataName(EditorTableType) is null)
@@ -152,7 +196,7 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol? fieldDrawerAttribute = compilation.GetTypeByMetadataName(CustomFieldDrawerAttributeName);
             INamedTypeSymbol? buildProcessorBase = compilation.GetTypeByMetadataName(BuildProcessorType);
             INamedTypeSymbol? assetPostprocessorBase = compilation.GetTypeByMetadataName(AssetPostprocessorType);
-            var scan = new EditorDeclarationScan();
+            var scan = new EditorDeclarationScan(options);
             var menus = new EditorMenuScan();
             var windowIds = new HashSet<string>(StringComparer.Ordinal);
             var overlayIds = new HashSet<string>(StringComparer.Ordinal);
@@ -287,11 +331,11 @@ namespace Acacia.SourceGenerator
                 return;
 
             bool creatable = GeneratorTypes.HasCallableParameterlessConstructor(type, compilation);
-            scan.Windows.Add(new EditorWindowModel(
+            scan.Windows.Add(scan.Owned(new EditorWindowModel(
                 MetadataFullName(type),
                 type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                 creatable,
-                descriptor));
+                descriptor), type));
         }
 
         // [ExecutionOrder] on the hook method, else on its class; 0 without one.
@@ -337,12 +381,12 @@ namespace Acacia.SourceGenerator
                 string? run = StaticDelegateExpression(compilation, scan, method, label, predicate: false);
                 if (run is not null)
                 {
-                    scan.Hooks.Add(new EditorHookModel(
+                    scan.Hooks.Add(scan.Owned(new EditorHookModel(
                         hookIndex,
                         HookOrder(method),
                         MetadataFullName(method.ContainingType),
                         method.Name,
-                        run));
+                        run), method));
                 }
             }
         }
@@ -377,6 +421,13 @@ namespace Acacia.SourceGenerator
             scan.Diagnostics.Add(Diagnostic.Create(InvalidEditorDeclarationRule, location, message));
         }
 
+        // The start of the statement that lists `model` in the table: guarded
+        // by the packages that own it, if any.
+        private static string TableCall(EditorDeclarationModel model) =>
+            model.Requires.Length == 0
+                ? "            table."
+                : "            if (table.Admits(" + SymbolDisplay.FormatLiteral(model.Requires, true) + ")) table.";
+
         private static string BuildEditorDeclarations(EditorDeclarationScan scan)
         {
             var sb = new StringBuilder();
@@ -395,7 +446,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (EditorHookModel hook in scan.Hooks)
             {
-                sb.Append("            table.Hook(global::Acacia.Editor.EditorHook.")
+                sb.Append(TableCall(hook)).Append("Hook(global::Acacia.Editor.EditorHook.")
                     .Append(EditorHookAttributes[hook.HookIndex].Value).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(hook.TypeName, true)).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(hook.MethodName, true)).Append(", ")
@@ -409,7 +460,7 @@ namespace Acacia.SourceGenerator
                     .Append(SymbolDisplay.FormatLiteral(typeName, true)).AppendLine(");");
             foreach (EditorWindowModel window in scan.Windows)
             {
-                sb.Append("            table.Window<").Append(window.CodeName).Append(">(")
+                sb.Append(TableCall(window)).Append("Window<").Append(window.CodeName).Append(">(")
                     .Append(window.Creatable ? "static () => new " + window.CodeName + "()" : "null");
                 if (window.Descriptor is not null)
                     sb.Append(", ").Append(window.Descriptor);
@@ -423,7 +474,7 @@ namespace Acacia.SourceGenerator
             AppendEditorImporters(sb, scan);
             foreach (EditorComponentEditorModel editor in scan.ComponentEditors)
             {
-                sb.Append("            table.ComponentEditor(")
+                sb.Append(TableCall(editor)).Append("ComponentEditor(")
                     .Append(SymbolDisplay.FormatLiteral(editor.ComponentType, true)).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(editor.TypeName, true)).Append(", static () => new ")
                     .Append(editor.CodeName).AppendLine("());");

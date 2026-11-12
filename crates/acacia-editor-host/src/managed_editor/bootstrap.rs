@@ -28,13 +28,15 @@ pub(super) static STARTUP_LOAD_GATE: Mutex<()> = Mutex::new(());
 pub fn load_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    default_declaration_producer().startup_declarations(extra_plugin_assembly, None, &|_| Ok(()))
+    default_declaration_producer()
+        .startup_declarations(extra_plugin_assembly, None, &[], &|_| Ok(()))
 }
 
 /// The CoreCLR producer's body. `extra_plugin_assembly` is loaded as the
 /// project assembly, after the configured packages (see
 /// [`editor_plugin_paths`]); pass the open project's compiled script assembly
-/// to pick up the editor extensions and component editors it declares.
+/// to pick up the editor extensions and component editors it declares, and
+/// its `engine_packages` to keep the surfaces those packages own.
 /// Calling this again after the initial startup load is a supported reload:
 /// the CoreCLR host is a process-wide singleton (see
 /// `acacia_runtime::shared_coreclr_host_with_hostfxr`), and the managed
@@ -52,11 +54,13 @@ pub fn load_startup_declarations(
 pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
     window_state: Option<&super::EditorWindowStateLocation>,
+    engine_packages: &[String],
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     replace_native_plugins: &dyn Fn() -> NativeLibraries,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let mut paths = editor_plugin_paths(extra_plugin_assembly);
     paths.state = window_state.cloned();
+    paths.engine_packages = engine_packages.to_vec();
     coreclr_declarations(&paths, validate, replace_native_plugins)
 }
 

@@ -57,7 +57,7 @@ public static class AssetImportWorkerBootstrap
 
                 var image = new ReadOnlySpan<byte>(imagePtr, imageLen).ToArray();
                 var assembly = new EditorPluginLoadContext(new[] { path }).LoadPlugin(path, image);
-                var declared = EditorDeclarationTable.Read(assembly)?.Importers
+                var declared = EditorDeclarationTable.Read(assembly, null)?.Importers
                     ?? Array.Empty<AssetImporterEntry>();
                 var importers = new List<WorkerImporterDeclaration>();
                 foreach (var entry in declared)

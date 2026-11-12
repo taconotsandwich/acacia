@@ -77,7 +77,12 @@ impl ShapeTools {
             .unwrap(),
         );
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+            .startup_declarations(
+                Some(&assembly),
+                None,
+                &["acacia-terrain2d".to_owned()],
+                &|_| Ok(()),
+            )
             .unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(
