@@ -67,11 +67,11 @@ public partial class SourceGeneratorTests
         Assert.Empty(fixture.Errors);
         fixture.Run(declared => Assert.Equal(new[]
         {
-            "window Notes creatable []",
+            "window Notes creatable",
             "declared acme.notes|Notes|General|Right|Single",
-            "window Palette creatable []",
+            "window Palette creatable",
             "declared acme.palette|Palette|Tools|Left|Multiple",
-            "window RuntimeNotes creatable []",
+            "window RuntimeNotes creatable",
         }, declared.Entries));
     }
 

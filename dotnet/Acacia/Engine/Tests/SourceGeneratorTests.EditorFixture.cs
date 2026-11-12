@@ -70,23 +70,6 @@ public partial class SourceGeneratorTests
                 public abstract void Declare(EditorDeclarationTable table);
             }
 
-            public sealed class EditorWindowField
-            {
-                public EditorWindowField(string declaringType, string name, string schema)
-                {
-                    DeclaringType = declaringType;
-                    Name = name;
-                }
-
-                public string DeclaringType { get; }
-                public string Name { get; }
-            }
-
-            public sealed class EditorWindowCodec
-            {
-                public EditorWindowCodec(Func<Windows.EditorWindow, byte[]> capture, Action<Windows.EditorWindow, byte[]> restore) { }
-            }
-
             public sealed class EditorDeclarationTable
             {
                 public readonly List<string> Entries = new List<string>();
@@ -125,9 +108,10 @@ public partial class SourceGeneratorTests
                 public void NodeCreation(string commandId, string menuPath, string displayName, int order) =>
                     Entries.Add($"create {commandId}|{menuPath}|{displayName}|{order}");
 
-                public void Window(Type windowType, Func<Acacia.Editor.Windows.EditorWindow>? create, EditorWindowField[] fields, EditorWindowCodec codec, Windows.EditorWindowDescriptor? descriptor = null)
+                public void Window<TWindow>(Func<TWindow>? create, Windows.EditorWindowDescriptor? descriptor = null)
+                    where TWindow : Windows.EditorWindow
                 {
-                    Entries.Add($"window {windowType.FullName} {(create is null ? "fixed" : "creatable")} [{string.Join(",", Array.ConvertAll(fields, field => field.DeclaringType.Split('.').Last() + "." + field.Name))}]");
+                    Entries.Add($"window {typeof(TWindow).FullName} {(create is null ? "fixed" : "creatable")}");
                     if (descriptor is not null)
                         Entries.Add($"declared {descriptor.Id}|{descriptor.Title}|{descriptor.Category}|{descriptor.DefaultDockArea}|{descriptor.Instances}");
                 }

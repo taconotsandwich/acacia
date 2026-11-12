@@ -177,7 +177,7 @@ public partial class SourceGeneratorTests
         }
         """;
 
-    /// <summary>Script fields do not support nullable scalars; the window codec does.</summary>
+    /// <summary>Script fields do not support nullable scalars; the window tree codec does.</summary>
     [Fact]
     public void GeneratorSnapshot_BehaviourNullableScalarDiagnostic()
     {
@@ -205,8 +205,8 @@ public partial class SourceGeneratorTests
 
         AssertRunSnapshot("WindowCodec", fixture.GeneratedFiles, fixture.Errors);
         SerializationFixtures.AssertSnapshot(
-            Path.Combine("WindowCodec", "EditorWindowCodecs.g.cs.txt"),
-            GeneratedTree(fixture.Output, "EditorWindowCodecs.g.cs"));
+            Path.Combine("WindowCodec", "TreeCodecs.g.cs.txt"),
+            GeneratedTree(fixture.Output, "TreeCodecs.g.cs"));
     }
 
     [Fact]

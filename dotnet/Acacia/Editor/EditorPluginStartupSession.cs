@@ -466,7 +466,7 @@ public static partial class EditorPluginBootstrap
             byte[] payload = Array.Empty<byte>();
             try
             {
-                if (entry is not null) payload = entry.Codec.Capture(window);
+                if (entry is not null) payload = entry.Capture(window);
             }
             catch (Exception error)
             {
@@ -478,9 +478,10 @@ public static partial class EditorPluginBootstrap
 
         private static string WindowTypeKey(Type type) => type.Assembly.GetName().Name + ":" + (type.FullName ?? type.Name);
 
-        // A new instance of the reloaded window type with the captured fields
-        // that still exist and still read back; null when the type is gone or
-        // has no parameterless constructor, so the window reopens fresh.
+        // A new instance of the reloaded window type with its captured value
+        // tree read back strictly; null when the type is gone, has no
+        // parameterless constructor or the tree no longer fits, so the window
+        // reopens fresh.
         private EditorWindow? Restore(EditorWindowState state)
         {
             var entry = windowTypes.FirstOrDefault(candidate =>
@@ -503,11 +504,15 @@ public static partial class EditorPluginBootstrap
 
             try
             {
-                if (state.Payload.Length != 0) entry.Codec.Restore(window, state.Payload);
+                if (state.Payload.Length != 0) entry.Restore(window, state.Payload);
             }
             catch (Exception error)
             {
-                EditorReports.Warn($"Acacia editor window '{state.Id}' state could not be restored: {error.Message}");
+                string at = error is TreeValueException { Path.Length: > 0 } tree ? $"'{tree.Path}'" : "the root";
+                string detail = error is TreeValueException value ? value.Detail : error.Message;
+                EditorReports.Warn(
+                    $"Acacia editor window '{state.Id}' ({entry.WindowType.FullName}) state was dropped at {at} " +
+                    $"({detail.TrimEnd('.')}); the window opens with its defaults.");
                 return null;
             }
 

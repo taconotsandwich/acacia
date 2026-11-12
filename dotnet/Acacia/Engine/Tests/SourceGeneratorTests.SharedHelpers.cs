@@ -68,8 +68,8 @@ public partial class SourceGeneratorTests
             }
             """);
 
-        Assert.Contains(fixture.Errors, diagnostic => diagnostic.Id == "ACACIA702" &&
-            diagnostic.GetMessage().Contains("'System.Collections.Generic.List<int>'", StringComparison.Ordinal) &&
-            diagnostic.GetMessage().Contains("[Serializable]", StringComparison.Ordinal));
+        Diagnostic error = Assert.Single(fixture.Errors, diagnostic => diagnostic.Id == "ACACIA702");
+        Assert.Contains("'System.Collections.Generic.List<int>'", error.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("must be [Serializable]", error.GetMessage(), StringComparison.Ordinal);
     }
 }

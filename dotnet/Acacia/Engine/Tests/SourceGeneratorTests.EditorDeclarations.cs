@@ -104,7 +104,7 @@ public partial class SourceGeneratorTests
                     "validator menu:Tools/Bake Lights",
                     "command acme.palette.next|Next|Shortcuts|",
                     "shortcut acme.palette.next|Tab|Studio.PaletteWindow",
-                    "window Studio.PaletteWindow creatable []",
+                    "window Studio.PaletteWindow creatable",
                 },
                 declared.Entries);
 
@@ -262,8 +262,8 @@ public partial class SourceGeneratorTests
                 "hook CodeInitializing Studio.Zeta A 0",
                 "hook CodeInitializing Studio.Zeta B 0",
                 "hook EnteringEditMode Studio.Alpha+Nested Init 0",
-                "window Studio.EarlierWindow fixed []",
-                "window Studio.LaterWindow creatable [LaterWindow.Count,LaterWindow.note,ToolWindow.Zoom]",
+                "window Studio.EarlierWindow fixed",
+                "window Studio.LaterWindow creatable",
             },
             declared.Entries));
     }

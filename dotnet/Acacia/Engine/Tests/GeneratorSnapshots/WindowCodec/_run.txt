@@ -1,6 +1,5 @@
 hints:
   EditorDeclarations.g.cs
-  EditorWindowCodecs.g.cs
   FieldMetadata.g.cs
   GeneratedBehaviorManifest.g.cs
   GeneratedDescriptorManifest.g.cs
