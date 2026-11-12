@@ -200,12 +200,17 @@
     <Compile Include="Serialization/AcaciaReferencePayloadWriter.cs" />
     <Compile Include="Serialization/BinaryValueReader.cs" />
     <Compile Include="Serialization/BinaryValueWriter.cs" />
+    <Compile Include="Serialization/DataValueReader.Values.cs" />
     <Compile Include="Serialization/DataValueReader.cs" />
     <Compile Include="Serialization/DynamicFieldEncoding.cs" />
     <Compile Include="Serialization/ScriptCollectionCodec.Comparers.cs" />
     <Compile Include="Serialization/ScriptCollectionCodec.cs" />
     <Compile Include="Serialization/ScriptSerializer.Types.cs" />
     <Compile Include="Serialization/ScriptSerializer.cs" />
+    <Compile Include="Serialization/TreeReader.cs" />
+    <Compile Include="Serialization/TreeSerializer.cs" />
+    <Compile Include="Serialization/TreeValueException.cs" />
+    <Compile Include="Serialization/TreeWriter.cs" />
     <Compile Include="Serialization/UuidConvert.cs" />
     <Compile Include="SerializeFieldAttribute.cs" />
     <Compile Include="SpawnOptions.cs" />

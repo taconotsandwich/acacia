@@ -194,6 +194,8 @@ public static class DataBridge
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        TreeSerializer.ReleaseGameplayAssembly(context);
+
         foreach (ulong typeId in _typesById
             .Where(pair => ReferenceEquals(pair.Value.Owner, context))
             .Select(static pair => pair.Key)

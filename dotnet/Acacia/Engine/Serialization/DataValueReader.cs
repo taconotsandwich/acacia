@@ -7,7 +7,7 @@ namespace Acacia.Engine.Serialization;
 
 /// <summary>Strict conversions from decoded binary data values to generated asset fields.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
-public static class DataValueReader
+public static partial class DataValueReader
 {
     // The strict scalar readers generated data-asset code calls. An integer field takes
     // only an integer in range: no text, no fractions. A float field takes an integer or
@@ -311,10 +311,11 @@ public static class DataValueReader
         float result = value switch
         {
             long integer => integer,
-            double number => checked((float)number),
+            double number => (float)number,
             _ => throw new FormatException($"Array item {label} must be numeric."),
         };
-        RuntimeReferenceGuards.RequireFinite(result, label);
-        return result;
+        return float.IsFinite(result)
+            ? result
+            : throw new FormatException($"Array item {label} must be a finite number in Single range.");
     }
 }
