@@ -28,10 +28,11 @@ const CARGO_TARGET_DIR: &str = "target";
 /// their compiled library's modification time.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NativePluginBuildState {
-    /// The project declares no native plugin crates, so there is nothing to
-    /// build. Every project that never adopted Rust scripting lands here, as does
-    /// one whose manifest cannot be read or resolved - the real, actionable error
-    /// belongs to the build or the play enter, not to a freshness probe.
+    /// The project declares no native plugin crates and no built library for
+    /// the editor, so there is nothing to build. Every project that never
+    /// adopted Rust scripting lands here, as does one whose manifest cannot be
+    /// read or resolved - the real, actionable error belongs to the build or
+    /// the play enter, not to a freshness probe.
     NoPlugins,
     /// A declared plugin has no compiled dynamic library at all, so entering play
     /// would fail outright. A freshly cloned project is the common case:
@@ -82,7 +83,16 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
     let Ok(plugins) = resolve_native_plugins(project_dir, &manifest, None, &|| false) else {
         return NativePluginBuildState::NoPlugins;
     };
-    if plugins.is_empty() {
+    // A built library needs no Cargo build, only its snapshot in the editor
+    // image, whose digest check notices a replaced library.
+    let editor_library = manifest
+        .native_plugins
+        .iter()
+        .filter(|(_, plugin)| plugin.editor && plugin.crate_path().is_none())
+        .map(|(key, _)| key)
+        .min()
+        .cloned();
+    if plugins.is_empty() && editor_library.is_none() {
         return NativePluginBuildState::NoPlugins;
     }
 
@@ -139,6 +149,13 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
                 plugin: plugin.package_name,
                 newest_source,
             };
+        }
+    }
+    if let Some(plugin) = editor_library {
+        match EditorNativeImage::load(project_dir) {
+            Ok(Some(_)) => {}
+            Ok(None) => return NativePluginBuildState::NeverBuilt { plugin },
+            Err(reason) => return NativePluginBuildState::InvalidImage { plugin, reason },
         }
     }
     NativePluginBuildState::Fresh

@@ -416,3 +416,98 @@ fn a_library_built_at_the_same_instant_as_its_sources_is_fresh() {
     assert_eq!(state, NativePluginBuildState::Fresh);
     assert!(!state.needs_rebuild());
 }
+
+/// The public header's C plugin, built for this machine as the library `key`
+/// lists, under `plugins/`.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn build_c_library(project: &Path, key: &str, flags: &[&str]) -> String {
+    let relative = format!("plugins/{}", acacia_dylib::dylib_filename(key));
+    let library = project.join(&relative);
+    std::fs::create_dir_all(library.parent().unwrap()).unwrap();
+    let dylib = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-dylib");
+    let output = std::process::Command::new("cc")
+        .args(["-shared", "-fPIC", "-fvisibility=hidden", "-I"])
+        .arg(dylib.join("include"))
+        .args(flags)
+        .arg(dylib.join("tests/fixtures/c-plugin/c_plugin.c"))
+        .arg("-o")
+        .arg(&library)
+        .output()
+        .expect("prebuilt plugin tests require cc");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    relative
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
+    use acacia_project::native_plugins::TARGET_TRIPLE;
+
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().canonicalize().unwrap();
+    let library = build_c_library(&project, "c_plugin", &[]);
+    let declare = |entry: &str| {
+        std::fs::write(
+            project.join("acacia.toml"),
+            format!(
+                "[project]\nname = \"native-plugin-freshness\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{entry}\n"
+            ),
+        )
+        .unwrap();
+        ProjectManifest::load(&project).unwrap()
+    };
+    let manifest = declare(&format!(
+        "c_plugin = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"{library}\" }} }}"
+    ));
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::NeverBuilt {
+            plugin: "c_plugin".to_owned()
+        }
+    );
+
+    editor_native::build(&project, &manifest, &|| false).unwrap();
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Fresh
+    );
+
+    // Replaced by another build of the library, whatever its timestamp.
+    build_c_library(&project, "c_plugin", &["-O2"]);
+    assert!(
+        matches!(
+            native_plugin_build_state(&project),
+            NativePluginBuildState::InvalidImage { plugin, reason }
+                if plugin == "c_plugin" && reason.contains("rebuild")
+        ),
+        "{:?}",
+        native_plugin_build_state(&project)
+    );
+
+    // A map without this machine's target says so, not that all is well.
+    declare(
+        "c_plugin = { importers = false, editor = true, library = { x86_64-pc-windows-msvc = \"plugins/c_plugin.dll\" } }",
+    );
+    assert!(
+        matches!(
+            native_plugin_build_state(&project),
+            NativePluginBuildState::InvalidImage { plugin, reason }
+                if plugin == "c_plugin" && reason.contains(TARGET_TRIPLE)
+        ),
+        "{:?}",
+        native_plugin_build_state(&project)
+    );
+
+    // A library the editor does not load has nothing to build.
+    declare(&format!(
+        "c_plugin = {{ importers = false, library = {{ {TARGET_TRIPLE} = \"{library}\" }} }}"
+    ));
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::NoPlugins
+    );
+}

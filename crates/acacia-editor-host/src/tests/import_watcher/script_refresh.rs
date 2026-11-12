@@ -143,3 +143,38 @@ fn a_project_without_editor_plugins_has_no_image_to_build() {
 
     assert!(!outdated(project.path()));
 }
+
+#[test]
+fn a_built_library_in_the_editor_is_watched() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let library = |key: &str| format!("plugins/{key}/{}", acacia_dylib::dylib_filename(key));
+    std::fs::write(
+        root.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"watch\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"{}\" }} }}\nother = {{ importers = false, library = {{ {TARGET_TRIPLE} = \"{}\" }} }}\n",
+            library("opted"),
+            library("other"),
+        ),
+    )
+    .unwrap();
+    for key in ["opted", "other"] {
+        let path = root.join(library(key));
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "built").unwrap();
+    }
+
+    let before = script_sources(root).unwrap();
+    let watched: Vec<_> = before
+        .iter()
+        .filter(|(_, stamp)| stamp.native)
+        .map(|(path, _)| path.strip_prefix(root).unwrap().to_path_buf())
+        .collect();
+    assert_eq!(watched, [PathBuf::from(library("opted"))]);
+
+    std::fs::write(root.join(library("opted")), "built again").unwrap();
+    assert!(native_sources_changed(
+        &before,
+        &script_sources(root).unwrap()
+    ));
+}

@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use acacia_editor::session::EditorSession;
+use acacia_project::{manifest::NativePluginSource, native_plugins::TARGET_TRIPLE};
 
 const SCAN_INTERVAL: Duration = Duration::from_millis(100);
 const SAVE_DEBOUNCE: Duration = Duration::from_millis(400);
@@ -194,6 +195,18 @@ fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {
                 note_native_source(&mut sources, &directory.join(name));
             }
             ancestor = directory.parent();
+        }
+    }
+    // A built library the editor loads is a source of its image as it stands.
+    for plugin in manifest
+        .native_plugins
+        .values()
+        .filter(|plugin| plugin.editor)
+    {
+        if let NativePluginSource::Library(libraries) = &plugin.source
+            && let Some(library) = libraries.get(TARGET_TRIPLE)
+        {
+            note_native_source(&mut sources, &project.join(library.replace('\\', "/")));
         }
     }
     Some(sources)

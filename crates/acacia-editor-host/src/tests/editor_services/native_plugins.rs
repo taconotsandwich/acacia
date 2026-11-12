@@ -451,3 +451,90 @@ fn a_reload_keeps_what_an_unchanged_plugin_registered() {
     assert_eq!(native_plugin_console(&services), Vec::<String>::new());
     fixture.reports();
 }
+
+/// Another build of `library`, in place.
+fn rebuild(library: &Path) {
+    #[cfg(target_os = "macos")]
+    {
+        let output = std::process::Command::new("codesign")
+            .args([
+                "--force",
+                "--sign",
+                "-",
+                "--identifier",
+                "acacia.another-build",
+            ])
+            .arg(library)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        use std::io::Write;
+        std::fs::File::options()
+            .append(true)
+            .open(library)
+            .unwrap()
+            .write_all(&[0])
+            .unwrap();
+    }
+}
+
+#[test]
+fn a_built_library_runs_in_the_editor_until_it_is_replaced() {
+    use acacia_project::native_plugins::TARGET_TRIPLE;
+
+    let fixture = Fixture::new();
+    let (project, services) = fixture.project();
+    let file = acacia_dylib::dylib_filename("native-editor-plugin");
+    std::fs::write(
+        project.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"native-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nnative-editor-plugin = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"plugins/{file}\" }} }}\n"
+        ),
+    )
+    .unwrap();
+    let library = project.join("plugins").join(&file);
+    std::fs::copy(fixture_library(), &library).unwrap();
+    let build = || {
+        let manifest = acacia_project::manifest::ProjectManifest::load(&project).unwrap();
+        editor_native::build(&project, &manifest, &|| false)
+            .unwrap()
+            .unwrap()
+            .plugins
+            .remove(0)
+            .library
+    };
+
+    let first = build();
+    assert_ne!(first, library, "the editor runs a snapshot of the library");
+    assert_eq!(
+        services.replace_native_plugins(),
+        std::collections::BTreeMap::from([(
+            "native-editor-plugin".to_owned(),
+            first.display().to_string()
+        )])
+    );
+    assert_eq!(fixture.events(), ["load"]);
+
+    rebuild(&library);
+    services.replace_native_plugins();
+    assert_eq!(fixture.events(), ["unload"]);
+    let console = native_plugin_console(&services);
+    assert_eq!(console.len(), 1, "{console:?}");
+    assert!(console[0].contains("rebuild"), "{console:?}");
+
+    let second = build();
+    assert_ne!(second, first);
+    services.replace_native_plugins();
+    assert_eq!(fixture.events(), ["load"]);
+
+    services.shutdown_extensions();
+    assert_eq!(fixture.events(), ["unload"]);
+    fixture.reports();
+}
