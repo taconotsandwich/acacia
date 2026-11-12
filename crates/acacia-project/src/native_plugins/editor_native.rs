@@ -84,6 +84,7 @@ pub fn build(
             plugin,
             &host_target,
             HostPluginRole::Client,
+            acacia_dylib::importer_dependencies::validate_editor_plugin_dependencies,
             None,
             should_cancel,
         )?;

@@ -6,27 +6,27 @@ use object::{FileKind, Object, elf, macho};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImporterDependencyError {
-    #[error("failed to inspect native importer {path}: {source}")]
+    #[error("failed to inspect native plugin {path}: {source}")]
     Io {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("invalid native importer image {path}: {reason}")]
+    #[error("invalid native plugin image {path}: {reason}")]
     InvalidImage { path: PathBuf, reason: String },
     #[error(
-        "unsupported native importer image {path}: {format}; use a single ELF, Mach-O, or PE library and statically link private dependencies"
+        "unsupported native plugin image {path}: {format}; use a single ELF, Mach-O, or PE library and statically link private dependencies"
     )]
     UnsupportedFormat { path: PathBuf, format: String },
     #[error(
-        "native importer {path} imports unsupported dependency '{dependency}'; only the supported OS/compiler runtime libraries are permitted, so statically link private dependencies"
+        "native plugin {path} imports unsupported dependency '{dependency}'; only the supported OS/compiler runtime libraries are permitted, so statically link private dependencies"
     )]
     UnsupportedDependency { path: PathBuf, dependency: String },
     #[error(
-        "native importer {path} forwards an export to '{dependency}'; forwarded exports are unsupported, so statically link private dependencies and export entry points from the importer image"
+        "native plugin {path} forwards an export to '{dependency}'; forwarded exports are unsupported, so statically link private dependencies and export entry points from the plugin image"
     )]
     UnsupportedForwardedExport { path: PathBuf, dependency: String },
     #[error(
-        "native importer {path} embeds unsupported runtime search path '{search_path}'; remove embedded search paths and statically link private dependencies"
+        "native plugin {path} embeds unsupported runtime search path '{search_path}'; remove embedded search paths and statically link private dependencies"
     )]
     UnsupportedSearchPath { path: PathBuf, search_path: String },
 }
@@ -34,7 +34,7 @@ pub enum ImporterDependencyError {
 #[derive(Clone, Copy)]
 enum Platform {
     Elf,
-    MachO,
+    MachO { system_frameworks: bool },
     Pe,
 }
 
@@ -44,6 +44,19 @@ enum Platform {
 // This inspects static loader metadata, not later dlopen/LoadLibrary calls or
 // the host's runtime search environment. It does not attest dependency bytes.
 pub fn validate_importer_dependencies(path: &Path) -> Result<(), ImporterDependencyError> {
+    validate_dependencies(path, false)
+}
+
+/// The same contract for a plugin the editor loads, which may also link the
+/// public frameworks every macOS has, such as Metal or AppKit.
+pub fn validate_editor_plugin_dependencies(path: &Path) -> Result<(), ImporterDependencyError> {
+    validate_dependencies(path, true)
+}
+
+fn validate_dependencies(
+    path: &Path,
+    system_frameworks: bool,
+) -> Result<(), ImporterDependencyError> {
     let bytes = std::fs::read(path).map_err(|source| ImporterDependencyError::Io {
         path: path.to_path_buf(),
         source,
@@ -64,11 +77,13 @@ pub fn validate_importer_dependencies(path: &Path) -> Result<(), ImporterDepende
             path,
             &object::read::macho::MachOFile32::<object::Endianness>::parse(bytes.as_slice())
                 .map_err(parse_error)?,
+            system_frameworks,
         ),
         FileKind::MachO64 => validate_macho(
             path,
             &object::read::macho::MachOFile64::<object::Endianness>::parse(bytes.as_slice())
                 .map_err(parse_error)?,
+            system_frameworks,
         ),
         FileKind::Pe32 => validate_imports(
             path,
@@ -256,8 +271,9 @@ fn reject_elf_loader_configuration<Dynamic: Dyn>(
 fn validate_macho<Mach: MachHeader>(
     path: &Path,
     file: &MachOFile<'_, Mach>,
+    system_frameworks: bool,
 ) -> Result<(), ImporterDependencyError> {
-    validate_imports(path, file, Platform::MachO)?;
+    validate_imports(path, file, Platform::MachO { system_frameworks })?;
     let mut commands = file
         .macho_load_commands()
         .map_err(|error| invalid(path, error.to_string()))?;
@@ -310,14 +326,16 @@ fn allowed_dependency(platform: Platform, name: &str) -> bool {
                 | "libc.musl-arm.so.1"
                 | "libc.musl-riscv64.so.1"
         ),
-        Platform::MachO => matches!(
-            name,
-            "/usr/lib/libSystem.B.dylib"
-                | "/usr/lib/libc++.1.dylib"
-                | "/usr/lib/libobjc.A.dylib"
-                | "/usr/lib/libiconv.2.dylib"
-                | "/usr/lib/libresolv.9.dylib"
-        ),
+        Platform::MachO { system_frameworks } => {
+            matches!(
+                name,
+                "/usr/lib/libSystem.B.dylib"
+                    | "/usr/lib/libc++.1.dylib"
+                    | "/usr/lib/libobjc.A.dylib"
+                    | "/usr/lib/libiconv.2.dylib"
+                    | "/usr/lib/libresolv.9.dylib"
+            ) || (system_frameworks && is_system_framework(name))
+        }
         Platform::Pe => matches!(
             name.to_ascii_lowercase().as_str(),
             "kernel32.dll"
@@ -357,6 +375,15 @@ fn allowed_dependency(platform: Platform, name: &str) -> bool {
                 | "api-ms-win-crt-multibyte-l1-1-0.dll"
         ),
     }
+}
+
+/// Whether `name` is a library inside one of the system's public frameworks,
+/// such as `/System/Library/Frameworks/Metal.framework/Versions/A/Metal`.
+fn is_system_framework(name: &str) -> bool {
+    name.strip_prefix("/System/Library/Frameworks/")
+        .and_then(|rest| rest.split_once(".framework/"))
+        .is_some_and(|(framework, _)| !framework.is_empty() && !framework.contains('/'))
+        && !name.split('/').any(|part| part == "..")
 }
 
 #[cfg(test)]

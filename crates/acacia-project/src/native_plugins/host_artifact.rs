@@ -9,6 +9,9 @@ use std::{
 };
 
 use acacia_asset::{Sha256Digest, hash_file};
+use acacia_dylib::importer_dependencies::{
+    ImporterDependencyError, validate_importer_dependencies,
+};
 
 use crate::manifest::ProjectManifest;
 
@@ -51,6 +54,7 @@ pub fn prepare_host_importer_artifacts(
             plugin,
             &host_target,
             role,
+            validate_importer_dependencies,
             deadline,
             should_cancel,
         )?);
@@ -58,13 +62,15 @@ pub fn prepare_host_importer_artifacts(
     Ok(artifacts)
 }
 
-/// Compile `plugin` for `host_target` and publish its library under its digest.
-/// A plugin both the import worker and the editor load is compiled once.
+/// Compile `plugin` for `host_target` and publish its library under its digest,
+/// once `dependencies` accepts what the library links. A plugin both the import
+/// worker and the editor load is compiled once.
 pub(super) fn build_host_artifact(
     project_dir: &Path,
     plugin: ResolvedNativePlugin,
     host_target: &str,
     role: HostPluginRole,
+    dependencies: fn(&Path) -> Result<(), ImporterDependencyError>,
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<HostPluginArtifact, NativePluginError> {
@@ -132,6 +138,7 @@ pub(super) fn build_host_artifact(
         &plugin.key,
         &artifact_path,
         &plugin_cache_dir.join("artifacts"),
+        dependencies,
     )?;
     Ok(HostPluginArtifact {
         key: plugin.key,
@@ -145,13 +152,14 @@ fn snapshot_host_artifact(
     plugin: &str,
     artifact_path: &Path,
     snapshot_root: &Path,
+    dependencies: fn(&Path) -> Result<(), ImporterDependencyError>,
 ) -> Result<(PathBuf, Sha256Digest), NativePluginError> {
-    acacia_dylib::importer_dependencies::validate_importer_dependencies(artifact_path).map_err(
-        |source| NativePluginError::UnsupportedImporterDependencies {
+    dependencies(artifact_path).map_err(|source| {
+        NativePluginError::UnsupportedImporterDependencies {
             plugin: plugin.into(),
             source,
-        },
-    )?;
+        }
+    })?;
     let digest = host_artifact_digest(plugin, artifact_path)?;
     let snapshot_dir = snapshot_root.join(digest.as_str());
     std::fs::create_dir_all(&snapshot_dir).map_err(|source| {
