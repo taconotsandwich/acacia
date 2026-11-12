@@ -46,3 +46,12 @@ params = [
     { name = "payload_len", type = "i32" },
 ]
 doc = "Hot-reload an existing managed data asset from a newly baked binary payload."
+
+[[functions]]
+name = "acacia_data_report_load_error"
+returns = "StatusCode"
+params = [
+    { name = "message_ptr", type = "*const u8" },
+    { name = "message_len", type = "i32" },
+]
+doc = "Report why the managed DataBridge failed the data asset load or reload in progress, as the native caller's last error."

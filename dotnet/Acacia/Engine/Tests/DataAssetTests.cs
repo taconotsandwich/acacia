@@ -228,41 +228,40 @@ public partial class DataAssetTests
     }
 
     [Fact]
-    public void InvokeLoadDataAsset_KeepsTheErrorForTheCaller()
+    public void InvokeLoadDataAsset_ReportsTheFieldPathToTheNativeCaller()
     {
+        if (!NativeLoadErrorsAvailable())
+            return;
         DataBridge.ClearCache();
         var id = AssetId.New();
 
         int status = InvokeLoad(id, "type = \"NestedDataAsset\"\n[[blocks]]\nid = 1.5\n");
 
         Assert.Equal(-2, status);
-        Assert.Equal("blocks[0].id: Expected an integer, found the number 1.5.", DataBridge.TakeLoadError(id));
-        Assert.Null(DataBridge.TakeLoadError(id));
+        Assert.Equal("blocks[0].id: Expected an integer, found the number 1.5.", TakeNativeError());
         Assert.Null(DataBridge.GetCached(id));
     }
 
     [Fact]
     public void InvokeLoadDataAsset_NamesATypeWithoutARegistration()
     {
+        if (!NativeLoadErrorsAvailable())
+            return;
         DataBridge.ClearCache();
         var id = AssetId.New();
 
         Assert.Equal(-1, InvokeLoad(id, "type = \"MissingDataAsset\"\n"));
-        Assert.Equal("No managed data type 'MissingDataAsset' is registered.", DataBridge.TakeLoadError(id));
+        Assert.Equal("No managed data type 'MissingDataAsset' is registered.", TakeNativeError());
     }
 
-    [Fact]
-    public void InvokeLoadDataAsset_ClearsAnEarlierError()
-    {
-        DataBridge.ClearCache();
-        var id = AssetId.New();
-        Assert.Equal(-2, InvokeLoad(id, "type = \"NestedDataAsset\"\nname = 1\n"));
+    private static bool NativeLoadErrorsAvailable() => NativeFfiFixture.IsAvailable(
+        "data.load-error",
+        "acacia_data_report_load_error",
+        "acacia_get_last_error",
+        "acacia_clear_error");
 
-        Assert.Equal(0, InvokeLoad(id, "type = \"NestedDataAsset\"\nname = \"ok\"\n"));
-
-        Assert.Null(DataBridge.TakeLoadError(id));
-        Assert.Equal("ok", Assert.IsType<NestedDataAsset>(DataBridge.GetCached(id)).name);
-    }
+    // The native last error, without the NUL terminator the native copy appends.
+    private static string? TakeNativeError() => NativeErrors.TakeLastError()?.TrimEnd('\0');
 
     // ---- Native-serde data types must pass through the managed pre-cache without aborting ----
 

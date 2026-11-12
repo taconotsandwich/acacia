@@ -1905,6 +1905,7 @@ acacia_status_code acacia_data_load(const uint8_t* asset_id_ptr, int32_t asset_i
 acacia_status_code acacia_data_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_data_evict(const uint8_t* asset_id_ptr, int32_t asset_id_len);
 acacia_status_code acacia_data_reload(const uint8_t* asset_id_ptr, int32_t asset_id_len, const uint8_t* payload_ptr, int32_t payload_len);
+acacia_status_code acacia_data_report_load_error(const uint8_t* message_ptr, int32_t message_len);
 void acacia_debug_log(uint8_t level, const uint8_t* msg_ptr, int32_t msg_len, const uint8_t* category_ptr, int32_t category_len, const uint8_t* file_ptr, int32_t file_len, uint32_t line, uint64_t context_entity);
 acacia_status_code acacia_debug_draw_line(acacia_vec3 from, acacia_vec3 to, acacia_ffi_color color, float duration);
 acacia_entity acacia_entity_create(void);

@@ -617,6 +617,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_data_load_ref();
         fn acacia_data_register_type();
         fn acacia_data_reload();
+        fn acacia_data_report_load_error();
         fn acacia_debug_draw_line();
         fn acacia_debug_log();
         #[cfg(feature = "acacia-rendering3d")]
@@ -2886,6 +2887,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_data_load_ref as *const () as usize);
     black_box(acacia_data_register_type as *const () as usize);
     black_box(acacia_data_reload as *const () as usize);
+    black_box(acacia_data_report_load_error as *const () as usize);
     black_box(acacia_debug_draw_line as *const () as usize);
     black_box(acacia_debug_log as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
