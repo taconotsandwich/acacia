@@ -119,6 +119,15 @@ public partial class TreeSerializerTests
     }
 
     [Fact]
+    public void Write_RejectsAQuaternionThatReadingCouldNotNormalise()
+    {
+        var error = Assert.Throws<TreeValueException>(() => TreeSerializer.Write(new TreeLeafSet { rotation = default }));
+
+        Assert.Equal("rotation", error.Path);
+        Assert.Contains("must be a non-zero quaternion with a finite length", error.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Write_RejectsAnEnumValueThatIsNotDeclared()
     {
         var error = Assert.Throws<TreeValueException>(() => TreeSerializer.Write(new TreeLeafSet { damage = (TreeDamage)2 }));

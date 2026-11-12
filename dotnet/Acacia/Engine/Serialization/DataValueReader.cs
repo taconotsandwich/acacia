@@ -106,12 +106,16 @@ public static partial class DataValueReader
     /// or one whose squared length is not finite, holds no rotation and is an error; the
     /// bound is Rust's <c>f32::EPSILON</c>, which the importer uses.
     /// </summary>
-    internal static System.Numerics.Quaternion NormalizeRotation(System.Numerics.Quaternion value, string name)
+    internal static System.Numerics.Quaternion NormalizeRotation(System.Numerics.Quaternion value, string name) =>
+        HoldsRotation(value)
+            ? System.Numerics.Quaternion.Normalize(value)
+            : throw new FormatException($"'{name}' must be a non-zero quaternion with a finite length.");
+
+    /// <summary>Whether <see cref="NormalizeRotation"/> accepts the quaternion.</summary>
+    internal static bool HoldsRotation(System.Numerics.Quaternion value)
     {
         float lengthSquared = value.LengthSquared();
-        if (!float.IsFinite(lengthSquared) || lengthSquared <= 1.1920929E-07f)
-            throw new FormatException($"'{name}' must be a non-zero quaternion with a finite length.");
-        return System.Numerics.Quaternion.Normalize(value);
+        return float.IsFinite(lengthSquared) && lengthSquared > 1.1920929E-07f;
     }
 
     /// <summary>

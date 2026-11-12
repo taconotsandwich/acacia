@@ -177,8 +177,14 @@ public sealed class TreeWriter
 
     public static object Of(Vector4 value) => Floats(value.X, value.Y, value.Z, value.W);
 
-    /// <summary>A quaternion as <c>[x, y, z, w]</c>; reading normalises it.</summary>
-    public static object Of(Quaternion value) => Floats(value.X, value.Y, value.Z, value.W);
+    /// <summary>
+    /// A quaternion as <c>[x, y, z, w]</c>; reading normalises it, so one it could not
+    /// normalise fails here instead of writing a tree that does not load.
+    /// </summary>
+    public static object Of(Quaternion value) =>
+        DataValueReader.HoldsRotation(value)
+            ? Floats(value.X, value.Y, value.Z, value.W)
+            : throw new FormatException("a rotation must be a non-zero quaternion with a finite length.");
 
     /// <summary>A matrix as 16 floats, row by row.</summary>
     public static object Of(Matrix4x4 value) => Floats(
