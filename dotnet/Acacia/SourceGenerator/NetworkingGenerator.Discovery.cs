@@ -201,7 +201,7 @@ namespace Acacia.SourceGenerator
                     bool hasContext = false;
                     foreach (IParameterSymbol p in method.Parameters)
                     {
-                        if (p.Ordinal == 0 && p.Type.CanonicalName() == "Acacia.Engine.Networking.RpcContext")
+                        if (p.Ordinal == 0 && GeneratorTypes.IsEngineType(p.Type as INamedTypeSymbol, "Acacia.Engine.Networking", "RpcContext"))
                         {
                             hasContext = true;
                             continue;
@@ -316,41 +316,14 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
-        private static bool IsEngineAttribute(AttributeData attr, string metadataName)
-        {
-            INamedTypeSymbol? attributeType = attr.AttributeClass;
-            if (attributeType == null) return false;
-            return attributeType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                == "global::Acacia.Engine." + metadataName;
-        }
+        private static bool IsEngineAttribute(AttributeData attr, string name) =>
+            GeneratorTypes.IsExactEngineType(attr.AttributeClass, name);
 
-        private static bool InheritsFromAcaciaScript(INamedTypeSymbol symbol)
-        {
-            INamedTypeSymbol? current = symbol.BaseType;
-            while (current != null)
-            {
-                if (current.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                    == "global::Acacia.Engine.AcaciaScript")
-                {
-                    return true;
-                }
-                current = current.BaseType;
-            }
-            return false;
-        }
+        private static bool InheritsFromAcaciaScript(INamedTypeSymbol symbol) =>
+            GeneratorTypes.InheritsFrom(symbol, "AcaciaScript");
 
-        private static bool ImplementsINetMessage(INamedTypeSymbol symbol)
-        {
-            foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
-            {
-                if (iface.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                    == "global::Acacia.Engine.Networking.INetMessage")
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
+        private static bool ImplementsINetMessage(INamedTypeSymbol symbol) =>
+            symbol.AllInterfaces.Any(iface => GeneratorTypes.IsEngineType(iface, "Acacia.Engine.Networking", "INetMessage"));
 
         private static byte GetChannelKindByte(AttributeData attr)
         {
