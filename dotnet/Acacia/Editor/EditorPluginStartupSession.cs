@@ -554,7 +554,7 @@ public static partial class EditorPluginBootstrap
         }
     }
 
-    /// <summary>A window open when its session stopped, with generated binary field data.</summary>
+    /// <summary>A window open when its session stopped, with its fields as an AVAL value tree.</summary>
     internal sealed record EditorWindowState(
         string Id,
         string DeclarationId,
