@@ -195,6 +195,12 @@ impl EditorSession {
             RowWrite::Value { field, value } => {
                 self.commit_inspector_value(&panel, row, field, &value)
             }
+            RowWrite::ReferenceType { type_id } if panel.target.target_type == "asset" => self
+                .set_asset_field(
+                    &panel.target.id,
+                    &row.field_key,
+                    &type_id.unwrap_or(0).to_string(),
+                ),
             RowWrite::ReferenceType { type_id } if row.script => self
                 .set_node_script_reference_type(
                     &panel.target.id,

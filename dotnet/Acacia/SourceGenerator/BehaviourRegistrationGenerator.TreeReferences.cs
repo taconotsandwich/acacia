@@ -22,6 +22,12 @@ namespace Acacia.SourceGenerator
 
             internal static bool IsReference(IFieldSymbol field) => HasReferenceAttribute(field);
 
+            /// <summary>
+            /// The base a <c>[Reference]</c> field holds and the concrete types that implement it,
+            /// or null when the reference model rejects the field.
+            /// </summary>
+            internal ReferenceContractInfo? Contract(IFieldSymbol field) => _builder.AnalyzeField(field);
+
             /// <summary>Every type the compilation declares, nested types included.</summary>
             internal static IEnumerable<INamedTypeSymbol> CompilationTypes(Compilation compilation) =>
                 EnumerateCompilationTypes(compilation.Assembly.GlobalNamespace);

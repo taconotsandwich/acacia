@@ -100,7 +100,7 @@ namespace Acacia.SourceGenerator
                 ",\"visibility\":" + visibility + "}]"));
         }
 
-        private static string GetDescriptorReferenceTypeJson(ReferenceContractInfo? contract)
+        internal static string GetDescriptorReferenceTypeJson(ReferenceContractInfo? contract)
         {
             if (contract == null)
                 throw new InvalidOperationException("Reference descriptor is missing its contract");

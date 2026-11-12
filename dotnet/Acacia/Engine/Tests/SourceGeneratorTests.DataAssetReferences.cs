@@ -1,5 +1,8 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.IO.Hashing;
+using System.Text;
+using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -192,6 +195,47 @@ public partial class SourceGeneratorTests
 
         Diagnostic error = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "ACACIA013");
         Assert.Contains(reason, error.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DataAssets_TheManifestListsTheImplementationsOfAReferenceField()
+    {
+        string source = AbilitySource(
+            "[Serializable] public abstract class AbilityAction { }\n" +
+            "[Serializable] public sealed class ApplyHealAction : AbilityAction { public float amount; }\n" +
+            Effects,
+            """
+            public sealed class AbilityData : AcaciaData
+            {
+                [Reference] public AbilityAction? action;
+                [Reference] public List<IEffect<Fire>> onHit = new();
+            }
+            """);
+
+        GeneratorRunResult result = RunDataAssetGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string manifest = Assert.Single(result.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs").SourceText.ToString();
+        using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
+        JsonElement[] fields = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray())
+            .GetProperty("fields").EnumerateArray().ToArray();
+        Assert.Equal(new[] { "action", "onHit" }, fields.Select(field => field.GetProperty("name").GetString()));
+
+        JsonElement action = fields[0].GetProperty("type");
+        Assert.Equal("reference", action.GetProperty("kind").GetString());
+        AssertContract(action.GetProperty("contract"), "Game.AbilityAction", "Game.ApplyHealAction");
+        JsonElement onHit = fields[1].GetProperty("type");
+        Assert.Equal("array", onHit.GetProperty("kind").GetString());
+        Assert.Equal("reference", onHit.GetProperty("element").GetProperty("kind").GetString());
+        AssertContract(onHit.GetProperty("element").GetProperty("contract"), "Game.IEffect<Game.Fire>", "Game.Burn<Game.Fire>");
+
+        static void AssertContract(JsonElement contract, string declaredType, string implementer)
+        {
+            Assert.Equal(declaredType, contract.GetProperty("declared_type").GetString());
+            JsonElement only = Assert.Single(contract.GetProperty("implementers").EnumerateArray());
+            Assert.Equal(implementer, only.GetProperty("full_name").GetString());
+            Assert.Equal(XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(implementer)), only.GetProperty("type_id").GetUInt64());
+        }
     }
 
     private static string AbilitySource(string types, string members) => $$"""

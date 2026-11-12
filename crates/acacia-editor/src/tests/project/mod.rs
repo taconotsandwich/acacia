@@ -16,6 +16,7 @@ include!("authoring_b.rs");
 include!("timeline.rs");
 include!("timeline_import_history.rs");
 include!("rendering.rs");
+include!("data_references.rs");
 include!("components.rs");
 include!("import_settings.rs");
 include!("aseprite_import.rs");
