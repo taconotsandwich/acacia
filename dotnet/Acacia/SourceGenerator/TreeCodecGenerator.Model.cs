@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
@@ -172,6 +173,10 @@ namespace Acacia.SourceGenerator
             public bool Owned { get; }
 
             public bool DataAsset { get; }
+
+            /// <summary>Implements <c>ISerializationCallbacks</c>, so its codec calls the hooks.</summary>
+            public bool Callbacks =>
+                Symbol.AllInterfaces.Any(type => GeneratorTypes.IsExactEngineType(type, "ISerializationCallbacks"));
 
             public List<FieldModel> Fields { get; } = new List<FieldModel>();
 

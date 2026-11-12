@@ -105,6 +105,7 @@ files = [
   "IHandle.cs",
   "IGeneratedScriptMethods.cs",
   "ILifecycle.cs",
+  "ISerializationCallbacks.cs",
   "IconAttribute.cs",
   "EditorIcons.cs",
   "InspectorAttribute.cs",

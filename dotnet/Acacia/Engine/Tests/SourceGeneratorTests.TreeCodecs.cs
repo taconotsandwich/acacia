@@ -45,10 +45,12 @@ public partial class SourceGeneratorTests
         }
 
         [Serializable]
-        public struct Stats
+        public struct Stats : ISerializationCallbacks
         {
             public int Health;
             public float? Shield;
+
+            public void OnAfterLoad() => Health = Math.Max(Health, 1);
         }
 
         [Serializable]

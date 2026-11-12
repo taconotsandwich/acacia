@@ -75,6 +75,8 @@ namespace Acacia.SourceGenerator
                 _sb.AppendLine();
                 _sb.Append("        private static Dictionary<string, object> W_").Append(n).Append('(').Append(model.Code).AppendLine(" value, TreeWriter w)");
                 _sb.AppendLine("        {");
+                if (model.Callbacks)
+                    _sb.AppendLine("            TreeWriter.BeforeSave(ref value);");
                 _sb.Append("            var t = new Dictionary<string, object>(").Append(fields.Count).AppendLine(");");
                 if (fields.Count > 0)
                 {
@@ -122,7 +124,19 @@ namespace Acacia.SourceGenerator
                     _sb.AppendLine("            }");
                 }
                 _sb.Append("            r.EndTable(table, found, K_").Append(n).AppendLine(", reserved != 0);");
+                EmitAfterFill(model);
                 _sb.AppendLine("        }");
+            }
+
+            /// <summary>
+            /// The load steps that follow filling the known fields, in order. A versioned
+            /// type's upgrade step goes first, once the format has one; the
+            /// <c>OnAfterLoad</c> callback always runs last.
+            /// </summary>
+            private void EmitAfterFill(ObjectModel model)
+            {
+                if (model.Callbacks)
+                    _sb.AppendLine("            TreeReader.AfterLoad(ref value);");
             }
 
             /// <summary>

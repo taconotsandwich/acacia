@@ -88,6 +88,7 @@
     <Compile Include="IHandle.cs" />
     <Compile Include="IGeneratedScriptMethods.cs" />
     <Compile Include="ILifecycle.cs" />
+    <Compile Include="ISerializationCallbacks.cs" />
     <Compile Include="IconAttribute.cs" />
     <Compile Include="EditorIcons.cs" />
     <Compile Include="InspectorAttribute.cs" />

@@ -147,3 +147,44 @@ public sealed class TreeAbilityBook
     [Reference] public List<ITreeAbility?> all = new();
     [Reference] public Dictionary<string, ITreeAbility?> named = new();
 }
+
+/// <summary>Stores its items as one packed string and rebuilds them on load.</summary>
+[Serializable]
+public sealed class TreeInventory : ISerializationCallbacks
+{
+    public string packed = "";
+    public TreeTally tally;
+    [NonSerialized] public List<string> items = new();
+    [NonSerialized] public List<string> calls = new();
+
+    void ISerializationCallbacks.OnBeforeSave()
+    {
+        packed = string.Join(",", items);
+        calls.Add("save");
+    }
+
+    void ISerializationCallbacks.OnAfterLoad()
+    {
+        calls.Add("load " + packed + " " + tally.count);
+        items = packed.Split(',').ToList();
+    }
+}
+
+/// <summary>A struct whose callbacks change the value the codec writes and reads.</summary>
+[Serializable]
+public struct TreeTally : ISerializationCallbacks
+{
+    public int count;
+    [NonSerialized] public bool loaded;
+
+    public void OnBeforeSave() => count = Math.Max(count, 1);
+
+    public void OnAfterLoad() => loaded = true;
+}
+
+/// <summary>Implements the callbacks interface without overriding either method.</summary>
+[Serializable]
+public sealed class TreeQuiet : ISerializationCallbacks
+{
+    public int value = 1;
+}

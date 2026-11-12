@@ -25,6 +25,10 @@ public sealed class TreeReader
     /// <summary>A value error: the rule-breaking exceptions a leaf decoding throws.</summary>
     public static bool IsValueError(Exception error) => error is FormatException or OverflowException;
 
+    /// <summary>Runs <see cref="ISerializationCallbacks.OnAfterLoad"/> on a value whose fields are filled, in place.</summary>
+    public static void AfterLoad<T>(ref T value)
+        where T : ISerializationCallbacks => value.OnAfterLoad();
+
     /// <summary>
     /// The field <paramref name="name"/> could not be read. Strict throws with its path;
     /// lenient returns, so the field keeps its value.

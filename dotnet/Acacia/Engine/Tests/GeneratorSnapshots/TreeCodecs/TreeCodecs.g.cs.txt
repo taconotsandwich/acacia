@@ -184,6 +184,7 @@ namespace Acacia.Generated
 
         private static Dictionary<string, object> W_3(global::SnapshotTree.Stats value, TreeWriter w)
         {
+            TreeWriter.BeforeSave(ref value);
             var t = new Dictionary<string, object>(2);
             string at = null;
             w.Enter();
@@ -231,6 +232,7 @@ namespace Acacia.Generated
                 }
             }
             r.EndTable(table, found, K_3, reserved != 0);
+            TreeReader.AfterLoad(ref value);
         }
 
         private static readonly string[] K_4 = { "Element", "Levels", "Name", "cost" };

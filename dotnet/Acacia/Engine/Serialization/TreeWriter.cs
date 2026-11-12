@@ -36,6 +36,10 @@ public sealed class TreeWriter
     {
     }
 
+    /// <summary>Runs <see cref="ISerializationCallbacks.OnBeforeSave"/> on the value about to be written, in place.</summary>
+    public static void BeforeSave<T>(ref T value)
+        where T : ISerializationCallbacks => value.OnBeforeSave();
+
     /// <summary>Starts writing one object's fields; fails past <see cref="BinaryValueReader.MaxDepth"/> levels.</summary>
     public void Enter()
     {
