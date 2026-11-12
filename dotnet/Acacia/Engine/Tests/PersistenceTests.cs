@@ -1,4 +1,5 @@
 using System.IO.Hashing;
+using System.Numerics;
 using System.Text;
 using Acacia.Engine.Persistence;
 using Acacia.Engine.Serialization;
@@ -40,6 +41,16 @@ public class PersistenceTests
         Assert.Same(loaded.quests[0], loaded.quests[1]);
         var quest = Assert.IsType<TestQuest>(loaded.quests[0]);
         Assert.Equal(("dragon", 2), (quest.name, quest.stage));
+    }
+
+    [Fact]
+    public void Save_AnUnsetQuaternionLoadsAsIdentity()
+    {
+        SaveSystem.Register<TestSave>();
+
+        TestSave loaded = SaveSystem.Decode<TestSave>(SaveSystem.Encode(new TestSave { level = "camp" }));
+
+        Assert.Equal(("camp", Quaternion.Identity), (loaded.level, loaded.facing));
     }
 
     [Fact]
@@ -124,6 +135,7 @@ public class PersistenceTests
         public Dictionary<string, bool> flags = new();
         public HashSet<string> built = new();
         public AssetRef<TextureAsset> portrait;
+        public Quaternion facing;
         [Reference] public List<ITestQuest?> quests = new();
     }
 
