@@ -24,7 +24,7 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "projectName"),
             Version.Parse(RequiredString(fields, "engineVersion")),
             RequiredBool(fields, "isDirty"),
-            Enum.Parse<PlayModeState>(RequiredString(fields, "playModeState")));
+            RequiredEnum<PlayModeState>(fields, "playModeState"));
     }
 
     private static AssetInfo AssetInfoValue(EditorHostWireValue value)
@@ -46,14 +46,14 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         return new LauncherSettings(
             RequiredString(fields, "defaultProjectDirectory"),
-            Enum.Parse<LauncherTheme>(RequiredString(fields, "theme")));
+            RequiredEnum<LauncherTheme>(fields, "theme"));
     }
 
     private static LauncherProjectStatus LauncherProjectStatusValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
         return new LauncherProjectStatus(
-            Enum.Parse<LauncherProjectStatusKind>(RequiredString(fields, "kind")),
+            RequiredEnum<LauncherProjectStatusKind>(fields, "kind"),
             RequiredString(fields, "name"),
             RequiredString(fields, "engineVersion"),
             RequiredString(fields, "message"));
@@ -67,7 +67,7 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "name"),
             RequiredString(fields, "engineVersion"),
             DateTimeOffset.Parse(RequiredString(fields, "lastOpened")),
-            Enum.Parse<LauncherProjectStatusKind>(RequiredString(fields, "status")));
+            RequiredEnum<LauncherProjectStatusKind>(fields, "status"));
     }
 
     private static AssetFolderInfo AssetFolderInfoValue(EditorHostWireValue value)
@@ -162,7 +162,7 @@ internal static partial class NativeEditorHostWire
         NativeEditorHostEntityMap? entities)
     {
         var fields = value.AsObject();
-        var kind = Enum.Parse<PropertyValueKind>(RequiredString(fields, "kind"));
+        var kind = RequiredEnum<PropertyValueKind>(fields, "kind");
         return kind switch
         {
             PropertyValueKind.Null => PropertyValue.Null,
@@ -204,7 +204,7 @@ internal static partial class NativeEditorHostWire
         return new ComponentSchema(
             ComponentTypeRefValue(RequiredValue(fields, "componentType")),
             RequiredString(fields, "displayName"),
-            Enum.Parse<InspectorSchemaSource>(RequiredString(fields, "source")),
+            RequiredEnum<InspectorSchemaSource>(fields, "source"),
             RequiredBool(fields, "allowMultiple"),
             RequiredList(fields, "properties").Select(PropertySchemaValue).ToArray());
     }
@@ -215,9 +215,9 @@ internal static partial class NativeEditorHostWire
         return new PropertySchema(
             PropertyPathValue(RequiredValue(fields, "path")),
             RequiredString(fields, "displayName"),
-            Enum.Parse<InspectorFieldKind>(RequiredString(fields, "kind")),
+            RequiredEnum<InspectorFieldKind>(fields, "kind"),
             RequiredString(fields, "typeName"),
-            Enum.Parse<InspectorSchemaSource>(RequiredString(fields, "source")),
+            RequiredEnum<InspectorSchemaSource>(fields, "source"),
             RequiredBool(fields, "isReadOnly"),
             RequiredBool(fields, "isNullable"),
             OptionalString(fields, "group"),
@@ -276,7 +276,7 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         return new BuildReport(
             new BuildProfileId(RequiredString(fields, "profile")),
-            Enum.Parse<BuildResultKind>(RequiredString(fields, "result")),
+            RequiredEnum<BuildResultKind>(fields, "result"),
             RequiredString(fields, "outputPath"),
             TimeSpan.FromMilliseconds(RequiredF64(fields, "durationMs")),
             RequiredList(fields, "warnings").Select(item => item.AsString()).ToArray(),
@@ -478,6 +478,22 @@ internal static partial class NativeEditorHostWire
         fields.TryGetValue(name, out var value)
             ? value.AsList().Select(item => item.AsString()).ToArray()
             : throw new InvalidOperationException($"missing string list field '{name}'");
+
+    // Protocol enums follow the authored enum rule: a declared name, its snake_case
+    // form, or a declared integer value.
+    private static T RequiredEnum<T>(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name)
+        where T : struct, Enum
+    {
+        var value = RequiredValue(fields, name);
+        return (T)DataValueReader.ToEnum(typeof(T), value.Kind switch
+        {
+            EditorHostWireValueKind.String => value.AsString(),
+            EditorHostWireValueKind.I64 => value.AsI64(),
+            _ => value.Kind,
+        }, name);
+    }
 
     private static EditorHostWireValue RequiredValue(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,

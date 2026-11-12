@@ -66,8 +66,10 @@ public partial class ProjectSettingsTests
         var payload = TestDataPayload.Encode(
             "type = \"PhysicsSettings3D\"\nfriction_combine = 300");
 
-        Assert.Throws<OverflowException>(() =>
-            DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload));
+        Assert.Contains(
+            "300 is not a declared CombineMode3D value",
+            Assert.Throws<FormatException>(() =>
+                DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload)).Message);
     }
 
     [Fact]

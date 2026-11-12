@@ -61,6 +61,7 @@ struct AnimationClip2DDocument {
     #[serde(default, rename = "name")]
     _name: Option<String>,
     repeat_count: u32,
+    #[serde(deserialize_with = "authored_enum::playback_direction")]
     direction: PlaybackDirection,
     frames: Vec<AnimationClip2DFrame>,
 }
@@ -84,7 +85,10 @@ struct AnimationClip3DDocument {
     _name: Option<String>,
     duration: f32,
     sample_rate: f32,
-    #[serde(default = "default_loop_mode_once")]
+    #[serde(
+        default = "default_loop_mode_once",
+        deserialize_with = "authored_enum::loop_mode"
+    )]
     loop_mode: LoopMode3D,
     #[serde(default)]
     skeleton: Option<AssetId>,
@@ -126,7 +130,10 @@ struct AnimationClip3DRootMotionDocument {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationCurveDocument<T> {
-    #[serde(default = "default_interpolation_linear")]
+    #[serde(
+        default = "default_interpolation_linear",
+        deserialize_with = "authored_enum::interpolation_mode"
+    )]
     interpolation: InterpolationMode,
     keyframes: Vec<AnimationKeyframeDocument<T>>,
 }
@@ -619,6 +626,8 @@ fn import_animation_clip_3d(
 mod tests;
 
 mod analysis;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+mod authored_enum;
 #[cfg(feature = "acacia-rendering3d")]
 mod lighting;
 mod materials;

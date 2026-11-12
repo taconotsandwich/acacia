@@ -1,3 +1,4 @@
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
 using Xunit;
@@ -225,36 +226,34 @@ public partial class ProjectSettingsTests
     public void AcaciaRendererAsset3D_ValidateRejectsInvalidAdvancedPostSettings()
     {
         DataBridge.ClearCache();
+        // An undeclared mode stops at the enum rule when the asset loads.
+        Assert.Contains(
+            "2 is not a declared AcaciaColorGradingMode value",
+            Assert.Throws<FormatException>(() => LoadDataAsset(
+                AssetId.New().ToString(),
+                "type = \"AcaciaColorGradingFeature\"\nmode = 2")).Message);
+        Assert.Contains(
+            "3 is not a declared AcaciaAntiAliasingMode value",
+            Assert.Throws<FormatException>(() => LoadDataAsset(
+                AssetId.New().ToString(),
+                "type = \"AcaciaAntiAliasingFeature\"\nmode = 3")).Message);
+
         var colorGradingId = AssetId.New();
-        var smaaId = AssetId.New();
-        var taaId = AssetId.New();
         LoadDataAsset(
             colorGradingId.ToString(),
-            "type = \"AcaciaColorGradingFeature\"\nmode = 2\nlut = \"Assets/Luts/filmic.cube\"");
-        LoadDataAsset(
-            smaaId.ToString(),
-            "type = \"AcaciaAntiAliasingFeature\"\nmode = 2");
-        LoadDataAsset(
-            taaId.ToString(),
-            "type = \"AcaciaAntiAliasingFeature\"\nmode = 3");
-
+            "type = \"AcaciaColorGradingFeature\"\nmode = \"Simple\"\nlut = \"Assets/Luts/filmic.cube\"");
         var colorDiagnostics = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { colorGradingId.ToString() },
         }.Validate();
-        var smaaDiagnostics = new AcaciaRendererAsset3D
-        {
-            feature_assets = new[] { smaaId.ToString() },
-        }.Validate();
-        var taaDiagnostics = new AcaciaRendererAsset3D
-        {
-            feature_assets = new[] { taaId.ToString() },
-        }.Validate();
-
-        Assert.Contains(colorDiagnostics, d => d.Code == "ACRP120" && d.Message.Contains("mode", StringComparison.Ordinal) && d.Message.Contains("Off or Simple", StringComparison.Ordinal));
         Assert.Contains(colorDiagnostics, d => d.Code == "ACRP112" && d.Message.Contains("lut", StringComparison.Ordinal) && d.Message.Contains("LUT", StringComparison.Ordinal));
-        Assert.Contains(smaaDiagnostics, d => d.Code == "ACRP120" && d.Message.Contains("mode", StringComparison.Ordinal) && d.Message.Contains("None or Fxaa", StringComparison.Ordinal));
-        Assert.Contains(taaDiagnostics, d => d.Code == "ACRP120" && d.Message.Contains("mode", StringComparison.Ordinal) && d.Message.Contains("None or Fxaa", StringComparison.Ordinal));
+
+        // Validation still guards a mode set from code.
+        var modeDiagnostics = new List<AcaciaRenderPipelineDiagnostic>();
+        new AcaciaColorGradingFeature { mode = (AcaciaColorGradingMode)2 }.ValidateSettings("color", modeDiagnostics);
+        new AcaciaAntiAliasingFeature { mode = (AcaciaAntiAliasingMode)3 }.ValidateSettings("taa", modeDiagnostics);
+        Assert.Contains(modeDiagnostics, d => d.Code == "ACRP120" && d.Message.Contains("mode", StringComparison.Ordinal) && d.Message.Contains("Off or Simple", StringComparison.Ordinal));
+        Assert.Contains(modeDiagnostics, d => d.Code == "ACRP120" && d.Message.Contains("mode", StringComparison.Ordinal) && d.Message.Contains("None or Fxaa", StringComparison.Ordinal));
     }
 
     [Fact]

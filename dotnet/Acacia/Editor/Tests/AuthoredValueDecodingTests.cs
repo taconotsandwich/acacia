@@ -130,6 +130,30 @@ public sealed class AuthoredValueDecodingTests
             DecodeError<EditorTransform3D>("""{"position":[0,0,0],"rotation":[0,0,0,0],"scale":[1,1,1]}"""));
     }
 
+    [Fact]
+    public void Enums_FollowTheAuthoredRule()
+    {
+        foreach (JsonNode? written in new JsonNode?[] { "OnDemand", "on_demand", 2 })
+        {
+            var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject { ["Mode"] = written });
+            Assert.Equal(AuthoredValuesMode.OnDemand, target.Get(s => s.Mode));
+        }
+
+        foreach (JsonNode? written in new JsonNode?[] { "2", 3, 2.5, "ondemand" })
+        {
+            var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject { ["Mode"] = written });
+            Assert.Contains("Field 'Mode'", Assert.Throws<FormatException>(() => target.Get(s => s.Mode)).Message);
+        }
+
+        Assert.Equal(PropertyValueKind.Vector2, Decode<PropertyValue>("""{"kind":"vector2","vector2Value":[0,0]}""").Kind);
+        Assert.Contains(
+            "Field 'kind': '6' is not a PropertyValueKind member",
+            DecodeError<PropertyValue>("""{"kind":"6","vector2Value":[0,0]}"""));
+        Assert.Contains(
+            "Field 'kind': 99 is not a declared PropertyValueKind value",
+            DecodeError<PropertyValue>("""{"kind":99}"""));
+    }
+
     internal static T Decode<T>(string value)
     {
         var response = NativeEditorHostWire.DeserializeResponse(Envelope(value), typeof(T));
@@ -157,4 +181,7 @@ public abstract class AuthoredValuesTestScript : AcaciaScript
     public Vector2 Offset;
     public Quaternion Turn;
     public Color Tint;
+    public AuthoredValuesMode Mode;
 }
+
+public enum AuthoredValuesMode { Always, OnDemand = 2 }

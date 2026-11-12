@@ -199,7 +199,7 @@ internal static class InspectorValues
         {
             _ when type == typeof(bool) => element.GetBoolean(),
             _ when type == typeof(string) => element.GetString()!,
-            _ when type.IsEnum => Enum.Parse(type, element.GetString()!),
+            _ when type.IsEnum => DataValueReader.ToEnum(type, EnumValue(element), path),
             _ when type == typeof(ulong) => element.GetUInt64(),
             _ when IsInteger(type) => Convert.ChangeType(element.GetInt64(), type, CultureInfo.InvariantCulture),
             _ when type == typeof(float) => Finite((float)element.GetDouble(), path),
@@ -246,6 +246,14 @@ internal static class InspectorValues
     private static bool IsInteger(Type type) =>
         type == typeof(sbyte) || type == typeof(byte) || type == typeof(short) || type == typeof(ushort) ||
         type == typeof(int) || type == typeof(uint) || type == typeof(long) || type == typeof(ulong);
+
+    // A name or an integer goes to the shared enum rule; anything else fails there.
+    private static object EnumValue(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => element.GetString()!,
+        JsonValueKind.Number when element.TryGetInt64(out long number) => number,
+        _ => element,
+    };
 
     private static float[] Floats(JsonElement element, int least, int most, string path)
     {
