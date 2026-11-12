@@ -221,6 +221,31 @@ fn length_prefixes_reject_values_past_their_width() {
 }
 
 #[test]
+fn read_u8_and_read_bytes_advance_only_on_success() {
+    let bytes = [7, 1, 2, 3];
+    let mut pos = 0;
+    assert_eq!(read_u8(&bytes, &mut pos).unwrap(), 7);
+    assert_eq!(read_bytes(&bytes, &mut pos, 2).unwrap(), [1, 2]);
+    assert_eq!(pos, 3);
+
+    let error = read_bytes(&bytes, &mut pos, 2).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "binary io: 2 byte(s) extend past end of buffer"
+    );
+    assert!(read_bytes(&bytes, &mut pos, usize::MAX).is_err());
+    assert_eq!(pos, 3);
+    assert_eq!(read_bytes(&bytes, &mut pos, 1).unwrap(), [3]);
+    assert!(
+        read_u8(&bytes, &mut pos)
+            .unwrap_err()
+            .to_string()
+            .contains("u8")
+    );
+    assert_eq!(pos, 4);
+}
+
+#[test]
 fn length_errors_name_the_value_and_its_limit() {
     let error = checked_u16_len(70_000, "string").unwrap_err();
     assert_eq!(

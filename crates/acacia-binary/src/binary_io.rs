@@ -1,5 +1,5 @@
 //! Shared low-level binary read/write primitives for the hand-rolled loader
-//! formats (binary catalog, runtime manifest).
+//! formats (binary catalog, runtime manifest) and persistence documents.
 //!
 //! Everything here is little-endian, length-prefixed, and bounds-checked. Every
 //! reader advances `pos` on success and returns [`crate::BinaryError::Deserialize`] on a
@@ -41,7 +41,6 @@ pub fn checked_u32_len(len: usize, what: &'static str) -> Result<u32, crate::Bin
 // Length-prefixed strings (u16 LE length, then UTF-8 bytes)
 // ---------------------------------------------------------------------------
 
-#[cfg(any(feature = "authoring", test))]
 pub fn write_str(buf: &mut Vec<u8>, s: &str) -> Result<(), crate::BinaryError> {
     let len = checked_u16_len(s.len(), "string")?;
     write_u16(buf, len);
@@ -71,7 +70,6 @@ pub fn read_str<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate::
 // u16-prefixed `write_str`/`read_str` pair above.
 // ---------------------------------------------------------------------------
 
-#[cfg(any(feature = "typed-payload-encoding", test))]
 pub fn write_str32(buf: &mut Vec<u8>, s: &str) -> Result<(), crate::BinaryError> {
     let len = checked_u32_len(s.len(), "str32")?;
     buf.extend_from_slice(&len.to_le_bytes());
@@ -81,12 +79,15 @@ pub fn write_str32(buf: &mut Vec<u8>, s: &str) -> Result<(), crate::BinaryError>
 
 pub fn read_str32<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate::BinaryError> {
     let len = read_u32(bytes, pos)? as usize;
-    let end = *pos + len;
-    if end > bytes.len() {
-        return Err(crate::BinaryError::Deserialize(
-            "binary io: str32 extends past end of buffer".to_string(),
-        ));
-    }
+    // A u32 length can overflow `pos + len` on 32-bit targets such as wasm32.
+    let end = pos
+        .checked_add(len)
+        .filter(|end| *end <= bytes.len())
+        .ok_or_else(|| {
+            crate::BinaryError::Deserialize(
+                "binary io: str32 extends past end of buffer".to_string(),
+            )
+        })?;
     let s = core::str::from_utf8(&bytes[*pos..end]).map_err(|e| {
         crate::BinaryError::Deserialize(format!("binary io: invalid utf-8 in str32: {e}"))
     })?;
@@ -109,12 +110,10 @@ where
     })
 }
 
-#[cfg(any(feature = "typed-payload-encoding", test))]
 pub fn write_u16(buf: &mut Vec<u8>, v: u16) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
 
-#[cfg(any(feature = "authoring", test))]
 pub fn write_u32(buf: &mut Vec<u8>, v: u32) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
@@ -122,6 +121,10 @@ pub fn write_u32(buf: &mut Vec<u8>, v: u32) {
 #[cfg(any(feature = "authoring", test))]
 pub fn write_u64(buf: &mut Vec<u8>, v: u64) {
     buf.extend_from_slice(&v.to_le_bytes());
+}
+
+pub fn read_u8(bytes: &[u8], pos: &mut usize) -> Result<u8, crate::BinaryError> {
+    read_le(bytes, pos, "u8")
 }
 
 pub fn read_u16(bytes: &[u8], pos: &mut usize) -> Result<u16, crate::BinaryError> {
@@ -136,13 +139,35 @@ pub fn read_u64(bytes: &[u8], pos: &mut usize) -> Result<u64, crate::BinaryError
     read_le(bytes, pos, "u64")
 }
 
-#[cfg(any(feature = "authoring", test))]
 pub fn write_i64(buf: &mut Vec<u8>, v: i64) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
 
 pub fn read_i64(bytes: &[u8], pos: &mut usize) -> Result<i64, crate::BinaryError> {
     read_le(bytes, pos, "i64")
+}
+
+// ---------------------------------------------------------------------------
+// Raw byte runs (the caller supplies the length)
+// ---------------------------------------------------------------------------
+
+/// Read `len` bytes borrowed from `bytes`, leaving `pos` unchanged on a short
+/// buffer.
+pub fn read_bytes<'a>(
+    bytes: &'a [u8],
+    pos: &mut usize,
+    len: usize,
+) -> Result<&'a [u8], crate::BinaryError> {
+    let run = pos
+        .checked_add(len)
+        .and_then(|end| bytes.get(*pos..end))
+        .ok_or_else(|| {
+            crate::BinaryError::Deserialize(format!(
+                "binary io: {len} byte(s) extend past end of buffer"
+            ))
+        })?;
+    *pos += len;
+    Ok(run)
 }
 
 // ---------------------------------------------------------------------------

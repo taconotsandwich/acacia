@@ -1,8 +1,14 @@
 use std::collections::BTreeMap;
 
-use super::binary::{Reader, checked_u32_len, invalid, write_i64, write_u32};
+use acacia_binary::binary_io::{
+    checked_u32_len, read_bytes, read_i64, read_u32, write_i64, write_u32,
+};
+
 use super::field_codec::{PersistenceFields, decode_fields, encode_fields};
-use super::{PersistenceError, PersistenceManager, clock::now_unix_seconds};
+use super::{
+    PersistenceError, PersistenceManager, clock::now_unix_seconds, expect_end, expect_magic,
+    invalid,
+};
 
 const OPTIONS_KEY: &str = "options.bin";
 const MAGIC: &[u8; 4] = b"ACOP";
@@ -95,22 +101,22 @@ fn encode_document(document: &OptionsDocument) -> Result<Vec<u8>, PersistenceErr
 }
 
 fn decode_document(input: &[u8]) -> Result<OptionsDocument, PersistenceError> {
-    let mut reader = Reader::new(input);
-    reader.expect_magic(MAGIC)?;
-    let format = reader.read_u32()?;
+    let mut pos = 0;
+    expect_magic(input, &mut pos, MAGIC)?;
+    let format = read_u32(input, &mut pos)?;
     if format != FORMAT {
         return Err(invalid(format!(
             "options file: unsupported version {format}; expected {FORMAT}"
         )));
     }
 
-    let count = reader.read_u32()?;
+    let count = read_u32(input, &mut pos)?;
     let mut types = BTreeMap::new();
     for _ in 0..count {
-        let type_id = reader.read_u32()?;
-        let timestamp_unix_seconds = reader.read_i64()?;
-        let fields_len = reader.read_u32()? as usize;
-        let data = decode_fields(reader.read_bytes(fields_len)?)?;
+        let type_id = read_u32(input, &mut pos)?;
+        let timestamp_unix_seconds = read_i64(input, &mut pos)?;
+        let fields_len = read_u32(input, &mut pos)? as usize;
+        let data = decode_fields(read_bytes(input, &mut pos, fields_len)?)?;
         if types
             .insert(
                 type_id,
@@ -124,7 +130,7 @@ fn decode_document(input: &[u8]) -> Result<OptionsDocument, PersistenceError> {
             return Err(invalid(format!("duplicate options type id {type_id}")));
         }
     }
-    reader.expect_end()?;
+    expect_end(input, pos)?;
     Ok(OptionsDocument { types })
 }
 

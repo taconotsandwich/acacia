@@ -1,4 +1,5 @@
 use super::*;
+use acacia_binary::binary_io::write_u16;
 
 mod golden;
 mod tags;
