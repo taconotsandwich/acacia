@@ -148,6 +148,47 @@ public partial class SourceGeneratorTests
         Assert.Contains("private static readonly string[] K_1 = { \"Shown\" };", source, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A <c>[Reference]</c> field in a value tree accepts the same implementations the native
+    /// reference storage does, those from a referenced assembly included, and writes each of
+    /// those by its public fields, as the storage stores them.
+    /// </summary>
+    [Fact]
+    public void TreeCodecs_AReferenceFieldTakesImplementationsFromAnotherAssembly()
+    {
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "LibraryConsumer",
+            new[]
+            {
+                CSharpSyntaxTree.ParseText("""
+                    using System;
+                    using Acacia.Engine;
+
+                    namespace Game;
+
+                    [Serializable]
+                    public sealed class Parry : Library.IAbility { public int Window; }
+
+                    [Serializable]
+                    public sealed class Loadout
+                    {
+                        [Reference] public Library.IAbility? Ability;
+                    }
+                    """),
+            },
+            PlatformReferences().Append(CompileLibraryImage("AbilityLibrary", AbilityLibrary)),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new TreeCodecGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string source = Assert.Single(Assert.Single(driver.GetRunResult().Results).GeneratedSources).SourceText.ToString();
+        foreach (string implementer in new[] { "Game.Parry", "Library.Heavy", "Library.Silent", "Library.Slash" })
+            Assert.Contains($"TreeSerializer.Register<global::{implementer}>(", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Secret", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cache", source, StringComparison.Ordinal);
+    }
+
     private static GeneratorRunResult RunTreeCodecGenerator(
         string userCode,
         out Compilation outputCompilation,
