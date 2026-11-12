@@ -1,13 +1,14 @@
 // How field and parameter types go on the wire. A type is classified once
 // into a NetWireType: a primitive or math struct written inline, an array,
-// List<T> or Nullable<T> of an element, or a [Serializable] struct that has
-// its own codec in the generated NetworkCodecs class. A struct's fields come
+// List<T> or Nullable<T> of an element, or an enum or [Serializable] struct
+// that has its own codec in the generated NetworkCodecs class. A struct's fields come
 // in declaration order through GeneratorFields, so a struct from another
 // assembly contributes its public fields only. A type the wire cannot send
 // classifies to null with the reason the diagnostic names.
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
@@ -27,12 +28,14 @@ namespace Acacia.SourceGenerator
                 string codeType,
                 NetWireType? element = null,
                 NetStructCodec? structCodec = null,
+                NetEnumCodec? enumCodec = null,
                 ulong layoutHash = 0)
             {
                 Kind = kind;
                 CodeType = codeType;
                 Element = element;
                 Struct = structCodec;
+                Enum = enumCodec;
                 LayoutHash = layoutHash;
             }
 
@@ -43,6 +46,8 @@ namespace Acacia.SourceGenerator
             public NetWireType? Element { get; }
             /// <summary>The codec of a struct.</summary>
             public NetStructCodec? Struct { get; }
+            /// <summary>The codec of an enum.</summary>
+            public NetEnumCodec? Enum { get; }
             /// <summary>An input frame's layout hash, which joins the RPC signature.</summary>
             public ulong LayoutHash { get; }
         }
@@ -62,6 +67,31 @@ namespace Acacia.SourceGenerator
             /// <summary>The suffix of the codec's Write_ and Read_ methods.</summary>
             public string Name { get; }
             public List<NetStructField> Fields { get; } = new List<NetStructField>();
+        }
+
+        /// <summary>
+        /// The codec of one enum. The wire carries the value as a varint u32,
+        /// and a reader accepts only the values the enum defines, or for a
+        /// [Flags] enum any combination of its defined bits.
+        /// </summary>
+        private sealed class NetEnumCodec
+        {
+            public NetEnumCodec(string canonicalName, string codeType, bool isFlags, List<KeyValuePair<uint, string>> members)
+            {
+                CanonicalName = canonicalName;
+                CodeType = codeType;
+                Name = GeneratorNaming.Mangle(canonicalName);
+                IsFlags = isFlags;
+                Members = members;
+            }
+
+            public string CanonicalName { get; }
+            public string CodeType { get; }
+            /// <summary>The suffix of the codec's Write_ and Read_ methods.</summary>
+            public string Name { get; }
+            public bool IsFlags { get; }
+            /// <summary>Each defined value the wire can carry, with the first member that has it, by value.</summary>
+            public List<KeyValuePair<uint, string>> Members { get; }
         }
 
         private sealed class NetStructField
@@ -84,6 +114,7 @@ namespace Acacia.SourceGenerator
         {
             private readonly Compilation _compilation;
             private readonly Dictionary<string, NetStructCodec> _structs = new Dictionary<string, NetStructCodec>(StringComparer.Ordinal);
+            private readonly Dictionary<string, NetEnumCodec> _enums = new Dictionary<string, NetEnumCodec>(StringComparer.Ordinal);
             private readonly HashSet<string> _open = new HashSet<string>(StringComparer.Ordinal);
 
             public NetTypeClassifier(Compilation compilation)
@@ -155,10 +186,37 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            private static NetWireType? ClassifyEnum(ITypeSymbol type, string code, out string reason)
+            private NetWireType? ClassifyEnum(ITypeSymbol type, string code, out string reason)
             {
                 reason = string.Empty;
-                switch ((type as INamedTypeSymbol)?.EnumUnderlyingType?.SpecialType)
+                string name = type.CanonicalName();
+                if (_enums.TryGetValue(name, out NetEnumCodec? known))
+                    return new NetWireType(NetFieldKind.Enum, code, enumCodec: known);
+                if (!(type is INamedTypeSymbol named) || !IsWireUnderlyingType(named.EnumUnderlyingType))
+                {
+                    reason = $"'{name}' has an unsupported underlying type";
+                    return null;
+                }
+
+                var members = new SortedDictionary<uint, string>();
+                foreach (ISymbol member in named.GetMembers())
+                {
+                    if (member is IFieldSymbol { HasConstantValue: true } field
+                        && TryWireValue(field.ConstantValue, out uint value)
+                        && !members.ContainsKey(value))
+                    {
+                        members.Add(value, field.Name);
+                    }
+                }
+                bool isFlags = GeneratorTypes.HasAttribute(named, attribute => GeneratorTypes.IsExactSystemType(attribute, "FlagsAttribute"));
+                var codec = new NetEnumCodec(name, code, isFlags, members.ToList());
+                _enums[name] = codec;
+                return new NetWireType(NetFieldKind.Enum, code, enumCodec: codec);
+            }
+
+            private static bool IsWireUnderlyingType(INamedTypeSymbol? underlying)
+            {
+                switch (underlying?.SpecialType)
                 {
                     case SpecialType.System_Byte:
                     case SpecialType.System_SByte:
@@ -168,10 +226,30 @@ namespace Acacia.SourceGenerator
                     case SpecialType.System_Int32:
                     case SpecialType.System_UInt64:
                     case SpecialType.System_Int64:
-                        return new NetWireType(NetFieldKind.Enum, code);
+                        return true;
                     default:
-                        reason = $"'{type.CanonicalName()}' has an unsupported underlying type";
-                        return null;
+                        return false;
+                }
+            }
+
+            /// <summary>The member's value as the wire's u32 discriminant, when it fits one.</summary>
+            private static bool TryWireValue(object? constant, out uint value)
+            {
+                value = 0;
+                switch (constant)
+                {
+                    case byte or ushort or uint or ulong:
+                        ulong unsigned = Convert.ToUInt64(constant, System.Globalization.CultureInfo.InvariantCulture);
+                        if (unsigned > uint.MaxValue) return false;
+                        value = (uint)unsigned;
+                        return true;
+                    case sbyte or short or int or long:
+                        long signed = Convert.ToInt64(constant, System.Globalization.CultureInfo.InvariantCulture);
+                        if (signed < 0 || signed > uint.MaxValue) return false;
+                        value = (uint)signed;
+                        return true;
+                    default:
+                        return false;
                 }
             }
 

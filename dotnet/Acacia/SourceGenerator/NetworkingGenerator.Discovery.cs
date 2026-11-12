@@ -367,11 +367,10 @@ namespace Acacia.SourceGenerator
                 EmitMessageHelper(sb, msg);
                 sb.AppendLine();
             }
-            EmitStructCodecs(sb, CollectStructCodecs(
-                messages.SelectMany(message => message.Fields.Select(field => field.Type))
-                    .Concat(scripts.SelectMany(script => script.RpcMethods)
-                        .SelectMany(method => method.Parameters)
-                        .Select(parameter => parameter.Classification!))));
+            EmitCodecs(sb, messages.SelectMany(message => message.Fields.Select(field => field.Type))
+                .Concat(scripts.SelectMany(script => script.RpcMethods)
+                    .SelectMany(method => method.Parameters)
+                    .Select(parameter => parameter.Classification!)));
 
             // Central registration class.
             sb.AppendLine("    /// <summary>");

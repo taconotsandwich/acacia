@@ -1,6 +1,6 @@
 // Encode and decode statements for one wire type, and the NetworkCodecs class
-// that holds one Write_/Read_ pair per [Serializable] struct a message or RPC
-// sends. A struct is the plain concatenation of its fields in declaration
+// that holds one Write_/Read_ pair per enum and [Serializable] struct a
+// message or RPC sends. A struct is the plain concatenation of its fields in declaration
 // order, as postcard writes a Rust struct. A sequence never directly holds a
 // sequence and an option holds a value type, so the loop locals of nested
 // statements never meet: a struct inside a sequence goes through its own
@@ -35,7 +35,7 @@ namespace Acacia.SourceGenerator
                 case NetFieldKind.Bool: return $"{writer}.WriteBool({lhs});";
                 case NetFieldKind.String: return $"{writer}.WriteString({lhs});";
                 case NetFieldKind.Enum:
-                    return $"{writer}.WriteEnumDiscriminant(global::System.Convert.ToUInt32({lhs}));";
+                    return $"{CodecClass}.Write_{type.Enum!.Name}(ref {writer}, {lhs});";
                 case NetFieldKind.Array:
                 case NetFieldKind.List:
                     {
@@ -94,7 +94,7 @@ namespace Acacia.SourceGenerator
                 case NetFieldKind.Bool: return $"{lhs} = {reader}.ReadBool();";
                 case NetFieldKind.String: return $"{lhs} = {reader}.ReadString();";
                 case NetFieldKind.Enum:
-                    return $"{lhs} = ({type.CodeType}){reader}.ReadEnumDiscriminant();";
+                    return $"{lhs} = {CodecClass}.Read_{type.Enum!.Name}(ref {reader});";
                 case NetFieldKind.Array:
                     {
                         StringBuilder b = new StringBuilder();
@@ -144,59 +144,105 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        /// <summary>Every struct codec the given wire types reach, ordered by codec name.</summary>
-        private static List<NetStructCodec> CollectStructCodecs(IEnumerable<NetWireType> roots)
+        /// <summary>Every enum and struct codec the given wire types reach, each ordered by codec name.</summary>
+        private static void CollectCodecs(
+            IEnumerable<NetWireType> roots,
+            out List<NetEnumCodec> enums,
+            out List<NetStructCodec> structs)
         {
-            var found = new Dictionary<string, NetStructCodec>(StringComparer.Ordinal);
+            var foundEnums = new Dictionary<string, NetEnumCodec>(StringComparer.Ordinal);
+            var foundStructs = new Dictionary<string, NetStructCodec>(StringComparer.Ordinal);
             var pending = new Stack<NetWireType>(roots);
             while (pending.Count != 0)
             {
                 NetWireType type = pending.Pop();
                 if (type.Element != null)
                     pending.Push(type.Element);
-                if (type.Struct != null && !found.ContainsKey(type.Struct.Name))
+                if (type.Enum != null && !foundEnums.ContainsKey(type.Enum.Name))
+                    foundEnums.Add(type.Enum.Name, type.Enum);
+                if (type.Struct != null && !foundStructs.ContainsKey(type.Struct.Name))
                 {
-                    found.Add(type.Struct.Name, type.Struct);
+                    foundStructs.Add(type.Struct.Name, type.Struct);
                     foreach (NetStructField field in type.Struct.Fields)
                         pending.Push(field.Type);
                 }
             }
-            return found.Values.OrderBy(codec => codec.Name, StringComparer.Ordinal).ToList();
+            enums = foundEnums.Values.OrderBy(codec => codec.Name, StringComparer.Ordinal).ToList();
+            structs = foundStructs.Values.OrderBy(codec => codec.Name, StringComparer.Ordinal).ToList();
         }
 
-        /// <summary>The NetworkCodecs class, or nothing when no message or RPC sends a struct.</summary>
-        private static void EmitStructCodecs(StringBuilder sb, List<NetStructCodec> codecs)
+        /// <summary>The NetworkCodecs class, or nothing when no message or RPC sends an enum or struct.</summary>
+        private static void EmitCodecs(StringBuilder sb, IEnumerable<NetWireType> roots)
         {
-            if (codecs.Count == 0)
+            CollectCodecs(roots, out List<NetEnumCodec> enums, out List<NetStructCodec> structs);
+            if (enums.Count == 0 && structs.Count == 0)
                 return;
-            sb.AppendLine("    /// <summary>Postcard codecs of the [Serializable] structs messages and RPCs send.</summary>");
+            sb.AppendLine("    /// <summary>Postcard codecs of the enums and [Serializable] structs messages and RPCs send.</summary>");
             sb.AppendLine("    internal static class NetworkCodecs");
             sb.AppendLine("    {");
-            foreach (NetStructCodec codec in codecs)
-            {
-                sb.AppendLine($"        internal static void Write_{codec.Name}(ref PostcardWriter writer, {codec.CodeType} value)");
-                sb.AppendLine("        {");
-                foreach (NetStructField field in codec.Fields)
-                    sb.AppendLine("            " + EmitEncodeStatement("writer", FieldAccess(codec, field), field.Type, field.Name));
-                sb.AppendLine("        }");
-                sb.AppendLine();
-                sb.AppendLine($"        internal static {codec.CodeType} Read_{codec.Name}(ref PostcardReader reader)");
-                sb.AppendLine("        {");
-                sb.AppendLine($"            {codec.CodeType} value = default;");
-                foreach (NetStructField field in codec.Fields)
-                    sb.AppendLine("            " + EmitDecodeStatement("reader", FieldAccess(codec, field), field.Type));
-                sb.AppendLine("            return value;");
-                sb.AppendLine("        }");
-                sb.AppendLine();
-                foreach (NetStructField field in codec.Fields.Where(field => !field.Accessible))
-                {
-                    sb.AppendLine($"        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = \"{GeneratorStrings.LiteralBody(field.Name)}\")]");
-                    sb.AppendLine($"        private static extern ref {field.Type.CodeType} {AccessorName(codec, field)}(ref {codec.CodeType} value);");
-                    sb.AppendLine();
-                }
-            }
+            var body = new StringBuilder();
+            foreach (NetEnumCodec codec in enums)
+                EmitEnumCodec(body, codec);
+            foreach (NetStructCodec codec in structs)
+                EmitStructCodec(body, codec);
+            // Each codec ends with a blank line; the class ends without one.
+            sb.AppendLine(body.ToString().TrimEnd());
             sb.AppendLine("    }");
             sb.AppendLine();
+        }
+
+        private static void EmitEnumCodec(StringBuilder sb, NetEnumCodec codec)
+        {
+            string undefined = $"throw new global::System.InvalidOperationException(\"Received undefined value \" + raw + \" for enum '{GeneratorStrings.LiteralBody(codec.CanonicalName)}'.\");";
+            sb.AppendLine($"        internal static void Write_{codec.Name}(ref PostcardWriter writer, {codec.CodeType} value) =>");
+            sb.AppendLine("            writer.WriteEnumDiscriminant(checked((uint)value));");
+            sb.AppendLine();
+            sb.AppendLine($"        internal static {codec.CodeType} Read_{codec.Name}(ref PostcardReader reader)");
+            sb.AppendLine("        {");
+            sb.AppendLine("            uint raw = reader.ReadEnumDiscriminant();");
+            if (codec.IsFlags)
+            {
+                uint mask = 0;
+                foreach (KeyValuePair<uint, string> member in codec.Members)
+                    mask |= member.Key;
+                sb.AppendLine($"            if ((raw & ~{mask}u) != 0) {undefined}");
+                sb.AppendLine($"            return ({codec.CodeType})raw;");
+            }
+            else
+            {
+                sb.AppendLine("            switch (raw)");
+                sb.AppendLine("            {");
+                foreach (KeyValuePair<uint, string> member in codec.Members)
+                    sb.AppendLine($"                case {member.Key}u: return {codec.CodeType}.@{member.Value};");
+                sb.AppendLine($"                default: {undefined}");
+                sb.AppendLine("            }");
+            }
+            sb.AppendLine("        }");
+            sb.AppendLine();
+        }
+
+        private static void EmitStructCodec(StringBuilder sb, NetStructCodec codec)
+        {
+            sb.AppendLine($"        internal static void Write_{codec.Name}(ref PostcardWriter writer, {codec.CodeType} value)");
+            sb.AppendLine("        {");
+            foreach (NetStructField field in codec.Fields)
+                sb.AppendLine("            " + EmitEncodeStatement("writer", FieldAccess(codec, field), field.Type, field.Name));
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine($"        internal static {codec.CodeType} Read_{codec.Name}(ref PostcardReader reader)");
+            sb.AppendLine("        {");
+            sb.AppendLine($"            {codec.CodeType} value = default;");
+            foreach (NetStructField field in codec.Fields)
+                sb.AppendLine("            " + EmitDecodeStatement("reader", FieldAccess(codec, field), field.Type));
+            sb.AppendLine("            return value;");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            foreach (NetStructField field in codec.Fields.Where(field => !field.Accessible))
+            {
+                sb.AppendLine($"        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = \"{GeneratorStrings.LiteralBody(field.Name)}\")]");
+                sb.AppendLine($"        private static extern ref {field.Type.CodeType} {AccessorName(codec, field)}(ref {codec.CodeType} value);");
+                sb.AppendLine();
+            }
         }
 
         /// <summary>The field of the codec's <c>value</c>, through its accessor when generated code cannot name it.</summary>
