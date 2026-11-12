@@ -8,8 +8,7 @@ namespace Acacia.Engine.Tests;
 /// Golden serialization bytes. The <c>AVAL</c> fixtures are authored by the Rust
 /// suite (<c>crates/acacia-binary/src/tests/binary_value/golden.rs</c>) and read
 /// here, so <see cref="BinaryValueWriter"/> and <see cref="BinaryValueReader"/>
-/// must agree with Rust byte for byte; <c>key_order.csharp.aval</c> is authored
-/// here because the two writers order table keys differently.
+/// must agree with Rust byte for byte.
 /// </summary>
 public partial class SerializationGoldenTests
 {
@@ -78,25 +77,20 @@ public partial class SerializationGoldenTests
     }
 
     /// <summary>
-    /// The C# writer orders keys by UTF-16 code unit, Rust by UTF-8 byte, so
-    /// <c>Ａ</c> and <c>\U0001D11E</c> come out in opposite orders. Both
-    /// readers accept either order; the Rust strict-key decoder rejects this one.
+    /// Both writers order table keys by UTF-8 byte, so <c>Ａ</c> (U+FF21) comes
+    /// before <c>\U0001D11E</c>, which UTF-16 code-unit order would put first.
     /// </summary>
     [Fact]
-    public void Aval_KeyOrderPinsUtf16OrdinalOrder()
+    public void Aval_KeyOrderMatchesRustUtf8ByteOrder()
     {
-        Dictionary<string, object> value = Table(("Ａ", 1L), ("\U0001D11E", 2L));
+        Dictionary<string, object> value = Table(("\U0001D11E", 2L), ("Ａ", 1L));
 
-        byte[] fixture = SerializationFixtures.AssertBytes(
-            "aval/key_order.csharp.aval", BinaryValueWriter.EncodeTable(value));
+        byte[] fixture = SerializationFixtures.AssertShared(
+            "aval/key_order.rust.aval", BinaryValueWriter.EncodeTable(value));
 
         // Header (6), table tag (1), count (4), key length (4): the first key.
-        Assert.Equal(Encoding.UTF8.GetBytes("\U0001D11E"), fixture[15..19]);
-        Assert.NotEqual(
-            Convert.ToHexString(SerializationFixtures.Read("aval/key_order.rust.aval")),
-            Convert.ToHexString(fixture));
+        Assert.Equal(Encoding.UTF8.GetBytes("Ａ"), fixture[15..18]);
         AssertValue(value, BinaryValueReader.DecodeTable(fixture), "$");
-        AssertValue(value, BinaryValueReader.DecodeTable(SerializationFixtures.Read("aval/key_order.rust.aval")), "$");
     }
 
     [Fact]
