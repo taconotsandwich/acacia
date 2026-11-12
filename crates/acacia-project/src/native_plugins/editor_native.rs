@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use acacia_asset::{Sha256Digest, hash_file};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -13,8 +14,10 @@ use crate::{
 };
 
 use super::{
-    HostPluginRole, NativePluginError, host_artifact::build_host_artifact,
-    resolve_native_plugins_at, resolve_project_dir, rustc_host_target, validate_host_target,
+    HostPluginRole, NativePluginError, TARGET_TRIPLE,
+    host_artifact::{build_host_artifact, snapshot_prebuilt_artifact},
+    prebuilt_native_plugins, resolve_native_plugins_at, resolve_project_dir, rustc_host_target,
+    validate_host_target,
 };
 
 /// One plugin's published library. Its path holds its digest, so an unchanged
@@ -29,7 +32,32 @@ pub struct EditorNativePlugin {
 pub struct EditorNativeImage {
     pub plugins: Vec<EditorNativePlugin>,
     project: PathBuf,
-    declared: Vec<(String, PathBuf, NativePluginFeatures)>,
+    declared: Vec<DeclaredPlugin>,
+}
+
+/// What an image was built from: a crate with its features, or a built library
+/// with its digest, so that replacing the library asks for another image.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum DeclaredPlugin {
+    Crate {
+        key: String,
+        path: PathBuf,
+        features: NativePluginFeatures,
+    },
+    Library {
+        key: String,
+        path: PathBuf,
+        sha256: Sha256Digest,
+    },
+}
+
+impl DeclaredPlugin {
+    fn key(&self) -> &str {
+        match self {
+            Self::Crate { key, .. } | Self::Library { key, .. } => key,
+        }
+    }
 }
 
 /// What the last plugin build published. Its timestamp is that of the build, as
@@ -69,24 +97,44 @@ pub fn build(
 ) -> Result<Option<EditorNativeImage>, NativePluginError> {
     let project = resolve_project_dir(project)?;
     let opted_in = resolve_native_plugins_at(&project, manifest, |plugin| plugin.editor)?;
-    if opted_in.is_empty() {
+    let prebuilt =
+        prebuilt_native_plugins(&project, manifest, TARGET_TRIPLE, |plugin| plugin.editor)?;
+    if opted_in.is_empty() && prebuilt.is_empty() {
         return Ok(None);
     }
-    let host_target = rustc_host_target(None, should_cancel)?;
-    validate_host_target(&host_target)?;
-    let mut plugins = Vec::with_capacity(opted_in.len());
-    for plugin in opted_in {
-        if !plugin.declares_cdylib() {
-            return Err(NativePluginError::MissingEditorCdylib {
-                plugin: plugin.key,
-                path: plugin.crate_dir.join("Cargo.toml"),
+    // Read before anything is published: a library replaced during the build
+    // then leaves an image that asks for the next one.
+    let declared = declared(&project, manifest).map_err(publish_failure(&project))?;
+    let mut plugins = Vec::with_capacity(opted_in.len() + prebuilt.len());
+    if !opted_in.is_empty() {
+        let host_target = rustc_host_target(None, should_cancel)?;
+        validate_host_target(&host_target)?;
+        for plugin in opted_in {
+            if !plugin.declares_cdylib() {
+                return Err(NativePluginError::MissingEditorCdylib {
+                    plugin: plugin.key,
+                    path: plugin.crate_dir.join("Cargo.toml"),
+                });
+            }
+            let artifact = build_host_artifact(
+                &project,
+                plugin,
+                &host_target,
+                HostPluginRole::Client,
+                acacia_dylib::importer_dependencies::validate_editor_plugin_dependencies,
+                None,
+                should_cancel,
+            )?;
+            plugins.push(EditorNativePlugin {
+                key: artifact.key,
+                library: artifact.path,
             });
         }
-        let artifact = build_host_artifact(
+    }
+    for plugin in &prebuilt {
+        let artifact = snapshot_prebuilt_artifact(
             &project,
             plugin,
-            &host_target,
-            HostPluginRole::Client,
             acacia_dylib::importer_dependencies::validate_editor_plugin_dependencies,
             None,
             should_cancel,
@@ -96,9 +144,10 @@ pub fn build(
             library: artifact.path,
         });
     }
+    plugins.sort_by(|left, right| left.key.cmp(&right.key));
     let image = EditorNativeImage {
         plugins,
-        declared: declared(&project, manifest).map_err(publish_failure(&project))?,
+        declared,
         project: project.clone(),
     };
     publish(&project, &image).map_err(publish_failure(&project))?;
@@ -125,10 +174,7 @@ fn publish_failure(project: &Path) -> impl FnOnce(String) -> NativePluginError +
     }
 }
 
-fn declared(
-    project: &Path,
-    manifest: &ProjectManifest,
-) -> Result<Vec<(String, PathBuf, NativePluginFeatures)>, String> {
+fn declared(project: &Path, manifest: &ProjectManifest) -> Result<Vec<DeclaredPlugin>, String> {
     let mut declared = manifest
         .native_plugins
         .iter()
@@ -138,17 +184,26 @@ fn declared(
             NativePluginSource::Library(_) => None,
         })
         .map(|(key, path, features)| {
-            Ok((
-                key.clone(),
-                project
+            Ok(DeclaredPlugin::Crate {
+                key: key.clone(),
+                path: project
                     .join(path)
                     .canonicalize()
                     .map_err(|error| error.to_string())?,
-                features.clone(),
-            ))
+                features: features.clone(),
+            })
         })
         .collect::<Result<Vec<_>, String>>()?;
-    declared.sort_by(|left, right| left.0.cmp(&right.0));
+    for plugin in prebuilt_native_plugins(project, manifest, TARGET_TRIPLE, |plugin| plugin.editor)
+        .map_err(|error| error.to_string())?
+    {
+        declared.push(DeclaredPlugin::Library {
+            sha256: hash_file(&plugin.path).map_err(|error| error.to_string())?,
+            key: plugin.key,
+            path: plugin.path,
+        });
+    }
+    declared.sort_by(|left, right| left.key().cmp(right.key()));
     Ok(declared)
 }
 

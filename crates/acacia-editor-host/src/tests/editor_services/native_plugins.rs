@@ -141,11 +141,12 @@ fn publish(project: &Path, library: &Path) {
     let image = serde_json::json!({
         "plugins": [{ "key": "sample", "library": library }],
         "project": project,
-        "declared": [[
-            "sample",
-            project.join("plugins/sample"),
-            { "default-features": true, "features": [] },
-        ]],
+        "declared": [{
+            "kind": "crate",
+            "key": "sample",
+            "path": project.join("plugins/sample"),
+            "features": { "default-features": true, "features": [] },
+        }],
     });
     let pointer = editor_native::pointer(project);
     std::fs::create_dir_all(pointer.parent().unwrap()).unwrap();

@@ -76,11 +76,12 @@ fn publish_image(project: &Path, declared: &[&str]) {
     let declared: Vec<_> = declared
         .iter()
         .map(|key| {
-            serde_json::json!([
-                key,
-                canonical.join("plugins").join(key),
-                { "default-features": true, "features": [] },
-            ])
+            serde_json::json!({
+                "kind": "crate",
+                "key": key,
+                "path": canonical.join("plugins").join(key),
+                "features": { "default-features": true, "features": [] },
+            })
         })
         .collect();
     let pointer = acacia_project::native_plugins::editor_native::pointer(project);
