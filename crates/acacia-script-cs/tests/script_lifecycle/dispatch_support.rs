@@ -29,6 +29,11 @@ fn retain_managed_pinvoke_exports() {
         acacia_script_cs::ffi::entity::acacia_entity_is_alive
             as extern "C" fn(FfiEntity) -> FfiBool,
     );
+    // `Require` names the entity in its exception message.
+    std::hint::black_box(
+        acacia_script_cs::ffi::name::acacia_entity_get_name
+            as unsafe extern "C" fn(FfiEntity, *mut u8, i32) -> i32,
+    );
     std::hint::black_box(
         acacia_script_cs::ffi::component_probe::acacia_component_exists
             as extern "C" fn(FfiEntity, u32) -> StatusCode,
