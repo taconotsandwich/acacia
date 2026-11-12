@@ -48,7 +48,7 @@ public sealed class AcaciaReferenceValueWriter
         byte[] bytes;
         try
         {
-            bytes = ScriptReferenceWireEncoding.StrictUtf8.GetBytes(value);
+            bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(value);
         }
         catch (EncoderFallbackException error)
         {
@@ -408,7 +408,6 @@ internal static class ScriptReferenceWireEncoding
     internal const byte DynamicTagAggregate = 19;
     internal const byte FixedTagReferenceRid = 20;
 
-    internal static readonly UTF8Encoding StrictUtf8 = new(false, true);
     internal static readonly byte[] NullCollection = [0xFF, 0xFF, 0xFF, 0xFF];
 
     internal static byte[] EncodeUnmanaged<T>(T value, byte serializedTypeTag)

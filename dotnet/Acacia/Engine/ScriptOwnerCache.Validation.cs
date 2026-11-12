@@ -276,7 +276,7 @@ internal sealed partial class ScriptOwnerCache
         ReadOnlySpan<byte> bytes = ScriptPacketWire.Slice(packet, offset, length, 8, label);
         try
         {
-            string name = StrictUtf8.GetString(bytes);
+            string name = RuntimeReferenceGuards.StrictUtf8.GetString(bytes);
             return name.Length == 0
                 ? throw Malformed($"{label} is empty.")
                 : name;

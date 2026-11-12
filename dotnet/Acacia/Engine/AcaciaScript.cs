@@ -11,7 +11,6 @@ namespace Acacia.Engine;
 /// </summary>
 public abstract partial class AcaciaScript : Component, IEnableableComponent
 {
-    private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
     [ThreadStatic]
     private static int s_hashReferenceScopeDepth;
     private ulong _scriptTypeId;

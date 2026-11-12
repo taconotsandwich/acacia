@@ -49,7 +49,7 @@ internal static class InputDeviceEventDispatcher
         InputHandlerTable table = InputSession.Current.Handlers;
         foreach (var record in records)
         {
-            string name = InputGuards.StrictUtf8.GetString(utf8, record.NameOffset, record.NameLen);
+            string name = RuntimeReferenceGuards.StrictUtf8.GetString(utf8, record.NameOffset, record.NameLen);
             var device = new InputDevice(record.DeviceId, new InputDeviceLayout(record.LayoutId),
                 name, new PlatformUserId(record.PlatformUser));
             if (record.Kind == 2)

@@ -144,7 +144,7 @@ public static partial class Input
             if (required != buffer.Length)
                 throw new InvalidOperationException("Input string read failed.");
         }
-        return InputGuards.StrictUtf8.GetString(buffer);
+        return RuntimeReferenceGuards.StrictUtf8.GetString(buffer);
     }
 
 }

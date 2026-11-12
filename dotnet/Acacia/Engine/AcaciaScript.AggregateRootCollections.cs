@@ -449,7 +449,7 @@ public abstract partial class AcaciaScript {
             if (entry.FieldId == 0)
                 throw new ArgumentOutOfRangeException(nameof(entry), "Aggregate-root field IDs cannot be zero.");
             ArgumentException.ThrowIfNullOrWhiteSpace(entry.Name);
-            _ = StrictUtf8.GetByteCount(entry.Name);
+            _ = RuntimeReferenceGuards.StrictUtf8.GetByteCount(entry.Name);
             if (entry.Name.IndexOf('\0') >= 0)
                 throw new ArgumentException("Aggregate-root field names cannot contain NUL characters.", nameof(entry));
             if (_names.Contains(entry.Name))

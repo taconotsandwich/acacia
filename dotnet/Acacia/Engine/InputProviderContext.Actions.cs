@@ -59,6 +59,6 @@ public sealed partial class InputProviderContext
         fixed (byte* ptr = bytes)
             if (NativeMethods.acacia_input_provider_map_name(id, (IntPtr)ptr, length) != length)
                 throw new InvalidOperationException("Input map changed while reading.");
-        return InputGuards.StrictUtf8.GetString(bytes);
+        return RuntimeReferenceGuards.StrictUtf8.GetString(bytes);
     }
 }

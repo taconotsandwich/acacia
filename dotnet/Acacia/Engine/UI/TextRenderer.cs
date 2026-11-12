@@ -11,8 +11,6 @@ namespace Acacia.Engine;
 /// </remarks>
 public sealed partial class TextRenderer : Component
 {
-    private static readonly System.Text.UTF8Encoding TextEncoding = new(false, true);
-
     internal TextRenderer(EntityRef entity) { Entity = entity; }
 
     /// <summary>Get an existing TextRenderer, throwing if the entity has none.</summary>
@@ -152,7 +150,7 @@ public sealed partial class TextRenderer : Component
     private static byte[] TextBytes(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        byte[] bytes = TextEncoding.GetBytes(text);
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(text);
         if (bytes.Length > 1_048_576) throw new ArgumentOutOfRangeException(nameof(text), "Text exceeds 1 MiB of UTF-8.");
         return bytes;
     }

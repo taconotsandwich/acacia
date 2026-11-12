@@ -1,14 +1,11 @@
 #nullable enable
 
 using System.Numerics;
-using System.Text;
 
 namespace Acacia.Engine;
 
 internal static class InputGuards
 {
-    internal static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
-
     internal static void RequireActionPath(string? value, string name)
     {
         if (string.IsNullOrWhiteSpace(value))

@@ -2,14 +2,11 @@
 #nullable enable
 
 using System.Collections.ObjectModel;
-using System.Text;
 
 namespace Acacia.Engine.Behavior;
 
 internal static class BehaviorGuards
 {
-    internal static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
-
     internal static void RequireName(string? value, string name)
     {
         if (value is null)

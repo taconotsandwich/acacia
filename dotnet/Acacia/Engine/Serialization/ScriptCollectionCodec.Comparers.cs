@@ -202,10 +202,10 @@ internal sealed partial class ScriptCollectionCodec<T>
 
         try
         {
-            int byteCount = StrictUtf8.GetByteCount(value);
+            int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(value);
             byte[] payload = new byte[checked(4 + byteCount)];
             BinaryPrimitives.WriteInt32LittleEndian(payload, byteCount);
-            StrictUtf8.GetBytes(value, payload.AsSpan(4));
+            RuntimeReferenceGuards.StrictUtf8.GetBytes(value, payload.AsSpan(4));
             return payload;
         }
         catch (EncoderFallbackException exception)
@@ -227,7 +227,7 @@ internal sealed partial class ScriptCollectionCodec<T>
             throw new InvalidOperationException("Native dynamic collection string has an invalid length prefix.");
         try
         {
-            return StrictUtf8.GetString(bytes.Slice(4));
+            return RuntimeReferenceGuards.StrictUtf8.GetString(bytes.Slice(4));
         }
         catch (DecoderFallbackException exception)
         {

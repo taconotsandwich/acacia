@@ -135,7 +135,7 @@ internal sealed class ScriptReferenceMutationWriter
         ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);
         try
         {
-            _ = ScriptReferenceWireEncoding.StrictUtf8.GetByteCount(fieldName);
+            _ = RuntimeReferenceGuards.StrictUtf8.GetByteCount(fieldName);
         }
         catch (EncoderFallbackException error)
         {

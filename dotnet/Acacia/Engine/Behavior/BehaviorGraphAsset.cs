@@ -220,7 +220,7 @@ internal static class BehaviorGraphBinary
         BehaviorGraphShapeValidator.Validate(descriptor);
 
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, BehaviorGuards.StrictUtf8, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, RuntimeReferenceGuards.StrictUtf8, leaveOpen: true);
 
         writer.Write(Magic);
         writer.Write(BinaryV1);
@@ -244,7 +244,7 @@ internal static class BehaviorGraphBinary
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);
-            using var reader = new BinaryReader(stream, BehaviorGuards.StrictUtf8, leaveOpen: true);
+            using var reader = new BinaryReader(stream, RuntimeReferenceGuards.StrictUtf8, leaveOpen: true);
 
             Span<byte> magic = stackalloc byte[Magic.Length];
             var read = reader.Read(magic);
@@ -542,7 +542,7 @@ internal static class BehaviorGraphBinary
 
     private static void WriteString(BinaryWriter writer, string value)
     {
-        var bytes = BehaviorGuards.StrictUtf8.GetBytes(value);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(value);
         writer.Write((uint)bytes.Length);
         writer.Write(bytes);
     }
@@ -571,7 +571,7 @@ internal static class BehaviorGraphBinary
             throw new InvalidDataException("Behavior graph blob ended mid-string.");
         }
 
-        return BehaviorGuards.StrictUtf8.GetString(bytes);
+        return RuntimeReferenceGuards.StrictUtf8.GetString(bytes);
     }
 
     private static int ReadCount(BinaryReader reader, string label)

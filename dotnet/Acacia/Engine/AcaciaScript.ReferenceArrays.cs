@@ -18,7 +18,7 @@ public abstract partial class AcaciaScript {
             return nullPayload;
         }
 
-        byte[] utf8 = StrictUtf8.GetBytes(value);
+        byte[] utf8 = RuntimeReferenceGuards.StrictUtf8.GetBytes(value);
         byte[] payload = new byte[4 + utf8.Length];
         System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, utf8.Length);
         utf8.CopyTo(payload, 4);

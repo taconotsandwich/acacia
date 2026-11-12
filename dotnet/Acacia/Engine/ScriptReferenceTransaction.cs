@@ -35,7 +35,7 @@ internal static class ScriptTransactionDigests
         WriteBytes(stream, fixedBytes);
         KeyValuePair<byte[], ReadOnlyMemory<byte>>[] ordered = dynamicFields
             .Select(field => new KeyValuePair<byte[], ReadOnlyMemory<byte>>(
-                ScriptReferenceWireEncoding.StrictUtf8.GetBytes(field.Key),
+                RuntimeReferenceGuards.StrictUtf8.GetBytes(field.Key),
                 field.Value))
             .OrderBy(static field => field.Key, ByteArrayComparer.Instance)
             .ToArray();

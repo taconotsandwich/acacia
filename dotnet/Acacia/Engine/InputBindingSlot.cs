@@ -80,7 +80,7 @@ public readonly partial struct InputAction<T>
 {
     public unsafe int BindingCount(ControlScheme scheme)
     {
-        byte[] name = InputGuards.StrictUtf8.GetBytes(scheme.Name);
+        byte[] name = RuntimeReferenceGuards.StrictUtf8.GetBytes(scheme.Name);
         fixed (byte* ptr = name)
         {
             int count = NativeMethods.acacia_input_binding_count(_user.Index, RequireId(), (IntPtr)ptr, name.Length);
@@ -95,7 +95,7 @@ public readonly partial struct InputAction<T>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         EnumGuards.ThrowIfUndefined(part, nameof(part));
-        byte[] name = InputGuards.StrictUtf8.GetBytes(scheme.Name);
+        byte[] name = RuntimeReferenceGuards.StrictUtf8.GetBytes(scheme.Name);
         InputBindingKey key = default;
         fixed (byte* ptr = name)
         {

@@ -12,8 +12,6 @@ namespace Acacia.Engine.Navigation3D;
 /// </summary>
 public sealed partial class NavMeshAgent3D : Component3D
 {
-    private static readonly System.Text.Encoding StrictUtf8 = new System.Text.UTF8Encoding(false, true);
-
     private int _agentTypeId;
     private float _speed = 3.5f;
     private float _angularSpeed = 120.0f;
@@ -219,7 +217,7 @@ public sealed partial class NavMeshAgent3D : Component3D
                         if (written > buf.Length)
                             throw new InvalidOperationException("NavMeshAgent3D off-mesh link tag exceeded the advertised length.");
                         if (written > 0)
-                            tag = StrictUtf8.GetString(buf, 0, written);
+                            tag = RuntimeReferenceGuards.StrictUtf8.GetString(buf, 0, written);
                     }
                 }
                 return new OffMeshLinkData(
