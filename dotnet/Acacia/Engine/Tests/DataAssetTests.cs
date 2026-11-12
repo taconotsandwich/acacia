@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public class DataAssetTests
+public partial class DataAssetTests
 {
     [Fact]
     public void AcaciaData_AssetId_DefaultsToEmpty()
