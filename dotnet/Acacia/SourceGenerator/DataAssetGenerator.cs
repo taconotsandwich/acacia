@@ -368,77 +368,13 @@ namespace Acacia.SourceGenerator
             {
                 if (named.TypeArguments[0] is not INamedTypeSymbol assetType)
                     return null;
-                string key = AssetReferenceKey(assetType);
-                string id = ComputeDescriptorUuid(key);
+                string key = DescriptorKeys.AssetKey(assetType);
+                string id = DescriptorKeys.DescriptorId(key);
                 return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
                     JsonString(id) + ",\"key\":" + JsonString(key) + "}}";
             }
 
             return null;
-        }
-
-        private static string AssetReferenceKey(INamedTypeSymbol assetType)
-        {
-            foreach (AttributeData attr in assetType.GetAttributes())
-            {
-                if (!GeneratorTypes.IsExactEngineType(attr.AttributeClass, "AssetCatalogTypeAttribute"))
-                {
-                    continue;
-                }
-                if (attr.ConstructorArguments.Length == 1 &&
-                    attr.ConstructorArguments[0].Value is string key)
-                {
-                    return key;
-                }
-            }
-
-            return assetType.Name;
-        }
-
-        /// <summary>
-        /// UUIDv5 for a descriptor key, matching Rust
-        /// <c>acacia_api_desc::DescriptorKey::descriptor_id</c>:
-        /// <c>Uuid::new_v5(NAMESPACE_URL, "acacia://descriptor/{key}")</c>. Computed
-        /// here (rather than at runtime) so the harvested manifest carries the same
-        /// stable id the Rust editor expects, guaranteeing the cross-language
-        /// DescriptorRef round-trips. SHA1 over the 16-byte big-endian URL-namespace
-        /// UUID followed by the UTF-8 name; first 16 bytes become the id with the v5
-        /// version and RFC 4122 variant bits stamped in.
-        /// </summary>
-        private static string ComputeDescriptorUuid(string key)
-        {
-            // RFC 4122 URL namespace UUID 6ba7b811-9dad-11d1-80b4-00c04fd430c8,
-            // serialized big-endian (network byte order).
-            byte[] namespaceBytes =
-            {
-                0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1,
-                0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8,
-            };
-
-            byte[] nameBytes = Encoding.UTF8.GetBytes("acacia://descriptor/" + key);
-            byte[] input = new byte[namespaceBytes.Length + nameBytes.Length];
-            System.Buffer.BlockCopy(namespaceBytes, 0, input, 0, namespaceBytes.Length);
-            System.Buffer.BlockCopy(nameBytes, 0, input, namespaceBytes.Length, nameBytes.Length);
-
-            byte[] hash;
-            using (System.Security.Cryptography.SHA1 sha1 = System.Security.Cryptography.SHA1.Create())
-            {
-                hash = sha1.ComputeHash(input);
-            }
-
-            byte[] uuid = new byte[16];
-            System.Array.Copy(hash, uuid, 16);
-            uuid[6] = (byte)((uuid[6] & 0x0F) | 0x50); // version 5
-            uuid[8] = (byte)((uuid[8] & 0x3F) | 0x80); // RFC 4122 variant
-
-            StringBuilder sb = new StringBuilder(36);
-            for (int i = 0; i < 16; i++)
-            {
-                if (i == 4 || i == 6 || i == 8 || i == 10)
-                    sb.Append('-');
-                sb.Append(uuid[i].ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
-            }
-            return sb.ToString();
         }
     }
 

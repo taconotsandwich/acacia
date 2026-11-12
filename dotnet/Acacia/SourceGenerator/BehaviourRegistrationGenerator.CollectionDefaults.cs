@@ -304,26 +304,8 @@ namespace Acacia.SourceGenerator
             }
 
             assetTypeName = assetType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            assetTypeDisplayName = AssetReferenceKey(assetType);
+            assetTypeDisplayName = DescriptorKeys.AssetKey(assetType);
             return true;
-        }
-
-        private static string AssetReferenceKey(INamedTypeSymbol assetType)
-        {
-            foreach (AttributeData attr in assetType.GetAttributes())
-            {
-                if (!GeneratorTypes.IsExactEngineType(attr.AttributeClass, "AssetCatalogTypeAttribute"))
-                {
-                    continue;
-                }
-                if (attr.ConstructorArguments.Length == 1 &&
-                    attr.ConstructorArguments[0].Value is string key)
-                {
-                    return key;
-                }
-            }
-
-            return assetType.Name;
         }
 
         private static bool IsNativeBackedDynamicField(SerializableFieldInfo field)

@@ -64,7 +64,7 @@ namespace Acacia.SourceGenerator
                         string dataKey = GeneratorNaming.SimpleName(field.TypeName);
                         if (!string.IsNullOrEmpty(dataKey))
                             return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
-                                JsonString(DescriptorIdForKey(dataKey)) + ",\"key\":" + JsonString(dataKey) + "}}";
+                                JsonString(DescriptorKeys.DescriptorId(dataKey)) + ",\"key\":" + JsonString(dataKey) + "}}";
                         return "{\"kind\":\"assetRef\",\"asset_type\":null}";
                     }
                 case "assetRef":
@@ -72,7 +72,7 @@ namespace Acacia.SourceGenerator
                         string key = field.AssetTypeDisplayName ?? string.Empty;
                         if (key.Length > 0)
                             return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
-                                JsonString(DescriptorIdForKey(key)) + ",\"key\":" + JsonString(key) + "}}";
+                                JsonString(DescriptorKeys.DescriptorId(key)) + ",\"key\":" + JsonString(key) + "}}";
                         return "{\"kind\":\"assetRef\",\"asset_type\":null}";
                     }
                 case "assetRefBare":
@@ -80,7 +80,7 @@ namespace Acacia.SourceGenerator
                         string bareKey = GeneratorNaming.SimpleName(field.TypeName);
                         if (!string.IsNullOrEmpty(bareKey))
                             return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
-                                JsonString(DescriptorIdForKey(bareKey)) + ",\"key\":" + JsonString(bareKey) + "}}";
+                                JsonString(DescriptorKeys.DescriptorId(bareKey)) + ",\"key\":" + JsonString(bareKey) + "}}";
                         return "{\"kind\":\"assetRef\",\"asset_type\":null}";
                     }
                 case "nodeRef":
@@ -263,7 +263,7 @@ namespace Acacia.SourceGenerator
 
                 string key = requiredComponents[i].DescriptorKey;
                 sb.Append('{');
-                AppendJsonProperty(sb, "id", DescriptorIdForKey(key));
+                AppendJsonProperty(sb, "id", DescriptorKeys.DescriptorId(key));
                 sb.Append(',');
                 AppendJsonProperty(sb, "key", key);
                 sb.Append('}');
@@ -273,7 +273,7 @@ namespace Acacia.SourceGenerator
 
         private static string DescriptorRefJson(string key)
         {
-            return "{\"id\":" + JsonString(DescriptorIdForKey(key)) +
+            return "{\"id\":" + JsonString(DescriptorKeys.DescriptorId(key)) +
                 ",\"key\":" + JsonString(key) + "}";
         }
 

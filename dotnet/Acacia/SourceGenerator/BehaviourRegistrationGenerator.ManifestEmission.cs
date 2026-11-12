@@ -339,7 +339,7 @@ namespace Acacia.SourceGenerator
                 BehaviourInfo behaviour = behaviours[i];
                 string key = ScriptDescriptorKey(behaviour.FullyQualifiedName);
                 sb.Append('{');
-                AppendJsonProperty(sb, "id", DescriptorIdForKey(key));
+                AppendJsonProperty(sb, "id", DescriptorKeys.DescriptorId(key));
                 sb.Append(',');
                 AppendJsonProperty(sb, "key", key);
                 sb.Append(',');
