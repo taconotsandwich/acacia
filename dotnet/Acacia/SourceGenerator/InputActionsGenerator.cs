@@ -71,7 +71,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine($"namespace {ns}");
             sb.AppendLine("{");
-            sb.AppendLine($"    /// <summary>The actions of {XmlEscape(asset.Name)} for one user. Take them with <see cref=\"For\"/>.</summary>");
+            sb.AppendLine($"    /// <summary>The actions of {GeneratorStrings.EscapeXml(asset.Name)} for one user. Take them with <see cref=\"For\"/>.</summary>");
             sb.AppendLine($"    public readonly struct {typeName} : IEquatable<{typeName}>");
             sb.AppendLine("    {");
             sb.AppendLine("        private readonly InputUser _user;");
@@ -120,7 +120,7 @@ namespace Acacia.SourceGenerator
             {
                 string mapKey = asset.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
                 ulong mapId = XxHash64.Hash(Encoding.UTF8.GetBytes(mapKey));
-                sb.AppendLine($"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{EscapeString(kvp.Key)}\");");
+                sb.AppendLine($"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{GeneratorStrings.EscapeQuotes(kvp.Key)}\");");
             }
             sb.AppendLine("        }");
 
@@ -148,7 +148,7 @@ namespace Acacia.SourceGenerator
                     string propertyName = SanitizeIdentifier(action.Name);
                     sb.AppendLine();
                     sb.AppendLine($"            public InputAction<{managedType}> {propertyName} =>");
-                    sb.AppendLine($"                HandleAccess<{managedType}>.Create(_user, 0x{actionId:X16}UL, \"{EscapeString(path)}\", {descriptor});");
+                    sb.AppendLine($"                HandleAccess<{managedType}>.Create(_user, 0x{actionId:X16}UL, \"{GeneratorStrings.EscapeQuotes(path)}\", {descriptor});");
                 }
                 if (fixedStep)
                 {

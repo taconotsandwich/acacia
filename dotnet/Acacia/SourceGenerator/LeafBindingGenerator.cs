@@ -386,11 +386,11 @@ namespace Acacia.SourceGenerator
             {
                 sb.AppendLine(
                     $"{indent}    new {LeafCatalogEntryType}(" +
-                    $"{Literal(leaf.RegisteredName)}, " +
+                    $"{GeneratorStrings.Literal(leaf.RegisteredName)}, " +
                     $"{LeafKindType}.{leaf.Kind}, " +
-                    $"{Literal(leaf.Signature)}, " +
-                    $"{Literal(leaf.Category)}, " +
-                    $"{Literal(leaf.Tooltip)}),");
+                    $"{GeneratorStrings.Literal(leaf.Signature)}, " +
+                    $"{GeneratorStrings.Literal(leaf.Category)}, " +
+                    $"{GeneratorStrings.Literal(leaf.Tooltip)}),");
             }
             sb.AppendLine($"{indent}}};");
         }
@@ -409,21 +409,9 @@ namespace Acacia.SourceGenerator
                     LeafKind.Action => "Action",
                     _ => "Action",
                 };
-                sb.AppendLine($"{indent}    table.{register}({Literal(leaf.RegisteredName)}, this.{leaf.MethodName});");
+                sb.AppendLine($"{indent}    table.{register}({GeneratorStrings.Literal(leaf.RegisteredName)}, this.{leaf.MethodName});");
             }
             sb.AppendLine($"{indent}}}");
-        }
-
-        private static string Literal(string? value)
-        {
-            if (value == null)
-                return "null";
-            return "\"" + value
-                .Replace("\\", "\\\\")
-                .Replace("\"", "\\\"")
-                .Replace("\n", "\\n")
-                .Replace("\r", "\\r")
-                .Replace("\t", "\\t") + "\"";
         }
 
         private static string HintName(string fullyQualifiedName)

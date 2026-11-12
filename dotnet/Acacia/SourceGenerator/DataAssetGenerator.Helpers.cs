@@ -110,11 +110,6 @@ namespace Acacia.SourceGenerator
                 symbol.ContainingAssembly?.Name == "Acacia.Engine";
         }
 
-        private static string EscapeString(string value)
-        {
-            return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
-        }
-
         private static string BuildRegistration(List<DataAssetInfo> dataAssets)
         {
             StringBuilder sb = new StringBuilder();
@@ -154,7 +149,7 @@ namespace Acacia.SourceGenerator
             int valueIndex = 0;
             foreach (DataAssetInfo d in dataAssets)
             {
-                sb.AppendLine($"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\"{EscapeString(d.SimpleName)}\");");
+                sb.AppendLine($"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\"{GeneratorStrings.EscapeQuotes(d.SimpleName)}\");");
                 if (d.IsAbstract)
                 {
                     typeIndex++;
@@ -164,7 +159,7 @@ namespace Acacia.SourceGenerator
                 string instanceVar = $"__data{typeIndex}";
                 sb.AppendLine("            DataBridge.RegisterDataType(");
                 sb.AppendLine($"                0x{d.TypeId:X16}UL,");
-                sb.AppendLine($"                \"{EscapeString(d.SimpleName)}\",");
+                sb.AppendLine($"                \"{GeneratorStrings.EscapeQuotes(d.SimpleName)}\",");
                 sb.AppendLine($"                static () => new {d.CodeQualifiedName}(),");
                 sb.AppendLine("                static (instance, fields) =>");
                 sb.AppendLine("                {");
@@ -176,7 +171,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("                });");
                 if (d.ProjectSettingsName != null)
                 {
-                    sb.AppendLine($"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\"{EscapeString(d.ProjectSettingsName)}\");");
+                    sb.AppendLine($"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\"{GeneratorStrings.EscapeQuotes(d.ProjectSettingsName)}\");");
                 }
                 typeIndex++;
             }
@@ -254,7 +249,7 @@ namespace Acacia.SourceGenerator
             StringBuilder known = new StringBuilder();
             foreach (DataFieldInfo f in n.Fields)
                 known.Append($", \"{f.Name}\"");
-            sb.AppendLine($"            DataValueReader.RequireKnownTableKeys(fields, \"{EscapeString(n.CodeQualifiedName)}\"{known});");
+            sb.AppendLine($"            DataValueReader.RequireKnownTableKeys(fields, \"{GeneratorStrings.EscapeQuotes(n.CodeQualifiedName)}\"{known});");
 
             foreach (DataFieldInfo f in n.Fields)
             {
@@ -290,7 +285,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("{");
             sb.AppendLine("    internal static class DataAssetManifest");
             sb.AppendLine("    {");
-            sb.AppendLine($"        internal const string Json = {ToCSharpStringLiteral(manifestJson)};");
+            sb.AppendLine($"        internal const string Json = {GeneratorStrings.Literal(manifestJson)};");
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
@@ -388,38 +383,6 @@ namespace Acacia.SourceGenerator
                 sb.Append(JsonString(values[i]));
             }
             sb.Append(']');
-            return sb.ToString();
-        }
-
-        private static string ToCSharpStringLiteral(string value)
-        {
-            StringBuilder sb = new StringBuilder(value.Length + 2);
-            sb.Append('"');
-            foreach (char c in value)
-            {
-                switch (c)
-                {
-                    case '"':
-                        sb.Append("\\\"");
-                        break;
-                    case '\\':
-                        sb.Append("\\\\");
-                        break;
-                    case '\n':
-                        sb.Append("\\n");
-                        break;
-                    case '\r':
-                        sb.Append("\\r");
-                        break;
-                    case '\t':
-                        sb.Append("\\t");
-                        break;
-                    default:
-                        sb.Append(c);
-                        break;
-                }
-            }
-            sb.Append('"');
             return sb.ToString();
         }
     }

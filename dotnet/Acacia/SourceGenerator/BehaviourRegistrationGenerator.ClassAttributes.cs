@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using EditorIcons = Acacia.Tooling.EditorIcons;
 
 namespace Acacia.SourceGenerator
@@ -62,7 +61,7 @@ namespace Acacia.SourceGenerator
                     if (reason != null)
                     {
                         violations.Add(new ClassAttributeViolation(
-                            "[AddComponentMenu] path " + QuoteLiteral(path) + " is invalid: " + reason,
+                            "[AddComponentMenu] path " + GeneratorStrings.Quote(path) + " is invalid: " + reason,
                             AttributeLocation(attr)));
                     }
                     else
@@ -94,7 +93,7 @@ namespace Acacia.SourceGenerator
                     else
                     {
                         violations.Add(new ClassAttributeViolation(
-                            "[HelpURL] " + QuoteLiteral(url) + " is not an absolute http:// or " +
+                            "[HelpURL] " + GeneratorStrings.Quote(url) + " is not an absolute http:// or " +
                             "https:// URL with a host and no whitespace",
                             AttributeLocation(attr)));
                     }
@@ -108,7 +107,7 @@ namespace Acacia.SourceGenerator
                     if (reason != null)
                     {
                         violations.Add(new ClassAttributeViolation(
-                            "[Icon] path " + QuoteLiteral(path) + " is not a project asset path: " + reason,
+                            "[Icon] path " + GeneratorStrings.Quote(path) + " is not a project asset path: " + reason,
                             AttributeLocation(attr)));
                     }
                     else
@@ -232,9 +231,6 @@ namespace Acacia.SourceGenerator
             }
             return null;
         }
-
-        private static string QuoteLiteral(string? value) =>
-            value == null ? "null" : SymbolDisplay.FormatLiteral(value, true);
 
         private static Location? AttributeLocation(AttributeData attr) =>
             attr.ApplicationSyntaxReference?.GetSyntax().GetLocation();

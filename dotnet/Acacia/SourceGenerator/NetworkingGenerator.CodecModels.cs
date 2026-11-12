@@ -141,11 +141,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string Escape(string s)
-        {
-            return s.Replace("\\", "\\\\").Replace("\"", "\\\"");
-        }
-
         // -----------------------------------------------------------------
         // Data classes
         // -----------------------------------------------------------------

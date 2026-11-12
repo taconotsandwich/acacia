@@ -56,11 +56,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string EscapeString(string value)
-        {
-            return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
-        }
-
         private static string SimpleName(string fullyQualifiedName)
         {
             int index = fullyQualifiedName.LastIndexOf('.');

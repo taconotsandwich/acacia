@@ -457,7 +457,7 @@ namespace Acacia.SourceGenerator
                 case bool b:
                     return b ? "true" : "false";
                 case string s:
-                    return $"\"{EscapeStringLiteral(s)}\"";
+                    return GeneratorStrings.Literal(s);
                 case byte by:
                     return $"(byte){by}";
                 case char c:
@@ -529,11 +529,6 @@ namespace Acacia.SourceGenerator
         private static string FloatJson(string roundTrip)
         {
             return roundTrip.IndexOfAny(new[] { '.', 'E', 'e' }) >= 0 ? roundTrip : roundTrip + ".0";
-        }
-
-        private static string EscapeStringLiteral(string s)
-        {
-            return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r").Replace("\t", "\\t");
         }
 
         private static string EscapeCharLiteral(char c)

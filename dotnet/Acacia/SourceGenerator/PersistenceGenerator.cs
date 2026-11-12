@@ -241,8 +241,8 @@ namespace Acacia.SourceGenerator
             string indent)
         {
             sb.AppendLine($"{indent}new PersistenceTypeSchema(");
-            sb.AppendLine($"{indent}    \"{EscapeString(model.FullyQualifiedName)}\",");
-            sb.AppendLine($"{indent}    \"{EscapeString(SimpleName(model.FullyQualifiedName))}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(model.FullyQualifiedName)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(SimpleName(model.FullyQualifiedName))}\",");
             sb.AppendLine($"{indent}    {optionsTypeId},");
             AppendFieldArray(sb, model.Fields, modelsByHelper, indent + "    ");
             sb.Append($"{indent})");
@@ -273,10 +273,10 @@ namespace Acacia.SourceGenerator
             string indent)
         {
             sb.AppendLine($"{indent}new PersistenceFieldSchema(");
-            sb.AppendLine($"{indent}    \"{EscapeString(name)}\",");
-            sb.AppendLine($"{indent}    \"{EscapeString(storageName)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(name)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(storageName)}\",");
             sb.AppendLine($"{indent}    PersistenceFieldKind.{FieldKindName(type.Kind)},");
-            sb.AppendLine($"{indent}    \"{EscapeString(type.DisplayTypeName)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(type.DisplayTypeName)}\",");
             if (type.Element is null)
             {
                 sb.AppendLine($"{indent}    null,");
@@ -301,7 +301,7 @@ namespace Acacia.SourceGenerator
 
             if (type.Kind == FieldKind.Enum)
             {
-                sb.AppendLine($"{indent}    new string[] {{ {string.Join(", ", type.EnumMembers.Select(static member => "\"" + EscapeString(member) + "\""))} }}");
+                sb.AppendLine($"{indent}    new string[] {{ {string.Join(", ", type.EnumMembers.Select(static member => "\"" + GeneratorStrings.EscapeQuotes(member) + "\""))} }}");
             }
             else
             {
@@ -406,7 +406,7 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine("                    return;");
                 }
                 sb.AppendLine("                default:");
-                sb.AppendLine($"                    throw new MissingMemberException(\"{EscapeString(model.FullyQualifiedName)}\", fieldName);");
+                sb.AppendLine($"                    throw new MissingMemberException(\"{GeneratorStrings.EscapeQuotes(model.FullyQualifiedName)}\", fieldName);");
                 sb.AppendLine("            }");
                 sb.AppendLine("        }");
                 sb.AppendLine();
