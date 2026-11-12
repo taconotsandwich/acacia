@@ -54,6 +54,7 @@ namespace Acacia.SourceGenerator
                 "Vector3" => NetFieldKind.Vector3,
                 "Vector4" => NetFieldKind.Vector4,
                 "Quaternion" => NetFieldKind.Quaternion,
+                "Matrix4x4" => NetFieldKind.Matrix4x4,
                 _ => null,
             };
         }

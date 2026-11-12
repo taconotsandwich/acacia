@@ -67,12 +67,18 @@ namespace Acacia.SourceGenerator
                     return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
                 case NetFieldKind.Quaternion:
                     return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
-                case NetFieldKind.EntityRef:
-                    return $"{writer}.WriteEntityRef({lhs});";
                 case NetFieldKind.AssetRef:
                     return $"{writer}.WriteAssetId({lhs}.Id);";
+                case NetFieldKind.EntityRef:
                 case NetFieldKind.Color:
-                    return $"{writer}.WriteColor({lhs});";
+                case NetFieldKind.Guid:
+                case NetFieldKind.Color32:
+                case NetFieldKind.Vector2Int:
+                case NetFieldKind.Vector3Int:
+                case NetFieldKind.Rect:
+                case NetFieldKind.RectInt:
+                case NetFieldKind.Matrix4x4:
+                    return $"{writer}.Write{type.Kind}({lhs});";
                 case NetFieldKind.Struct:
                     return $"{CodecClass}.Write_{type.Struct!.Name}(ref {writer}, {lhs});";
                 case NetFieldKind.NetSerializable:
@@ -143,12 +149,18 @@ namespace Acacia.SourceGenerator
                     return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector4(__x, __y, __z, __w); }}";
                 case NetFieldKind.Quaternion:
                     return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Quaternion(__x, __y, __z, __w); }}";
-                case NetFieldKind.EntityRef:
-                    return $"{lhs} = {reader}.ReadEntityRef();";
                 case NetFieldKind.AssetRef:
                     return $"{lhs} = new {type.CodeType}({reader}.ReadAssetId());";
+                case NetFieldKind.EntityRef:
                 case NetFieldKind.Color:
-                    return $"{lhs} = {reader}.ReadColor();";
+                case NetFieldKind.Guid:
+                case NetFieldKind.Color32:
+                case NetFieldKind.Vector2Int:
+                case NetFieldKind.Vector3Int:
+                case NetFieldKind.Rect:
+                case NetFieldKind.RectInt:
+                case NetFieldKind.Matrix4x4:
+                    return $"{lhs} = {reader}.Read{type.Kind}();";
                 case NetFieldKind.Struct:
                     return $"{lhs} = {CodecClass}.Read_{type.Struct!.Name}(ref {reader});";
                 case NetFieldKind.NetSerializable:

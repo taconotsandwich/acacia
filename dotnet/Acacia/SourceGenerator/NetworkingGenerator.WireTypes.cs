@@ -213,7 +213,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            /// <summary>An engine type the runtime writes and reads with its own wire form.</summary>
+            /// <summary>An engine or framework type the runtime writes and reads with its own wire form.</summary>
             private static NetFieldKind? ClassifyEngineType(ITypeSymbol type)
             {
                 if (!(type is INamedTypeSymbol named))
@@ -222,10 +222,22 @@ namespace Acacia.SourceGenerator
                     return NetFieldKind.EntityRef;
                 if (named.Arity == 1 && GeneratorTypes.IsExactEngineType(named.OriginalDefinition, "AssetRef"))
                     return NetFieldKind.AssetRef;
-                if (GeneratorTypes.IsEngineType(named, "Acacia.Engine.Mathematics", "Color"))
-                    return NetFieldKind.Color;
+                if (GeneratorTypes.IsExactSystemType(named, "Guid"))
+                    return NetFieldKind.Guid;
+                foreach (NetFieldKind kind in MathematicsKinds)
+                {
+                    if (GeneratorTypes.IsEngineType(named, "Acacia.Engine.Mathematics", kind.ToString()))
+                        return kind;
+                }
                 return null;
             }
+
+            /// <summary>The Acacia.Engine.Mathematics types the wire sends, each named as its kind.</summary>
+            private static readonly NetFieldKind[] MathematicsKinds =
+            {
+                NetFieldKind.Color, NetFieldKind.Color32, NetFieldKind.Vector2Int,
+                NetFieldKind.Vector3Int, NetFieldKind.Rect, NetFieldKind.RectInt,
+            };
 
             private NetWireType? ClassifyEnum(ITypeSymbol type, string code, out string reason)
             {
