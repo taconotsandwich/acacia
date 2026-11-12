@@ -182,21 +182,25 @@ namespace Acacia.SourceGenerator
 
             /// <summary>
             /// A set is an array. One of strings, enums or integers is sorted (null first,
-            /// integers by value, strings by UTF-8 bytes); one of references keeps its order.
+            /// integers by value, strings by UTF-8 bytes); one of references is put in the
+            /// order <c>TreeWriter.OrderReferenceSet</c> gives, so its ids do not depend on
+            /// the order the objects were added in.
             /// </summary>
             private void WriteSet(Shape shape)
             {
                 Shape element = shape.Element!;
+                bool references = element.Kind == ShapeKind.Reference;
                 _sb.AppendLine("            if (value is null)");
                 _sb.AppendLine("                return TreeWriter.Null();");
                 _sb.AppendLine("            var items = new List<object>(value.Count);");
                 _sb.AppendLine("            int i = 0;");
-                _sb.Append("            foreach (").Append(element.Code).AppendLine(" item in value)");
+                _sb.Append("            foreach (").Append(element.Code).Append(" item in ")
+                    .Append(references ? "w.OrderReferenceSet(value, WV_" + Helper(element) + ")" : "value").AppendLine(")");
                 _sb.AppendLine("            {");
                 AppendWriteElement("items.Add(" + Write(element, "item") + ");", "TreeWriter.Index(i)");
                 _sb.AppendLine("                i++;");
                 _sb.AppendLine("            }");
-                if (element.Kind != ShapeKind.Reference)
+                if (!references)
                     _sb.AppendLine("            TreeWriter.SortSet(items);");
                 _sb.AppendLine("            return items;");
             }

@@ -139,6 +139,48 @@ public partial class TreeSerializerTests
         Assert.Equal("solo", Assert.IsType<TreeChain>(book.first).label);
     }
 
+    [Fact]
+    public void References_ASetWritesTheSameBytesWhateverOrderItWasFilledIn()
+    {
+        static TreeAbilitySet Fill(params int[] order)
+        {
+            ITreeAbility[] abilities =
+            [
+                new TreeDash { distance = 1f },
+                new TreeDash { distance = 2f },
+                new TreeChain { label = "c", next = new TreeDash { distance = 3f } },
+            ];
+            var value = new TreeAbilitySet();
+            foreach (int index in order)
+                value.set.Add(abilities[index]);
+            return value;
+        }
+
+        byte[] forward = TreeSerializer.Write(Fill(0, 1, 2));
+
+        Assert.Equal(forward, TreeSerializer.Write(Fill(2, 1, 0)));
+        Assert.Equal(forward, TreeSerializer.Write(Fill(1, 2, 0)));
+        Assert.Equal(3, TreeSerializer.Read<TreeAbilitySet>(forward, TreeLoadMode.Strict).set.Count);
+    }
+
+    [Fact]
+    public void References_ASetPutsObjectsWrittenBeforeItFirstInIdOrder()
+    {
+        var first = new TreeDash { distance = 1f };
+        var second = new TreeDash { distance = 2f };
+        var value = new TreeAbilitySet { owned = { second, first } };
+        value.set.Add(first);
+        value.set.Add(new TreeDash { distance = 3f });
+        value.set.Add(second);
+
+        Dictionary<string, object> table = TreeSerializer.WriteTable(value);
+
+        // `owned` is written first, so `second` is id 1 and `first` id 2.
+        Assert.Equal(
+            new List<object> { Ref(1), Ref(2), new Dictionary<string, object> { ["$id"] = 3L, ["$type"] = DashType, ["distance"] = 3.0 } },
+            table["set"]);
+    }
+
     private static Dictionary<string, object> Object(long id, string type) => new() { ["$id"] = id, ["$type"] = type };
 
     private static Dictionary<string, object> Ref(long id) => new() { ["$ref"] = id };

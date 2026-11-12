@@ -148,6 +148,14 @@ public sealed class TreeAbilityBook
     [Reference] public Dictionary<string, ITreeAbility?> named = new();
 }
 
+/// <summary>A set of <c>[Reference]</c> objects, after a list that may hold the same objects.</summary>
+[Serializable]
+public sealed class TreeAbilitySet
+{
+    [Reference] public List<ITreeAbility> owned = new();
+    [Reference] public HashSet<ITreeAbility> set = new();
+}
+
 /// <summary>Stores its items as one packed string and rebuilds them on load.</summary>
 [Serializable]
 public sealed class TreeInventory : ISerializationCallbacks

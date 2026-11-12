@@ -99,7 +99,7 @@ public sealed class TreeWriter
 
     /// <summary>
     /// Orders encoded set elements: null first, then integers by value, then strings by
-    /// their UTF-8 bytes. Sets of <c>[Reference]</c> objects keep their enumeration order.
+    /// their UTF-8 bytes. Sets of <c>[Reference]</c> objects use <see cref="OrderReferenceSet"/>.
     /// </summary>
     public static void SortSet(List<object> items) => items.Sort(static (left, right) =>
     {
@@ -113,6 +113,51 @@ public sealed class TreeWriter
             _ => 0,
         };
     });
+
+    /// <summary>
+    /// The elements of a set of <c>[Reference]</c> objects in the order they are written, so
+    /// two sets of equal objects write the same bytes whatever order they were added in.
+    /// Objects already written come first, by id; the rest follow by the bytes each one
+    /// writes alone, which runs its <c>OnBeforeSave</c> once more. Equal bytes keep the
+    /// set's order.
+    /// </summary>
+    public List<T> OrderReferenceSet<T>(IReadOnlyCollection<T> set, Func<T, TreeWriter, object> write)
+    {
+        var keyed = new List<(long Id, byte[] Bytes, int Index, T Item)>(set.Count);
+        foreach (T item in set)
+        {
+            int index = keyed.Count;
+            keyed.Add(item is not null && TryGetId(item, out long id)
+                ? (id, [], index, item)
+                : (long.MaxValue, WrittenAlone(item, write, index), index, item));
+        }
+
+        keyed.Sort(static (left, right) =>
+        {
+            int order = left.Id.CompareTo(right.Id);
+            if (order == 0)
+                order = left.Bytes.AsSpan().SequenceCompareTo(right.Bytes);
+            return order != 0 ? order : left.Index.CompareTo(right.Index);
+        });
+        return keyed.ConvertAll(static entry => entry.Item);
+    }
+
+    private static byte[] WrittenAlone<T>(T item, Func<T, TreeWriter, object> write, int index)
+    {
+        if (item is null)
+            return [];
+        object tree;
+        try
+        {
+            tree = write(item, new TreeWriter());
+        }
+        catch (Exception e) when (IsValueError(e))
+        {
+            throw Fail(e, Index(index));
+        }
+
+        return BinaryValueWriter.EncodeTable(new Dictionary<string, object>(1) { ["v"] = tree });
+    }
 
     private static int Rank(object item) => item switch
     {
