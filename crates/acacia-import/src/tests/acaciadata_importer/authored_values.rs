@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(feature = "acacia-animation3d")]
+use glam::Quat;
 
 fn import_source(contents: &str) -> Result<ImportResult, AssetRegistryError> {
     let dir = tempfile::tempdir().unwrap();
