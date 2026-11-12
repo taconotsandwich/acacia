@@ -432,11 +432,13 @@ namespace Acacia.SourceGenerator
     {
         public string Name { get; }
         public string CodeTypeName { get; }
+        public bool IsUnmanaged { get; }
 
-        public ForeignStoredField(string name, string codeTypeName)
+        public ForeignStoredField(string name, string codeTypeName, bool isUnmanaged)
         {
             Name = name;
             CodeTypeName = codeTypeName;
+            IsUnmanaged = isUnmanaged;
         }
     }
 

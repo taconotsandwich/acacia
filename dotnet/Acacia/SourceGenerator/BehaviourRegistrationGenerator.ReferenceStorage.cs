@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -56,9 +57,10 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>
-        /// Registers the storage of a reference implementation from another assembly with
-        /// the copies between the two: a stored object's public fields go into a new storage,
-        /// and a loaded storage's fields into a new object of the implementation type.
+        /// Registers the storage of a reference implementation from another assembly with the
+        /// copies between the two. The sync copies each field in which the object differs from
+        /// the last copy into the storage and the last copy; the load copies a loaded storage's
+        /// fields into a new object of the implementation type and the last copy.
         /// </summary>
         private static void AppendForeignReferenceRegistration(StringBuilder sb, ReferenceTypeInfo referenceType)
         {
@@ -67,17 +69,30 @@ namespace Acacia.SourceGenerator
             sb.AppendLine($"            ScriptReferenceRuntime.RegisterForeignReference<{foreign}, {storage}>(");
             sb.AppendLine($"                static () => new {foreign}(),");
             sb.AppendLine($"                static () => new {storage}(),");
-            sb.AppendLine($"                static (foreign, storage) => {{{CopyFields(referenceType, "storage", "foreign")}}},");
-            sb.AppendLine($"                static (storage, foreign) => {{{CopyFields(referenceType, "foreign", "storage")}}});");
+            sb.AppendLine($"                static (foreign, storage, synced) => {{{FieldStatements(referenceType, SyncField)}}},");
+            sb.AppendLine($"                static (storage, foreign, synced) => {{{FieldStatements(referenceType, LoadField)}}});");
         }
 
-        private static string CopyFields(ReferenceTypeInfo referenceType, string target, string source)
+        /// <summary>
+        /// Compares an unmanaged field bit for bit, so a change such as 0 to -0 is not lost, and
+        /// any other field by its type's equality. The last copy is updated first, so a storage
+        /// write that throws is reported once rather than retried at the end of every callback.
+        /// </summary>
+        private static string SyncField(ForeignStoredField field)
         {
-            if (referenceType.ForeignStoredFields.Count == 0)
-                return " ";
+            string changed = field.IsUnmanaged ? "ForeignBitsChanged" : "ForeignValueChanged";
+            return $"if (ScriptReferenceRuntime.{changed}(foreign.{field.Name}, synced.{field.Name})) " +
+                $"{{ synced.{field.Name} = foreign.{field.Name}; storage.{field.Name} = foreign.{field.Name}; }}";
+        }
+
+        private static string LoadField(ForeignStoredField field) =>
+            $"foreign.{field.Name} = storage.{field.Name}; synced.{field.Name} = foreign.{field.Name};";
+
+        private static string FieldStatements(ReferenceTypeInfo referenceType, Func<ForeignStoredField, string> statement)
+        {
             var sb = new StringBuilder(" ");
             foreach (ForeignStoredField field in referenceType.ForeignStoredFields)
-                sb.Append($"{target}.{field.Name} = {source}.{field.Name}; ");
+                sb.Append(statement(field)).Append(' ');
             return sb.ToString();
         }
     }

@@ -9,7 +9,8 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// A reference implementation from another assembly is not woven by its own assembly, so the
 /// consumer generates a storage class with its public stored fields, creates that from the
-/// factory, and registers the copies between the two.
+/// factory, and registers the copies between the two: a sync of the fields that changed since
+/// the last copy, and a load of every stored field.
 /// </summary>
 public partial class SourceGeneratorTests
 {
@@ -45,11 +46,58 @@ public partial class SourceGeneratorTests
             registration,
             StringComparison.Ordinal);
         Assert.Contains(
-            "static (foreign, storage) => { storage.Damage = foreign.Damage; storage.Weight = foreign.Weight; },",
+            "static (foreign, storage, synced) => { " +
+            "if (ScriptReferenceRuntime.ForeignBitsChanged(foreign.Damage, synced.Damage)) " +
+            "{ synced.Damage = foreign.Damage; storage.Damage = foreign.Damage; } " +
+            "if (ScriptReferenceRuntime.ForeignBitsChanged(foreign.Weight, synced.Weight)) " +
+            "{ synced.Weight = foreign.Weight; storage.Weight = foreign.Weight; } },",
             registration,
             StringComparison.Ordinal);
         Assert.Contains(
-            "static (storage, foreign) => { foreign.Damage = storage.Damage; foreign.Weight = storage.Weight; });",
+            "static (storage, foreign, synced) => { " +
+            "foreign.Damage = storage.Damage; synced.Damage = foreign.Damage; " +
+            "foreign.Weight = storage.Weight; synced.Weight = foreign.Weight; });",
+            registration,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CrossAssemblyReference_SyncsUnmanagedFieldsByBitsAndOtherFieldsByEquality()
+    {
+        const string library = """
+            using System;
+            using Acacia.Engine;
+
+            namespace Library
+            {
+                public interface IAbility { }
+
+                public enum Element { Fire, Ice }
+
+                [Serializable]
+                public sealed class Named : IAbility { public string Title; public Element Kind; public Node Target; }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGeneratorWithImages(
+            HeroWithAbility,
+            new[] { CompileLibraryImage("AbilityLibrary", library) },
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string registration = GeneratedSource(result, "ReferenceFactoryRegistration.g.cs");
+        Assert.Contains(
+            "if (ScriptReferenceRuntime.ForeignValueChanged(foreign.Title, synced.Title)) " +
+            "{ synced.Title = foreign.Title; storage.Title = foreign.Title; }",
+            registration,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ScriptReferenceRuntime.ForeignBitsChanged(foreign.Kind, synced.Kind)",
+            registration,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ScriptReferenceRuntime.ForeignValueChanged(foreign.Target, synced.Target)",
             registration,
             StringComparison.Ordinal);
     }

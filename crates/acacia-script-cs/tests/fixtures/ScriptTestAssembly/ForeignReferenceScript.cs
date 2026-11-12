@@ -5,16 +5,19 @@ namespace ScriptTestAssembly;
 
 /// <summary>
 /// Holds an implementation declared in ScriptPackageAssembly in a <c>[Reference]</c> list. The
-/// first Awake stores one; every Awake reports what it reads back.
+/// first Awake stores one; every Awake reports what it reads back, and every Update raises the
+/// stored ability's power.
 /// </summary>
-public partial class ForeignReferenceScript : AcaciaScript, IAwake
+public partial class ForeignReferenceScript : AcaciaScript, IAwake, IUpdate
 {
     public const int StoredPower = 7;
+    public const int PowerStep = 2;
 
     [Reference]
     public List<IForeignAbility>? Abilities;
 
     public int Observation;
+    public int ObservedPower;
     public int AwakeCount;
 
     public void Awake()
@@ -32,8 +35,9 @@ public partial class ForeignReferenceScript : AcaciaScript, IAwake
             observation |= 1 << 1;
         if (ReferenceEquals(first, again))
             observation |= 1 << 2;
-        if (first.Strength() == StoredPower)
-            observation |= 1 << 3;
         Observation = observation;
+        ObservedPower = first.Strength();
     }
+
+    public void Update() => ((ForeignAbility)Abilities![0]).Power += PowerStep;
 }

@@ -121,7 +121,8 @@ namespace Acacia.SourceGenerator
                 GeneratorFields.Collect(type, _compilation.Assembly, baseFirst: true)
                     .Select(field => new ForeignStoredField(
                         field.Name,
-                        field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)))
+                        field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        field.Type.IsUnmanagedType))
                     .ToList();
 
             private static bool IsWovenReferenceObject(INamedTypeSymbol type) =>

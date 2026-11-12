@@ -251,6 +251,8 @@ internal sealed partial class ScriptOwnerCache
     {
         if (t_implicitWriteDepth == 0)
             return;
+        if (t_implicitWriteDepth == 1)
+            StageForeignReferenceChanges();
         t_implicitWriteDepth--;
         if (t_implicitWriteDepth > 0)
             return;
@@ -263,6 +265,24 @@ internal sealed partial class ScriptOwnerCache
         finally
         {
             FlushDeferredEvictions();
+        }
+    }
+
+    /// <summary>
+    /// Stages the changes scripts made to reference objects from other assemblies with the
+    /// callback's woven writes, which a save reads once they commit. A failed copy discards
+    /// the batch, as a failed callback does.
+    /// </summary>
+    private static void StageForeignReferenceChanges()
+    {
+        try
+        {
+            ScriptReferenceRuntime.SyncAttachedForeignReferences();
+        }
+        catch (Exception)
+        {
+            DiscardImplicitWriteBatch();
+            throw;
         }
     }
 

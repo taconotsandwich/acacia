@@ -315,7 +315,7 @@ internal readonly struct ScriptReferenceCanonicalIdentity :
 
     internal static ScriptReferenceCanonicalIdentity Create(object? value)
     {
-        value = ScriptReferenceRuntime.StoredReferenceValue(value);
+        value = ScriptReferenceRuntime.StoredReferenceIdentity(value);
         if (value is null)
             return new ScriptReferenceCanonicalIdentity(null, default, kind: 0);
         if (value is not IAcaciaReferenceObject reference)

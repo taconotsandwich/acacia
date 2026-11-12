@@ -1,14 +1,17 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
 /// <summary>
 /// Reference implementations declared by another assembly. The declaring assembly does not
 /// weave them, so the consumer generates a storage class with the same public fields, which it
-/// weaves instead. A foreign object is stored through that storage: the first store copies its
-/// public fields into a new storage object, and every read of the stored reference returns the
-/// one foreign object that belongs to the storage, created from the stored fields after a load.
+/// weaves instead. A foreign object and its storage are linked for as long as either lives: a
+/// store of the foreign object, and the end of each script callback for an attached storage,
+/// copies into the storage every public field the script changed since the last copy, and
+/// every read of the storage returns the one foreign object linked to it, created from the
+/// stored fields after a load.
 /// </summary>
 public static partial class ScriptReferenceRuntime
 {
@@ -16,47 +19,78 @@ public static partial class ScriptReferenceRuntime
     {
         internal ForeignReferenceAdapter(
             Func<object> createForeign,
-            Func<object> createStorage,
-            Action<object, object> copyToStorage,
-            Action<object, object> copyToForeign)
+            Func<IAcaciaReferenceObject> createStorage,
+            Action<object, IAcaciaReferenceObject, IAcaciaReferenceObject> sync,
+            Action<IAcaciaReferenceObject, object, IAcaciaReferenceObject> load)
         {
             CreateForeign = createForeign;
             CreateStorage = createStorage;
-            CopyToStorage = copyToStorage;
-            CopyToForeign = copyToForeign;
+            Sync = sync;
+            Load = load;
         }
 
         internal Func<object> CreateForeign { get; }
-        internal Func<object> CreateStorage { get; }
-        internal Action<object, object> CopyToStorage { get; }
-        internal Action<object, object> CopyToForeign { get; }
+        internal Func<IAcaciaReferenceObject> CreateStorage { get; }
+        internal Action<object, IAcaciaReferenceObject, IAcaciaReferenceObject> Sync { get; }
+        internal Action<IAcaciaReferenceObject, object, IAcaciaReferenceObject> Load { get; }
+    }
+
+    /// <summary>
+    /// A foreign object and its storage, with a second, never-attached storage that holds the
+    /// field values last copied between the two. A sync compares the foreign object with that
+    /// copy, so it writes the storage only where the script changed a field, and leaves a
+    /// field the script did not touch as storage holds it.
+    /// </summary>
+    private sealed class ForeignLink
+    {
+        private readonly ForeignReferenceAdapter _adapter;
+        private readonly IAcaciaReferenceObject _synced;
+
+        internal ForeignLink(ForeignReferenceAdapter adapter, object foreign, IAcaciaReferenceObject storage)
+        {
+            _adapter = adapter;
+            _synced = adapter.CreateStorage();
+            Foreign = foreign;
+            Storage = storage;
+        }
+
+        internal object Foreign { get; }
+        internal IAcaciaReferenceObject Storage { get; }
+
+        internal void Sync() => _adapter.Sync(Foreign, Storage, _synced);
+
+        internal void Load() => _adapter.Load(Storage, Foreign, _synced);
     }
 
     private static readonly object ForeignGate = new();
     private static readonly Dictionary<Type, ForeignReferenceAdapter> AdaptersByForeignType = new();
     private static readonly Dictionary<Type, ForeignReferenceAdapter> AdaptersByStorageType = new();
-    private static readonly ConditionalWeakTable<object, IAcaciaReferenceObject> StorageByForeign = new();
-    private static readonly ConditionalWeakTable<IAcaciaReferenceObject, object> ForeignByStorage = new();
+    private static readonly ConditionalWeakTable<object, ForeignLink> LinksByForeign = new();
+    private static readonly ConditionalWeakTable<IAcaciaReferenceObject, ForeignLink> LinksByStorage = new();
+    private static bool s_hasForeignLinks;
 
     /// <summary>
     /// Registers <typeparamref name="TStorage"/>, a class this assembly generated and wove, as
     /// the storage of <typeparamref name="TForeign"/>, a reference implementation declared by
     /// another assembly. Every consumer registers its own storage; the first registration for a
     /// foreign type stores it, and every registered storage reads back as the foreign type.
+    /// <paramref name="sync"/> copies each field in which the foreign object differs from the
+    /// last copy into the storage and the last copy; <paramref name="load"/> copies every
+    /// stored field into the foreign object and the last copy.
     /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void RegisterForeignReference<TForeign, TStorage>(
         Func<TForeign> createForeign,
         Func<TStorage> createStorage,
-        Action<TForeign, TStorage> copyToStorage,
-        Action<TStorage, TForeign> copyToForeign)
+        Action<TForeign, TStorage, TStorage> sync,
+        Action<TStorage, TForeign, TStorage> load)
         where TForeign : class
         where TStorage : class
     {
         ArgumentNullException.ThrowIfNull(createForeign);
         ArgumentNullException.ThrowIfNull(createStorage);
-        ArgumentNullException.ThrowIfNull(copyToStorage);
-        ArgumentNullException.ThrowIfNull(copyToForeign);
+        ArgumentNullException.ThrowIfNull(sync);
+        ArgumentNullException.ThrowIfNull(load);
         if (!typeof(IAcaciaReferenceObject).IsAssignableFrom(typeof(TStorage)))
         {
             throw new InvalidOperationException(
@@ -66,9 +100,9 @@ public static partial class ScriptReferenceRuntime
 
         var adapter = new ForeignReferenceAdapter(
             () => createForeign(),
-            () => createStorage(),
-            (foreign, storage) => copyToStorage((TForeign)foreign, (TStorage)storage),
-            (storage, foreign) => copyToForeign((TStorage)storage, (TForeign)foreign));
+            () => (IAcaciaReferenceObject)createStorage(),
+            (foreign, storage, synced) => sync((TForeign)foreign, (TStorage)storage, (TStorage)synced),
+            (storage, foreign, synced) => load((TStorage)storage, (TForeign)foreign, (TStorage)synced));
         lock (ForeignGate)
         {
             AdaptersByForeignType.TryAdd(typeof(TForeign), adapter);
@@ -77,34 +111,44 @@ public static partial class ScriptReferenceRuntime
     }
 
     /// <summary>
+    /// True when an unmanaged foreign field's current value is not, bit for bit, the one last
+    /// copied, so a change such as 0 to -0 reaches storage.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static bool ForeignBitsChanged<T>(T current, T synced)
+        where T : unmanaged =>
+        !MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in current))
+            .SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in synced)));
+
+    /// <summary>
+    /// True when any other foreign field's current value is not equal to the one last copied.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static bool ForeignValueChanged<T>(T current, T synced) =>
+        !EqualityComparer<T>.Default.Equals(current, synced);
+
+    /// <summary>
     /// The value a serialized reference field stores for <paramref name="value"/>: the storage
-    /// of a registered foreign object, created with its public fields on its first store, or
+    /// of a registered foreign object, with the fields the script changed copied into it, or
     /// <paramref name="value"/> itself.
     /// </summary>
     internal static object? StoredReferenceValue(object? value)
     {
-        if (value is null or IAcaciaReferenceObject)
+        ForeignLink? link = LinkOfForeign(value);
+        if (link is null)
             return value;
-        ForeignReferenceAdapter? adapter;
-        lock (ForeignGate)
-        {
-            if (StorageByForeign.TryGetValue(value, out IAcaciaReferenceObject? existing))
-                return existing;
-            if (!AdaptersByForeignType.TryGetValue(value.GetType(), out adapter))
-                return value;
-        }
-
-        var storage = (IAcaciaReferenceObject)adapter.CreateStorage();
-        adapter.CopyToStorage(value, storage);
-        lock (ForeignGate)
-        {
-            if (StorageByForeign.TryGetValue(value, out IAcaciaReferenceObject? raced))
-                return raced;
-            StorageByForeign.Add(value, storage);
-            ForeignByStorage.Add(storage, value);
-        }
-        return storage;
+        if (!link.Storage.AcaciaReferenceAttachment.IsCollected)
+            link.Sync();
+        return link.Storage;
     }
+
+    /// <summary>
+    /// The object that stands for <paramref name="value"/> where only its identity and
+    /// attachment matter, such as hashing and ordering: the storage of a registered foreign
+    /// object, linked without copying a field, or <paramref name="value"/> itself.
+    /// </summary>
+    internal static object? StoredReferenceIdentity(object? value) =>
+        LinkOfForeign(value)?.Storage ?? value;
 
     /// <summary>
     /// The value a serialized reference field reads for <paramref name="resolved"/>: the
@@ -118,21 +162,67 @@ public static partial class ScriptReferenceRuntime
         ForeignReferenceAdapter? adapter;
         lock (ForeignGate)
         {
-            if (ForeignByStorage.TryGetValue(storage, out object? existing))
-                return existing;
+            if (LinksByStorage.TryGetValue(storage, out ForeignLink? existing))
+                return existing.Foreign;
             if (!AdaptersByStorageType.TryGetValue(storage.GetType(), out adapter))
                 return resolved;
         }
 
-        object foreign = adapter.CreateForeign();
-        adapter.CopyToForeign(storage, foreign);
+        var link = new ForeignLink(adapter, adapter.CreateForeign(), storage);
+        link.Load();
         lock (ForeignGate)
         {
-            if (ForeignByStorage.TryGetValue(storage, out object? raced))
-                return raced;
-            ForeignByStorage.Add(storage, foreign);
-            StorageByForeign.AddOrUpdate(foreign, storage);
+            if (LinksByStorage.TryGetValue(storage, out ForeignLink? raced))
+                return raced.Foreign;
+            AddLink(link);
         }
-        return foreign;
+        return link.Foreign;
+    }
+
+    /// <summary>
+    /// Copies into every attached storage the fields the script changed on its foreign object.
+    /// Runs where a script callback's woven field writes commit, so those changes reach native
+    /// storage, and every save, with them. A detached storage is copied when it is stored.
+    /// </summary>
+    internal static void SyncAttachedForeignReferences()
+    {
+        if (!Volatile.Read(ref s_hasForeignLinks))
+            return;
+        foreach (KeyValuePair<object, ForeignLink> entry in LinksByForeign)
+        {
+            ForeignLink link = entry.Value;
+            if (link.Storage.AcaciaReferenceAttachment.IsAttached)
+                link.Sync();
+        }
+    }
+
+    private static ForeignLink? LinkOfForeign(object? value)
+    {
+        if (value is null or IAcaciaReferenceObject)
+            return null;
+        ForeignReferenceAdapter? adapter;
+        lock (ForeignGate)
+        {
+            if (LinksByForeign.TryGetValue(value, out ForeignLink? existing))
+                return existing;
+            if (!AdaptersByForeignType.TryGetValue(value.GetType(), out adapter))
+                return null;
+        }
+
+        var link = new ForeignLink(adapter, value, adapter.CreateStorage());
+        lock (ForeignGate)
+        {
+            if (LinksByForeign.TryGetValue(value, out ForeignLink? raced))
+                return raced;
+            AddLink(link);
+        }
+        return link;
+    }
+
+    private static void AddLink(ForeignLink link)
+    {
+        LinksByForeign.AddOrUpdate(link.Foreign, link);
+        LinksByStorage.AddOrUpdate(link.Storage, link);
+        Volatile.Write(ref s_hasForeignLinks, true);
     }
 }
