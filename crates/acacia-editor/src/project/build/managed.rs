@@ -264,6 +264,7 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_from_candidates(
 
     Some(EditorDotnetTools {
         engine_paths: scaffold::EnginePaths {
+            editor_dll: scaffold::editor_dll_beside(&engine_dll),
             engine_dll,
             source_generator_dll,
             weaver_dll,

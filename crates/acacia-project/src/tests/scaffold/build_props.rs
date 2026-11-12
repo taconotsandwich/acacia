@@ -111,6 +111,7 @@ fn redirected_outputs_exclude_conventional_bin_and_obj_compile_items() {
         engine_dll: dir.path().join("Acacia.Engine.dll"),
         source_generator_dll: None,
         weaver_dll: None,
+        editor_dll: None,
     };
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-script-cs"]).unwrap();
     generate_directory_build_props(&project_path, &paths, &packages, Some(&entry), &[]).unwrap();
@@ -220,6 +221,7 @@ fn generates_directory_build_props_when_paths_provided() {
         engine_dll: engine_dll.clone(),
         source_generator_dll: Some(generator_dll.clone()),
         weaver_dll: Some(weaver_dll.clone()),
+        editor_dll: None,
     };
 
     create_project_with_packages(
@@ -344,6 +346,7 @@ fn audio_generator_input_requires_the_package_and_authored_source() {
         engine_dll: dir.path().join("Acacia.Engine.dll"),
         source_generator_dll: Some(dir.path().join("Acacia.SourceGenerator.dll")),
         weaver_dll: None,
+        editor_dll: None,
     };
     let without_audio =
         acacia_engine_packages::resolve_engine_packages(["acacia-script-cs"]).unwrap();
@@ -370,6 +373,44 @@ fn audio_generator_input_requires_the_package_and_authored_source() {
 }
 
 #[test]
+fn editor_builds_reference_the_acacia_editor_beside_the_engine() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_path = dir.path().join("editor-reference");
+    std::fs::create_dir_all(&project_path).unwrap();
+    let engine_dll = dir.path().join("Acacia.Engine.dll");
+    std::fs::write(&engine_dll, b"engine").unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-script-cs"]).unwrap();
+    let generate = |editor_dll: Option<PathBuf>| {
+        let paths = EnginePaths {
+            engine_dll: engine_dll.clone(),
+            source_generator_dll: None,
+            weaver_dll: None,
+            editor_dll,
+        };
+        generate_directory_build_props(&project_path, &paths, &packages, None, &[]).unwrap();
+        std::fs::read_to_string(project_path.join("Directory.Build.props")).unwrap()
+    };
+    let editor_define = "<PropertyGroup Condition=\"'$(AcaciaEditor)' == 'true'\">\n    \
+         <DefineConstants>$(DefineConstants);ACACIA_EDITOR</DefineConstants>\n  </PropertyGroup>";
+
+    assert_eq!(editor_dll_beside(&engine_dll), None);
+    let without_editor = generate(editor_dll_beside(&engine_dll));
+    assert!(!without_editor.contains("Acacia.Editor"));
+    assert!(without_editor.contains(editor_define));
+
+    let editor_dll = dir.path().join("Acacia.Editor.dll");
+    std::fs::write(&editor_dll, b"editor").unwrap();
+    assert_eq!(editor_dll_beside(&engine_dll), Some(editor_dll.clone()));
+    let with_editor = generate(editor_dll_beside(&engine_dll));
+    assert!(with_editor.contains(&format!(
+        "<Reference Include=\"Acacia.Editor\" Condition=\"'$(AcaciaEditor)' == 'true'\">\n      \
+         <HintPath>{}</HintPath>\n      <Private>false</Private>\n    </Reference>",
+        editor_dll.display()
+    )));
+    assert!(with_editor.contains(editor_define));
+}
+
+#[test]
 fn rebuilt_weaver_invalidates_the_incremental_weave_marker() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("weaver-input-test");
@@ -382,6 +423,7 @@ fn rebuilt_weaver_invalidates_the_incremental_weave_marker() {
         engine_dll,
         source_generator_dll: None,
         weaver_dll: Some(weaver_dll.clone()),
+        editor_dll: None,
     };
 
     let packages =
@@ -412,6 +454,7 @@ fn managed_package_projects_are_modules_in_the_single_entry_graph() {
         engine_dll,
         source_generator_dll: None,
         weaver_dll: Some(weaver_dll),
+        editor_dll: None,
     };
     let packages =
         acacia_engine_packages::resolve_engine_packages(["acacia-script-cs"]).unwrap();
@@ -451,6 +494,7 @@ fn new_project_declares_three_schemes_and_lists_input_settings_as_an_additional_
         engine_dll,
         source_generator_dll: Some(generator_dll),
         weaver_dll: None,
+        editor_dll: None,
     };
     let scaffold = |name: &str, packages: &[&str]| {
         let project = dir.path().join(name);
@@ -519,6 +563,7 @@ fn check_input_layout_sources(relative: bool) {
         engine_dll: dir.path().join("Acacia.Engine.dll"),
         source_generator_dll: None,
         weaver_dll: None,
+        editor_dll: None,
     };
     let packages =
         acacia_engine_packages::resolve_engine_packages(["acacia-input", "acacia-script-cs"])

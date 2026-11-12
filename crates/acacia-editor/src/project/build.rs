@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use acacia_project::{manifest::ProjectManifest, scaffold};
@@ -305,24 +306,12 @@ pub fn run_build_scripts_blocking(
     let dotnet = dotnet_sdk()?;
     let mut command = dotnet.command_in(project_dir);
     command
-        .arg("build")
-        .arg(&csproj)
-        .arg("-c")
-        .arg("Debug")
-        .arg("-o")
-        .arg(&output_dir)
-        .arg("-p:UseSharedCompilation=false")
-        .arg(msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
+        .args(editor_script_build_args(
+            &csproj,
+            &output_dir,
             &package_defines,
-        ))
-        .arg(msbuild_property_arg(
-            "AcaciaMetadataAssemblyList",
-            &metadata_assembly_list.to_string_lossy(),
-        ))
-        .arg(msbuild_property_arg(
-            "DirectoryBuildPropsPath",
-            &project_dir.join("Directory.Build.props").to_string_lossy(),
+            &metadata_assembly_list,
+            &project_dir.join("Directory.Build.props"),
         ))
         .env("PWD", project_dir);
     let output = run_cancellable_command(command, cancel, |err| {
@@ -361,6 +350,39 @@ pub fn run_build_scripts_blocking(
         Some(script_assembly_path),
         "C# scripts",
     )
+}
+
+/// The `dotnet` arguments of the editor's own script build. Only this build
+/// sets `AcaciaEditor=true`, which defines `ACACIA_EDITOR` and references
+/// `Acacia.Editor`; player, package and test builds leave it unset.
+pub(super) fn editor_script_build_args(
+    csproj: &Path,
+    output_dir: &Path,
+    package_defines: &str,
+    metadata_assembly_list: &Path,
+    directory_build_props: &Path,
+) -> Vec<OsString> {
+    vec![
+        "build".into(),
+        csproj.into(),
+        "-c".into(),
+        "Debug".into(),
+        "-o".into(),
+        output_dir.into(),
+        "-p:UseSharedCompilation=false".into(),
+        "-p:AcaciaEditor=true".into(),
+        msbuild_property_arg("AcaciaEnginePackageDefines", package_defines).into(),
+        msbuild_property_arg(
+            "AcaciaMetadataAssemblyList",
+            &metadata_assembly_list.to_string_lossy(),
+        )
+        .into(),
+        msbuild_property_arg(
+            "DirectoryBuildPropsPath",
+            &directory_build_props.to_string_lossy(),
+        )
+        .into(),
+    ]
 }
 
 fn build_editor_plugins(
