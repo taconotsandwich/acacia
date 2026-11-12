@@ -1,20 +1,21 @@
 use std::fs;
 use std::path::Path;
 
+use toml::de::DeTable;
+
 use crate::AssetRegistryError;
 
 pub fn read_type_header(path: &Path) -> Result<String, AssetRegistryError> {
     let contents = fs::read_to_string(path)?;
-    parse_type_header(&contents)
+    let document = DeTable::parse(&contents)?;
+    type_header(document.get_ref()).map(str::to_owned)
 }
 
-pub fn parse_type_header(contents: &str) -> Result<String, AssetRegistryError> {
-    let document: toml::Table = toml::from_str(contents)?;
+pub fn type_header<'a>(document: &'a DeTable<'_>) -> Result<&'a str, AssetRegistryError> {
     document
         .get("type")
-        .and_then(toml::Value::as_str)
+        .and_then(|value| value.get_ref().as_str())
         .filter(|type_name| !type_name.is_empty())
-        .map(str::to_owned)
         .ok_or_else(|| {
             AssetRegistryError::Import(
                 ".acaciadata envelope requires a nonempty top-level string `type`".to_string(),
