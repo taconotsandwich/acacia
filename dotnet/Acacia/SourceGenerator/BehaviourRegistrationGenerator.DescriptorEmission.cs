@@ -10,78 +10,38 @@ namespace Acacia.SourceGenerator
     {
         private static string GetDescriptorFieldTypeJson(SerializableFieldInfo field)
         {
+            string? scalar = FieldTypeJson.ForScalar(field.Category);
+            if (scalar != null)
+                return scalar;
+
             switch (field.Category)
             {
-                case "float":
-                    return "{\"kind\":\"f32\"}";
-                case "double":
-                    return "{\"kind\":\"f64\"}";
-                case "int":
-                case "short":
-                case "sbyte":
-                    return "{\"kind\":\"i32\"}";
-                case "long":
-                    return "{\"kind\":\"i64\"}";
-                case "uint":
-                case "ushort":
-                case "byte":
-                    return "{\"kind\":\"u32\"}";
-                case "ulong":
-                    return "{\"kind\":\"u64\"}";
-                case "bool":
-                    return "{\"kind\":\"bool\"}";
-                case "string":
-                    return "{\"kind\":\"string\"}";
-                case "Vector2":
-                    return "{\"kind\":\"vec2\"}";
-                case "Vector3":
-                    return "{\"kind\":\"vec3\"}";
-                case "Vector4":
-                    return "{\"kind\":\"vec4\"}";
-                case "Quaternion":
-                    return "{\"kind\":\"quat\"}";
-                case "Color":
-                case "Color32":
-                    return "{\"kind\":\"color\"}";
                 case "enum":
-                    return "{\"kind\":\"enum\",\"variants\":" + JsonStringArray(field.EnumVariants) + "}";
+                    return FieldTypeJson.ForEnum(JsonStringArray(field.EnumVariants));
                 case "array":
                 case "list":
                 case "hashSet":
-                    return "{\"kind\":\"array\",\"element\":" + GetDescriptorElementTypeJson(
+                    return FieldTypeJson.ForArray(GetDescriptorElementTypeJson(
                         field.ElementCategory,
                         field.ElementTypeName,
                         field.ElementComponentTypeDescriptorKey,
                         field.ElementEnumVariants,
                         field.ElementSubFields,
-                        field.ReferenceContract) + "}";
+                        field.ReferenceContract));
                 case "dictionary":
                     return GetDescriptorDictionaryTypeJson(field);
                 case "serializable":
-                    return "{\"kind\":\"table\",\"fields\":" + BuildNestedDescriptorFieldsJson(field.SubFields) + "}";
+                    return FieldTypeJson.ForTable(BuildNestedDescriptorFieldsJson(field.SubFields));
                 case "data":
+                case "assetRefBare":
                     {
-                        string dataKey = GetSimpleName(field.TypeName);
-                        if (!string.IsNullOrEmpty(dataKey))
-                            return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
-                                JsonString(DescriptorIdForKey(dataKey)) + ",\"key\":" + JsonString(dataKey) + "}}";
-                        return "{\"kind\":\"assetRef\",\"asset_type\":null}";
+                        string key = GeneratorNaming.SimpleName(field.TypeName);
+                        return key.Length > 0 ? FieldTypeJson.ForAssetRef(key, JsonString) : FieldTypeJson.UntypedAssetRef;
                     }
                 case "assetRef":
                     {
                         string key = field.AssetTypeDisplayName ?? string.Empty;
-                        if (key.Length > 0)
-                            return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
-                                JsonString(DescriptorIdForKey(key)) + ",\"key\":" + JsonString(key) + "}}";
-                        return "{\"kind\":\"assetRef\",\"asset_type\":null}";
-                    }
-                case "assetRefBare":
-                    {
-                        string bareKey = GetSimpleName(field.TypeName);
-                        if (!string.IsNullOrEmpty(bareKey))
-                            return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
-                                JsonString(DescriptorIdForKey(bareKey)) + ",\"key\":" + JsonString(bareKey) + "}}";
-                        return "{\"kind\":\"assetRef\",\"asset_type\":null}";
+                        return key.Length > 0 ? FieldTypeJson.ForAssetRef(key, JsonString) : FieldTypeJson.UntypedAssetRef;
                     }
                 case "nodeRef":
                     return "{\"kind\":\"entityRef\"}";
@@ -93,7 +53,7 @@ namespace Acacia.SourceGenerator
                 case "reference":
                     return GetDescriptorReferenceTypeJson(field.ReferenceContract);
                 default:
-                    return "{\"kind\":\"string\"}";
+                    return FieldTypeJson.StringType;
             }
         }
 
@@ -133,11 +93,11 @@ namespace Acacia.SourceGenerator
                 field.ValueEnumVariants,
                 field.ValueSubFields,
                 field.ReferenceContract);
-            return "{\"kind\":\"array\",\"element\":{\"kind\":\"table\",\"fields\":[" +
+            return FieldTypeJson.ForArray(FieldTypeJson.ForTable("[" +
                 "{\"name\":\"Key\",\"displayName\":\"Key\",\"ty\":" + keyType +
                 ",\"visibility\":" + visibility + "}," +
                 "{\"name\":\"Value\",\"displayName\":\"Value\",\"ty\":" + valueType +
-                ",\"visibility\":" + visibility + "}]}}";
+                ",\"visibility\":" + visibility + "}]"));
         }
 
         private static string GetDescriptorReferenceTypeJson(ReferenceContractInfo? contract)
@@ -263,7 +223,7 @@ namespace Acacia.SourceGenerator
 
                 string key = requiredComponents[i].DescriptorKey;
                 sb.Append('{');
-                AppendJsonProperty(sb, "id", DescriptorIdForKey(key));
+                AppendJsonProperty(sb, "id", DescriptorKeys.DescriptorId(key));
                 sb.Append(',');
                 AppendJsonProperty(sb, "key", key);
                 sb.Append('}');
@@ -273,7 +233,7 @@ namespace Acacia.SourceGenerator
 
         private static string DescriptorRefJson(string key)
         {
-            return "{\"id\":" + JsonString(DescriptorIdForKey(key)) +
+            return "{\"id\":" + JsonString(DescriptorKeys.DescriptorId(key)) +
                 ",\"key\":" + JsonString(key) + "}";
         }
 

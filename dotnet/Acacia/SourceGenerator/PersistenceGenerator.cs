@@ -12,7 +12,6 @@ namespace Acacia.SourceGenerator
     [Generator]
     public sealed partial class PersistenceGenerator : IIncrementalGenerator
     {
-        private const string EngineAssemblyName = "Acacia.Engine";
         private const string PersistenceNamespace = "Acacia.Engine.Persistence";
 
         private static readonly DiagnosticDescriptor UnsupportedFieldRule =
@@ -103,7 +102,7 @@ namespace Acacia.SourceGenerator
             InvocationExpressionSyntax invocation = (InvocationExpressionSyntax)ctx.Node;
             if (ctx.SemanticModel.GetSymbolInfo(invocation).Symbol is not IMethodSymbol method)
                 return null;
-            if (!IsExactEnginePersistenceType(method.ContainingType, "SaveSystem"))
+            if (!GeneratorTypes.IsEngineType(method.ContainingType, PersistenceNamespace, "SaveSystem"))
                 return null;
             if (!IsSaveCodecMethod(method.Name))
                 return null;
@@ -133,35 +132,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                if (IsExactEnginePersistenceType(attr.AttributeClass, name))
-                    return true;
-            }
-
-            return false;
-        }
-
-        private static bool IsExactEnginePersistenceType(INamedTypeSymbol? symbol, string name)
-        {
-            return symbol != null &&
-                symbol.Name == name &&
-                symbol.ContainingNamespace?.ToDisplayString() == PersistenceNamespace &&
-                symbol.ContainingAssembly?.Name == EngineAssemblyName;
-        }
-
-        private static bool HasSystemSerializableAttribute(ISymbol symbol)
-        {
-            foreach (AttributeData attr in symbol.GetAttributes())
-            {
-                INamedTypeSymbol? attributeType = attr.AttributeClass;
-                if (attributeType == null ||
-                    attributeType.Name != "SerializableAttribute" ||
-                    attributeType.ContainingNamespace?.ToDisplayString() != "System")
-                {
-                    continue;
-                }
-
-                string? assemblyName = attributeType.ContainingAssembly?.Name;
-                if (assemblyName is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard")
+                if (GeneratorTypes.IsEngineType(attr.AttributeClass, PersistenceNamespace, name))
                     return true;
             }
 
@@ -241,8 +212,8 @@ namespace Acacia.SourceGenerator
             string indent)
         {
             sb.AppendLine($"{indent}new PersistenceTypeSchema(");
-            sb.AppendLine($"{indent}    \"{EscapeString(model.FullyQualifiedName)}\",");
-            sb.AppendLine($"{indent}    \"{EscapeString(SimpleName(model.FullyQualifiedName))}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(model.FullyQualifiedName)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(GeneratorNaming.SimpleName(model.FullyQualifiedName))}\",");
             sb.AppendLine($"{indent}    {optionsTypeId},");
             AppendFieldArray(sb, model.Fields, modelsByHelper, indent + "    ");
             sb.Append($"{indent})");
@@ -273,10 +244,10 @@ namespace Acacia.SourceGenerator
             string indent)
         {
             sb.AppendLine($"{indent}new PersistenceFieldSchema(");
-            sb.AppendLine($"{indent}    \"{EscapeString(name)}\",");
-            sb.AppendLine($"{indent}    \"{EscapeString(storageName)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(name)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(storageName)}\",");
             sb.AppendLine($"{indent}    PersistenceFieldKind.{FieldKindName(type.Kind)},");
-            sb.AppendLine($"{indent}    \"{EscapeString(type.DisplayTypeName)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(type.DisplayTypeName)}\",");
             if (type.Element is null)
             {
                 sb.AppendLine($"{indent}    null,");
@@ -301,7 +272,7 @@ namespace Acacia.SourceGenerator
 
             if (type.Kind == FieldKind.Enum)
             {
-                sb.AppendLine($"{indent}    new string[] {{ {string.Join(", ", type.EnumMembers.Select(static member => "\"" + EscapeString(member) + "\""))} }}");
+                sb.AppendLine($"{indent}    new string[] {{ {string.Join(", ", type.EnumMembers.Select(static member => "\"" + GeneratorStrings.EscapeQuotes(member) + "\""))} }}");
             }
             else
             {
@@ -406,7 +377,7 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine("                    return;");
                 }
                 sb.AppendLine("                default:");
-                sb.AppendLine($"                    throw new MissingMemberException(\"{EscapeString(model.FullyQualifiedName)}\", fieldName);");
+                sb.AppendLine($"                    throw new MissingMemberException(\"{GeneratorStrings.EscapeQuotes(model.FullyQualifiedName)}\", fieldName);");
                 sb.AppendLine("            }");
                 sb.AppendLine("        }");
                 sb.AppendLine();

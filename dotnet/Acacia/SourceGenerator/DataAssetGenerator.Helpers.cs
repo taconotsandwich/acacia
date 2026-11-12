@@ -18,13 +18,46 @@ namespace Acacia.SourceGenerator
             switch (elementType.SpecialType)
             {
                 case SpecialType.System_Int64:
-                    return "{\"kind\":\"i64\"}";
                 case SpecialType.System_Int32:
-                    return "{\"kind\":\"i32\"}";
                 case SpecialType.System_Single:
-                    return "{\"kind\":\"f32\"}";
                 case SpecialType.System_String:
-                    return "{\"kind\":\"string\"}";
+                    return FieldTypeJson.ForScalar(ScalarCategory(elementType));
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// The serialization category (<c>int</c>, <c>float</c>, <c>Vector3</c>, ...) of a
+        /// scalar data field type, or null. Vectors match by simple name.
+        /// </summary>
+        private static string? ScalarCategory(ITypeSymbol type)
+        {
+            switch (type.SpecialType)
+            {
+                case SpecialType.System_Int32:
+                    return "int";
+                case SpecialType.System_Single:
+                    return "float";
+                case SpecialType.System_Double:
+                    return "double";
+                case SpecialType.System_Boolean:
+                    return "bool";
+                case SpecialType.System_Int64:
+                    return "long";
+                case SpecialType.System_Byte:
+                    return "byte";
+                case SpecialType.System_String:
+                    return "string";
+            }
+
+            switch (type.Name)
+            {
+                case "Vector2":
+                case "Vector3":
+                case "Vector4":
+                case "Quaternion":
+                    return type.Name;
                 default:
                     return null;
             }
@@ -34,7 +67,7 @@ namespace Acacia.SourceGenerator
         {
             HashSet<string> seen = new HashSet<string>();
             INamedTypeSymbol? current = symbol;
-            while (current != null && !IsExactEngineType(current, DataBaseName))
+            while (current != null && !GeneratorTypes.IsExactEngineType(current, DataBaseName))
             {
                 foreach (ISymbol member in current.GetMembers())
                 {
@@ -64,24 +97,10 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                if (IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"))
+                if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"))
                     return true;
             }
 
-            return false;
-        }
-
-        private static bool InheritsFromAcaciaData(INamedTypeSymbol symbol)
-        {
-            INamedTypeSymbol? current = symbol.BaseType;
-            while (current != null)
-            {
-                if (IsExactEngineType(current, DataBaseName))
-                {
-                    return true;
-                }
-                current = current.BaseType;
-            }
             return false;
         }
 
@@ -89,7 +108,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                if (!IsExactEngineType(attr.AttributeClass, "ProjectSettingsAttribute"))
+                if (!GeneratorTypes.IsExactEngineType(attr.AttributeClass, "ProjectSettingsAttribute"))
                     continue;
 
                 if (attr.ConstructorArguments.Length == 1 &&
@@ -100,19 +119,6 @@ namespace Acacia.SourceGenerator
             }
 
             return null;
-        }
-
-        private static bool IsExactEngineType(INamedTypeSymbol? symbol, string name)
-        {
-            return symbol != null &&
-                symbol.Name == name &&
-                symbol.ContainingNamespace?.ToDisplayString() == "Acacia.Engine" &&
-                symbol.ContainingAssembly?.Name == "Acacia.Engine";
-        }
-
-        private static string EscapeString(string value)
-        {
-            return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
         }
 
         private static string BuildRegistration(List<DataAssetInfo> dataAssets)
@@ -154,7 +160,7 @@ namespace Acacia.SourceGenerator
             int valueIndex = 0;
             foreach (DataAssetInfo d in dataAssets)
             {
-                sb.AppendLine($"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\"{EscapeString(d.SimpleName)}\");");
+                sb.AppendLine($"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\"{GeneratorStrings.EscapeQuotes(d.SimpleName)}\");");
                 if (d.IsAbstract)
                 {
                     typeIndex++;
@@ -164,7 +170,7 @@ namespace Acacia.SourceGenerator
                 string instanceVar = $"__data{typeIndex}";
                 sb.AppendLine("            DataBridge.RegisterDataType(");
                 sb.AppendLine($"                0x{d.TypeId:X16}UL,");
-                sb.AppendLine($"                \"{EscapeString(d.SimpleName)}\",");
+                sb.AppendLine($"                \"{GeneratorStrings.EscapeQuotes(d.SimpleName)}\",");
                 sb.AppendLine($"                static () => new {d.CodeQualifiedName}(),");
                 sb.AppendLine("                static (instance, fields) =>");
                 sb.AppendLine("                {");
@@ -176,7 +182,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("                });");
                 if (d.ProjectSettingsName != null)
                 {
-                    sb.AppendLine($"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\"{EscapeString(d.ProjectSettingsName)}\");");
+                    sb.AppendLine($"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\"{GeneratorStrings.EscapeQuotes(d.ProjectSettingsName)}\");");
                 }
                 typeIndex++;
             }
@@ -254,7 +260,7 @@ namespace Acacia.SourceGenerator
             StringBuilder known = new StringBuilder();
             foreach (DataFieldInfo f in n.Fields)
                 known.Append($", \"{f.Name}\"");
-            sb.AppendLine($"            DataValueReader.RequireKnownTableKeys(fields, \"{EscapeString(n.CodeQualifiedName)}\"{known});");
+            sb.AppendLine($"            DataValueReader.RequireKnownTableKeys(fields, \"{GeneratorStrings.EscapeQuotes(n.CodeQualifiedName)}\"{known});");
 
             foreach (DataFieldInfo f in n.Fields)
             {
@@ -266,7 +272,7 @@ namespace Acacia.SourceGenerator
         }
 
         private static string PopulateName(string codeQualifiedName) =>
-            "__PopulateNested_" + Mangle(codeQualifiedName);
+            "__PopulateNested_" + GeneratorNaming.Mangle(codeQualifiedName);
 
         /// <summary>
         /// Emit the baked <c>Acacia.Generated.DataAssetManifest.Json</c> constant
@@ -290,7 +296,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("{");
             sb.AppendLine("    internal static class DataAssetManifest");
             sb.AppendLine("    {");
-            sb.AppendLine($"        internal const string Json = {ToCSharpStringLiteral(manifestJson)};");
+            sb.AppendLine($"        internal const string Json = {GeneratorStrings.Literal(manifestJson)};");
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
@@ -388,38 +394,6 @@ namespace Acacia.SourceGenerator
                 sb.Append(JsonString(values[i]));
             }
             sb.Append(']');
-            return sb.ToString();
-        }
-
-        private static string ToCSharpStringLiteral(string value)
-        {
-            StringBuilder sb = new StringBuilder(value.Length + 2);
-            sb.Append('"');
-            foreach (char c in value)
-            {
-                switch (c)
-                {
-                    case '"':
-                        sb.Append("\\\"");
-                        break;
-                    case '\\':
-                        sb.Append("\\\\");
-                        break;
-                    case '\n':
-                        sb.Append("\\n");
-                        break;
-                    case '\r':
-                        sb.Append("\\r");
-                        break;
-                    case '\t':
-                        sb.Append("\\t");
-                        break;
-                    default:
-                        sb.Append(c);
-                        break;
-                }
-            }
-            sb.Append('"');
             return sb.ToString();
         }
     }

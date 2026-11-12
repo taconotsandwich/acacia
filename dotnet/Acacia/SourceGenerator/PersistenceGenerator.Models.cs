@@ -56,17 +56,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string EscapeString(string value)
-        {
-            return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
-        }
-
-        private static string SimpleName(string fullyQualifiedName)
-        {
-            int index = fullyQualifiedName.LastIndexOf('.');
-            return index < 0 ? fullyQualifiedName : fullyQualifiedName.Substring(index + 1);
-        }
-
         private static string ToSnakeCase(string name)
         {
             if (string.IsNullOrEmpty(name))
@@ -227,7 +216,7 @@ namespace Acacia.SourceGenerator
                     && (named.TypeKind == TypeKind.Class || named.TypeKind == TypeKind.Struct)
                     && HasParameterlessConstructor(named))
                 {
-                    if (!HasSystemSerializableAttribute(named))
+                    if (!GeneratorTypes.HasSerializableAttribute(named))
                     {
                         Report(Diagnostic.Create(
                             SerializableNestedTypeRule,

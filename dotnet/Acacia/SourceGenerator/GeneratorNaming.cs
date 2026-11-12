@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -73,6 +74,42 @@ namespace Acacia.SourceGenerator
                 result.Insert(0, '_');
             }
             return result.ToString();
+        }
+
+        /// <summary>The last dot-separated segment of <paramref name="fullyQualifiedName"/>.</summary>
+        internal static string SimpleName(string fullyQualifiedName)
+        {
+            int lastDot = fullyQualifiedName.LastIndexOf('.');
+            return lastDot >= 0 ? fullyQualifiedName.Substring(lastDot + 1) : fullyQualifiedName;
+        }
+
+        /// <summary>
+        /// <paramref name="name"/> with every character that is not a letter or digit
+        /// replaced by <c>_</c>, for hint names and generated member names.
+        /// </summary>
+        internal static string Mangle(string name)
+        {
+            var result = new StringBuilder(name.Length);
+            foreach (char character in name)
+            {
+                result.Append(char.IsLetterOrDigit(character) ? character : '_');
+            }
+            return result.ToString();
+        }
+
+        /// <summary>The C# modifier for <paramref name="accessibility"/> with a trailing space, or empty.</summary>
+        internal static string AccessibilityKeyword(Accessibility accessibility)
+        {
+            switch (accessibility)
+            {
+                case Accessibility.Public: return "public ";
+                case Accessibility.Internal: return "internal ";
+                case Accessibility.Private: return "private ";
+                case Accessibility.Protected: return "protected ";
+                case Accessibility.ProtectedOrInternal: return "protected internal ";
+                case Accessibility.ProtectedAndInternal: return "private protected ";
+                default: return string.Empty;
+            }
         }
 
         internal static bool IsIdentifier(string value) =>

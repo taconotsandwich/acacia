@@ -17,7 +17,7 @@ namespace Acacia.SourceGenerator
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
             if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
-                !InheritsFrom(symbol, BehaviourName) ||
+                !GeneratorTypes.InheritsFrom(symbol, BehaviourName) ||
                 IsUnsupportedScriptShape(symbol))
             {
                 return null;
@@ -56,7 +56,7 @@ namespace Acacia.SourceGenerator
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
             if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
-                !InheritsFrom(symbol, BehaviourName) ||
+                !GeneratorTypes.InheritsFrom(symbol, BehaviourName) ||
                 IsUnsupportedScriptShape(symbol))
             {
                 return null;
@@ -69,8 +69,7 @@ namespace Acacia.SourceGenerator
                     continue;
 
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                string fullTypeName = field.Type.ClrName();
                 SerializableFieldInfo? info = ClassifySerializableField(
                     field.Name,
                     codeTypeName,
@@ -102,7 +101,7 @@ namespace Acacia.SourceGenerator
                         .GetSemanticModel(declarator.SyntaxTree);
                     IOperation? operation = semanticModel.GetOperation(declarator.Initializer.Value);
                     if (operation == null ||
-                        !TrySerializeDefaultOperation(operation, field.Type, out _))
+                        !TrySerializeDefaultOperation(operation, field.Type, descriptorValues: false, out _))
                     {
                         sites.Add(new NativeCollectionInitializerSite(
                             field.Name,
@@ -174,7 +173,7 @@ namespace Acacia.SourceGenerator
         private static IEnumerable<IFieldSymbol> GetSerializedScriptFields(INamedTypeSymbol symbol)
         {
             INamedTypeSymbol? current = symbol;
-            while (current != null && !IsExactEngineType(current, BehaviourName))
+            while (current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName))
             {
                 foreach (IFieldSymbol field in current.GetMembers().OfType<IFieldSymbol>())
                 {
@@ -195,8 +194,7 @@ namespace Acacia.SourceGenerator
                 return true;
 
             string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+            string fullTypeName = field.Type.ClrName();
             SerializableFieldInfo? info = ClassifySerializableField(
                 field.Name,
                 codeTypeName,
@@ -220,25 +218,6 @@ namespace Acacia.SourceGenerator
             return symbol.ContainingType != null || symbol.IsGenericType;
         }
 
-        private static bool IsExactEngineType(INamedTypeSymbol? symbol, string name)
-        {
-            return symbol != null &&
-                symbol.Name == name &&
-                symbol.ContainingNamespace?.ToDisplayString() == "Acacia.Engine" &&
-                symbol.ContainingAssembly?.Name == "Acacia.Engine";
-        }
-
-        private static bool IsExactSystemType(INamedTypeSymbol? symbol, string name)
-        {
-            if (symbol == null || symbol.Name != name ||
-                symbol.ContainingNamespace?.ToDisplayString() != "System")
-            {
-                return false;
-            }
-            string? assembly = symbol.ContainingAssembly?.Name;
-            return assembly is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard";
-        }
-
         private static bool HasAttribute(IFieldSymbol field, string attributeName)
         {
             foreach (AttributeData attr in field.GetAttributes())
@@ -246,9 +225,9 @@ namespace Acacia.SourceGenerator
                 bool matches = attributeName switch
                 {
                     "NonSerializedAttribute" =>
-                        IsExactSystemType(attr.AttributeClass, "NonSerializedAttribute"),
+                        GeneratorTypes.IsExactSystemType(attr.AttributeClass, "NonSerializedAttribute"),
                     "SerializeFieldAttribute" =>
-                        IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"),
+                        GeneratorTypes.IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"),
                     _ => false,
                 };
                 if (matches)
@@ -289,7 +268,7 @@ namespace Acacia.SourceGenerator
             ushort mask = 0;
             foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
             {
-                if (!IsExactEngineType(iface, iface.Name))
+                if (!GeneratorTypes.IsExactEngineType(iface, iface.Name))
                     continue;
                 switch (iface.Name)
                 {
@@ -309,28 +288,14 @@ namespace Acacia.SourceGenerator
             return mask;
         }
 
-        internal static bool InheritsFrom(INamedTypeSymbol symbol, string baseName)
-        {
-            INamedTypeSymbol? current = symbol.BaseType;
-            while (current != null)
-            {
-                if (IsExactEngineType(current, baseName))
-                {
-                    return true;
-                }
-                current = current.BaseType;
-            }
-            return false;
-        }
-
         internal static string GetScriptDimension(INamedTypeSymbol symbol)
         {
-            if (InheritsFrom(symbol, "AcaciaScript2D"))
+            if (GeneratorTypes.InheritsFrom(symbol, "AcaciaScript2D"))
             {
                 return "2d";
             }
 
-            if (InheritsFrom(symbol, "AcaciaScript3D"))
+            if (GeneratorTypes.InheritsFrom(symbol, "AcaciaScript3D"))
             {
                 return "3d";
             }
@@ -355,10 +320,10 @@ namespace Acacia.SourceGenerator
             var violations = new List<InterfaceViolationEntry>();
             foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
             {
-                if (IsExactEngineType(iface, iface.Name) &&
+                if (GeneratorTypes.IsExactEngineType(iface, iface.Name) &&
                     InterfaceConstraints.TryGetValue(iface.Name, out string? requiredBase))
                 {
-                    if (!InheritsFrom(symbol, requiredBase))
+                    if (!GeneratorTypes.InheritsFrom(symbol, requiredBase))
                     {
                         violations.Add(new InterfaceViolationEntry(iface.Name, requiredBase));
                     }

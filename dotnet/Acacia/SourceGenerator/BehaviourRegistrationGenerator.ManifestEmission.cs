@@ -61,7 +61,7 @@ namespace Acacia.SourceGenerator
                 sb.Append('{');
                 AppendJsonProperty(sb, "fullName", behaviour.FullyQualifiedName);
                 sb.Append(',');
-                AppendJsonProperty(sb, "name", GetSimpleName(behaviour.FullyQualifiedName));
+                AppendJsonProperty(sb, "name", GeneratorNaming.SimpleName(behaviour.FullyQualifiedName));
                 sb.Append(",\"typeId\":");
                 sb.Append(behaviour.TypeId.ToString(CultureInfo.InvariantCulture));
                 sb.Append(",\"callbackMask\":");
@@ -339,11 +339,11 @@ namespace Acacia.SourceGenerator
                 BehaviourInfo behaviour = behaviours[i];
                 string key = ScriptDescriptorKey(behaviour.FullyQualifiedName);
                 sb.Append('{');
-                AppendJsonProperty(sb, "id", DescriptorIdForKey(key));
+                AppendJsonProperty(sb, "id", DescriptorKeys.DescriptorId(key));
                 sb.Append(',');
                 AppendJsonProperty(sb, "key", key);
                 sb.Append(',');
-                string simpleName = GetSimpleName(behaviour.FullyQualifiedName);
+                string simpleName = GeneratorNaming.SimpleName(behaviour.FullyQualifiedName);
                 ScriptPresentationInfo presentation = behaviour.Presentation;
                 (string categoryJson, string displayName) = MenuPlacement(presentation, simpleName);
                 AppendJsonProperty(sb, "name", simpleName);

@@ -52,7 +52,7 @@ namespace Acacia.SourceGenerator
             => field.GetAttributes().Any(IsReferenceAttribute);
 
         private static bool IsReferenceAttribute(AttributeData attribute)
-            => IsExactEngineType(attribute.AttributeClass, "ReferenceAttribute");
+            => GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "ReferenceAttribute");
 
         private static Location ReferenceAttributeLocation(IFieldSymbol field)
         {
@@ -82,9 +82,9 @@ namespace Acacia.SourceGenerator
         private static bool IsDirectReferenceFieldType(ITypeSymbol type)
             => IsDirectReferenceType(type) &&
                 type is not IArrayTypeSymbol &&
-                !IsListType(type, out _) &&
-                !IsHashSetType(type, out _) &&
-                !IsDictionaryType(type, out _, out _);
+                !GeneratorTypes.IsListType(type, out _) &&
+                !GeneratorTypes.IsHashSetType(type, out _) &&
+                !GeneratorTypes.IsDictionaryType(type, out _, out _);
 
         private static bool IsAssignableTo(INamedTypeSymbol candidate, ITypeSymbol contract)
         {
@@ -149,13 +149,11 @@ namespace Acacia.SourceGenerator
                accessibility == Accessibility.Internal ||
                accessibility == Accessibility.ProtectedOrInternal;
 
-        private static string DisplayType(ITypeSymbol type)
-            => type.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
-
         private static Location SymbolLocation(ISymbol symbol)
             => symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? Location.None;
 
-        private static readonly Dictionary<string, string> SerializablePrimitiveCategories = new Dictionary<string, string>
+        /// <summary>Field category of each built-in serializable value type, keyed by CLR name.</summary>
+        private static readonly Dictionary<string, string> SerializableFieldCategories = new Dictionary<string, string>
         {
             { "System.Int32", "int" },
             { "System.Single", "float" },
@@ -170,19 +168,11 @@ namespace Acacia.SourceGenerator
             { "System.UInt32", "uint" },
             { "System.UInt64", "ulong" },
             { "System.String", "string" },
-        };
-
-        private static readonly Dictionary<string, string> SerializableMathCategories = new Dictionary<string, string>
-        {
             { "System.Numerics.Vector2", "Vector2" },
             { "System.Numerics.Vector3", "Vector3" },
             { "System.Numerics.Vector4", "Vector4" },
             { "System.Numerics.Quaternion", "Quaternion" },
             { "System.Numerics.Matrix4x4", "Matrix4x4" },
-        };
-
-        private static readonly Dictionary<string, string> SerializableEngineCategories = new Dictionary<string, string>
-        {
             { "Acacia.Engine.Mathematics.Color", "Color" },
             { "Acacia.Engine.Mathematics.Color32", "Color32" },
             { "Acacia.Engine.Mathematics.Rect", "Rect" },
@@ -200,7 +190,7 @@ namespace Acacia.SourceGenerator
             List<SerializableFieldInfo> fields = new List<SerializableFieldInfo>();
             HashSet<string> seenNames = new HashSet<string>();
             INamedTypeSymbol? current = symbol;
-            while (current != null && !IsExactEngineType(current, BehaviourName))
+            while (current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName))
             {
                 bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
                 foreach (ISymbol member in current.GetMembers())
@@ -236,8 +226,7 @@ namespace Acacia.SourceGenerator
                     }
 
                     string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                        .Replace("global::", string.Empty);
+                    string fullTypeName = field.Type.ClrName();
 
                     ReferenceContractInfo? referenceContract =
                         referenceBuilder?.AnalyzeField(field);
@@ -343,11 +332,11 @@ namespace Acacia.SourceGenerator
                     continue;
 
                 if (KnownPropertyAttributes.TryGetValue(attrClass.Name, out var info) &&
-                    IsExactEngineType(attrClass, attrClass.Name))
+                    GeneratorTypes.IsExactEngineType(attrClass, attrClass.Name))
                 {
                     result.Add(FieldAttributeFrom(info.Kind, attr, info.ParamNames, includeNamed: false));
                 }
-                else if (InheritsFrom(attrClass, "InspectorAttribute"))
+                else if (GeneratorTypes.InheritsFrom(attrClass, "InspectorAttribute"))
                 {
                     string[] paramNames = attr.AttributeConstructor?.Parameters
                         .Select(parameter => parameter.Name)
@@ -429,8 +418,7 @@ namespace Acacia.SourceGenerator
                 // Type argument: emit typeof(...) as a string
                 if (constant.Value is INamedTypeSymbol typeSymbol)
                 {
-                    string typeName = typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                        .Replace("global::", string.Empty);
+                    string typeName = typeSymbol.FullName();
                     return $"\"{typeName}\"";
                 }
                 return "null";
@@ -457,7 +445,7 @@ namespace Acacia.SourceGenerator
                 case bool b:
                     return b ? "true" : "false";
                 case string s:
-                    return $"\"{EscapeStringLiteral(s)}\"";
+                    return GeneratorStrings.Literal(s);
                 case byte by:
                     return $"(byte){by}";
                 case char c:
@@ -497,8 +485,7 @@ namespace Acacia.SourceGenerator
             {
                 if (constant.Value is INamedTypeSymbol typeSymbol)
                 {
-                    return JsonString(typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                        .Replace("global::", string.Empty));
+                    return JsonString(typeSymbol.FullName());
                 }
                 return "null";
             }
@@ -529,11 +516,6 @@ namespace Acacia.SourceGenerator
         private static string FloatJson(string roundTrip)
         {
             return roundTrip.IndexOfAny(new[] { '.', 'E', 'e' }) >= 0 ? roundTrip : roundTrip + ".0";
-        }
-
-        private static string EscapeStringLiteral(string s)
-        {
-            return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r").Replace("\t", "\\t");
         }
 
         private static string EscapeCharLiteral(char c)

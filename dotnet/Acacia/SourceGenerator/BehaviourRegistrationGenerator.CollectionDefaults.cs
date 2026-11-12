@@ -73,7 +73,7 @@ namespace Acacia.SourceGenerator
             var seenValues = new HashSet<string>(StringComparer.Ordinal);
             foreach (IOperation element in elements)
             {
-                if (!TrySerializeCollectionElement(
+                if (!TrySerializeDefaultOperation(
                     element,
                     elementType,
                     descriptorValues,
@@ -92,17 +92,6 @@ namespace Acacia.SourceGenerator
             }
             json = "[" + string.Join(",", values) + "]";
             return true;
-        }
-
-        private static bool TrySerializeCollectionElement(
-            IOperation operation,
-            ITypeSymbol type,
-            bool descriptorValue,
-            out string json)
-        {
-            return descriptorValue
-                ? TrySerializeDescriptorDefaultOperation(operation, type, out json)
-                : TrySerializeDefaultOperation(operation, type, out json);
         }
 
         private static bool HasDefaultCollectionConstructor(IObjectCreationOperation creation)
@@ -133,8 +122,7 @@ namespace Acacia.SourceGenerator
             string serializedKey)
         {
             operation = UnwrapDefaultOperation(operation);
-            string fullTypeName = keyType.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+            string fullTypeName = keyType.ClrName();
             if (fullTypeName == "System.Numerics.Vector2" ||
                 fullTypeName == "System.Numerics.Vector3" ||
                 fullTypeName == "System.Numerics.Vector4" ||
@@ -194,8 +182,7 @@ namespace Acacia.SourceGenerator
         {
             if (argument.Parameter?.Type is not INamedTypeSymbol parameterType ||
                 !parameterType.IsGenericType ||
-                parameterType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) !=
+                parameterType.ConstructedFrom.ClrName() !=
                     "System.Collections.Generic.IEqualityComparer<T>")
             {
                 return false;
@@ -211,8 +198,7 @@ namespace Acacia.SourceGenerator
                 return false;
 
             string containingType = property.Property.ContainingType
-                .ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+                .ClrName();
             if (property.Property.Name == "Ordinal" &&
                 containingType == "System.StringComparer")
             {
@@ -221,69 +207,10 @@ namespace Acacia.SourceGenerator
 
             string constructedFrom = property.Property.ContainingType.IsGenericType
                 ? property.Property.ContainingType.ConstructedFrom
-                    .ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty)
+                    .ClrName()
                 : string.Empty;
             return property.Property.Name == "Default" &&
                 constructedFrom == "System.Collections.Generic.EqualityComparer<T>";
-        }
-
-        private static bool IsListType(ITypeSymbol type, out ITypeSymbol? elementType)
-        {
-            elementType = null;
-            if (type is not INamedTypeSymbol namedType ||
-                !namedType.IsGenericType ||
-                namedType.TypeArguments.Length != 1)
-            {
-                return false;
-            }
-
-            string constructedFrom = namedType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
-            if (constructedFrom != "System.Collections.Generic.List<T>")
-                return false;
-
-            elementType = namedType.TypeArguments[0];
-            return true;
-        }
-
-        private static bool IsDictionaryType(
-            ITypeSymbol type,
-            out ITypeSymbol? keyType,
-            out ITypeSymbol? valueType)
-        {
-            keyType = null;
-            valueType = null;
-            if (type is not INamedTypeSymbol namedType ||
-                !namedType.IsGenericType ||
-                namedType.TypeArguments.Length != 2 ||
-                namedType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) !=
-                    "System.Collections.Generic.Dictionary<TKey, TValue>")
-            {
-                return false;
-            }
-
-            keyType = namedType.TypeArguments[0];
-            valueType = namedType.TypeArguments[1];
-            return true;
-        }
-
-        private static bool IsHashSetType(ITypeSymbol type, out ITypeSymbol? elementType)
-        {
-            elementType = null;
-            if (type is not INamedTypeSymbol namedType ||
-                !namedType.IsGenericType ||
-                namedType.TypeArguments.Length != 1 ||
-                namedType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) !=
-                    "System.Collections.Generic.HashSet<T>")
-            {
-                return false;
-            }
-
-            elementType = namedType.TypeArguments[0];
-            return true;
         }
 
         private static bool TryGetAssetRefType(
@@ -301,36 +228,18 @@ namespace Acacia.SourceGenerator
                 return false;
             }
 
-            if (!IsExactEngineType(namedType.ConstructedFrom, "AssetRef"))
+            if (!GeneratorTypes.IsExactEngineType(namedType.ConstructedFrom, "AssetRef"))
                 return false;
 
             if (namedType.TypeArguments[0] is not INamedTypeSymbol assetType ||
-                !InheritsFrom(assetType, "Asset"))
+                !GeneratorTypes.InheritsFrom(assetType, "Asset"))
             {
                 return false;
             }
 
             assetTypeName = assetType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            assetTypeDisplayName = AssetReferenceKey(assetType);
+            assetTypeDisplayName = DescriptorKeys.AssetKey(assetType);
             return true;
-        }
-
-        private static string AssetReferenceKey(INamedTypeSymbol assetType)
-        {
-            foreach (AttributeData attr in assetType.GetAttributes())
-            {
-                if (!IsExactEngineType(attr.AttributeClass, "AssetCatalogTypeAttribute"))
-                {
-                    continue;
-                }
-                if (attr.ConstructorArguments.Length == 1 &&
-                    attr.ConstructorArguments[0].Value is string key)
-                {
-                    return key;
-                }
-            }
-
-            return assetType.Name;
         }
 
         private static bool IsNativeBackedDynamicField(SerializableFieldInfo field)

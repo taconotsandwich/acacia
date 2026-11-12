@@ -94,7 +94,7 @@ namespace Acacia.SourceGenerator
                         dimensions = value;
                         break;
                     case "ComponentTarget" when argument.Value.Value is INamedTypeSymbol target:
-                        if (InheritsFrom(target, "Component") && !target.IsAbstract)
+                        if (GeneratorTypes.InheritsFrom(target, "Component") && !target.IsAbstract)
                             componentTarget = DescriptorKeyForComponentType(target);
                         else if (error is null)
                             error = $"component target '{target.ToDisplayString()}' must be a component class that is not abstract.";
@@ -169,7 +169,7 @@ namespace Acacia.SourceGenerator
                     .Append(tool.Dimensions.ToString(CultureInfo.InvariantCulture)).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(tool.Icon, true)).Append(", ")
                     .Append(tool.Order.ToString(CultureInfo.InvariantCulture)).Append(", ")
-                    .Append(QuoteLiteral(tool.ComponentTarget))
+                    .Append(GeneratorStrings.Quote(tool.ComponentTarget))
                     .Append("), static () => new ").Append(tool.CodeName).AppendLine("());");
             }
         }

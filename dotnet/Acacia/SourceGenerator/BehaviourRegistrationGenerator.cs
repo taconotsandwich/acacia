@@ -54,14 +54,6 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-        private static readonly DiagnosticDescriptor UnsupportedSerializationFieldRule = new DiagnosticDescriptor(
-            id: "ACACIA003",
-            title: "Complex field type not supported by NativeAOT serializer",
-            messageFormat: "Field '{0}' on '{1}' has complex type '{2}' which is not supported by the NativeAOT hot-reload serializer. This field will reset to default on reload.",
-            category: "Acacia.Usage",
-            defaultSeverity: DiagnosticSeverity.Warning,
-            isEnabledByDefault: true);
-
         private static readonly DiagnosticDescriptor PrivateSerializedFieldRequiresPartialRule = new DiagnosticDescriptor(
             id: "ACACIA004",
             title: "Serialized script fields require a partial script class",
@@ -155,13 +147,6 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-        // FullyQualifiedFormat includes UseSpecialTypes, which returns "float"
-        // instead of "global::System.Single". We need the CLR name for lookup.
-        private static readonly SymbolDisplayFormat ClrTypeFormat = new SymbolDisplayFormat(
-            globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Included,
-            typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
-            genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters);
-
         private static readonly Dictionary<string, string> SupportedFixedNativeTypes = new Dictionary<string, string>
         {
             { "System.Single", "float" },
@@ -180,27 +165,6 @@ namespace Acacia.SourceGenerator
             { "System.Numerics.Vector3", "System.Numerics.Vector3" },
             { "System.Numerics.Vector4", "System.Numerics.Vector4" },
             { "System.Numerics.Quaternion", "System.Numerics.Quaternion" },
-        };
-
-        private static readonly HashSet<string> SupportedDynamicScalarTypes = new HashSet<string>
-        {
-            "System.Int32",
-            "System.Single",
-            "System.Double",
-            "System.Boolean",
-            "System.Int64",
-            "System.Byte",
-            "System.SByte",
-            "System.Char",
-            "System.Int16",
-            "System.UInt16",
-            "System.UInt32",
-            "System.UInt64",
-            "System.String",
-            "System.Numerics.Vector2",
-            "System.Numerics.Vector3",
-            "System.Numerics.Vector4",
-            "System.Numerics.Quaternion",
         };
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -292,9 +256,6 @@ namespace Acacia.SourceGenerator
                     SourceText.From(
                         BuildReferenceFactoryRegistration(DedupReferenceTypes(behaviours)),
                         Encoding.UTF8));
-
-                // ACACIA003 is no longer reported for [Serializable] fields —
-                // the generated serializer now handles them with recursive Write/Read helpers.
             });
 
             // Every game assembly exposes a public registration facade in a

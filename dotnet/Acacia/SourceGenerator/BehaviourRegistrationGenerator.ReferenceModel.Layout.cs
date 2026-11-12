@@ -49,7 +49,7 @@ namespace Acacia.SourceGenerator
 
                 string codeTypeName = field.Type.ToDisplayString(
                     SymbolDisplayFormat.FullyQualifiedFormat);
-                string fullTypeName = DisplayType(field.Type);
+                string fullTypeName = field.Type.ClrName();
                 SerializableFieldInfo? info = ClassifySerializableField(
                     field.Name,
                     codeTypeName,
@@ -63,9 +63,9 @@ namespace Acacia.SourceGenerator
                     return true;
                 }
 
-                if (IsDictionaryType(field.Type, out ITypeSymbol? keyType, out _))
+                if (GeneratorTypes.IsDictionaryType(field.Type, out ITypeSymbol? keyType, out _))
                 {
-                    error = $"dictionary key type '{DisplayType(keyType!)}' must be a supported " +
+                    error = $"dictionary key type '{keyType!.ClrName()}' must be a supported " +
                         "scalar, enum, string, or reference-free valid [Serializable] struct layout";
                     return false;
                 }
@@ -84,13 +84,13 @@ namespace Acacia.SourceGenerator
                     while (true)
                     {
                         INamedTypeSymbol? symbol = _queuedTypes.Keys
-                            .Where(candidate => !_builtTypes.ContainsKey(DisplayType(candidate)))
-                            .OrderBy(DisplayType, StringComparer.Ordinal)
+                            .Where(candidate => !_builtTypes.ContainsKey(candidate.ClrName()))
+                            .OrderBy(type => type.ClrName(), StringComparer.Ordinal)
                             .FirstOrDefault();
                         if (symbol == null)
                             break;
 
-                        string fullName = DisplayType(symbol);
+                        string fullName = symbol.ClrName();
                         List<FixedNativeFieldInfo> fixedFields = CollectFixedNativeFields(
                             symbol,
                             _compilation,
@@ -152,7 +152,7 @@ namespace Acacia.SourceGenerator
                                 ReportUnsupportedLayout(
                                     symbol,
                                     field,
-                                    $"serialized inherited field '{DisplayType(field.ContainingType)}.{field.Name}' " +
+                                    $"serialized inherited field '{field.ContainingType.ClrName()}.{field.Name}' " +
                                     "is hidden by a more-derived field with the same name; the RID mini-layout " +
                                     "cannot round-trip both values");
                             }
@@ -170,7 +170,7 @@ namespace Acacia.SourceGenerator
                                 ReportUnsupportedLayout(
                                     symbol,
                                     field,
-                                    $"serialized inherited field '{DisplayType(field.ContainingType)}.{field.Name}' " +
+                                    $"serialized inherited field '{field.ContainingType.ClrName()}.{field.Name}' " +
                                     "is inaccessible to the generated reference accessor and would be lost");
                                 continue;
                             }
@@ -211,7 +211,7 @@ namespace Acacia.SourceGenerator
 
                         string codeTypeName = field.Type.ToDisplayString(
                             SymbolDisplayFormat.FullyQualifiedFormat);
-                        string fullTypeName = DisplayType(field.Type);
+                        string fullTypeName = field.Type.ClrName();
                         SerializableFieldInfo? info = ClassifySerializableField(
                             field.Name,
                             codeTypeName,
@@ -236,7 +236,7 @@ namespace Acacia.SourceGenerator
                 IFieldSymbol field,
                 string detail)
             {
-                string owner = DisplayType(implementation) + "." + field.Name;
+                string owner = implementation.ClrName() + "." + field.Name;
                 string key = "layout\u001f" + owner + "\u001f" + detail;
                 if (!_reported.Add(key))
                     return;
@@ -264,21 +264,21 @@ namespace Acacia.SourceGenerator
                     error = null;
                     return true;
                 }
-                if (IsListType(field.Type, out ITypeSymbol? listElement) ||
-                    IsHashSetType(field.Type, out listElement))
+                if (GeneratorTypes.IsListType(field.Type, out ITypeSymbol? listElement) ||
+                    GeneratorTypes.IsHashSetType(field.Type, out listElement))
                 {
                     roleType = listElement;
                     error = null;
                     return true;
                 }
-                if (IsDictionaryType(field.Type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
+                if (GeneratorTypes.IsDictionaryType(field.Type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
                 {
                     if (keyType != null &&
                         keyType.SpecialType != SpecialType.System_String &&
                         IsDirectReferenceType(keyType))
                     {
                         roleType = null;
-                        error = $"Dictionary reference keys are forbidden; key type '{DisplayType(keyType)}' would require RID identity";
+                        error = $"Dictionary reference keys are forbidden; key type '{keyType.ClrName()}' would require RID identity";
                         return false;
                     }
                     if (keyType is INamedTypeSymbol namedKey &&
@@ -286,7 +286,7 @@ namespace Acacia.SourceGenerator
                             SymbolEqualityComparer.Default), out string? referencePath))
                     {
                         roleType = null;
-                        error = $"Dictionary reference keys are forbidden; key layout '{DisplayType(keyType)}.{referencePath}' contains RID identity";
+                        error = $"Dictionary reference keys are forbidden; key layout '{keyType.ClrName()}.{referencePath}' contains RID identity";
                         return false;
                     }
                     roleType = valueType;
@@ -351,7 +351,7 @@ namespace Acacia.SourceGenerator
             }
 
             private static string FieldKey(IFieldSymbol field)
-                => DisplayType(field.ContainingType) + "." + field.Name;
+                => field.ContainingType.ClrName() + "." + field.Name;
 
             private static bool TryFindReferenceLeaf(
                 INamedTypeSymbol type,

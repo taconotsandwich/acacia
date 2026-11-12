@@ -57,7 +57,7 @@ namespace Acacia.SourceGenerator
             string? error = null;
             if (IsInGenericType(type))
                 error = $"Component editor '{name}' must not be generic.";
-            else if (component is not INamedTypeSymbol script || !InheritsFrom(script, BehaviourName))
+            else if (component is not INamedTypeSymbol script || !GeneratorTypes.InheritsFrom(script, BehaviourName))
                 error = $"Component editor '{name}' edits '{component.ToDisplayString()}', which is not an AcaciaScript.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 error = $"Component editor '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";

@@ -87,7 +87,7 @@ namespace Acacia.SourceGenerator
                     NetMessageKind.ClientRpcType => (byte)2,
                     _ => (byte)0,
                 };
-                sb.AppendLine($"            new MessageEntry(0x{m.MessageTypeId:X16}UL, \"{Escape(m.PathName)}\", \"{Escape(m.FullyQualifiedName)}\", {channel}, {kind}),");
+                sb.AppendLine($"            new MessageEntry(0x{m.MessageTypeId:X16}UL, \"{GeneratorStrings.EscapeQuotes(m.PathName)}\", \"{GeneratorStrings.EscapeQuotes(m.FullyQualifiedName)}\", {channel}, {kind}),");
             }
             sb.AppendLine("        };");
             sb.AppendLine();
@@ -116,7 +116,7 @@ namespace Acacia.SourceGenerator
                             _ => (byte)255,
                         };
                     }
-                    sb.AppendLine($"            new RpcEntry(0x{r.DispatchId:X16}UL, \"{Escape(s.FullyQualifiedName)}\", \"{Escape(r.MethodName)}\", {direction}, {target}),");
+                    sb.AppendLine($"            new RpcEntry(0x{r.DispatchId:X16}UL, \"{GeneratorStrings.EscapeQuotes(s.FullyQualifiedName)}\", \"{GeneratorStrings.EscapeQuotes(r.MethodName)}\", {direction}, {target}),");
                 }
             }
             sb.AppendLine("        };");
@@ -127,7 +127,7 @@ namespace Acacia.SourceGenerator
             {
                 if (s.SideRestriction == null) continue;
                 byte side = s.SideRestriction == NetworkSide.Server ? (byte)0 : (byte)1;
-                sb.AppendLine($"            new SideRestriction(\"{Escape(s.FullyQualifiedName)}\", {side}),");
+                sb.AppendLine($"            new SideRestriction(\"{GeneratorStrings.EscapeQuotes(s.FullyQualifiedName)}\", {side}),");
             }
             sb.AppendLine("        };");
             sb.AppendLine();
@@ -138,7 +138,7 @@ namespace Acacia.SourceGenerator
                 foreach (SideMethodInfo m in s.SideMethods)
                 {
                     byte side = m.Side == NetworkSide.Server ? (byte)0 : (byte)1;
-                    sb.AppendLine($"            new SideMethodEntry(\"{Escape(s.FullyQualifiedName)}\", \"{Escape(m.MethodName)}\", {side}),");
+                    sb.AppendLine($"            new SideMethodEntry(\"{GeneratorStrings.EscapeQuotes(s.FullyQualifiedName)}\", \"{GeneratorStrings.EscapeQuotes(m.MethodName)}\", {side}),");
                 }
             }
             sb.AppendLine("        };");
@@ -288,7 +288,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("            " + EmitDecodeStatement("r", "result." + f.Name, f, indent: ""));
             }
             sb.AppendLine("            if (!r.IsExhausted)");
-            sb.AppendLine($"                throw new global::System.InvalidOperationException(\"PostcardReader: trailing bytes after {Escape(m.FullyQualifiedName)}.\");");
+            sb.AppendLine($"                throw new global::System.InvalidOperationException(\"PostcardReader: trailing bytes after {GeneratorStrings.EscapeQuotes(m.FullyQualifiedName)}.\");");
             sb.AppendLine("            return result;");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
@@ -322,7 +322,7 @@ namespace Acacia.SourceGenerator
                         string countExpr = field.Kind == NetFieldKind.Array ? $"{lhs}.Length" : $"{lhs}.Count";
                         StringBuilder b = new StringBuilder();
                         b.Append("{ if (").Append(lhs).Append(" is null) throw new global::System.InvalidOperationException(\"NetMessage field '")
-                            .Append(Escape(field.Name)).Append("' is null.\"); ")
+                            .Append(GeneratorStrings.EscapeQuotes(field.Name)).Append("' is null.\"); ")
                             .Append("var __c = ").Append(countExpr).Append("; ")
                             .Append(writer).Append(".WriteSeqLen(__c); ")
                             .Append("if (__c > 0) for (int __i = 0; __i < __c; __i++) ")

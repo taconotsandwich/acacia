@@ -24,7 +24,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            if (!InheritsFrom(symbol, BehaviourName))
+            if (!GeneratorTypes.InheritsFrom(symbol, BehaviourName))
             {
                 return null;
             }
@@ -69,7 +69,7 @@ namespace Acacia.SourceGenerator
             ScriptPresentationInfo presentation = ReadPresentation(symbol, classAttributeViolations);
 
             bool isPartial = classDecl.Modifiers.Any(SyntaxKind.PartialKeyword);
-            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponents, referenceTypes, referenceBuilder.Violations, replicationViolations, presentation, classAttributeViolations);
+            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, GeneratorNaming.AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponents, referenceTypes, referenceBuilder.Violations, replicationViolations, presentation, classAttributeViolations);
         }
 
         private static IReadOnlyList<ReplicatedFieldViolation> ApplyReplicationPolicies(
@@ -155,11 +155,7 @@ namespace Acacia.SourceGenerator
             interpolate = false;
             foreach (AttributeData attribute in field.GetAttributes())
             {
-                INamedTypeSymbol? attributeType = attribute.AttributeClass;
-                if (attributeType == null ||
-                    attributeType.Name != "ReplicatedAttribute" ||
-                    attributeType.ContainingNamespace?.ToDisplayString() != "Acacia.Engine" ||
-                    attributeType.ContainingAssembly?.Name != "Acacia.Engine")
+                if (!GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "ReplicatedAttribute"))
                     continue;
                 if (attribute.ConstructorArguments.Length >= 1 &&
                     attribute.ConstructorArguments[0].Value is bool constructorPredict)
@@ -198,7 +194,7 @@ namespace Acacia.SourceGenerator
         private static bool IsSerializableAggregateType(ITypeSymbol type)
         {
             return (type.TypeKind == TypeKind.Class || type.TypeKind == TypeKind.Struct) &&
-                HasSerializableAttribute(type);
+                GeneratorTypes.HasSerializableAttribute(type);
         }
 
         private static bool TryAnalyzeAggregateType(
@@ -238,7 +234,7 @@ namespace Acacia.SourceGenerator
             string currentPath = path.Count == 0
                 ? rootPath
                 : rootPath + "." + string.Join(".", path);
-            string displayType = type.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
+            string displayType = type.ClrName();
 
             if (depth >= MaxAggregateDepth)
             {
@@ -314,8 +310,7 @@ namespace Acacia.SourceGenerator
                 }
 
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                string fullTypeName = field.Type.ClrName();
                 SerializableFieldInfo? info = ClassifySerializableField(
                     field.Name,
                     codeTypeName,
@@ -390,11 +385,10 @@ namespace Acacia.SourceGenerator
             var serializedFields = new Dictionary<string, IFieldSymbol>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol hierarchyType in hierarchy)
             {
-                string hierarchyTypeName = hierarchyType.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
-                if (!HasSerializableAttribute(hierarchyType))
+                string hierarchyTypeName = hierarchyType.ClrName();
+                if (!GeneratorTypes.HasSerializableAttribute(hierarchyType))
                 {
-                    error = $"aggregate path '{currentPath}' uses type '{type.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty)}' with non-[Serializable] base type '{hierarchyTypeName}'";
+                    error = $"aggregate path '{currentPath}' uses type '{type.ClrName()}' with non-[Serializable] base type '{hierarchyTypeName}'";
                     return false;
                 }
 
@@ -421,8 +415,7 @@ namespace Acacia.SourceGenerator
                         continue;
                     if (serializedFields.TryGetValue(field.Name, out IFieldSymbol? hiddenField))
                     {
-                        string hiddenTypeName = hiddenField.ContainingType.ToDisplayString(ClrTypeFormat)
-                            .Replace("global::", string.Empty);
+                        string hiddenTypeName = hiddenField.ContainingType.ClrName();
                         error = $"aggregate path '{currentPath}.{field.Name}' has hidden duplicate serialized field name '{field.Name}' across aggregate types '{hiddenTypeName}' and '{hierarchyTypeName}'";
                         return false;
                     }
@@ -451,7 +444,7 @@ namespace Acacia.SourceGenerator
         {
             if (type.SpecialType == SpecialType.System_Object)
                 return true;
-            return type.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty) ==
+            return type.ClrName() ==
                 "System.ValueType";
         }
 

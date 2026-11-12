@@ -43,7 +43,7 @@ namespace Acacia.SourceGenerator
             if (type is INamedTypeSymbol named && named.IsGenericType)
                 return named.ContainingAssembly.Identity.Name + ":" + MetadataFullName(named.OriginalDefinition) +
                     "<" + string.Join(",", named.TypeArguments.Select(WindowTypeSchema)) + ">";
-            return type.ContainingAssembly?.Identity.Name + ":" + type.ToDisplayString(ClrTypeFormat);
+            return type.ContainingAssembly?.Identity.Name + ":" + type.ToDisplayString(GeneratorTypes.ClrTypeFormat);
         }
 
         private sealed class WindowCodecModel
@@ -91,11 +91,8 @@ namespace Acacia.SourceGenerator
             WindowValueModel Value(ITypeSymbol symbol)
             {
                 if (values.TryGetValue(symbol, out WindowValueModel? existing)) return existing;
-                string full = symbol.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
-                string? category = null;
-                if (!SerializablePrimitiveCategories.TryGetValue(full, out category) &&
-                    !SerializableMathCategories.TryGetValue(full, out category))
-                    SerializableEngineCategories.TryGetValue(full, out category);
+                string full = symbol.ClrName();
+                SerializableFieldCategories.TryGetValue(full, out string? category);
                 string kind;
                 if (category != null || symbol.TypeKind == TypeKind.Enum) kind = "scalar";
                 else if (full == "System.Guid" || full == "System.Decimal" || full == "System.DateTime" ||
@@ -106,7 +103,7 @@ namespace Acacia.SourceGenerator
                     (named.Name == "List" || named.Name == "Dictionary" || named.Name == "HashSet")) kind = named.Name;
                 else if (symbol is INamedTypeSymbol nullable && nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T) kind = "nullable";
                 else if (TryGetAssetRefType(symbol, out _, out _)) { kind = "scalar"; category = "assetRef"; }
-                else if (symbol is INamedTypeSymbol aggregate && HasSerializableAttribute(aggregate)) kind = "aggregate";
+                else if (symbol is INamedTypeSymbol aggregate && GeneratorTypes.HasSerializableAttribute(aggregate)) kind = "aggregate";
                 else throw new WindowCodecError(symbol, $"Window state type '{full}' is unsupported; use scalar values, one-dimensional arrays, List, Dictionary, HashSet or concrete [Serializable] graphs.");
 
                 if (!compilation.IsSymbolAccessibleWithin(symbol, compilation.Assembly))

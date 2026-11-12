@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using EditorIcons = Acacia.Tooling.EditorIcons;
 
 namespace Acacia.SourceGenerator
@@ -54,7 +53,7 @@ namespace Acacia.SourceGenerator
             bool selectionBase = false;
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                if (IsExactEngineType(attr.AttributeClass, "AddComponentMenuAttribute") &&
+                if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "AddComponentMenuAttribute") &&
                     attr.ConstructorArguments.Length == 1)
                 {
                     string? path = attr.ConstructorArguments[0].Value as string;
@@ -62,7 +61,7 @@ namespace Acacia.SourceGenerator
                     if (reason != null)
                     {
                         violations.Add(new ClassAttributeViolation(
-                            "[AddComponentMenu] path " + QuoteLiteral(path) + " is invalid: " + reason,
+                            "[AddComponentMenu] path " + GeneratorStrings.Quote(path) + " is invalid: " + reason,
                             AttributeLocation(attr)));
                     }
                     else
@@ -75,15 +74,15 @@ namespace Acacia.SourceGenerator
                             menuOrder = order;
                     }
                 }
-                else if (IsExactEngineType(attr.AttributeClass, "HideInAddComponentMenuAttribute"))
+                else if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "HideInAddComponentMenuAttribute"))
                 {
                     hide = attr;
                 }
-                else if (IsExactEngineType(attr.AttributeClass, "SelectionBaseAttribute"))
+                else if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "SelectionBaseAttribute"))
                 {
                     selectionBase = true;
                 }
-                else if (IsExactEngineType(attr.AttributeClass, "HelpURLAttribute") &&
+                else if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "HelpURLAttribute") &&
                     attr.ConstructorArguments.Length == 1)
                 {
                     string? url = attr.ConstructorArguments[0].Value as string;
@@ -94,12 +93,12 @@ namespace Acacia.SourceGenerator
                     else
                     {
                         violations.Add(new ClassAttributeViolation(
-                            "[HelpURL] " + QuoteLiteral(url) + " is not an absolute http:// or " +
+                            "[HelpURL] " + GeneratorStrings.Quote(url) + " is not an absolute http:// or " +
                             "https:// URL with a host and no whitespace",
                             AttributeLocation(attr)));
                     }
                 }
-                else if (IsExactEngineType(attr.AttributeClass, "IconAttribute") &&
+                else if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "IconAttribute") &&
                     attr.ConstructorArguments.Length == 1)
                 {
                     string? path = attr.ConstructorArguments[0].Value as string;
@@ -108,7 +107,7 @@ namespace Acacia.SourceGenerator
                     if (reason != null)
                     {
                         violations.Add(new ClassAttributeViolation(
-                            "[Icon] path " + QuoteLiteral(path) + " is not a project asset path: " + reason,
+                            "[Icon] path " + GeneratorStrings.Quote(path) + " is not a project asset path: " + reason,
                             AttributeLocation(attr)));
                     }
                     else
@@ -142,7 +141,7 @@ namespace Acacia.SourceGenerator
             {
                 foreach (AttributeData attr in current.GetAttributes())
                 {
-                    if (!IsExactEngineType(attr.AttributeClass, "RequireComponentAttribute") ||
+                    if (!GeneratorTypes.IsExactEngineType(attr.AttributeClass, "RequireComponentAttribute") ||
                         attr.ConstructorArguments.Length != 1 ||
                         attr.ConstructorArguments[0].Value is not INamedTypeSymbol requiredType)
                     {
@@ -152,11 +151,10 @@ namespace Acacia.SourceGenerator
                     if (!keys.Add(key))
                         continue;
                     ulong? scriptTypeId = null;
-                    if (InheritsFrom(requiredType, BehaviourName))
+                    if (GeneratorTypes.InheritsFrom(requiredType, BehaviourName))
                     {
                         string name = requiredType
-                            .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                            .Replace("global::", string.Empty);
+                            .FullName();
                         scriptTypeId = XxHash64.Hash(Encoding.UTF8.GetBytes(name));
                     }
                     required.Add(new RequiredComponentInfo(key, scriptTypeId));
@@ -232,9 +230,6 @@ namespace Acacia.SourceGenerator
             }
             return null;
         }
-
-        private static string QuoteLiteral(string? value) =>
-            value == null ? "null" : SymbolDisplay.FormatLiteral(value, true);
 
         private static Location? AttributeLocation(AttributeData attr) =>
             attr.ApplicationSyntaxReference?.GetSyntax().GetLocation();

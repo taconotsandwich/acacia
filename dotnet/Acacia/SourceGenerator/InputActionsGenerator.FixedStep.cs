@@ -100,10 +100,10 @@ namespace Acacia.SourceGenerator
             List<InputActionInfo> ordered = FrameOrder(actions);
             string frame = mapName.TrimStart('@') + "Frame";
             sb.AppendLine();
-            sb.AppendLine($"        /// <summary>Handles one fixed step of the {XmlEscape(mapName)} map.</summary>");
+            sb.AppendLine($"        /// <summary>Handles one fixed step of the {GeneratorStrings.EscapeXml(mapName)} map.</summary>");
             sb.AppendLine($"        public delegate void {frame}Handler(in {frame} frame);");
             sb.AppendLine();
-            sb.AppendLine($"        /// <summary>One fixed step of the {XmlEscape(mapName)} map for one user: the step's tick, then each action over the step.</summary>");
+            sb.AppendLine($"        /// <summary>One fixed step of the {GeneratorStrings.EscapeXml(mapName)} map for one user: the step's tick, then each action over the step.</summary>");
             sb.AppendLine("        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]");
             sb.AppendLine($"        public readonly struct {frame}");
             sb.AppendLine("        {");
@@ -152,7 +152,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            /// <summary>Once per fixed step, before IFixedUpdate, with everything since this handler's last step.</summary>");
             sb.AppendLine($"            public event {frame}Handler FixedStep");
             sb.AppendLine("            {");
-            sb.AppendLine($"                add => InputFixedStep.Add(_user, 0x{mapId:X16}UL, \"{EscapeString(mapDisplayName)}\", value, _fixedStepInvoker);");
+            sb.AppendLine($"                add => InputFixedStep.Add(_user, 0x{mapId:X16}UL, \"{GeneratorStrings.EscapeQuotes(mapDisplayName)}\", value, _fixedStepInvoker);");
             sb.AppendLine($"                remove => InputFixedStep.Remove(_user, 0x{mapId:X16}UL, value);");
             sb.AppendLine("            }");
             sb.AppendLine();

@@ -30,7 +30,6 @@ namespace Acacia.SourceGenerator
         private const string TaskAttributeName = "TaskAttribute";
         private const string ActionAttributeName = "ActionAttribute";
 
-        private const string EngineAssemblyName = "Acacia.Engine";
         private const string BehaviorNamespace = "Acacia.Engine.Behavior";
 
         private const string LeafTableType = "global::Acacia.Engine.Behavior.LeafTable";
@@ -178,7 +177,7 @@ namespace Acacia.SourceGenerator
                 fullyQualifiedName,
                 namespaceName,
                 symbol.Name,
-                AccessibilityKeyword(symbol.DeclaredAccessibility),
+                GeneratorNaming.AccessibilityKeyword(symbol.DeclaredAccessibility),
                 isPartial,
                 classDecl.Identifier.GetLocation(),
                 leaves);
@@ -194,7 +193,7 @@ namespace Acacia.SourceGenerator
             foreach (AttributeData attr in method.GetAttributes())
             {
                 string? attrName = attr.AttributeClass?.Name;
-                if (!IsExactBehaviorType(attr.AttributeClass, attrName))
+                if (attrName == null || !GeneratorTypes.IsEngineType(attr.AttributeClass, BehaviorNamespace, attrName))
                     continue;
                 LeafKind? matched = attrName switch
                 {
@@ -275,7 +274,7 @@ namespace Acacia.SourceGenerator
                     {
                         bool returnsStatus =
                             method.ReturnType is INamedTypeSymbol namedReturn &&
-                            IsExactBehaviorType(namedReturn, "LayerStatus");
+                            GeneratorTypes.IsEngineType(namedReturn, BehaviorNamespace, "LayerStatus");
                         if (returnsStatus && noParams && noTypeParams && notStatic)
                             return null;
                         return $"[Task] method '{method.Name}' must be a non-static parameterless method returning Acacia.Engine.Behavior.LayerStatus (LayerStatus {method.Name}()).";
@@ -289,15 +288,6 @@ namespace Acacia.SourceGenerator
                 default:
                     return null;
             }
-        }
-
-        private static bool IsExactBehaviorType(INamedTypeSymbol? symbol, string? name)
-        {
-            return symbol != null &&
-                name != null &&
-                symbol.Name == name &&
-                symbol.ContainingNamespace?.ToDisplayString() == BehaviorNamespace &&
-                symbol.ContainingAssembly?.Name == EngineAssemblyName;
         }
 
         private static void EmitForClass(SourceProductionContext spc, LeafClassInfo info)
@@ -343,7 +333,7 @@ namespace Acacia.SourceGenerator
                 return;
 
             spc.AddSource(
-                $"{HintName(info.FullyQualifiedName)}.LeafProvider.g.cs",
+                $"{GeneratorNaming.Mangle(info.FullyQualifiedName)}.LeafProvider.g.cs",
                 SourceText.From(BuildSource(info), Encoding.UTF8));
         }
 
@@ -386,11 +376,11 @@ namespace Acacia.SourceGenerator
             {
                 sb.AppendLine(
                     $"{indent}    new {LeafCatalogEntryType}(" +
-                    $"{Literal(leaf.RegisteredName)}, " +
+                    $"{GeneratorStrings.Literal(leaf.RegisteredName)}, " +
                     $"{LeafKindType}.{leaf.Kind}, " +
-                    $"{Literal(leaf.Signature)}, " +
-                    $"{Literal(leaf.Category)}, " +
-                    $"{Literal(leaf.Tooltip)}),");
+                    $"{GeneratorStrings.Literal(leaf.Signature)}, " +
+                    $"{GeneratorStrings.Literal(leaf.Category)}, " +
+                    $"{GeneratorStrings.Literal(leaf.Tooltip)}),");
             }
             sb.AppendLine($"{indent}}};");
         }
@@ -409,45 +399,9 @@ namespace Acacia.SourceGenerator
                     LeafKind.Action => "Action",
                     _ => "Action",
                 };
-                sb.AppendLine($"{indent}    table.{register}({Literal(leaf.RegisteredName)}, this.{leaf.MethodName});");
+                sb.AppendLine($"{indent}    table.{register}({GeneratorStrings.Literal(leaf.RegisteredName)}, this.{leaf.MethodName});");
             }
             sb.AppendLine($"{indent}}}");
-        }
-
-        private static string Literal(string? value)
-        {
-            if (value == null)
-                return "null";
-            return "\"" + value
-                .Replace("\\", "\\\\")
-                .Replace("\"", "\\\"")
-                .Replace("\n", "\\n")
-                .Replace("\r", "\\r")
-                .Replace("\t", "\\t") + "\"";
-        }
-
-        private static string HintName(string fullyQualifiedName)
-        {
-            StringBuilder sb = new StringBuilder(fullyQualifiedName.Length);
-            foreach (char c in fullyQualifiedName)
-            {
-                sb.Append(char.IsLetterOrDigit(c) ? c : '_');
-            }
-            return sb.ToString();
-        }
-
-        private static string AccessibilityKeyword(Accessibility accessibility)
-        {
-            switch (accessibility)
-            {
-                case Accessibility.Public: return "public ";
-                case Accessibility.Internal: return "internal ";
-                case Accessibility.Private: return "private ";
-                case Accessibility.Protected: return "protected ";
-                case Accessibility.ProtectedOrInternal: return "protected internal ";
-                case Accessibility.ProtectedAndInternal: return "private protected ";
-                default: return string.Empty;
-            }
         }
 
         // Mirror of Acacia.Engine.Behavior.LeafKind so the generator stays

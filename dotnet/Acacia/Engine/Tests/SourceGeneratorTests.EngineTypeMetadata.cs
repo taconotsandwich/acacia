@@ -22,7 +22,7 @@ public partial class SourceGeneratorTests
         Assembly engineAssembly = typeof(AcaciaScript).Assembly;
 
         FieldInfo categoriesField = typeof(BehaviourRegistrationGenerator).GetField(
-            "SerializableEngineCategories",
+            "SerializableFieldCategories",
             BindingFlags.NonPublic | BindingFlags.Static)!;
         Dictionary<string, string> categories = Assert.IsType<Dictionary<string, string>>(
             categoriesField.GetValue(null));
@@ -75,7 +75,6 @@ public partial class SourceGeneratorTests
             out Compilation outputCompilation,
             out var diagnostics);
 
-        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA003");
         Assert.DoesNotContain(
             outputCompilation.GetDiagnostics(),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);

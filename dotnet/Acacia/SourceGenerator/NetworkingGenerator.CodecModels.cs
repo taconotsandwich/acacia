@@ -141,25 +141,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string SanitizeIdent(string s)
-        {
-            StringBuilder sb = new StringBuilder(s.Length);
-            for (int i = 0; i < s.Length; i++)
-            {
-                char c = s[i];
-                bool valid = i == 0
-                    ? c == '_' || char.IsLetter(c)
-                    : c == '_' || char.IsLetterOrDigit(c);
-                sb.Append(valid ? c : '_');
-            }
-            return sb.Length == 0 ? "_" : sb.ToString();
-        }
-
-        private static string Escape(string s)
-        {
-            return s.Replace("\\", "\\\\").Replace("\"", "\\\"");
-        }
-
         // -----------------------------------------------------------------
         // Data classes
         // -----------------------------------------------------------------
