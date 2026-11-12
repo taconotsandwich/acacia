@@ -201,13 +201,13 @@ internal static class InspectorValues
             _ when type.IsEnum => Enum.Parse(type, element.GetString()!),
             _ when type == typeof(ulong) => element.GetUInt64(),
             _ when IsInteger(type) => Convert.ChangeType(element.GetInt64(), type, CultureInfo.InvariantCulture),
-            _ when type == typeof(float) => (float)element.GetDouble(),
-            _ when type == typeof(double) => element.GetDouble(),
-            _ when type == typeof(Vector2) => new Vector2(Floats(element, 2, 2)),
-            _ when type == typeof(Vector3) => new Vector3(Floats(element, 3, 3)),
-            _ when type == typeof(Vector4) => new Vector4(Floats(element, 4, 4)),
-            _ when type == typeof(Quaternion) => ToQuaternion(Floats(element, 4, 4)),
-            _ when type == typeof(Color) => ToColor(Floats(element, 3, 4)),
+            _ when type == typeof(float) => Finite((float)element.GetDouble(), path),
+            _ when type == typeof(double) => Finite(element.GetDouble(), path),
+            _ when type == typeof(Vector2) => new Vector2(Floats(element, 2, 2, path)),
+            _ when type == typeof(Vector3) => new Vector3(Floats(element, 3, 3, path)),
+            _ when type == typeof(Vector4) => new Vector4(Floats(element, 4, 4, path)),
+            _ when type == typeof(Quaternion) => ToQuaternion(Floats(element, 4, 4, path)),
+            _ when type == typeof(Color) => ToColor(Floats(element, 3, 4, path)),
             _ => throw Unsupported(type, path),
         };
         return (TValue)value;
@@ -246,16 +246,28 @@ internal static class InspectorValues
         type == typeof(sbyte) || type == typeof(byte) || type == typeof(short) || type == typeof(ushort) ||
         type == typeof(int) || type == typeof(uint) || type == typeof(long) || type == typeof(ulong);
 
-    private static float[] Floats(JsonElement element, int least, int most)
+    private static float[] Floats(JsonElement element, int least, int most, string path)
     {
-        var items = element.EnumerateArray().Select(item => (float)item.GetDouble()).ToArray();
+        var items = element.EnumerateArray().Select(item => Finite((float)item.GetDouble(), path)).ToArray();
         if (items.Length < least || items.Length > most)
         {
-            throw new FormatException($"Expected {least} to {most} numbers, found {items.Length}.");
+            throw new FormatException($"'{path}' expected {least} to {most} numbers, found {items.Length}.");
         }
 
         return items;
     }
+
+    private static float Finite(float number, string path) =>
+        float.IsFinite(number)
+            ? number
+            : throw new FormatException(
+                $"'{path}' must be a finite number, found {number.ToString(CultureInfo.InvariantCulture)}.");
+
+    private static double Finite(double number, string path) =>
+        double.IsFinite(number)
+            ? number
+            : throw new FormatException(
+                $"'{path}' must be a finite number, found {number.ToString(CultureInfo.InvariantCulture)}.");
 
     private static Quaternion ToQuaternion(float[] parts) => new(parts[0], parts[1], parts[2], parts[3]);
 

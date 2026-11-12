@@ -123,18 +123,18 @@ internal static partial class NativeEditorHostWire
     {
         var fields = value.AsObject();
         return new EditorTransform3D(
-            Vector3Value(fields["position"]),
-            QuaternionValue(fields["rotation"]),
-            Vector3Value(fields["scale"]));
+            Vector3Value(fields["position"], "position"),
+            QuaternionValue(fields["rotation"], "rotation"),
+            Vector3Value(fields["scale"], "scale"));
     }
 
     private static EditorTransform2D EditorTransformValue2D(EditorHostWireValue value)
     {
         var fields = value.AsObject();
         return new EditorTransform2D(
-            Vector2Value(fields["position"]),
-            (float)fields["rotation"].AsF64(),
-            Vector2Value(fields["scale"]));
+            Vector2Value(fields["position"], "position"),
+            FiniteF32(fields["rotation"], "rotation"),
+            Vector2Value(fields["scale"], "scale"));
     }
 
     private static ComponentTypeRef ComponentTypeRefValue(EditorHostWireValue value)
@@ -167,14 +167,18 @@ internal static partial class NativeEditorHostWire
             PropertyValueKind.Null => PropertyValue.Null,
             PropertyValueKind.Bool => PropertyValue.Bool(RequiredBool(fields, "boolValue")),
             PropertyValueKind.Int64 => PropertyValue.Int(RequiredI64(fields, "int64Value")),
-            PropertyValueKind.Double => PropertyValue.Float(RequiredF64(fields, "doubleValue")),
+            PropertyValueKind.Double => PropertyValue.Float(RequiredFiniteF64(fields, "doubleValue")),
             PropertyValueKind.String => PropertyValue.String(OptionalString(fields, "textValue") ?? string.Empty),
-            PropertyValueKind.Vector2 => PropertyValue.Vector2(Vector2Value(RequiredValue(fields, "vector2Value"))),
-            PropertyValueKind.Vector3 => PropertyValue.Vector3(Vector3Value(RequiredValue(fields, "vector3Value"))),
-            PropertyValueKind.Vector4 => PropertyValue.Vector4(Vector4Value(RequiredValue(fields, "vector4Value"))),
+            PropertyValueKind.Vector2 => PropertyValue.Vector2(
+                Vector2Value(RequiredValue(fields, "vector2Value"), "vector2Value")),
+            PropertyValueKind.Vector3 => PropertyValue.Vector3(
+                Vector3Value(RequiredValue(fields, "vector3Value"), "vector3Value")),
+            PropertyValueKind.Vector4 => PropertyValue.Vector4(
+                Vector4Value(RequiredValue(fields, "vector4Value"), "vector4Value")),
             PropertyValueKind.Quaternion => PropertyValue.Quaternion(
-                QuaternionValue(RequiredValue(fields, "quaternionValue"))),
-            PropertyValueKind.Color => PropertyValue.Color(ColorValue(RequiredValue(fields, "colorValue"))),
+                QuaternionValue(RequiredValue(fields, "quaternionValue"), "quaternionValue")),
+            PropertyValueKind.Color => PropertyValue.Color(
+                ColorValue(RequiredValue(fields, "colorValue"), "colorValue")),
             PropertyValueKind.Node => PropertyValue.Node(RequiredNode(fields, "nodeValue")),
             PropertyValueKind.Asset => PropertyValue.Asset(
                 PropertyAssetReference(RequiredString(fields, "assetValue")),
@@ -278,51 +282,55 @@ internal static partial class NativeEditorHostWire
             RequiredList(fields, "errors").Select(item => item.AsString()).ToArray());
     }
 
-    private static Vector2 Vector2Value(EditorHostWireValue value)
+    // The Terrain2D shape outline decoding reads unnamed vector values.
+    private static Vector2 Vector2Value(EditorHostWireValue value) => Vector2Value(value, "vector2");
+
+    private static Vector2 Vector2Value(EditorHostWireValue value, string name) =>
+        new(FiniteF32List(value, name, 2, 2));
+
+    private static Vector3 Vector3Value(EditorHostWireValue value, string name) =>
+        new(FiniteF32List(value, name, 3, 3));
+
+    private static Vector4 Vector4Value(EditorHostWireValue value, string name) =>
+        new(FiniteF32List(value, name, 4, 4));
+
+    private static Quaternion QuaternionValue(EditorHostWireValue value, string name)
     {
-        var values = value.AsList();
-        return new Vector2(
-            (float)values[0].AsF64(),
-            (float)values[1].AsF64());
+        var values = FiniteF32List(value, name, 4, 4);
+        return new Quaternion(values[0], values[1], values[2], values[3]);
     }
 
-    private static Vector3 Vector3Value(EditorHostWireValue value)
+    private static Color ColorValue(EditorHostWireValue value, string name)
     {
-        var values = value.AsList();
-        return new Vector3(
-            (float)values[0].AsF64(),
-            (float)values[1].AsF64(),
-            (float)values[2].AsF64());
+        var values = FiniteF32List(value, name, 4, 4);
+        return new Color(values[0], values[1], values[2], values[3]);
     }
 
-    private static Vector4 Vector4Value(EditorHostWireValue value)
+    private static float[] FiniteF32List(EditorHostWireValue value, string name, int least, int most)
     {
-        var values = value.AsList();
-        return new Vector4(
-            (float)values[0].AsF64(),
-            (float)values[1].AsF64(),
-            (float)values[2].AsF64(),
-            (float)values[3].AsF64());
+        var items = value.AsList();
+        if (items.Count < least || items.Count > most)
+        {
+            throw new InvalidOperationException(least == most
+                ? $"field '{name}' requires {least} numbers, got {items.Count}"
+                : $"field '{name}' requires {least} to {most} numbers, got {items.Count}");
+        }
+
+        var numbers = new float[items.Count];
+        for (int index = 0; index < numbers.Length; index++)
+        {
+            numbers[index] = FiniteF32(items[index], name);
+        }
+
+        return numbers;
     }
 
-    private static Quaternion QuaternionValue(EditorHostWireValue value)
+    private static float FiniteF32(EditorHostWireValue value, string name)
     {
-        var values = value.AsList();
-        return new Quaternion(
-            (float)values[0].AsF64(),
-            (float)values[1].AsF64(),
-            (float)values[2].AsF64(),
-            (float)values[3].AsF64());
-    }
-
-    private static Color ColorValue(EditorHostWireValue value)
-    {
-        var values = value.AsList();
-        return new Color(
-            (float)values[0].AsF64(),
-            (float)values[1].AsF64(),
-            (float)values[2].AsF64(),
-            (float)values[3].AsF64());
+        float number = (float)value.AsF64();
+        return float.IsFinite(number)
+            ? number
+            : throw new InvalidOperationException($"field '{name}' must be a finite number");
     }
 
     private static ConsoleLogEntry ConsoleLogEntryValue(EditorHostWireValue value)
@@ -496,6 +504,16 @@ internal static partial class NativeEditorHostWire
         fields.TryGetValue(name, out var value)
             ? value.AsF64()
             : throw new InvalidOperationException($"missing number field '{name}'");
+
+    private static double RequiredFiniteF64(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name)
+    {
+        double number = RequiredF64(fields, name);
+        return double.IsFinite(number)
+            ? number
+            : throw new InvalidOperationException($"field '{name}' must be a finite number");
+    }
 
     private static EntityRef RequiredEntity(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,

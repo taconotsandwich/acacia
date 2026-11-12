@@ -1,5 +1,6 @@
 use super::*;
 
+mod authored_values;
 mod shape_profile;
 #[cfg(feature = "acacia-tilemap3d")]
 mod tile_data3d;
