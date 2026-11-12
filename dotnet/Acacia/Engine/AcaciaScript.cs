@@ -290,15 +290,14 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     {
         RequirePacketFieldThread();
         ReadOnlySpan<byte> bytes = OwnerCache.ReadFixedBytes(fieldId, offset, 16).Span;
-        return new Guid(bytes, bigEndian: true);
+        return UuidConvert.FromBigEndian(bytes);
     }
 
     private void WriteRefFieldGuid(uint fieldId, int offset, Guid value)
     {
         RequirePacketFieldThread();
         Span<byte> bytes = stackalloc byte[16];
-        if (!value.TryWriteBytes(bytes, bigEndian: true, out int written) || written != bytes.Length)
-            throw new InvalidOperationException("Failed to encode a fixed GUID field.");
+        UuidConvert.ToBigEndian(value, bytes);
         OwnerCache.WriteFixedBytes(fieldId, offset, bytes);
     }
 

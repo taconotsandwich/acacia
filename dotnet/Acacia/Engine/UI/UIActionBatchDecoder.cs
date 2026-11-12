@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Numerics;
 using System.Text;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.UI;
 
@@ -354,7 +355,7 @@ internal static partial class UiWire
                 ReadF32(data, 12, "color"))),
             // Asset identifiers cross the boundary as RFC 4122 big-endian bytes,
             // the same convention UICanvas uses for a document id.
-            UiValueKind.AssetId => new UiValue.AssetId(new Guid(data.Slice(0, 16), bigEndian: true)),
+            UiValueKind.AssetId => new UiValue.AssetId(UuidConvert.FromBigEndian(data.Slice(0, 16))),
             UiValueKind.CollectionKey => new UiValue.CollectionKey(
                 ReadCollectionKey(message, envelope, data.Slice(0, CollectionKeyBytes))),
             _ => new UiValue.CollectionKeys(ReadCollectionKeys(message, envelope, data.Slice(0, 8))),

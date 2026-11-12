@@ -1,3 +1,5 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine;
 
 /// <summary>Stable identity for a live node instance.</summary>
@@ -18,7 +20,7 @@ public readonly record struct NodeId(Guid Value)
 
     public static bool TryParse(string? value, out NodeId id)
     {
-        if (!string.IsNullOrWhiteSpace(value) && Guid.TryParse(value, out var guid) && guid != Guid.Empty)
+        if (UuidConvert.TryParseNonEmpty(value, out var guid))
         {
             id = new NodeId(guid);
             return true;

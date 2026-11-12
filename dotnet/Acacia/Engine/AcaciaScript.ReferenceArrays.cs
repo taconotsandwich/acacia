@@ -45,15 +45,14 @@ public abstract partial class AcaciaScript {
     {
         Span<byte> buffer = stackalloc byte[16];
         GetArrayElement(fieldId, name, index, tag, buffer);
-        return new Guid(buffer, bigEndian: true);
+        return UuidConvert.FromBigEndian(buffer);
     }
 
     /// <summary>Overwrite one 16-byte GUID element in native storage, restamping the field.</summary>
     private void WriteArrayElementGuid(uint fieldId, string name, int index, byte tag, Guid value)
     {
         Span<byte> buffer = stackalloc byte[16];
-        if (!value.TryWriteBytes(buffer, bigEndian: true, out int written) || written != buffer.Length)
-            throw new InvalidOperationException("Failed to encode a collection GUID element.");
+        UuidConvert.ToBigEndian(value, buffer);
         SetArrayElement(fieldId, name, index, tag, buffer);
     }
 

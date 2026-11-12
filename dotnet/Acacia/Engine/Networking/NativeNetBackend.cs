@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using Acacia.Engine.Serialization;
 using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine.Networking;
@@ -490,7 +491,7 @@ internal sealed partial class NativeNetBackend : INetBackend
                     "Authenticated network ABI v1 returned an invalid principal snapshot.");
             }
             byte* subjectPtr = snapshot.Subject;
-            Guid subject = new Guid(new ReadOnlySpan<byte>(subjectPtr, 16), bigEndian: true);
+            Guid subject = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(subjectPtr, 16));
             byte[] claims = new byte[snapshot.ClaimsLen];
             byte* claimsPtr = snapshot.Claims;
             new ReadOnlySpan<byte>(claimsPtr, snapshot.ClaimsLen).CopyTo(claims);

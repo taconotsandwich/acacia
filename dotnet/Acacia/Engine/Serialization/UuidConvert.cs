@@ -16,4 +16,13 @@ internal static class UuidConvert
     /// </summary>
     internal static void ToBigEndian(Guid guid, Span<byte> destination) =>
         guid.TryWriteBytes(destination[..16], bigEndian: true, out _);
+
+    /// <summary>
+    /// Parse a UUID string, rejecting blank, malformed and all-zero values.
+    /// </summary>
+    internal static bool TryParseNonEmpty(string? value, out Guid guid)
+    {
+        guid = Guid.Empty;
+        return !string.IsNullOrWhiteSpace(value) && Guid.TryParse(value, out guid) && guid != Guid.Empty;
+    }
 }

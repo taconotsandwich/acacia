@@ -43,7 +43,7 @@ public readonly record struct AssetId(Guid Value)
 
     public static bool TryParse(string? value, out AssetId id)
     {
-        if (!string.IsNullOrWhiteSpace(value) && Guid.TryParse(value, out var guid) && guid != Guid.Empty)
+        if (UuidConvert.TryParseNonEmpty(value, out var guid))
         {
             id = new AssetId(guid);
             return true;
