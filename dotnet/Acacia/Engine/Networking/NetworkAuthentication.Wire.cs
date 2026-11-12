@@ -1,6 +1,7 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Networking;
 
@@ -84,11 +85,7 @@ internal static class JoinTicketWire
         BinaryPrimitives.WriteUInt64BigEndian(destination.Slice(9, 8), checked((ulong)issuedAt));
         BinaryPrimitives.WriteUInt64BigEndian(destination.Slice(17, 8), checked((ulong)expiresAt));
         nonce.CopyTo(destination.Slice(25, 16));
-        if (!subject.TryWriteBytes(destination.Slice(41, 16), bigEndian: true, out int subjectBytes)
-            || subjectBytes != 16)
-        {
-            throw new InvalidOperationException("Failed to encode join-ticket subject.");
-        }
+        UuidConvert.ToBigEndian(subject, destination.Slice(41, 16));
         BinaryPrimitives.WriteUInt16BigEndian(destination.Slice(57, 2), checked((ushort)audience.Length));
         BinaryPrimitives.WriteUInt16BigEndian(destination.Slice(59, 2), checked((ushort)claims.Length));
         audience.CopyTo(destination.Slice(PrefixSize, audience.Length));
@@ -176,7 +173,7 @@ internal static class JoinTicketWire
         if (!audience.SequenceEqual(expectedAudience))
             return false;
 
-        Guid subject = new(ticket.Slice(41, 16), bigEndian: true);
+        Guid subject = UuidConvert.FromBigEndian(ticket.Slice(41, 16));
         if (subject == Guid.Empty)
             return false;
         parsed = new ParsedJoinTicket(

@@ -5,21 +5,18 @@ namespace Acacia.Engine.Serialization;
 
 internal static class BinaryValueWriter
 {
-    private static ReadOnlySpan<byte> Magic => "AVAL"u8;
-    private const ushort Format = 1;
-
-    private const byte TagString = 0;
-    private const byte TagInteger = 1;
-    private const byte TagFloat = 2;
-    private const byte TagBoolean = 3;
-    private const byte TagArray = 5;
-    private const byte TagTable = 6;
+    private const byte TagString = BinaryValueReader.TagString;
+    private const byte TagInteger = BinaryValueReader.TagInteger;
+    private const byte TagFloat = BinaryValueReader.TagFloat;
+    private const byte TagBoolean = BinaryValueReader.TagBoolean;
+    private const byte TagArray = BinaryValueReader.TagArray;
+    private const byte TagTable = BinaryValueReader.TagTable;
 
     internal static byte[] EncodeTable(IReadOnlyDictionary<string, object> table)
     {
         var writer = new ArrayBufferWriter<byte>();
-        WriteBytes(writer, Magic);
-        WriteU16(writer, Format);
+        WriteBytes(writer, BinaryValueReader.Magic);
+        WriteU16(writer, BinaryValueReader.Format);
         WriteTable(writer, table);
         return writer.WrittenSpan.ToArray();
     }

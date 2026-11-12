@@ -43,26 +43,6 @@ public enum ReferenceFieldRole : byte
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static partial class ScriptReferenceRuntime
 {
-    private const byte FixedTagF32 = 0;
-    private const byte FixedTagI32 = 1;
-    private const byte FixedTagBool = 2;
-    private const byte FixedTagF64 = 3;
-    private const byte FixedTagI64 = 4;
-    private const byte FixedTagI16 = 5;
-    private const byte FixedTagU32 = 6;
-    private const byte FixedTagU64 = 7;
-    private const byte FixedTagVector2 = 8;
-    private const byte FixedTagVector3 = 9;
-    private const byte FixedTagVector4 = 10;
-    private const byte FixedTagQuaternion = 11;
-    private const byte FixedTagU8 = 12;
-    private const byte FixedTagI8 = 14;
-    private const byte FixedTagU16 = 15;
-    private const byte FixedTagChar = 16;
-    private const byte FixedTagAssetReference = 17;
-    private const byte FixedTagNodeReference = 18;
-    private const byte FixedTagReferenceRid = 20;
-
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static string? ReadReferenceObjectDynamicString(
         IAcaciaReferenceObject source,

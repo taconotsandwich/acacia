@@ -209,7 +209,7 @@ public abstract partial class AcaciaScript {
         }
 
         public void StageString(uint fieldId, string name, string? value)
-            => StageDynamic(fieldId, name, ScalarKind, 0, 0, 13, EncodeStringPayload(value));
+            => StageDynamic(fieldId, name, ScalarKind, 0, 0, 13, ScriptReferenceWireEncoding.EncodeNullableString(value));
 
         public void StageArrayValue<T>(uint fieldId, string name, byte elementTag, T[]? value)
             where T : unmanaged

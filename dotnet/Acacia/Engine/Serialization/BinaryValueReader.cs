@@ -23,18 +23,18 @@ namespace Acacia.Engine.Serialization;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class BinaryValueReader
 {
-    private static ReadOnlySpan<byte> Magic => "AVAL"u8;
-    private const ushort Format = 1;
+    internal static ReadOnlySpan<byte> Magic => "AVAL"u8;
+    internal const ushort Format = 1;
 
     // Value tag bytes. Every encoded value is a single tag followed by its payload; the tags mirror
     // acacia_binary::binary_value one-for-one.
-    private const byte TagString = 0;
-    private const byte TagInteger = 1;
-    private const byte TagFloat = 2;
-    private const byte TagBoolean = 3;
-    private const byte TagDatetime = 4;
-    private const byte TagArray = 5;
-    private const byte TagTable = 6;
+    internal const byte TagString = 0;
+    internal const byte TagInteger = 1;
+    internal const byte TagFloat = 2;
+    internal const byte TagBoolean = 3;
+    internal const byte TagDatetime = 4;
+    internal const byte TagArray = 5;
+    internal const byte TagTable = 6;
 
     /// <summary>Whether <paramref name="payload"/> begins with the binary <c>AVAL</c> value magic.</summary>
     public static bool StartsWithMagic(ReadOnlySpan<byte> payload) => payload.StartsWith(Magic);

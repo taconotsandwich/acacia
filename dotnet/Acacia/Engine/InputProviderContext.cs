@@ -43,7 +43,7 @@ public sealed partial class InputProviderContext
         RequireMain();
         if (!description.Layout.IsValid) throw new ArgumentException("Device layout is invalid.", nameof(description));
         ArgumentException.ThrowIfNullOrWhiteSpace(description.Name);
-        byte[] name = InputGuards.StrictUtf8.GetBytes(description.Name);
+        byte[] name = RuntimeReferenceGuards.StrictUtf8.GetBytes(description.Name);
         uint id;
         fixed (byte* ptr = name)
             Check(NativeMethods.acacia_input_provider_add_device(_handle, description.Layout.Id, (IntPtr)ptr, name.Length, description.PlatformUser.Value, (IntPtr)(&id)));

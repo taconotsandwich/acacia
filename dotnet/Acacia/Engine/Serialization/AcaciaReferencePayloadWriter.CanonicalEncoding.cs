@@ -39,22 +39,15 @@ public sealed class AcaciaReferenceValueWriter
     public void WriteString(string? value)
     {
         ThrowIfFinished();
-        if (value is null)
-        {
-            WriteInt32(-1);
-            return;
-        }
-
         byte[] bytes;
         try
         {
-            bytes = ScriptReferenceWireEncoding.StrictUtf8.GetBytes(value);
+            bytes = ScriptReferenceWireEncoding.EncodeNullableString(value);
         }
         catch (EncoderFallbackException error)
         {
             throw new ArgumentException("A serialized reference string must contain valid Unicode.", nameof(value), error);
         }
-        WriteInt32(bytes.Length);
         Append(bytes);
     }
 
@@ -408,8 +401,46 @@ internal static class ScriptReferenceWireEncoding
     internal const byte DynamicTagAggregate = 19;
     internal const byte FixedTagReferenceRid = 20;
 
-    internal static readonly UTF8Encoding StrictUtf8 = new(false, true);
-    internal static readonly byte[] NullCollection = [0xFF, 0xFF, 0xFF, 0xFF];
+    /// <summary>A new four-byte <c>-1</c> length prefix: the wire form of a null string or collection.</summary>
+    internal static byte[] NullPayload() => [0xFF, 0xFF, 0xFF, 0xFF];
+
+    /// <summary>
+    /// Encodes a little-endian <c>Int32</c> byte length (<c>-1</c> for null) followed by the strict
+    /// UTF-8 bytes. Invalid UTF-16 throws <see cref="EncoderFallbackException"/>.
+    /// </summary>
+    internal static byte[] EncodeNullableString(string? value)
+    {
+        if (value is null)
+            return NullPayload();
+
+        int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(value);
+        byte[] payload = new byte[checked(sizeof(int) + byteCount)];
+        BinaryPrimitives.WriteInt32LittleEndian(payload, byteCount);
+        RuntimeReferenceGuards.StrictUtf8.GetBytes(value, payload.AsSpan(sizeof(int)));
+        return payload;
+    }
+
+    /// <summary>
+    /// The byte width of a fixed-width serialized type tag. False for the string, aggregate and RID
+    /// tags and for unknown tags.
+    /// </summary>
+    internal static bool TryGetFixedWidth(byte serializedTypeTag, out int width)
+    {
+        width = serializedTypeTag switch
+        {
+            FixedTagBool or FixedTagU8 or FixedTagI8 => 1,
+            FixedTagI16 or FixedTagU16 or FixedTagChar => 2,
+            FixedTagF32 or FixedTagI32 or FixedTagU32 => 4,
+            FixedTagF64 or FixedTagI64 or FixedTagU64 or FixedTagVector2 => 8,
+            FixedTagVector3 => 12,
+            FixedTagVector4 or
+                FixedTagQuaternion or
+                FixedTagAssetReference or
+                FixedTagNodeReference => 16,
+            _ => 0,
+        };
+        return width != 0;
+    }
 
     internal static byte[] EncodeUnmanaged<T>(T value, byte serializedTypeTag)
         where T : unmanaged
@@ -425,21 +456,12 @@ internal static class ScriptReferenceWireEncoding
                 $"Serialized type tag {serializedTypeTag} requires its dedicated reference payload writer.");
         }
 
-        int expectedWidth = serializedTypeTag switch
+        if (!TryGetFixedWidth(serializedTypeTag, out int expectedWidth))
         {
-            FixedTagBool or FixedTagU8 or FixedTagI8 => 1,
-            FixedTagI16 or FixedTagU16 or FixedTagChar => 2,
-            FixedTagF32 or FixedTagI32 or FixedTagU32 => 4,
-            FixedTagF64 or FixedTagI64 or FixedTagU64 or FixedTagVector2 => 8,
-            FixedTagVector3 => 12,
-            FixedTagVector4 or
-                FixedTagQuaternion or
-                FixedTagAssetReference or
-                FixedTagNodeReference => 16,
-            _ => throw new ArgumentOutOfRangeException(
+            throw new ArgumentOutOfRangeException(
                 nameof(serializedTypeTag),
-                $"Serialized type tag {serializedTypeTag} is not a supported unmanaged tag."),
-        };
+                $"Serialized type tag {serializedTypeTag} is not a supported unmanaged tag.");
+        }
         int actualWidth = Unsafe.SizeOf<T>();
         if (actualWidth != expectedWidth)
         {

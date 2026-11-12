@@ -84,14 +84,15 @@ public partial class ProjectSettingsTests
             string source = File.ReadAllText(path);
             if (!source.StartsWith("type = \"", StringComparison.Ordinal))
                 continue;
-            var (typeName, _) = TomlReader.Parse(source);
+            byte[] payload = TestDataPayload.Encode(source);
+            var (typeName, _) = BinaryValueReader.Parse(payload);
             Assert.True(
                 settingsTypes.TryGetValue(typeName, out Type? settingsType),
                 $"{Path.GetFileName(path)} names {typeName}, which is not a managed settings type.");
 
             DataBridge.ClearCache();
             var assetId = AssetId.New();
-            Assert.Equal(0, DataBridge.CacheDataAsset(assetId, TestDataPayload.Encode(source)));
+            Assert.Equal(0, DataBridge.CacheDataAsset(assetId, payload));
             Assert.IsType(settingsType, DataBridge.GetCached(assetId));
             loaded.Add(typeName);
         }

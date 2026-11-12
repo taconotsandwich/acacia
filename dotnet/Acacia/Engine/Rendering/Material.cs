@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
@@ -63,7 +64,7 @@ public abstract class Material
             {
                 byte* assetId = stackalloc byte[16];
                 ThrowIfFailed(NativeMethods.acacia_material_get_base_texture(IdLo, IdHi, (nint)assetId));
-                return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(assetId)));
+                return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16))));
             }
         }
         set
@@ -71,7 +72,7 @@ public abstract class Material
             unsafe
             {
                 byte* assetId = stackalloc byte[16];
-                UuidConvert.ToBigEndian(value.Id.Value, assetId);
+                UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(assetId, 16));
                 ThrowIfFailed(NativeMethods.acacia_material_set_base_texture(IdLo, IdHi, (nint)assetId));
             }
         }
@@ -203,28 +204,18 @@ public abstract class Material
     /// Convert a .NET Guid to the lo/hi u64 pair that matches
     /// Rust's uuid::Uuid::as_u128() big-endian layout.
     /// </summary>
-    internal static unsafe (ulong lo, ulong hi) GuidToLoHi(Guid guid)
+    internal static (ulong lo, ulong hi) GuidToLoHi(Guid guid)
     {
-        byte* buf = stackalloc byte[16];
+        Span<byte> buf = stackalloc byte[16];
         UuidConvert.ToBigEndian(guid, buf);
-        ulong hi = 0;
-        ulong lo = 0;
-        for (int i = 0; i < 8; i++)
-        {
-            hi = (hi << 8) | buf[i];
-            lo = (lo << 8) | buf[i + 8];
-        }
-        return (lo, hi);
+        return (BinaryPrimitives.ReadUInt64BigEndian(buf[8..]), BinaryPrimitives.ReadUInt64BigEndian(buf));
     }
 
-    internal static unsafe System.Guid LoHiToGuid(ulong lo, ulong hi)
+    internal static System.Guid LoHiToGuid(ulong lo, ulong hi)
     {
-        byte* buf = stackalloc byte[16];
-        for (int i = 7; i >= 0; i--)
-        {
-            buf[i] = (byte)(hi & 0xFF); hi >>= 8;
-            buf[i + 8] = (byte)(lo & 0xFF); lo >>= 8;
-        }
+        Span<byte> buf = stackalloc byte[16];
+        BinaryPrimitives.WriteUInt64BigEndian(buf, hi);
+        BinaryPrimitives.WriteUInt64BigEndian(buf[8..], lo);
         return UuidConvert.FromBigEndian(buf);
     }
 

@@ -49,8 +49,6 @@ internal sealed class ScriptPacketRequest
 
 internal sealed class ScriptPacketResponse : IDisposable
 {
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
-
     private byte[]? _bytes;
 
     internal ScriptPacketResponse(byte[] bytes, ScriptPacketHeader header)
@@ -95,7 +93,7 @@ internal sealed class ScriptPacketResponse : IDisposable
             "error detail");
         try
         {
-            return StrictUtf8.GetString(detail);
+            return RuntimeReferenceGuards.StrictUtf8.GetString(detail);
         }
         catch (DecoderFallbackException error)
         {
@@ -154,7 +152,6 @@ internal sealed class ScriptPacketTransport
 {
     private const int InitialResponseCapacity = 4_096;
     private static readonly AsyncLocal<ScriptPacketTransport?> TestOverride = new();
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private readonly IScriptPacketExchange _exchange;
     private long _crossingCount;
 

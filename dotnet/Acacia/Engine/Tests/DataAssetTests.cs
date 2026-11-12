@@ -52,33 +52,43 @@ public class DataAssetTests
     }
 
     [Fact]
-    public void TomlReader_RoundTrip_PopulateFields()
+    public void DataValueReader_RejectsMalformedRuntimeDataShapes()
     {
-        var toml = "type = \"TestDataAsset\"\nDamage = 25.0\nLevel = 3\nName = \"Sword\"";
-        var (typeName, fields) = TomlReader.Parse(toml);
-
-        Assert.Equal("TestDataAsset", typeName);
-
-        var instance = new TestDataAsset();
-        if (fields.TryGetValue("Damage", out var d)) instance.Damage = Convert.ToSingle(d);
-        if (fields.TryGetValue("Level", out var l)) instance.Level = Convert.ToInt32(l);
-        if (fields.TryGetValue("Name", out var n)) instance.Name = Convert.ToString(n) ?? "";
-
-        Assert.Equal(25.0f, instance.Damage);
-        Assert.Equal(3, instance.Level);
-        Assert.Equal("Sword", instance.Name);
+        Assert.Throws<FormatException>(() => DataValueReader.ToVector3(new List<object> { 1L, 2L }));
+        Assert.Throws<FormatException>(() => DataValueReader.ToStringArray(new List<object> { 1L }));
     }
 
     [Fact]
-    public void TomlReader_RejectsMalformedRuntimeDataShapes()
+    public void ToTable_RejectsNonTable()
     {
-        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\ntype = \"B\""));
-        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nDamage = 1\nDamage = 2"));
-        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\" extra"));
-        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nvalues = [1,,2]"));
-        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nvalue = NaN"));
-        Assert.Throws<FormatException>(() => DataValueReader.ToVector3(new List<object> { 1L, 2L }));
-        Assert.Throws<FormatException>(() => DataValueReader.ToStringArray(new List<object> { 1L }));
+        Assert.Throws<FormatException>(() => DataValueReader.ToTable(5L, "atlas"));
+    }
+
+    [Fact]
+    public void ToTableArray_RejectsNonArray()
+    {
+        Assert.Throws<FormatException>(() => DataValueReader.ToTableArray(5L, "blocks"));
+    }
+
+    [Fact]
+    public void ToVector3_FromArray()
+    {
+        var list = new List<object> { 1.0, 2.0, 3.0 };
+        var v = DataValueReader.ToVector3(list);
+        Assert.Equal(1.0f, v.X);
+        Assert.Equal(2.0f, v.Y);
+        Assert.Equal(3.0f, v.Z);
+    }
+
+    [Fact]
+    public void ToQuaternion_FromArray()
+    {
+        var list = new List<object> { 0.0, 0.0, 0.0, 1.0 };
+        var q = DataValueReader.ToQuaternion(list);
+        Assert.Equal(0.0f, q.X);
+        Assert.Equal(0.0f, q.Y);
+        Assert.Equal(0.0f, q.Z);
+        Assert.Equal(1.0f, q.W);
     }
 
     [Theory]

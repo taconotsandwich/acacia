@@ -19,7 +19,7 @@ public sealed partial class InputProviderContext
                 if (providerGlyph is { IsEmpty: false } asset) glyph = asset.Id.Value;
 #endif
                 if (state.Display.TryGetValue(control.Path, out var old) && old == (label, glyph)) continue;
-                byte[]? bytes = label == null ? null : InputGuards.StrictUtf8.GetBytes(label + "\0");
+                byte[]? bytes = label == null ? null : RuntimeReferenceGuards.StrictUtf8.GetBytes(label + "\0");
                 FfiAssetRef nativeGlyph = glyph is { } id ? FfiAssetRef.FromGuid(id) : default;
                 fixed (byte* ptr = bytes)
                     Check(NativeMethods.acacia_input_provider_display(_handle, state.Device.Id.Value, control.Path.Id,

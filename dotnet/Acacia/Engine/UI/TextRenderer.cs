@@ -11,8 +11,6 @@ namespace Acacia.Engine;
 /// </remarks>
 public sealed partial class TextRenderer : Component
 {
-    private static readonly System.Text.UTF8Encoding TextEncoding = new(false, true);
-
     internal TextRenderer(EntityRef entity) { Entity = entity; }
 
     /// <summary>Get an existing TextRenderer, throwing if the entity has none.</summary>
@@ -35,7 +33,7 @@ public sealed partial class TextRenderer : Component
             Color = new FfiColor { R = 1, G = 1, B = 1, A = 1 },
             Visible = 1,
         };
-        UuidConvert.ToBigEndian(font.Id.Value, data.FontId);
+        UuidConvert.ToBigEndian(font.Id.Value, new Span<byte>(data.FontId, 16));
         byte[] bytes = TextBytes(text);
         fixed (byte* pointer = bytes)
             ThrowIfFailed(NativeMethods.acacia_ui_text_renderer_add(entity.Inner, (IntPtr)(&data), (IntPtr)pointer, bytes.Length));
@@ -81,13 +79,13 @@ public sealed partial class TextRenderer : Component
         get
         {
             var data = ReadData();
-            Guid id = UuidConvert.FromBigEndian(data.FontId);
+            Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.FontId, 16));
             return id == Guid.Empty ? AssetRef<FontAsset>.Empty : AssetRef<FontAsset>.From(id);
         }
         set
         {
             var data = ReadData();
-            UuidConvert.ToBigEndian(value.Id.Value, data.FontId);
+            UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(data.FontId, 16));
             WriteData(data);
         }
     }
@@ -152,7 +150,7 @@ public sealed partial class TextRenderer : Component
     private static byte[] TextBytes(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        byte[] bytes = TextEncoding.GetBytes(text);
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(text);
         if (bytes.Length > 1_048_576) throw new ArgumentOutOfRangeException(nameof(text), "Text exceeds 1 MiB of UTF-8.");
         return bytes;
     }

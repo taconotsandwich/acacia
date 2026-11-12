@@ -59,8 +59,8 @@ internal static class SchemeChangedDispatcher
         for (int index = 0; index < records.Length; index++)
         {
             SchemeChange record = records[index];
-            string previous = InputGuards.StrictUtf8.GetString(utf8, record.PreviousOffset, record.PreviousLen);
-            string current = InputGuards.StrictUtf8.GetString(utf8, record.CurrentOffset, record.CurrentLen);
+            string previous = RuntimeReferenceGuards.StrictUtf8.GetString(utf8, record.PreviousOffset, record.PreviousLen);
+            string current = RuntimeReferenceGuards.StrictUtf8.GetString(utf8, record.CurrentOffset, record.CurrentLen);
             changes.Add(new ControlSchemeChanged(user, ControlScheme.FromName(previous), ControlScheme.FromName(current)));
         }
     }

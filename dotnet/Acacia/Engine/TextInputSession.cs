@@ -55,8 +55,8 @@ public sealed class TextInputSession : IDisposable
             string text = ReadComposition(out byte[] bytes, out (int Start, int End)? selection);
             if (selection is not { } bytesSelected)
                 return new Range(text.Length, text.Length);
-            int start = InputGuards.StrictUtf8.GetCharCount(bytes, 0, Math.Clamp(bytesSelected.Start, 0, bytes.Length));
-            int end = InputGuards.StrictUtf8.GetCharCount(bytes, 0, Math.Clamp(bytesSelected.End, 0, bytes.Length));
+            int start = RuntimeReferenceGuards.StrictUtf8.GetCharCount(bytes, 0, Math.Clamp(bytesSelected.Start, 0, bytes.Length));
+            int end = RuntimeReferenceGuards.StrictUtf8.GetCharCount(bytes, 0, Math.Clamp(bytesSelected.End, 0, bytes.Length));
             return new Range(start, Math.Max(start, end));
         }
     }
@@ -105,7 +105,7 @@ public sealed class TextInputSession : IDisposable
             if (written != bytes.Length)
                 throw new InvalidOperationException("The text input composition changed while it was read.");
         }
-        return InputGuards.StrictUtf8.GetString(bytes);
+        return RuntimeReferenceGuards.StrictUtf8.GetString(bytes);
     }
 
     private static unsafe string ReadCommitted()
@@ -119,7 +119,7 @@ public sealed class TextInputSession : IDisposable
         {
             int written = NativeMethods.acacia_input_keyboard_text((IntPtr)ptr, buffer.Length);
             int byteCount = Math.Min(buffer.Length, Math.Max(0, written));
-            return InputGuards.StrictUtf8.GetString(buffer, 0, byteCount);
+            return RuntimeReferenceGuards.StrictUtf8.GetString(buffer, 0, byteCount);
         }
     }
 }

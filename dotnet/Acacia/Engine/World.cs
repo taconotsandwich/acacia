@@ -134,7 +134,7 @@ public static class World
         }
 
         byte* idBuf = stackalloc byte[16];
-        UuidConvert.ToBigEndian(id.Value, idBuf);
+        UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBuf, 16));
         Entity entity;
         var status = NativeMethods.acacia_node_find_by_id((IntPtr)idBuf, (IntPtr)(&entity));
         if (status == StatusCode.Ok && entity.Bits != 0)

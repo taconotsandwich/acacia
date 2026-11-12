@@ -218,7 +218,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     private static float DbToLinear(float value)
     {
-        AudioGuards.RequireFinite(value, nameof(value));
+        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         if (value <= -80f)
             return 0f;
 

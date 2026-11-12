@@ -223,7 +223,6 @@ files = [
   "Serialization/ScriptCollectionCodec.cs",
   "Serialization/ScriptSerializer.Types.cs",
   "Serialization/ScriptSerializer.cs",
-  "Serialization/TomlReader.cs",
   "Serialization/UuidConvert.cs",
   "SerializeFieldAttribute.cs",
   "SpawnOptions.cs",

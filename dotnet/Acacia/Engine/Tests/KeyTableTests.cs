@@ -42,6 +42,6 @@ public sealed class KeyTableTests
         {
             NativeMethods.acacia_input_test_key_name(index, (IntPtr)ptr, buffer.Length);
         }
-        return InputGuards.StrictUtf8.GetString(buffer);
+        return RuntimeReferenceGuards.StrictUtf8.GetString(buffer);
     }
 }

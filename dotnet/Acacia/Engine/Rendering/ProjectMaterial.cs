@@ -150,14 +150,14 @@ public abstract class ProjectMaterial
             _bindingSignature,
             propertyKey,
             (nint)assetId));
-        Guid id = UuidConvert.FromBigEndian(assetId);
+        Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16));
         return id == Guid.Empty ? AssetRef<TextureAsset>.Empty : AssetRef<TextureAsset>.From(id);
     }
 
     protected unsafe void SetTexture(ulong propertyKey, AssetRef<TextureAsset> value)
     {
         byte* assetId = stackalloc byte[16];
-        UuidConvert.ToBigEndian(value.Id.Value, assetId);
+        UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(assetId, 16));
         Material.ThrowIfFailed(NativeMethods.acacia_project_material_set_texture(
             _idLo,
             _idHi,

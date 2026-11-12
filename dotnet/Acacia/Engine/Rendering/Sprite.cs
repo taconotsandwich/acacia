@@ -32,7 +32,7 @@ public sealed class Sprite : Asset
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
                     NativeErrors.Describe("Sprite is not loaded", status));
-            return AssetRef<TextureAtlas>.From(AssetId.From(UuidConvert.FromBigEndian(idBytes)));
+            return AssetRef<TextureAtlas>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
         }
     }
 

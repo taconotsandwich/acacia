@@ -58,7 +58,7 @@ public static class PrimitiveMesh
 
         var id = AssetId.From(Guid.NewGuid());
         byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(id.Value, idBytes);
+        UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBytes, 16));
 
         StatusCode status = NativeMethods.acacia_mesh_create_primitive(
             (byte)kind,

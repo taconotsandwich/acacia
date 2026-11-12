@@ -37,7 +37,7 @@ public sealed partial class Animator2D : Component2D
         if (clip.IsEmpty)
             throw new ArgumentException("Animation clip reference must not be empty.", nameof(clip));
         byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(clip.Id.Value, idBytes);
+        UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
         StatusCode status = NativeMethods.acacia_animator2d_play(
             Entity.Inner, (IntPtr)idBytes);
         ThrowIfFailed(status);

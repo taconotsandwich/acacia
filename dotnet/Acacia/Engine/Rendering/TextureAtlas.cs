@@ -62,7 +62,7 @@ public sealed class TextureAtlas : Asset
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(
                         NativeErrors.Describe("TextureAtlas is not loaded", status));
-                return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(idBytes)));
+                return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
             }
         }
     }
@@ -84,7 +84,7 @@ public sealed class TextureAtlas : Asset
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(
                 NativeErrors.Describe($"TextureAtlas lookup failed for '{name}'", status));
-        return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(idBytes)));
+        return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
     }
 
     /// <summary>Return the sprite reference for the entry whose name matches
@@ -107,7 +107,7 @@ public sealed class TextureAtlas : Asset
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(
                 NativeErrors.Describe($"TextureAtlas index {index} is invalid", status));
-        return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(idBytes)));
+        return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
     }
 
     private unsafe string[] BuildSpriteNames()

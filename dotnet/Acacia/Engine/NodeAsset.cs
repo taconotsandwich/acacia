@@ -38,7 +38,7 @@ public sealed class NodeAsset : Asset, IDisposable
             throw new ArgumentException("Node asset reference must not be empty.", nameof(asset));
 
         byte* id = stackalloc byte[16];
-        UuidConvert.ToBigEndian(asset.Id.Value, id);
+        UuidConvert.ToBigEndian(asset.Id.Value, new Span<byte>(id, 16));
         ulong handle;
         handle = NativeMethods.acacia_node_asset_load_ref((IntPtr)id);
         if (handle == 0)

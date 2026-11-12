@@ -61,7 +61,7 @@ public static class Mesh
 
         var id = AssetId.From(Guid.NewGuid());
         byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(id.Value, idBytes);
+        UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBytes, 16));
 
         StatusCode status = Upload(idBytes, data, isUpdate: false);
         if (status != StatusCode.Ok)
@@ -87,7 +87,7 @@ public static class Mesh
         Validate(data);
 
         byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(mesh.Id.Value, idBytes);
+        UuidConvert.ToBigEndian(mesh.Id.Value, new Span<byte>(idBytes, 16));
 
         StatusCode status = Upload(idBytes, data, isUpdate: true);
         if (status != StatusCode.Ok)
@@ -108,7 +108,7 @@ public static class Mesh
             throw new ArgumentException("Cannot release an empty mesh reference.", nameof(mesh));
 
         byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(mesh.Id.Value, idBytes);
+        UuidConvert.ToBigEndian(mesh.Id.Value, new Span<byte>(idBytes, 16));
 
         StatusCode status = NativeMethods.acacia_mesh_release((nint)idBytes);
         if (status != StatusCode.Ok)

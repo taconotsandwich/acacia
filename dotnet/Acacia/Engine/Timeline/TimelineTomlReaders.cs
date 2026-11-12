@@ -21,27 +21,31 @@ namespace Acacia.Engine.Timeline;
 public static class TimelineTomlReaders
 {
     /// <summary>Read a required float; accepts long/int/double/float TOML scalars.</summary>
-    public static float ReadFloat(IReadOnlyDictionary<string, object?> entry, string key)
-    {
-        if (!entry.TryGetValue(key, out var raw) || raw is null)
-            throw new FormatException($"timeline TOML: missing required key '{key}'");
-        return ConvertToFloat(raw, key);
-    }
+    public static float ReadFloat(IReadOnlyDictionary<string, object?> entry, string key) =>
+        TryReadFloat(entry, key, out float value)
+            ? value
+            : throw new FormatException($"timeline TOML: missing required key '{key}'");
 
     /// <summary>Read an optional float; returns <paramref name="defaultValue"/> when absent.</summary>
     public static float ReadFloatOrDefault(
         IReadOnlyDictionary<string, object?> entry, string key, float defaultValue = 0f)
+        => TryReadFloat(entry, key, out float value) ? value : defaultValue;
+
+    internal static bool TryReadFloat(IReadOnlyDictionary<string, object?> entry, string key, out float value)
     {
-        if (!entry.TryGetValue(key, out var raw) || raw is null) return defaultValue;
-        return ConvertToFloat(raw, key);
+        if (entry.TryGetValue(key, out var raw) && raw is not null)
+        {
+            value = ConvertToFloat(raw, key);
+            return true;
+        }
+        value = 0f;
+        return false;
     }
 
     /// <summary>Read a required string.</summary>
     public static string ReadString(IReadOnlyDictionary<string, object?> entry, string key)
-    {
-        if (entry.TryGetValue(key, out var raw) && raw is string s) return s;
-        throw new FormatException($"timeline TOML: missing required string key '{key}'");
-    }
+        => ReadStringOrNull(entry, key)
+            ?? throw new FormatException($"timeline TOML: missing required string key '{key}'");
 
     /// <summary>Read an optional string; returns null when absent.</summary>
     public static string? ReadStringOrNull(IReadOnlyDictionary<string, object?> entry, string key)
@@ -50,7 +54,14 @@ public static class TimelineTomlReaders
     /// <summary>Read an optional bool.</summary>
     public static bool ReadBoolOrDefault(
         IReadOnlyDictionary<string, object?> entry, string key, bool defaultValue = false)
-        => entry.TryGetValue(key, out var raw) && raw is bool b ? b : defaultValue;
+        => TryReadBool(entry, key, out bool value) ? value : defaultValue;
+
+    internal static bool TryReadBool(IReadOnlyDictionary<string, object?> entry, string key, out bool value)
+    {
+        if (entry.TryGetValue(key, out var raw) && raw is bool b) { value = b; return true; }
+        value = false;
+        return false;
+    }
 
     /// <summary>Read a fixed-length 3-element vector array.</summary>
     public static Vector3 ReadVector3(IReadOnlyDictionary<string, object?> entry, string key)
@@ -79,9 +90,18 @@ public static class TimelineTomlReaders
     /// <summary>Read a list of nested tables (e.g. a clip's <c>keyframes</c>).</summary>
     public static IReadOnlyList<IReadOnlyDictionary<string, object?>> ReadTableList(
         IReadOnlyDictionary<string, object?> entry, string key)
+        => TryReadTableList(entry, key, out var items)
+            ? items
+            : throw new FormatException($"timeline TOML: missing required list key '{key}'");
+
+    internal static bool TryReadTableList(IReadOnlyDictionary<string, object?> entry, string key,
+        out IReadOnlyList<IReadOnlyDictionary<string, object?>> items)
     {
         if (!entry.TryGetValue(key, out var raw) || raw is not System.Collections.IEnumerable enumerable)
-            throw new FormatException($"timeline TOML: missing required list key '{key}'");
+        {
+            items = Array.Empty<IReadOnlyDictionary<string, object?>>();
+            return false;
+        }
 
         var list = new List<IReadOnlyDictionary<string, object?>>();
         foreach (var element in enumerable)
@@ -92,7 +112,8 @@ public static class TimelineTomlReaders
             else throw new FormatException(
                 $"timeline TOML: list '{key}' must contain table elements, found {element?.GetType()}");
         }
-        return list;
+        items = list;
+        return true;
     }
 
     /// <summary>

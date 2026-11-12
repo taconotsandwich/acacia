@@ -123,11 +123,7 @@ public abstract partial class AcaciaScript {
         {
             RequireOpen();
             Span<byte> bytes = stackalloc byte[16];
-            unsafe
-            {
-                fixed (byte* pointer = bytes)
-                    UuidConvert.ToBigEndian(value, pointer);
-            }
+            UuidConvert.ToBigEndian(value, bytes);
             if (_referenceWriter is not null)
             {
                 _referenceWriter.WriteSerializedBytes(bytes);
@@ -278,11 +274,7 @@ public abstract partial class AcaciaScript {
             RequireOpen();
             Span<byte> bytes = stackalloc byte[16];
             ReadExactly(bytes);
-            unsafe
-            {
-                fixed (byte* pointer = bytes)
-                    return UuidConvert.FromBigEndian(pointer);
-            }
+            return UuidConvert.FromBigEndian(bytes);
         }
 
         private int ReadInt32()

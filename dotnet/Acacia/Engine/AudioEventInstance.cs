@@ -113,7 +113,7 @@ public sealed class AudioEventInstance : IDisposable
     public unsafe void SetParameter(string name, float value)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
-        AudioGuards.RequireFinite(value, nameof(value));
+        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         ThrowIfReleased();
         fixed (byte* data = bytes)
             AudioInterop.Check(NativeMethods.acacia_audio_event_set_parameter(Id, (IntPtr)data, bytes.Length, value), "Audio event parameter change failed");
@@ -139,14 +139,14 @@ public sealed class AudioEventInstance : IDisposable
 
     public void SetPosition3D(Vector3 position)
     {
-        AudioGuards.RequireFinite(position, nameof(position));
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
         ThrowIfReleased();
         AudioInterop.Check(NativeMethods.acacia_audio_event_set_position3d(Id, new Vec3 { X = position.X, Y = position.Y, Z = position.Z }), "Audio event position change failed");
     }
 
     public void SetPosition2D(Vector2 position)
     {
-        AudioGuards.RequireFinite(position, nameof(position));
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
         ThrowIfReleased();
         AudioInterop.Check(NativeMethods.acacia_audio_event_set_position2d(Id, new Vec2 { X = position.X, Y = position.Y }), "Audio event position change failed");
     }
