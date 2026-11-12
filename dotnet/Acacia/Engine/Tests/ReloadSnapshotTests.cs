@@ -6,7 +6,8 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// The reload snapshot through this assembly's generated serializer module: one value
-/// tree per tracked script, under its type name and entity, read back leniently.
+/// tree per tracked script, under its type name and entity, read back leniently. The
+/// snapshots are pinned in <c>testdata/serialization/hot_reload/</c>.
 /// </summary>
 [Collection(ScriptReloadCollection.Name)]
 public class ReloadSnapshotTests
@@ -17,7 +18,7 @@ public class ReloadSnapshotTests
     private const string IconId = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
 
     [Fact]
-    public void SerializeAll_StoresEachScriptTreeUnderItsTypeAndEntity()
+    public void SerializeAll_MatchesTheSnapshotFixture()
     {
         ScriptSerializer.ClearGeneratedBindings();
         try
@@ -28,7 +29,10 @@ public class ReloadSnapshotTests
                 Icon = new TreeScriptAsset { Id = AssetId.Parse(IconId) },
             });
 
-            Dictionary<string, object> document = BinaryValueReader.DecodeTable(ScriptSerializer.SerializeAll());
+            byte[] fixture = SerializationFixtures.AssertBytes(
+                "hot_reload/script_snapshot.aval", ScriptSerializer.SerializeAll());
+
+            Dictionary<string, object> document = BinaryValueReader.DecodeTable(fixture);
             GC.KeepAlive(script);
 
             Assert.Equal(new[] { ScriptName }, document.Keys);
@@ -46,7 +50,7 @@ public class ReloadSnapshotTests
     }
 
     [Fact]
-    public void DeserializeAll_ReadsEachTreeIntoTheTrackedScriptLeniently()
+    public void DeserializeAll_ReadsAChangedScriptsFixtureLeniently()
     {
         ScriptSerializer.ClearGeneratedBindings();
         try
@@ -54,7 +58,9 @@ public class ReloadSnapshotTests
             TestScriptModule.Register();
             var backup = new TreeScriptAsset();
             TreeScriptRoot script = Bind(new TreeScriptRoot { Icon = new TreeScriptAsset(), Backup = backup });
-            byte[] snapshot = BinaryValueWriter.EncodeTable(new Dictionary<string, object>
+            // The snapshot an earlier build of the script wrote: it had a Removed field and a
+            // _backup that held a number.
+            var document = new Dictionary<string, object>
             {
                 [ScriptName] = new Dictionary<string, object>
                 {
@@ -65,7 +71,9 @@ public class ReloadSnapshotTests
                         ["_backup"] = 7L,
                     },
                 },
-            });
+            };
+            byte[] snapshot = SerializationFixtures.AssertBytes(
+                "hot_reload/script_snapshot_changed.aval", BinaryValueWriter.EncodeTable(document));
 
             ScriptSerializer.DeserializeAll(snapshot);
 
