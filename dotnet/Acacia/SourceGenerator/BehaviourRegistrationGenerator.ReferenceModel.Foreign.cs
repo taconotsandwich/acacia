@@ -85,6 +85,45 @@ namespace Acacia.SourceGenerator
                 return true;
             }
 
+            /// <summary>
+            /// True, after reporting it, when <paramref name="candidate"/> comes from another
+            /// assembly and stores a field its generated storage cannot hold: the consumer copies
+            /// the public fields between the type and its storage, which carries value and
+            /// string fields only.
+            /// </summary>
+            private bool HasUnstorableForeignField(
+                IFieldSymbol field,
+                INamedTypeSymbol candidate,
+                string candidateName)
+            {
+                if (!IsForeign(candidate))
+                    return false;
+                foreach (IFieldSymbol stored in GeneratorFields.Collect(candidate, _compilation.Assembly, baseFirst: true))
+                {
+                    if (IsForeignStorable(stored))
+                        continue;
+                    ReportUnsupported(
+                        field,
+                        $"implementation '{candidateName}' from assembly '{candidate.ContainingAssembly?.Name}' " +
+                        $"stores field '{stored.Name}' of type '{stored.Type.ClrName()}'; an implementation " +
+                        "from another assembly can store only value and string fields",
+                        SourceLocation(candidate));
+                    return true;
+                }
+                return false;
+            }
+
+            private static bool IsForeignStorable(IFieldSymbol field) =>
+                field.Type.SpecialType == SpecialType.System_String ||
+                (IsFixedNativeField(field) && !HasReferenceAttribute(field));
+
+            private List<ForeignStoredField> ForeignStoredFields(INamedTypeSymbol type) =>
+                GeneratorFields.Collect(type, _compilation.Assembly, baseFirst: true)
+                    .Select(field => new ForeignStoredField(
+                        field.Name,
+                        field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)))
+                    .ToList();
+
             private static bool IsWovenReferenceObject(INamedTypeSymbol type) =>
                 type.AllInterfaces.Any(contract => GeneratorTypes.IsExactEngineType(contract, "IAcaciaReferenceObject"));
 

@@ -14,7 +14,7 @@ public sealed partial class Tier1FieldWeavePass
         foreach (ManifestType manifestType in manifestTypes
                      .OrderBy(item => item.FullName, System.StringComparer.Ordinal))
         {
-            TypeDefinition type = ResolveLocalManifestTypeDefinition(module, manifestType.FullName);
+            TypeDefinition type = ResolveLocalManifestTypeDefinition(module, manifestType);
             OwnerLayoutMetadata metadata = ownerMetadata[manifestType.FullName];
             string table = BuildWovenFieldTable(manifestType, metadata);
 

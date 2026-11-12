@@ -118,7 +118,8 @@ namespace Acacia.SourceGenerator
                                 dynamicFields,
                                 aggregateFields,
                                 SymbolLocation(symbol),
-                                IsForeign(symbol) ? symbol.OriginalDefinition.ContainingAssembly.Name : null));
+                                IsForeign(symbol) ? symbol.OriginalDefinition.ContainingAssembly.Name : null,
+                                IsForeign(symbol) ? ForeignStoredFields(symbol) : null));
                     }
                 }
                 finally

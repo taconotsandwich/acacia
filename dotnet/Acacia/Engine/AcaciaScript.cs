@@ -240,7 +240,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             ScriptReferenceRuntime.Create);
         if (resolved is null)
             return null;
-        if (resolved is T typed)
+        if (ScriptReferenceRuntime.ReadReferenceValue(resolved) is T typed)
             return typed;
         throw new InvalidOperationException(
             $"Native reference contract validation returned a managed object incompatible with serialized field '{storageName}'.");

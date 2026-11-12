@@ -250,7 +250,7 @@ public abstract partial class AcaciaScript {
             object? resolved = _referenceResolver(aggregatePath, referenceId);
             if (resolved is null)
                 return null;
-            if (resolved is T typed)
+            if (ScriptReferenceRuntime.ReadReferenceValue(resolved) is T typed)
                 return typed;
             throw new InvalidOperationException(
                 $"Native reference contract validation returned an object incompatible with aggregate leaf '{aggregatePath}'.");

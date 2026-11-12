@@ -397,6 +397,12 @@ namespace Acacia.SourceGenerator
         /// </summary>
         public string? ForeignAssembly { get; }
 
+        /// <summary>
+        /// For a type from another assembly, the public fields its generated storage class
+        /// declares and copies; empty for a type the compilation declares.
+        /// </summary>
+        public IReadOnlyList<ForeignStoredField> ForeignStoredFields { get; }
+
         public ReferenceTypeInfo(
             string fullyQualifiedName,
             string codeQualifiedName,
@@ -405,9 +411,11 @@ namespace Acacia.SourceGenerator
             List<SerializableFieldInfo> dynamicFields,
             List<AggregateFieldInfo> aggregateFields,
             Location location,
-            string? foreignAssembly = null)
+            string? foreignAssembly = null,
+            IReadOnlyList<ForeignStoredField>? foreignStoredFields = null)
         {
             ForeignAssembly = foreignAssembly;
+            ForeignStoredFields = foreignStoredFields ?? Array.Empty<ForeignStoredField>();
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;
             TypeId = typeId;
@@ -416,6 +424,19 @@ namespace Acacia.SourceGenerator
             AggregateFields = aggregateFields;
             FactoryEligible = true;
             Location = location;
+        }
+    }
+
+    /// <summary>A public field of a reference type from another assembly, as its storage declares it.</summary>
+    internal sealed class ForeignStoredField
+    {
+        public string Name { get; }
+        public string CodeTypeName { get; }
+
+        public ForeignStoredField(string name, string codeTypeName)
+        {
+            Name = name;
+            CodeTypeName = codeTypeName;
         }
     }
 

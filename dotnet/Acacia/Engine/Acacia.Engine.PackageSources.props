@@ -184,6 +184,7 @@
     <Compile Include="ScriptReferenceHandleRegistry.cs" />
     <Compile Include="ScriptReferenceMutationWriter.cs" />
     <Compile Include="ScriptReferenceRuntime.Factories.cs" />
+    <Compile Include="ScriptReferenceRuntime.ForeignReferences.cs" />
     <Compile Include="ScriptReferenceRuntime.ReferenceAggregates.cs" />
     <Compile Include="ScriptReferenceRuntime.Storage.cs" />
     <Compile Include="ScriptReferenceRuntime.cs" />

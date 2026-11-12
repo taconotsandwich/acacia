@@ -253,7 +253,7 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             checked((uint)wireOffset));
         if (resolved is null)
             return default!;
-        if (resolved is T typed)
+        if (ScriptReferenceRuntime.ReadReferenceValue(resolved) is T typed)
             return typed;
         throw new InvalidOperationException(
             $"Native reference contract validation returned an object incompatible with collection field '{fieldName}'.");

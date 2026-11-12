@@ -179,6 +179,9 @@ namespace Acacia.SourceGenerator
                     return;
                 }
 
+                if (HasUnstorableForeignField(field, candidate, candidateName))
+                    return;
+
                 implementers.Add(new ReferenceImplementerInfo(candidateName, GeneratorTypes.TypeId(candidateName)));
                 _queuedTypes[candidate] = candidate;
                 _implementerNames[candidateName] = candidate;

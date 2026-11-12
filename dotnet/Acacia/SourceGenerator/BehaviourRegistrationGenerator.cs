@@ -251,11 +251,15 @@ namespace Acacia.SourceGenerator
                 spc.AddSource("GeneratedDescriptorManifest.g.cs", SourceText.From(BuildGeneratedDescriptorManifest(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedBehaviorManifest.g.cs", SourceText.From(BuildBehaviorManifest(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedEcsFieldManifest.g.cs", SourceText.From(BuildEcsFieldManifest(behaviours), Encoding.UTF8));
+                List<ReferenceTypeInfo> referenceTypes = DedupReferenceTypes(behaviours);
                 spc.AddSource(
                     "ReferenceFactoryRegistration.g.cs",
                     SourceText.From(
-                        BuildReferenceFactoryRegistration(DedupReferenceTypes(behaviours)),
+                        BuildReferenceFactoryRegistration(referenceTypes),
                         Encoding.UTF8));
+                string? foreignStorage = BuildForeignReferenceStorage(referenceTypes);
+                if (foreignStorage != null)
+                    spc.AddSource("ForeignReferenceStorage.g.cs", SourceText.From(foreignStorage, Encoding.UTF8));
             });
 
             // Every game assembly exposes a public registration facade in a

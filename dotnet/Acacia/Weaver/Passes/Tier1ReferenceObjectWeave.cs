@@ -22,15 +22,7 @@ public sealed partial class Tier1FieldWeavePass
         var plans = new List<ReferenceObjectWeavePlan>(referenceTypes.Count);
         foreach (ManifestType manifestType in referenceTypes)
         {
-            ResolvedManifestType resolvedType = ResolveManifestType(
-                module,
-                manifestType.FullName);
-            if (resolvedType.Definition.Module != module)
-            {
-                throw new WeaverException(
-                    $"ECS reference type '{manifestType.FullName}' is not local to assembly " +
-                    $"'{module.Assembly.Name.Name}'.");
-            }
+            ResolvedManifestType resolvedType = ResolveWovenManifestType(module, manifestType);
             TypeDefinition type = resolvedType.Definition;
             if (type.Fields.Any(field => field.Name == ReferenceAttachmentFieldName) ||
                 type.Properties.Any(property => property.Name == "AcaciaReferenceAttachment") ||
