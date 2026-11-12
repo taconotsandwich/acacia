@@ -142,6 +142,7 @@ public partial class SerializationGoldenTests
         Hard,
     }
 
+    [Serializable]
     internal sealed class PinSaveData
     {
         public string Level { get; set; } = string.Empty;

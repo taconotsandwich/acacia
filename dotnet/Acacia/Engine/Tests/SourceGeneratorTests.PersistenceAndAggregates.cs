@@ -20,7 +20,7 @@ public partial class SourceGeneratorTests
 
             namespace MyGame
             {
-                [Options]
+                [System.Serializable, Options]
                 public partial class BadOptions
                 {
                     public Dictionary<string, int> Values { get; set; } = new Dictionary<string, int>();
@@ -47,7 +47,7 @@ public partial class SourceGeneratorTests
                     public int Value { get; set; }
                 }
 
-                [Options]
+                [System.Serializable, Options]
                 public partial class BadOptions
                 {
                     public Nested Nested { get; set; } = new Nested();
@@ -139,7 +139,7 @@ public partial class SourceGeneratorTests
                     public int Value { get; set; }
                 }
 
-                [Options]
+                [System.Serializable, Options]
                 public sealed class EngineOptions
                 {
                     public Nested Nested { get; set; } = new();
@@ -237,7 +237,7 @@ public partial class SourceGeneratorTests
                     public int Value { get; set; }
                 }
 
-                [Options]
+                [System.Serializable, Options]
                 public sealed class EngineOptions
                 {
                     public ForeignEnumerable Value { get; set; } = new();

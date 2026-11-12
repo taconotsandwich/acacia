@@ -425,7 +425,7 @@ public partial class SourceGeneratorTests
 
             namespace MyGame
             {
-                [Options]
+                [System.Serializable, Options]
                 public partial class GameOptions
                 {
                     public float MasterVolume { get; set; } = 1.0f;
@@ -439,6 +439,7 @@ public partial class SourceGeneratorTests
                     public double Xp { get; set; }
                 }
 
+                [System.Serializable]
                 public class PlayerSave
                 {
                     public string CurrentLevel { get; set; } = "";

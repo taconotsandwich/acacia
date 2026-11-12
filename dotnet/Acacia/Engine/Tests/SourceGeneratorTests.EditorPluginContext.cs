@@ -200,7 +200,7 @@ public partial class SourceGeneratorTests
                 public int Value;
             }
 
-            [Options]
+            [System.Serializable, Options]
             public partial class EditorContextOptions
             {
                 public int Value { get; set; } = 5;

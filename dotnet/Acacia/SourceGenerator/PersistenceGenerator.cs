@@ -14,11 +14,13 @@ namespace Acacia.SourceGenerator
     {
         private const string PersistenceNamespace = "Acacia.Engine.Persistence";
 
-        private static readonly DiagnosticDescriptor UnsupportedFieldRule =
+        private const string TypeMessage = "Persistence type '{0}' cannot be stored: {1}";
+
+        private static readonly DiagnosticDescriptor UnsupportedTypeRule =
             new DiagnosticDescriptor(
                 "ACAPERSIST001",
-                "Unsupported persistence field",
-                "Persistence field '{0}' uses unsupported type '{1}'",
+                "Unsupported persistence type or field",
+                TypeMessage,
                 "Acacia.Persistence",
                 DiagnosticSeverity.Error,
                 isEnabledByDefault: true);
@@ -27,16 +29,16 @@ namespace Acacia.SourceGenerator
             new DiagnosticDescriptor(
                 "ACAPERSIST002",
                 "Inaccessible persistence type",
-                "Persistence type '{0}' must be public or internal so generated codecs can access it",
+                TypeMessage,
                 "Acacia.Persistence",
                 DiagnosticSeverity.Error,
                 isEnabledByDefault: true);
 
-        private static readonly DiagnosticDescriptor SerializableNestedTypeRule =
+        private static readonly DiagnosticDescriptor SerializableTypeRule =
             new DiagnosticDescriptor(
                 "ACAPERSIST003",
-                "Nested persistence type requires SerializableAttribute",
-                "Nested persistence field '{0}' uses type '{1}', which must be marked [Serializable]",
+                "Persistence type requires SerializableAttribute",
+                TypeMessage,
                 "Acacia.Persistence",
                 DiagnosticSeverity.Error,
                 isEnabledByDefault: true);

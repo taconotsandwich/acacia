@@ -244,6 +244,7 @@ public class PersistenceCodecTests
         Assert.Equal($"Save data: unsupported version {long.MaxValue}; expected 1.", error.Message);
     }
 
+    [Serializable]
     internal sealed class TestSaveData
     {
         public string CurrentLevel { get; set; } = string.Empty;
@@ -261,12 +262,13 @@ public class PersistenceCodecTests
         public double Xp { get; set; }
     }
 
+    [Serializable]
     internal sealed class StringSaveData
     {
         public string Name { get; set; } = string.Empty;
     }
 
-    [Options]
+    [Serializable, Options]
     internal sealed class TestOptions
     {
         public float MasterVolume { get; set; } = 1f;

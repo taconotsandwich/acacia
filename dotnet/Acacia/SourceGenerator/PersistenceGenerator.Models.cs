@@ -122,6 +122,17 @@ namespace Acacia.SourceGenerator
 
             public void AddRoot(PersistenceRoot root)
             {
+                string? problem = RootProblem(root.Type, _compilation, out DiagnosticDescriptor rule);
+                if (problem != null)
+                {
+                    Report(Diagnostic.Create(
+                        rule,
+                        root.Type.Locations.FirstOrDefault(),
+                        root.Type.ToDisplayString(),
+                        problem));
+                    return;
+                }
+
                 string codeName = root.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 if (root.IsOptions)
                     _rootOptions.Add(codeName);
@@ -142,7 +153,8 @@ namespace Acacia.SourceGenerator
                     Report(Diagnostic.Create(
                         InaccessibleTypeRule,
                         symbol.Locations.FirstOrDefault(),
-                        symbol.ToDisplayString()));
+                        symbol.ToDisplayString(),
+                        "generated code cannot name the type"));
                     return null;
                 }
 
@@ -206,11 +218,7 @@ namespace Acacia.SourceGenerator
 
                 if (IsEnumerable(type))
                 {
-                    Report(Diagnostic.Create(
-                        UnsupportedFieldRule,
-                        owner.Locations.FirstOrDefault(),
-                        owner.Name,
-                        type.ToDisplayString()));
+                    Report(FieldDiagnostic(UnsupportedTypeRule, owner, type, "the type has no persistence encoding"));
                     return null;
                 }
 
@@ -220,11 +228,7 @@ namespace Acacia.SourceGenerator
                 {
                     if (!GeneratorTypes.HasSerializableAttribute(named))
                     {
-                        Report(Diagnostic.Create(
-                            SerializableNestedTypeRule,
-                            owner.Locations.FirstOrDefault(),
-                            owner.Name,
-                            named.ToDisplayString()));
+                        Report(FieldDiagnostic(SerializableTypeRule, owner, named, "a class or struct stored by value must be [Serializable]"));
                         return null;
                     }
 
@@ -233,13 +237,16 @@ namespace Acacia.SourceGenerator
                         return FieldTypeModel.Object(named, model.HelperName);
                 }
 
-                Report(Diagnostic.Create(
-                    UnsupportedFieldRule,
-                    owner.Locations.FirstOrDefault(),
-                    owner.Name,
-                    type.ToDisplayString()));
+                Report(FieldDiagnostic(UnsupportedTypeRule, owner, type, "the type has no persistence encoding"));
                 return null;
             }
+
+            private static Diagnostic FieldDiagnostic(DiagnosticDescriptor rule, ISymbol owner, ITypeSymbol type, string detail) =>
+                Diagnostic.Create(
+                    rule,
+                    owner.Locations.FirstOrDefault(),
+                    owner.ContainingType.ToDisplayString(),
+                    "field '" + owner.Name + "' uses '" + type.ToDisplayString() + "' (" + detail + ")");
 
             private void Report(Diagnostic diagnostic)
             {

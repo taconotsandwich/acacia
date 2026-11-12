@@ -230,6 +230,7 @@ public partial class SourceGeneratorTests
                 public double Xp { get; set; }
             }
 
+            [Serializable]
             public sealed class Progress
             {
                 public bool HardMode { get; set; }
@@ -244,7 +245,7 @@ public partial class SourceGeneratorTests
                 public Stats Stats { get; set; } = new();
             }
 
-            [Options]
+            [Serializable, Options]
             public sealed class AudioOptions
             {
                 public float MasterVolume { get; set; } = 1f;
