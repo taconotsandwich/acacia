@@ -60,7 +60,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         && crates
         && ctx.test_host != Some(super::context::TestBuildHost::Player)
         && !ctx.host_kind().is_no_std()
-        && !super::runtime::runtime_uses_host_target(ctx.target, ctx.is_server())
+        && !release_host_builds_for(ctx.target, ctx.is_server())
     {
         return Err(CliError::Other(format!(
             "release native plugins require the native desktop host target; '{}' cannot use the embedded host cargo graph",
@@ -567,6 +567,13 @@ fn plugin_command(
     acacia_engine_identity::toolchain::configure(&mut command, engine_root)
         .map_err(CliError::Other)?;
     Ok(command)
+}
+
+/// Whether this machine can build the embedded host a release player links its
+/// crate plugins into: it can for its own target, and for Windows, which
+/// cross-compiles with the same mingw wiring as the plain runtime.
+fn release_host_builds_for(target: TargetPlatform, server: bool) -> bool {
+    target == TargetPlatform::Windows || super::runtime::runtime_uses_host_target(target, server)
 }
 
 #[cfg(test)]
