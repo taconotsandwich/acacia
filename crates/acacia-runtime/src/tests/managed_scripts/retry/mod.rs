@@ -6,10 +6,9 @@ use acacia_scripting_core::{ManagedScriptEntry, PendingScriptFieldOrigin};
 use super::*;
 
 fn integer_fields(name: &str, value: i64) -> Vec<u8> {
-    acacia_scripting_core::field_tlv::encode_fields(&[(
-        name.to_owned(),
-        acacia_scripting_core::field_tlv::AuthoredValue::Integer(value),
-    )])
+    let table =
+        acacia_binary::Table::from([(name.to_owned(), acacia_binary::Value::Integer(value))]);
+    acacia_binary::binary_value::encode_table(&table).unwrap()
 }
 
 #[test]
@@ -137,7 +136,7 @@ fn restore_prunes_retry_state_for_dead_entities() {
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         "Game.Dead".to_string(),
-        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
     );
     world.add_component(entity, pending);
     let snapshot = ManagedScriptRetrySnapshot::capture(&world);

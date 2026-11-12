@@ -402,8 +402,8 @@ pub struct ScriptRecord {
     /// (empty when the script declares none).
     pub fields: &'static [FieldMeta],
     pub field_access: Option<crate::field_access::ScriptFieldAccess>,
-    /// The script's authored-field *defaults*: a field-TLV V1 blob (the same
-    /// wire format the deserialize thunk consumes) whose keys are the script's
+    /// The script's authored-field *defaults*: an AVAL table payload (the same
+    /// encoding the deserialize thunk consumes) whose keys are the script's
     /// `#[field]` names and whose values render the type's `Default`. Empty
     /// when the script publishes no defaults; the derive publishes an entry for
     /// every `#[field]`. The host decodes and validates the blob at
@@ -490,8 +490,8 @@ pub struct DataRecord {
     /// The type's authored-field metadata, in `#[field]` declaration order
     /// (empty when the type declares none).
     pub fields: &'static [FieldMeta],
-    /// The type's authored-field *defaults*: a field-TLV V1 blob (the same wire
-    /// format the deserialize thunk consumes) whose keys are the type's
+    /// The type's authored-field *defaults*: an AVAL table payload (the same
+    /// encoding the deserialize thunk consumes) whose keys are the type's
     /// `#[field]` names and whose values render its `Default`. Empty when no
     /// defaults are published. The host decodes and validates the blob at
     /// registration and mirrors each entry into its field metadata, so the

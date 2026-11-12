@@ -16,10 +16,8 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use crate::binary_io::read_u16;
-#[cfg(any(feature = "authoring", test))]
 use crate::binary_io::{
-    checked_u32_len, write_bool, write_f64, write_i64, write_str32, write_u16, write_u32,
+    checked_u32_len, read_u16, write_bool, write_f64, write_i64, write_str32, write_u16, write_u32,
 };
 use crate::{BinaryError, Table, Value};
 
@@ -160,12 +158,19 @@ impl ValueDecode<'_> {
 /// Returns [`BinaryError::Length`] if a string holds more than `u32::MAX`
 /// bytes, or an array or table more than `u32::MAX` entries, which its `u32`
 /// prefix cannot represent.
-#[cfg(any(feature = "authoring", test))]
 pub fn encode(value: &Value) -> Result<Vec<u8>, BinaryError> {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(&MAGIC);
-    write_u16(&mut buf, FORMAT_VERSION);
+    let mut buf = header();
     write_value(&mut buf, value)?;
+    Ok(buf)
+}
+
+/// Encode a [`Table`] as the root value: the same bytes as [`encode`] of
+/// `Value::Table`, without cloning the table into a [`Value`] first.
+///
+/// Returns [`BinaryError::Length`] under the same conditions as [`encode`].
+pub fn encode_table(table: &Table) -> Result<Vec<u8>, BinaryError> {
+    let mut buf = header();
+    write_table(&mut buf, table)?;
     Ok(buf)
 }
 
@@ -199,11 +204,31 @@ pub fn decode(bytes: &[u8]) -> Result<Value, BinaryError> {
     Ok(value)
 }
 
+/// Decode a payload whose root value must be a [`Table`], such as one written
+/// by [`encode_table`].
+///
+/// Returns [`crate::BinaryError::Deserialize`] for everything [`decode`]
+/// rejects, and for a root value that is not a table.
+pub fn decode_table(bytes: &[u8]) -> Result<Table, BinaryError> {
+    match decode(bytes)? {
+        Value::Table(table) => Ok(table),
+        _ => Err(BinaryError::Deserialize(
+            "binary value: root value is not a table".to_string(),
+        )),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Recursive value codec
 // ---------------------------------------------------------------------------
 
-#[cfg(any(feature = "authoring", test))]
+fn header() -> Vec<u8> {
+    let mut buf = Vec::new();
+    buf.extend_from_slice(&MAGIC);
+    write_u16(&mut buf, FORMAT_VERSION);
+    buf
+}
+
 fn write_value(buf: &mut Vec<u8>, value: &Value) -> Result<(), BinaryError> {
     match value {
         Value::String(s) => {
@@ -233,18 +258,21 @@ fn write_value(buf: &mut Vec<u8>, value: &Value) -> Result<(), BinaryError> {
                 write_value(buf, item)?;
             }
         }
-        Value::Table(table) => {
-            buf.push(TAG_TABLE);
-            write_u32(buf, checked_u32_len(table.len(), "table")?);
-            // Sort by key so the output is deterministic regardless of whether
-            // the map preserves insertion order or is already ordered.
-            let mut entries: Vec<(&String, &Value)> = table.iter().collect();
-            entries.sort_by(|a, b| a.0.cmp(b.0));
-            for (key, item) in entries {
-                write_str32(buf, key)?;
-                write_value(buf, item)?;
-            }
-        }
+        Value::Table(table) => write_table(buf, table)?,
+    }
+    Ok(())
+}
+
+fn write_table(buf: &mut Vec<u8>, table: &Table) -> Result<(), BinaryError> {
+    buf.push(TAG_TABLE);
+    write_u32(buf, checked_u32_len(table.len(), "table")?);
+    // Sort by key so the output is deterministic regardless of whether
+    // the map preserves insertion order or is already ordered.
+    let mut entries: Vec<(&String, &Value)> = table.iter().collect();
+    entries.sort_by(|a, b| a.0.cmp(b.0));
+    for (key, item) in entries {
+        write_str32(buf, key)?;
+        write_value(buf, item)?;
     }
     Ok(())
 }

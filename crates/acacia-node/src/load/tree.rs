@@ -208,7 +208,16 @@ fn load_parsed(
                     .expect("script tables were validated before spawning");
                 let enabled = component_table_enabled(script_table);
                 let fields = component_fields_without_metadata(script_table);
-                let payload = acacia_scripting_core::field_tlv::encode_value_table(&fields);
+                let payload = match acacia_binary::binary_value::encode_table(&fields) {
+                    Ok(payload) => payload,
+                    Err(error) => {
+                        despawn_entities(world, &all_entities);
+                        return Err(NodeError::ScriptFieldNormalization {
+                            script: script_name.clone(),
+                            message: format!("fields cannot be encoded: {error}"),
+                        });
+                    }
+                };
                 pending.insert_authored_fields_with_enabled(script_name.clone(), payload, enabled);
             }
             if !pending.scripts.is_empty() {

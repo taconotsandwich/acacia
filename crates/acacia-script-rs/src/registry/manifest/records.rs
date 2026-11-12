@@ -6,10 +6,10 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use acacia_core::__private::collections::{HashMap, HashSet};
+use acacia_core::__private::collections::HashSet;
 
+use acacia_binary::binary_value::decode_table;
 use acacia_scripting_core::authored_fields::AuthoredScriptFields;
-use acacia_scripting_core::field_tlv::decode_fields;
 
 use crate::access::AccessAxis;
 use crate::identity::ScriptName;
@@ -297,10 +297,11 @@ pub(super) fn read_layout_claims(
 /// Decode a record's field-defaults blob and attach each value to its declared
 /// field's [`ScriptFieldInfo::default`].
 ///
-/// The blob's keys must each match a declared `#[field]` name (no unknowns, no
-/// duplicates), and every value must pass the same typed reader the attach
-/// path applies - a default the field could not deserialize is a malformed
-/// manifest, caught at registration instead of first attach.
+/// The blob must decode strictly (a repeated key makes it invalid), its keys
+/// must each match a declared `#[field]` name, and every value must pass the
+/// same typed reader the attach path applies - a default the field could not
+/// deserialize is a malformed manifest, caught at registration instead of
+/// first attach.
 fn read_field_defaults(
     field_defaults: &[u8],
     owner_kind: &str,
@@ -310,20 +311,13 @@ fn read_field_defaults(
     if field_defaults.is_empty() {
         return Ok(());
     }
-    let entries = decode_fields(field_defaults).map_err(|e| RegistryError::MalformedManifest {
-        reason: format!(
-            "{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"
-        ),
-    })?;
-    let mut keys = HashSet::with_capacity(entries.len());
-    for (key, _) in &entries {
-        if !keys.insert(key.clone()) {
-            return Err(RegistryError::MalformedManifest {
-                reason: format!(
-                    "{owner_kind} `{owner_name}` field-defaults blob repeats the key `{key}`"
-                ),
-            });
-        }
+    let mut defaults =
+        decode_table(field_defaults).map_err(|e| RegistryError::MalformedManifest {
+            reason: format!(
+                "{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"
+            ),
+        })?;
+    for key in defaults.keys() {
         if !fields.iter().any(|f| &f.name == key) {
             return Err(RegistryError::MalformedManifest {
                 reason: format!(
@@ -340,7 +334,6 @@ fn read_field_defaults(
             ),
         }
     })?;
-    let mut defaults: HashMap<String, _> = entries.into_iter().collect();
     for field in fields.iter_mut() {
         let Some(value) = defaults.remove(&field.name) else {
             continue;

@@ -27,11 +27,11 @@ use alloc::borrow::ToOwned;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use acacia_binary::Value;
 use acacia_script_manifest::{
     DataJson, FieldAttributeJson, FieldJson, FieldKind as DocumentFieldKind, LayoutClaimJson,
     SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
 };
-use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::{ScriptReferenceField, ScriptReferenceFieldRegistry};
 
 use crate::access::AccessAxis;
@@ -283,20 +283,18 @@ fn claim_json(claim: &DeclaredLayoutClaim) -> LayoutClaimJson {
 
 /// One decoded authored default in JSON shape. A non-finite float has no JSON
 /// number, so it keeps its authored text instead of becoming null.
-fn authored_json(value: &AuthoredValue) -> serde_json::Value {
+fn authored_json(value: &Value) -> serde_json::Value {
     match value {
-        AuthoredValue::Bool(value) => serde_json::Value::Bool(*value),
-        AuthoredValue::Integer(value) => serde_json::Value::from(*value),
-        AuthoredValue::Float(value) => serde_json::Number::from_f64(*value)
+        Value::Boolean(value) => serde_json::Value::Bool(*value),
+        Value::Integer(value) => serde_json::Value::from(*value),
+        Value::Float(value) => serde_json::Number::from_f64(*value)
             .map(serde_json::Value::Number)
             .unwrap_or_else(|| serde_json::Value::String(value.to_string())),
-        AuthoredValue::Str(value) | AuthoredValue::Datetime(value) => {
-            serde_json::Value::String(value.clone())
-        }
-        AuthoredValue::Array(values) => {
+        Value::String(value) | Value::Datetime(value) => serde_json::Value::String(value.clone()),
+        Value::Array(values) => {
             serde_json::Value::Array(values.iter().map(authored_json).collect())
         }
-        AuthoredValue::Table(entries) => serde_json::Value::Object(
+        Value::Table(entries) => serde_json::Value::Object(
             entries
                 .iter()
                 .map(|(key, value)| (key.clone(), authored_json(value)))

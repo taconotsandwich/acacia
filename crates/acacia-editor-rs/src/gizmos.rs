@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 
 use acacia_script_rs::{
-    __private::{AuthoredScriptFields, AuthoredValue, encode_fields},
+    __private::{self, AuthoredScriptFields, Table, encode_table},
     editor::{EDITOR_GIZMO_CALLBACKS, EditorDeclarationKind, GizmoInput, GizmoType},
 };
 use serde::Deserialize;
@@ -251,27 +251,28 @@ fn fields(value: &Value) -> Result<AuthoredScriptFields, String> {
     let fields = fields
         .iter()
         .map(|(name, value)| Ok((name.clone(), authored(value)?)))
-        .collect::<Result<Vec<_>, String>>()?;
-    AuthoredScriptFields::parse(&encode_fields(&fields)).map_err(|error| error.to_string())
+        .collect::<Result<Table, String>>()?;
+    let bytes = encode_table(&fields).map_err(|error| error.to_string())?;
+    AuthoredScriptFields::parse(&bytes).map_err(|error| error.to_string())
 }
 
-fn authored(value: &Value) -> Result<AuthoredValue, String> {
+fn authored(value: &Value) -> Result<__private::Value, String> {
     Ok(match value {
-        Value::Bool(value) => AuthoredValue::Bool(*value),
-        Value::String(value) => AuthoredValue::Str(value.clone()),
+        Value::Bool(value) => __private::Value::Boolean(*value),
+        Value::String(value) => __private::Value::String(value.clone()),
         Value::Number(value) => {
             if let Some(integer) = value.as_i64() {
-                AuthoredValue::Integer(integer)
+                __private::Value::Integer(integer)
             } else if value.is_f64() {
-                AuthoredValue::Float(value.as_f64().ok_or("Invalid authored number")?)
+                __private::Value::Float(value.as_f64().ok_or("Invalid authored number")?)
             } else {
                 return Err("Authored integer is out of range".into());
             }
         }
         Value::Array(values) => {
-            AuthoredValue::Array(values.iter().map(authored).collect::<Result<_, _>>()?)
+            __private::Value::Array(values.iter().map(authored).collect::<Result<_, _>>()?)
         }
-        Value::Object(values) => AuthoredValue::Table(
+        Value::Object(values) => __private::Value::Table(
             values
                 .iter()
                 .map(|(key, value)| Ok((key.clone(), authored(value)?)))

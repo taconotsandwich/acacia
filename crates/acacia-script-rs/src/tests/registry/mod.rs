@@ -10,8 +10,9 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 use crate::test_prelude::*;
 use alloc::{format, vec};
 
+use acacia_binary::Value;
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
-use acacia_scripting_core::{AuthoredValue, CallbackMask, ScriptTypeId, encode_fields};
+use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 
 use super::*;
 use crate::access::AccessAxis;

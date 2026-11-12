@@ -2,12 +2,11 @@ use alloc::{collections::BTreeMap, string::String, sync::Arc, vec::Vec};
 
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 
-use crate::AuthoredValue;
+use acacia_binary::Value;
 
 // Internal storage bridge: node persistence cannot depend on a script backend.
-pub type NativeScriptReadFn = dyn Fn(&World, Entity, ComponentTypeId) -> Result<Vec<(String, AuthoredValue)>, String>
-    + Send
-    + Sync;
+pub type NativeScriptReadFn =
+    dyn Fn(&World, Entity, ComponentTypeId) -> Result<Vec<(String, Value)>, String> + Send + Sync;
 
 #[derive(Clone)]
 pub struct NativeScriptFieldReader {

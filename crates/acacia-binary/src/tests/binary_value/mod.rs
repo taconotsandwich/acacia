@@ -17,13 +17,6 @@ fn datetime(text: &str) -> Value {
     Value::Datetime(text.to_owned())
 }
 
-fn header() -> Vec<u8> {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(&MAGIC);
-    write_u16(&mut buf, FORMAT_VERSION);
-    buf
-}
-
 #[test]
 fn round_trip_empty_string() {
     round_trip(&Value::String(String::new()));
@@ -240,4 +233,21 @@ fn decode_rejects_unsorted_table_keys() {
         err.to_string(),
         "byte 18: table keys are duplicate or not strictly sorted"
     );
+}
+
+#[test]
+fn encode_table_matches_encode_of_the_table_value_and_round_trips() {
+    let mut table = Table::new();
+    table.insert("speed".to_owned(), Value::Float(4.5));
+    table.insert("names".to_owned(), Value::Array(vec![]));
+    let bytes = encode_table(&table).unwrap();
+    assert_eq!(bytes, encode(&Value::Table(table.clone())).unwrap());
+    assert_eq!(decode_table(&bytes).unwrap(), table);
+}
+
+#[test]
+fn decode_table_rejects_a_root_that_is_not_a_table() {
+    let bytes = encode(&Value::Array(vec![])).unwrap();
+    let err = decode_table(&bytes).expect_err("an array root must fail");
+    assert_eq!(err.to_string(), "binary value: root value is not a table");
 }

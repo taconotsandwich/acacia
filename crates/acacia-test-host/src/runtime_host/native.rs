@@ -94,7 +94,8 @@ pub(crate) fn append_driver(world: &mut World) {
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         native::NATIVE_TEST_DRIVER_NAME.into(),
-        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new())
+            .expect("an empty table always encodes"),
     );
     world.add_component(driver, pending);
 }

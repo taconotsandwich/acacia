@@ -4,10 +4,11 @@
 use std::mem::{align_of, size_of};
 use std::sync::OnceLock;
 
+use acacia_binary::binary_value::{decode_table, encode_table};
+use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetRef};
 use acacia_script_rs::__private::{AuthoredScriptFields, DATA_RECORD_BUILDERS, DeserializeFields};
 use acacia_script_rs::{DataRecord, FieldKind, NativeDataRegistry, ScriptTypeId, data};
-use acacia_scripting_core::{AuthoredValue, decode_fields, encode_fields};
 
 use super::derived;
 
@@ -138,32 +139,24 @@ fn the_data_macro_records_round_trip_through_the_native_registry() {
             ))
             .collect::<Vec<_>>(),
         [
-            (
-                "damage",
-                FieldKind::F32,
-                false,
-                Some(&AuthoredValue::Float(12.5))
-            ),
+            ("damage", FieldKind::F32, false, Some(&Value::Float(12.5))),
             (
                 "title",
                 FieldKind::String,
                 false,
-                Some(&AuthoredValue::Str("starter".to_owned()))
+                Some(&Value::String("starter".to_owned()))
             ),
             (
                 "critical",
                 FieldKind::Bool,
                 false,
-                Some(&AuthoredValue::Bool(true))
+                Some(&Value::Boolean(true))
             ),
             (
                 "levels",
                 FieldKind::U32,
                 true,
-                Some(&AuthoredValue::Array(vec![
-                    AuthoredValue::Integer(2),
-                    AuthoredValue::Integer(5),
-                ]))
+                Some(&Value::Array(vec![Value::Integer(2), Value::Integer(5),]))
             ),
         ]
     );
@@ -217,10 +210,11 @@ fn data_asset_ref_field_carries_target_type_through_record_and_registry() {
         Some(WeaponStats::TYPE_NAME)
     );
 
-    let payload = encode_fields(&[(
+    let payload = encode_table(&Table::from([(
         "stats".to_owned(),
-        AuthoredValue::Str(AUTHORED_UUID.to_owned()),
-    )]);
+        Value::String(AUTHORED_UUID.to_owned()),
+    )]))
+    .unwrap();
     let authored =
         AuthoredScriptFields::parse(&payload).expect("authored asset reference must parse");
     let mut value = WeaponLoadout::default();
@@ -236,28 +230,25 @@ fn data_defaults_blob_matches_default_values() {
     let record = data_record("WeaponStats");
     assert!(!record.field_defaults.is_empty());
     let defaults =
-        decode_fields(record.field_defaults).expect("macro defaults must be valid field TLV");
+        decode_table(record.field_defaults).expect("macro defaults must be a valid AVAL table");
     let value = WeaponStats::default();
     assert_eq!(
         defaults,
-        [
-            (
-                "damage".to_string(),
-                AuthoredValue::Float(f64::from(value.damage)),
-            ),
-            ("title".to_string(), AuthoredValue::Str(value.title)),
-            ("critical".to_string(), AuthoredValue::Bool(value.critical)),
+        Table::from([
+            ("damage".to_string(), Value::Float(f64::from(value.damage)),),
+            ("title".to_string(), Value::String(value.title)),
+            ("critical".to_string(), Value::Boolean(value.critical)),
             (
                 "levels".to_string(),
-                AuthoredValue::Array(
+                Value::Array(
                     value
                         .levels
                         .into_iter()
-                        .map(|level| AuthoredValue::Integer(i64::from(level)))
+                        .map(|level| Value::Integer(i64::from(level)))
                         .collect(),
                 ),
             ),
-        ]
+        ])
     );
 }
 
@@ -271,18 +262,16 @@ fn fieldless_data_has_empty_metadata_and_defaults() {
 #[test]
 fn data_construct_and_deserialize_thunks_round_trip() {
     let record = data_record("WeaponStats");
-    let payload = encode_fields(&[
-        ("damage".to_string(), AuthoredValue::Float(99.25)),
-        (
-            "title".to_string(),
-            AuthoredValue::Str("legendary".to_string()),
-        ),
-        ("critical".to_string(), AuthoredValue::Bool(false)),
+    let payload = encode_table(&Table::from([
+        ("damage".to_string(), Value::Float(99.25)),
+        ("title".to_string(), Value::String("legendary".to_string())),
+        ("critical".to_string(), Value::Boolean(false)),
         (
             "levels".to_string(),
-            AuthoredValue::Array(vec![AuthoredValue::Integer(8), AuthoredValue::Integer(13)]),
+            Value::Array(vec![Value::Integer(8), Value::Integer(13)]),
         ),
-    ]);
+    ]))
+    .unwrap();
 
     let mut instance = (record.construct)();
     assert_eq!(

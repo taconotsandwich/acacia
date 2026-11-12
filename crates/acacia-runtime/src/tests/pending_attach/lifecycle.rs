@@ -171,7 +171,7 @@ fn run_pending_destroy_attach_case(mode: u8) {
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
     pending.insert_authored_fields(
         PENDING_DESTROY_SCRIPT_NAME.to_owned(),
-        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
     );
     world.add_component(entity, pending);
 

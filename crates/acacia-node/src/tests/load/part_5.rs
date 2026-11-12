@@ -94,14 +94,10 @@ speed = 9
         .scripts
         .get("game::Enemy")
         .expect("native script name preserved");
-    // Native fields stage as compact TLV (never TOML text): the payload decodes
-    // through the field codec, and the same bytes are not parseable as TOML.
-    assert!(
-        acacia_scripting_core::field_tlv::decode_fields(blob).is_ok(),
-        "native fields must be a valid TLV payload, not TOML text"
-    );
-    let fields = acacia_scripting_core::field_tlv::decode_value_table(blob)
-        .expect("native fields decode from TLV");
+    // Native fields stage as an AVAL table (never TOML text): the payload decodes
+    // through the value codec, and the same bytes are not parseable as TOML.
+    let fields = acacia_binary::binary_value::decode_table(blob)
+        .expect("native fields must be a valid AVAL table payload, not TOML text");
     assert_eq!(
         fields.get("speed").and_then(acacia_binary::Value::as_integer),
         Some(9),

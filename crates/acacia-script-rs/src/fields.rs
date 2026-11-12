@@ -41,8 +41,8 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::any::Any;
 
+use acacia_binary::Value;
 use acacia_core::{Asset, AssetRef};
-use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
@@ -101,7 +101,7 @@ pub trait FieldValue: Sized {
     /// NaN vector component - encodes as-is here and is rejected by the host's
     /// registration-time validation instead, so an unauthorable default is a
     /// loud manifest error rather than a silent drop.
-    fn to_authored(&self) -> AuthoredValue;
+    fn to_authored(&self) -> Value;
 }
 
 /// A [`FieldValue`] that may also appear as the element of a `Vec` field.
@@ -142,8 +142,8 @@ impl<T: FieldElement> FieldValue for Vec<T> {
         T::read_authored_list(fields, key)
     }
 
-    fn to_authored(&self) -> AuthoredValue {
-        AuthoredValue::Array(self.iter().map(T::to_authored).collect())
+    fn to_authored(&self) -> Value {
+        Value::Array(self.iter().map(T::to_authored).collect())
     }
 }
 
@@ -162,7 +162,7 @@ macro_rules! field_value {
                 fields.$reader(key)
             }
 
-            fn to_authored(&self) -> AuthoredValue {
+            fn to_authored(&self) -> Value {
                 let $this = self;
                 $encode
             }
@@ -179,34 +179,24 @@ macro_rules! field_value {
     };
 }
 
-field_value!(bool, read_bool, Bool, |v| AuthoredValue::Bool(*v));
-field_value!(i8, read_i8, I8, |v| AuthoredValue::Integer(i64::from(*v)));
-field_value!(i16, read_i16, I16, |v| AuthoredValue::Integer(i64::from(
-    *v
-)));
-field_value!(i32, read_i32, I32, |v| AuthoredValue::Integer(i64::from(
-    *v
-)));
-field_value!(i64, read_i64, I64, |v| AuthoredValue::Integer(*v));
-field_value!(u8, read_u8, U8, |v| AuthoredValue::Integer(i64::from(*v)));
-field_value!(u16, read_u16, U16, |v| AuthoredValue::Integer(i64::from(
-    *v
-)));
-field_value!(u32, read_u32, U32, |v| AuthoredValue::Integer(i64::from(
-    *v
-)));
+field_value!(bool, read_bool, Bool, |v| Value::Boolean(*v));
+field_value!(i8, read_i8, I8, |v| Value::Integer(i64::from(*v)));
+field_value!(i16, read_i16, I16, |v| Value::Integer(i64::from(*v)));
+field_value!(i32, read_i32, I32, |v| Value::Integer(i64::from(*v)));
+field_value!(i64, read_i64, I64, |v| Value::Integer(*v));
+field_value!(u8, read_u8, U8, |v| Value::Integer(i64::from(*v)));
+field_value!(u16, read_u16, U16, |v| Value::Integer(i64::from(*v)));
+field_value!(u32, read_u32, U32, |v| Value::Integer(i64::from(*v)));
 // A u64 above i64::MAX cannot ride the Integer variant; its reader accepts a
 // decimal string for exactly that range, so the encoder emits one there.
 field_value!(u64, read_u64, U64, |v| match i64::try_from(*v) {
-    Ok(n) => AuthoredValue::Integer(n),
-    Err(_) => AuthoredValue::Str(v.to_string()),
+    Ok(n) => Value::Integer(n),
+    Err(_) => Value::String(v.to_string()),
 });
-field_value!(f32, read_f32, F32, |v| AuthoredValue::Float(f64::from(*v)));
-field_value!(f64, read_f64, F64, |v| AuthoredValue::Float(*v));
-field_value!(char, read_char, Char, |v| AuthoredValue::Str(v.to_string()));
-field_value!(String, read_string, String, |v| AuthoredValue::Str(
-    v.clone()
-));
+field_value!(f32, read_f32, F32, |v| Value::Float(f64::from(*v)));
+field_value!(f64, read_f64, F64, |v| Value::Float(*v));
+field_value!(char, read_char, Char, |v| Value::String(v.to_string()));
+field_value!(String, read_string, String, |v| Value::String(v.clone()));
 field_value!(Vec2, read_vec2, Vec2, |v| authored_components(&[v.x, v.y]));
 field_value!(Vec3, read_vec3, Vec3, |v| authored_components(&[
     v.x, v.y, v.z
@@ -220,11 +210,11 @@ field_value!(Quat, read_quat, Quat, |v| authored_components(&[
 
 /// A vector/quaternion's authored form: an array of its components as floats
 /// (`[x, y, z]` / `[x, y, z, w]`), matching what the strict readers accept.
-fn authored_components(components: &[f32]) -> AuthoredValue {
-    AuthoredValue::Array(
+fn authored_components(components: &[f32]) -> Value {
+    Value::Array(
         components
             .iter()
-            .map(|&c| AuthoredValue::Float(f64::from(c)))
+            .map(|&c| Value::Float(f64::from(c)))
             .collect(),
     )
 }
@@ -232,8 +222,8 @@ fn authored_components(components: &[f32]) -> AuthoredValue {
 /// A reference's authored form: its UUID as a hyphenated string, with the nil
 /// UUID rendered as the empty string - the same "unset" spelling
 /// [`parse_ref_uuid`] maps back to nil, so the round-trip is exact.
-fn authored_ref_uuid(id: Uuid) -> AuthoredValue {
-    AuthoredValue::Str(if id.is_nil() {
+fn authored_ref_uuid(id: Uuid) -> Value {
+    Value::String(if id.is_nil() {
         String::new()
     } else {
         id.to_string()
@@ -253,7 +243,7 @@ impl FieldValue for NodeRef {
         Ok(read_ref_uuid(fields, key, "NodeRef")?.map(NodeRef::from_uuid))
     }
 
-    fn to_authored(&self) -> AuthoredValue {
+    fn to_authored(&self) -> Value {
         authored_ref_uuid(self.uuid())
     }
 }
@@ -282,7 +272,7 @@ impl<T: Asset> FieldValue for AssetRef<T> {
         Ok(read_ref_uuid(fields, key, "AssetRef")?.map(AssetRef::from_uuid))
     }
 
-    fn to_authored(&self) -> AuthoredValue {
+    fn to_authored(&self) -> Value {
         authored_ref_uuid(self.uuid())
     }
 }

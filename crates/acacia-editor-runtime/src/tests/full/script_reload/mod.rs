@@ -13,10 +13,11 @@ fn reload_stages_disabled_scripts_and_preserves_their_enabled_state() {
     let mut existing = PendingScriptFields::default();
     existing.insert_authored_fields(
         "Game.Existing".to_string(),
-        acacia_scripting_core::field_tlv::encode_value_table(&acacia_binary::Table::from_iter([(
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::from_iter([(
             "Value".to_string(),
             acacia_binary::Value::Integer(1),
-        )])),
+        )]))
+        .unwrap(),
     );
     world.add_component(entity, existing);
 
@@ -67,8 +68,7 @@ fn reload_stages_disabled_scripts_and_preserves_their_enabled_state() {
     assert!(pending.scripts.contains_key("Game.Existing"));
     assert!(!pending.scripts.contains_key("game::Native"));
     let staged_fields =
-        acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["Game.Disabled"])
-            .unwrap();
+        acacia_binary::binary_value::decode_table(&pending.scripts["Game.Disabled"]).unwrap();
     assert_eq!(
         staged_fields
             .get("Value")

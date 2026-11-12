@@ -59,7 +59,7 @@ fn pair(owned: bool) -> (Fixture, Fixture, Entity, Entity) {
     let mut pending = PendingScriptFields::default();
     pending.scripts.insert(
         MOTION.into(),
-        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
     );
     server.app.world.add_component(entity, pending);
     if owned {
@@ -200,7 +200,7 @@ fn despawn_and_reconnect_do_not_reuse_old_interpolation_samples() {
     let mut pending = PendingScriptFields::default();
     pending.scripts.insert(
         MOTION.into(),
-        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
     );
     server.app.world.add_component(entity, pending);
     assert_eq!(

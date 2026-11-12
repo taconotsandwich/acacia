@@ -174,7 +174,6 @@ pub fn read_bytes<'a>(
 // Booleans (single byte, 0 or 1; any other value is rejected)
 // ---------------------------------------------------------------------------
 
-#[cfg(any(feature = "authoring", test))]
 pub fn write_bool(buf: &mut Vec<u8>, v: bool) {
     buf.push(u8::from(v));
 }
@@ -215,7 +214,6 @@ pub fn read_f32(bytes: &[u8], pos: &mut usize) -> Result<f32, crate::BinaryError
 // 64-bit floats (8 bytes LE)
 // ---------------------------------------------------------------------------
 
-#[cfg(any(feature = "authoring", test))]
 pub fn write_f64(buf: &mut Vec<u8>, v: f64) {
     buf.extend_from_slice(&v.to_le_bytes());
 }

@@ -36,8 +36,8 @@ use alloc::vec::Vec;
 
 use acacia_core::__private::collections::HashMap;
 
+use acacia_binary::Value;
 use acacia_ecs::{Access, ComponentTypeId};
-use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::{
     CallbackMask, ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptTypeId,
 };
@@ -84,7 +84,7 @@ pub struct ScriptFieldInfo {
     /// `None` when the record shipped no defaults blob. Drives the editor's
     /// native behaviour manifest so a freshly-added script shows its real
     /// defaults instead of zeroes.
-    pub default: Option<AuthoredValue>,
+    pub default: Option<Value>,
     /// The field's inspector attributes, in the order written, validated at
     /// registration: a range is finite with its minimum at most its maximum,
     /// and no argument repeats.

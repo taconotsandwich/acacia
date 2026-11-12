@@ -1,12 +1,13 @@
 use alloc::{format, string::String, vec, vec::Vec};
 
+use acacia_binary::Table;
+use acacia_binary::binary_value::encode_table;
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::field_map::{
     DYNAMIC_TAG_STRING, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
     FieldEntry, blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary,
     element_fixed_size, seal_script_layout_fingerprint, try_apply_value_table_to_blob,
 };
-use acacia_scripting_core::field_tlv::{authored_fields_to_value_table, encode_value_table};
 use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields};
 
 use crate::{FieldKind, ScriptFieldValues, ScriptTypeEntry, field_access::PreparedScriptFields};
@@ -132,7 +133,9 @@ pub fn prepare_script_fields(
     let component = entry
         .component_type_id()
         .ok_or("native script column is not registered")?;
-    (access.prepare)(world, entity, component, &encode_value_table(&values))
+    let payload = encode_table(&values)
+        .map_err(|error| format!("native fields cannot be encoded: {error}"))?;
+    (access.prepare)(world, entity, component, &payload)
         .map_err(|error| format!("native field preparation failed: {error:?}"))
 }
 
@@ -140,7 +143,7 @@ fn encode_field_values(
     metadata: &FieldBlobEntry,
     values: ScriptFieldValues,
 ) -> Result<ScriptFieldSnapshot, String> {
-    let values = authored_fields_to_value_table(values);
+    let values: Table = values.into_iter().collect();
     let mut fixed = vec![0; metadata.blob_size as usize];
     try_apply_value_table_to_blob(&values, &metadata.fields, &mut fixed)?;
     let mut dynamic = DynamicScriptFields::default();

@@ -1,5 +1,4 @@
 use acacia_binary::{Table, Value};
-use acacia_scripting_core::field_tlv::authored_fields_to_value_table;
 use acacia_scripting_core::native_script_fields::NativeScriptFieldReaders;
 
 use super::writer::{Entity, NodeError, Uuid, World};
@@ -28,7 +27,7 @@ pub(super) fn collect_native_script_tables(
         };
         let captured = (reader.capture)(world, entity, *component).map_err(error)?;
         let count = captured.len();
-        let mut fields = authored_fields_to_value_table(captured);
+        let mut fields: Table = captured.into_iter().collect();
         if fields.len() != count {
             return Err(error(
                 "native field capture contains duplicate names".into(),

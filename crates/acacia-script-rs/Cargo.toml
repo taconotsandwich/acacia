@@ -67,6 +67,7 @@ dimension-3d = [
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
+acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
@@ -92,8 +93,8 @@ acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = fa
 # Scheduler tests use dedicated one-worker and two-worker pools.
 rayon = { workspace = true }
 # The deserialize-thunk integration test stages authored `#[field]` values as
-# the TLV wire bytes the runtime actually feeds the thunk, encoded with the same
-# codec the pack/staging path uses.
+# the AVAL table payload the runtime actually feeds the thunk, encoded with the
+# same codec the pack/staging path uses.
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 toml = { workspace = true, features = ["parse", "display"] }
 

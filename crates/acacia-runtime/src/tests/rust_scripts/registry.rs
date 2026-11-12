@@ -2,7 +2,7 @@
 //! records: the metadata the derives baked, the shared id-space claims wiring
 //! publishes, and the cross-language collision error.
 
-use acacia_scripting_core::field_tlv::AuthoredValue;
+use acacia_binary::Value;
 use acacia_scripting_core::time::TimeResource;
 #[cfg(feature = "scripting")]
 use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
@@ -39,7 +39,7 @@ fn linked_script_metadata_reaches_the_host_registry() {
             align: std::mem::align_of::<TimeResource>(),
         }]
     );
-    let ticker_defaults: Vec<(&str, Option<&AuthoredValue>)> = ticker
+    let ticker_defaults: Vec<(&str, Option<&Value>)> = ticker
         .fields()
         .iter()
         .map(|f| (f.name.as_str(), f.default.as_ref()))
@@ -47,9 +47,9 @@ fn linked_script_metadata_reaches_the_host_registry() {
     assert_eq!(
         ticker_defaults,
         [
-            ("speed", Some(&AuthoredValue::Integer(0))),
-            ("label", Some(&AuthoredValue::Str(String::new()))),
-            ("target", Some(&AuthoredValue::Str(String::new()))),
+            ("speed", Some(&Value::Integer(0))),
+            ("label", Some(&Value::String(String::new()))),
+            ("target", Some(&Value::String(String::new()))),
         ]
     );
 
@@ -58,7 +58,7 @@ fn linked_script_metadata_reaches_the_host_registry() {
         .expect("Trail must be registered");
     assert_eq!(trail.execution_order(), 0, "unattributed scripts stay at 0");
     assert!(trail.layout_claims().is_empty());
-    let trail_defaults: Vec<(&str, Option<&AuthoredValue>)> = trail
+    let trail_defaults: Vec<(&str, Option<&Value>)> = trail
         .fields()
         .iter()
         .map(|f| (f.name.as_str(), f.default.as_ref()))
@@ -66,14 +66,12 @@ fn linked_script_metadata_reaches_the_host_registry() {
     assert_eq!(
         trail_defaults,
         [
-            ("weights", Some(&AuthoredValue::Array(Vec::new()))),
+            ("weights", Some(&Value::Array(Vec::new()))),
             (
                 "tags",
-                Some(&AuthoredValue::Array(vec![AuthoredValue::Str(
-                    "unauthored".to_owned()
-                )]))
+                Some(&Value::Array(vec![Value::String("unauthored".to_owned())]))
             ),
-            ("targets", Some(&AuthoredValue::Array(Vec::new()))),
+            ("targets", Some(&Value::Array(Vec::new()))),
         ]
     );
 }

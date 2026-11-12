@@ -186,7 +186,7 @@ fn shutdown_collects_native_faults_even_before_a_session_was_installed() {
     let mut fields = PendingScriptFields::default();
     fields.insert_authored_fields_with_enabled(
         "acacia_test_host::CleanupFault".into(),
-        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
         true,
     );
     app.world.add_component(entity, fields);

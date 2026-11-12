@@ -1208,6 +1208,7 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-app",
  "acacia-asset",
+ "acacia-binary",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",
@@ -1720,6 +1721,7 @@ name = "acacia-launcher-ui"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-input",
  "acacia-launcher",
@@ -2952,6 +2954,7 @@ dependencies = [
 name = "acacia-test"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-ecs",
  "acacia-script-rs",
  "acacia-scripting-core",
@@ -2976,6 +2979,7 @@ name = "acacia-test-host"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-console",
  "acacia-ecs",
  "acacia-gpu",

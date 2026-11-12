@@ -65,12 +65,13 @@ pub use crate::registry::records::{
 };
 pub use ::linkme;
 
-// The authored-value model and its binary encoding, re-exported so the derive's
-// generated defaults builder names them through `__private` (the same reason the
-// field traits below are re-exported).
+// The authored-value tree and its binary encoding, re-exported so a plugin
+// crate that builds authored fields by hand (the editor gizmo bridge) names them
+// through `__private` without its own `acacia-binary` dependency.
+pub use acacia_binary::binary_value::encode_table;
+pub use acacia_binary::{Table, Value};
 pub use acacia_dylib::guard_entry_point;
 pub use acacia_scripting_core::ReplicationPolicy;
-pub use acacia_scripting_core::field_tlv::{AuthoredValue, encode_fields};
 
 // The authored-`#[field]` deserialization surface the derive emits paths into:
 // the per-type `DeserializeFields` impl it generates, the `FieldValue` bound it
@@ -239,14 +240,23 @@ pub fn make_data_record<T: Default + Send + Sync + 'static>(
     }
 }
 
-/// Render a script's `#[field]` defaults as the `'static` field-TLV blob a
+/// Render a script's `#[field]` defaults as the `'static` AVAL table payload a
 /// [`ScriptRecord`] points at. The derive builds `entries` from the script
-/// type's `Default` (one entry per `#[field]`, via
-/// [`FieldValue::to_authored`]), and the blob is leaked deliberately: it must
-/// outlive every host read of the record, which lasts the whole process.
+/// type's `Default` (one entry per `#[field]`, keyed by its unique field name,
+/// via [`FieldValue::to_authored`]), and the blob is leaked deliberately: it
+/// must outlive every host read of the record, which lasts the whole process.
 /// Called at most once per script type, from its record builder.
-pub fn leak_field_defaults(entries: Vec<(String, AuthoredValue)>) -> &'static [u8] {
-    Vec::leak(encode_fields(&entries))
+///
+/// # Panics
+///
+/// Panics if a default holds a string or list longer than `u32::MAX`, which
+/// the payload's length prefixes cannot represent. The builder has no error
+/// channel, and it already runs the type's `Default`, which may panic too.
+pub fn leak_field_defaults(entries: Vec<(String, Value)>) -> &'static [u8] {
+    let table: Table = entries.into_iter().collect();
+    let bytes = encode_table(&table)
+        .expect("a `#[field]` default must fit the payload's u32 length prefixes");
+    Vec::leak(bytes)
 }
 
 /// Build one [`LayoutClaim`] for the declared name `name` on `axis` (one of the

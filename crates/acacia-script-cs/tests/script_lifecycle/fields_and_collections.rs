@@ -87,10 +87,10 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         type_name.to_string(),
-        acacia_scripting_core::field_tlv::encode_fields(&[(
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([(
             "Speed".to_string(),
-            acacia_scripting_core::field_tlv::AuthoredValue::Float(7.25),
-        )]),
+            acacia_binary::Value::Float(7.25),
+        )])).unwrap(),
     );
     world.add_component(entity, pending);
 

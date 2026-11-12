@@ -33,7 +33,7 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields_with_enabled(
         "acacia_runtime::AudioProbe".into(),
-        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
         true,
     );
     app.world.add_component(entity, pending);

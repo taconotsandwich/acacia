@@ -128,7 +128,12 @@ pub(super) fn prepare_desired_scripts(
             };
             dynamic_fields.push((dynamic.name.clone(), bytes));
         }
-        let field_payload = acacia_scripting_core::field_tlv::encode_value_table(&fields);
+        let field_payload =
+            acacia_binary::binary_value::encode_table(&fields).map_err(|error| {
+                PlayError::backend(format!(
+                    "script '{canonical_name}' fields cannot be encoded: {error}"
+                ))
+            })?;
         desired.push(PreparedLiveScript {
             canonical_name,
             type_id,

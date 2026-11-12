@@ -20,6 +20,7 @@ acacia-input = { path = "../../../../acacia-input" }
 acacia-loader = { path = "../../../../acacia-loader" }
 acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
 acacia-scripting-core = { path = "../../../../acacia-scripting-core" }
+acacia-binary = { path = "../../../../acacia-binary" }
 acacia-ui-compiler = { path = "../../../../acacia-ui-compiler" }
 acacia-window = { path = "../../../../acacia-window" }
 tempfile = { workspace = true }

@@ -84,7 +84,7 @@ pub(crate) fn authored_fields_blob(blob: &[u8]) -> Vec<u8> {
         .ok()
         .and_then(|text| toml::from_str::<acacia_binary::Table>(text).ok())
     {
-        Some(table) => acacia_scripting_core::field_tlv::encode_value_table(&table),
+        Some(table) => acacia_binary::binary_value::encode_table(&table).unwrap(),
         None => blob.to_vec(),
     }
 }

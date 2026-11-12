@@ -360,10 +360,11 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
 
     acacia_scripting_core::PendingScriptFields::register(&mut world);
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    let fields = acacia_scripting_core::field_tlv::encode_fields(&[(
+    let fields = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([(
         "Root".to_owned(),
-        acacia_scripting_core::field_tlv::AuthoredValue::Integer(1),
-    )]);
+        acacia_binary::Value::Integer(1),
+    )]))
+    .unwrap();
     pending.insert_authored_fields(ATTACH_BATCH_SCRIPT_A.to_owned(), fields.clone());
     pending.insert_authored_fields(ATTACH_BATCH_SCRIPT_B.to_owned(), fields);
     world.add_component(entity, pending);
