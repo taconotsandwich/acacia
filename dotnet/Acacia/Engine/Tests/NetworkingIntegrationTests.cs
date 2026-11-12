@@ -354,13 +354,12 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
         }
     }
 
-    // The xxh3-64 hash of the canonical Rust-style namespace-qualified path,
-    // matching what the C# source generator would emit. See
-    // crates/acacia-net/src/ffi.rs "Convention for C# types".
+    // The type id of the canonical type name, as the C# source generator
+    // would emit it for a [NetMessage].
     public static readonly ulong PingTypeId =
-        XxHash3.HashUtf8("Acacia.Engine.Tests::Ping");
+        XxHash64.HashUtf8("Acacia.Engine.Tests.Ping");
     public static readonly ulong PongTypeId =
-        XxHash3.HashUtf8("Acacia.Engine.Tests::Pong");
+        XxHash64.HashUtf8("Acacia.Engine.Tests.Pong");
 
     private static int PingEncode(in Ping value, Span<byte> dest)
     {
@@ -414,9 +413,9 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     // (3) Wire compatibility tests -- pure managed, no FFI required.
     //
     // These are the highest-confidence portion of the suite: they prove the
-    // C# postcard encoder and the C# XxHash3 implementation produce
+    // C# postcard encoder and the C# XxHash64 type ids produce
     // byte-identical output to the Rust side for fixed inputs. The Rust
-    // side is locked at crates/acacia-net/src/core/message.rs::
+    // side is locked at crates/acacia-net/src/tests/core/message/mod.rs::
     // message_type_id_snapshot_locked_value -- if either C# or Rust drifts,
     // one of these tests fires.
     // -----------------------------------------------------------------------
@@ -454,28 +453,26 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     [Fact]
     public void WireCompat_MessageTypeId_MatchesRustSnapshotProbe()
     {
-        // The Rust side locks xxh3_64("acacia_net::core::message::SnapshotProbe")
-        // at crates/acacia-net/src/core/message.rs::
-        // message_type_id_snapshot_locked_value to 0x7b449b1ab6e5c385.
+        // The Rust side locks MessageTypeId::from_path("acacia_net::core::message",
+        // "SnapshotProbe") in crates/acacia-net/src/tests/core/message/mod.rs::
+        // message_type_id_snapshot_locked_value to 0x690d569cf5e12345.
         // Computing the same hash from C# proves the algorithms are bit-for-bit
         // identical and that no transformation has been applied to the input
         // bytes. This is the canonical Rust<->C# hash compatibility check.
-        ulong csharpHash = XxHash3.HashUtf8("acacia_net::core::message::SnapshotProbe");
-        Assert.Equal(0x7b449b1ab6e5c385UL, csharpHash);
+        ulong csharpHash = XxHash64.HashUtf8("acacia_net::core::message::SnapshotProbe");
+        Assert.Equal(0x690D569CF5E12345UL, csharpHash);
     }
 
     [Fact]
     public void WireCompat_MessageTypeId_IsStableAcrossRuns()
     {
-        // The C# convention is xxh3_64("{Namespace}::{TypeName}") per
-        // crates/acacia-net/src/ffi.rs. The Rust side uses module_path!() + "::" + type_name.
-        // For the C# Ping declared at namespace Acacia.Engine.Tests, the canonical
-        // path is "Acacia.Engine.Tests::Ping". Locking the resulting C# id here
-        // ensures the value does not drift across builds; matching it from the
-        // Rust side requires aligning the module path string (the test fixture
-        // namespaces differ, so we lock the C# value independently).
-        ulong a = XxHash3.HashUtf8("Acacia.Engine.Tests::Ping");
-        ulong b = XxHash3.HashUtf8("Acacia.Engine.Tests::Ping");
+        // The C# id is xxh64 of the canonical type name; the Rust side hashes
+        // module_path!() + "::" + type_name, or "{namespace}.{TypeName}" for a
+        // #[net_message(namespace = ...)] type. For the C# Ping declared at
+        // namespace Acacia.Engine.Tests, the canonical name is
+        // "Acacia.Engine.Tests.Ping".
+        ulong a = XxHash64.HashUtf8("Acacia.Engine.Tests.Ping");
+        ulong b = XxHash64.HashUtf8("Acacia.Engine.Tests.Ping");
         Assert.Equal(a, b);
         Assert.NotEqual(0UL, a);
         // The two distinct types must hash differently.

@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
@@ -28,6 +29,72 @@ namespace Acacia.SourceGenerator
         /// </summary>
         internal static string FullName(this ISymbol symbol) =>
             symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", string.Empty);
+
+        /// <summary>
+        /// The one spelling every type id hashes: fully qualified without <c>global::</c>,
+        /// special types by CLR name, nested types joined with <c>.</c>, generic arguments
+        /// spelled the same way and separated by <c>,</c> without spaces, arrays as
+        /// <c>System.Int32[]</c>: <c>Game.Pair&lt;System.Int32,System.String&gt;</c>,
+        /// <c>Game.Outer.Inner</c>. A global-namespace type is its bare name.
+        /// </summary>
+        internal static string CanonicalName(this ITypeSymbol type)
+        {
+            var builder = new StringBuilder();
+            AppendCanonicalName(builder, type);
+            return builder.ToString();
+        }
+
+        /// <summary>The type id of <paramref name="canonicalName"/>: xxh64, seed 0, of its UTF-8 bytes.</summary>
+        internal static ulong TypeId(string canonicalName) => XxHash64.HashUtf8(canonicalName);
+
+        private static void AppendCanonicalName(StringBuilder builder, ITypeSymbol type)
+        {
+            switch (type)
+            {
+                case IArrayTypeSymbol array:
+                    AppendCanonicalName(builder, array.ElementType);
+                    builder.Append('[').Append(',', array.Rank - 1).Append(']');
+                    return;
+                case IPointerTypeSymbol pointer:
+                    AppendCanonicalName(builder, pointer.PointedAtType);
+                    builder.Append('*');
+                    return;
+                case INamedTypeSymbol named:
+                    if (named.ContainingType != null)
+                    {
+                        AppendCanonicalName(builder, named.ContainingType);
+                        builder.Append('.');
+                    }
+                    else
+                    {
+                        AppendNamespace(builder, named.ContainingNamespace);
+                    }
+                    builder.Append(named.Name);
+                    if (named.TypeArguments.Length > 0)
+                    {
+                        builder.Append('<');
+                        for (int i = 0; i < named.TypeArguments.Length; i++)
+                        {
+                            if (i > 0)
+                                builder.Append(',');
+                            AppendCanonicalName(builder, named.TypeArguments[i]);
+                        }
+                        builder.Append('>');
+                    }
+                    return;
+                default:
+                    builder.Append(type.Name);
+                    return;
+            }
+        }
+
+        private static void AppendNamespace(StringBuilder builder, INamespaceSymbol? ns)
+        {
+            if (ns == null || ns.IsGlobalNamespace)
+                return;
+            AppendNamespace(builder, ns.ContainingNamespace);
+            builder.Append(ns.Name).Append('.');
+        }
 
         /// <summary>
         /// True when <paramref name="symbol"/> is the type <paramref name="name"/> declared in

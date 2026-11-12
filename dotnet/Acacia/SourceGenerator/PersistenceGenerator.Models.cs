@@ -144,7 +144,7 @@ namespace Acacia.SourceGenerator
                     return null;
                 }
 
-                string fullyQualifiedName = codeName.Replace("global::", string.Empty);
+                string fullyQualifiedName = symbol.CanonicalName();
                 TypeModel model = new TypeModel(
                     fullyQualifiedName,
                     codeName,

@@ -376,9 +376,7 @@ namespace Acacia.SourceGenerator
         {
             if (GeneratorTypes.InheritsFrom(componentType, BehaviourName))
             {
-                string fullName = componentType
-                    .ClrName();
-                return ScriptDescriptorKey(fullName);
+                return ScriptDescriptorKey(componentType.CanonicalName());
             }
 
             return DefaultDescriptorKeyForComponent(componentType.Name);

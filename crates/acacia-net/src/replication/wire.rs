@@ -65,11 +65,7 @@ pub struct ReplicatedTypeId(pub u64);
 
 impl ReplicatedTypeId {
     pub fn from_path(module_path: &str, type_name: &str) -> Self {
-        let mut input = String::with_capacity(module_path.len() + 2 + type_name.len());
-        input.push_str(module_path);
-        input.push_str("::");
-        input.push_str(type_name);
-        Self(xxhash_rust::xxh3::xxh3_64(input.as_bytes()))
+        Self(crate::core::message::path_hash(module_path, type_name))
     }
 
     pub fn raw(self) -> u64 {

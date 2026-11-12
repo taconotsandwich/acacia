@@ -149,7 +149,7 @@ fn check_field_attributes(
 /// Check one inspector attribute: its name a derived `<crate>::<TypeIdent>`,
 /// each argument named once, and each float finite.
 fn check_inspector_attribute(name: &str, arguments: &[InspectorArgument]) -> Result<(), String> {
-    if ScriptName::parse(name).is_err() {
+    if ScriptName::parse_rust(name).is_err() {
         return Err(format!(
             "has an inspector attribute named `{name}`, which is not a `<crate>::<Type>` name"
         ));

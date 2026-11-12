@@ -59,10 +59,8 @@ namespace Acacia.SourceGenerator
             }
 
             string codeQualifiedName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullyQualifiedName = codeQualifiedName.Replace("global::", string.Empty);
-
-            byte[] nameBytes = Encoding.UTF8.GetBytes(fullyQualifiedName);
-            ulong typeId = XxHash64.Hash(nameBytes);
+            string fullyQualifiedName = symbol.CanonicalName();
+            ulong typeId = GeneratorTypes.TypeId(fullyQualifiedName);
 
             // Distinct nested plain-class types reachable from this asset's fields (transitively).
             // Keyed by code-qualified name so a type shared across fields emits one populate helper.

@@ -84,13 +84,13 @@ namespace Acacia.SourceGenerator
                     while (true)
                     {
                         INamedTypeSymbol? symbol = _queuedTypes.Keys
-                            .Where(candidate => !_builtTypes.ContainsKey(candidate.ClrName()))
-                            .OrderBy(type => type.ClrName(), StringComparer.Ordinal)
+                            .Where(candidate => !_builtTypes.ContainsKey(candidate.CanonicalName()))
+                            .OrderBy(type => type.CanonicalName(), StringComparer.Ordinal)
                             .FirstOrDefault();
                         if (symbol == null)
                             break;
 
-                        string fullName = symbol.ClrName();
+                        string fullName = symbol.CanonicalName();
                         List<FixedNativeFieldInfo> fixedFields = CollectFixedNativeFields(
                             symbol,
                             _compilation,
@@ -111,7 +111,7 @@ namespace Acacia.SourceGenerator
                             new ReferenceTypeInfo(
                                 fullName,
                                 symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                                XxHash64.Hash(Encoding.UTF8.GetBytes(fullName)),
+                                GeneratorTypes.TypeId(fullName),
                                 fixedFields,
                                 dynamicFields,
                                 aggregateFields,

@@ -2,8 +2,8 @@
 // surface and emits NetworkRegistration.g.cs:
 //
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
-//     matching the Rust derive in acacia-net-derive) plus Encode/Decode
+//     generate a {Type}_Net helper with MessageTypeId (the type id of the
+//     canonical type name) plus Encode/Decode
 //     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
@@ -20,11 +20,9 @@
 //     metadata; the sibling Network-static-API exposes the runtime helpers
 //     that consult NetworkRegistration.SideForMethod(...) at the call site.
 //
-// MessageTypeId computation: xxh3_64 of "{Namespace}::{TypeName}" -- this
-// matches the convention documented in crates/acacia-net/src/ffi.rs
-// (the "Convention for C# types" subsection of the MessageTypeId section)
-// and what core/message.rs:MessageTypeId::from_path produces for the Rust
-// derive when its module_path!() matches.
+// MessageTypeId computation: xxh64 (seed 0) of the canonical type name
+// (GeneratorTypes.CanonicalName, e.g. "Game.Combat.RequestFire"), the same
+// hash Rust's MessageTypeId::from_path applies to "{module_path}::{TypeName}".
 
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -248,17 +246,8 @@ namespace Acacia.SourceGenerator
                 return null;
 
             string codeQualifiedName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullyQualifiedName = codeQualifiedName.Replace("global::", string.Empty);
-
-            // Compute MessageTypeId = xxh3_64("{Namespace}::{TypeName}") per
-            // crates/acacia-net/src/ffi.rs.
-            string namespacePath = symbol.ContainingNamespace.IsGlobalNamespace
-                ? string.Empty
-                : symbol.ContainingNamespace.ToDisplayString();
-            string pathInput = namespacePath.Length > 0
-                ? namespacePath + "::" + symbol.Name
-                : symbol.Name;
-            ulong messageTypeId = XxHash3.HashUtf8(pathInput);
+            string fullyQualifiedName = symbol.CanonicalName();
+            ulong messageTypeId = GeneratorTypes.TypeId(fullyQualifiedName);
 
             // Collect fields in declaration order (the postcard wire layout is
             // field-order concatenation with no length prefix for structs).
@@ -312,7 +301,6 @@ namespace Acacia.SourceGenerator
                 fullyQualifiedName,
                 codeQualifiedName,
                 symbol.Name,
-                pathInput,
                 messageTypeId,
                 kind.Value,
                 isStruct,

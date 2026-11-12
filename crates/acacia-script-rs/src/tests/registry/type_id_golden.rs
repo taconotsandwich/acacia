@@ -3,18 +3,16 @@
 //! A script's id is `xxh64(name, 0)` over the UTF-8 bytes of its name, taken
 //! through the one canonical path,
 //! [`acacia_scripting_core::ScriptTypeId::from_name`]. Rust scripts hash
-//! `<crate>::<TypeIdent>`; C# scripts hash their fully-qualified
-//! `Namespace.TypeName`. The two front-ends share a single hash space, so a
+//! `<crate>::<TypeIdent>`; C# types hash their canonical name
+//! (`GeneratorTypes.CanonicalName`): `Namespace.TypeName`, or the bare
+//! `TypeName` in the global namespace. The two front-ends share a single hash space, so a
 //! Rust host and a C# assembly agree on ids only while both sides hash exactly
 //! these bytes with exactly this function and seed.
 //!
 //! The C# half of the contract lives in the source generator: the seed-0
 //! xxHash64 implementation in `dotnet/Acacia/SourceGenerator/XxHash64.cs` and
-//! its callers in
-//! `dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.Discovery.cs`,
-//! `BehaviourRegistrationGenerator.ReferenceModel.cs`,
-//! `BehaviourRegistrationGenerator.ReferenceModel.Layout.cs` and
-//! `BehaviourRegistrationGenerator.RegistrationEmission.cs`.
+//! `GeneratorTypes.TypeId` in `dotnet/Acacia/SourceGenerator/GeneratorTypes.cs`,
+//! which every generator that emits a type id calls.
 //!
 //! Every literal below is a wire value, not an implementation detail. A
 //! failure here means the Rust side stopped producing the ids the C# generator
@@ -91,10 +89,12 @@ const GOLDEN: &[Golden] = &[
         id: 0x1CAD_CD16_870C_9774,
     },
     // Names the C# generators emit per type shape, pinned with the same ids in
-    // `dotnet/Acacia/Engine/Tests/SourceGeneratorTests.TypeIdPins.cs`. Scripts
-    // and data assets use the C# spelling without `global::`; reference
-    // implementers use the CLR spelling (`System.Int32`), nested types joined
-    // with `.`. Nested and generic scripts are rejected and get no id.
+    // `dotnet/Acacia/Engine/Tests/SourceGeneratorTests.TypeIdPins.cs` and
+    // `SourceGeneratorTests.TypeIdShapes.cs`. Every site spells a type by its
+    // canonical name: no `global::`, CLR names (`System.Int32`), closed generic
+    // arguments joined by `,` without spaces, nested types joined with `.`,
+    // keyword escapes dropped (`@class` is `class`). Nested and generic scripts
+    // are rejected and get no id.
     Golden {
         name: "TypeIdGame.Owner",
         id: 0x39DB_3C66_1087_CFBA,
@@ -139,6 +139,22 @@ const GOLDEN: &[Golden] = &[
         name: "GlobalData",
         id: 0xB1A4_7F76_6C9A_0658,
     },
+    Golden {
+        name: "Shapes.Pair<System.Int32,System.String>",
+        id: 0xE21A_17AE_EF25_91EE,
+    },
+    Golden {
+        name: "Shapes.Outer.Ability",
+        id: 0x8C4D_21E6_B32D_F95F,
+    },
+    Golden {
+        name: "Shapes.class",
+        id: 0x208E_7E97_4426_98C5,
+    },
+    Golden {
+        name: "ShapeScript",
+        id: 0x4DA9_981D_5C19_29E9,
+    },
 ];
 
 /// The Rust-form names above, split the way the derive macro splits them:
@@ -158,9 +174,8 @@ const RUST_PARTS: &[(&str, &str, &str)] = &[
 /// hash space.
 const CS_NAMES: &[&str] = &["MyGame.Player", "TestGame.Mover", "MyGame.Gameplay.Player"];
 
-/// C# generator names by shape, with what [`ScriptName::parse`] makes of
-/// them. A global-namespace C# name has no `.`, so it is not recognised as a
-/// C# name: it fails as a one-segment Rust name instead.
+/// C# generator names with a namespace, with what [`ScriptName::parse`]
+/// makes of them.
 const CS_GENERATED: &[(&str, ScriptNameError)] = &[
     ("TypeIdGame.Owner", ScriptNameError::CsSeparator),
     ("TypeIdGame.TopAbility", ScriptNameError::CsSeparator),
@@ -179,13 +194,17 @@ const CS_GENERATED: &[(&str, ScriptNameError)] = &[
     ),
     ("TypeIdData.TopData", ScriptNameError::CsSeparator),
     ("TypeIdData.Armory.Blade", ScriptNameError::CsSeparator),
-    ("GlobalScript", ScriptNameError::NotTwoSegments { found: 1 }),
     (
-        "GlobalAbility",
-        ScriptNameError::NotTwoSegments { found: 1 },
+        "Shapes.Pair<System.Int32,System.String>",
+        ScriptNameError::CsSeparator,
     ),
-    ("GlobalData", ScriptNameError::NotTwoSegments { found: 1 }),
+    ("Shapes.Outer.Ability", ScriptNameError::CsSeparator),
+    ("Shapes.class", ScriptNameError::CsSeparator),
 ];
+
+/// C# generator names in the global namespace: one identifier, which
+/// [`ScriptName::parse`] accepts with the id the C# generator emits.
+const CS_GLOBAL: &[&str] = &["GlobalScript", "GlobalAbility", "GlobalData", "ShapeScript"];
 
 /// Rust and C# spellings of one logical type. Distinct byte strings, so
 /// distinct ids - the two front-ends never collide over "the same" type.
@@ -253,6 +272,15 @@ fn cs_generated_names_hash_here_and_parse_as_pinned() {
     for (name, error) in CS_GENERATED {
         assert_eq!(ScriptTypeId::from_name(name).0, pinned(name), "{name:?}");
         assert_eq!(&ScriptName::parse(name).unwrap_err(), error, "{name:?}");
+    }
+}
+
+#[test]
+fn cs_global_names_parse_with_their_pinned_ids() {
+    for name in CS_GLOBAL {
+        let parsed = ScriptName::parse(name).unwrap();
+        assert_eq!(parsed.as_str(), *name);
+        assert_eq!(parsed.type_id().0, pinned(name), "{name:?}");
     }
 }
 

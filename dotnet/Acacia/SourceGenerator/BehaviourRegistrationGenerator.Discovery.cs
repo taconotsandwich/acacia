@@ -35,11 +35,10 @@ namespace Acacia.SourceGenerator
             }
 
             string codeQualifiedName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullyQualifiedName = codeQualifiedName.Replace("global::", string.Empty);
+            string fullyQualifiedName = symbol.CanonicalName();
             string dimension = GetScriptDimension(symbol);
 
-            byte[] nameBytes = Encoding.UTF8.GetBytes(fullyQualifiedName);
-            ulong typeId = XxHash64.Hash(nameBytes);
+            ulong typeId = GeneratorTypes.TypeId(fullyQualifiedName);
 
             ushort callbackMask = ComputeCallbackMask(symbol);
 

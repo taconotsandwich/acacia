@@ -76,11 +76,22 @@ namespace Acacia.SourceGenerator
             return result.ToString();
         }
 
-        /// <summary>The last dot-separated segment of <paramref name="fullyQualifiedName"/>.</summary>
+        /// <summary>
+        /// The last dot-separated segment of <paramref name="fullyQualifiedName"/>, generic
+        /// arguments included: <c>Game.Pair&lt;System.Int32,System.String&gt;</c> is
+        /// <c>Pair&lt;System.Int32,System.String&gt;</c>.
+        /// </summary>
         internal static string SimpleName(string fullyQualifiedName)
         {
-            int lastDot = fullyQualifiedName.LastIndexOf('.');
-            return lastDot >= 0 ? fullyQualifiedName.Substring(lastDot + 1) : fullyQualifiedName;
+            int depth = 0;
+            for (int i = fullyQualifiedName.Length - 1; i >= 0; i--)
+            {
+                char c = fullyQualifiedName[i];
+                if (c == '>') depth++;
+                else if (c == '<') depth--;
+                else if (c == '.' && depth == 0) return fullyQualifiedName.Substring(i + 1);
+            }
+            return fullyQualifiedName;
         }
 
         /// <summary>

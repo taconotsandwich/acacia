@@ -153,9 +153,7 @@ namespace Acacia.SourceGenerator
                     ulong? scriptTypeId = null;
                     if (GeneratorTypes.InheritsFrom(requiredType, BehaviourName))
                     {
-                        string name = requiredType
-                            .FullName();
-                        scriptTypeId = XxHash64.Hash(Encoding.UTF8.GetBytes(name));
+                        scriptTypeId = GeneratorTypes.TypeId(requiredType.CanonicalName());
                     }
                     required.Add(new RequiredComponentInfo(key, scriptTypeId));
                 }

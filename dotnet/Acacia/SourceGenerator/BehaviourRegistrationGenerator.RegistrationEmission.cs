@@ -507,21 +507,6 @@ namespace Acacia.SourceGenerator
             return sb.ToString();
         }
 
-        private static string GetStructSimpleName(string codeQualifiedName)
-        {
-            string name = codeQualifiedName;
-            if (name.StartsWith("global::"))
-            {
-                name = name.Substring("global::".Length);
-            }
-            int lastDot = name.LastIndexOf('.');
-            if (lastDot >= 0)
-            {
-                name = name.Substring(lastDot + 1);
-            }
-            return name.Replace("+", "_");
-        }
-
         private static string GetFieldAccessorSuffix(string fieldName)
             => SanitizeIdentifier(fieldName);
 

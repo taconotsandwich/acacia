@@ -115,7 +115,7 @@ namespace Acacia.SourceGenerator
             {
                 BehaviourInfo b = serBehaviours[i];
                 string varName = $"__{i}";
-                string methodName = $"DeserializeFields_{GetStructSimpleName(b.CodeQualifiedName)}";
+                string methodName = $"DeserializeFields_{GeneratorNaming.Mangle(b.FullyQualifiedName)}";
                 sb.AppendLine($"            if (runtimeType == typeof({b.CodeQualifiedName}))");
                 sb.AppendLine("            {");
                 sb.AppendLine($"                {methodName}(({b.CodeQualifiedName})instance, reader, fieldCount);");
@@ -131,7 +131,7 @@ namespace Acacia.SourceGenerator
             for (int i = 0; i < serBehaviours.Count; i++)
             {
                 BehaviourInfo b = serBehaviours[i];
-                string methodName = $"DeserializeFields_{GetStructSimpleName(b.CodeQualifiedName)}";
+                string methodName = $"DeserializeFields_{GeneratorNaming.Mangle(b.FullyQualifiedName)}";
                 List<SerializableFieldInfo> inlineFields = GetPersistedInlineFields(b);
 
                 sb.AppendLine($"        private static void {methodName}({b.CodeQualifiedName} obj, BinaryReader reader, int fieldCount)");
@@ -229,8 +229,10 @@ namespace Acacia.SourceGenerator
                 if (fields.Count == 0)
                     continue;
 
-                string namespaceName = GetNamespaceName(b.FullyQualifiedName);
-                string className = GeneratorNaming.SimpleName(b.FullyQualifiedName);
+                // The C# spelling, which keeps keyword escapes such as @class.
+                string codeName = b.CodeQualifiedName.Replace("global::", string.Empty);
+                string namespaceName = GetNamespaceName(codeName);
+                string className = GeneratorNaming.SimpleName(codeName);
                 if (!string.IsNullOrEmpty(namespaceName))
                 {
                     sb.AppendLine($"namespace {namespaceName}");

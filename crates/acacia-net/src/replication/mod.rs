@@ -13,7 +13,7 @@
 //! - `ReplicationMessage` / `ReplicationAck` wire types.
 //!
 //! Internals:
-//! - `wire`: serde-defined wire types and the `ReplicatedTypeId` (xxh3 path
+//! - `wire`: serde-defined wire types and the `ReplicatedTypeId` (xxh64 path
 //!   hash, parallel to `MessageTypeId`).
 //! - `ticks`: entity-stable replication ticks that survive archetype moves.
 //! - `acks`: per-connection baseline + ack state on the server, plus a

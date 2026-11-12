@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 
 use acacia_scripting_core::CallbackMask;
 
-use crate::identity::{ScriptName, is_rust_ident};
+use crate::identity::ScriptName;
 use crate::mask::Callback;
 use crate::registry::records::{AccessList, CallbackThunk, ScriptRecord};
 use crate::registry::{RegistryError, ScriptTypeEntry};
@@ -52,10 +52,11 @@ fn record_slot(record: &ScriptRecord, cb: Callback) -> Option<CallbackThunk> {
 pub(in crate::registry) fn build_entry(
     record: &ScriptRecord,
 ) -> Result<ScriptTypeEntry, RegistryError> {
-    let name = ScriptName::parse(record.name).map_err(|source| RegistryError::InvalidName {
-        raw: record.name.to_owned(),
-        source,
-    })?;
+    let name =
+        ScriptName::parse_rust(record.name).map_err(|source| RegistryError::InvalidName {
+            raw: record.name.to_owned(),
+            source,
+        })?;
 
     // Mask must agree with every thunk slot, both directions. The record
     // builder derives the mask from the slots, so this only ever catches a
@@ -120,7 +121,7 @@ pub(in crate::registry) fn build_entry(
         .collect::<Vec<String>>();
     if let Some(required) = requires
         .iter()
-        .find(|required| ScriptName::parse(required).is_err() && !is_rust_ident(required))
+        .find(|required| ScriptName::parse(required).is_err())
     {
         return Err(RegistryError::MalformedManifest {
             reason: alloc::format!(

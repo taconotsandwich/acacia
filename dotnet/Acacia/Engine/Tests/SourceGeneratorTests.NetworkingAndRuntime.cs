@@ -64,14 +64,13 @@ public partial class SourceGeneratorTests
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
         string source = generated.SourceText.ToString();
 
-        // MessageTypeId hashes match xxh3-64 of the namespace-qualified path
-        // (validated against the Rust derive's input convention).
-        ulong requestFireHash = XxHash3.HashUtf8("MyGame.Combat::RequestFire");
-        ulong chatMessageHash = XxHash3.HashUtf8("MyGame.Combat::ChatMessage");
+        // MessageTypeId is the type id of the canonical type name.
+        ulong requestFireHash = XxHash64.HashUtf8("MyGame.Combat.RequestFire");
+        ulong chatMessageHash = XxHash64.HashUtf8("MyGame.Combat.ChatMessage");
 
         Assert.Contains($"public const ulong MessageTypeId = 0x{requestFireHash:X16}UL;", source);
         Assert.Contains($"public const ulong MessageTypeId = 0x{chatMessageHash:X16}UL;", source);
-        Assert.Contains($"new MessageEntry(0x{requestFireHash:X16}UL, \"MyGame.Combat::RequestFire\", \"MyGame.Combat.RequestFire\", 2, 0),", source);
+        Assert.Contains($"new MessageEntry(0x{requestFireHash:X16}UL, \"MyGame.Combat.RequestFire\", 2, 0),", source);
         Assert.Contains("(global::Acacia.Engine.Networking.ChannelKind)2,", source);
         Assert.Contains("internal static class RequestFire_Net", source);
         Assert.Contains("internal static class ChatMessage_Net", source);

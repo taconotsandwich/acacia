@@ -2,8 +2,8 @@
 // surface and emits NetworkRegistration.g.cs:
 //
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
-//     matching the Rust derive in acacia-net-derive) plus Encode/Decode
+//     generate a {Type}_Net helper with MessageTypeId (the type id of the
+//     canonical type name) plus Encode/Decode
 //     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
@@ -20,11 +20,9 @@
 //     metadata; the sibling Network-static-API exposes the runtime helpers
 //     that consult NetworkRegistration.SideForMethod(...) at the call site.
 //
-// MessageTypeId computation: xxh3_64 of "{Namespace}::{TypeName}" -- this
-// matches the convention documented in crates/acacia-net/src/ffi.rs
-// (the "Convention for C# types" subsection of the MessageTypeId section)
-// and what core/message.rs:MessageTypeId::from_path produces for the Rust
-// derive when its module_path!() matches.
+// MessageTypeId computation: xxh64 (seed 0) of the canonical type name
+// (GeneratorTypes.CanonicalName, e.g. "Game.Combat.RequestFire"), the same
+// hash Rust's MessageTypeId::from_path applies to "{module_path}::{TypeName}".
 
 using System.Collections.Generic;
 using System.Linq;
@@ -213,7 +211,6 @@ namespace Acacia.SourceGenerator
             public string FullyQualifiedName { get; }
             public string CodeQualifiedName { get; }
             public string SimpleName { get; }
-            public string PathName { get; }
             public ulong MessageTypeId { get; }
             public NetMessageKind Kind { get; }
             public bool IsStruct { get; }
@@ -227,7 +224,6 @@ namespace Acacia.SourceGenerator
                 string fullyQualifiedName,
                 string codeQualifiedName,
                 string simpleName,
-                string pathName,
                 ulong messageTypeId,
                 NetMessageKind kind,
                 bool isStruct,
@@ -240,7 +236,6 @@ namespace Acacia.SourceGenerator
                 FullyQualifiedName = fullyQualifiedName;
                 CodeQualifiedName = codeQualifiedName;
                 SimpleName = simpleName;
-                PathName = pathName;
                 MessageTypeId = messageTypeId;
                 Kind = kind;
                 IsStruct = isStruct;

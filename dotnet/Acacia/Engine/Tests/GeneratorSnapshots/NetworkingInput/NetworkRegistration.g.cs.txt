@@ -11,12 +11,12 @@ using Acacia.Engine.Networking;
 namespace Acacia.Engine.Generated
 {
     /// <summary>
-    /// Generated codec for <see cref="Game.ChatMessage"/>.
-    /// MessageTypeId = xxh3-64("Game::ChatMessage").
+    /// Generated codec for <see cref="global::Game.ChatMessage"/>.
+    /// MessageTypeId = xxh64("Game.ChatMessage").
     /// </summary>
     internal static class ChatMessage_Net
     {
-        public const ulong MessageTypeId = 0x0E4929988ADC0452UL;
+        public const ulong MessageTypeId = 0x6F9275B5D03D2BECUL;
 
         public static byte[] Encode(in global::Game.ChatMessage message)
         {
@@ -68,12 +68,11 @@ namespace Acacia.Engine.Generated
         public readonly struct MessageEntry
         {
             public readonly ulong TypeId;
-            public readonly string PathName;
             public readonly string TypeFullName;
             public readonly byte DefaultChannel;
             public readonly byte MessageKind; // 0=NetMessage, 1=ServerRpc, 2=ClientRpc
-            public MessageEntry(ulong typeId, string pathName, string typeFullName, byte channel, byte kind)
-            { TypeId = typeId; PathName = pathName; TypeFullName = typeFullName; DefaultChannel = channel; MessageKind = kind; }
+            public MessageEntry(ulong typeId, string typeFullName, byte channel, byte kind)
+            { TypeId = typeId; TypeFullName = typeFullName; DefaultChannel = channel; MessageKind = kind; }
         }
 
         public readonly struct RpcEntry
@@ -104,7 +103,7 @@ namespace Acacia.Engine.Generated
 
         public static readonly MessageEntry[] Messages = new MessageEntry[]
         {
-            new MessageEntry(0x0E4929988ADC0452UL, "Game::ChatMessage", "Game.ChatMessage", 2, 0),
+            new MessageEntry(0x6F9275B5D03D2BECUL, "Game.ChatMessage", 2, 0),
         };
 
         public static readonly RpcEntry[] Rpcs = new RpcEntry[]
@@ -160,7 +159,7 @@ namespace Acacia.Engine.Generated
 
         // -------- typed send helpers (one per [NetMessage] / RPC type) --------
         /// <summary>
-        /// Encode + transmit <see cref="Game.ChatMessage"/> via the raw-bytes FFI path.
+        /// Encode + transmit <see cref="global::Game.ChatMessage"/> via the raw-bytes FFI path.
         /// </summary>
         internal static uint Send(ulong connection, in global::Game.ChatMessage message, byte channel = 2)
         {
@@ -168,7 +167,7 @@ namespace Acacia.Engine.Generated
             return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine.Networking.ClientId(connection), global::Acacia.Engine.Generated.ChatMessage_Net.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);
         }
 
-        /// <summary>Broadcast <see cref="Game.ChatMessage"/> to all peers.</summary>
+        /// <summary>Broadcast <see cref="global::Game.ChatMessage"/> to all peers.</summary>
         internal static uint Broadcast(in global::Game.ChatMessage message, byte channel = 2)
         {
             byte[] bytes = global::Acacia.Engine.Generated.ChatMessage_Net.Encode(in message);

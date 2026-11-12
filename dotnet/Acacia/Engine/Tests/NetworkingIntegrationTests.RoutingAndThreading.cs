@@ -87,10 +87,11 @@ public sealed partial class NetworkingIntegrationTests
         Assert.Equal(original.Seq, decoded.Seq);
         Assert.Equal(original.Ok, decoded.Ok);
 
-        // The MessageTypeId is xxh3-64("Acacia.Engine.Tests::Ack"), exactly
-        // what the FFI convention requires; computing the same hash from
-        // C# proves the generator did not silently drift the path.
-        ulong expected = XxHash3.HashUtf8("Acacia.Engine.Tests::Ack");
+        // The MessageTypeId is xxh64("Acacia.Engine.Tests.Ack"), the type id
+        // of the canonical name; the Rust derive with
+        // #[net_message(namespace = "Acacia.Engine.Tests")] pins the same id
+        // and bytes (crates/acacia-net/tests/integration/net_core/codec.rs).
+        ulong expected = XxHash64.HashUtf8("Acacia.Engine.Tests.Ack");
         Assert.Equal(global::Acacia.Engine.Generated.Ack_Net.MessageTypeId, expected);
     }
 
@@ -226,7 +227,7 @@ public sealed partial class NetworkingIntegrationTests
     /// for every `[NetMessage]` struct as part of its module-initializer
     /// emit. The `[NetMessage] ChatLine` declared above must therefore be
     /// resolvable through `NetTypeRegistry.GetTypeId&lt;ChatLine&gt;()`,
-    /// matching the deterministic xxh3-64 of its namespace-qualified path.
+    /// matching the type id of its canonical name.
     /// </summary>
     [Fact]
     public void W85_A1_GeneratorEmitsRegisterCall_ForNetMessageTypes()
@@ -237,7 +238,7 @@ public sealed partial class NetworkingIntegrationTests
 
         // Looking up the type id must not throw "X was not registered".
         ulong id = NetTypeRegistry.GetTypeId<ChatLine>();
-        ulong expected = XxHash3.HashUtf8("Acacia.Engine.Tests::ChatLine");
+        ulong expected = XxHash64.HashUtf8("Acacia.Engine.Tests.ChatLine");
         Assert.Equal(expected, id);
     }
 
