@@ -57,6 +57,9 @@ namespace Acacia.SourceGenerator
             EntityRef, AssetRef, Color,
             // A [Serializable] struct with its own codec (NetworkingGenerator.Codecs.cs).
             Struct,
+            // A struct that implements INetSerializable and writes and reads
+            // itself (Engine/Networking/NetSerializable.cs).
+            NetSerializable,
             // A FixedStep frame the input generator emits, which writes and
             // reads itself (NetworkingGenerator.InputFrames.cs).
             InputFrame,

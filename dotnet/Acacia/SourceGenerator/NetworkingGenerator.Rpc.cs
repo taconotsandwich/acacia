@@ -24,6 +24,9 @@ namespace Acacia.SourceGenerator
                     return "struct<" + string.Join(",", type.Struct!.Fields.Select(field => RpcWireType(field.Type))) + ">";
                 case NetFieldKind.InputFrame:
                     return "frame<" + type.LayoutHash.ToString("x16") + ">";
+                case NetFieldKind.NetSerializable:
+                    // The generator cannot see a hand-written layout, so the type names it.
+                    return "netserializable<" + type.CanonicalName + ">";
                 default:
                     return type.Kind.ToString().ToLowerInvariant();
             }

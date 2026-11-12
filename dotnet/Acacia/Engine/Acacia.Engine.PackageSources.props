@@ -470,6 +470,7 @@
     <Compile Include="Networking/AcaciaNet.cs" />
     <Compile Include="Networking/AcaciaNetPostcard.cs" />
     <Compile Include="Networking/AcaciaNetPostcard.EngineTypes.cs" />
+    <Compile Include="Networking/NetSerializable.cs" />
     <Compile Include="Networking/ManagedNetWire.cs" />
     <Compile Include="Networking/ManagedWebSocketBudget.cs" />
     <Compile Include="Networking/ManagedWebSocketNetBackend.Connection.cs" />

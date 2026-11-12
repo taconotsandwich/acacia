@@ -1,6 +1,7 @@
 // How field and parameter types go on the wire. A type is classified once
 // into a NetWireType: a primitive, math struct or engine type written inline, an array,
-// List<T> or Nullable<T> of an element, or an enum or [Serializable] struct,
+// List<T> or Nullable<T> of an element, a struct that implements
+// INetSerializable and writes itself, or an enum or [Serializable] struct,
 // closed generic ones included, that has its own codec in the generated
 // NetworkCodecs class. A struct's fields come
 // in declaration order through GeneratorFields, so a struct from another
@@ -33,7 +34,8 @@ namespace Acacia.SourceGenerator
                 NetWireType? element = null,
                 NetStructCodec? structCodec = null,
                 NetEnumCodec? enumCodec = null,
-                ulong layoutHash = 0)
+                ulong layoutHash = 0,
+                string canonicalName = "")
             {
                 Kind = kind;
                 CodeType = codeType;
@@ -41,6 +43,7 @@ namespace Acacia.SourceGenerator
                 Struct = structCodec;
                 Enum = enumCodec;
                 LayoutHash = layoutHash;
+                CanonicalName = canonicalName;
             }
 
             public NetFieldKind Kind { get; }
@@ -54,6 +57,8 @@ namespace Acacia.SourceGenerator
             public NetEnumCodec? Enum { get; }
             /// <summary>An input frame's layout hash, which joins the RPC signature.</summary>
             public ulong LayoutHash { get; }
+            /// <summary>The canonical name of a hand-written codec's type, which joins the RPC signature.</summary>
+            public string CanonicalName { get; }
         }
 
         /// <summary>The codec of one [Serializable] struct: its serialized fields in order.</summary>
@@ -193,7 +198,13 @@ namespace Acacia.SourceGenerator
                     return null;
                 }
                 if (type is INamedTypeSymbol named && named.TypeKind == TypeKind.Struct)
+                {
+                    // A hand-written codec takes priority over the one the
+                    // generator would build from a [Serializable] struct's fields.
+                    if (named.AllInterfaces.Any(IsNetSerializable))
+                        return ClassifyNetSerializable(named, code, out reason);
                     return ClassifyStruct(named, code, out reason);
+                }
 
                 string name = type.CanonicalName();
                 reason = type.TypeKind == TypeKind.Class
@@ -293,6 +304,21 @@ namespace Acacia.SourceGenerator
                 NetWireType? element = Classify(elementType, true, out reason);
                 return element == null ? null : new NetWireType(kind, code, element);
             }
+
+            private NetWireType? ClassifyNetSerializable(INamedTypeSymbol type, string code, out string reason)
+            {
+                reason = string.Empty;
+                string name = type.CanonicalName();
+                if (!_compilation.IsSymbolAccessibleWithin(type, _compilation.Assembly))
+                {
+                    reason = $"'{name}' is not accessible to generated code";
+                    return null;
+                }
+                return new NetWireType(NetFieldKind.NetSerializable, code, canonicalName: name);
+            }
+
+            private static bool IsNetSerializable(INamedTypeSymbol type) =>
+                GeneratorTypes.IsEngineType(type, "Acacia.Engine.Networking", "INetSerializable");
 
             private NetWireType? ClassifyStruct(INamedTypeSymbol type, string code, out string reason)
             {
