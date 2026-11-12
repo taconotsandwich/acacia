@@ -37,8 +37,8 @@ public partial class SourceGeneratorTests
         [NetMessage]
         public struct ShapeMessage : INetMessage { public int Value; }
 
-        [Options]
-        public partial class ShapeOptions { public int Value { get; set; } }
+        [System.Serializable, Options]
+        public partial class ShapeOptions { public int Value; }
 
         namespace Shapes
         {
@@ -73,8 +73,8 @@ public partial class SourceGeneratorTests
             [NetMessage]
             public struct @struct : INetMessage { public int Value; }
 
-            [Options]
-            public partial class @public { public int Value { get; set; } }
+            [System.Serializable, Options]
+            public partial class @public { public int Value; }
         }
         """;
 
@@ -137,8 +137,8 @@ public partial class SourceGeneratorTests
         string persistenceSource = string.Join("\n", persistence.GeneratedSources.Select(g => g.SourceText.ToString()));
         Assert.Equal(
             new[] { ("ShapeOptions", "ShapeOptions"), ("Shapes.public", "public") },
-            Regex.Matches(persistenceSource, "new PersistenceTypeSchema\\(\\s*\"([^\"]+)\",\\s*\"([^\"]+)\"")
-                .Select(match => (match.Groups[1].Value, match.Groups[2].Value))
+            Regex.Matches(persistenceSource, "new PersistenceTypeSchema\\(\\s*\"([^\"]+)\",\\s*\"([^\"]+)\",\\s*0x([0-9A-F]{16})UL,")
+                .Select(match => (CheckedName(match.Groups[1].Value, match.Groups[3].Value), match.Groups[2].Value))
                 .Order());
     }
 

@@ -1,19 +1,17 @@
+use acacia_binary::Value;
+use acacia_binary::binary_value::{decode_table, encode_table};
+
 use super::*;
 use crate::PersistenceManager;
 
 mod golden;
 
-fn data(level: &str, playtime: f64) -> PersistenceFields {
-    PersistenceFields::from([
-        (
-            "current_level".to_owned(),
-            PersistenceValue::String(level.to_owned()),
-        ),
-        (
-            "playtime_seconds".to_owned(),
-            PersistenceValue::Float(playtime),
-        ),
-    ])
+fn data(level: &str) -> Vec<u8> {
+    encode_table(&BTreeMap::from([(
+        "current_level".to_owned(),
+        Value::String(level.to_owned()),
+    )]))
+    .unwrap()
 }
 
 #[test]
@@ -23,15 +21,16 @@ fn save_round_trip_preserves_data_and_metadata() {
     let metadata = BTreeMap::from([("character".to_owned(), "Aria".to_owned())]);
 
     manager
-        .write_save(0, data("forest_temple", 7200.0), metadata.clone())
+        .write_save(0, data("forest_temple"), metadata.clone())
         .unwrap();
     let document = manager.read_save(0).unwrap().unwrap();
 
     assert_eq!(document.schema_version, SAVE_SCHEMA);
     assert_eq!(document.metadata, metadata);
+    assert_eq!(document.data, data("forest_temple"));
     assert_eq!(
-        document.data.get("current_level"),
-        Some(&PersistenceValue::String("forest_temple".to_owned()))
+        decode_table(&document.data).unwrap().get("current_level"),
+        Some(&Value::String("forest_temple".to_owned()))
     );
 }
 
@@ -41,10 +40,10 @@ fn save_slots_are_isolated() {
     let manager = PersistenceManager::filesystem(dir.path(), 5);
 
     manager
-        .write_save(0, data("first", 1.0), BTreeMap::new())
+        .write_save(0, data("first"), BTreeMap::new())
         .unwrap();
     manager
-        .write_save(2, data("third", 3.0), BTreeMap::new())
+        .write_save(2, data("third"), BTreeMap::new())
         .unwrap();
 
     assert!(manager.save_exists(0).unwrap());
@@ -58,12 +57,11 @@ fn list_save_slots_reports_metadata() {
     let manager = PersistenceManager::filesystem(dir.path(), 10);
     let metadata = BTreeMap::from([
         ("character".to_owned(), "Aria".to_owned()),
+        ("playtime_seconds".to_owned(), "12.5".to_owned()),
         ("thumbnail_path".to_owned(), "thumb.png".to_owned()),
     ]);
 
-    manager
-        .write_save(2, data("forest", 12.5), metadata)
-        .unwrap();
+    manager.write_save(2, data("forest"), metadata).unwrap();
     let slots = manager.list_save_slots().unwrap();
 
     assert_eq!(slots.len(), 1);
@@ -77,7 +75,7 @@ fn slot_index_out_of_range_errors_without_writing() {
     let dir = tempfile::tempdir().unwrap();
     let manager = PersistenceManager::filesystem(dir.path(), 1);
     let error = manager
-        .write_save(1, data("bad", 0.0), BTreeMap::new())
+        .write_save(1, data("bad"), BTreeMap::new())
         .unwrap_err();
 
     assert!(matches!(error, PersistenceError::InvalidSlot { .. }));
@@ -89,7 +87,7 @@ fn delete_save_removes_slot() {
     let dir = tempfile::tempdir().unwrap();
     let manager = PersistenceManager::filesystem(dir.path(), 10);
     manager
-        .write_save(0, data("level", 1.0), BTreeMap::new())
+        .write_save(0, data("level"), BTreeMap::new())
         .unwrap();
 
     manager.delete_save(0).unwrap();
@@ -106,7 +104,7 @@ fn read_rejects_unsupported_save_schema() {
         schema_version: u32::MAX,
         timestamp_unix_seconds: now_unix_seconds(),
         metadata: BTreeMap::new(),
-        data: data("unsupported", 0.0),
+        data: data("unsupported"),
     };
     manager
         .backend()
@@ -139,7 +137,7 @@ fn read_rejects_text_and_trailing_bytes() {
         schema_version: SAVE_SCHEMA,
         timestamp_unix_seconds: 0,
         metadata: BTreeMap::new(),
-        data: PersistenceFields::new(),
+        data: Vec::new(),
     };
     let mut encoded = encode_document(&document).unwrap();
     encoded.push(0);

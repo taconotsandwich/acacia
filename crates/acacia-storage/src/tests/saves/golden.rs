@@ -1,9 +1,15 @@
 //! Golden `ACSV` save document bytes. The fixture lives in
 //! `testdata/serialization/storage/`; regenerate it with
 //! `ACACIA_UPDATE_SERIALIZATION_FIXTURES=1` only for an intended format change.
+//! Its payload is `testdata/serialization/persistence/save.aval`, the save tree
+//! the C# suite writes (`SerializationGoldenTests.Persistence.cs`) and reads
+//! back out of this document.
 
 use std::fs;
 use std::path::PathBuf;
+
+use acacia_binary::binary_value::{decode_table, encode_table};
+use acacia_binary::{Table, Value};
 
 use super::*;
 
@@ -11,6 +17,11 @@ const UPDATE_ENV: &str = "ACACIA_UPDATE_SERIALIZATION_FIXTURES";
 
 fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/serialization/storage/save.acsv")
+}
+
+fn payload_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/serialization/persistence/save.aval")
 }
 
 fn golden_document() -> SaveDocument {
@@ -21,17 +32,61 @@ fn golden_document() -> SaveDocument {
             ("chapter".to_owned(), "2".to_owned()),
             ("character".to_owned(), "Ar\u{ed}a".to_owned()),
         ]),
-        data: PersistenceFields::from([
-            (
-                "current_level".to_owned(),
-                PersistenceValue::String("forest_temple".to_owned()),
-            ),
-            (
-                "playtime_seconds".to_owned(),
-                PersistenceValue::Float(7200.5),
-            ),
-        ]),
+        data: fs::read(payload_path()).unwrap(),
     }
+}
+
+fn text(value: &str) -> Value {
+    Value::String(value.to_owned())
+}
+
+fn entries<const N: usize>(entries: [(&str, Value); N]) -> Table {
+    entries.map(|(key, value)| (key.to_owned(), value)).into()
+}
+
+// The C# `GoldenSave` tree: an unset quaternion written as identity, a set in
+// key order, and a `[Reference]` list holding one quest twice.
+fn golden_payload() -> Table {
+    let floats = |values: [f64; 4]| Value::Array(values.map(Value::Float).to_vec());
+    entries([
+        ("built", Value::Array(vec![text("forge"), text("mill")])),
+        ("facing", floats([0.0, 0.0, 0.0, 1.0])),
+        (
+            "flags",
+            Value::Table(entries([
+                ("met_king", Value::Boolean(true)),
+                ("saw_ending", Value::Boolean(false)),
+            ])),
+        ),
+        ("level", text("forest")),
+        ("portrait", text("6f9619ff-8b86-d011-b42d-00cf4fc964ff")),
+        (
+            "quests",
+            Value::Array(vec![
+                Value::Table(entries([
+                    ("$id", Value::Integer(1)),
+                    ("$type", text("Acacia.Engine.Tests.GoldenQuest")),
+                    ("name", text("dragon")),
+                    ("stage", Value::Integer(2)),
+                ])),
+                Value::Table(entries([("$ref", Value::Integer(1))])),
+            ]),
+        ),
+        (
+            "stats",
+            Value::Table(entries([
+                ("health", Value::Integer(80)),
+                ("xp", Value::Float(42.25)),
+            ])),
+        ),
+    ])
+}
+
+#[test]
+fn save_payload_fixture_is_the_golden_tree() {
+    let bytes = fs::read(payload_path()).unwrap();
+    assert_eq!(decode_table(&bytes).unwrap(), golden_payload());
+    assert_eq!(encode_table(&golden_payload()).unwrap(), bytes);
 }
 
 #[test]
@@ -61,5 +116,7 @@ fn save_document_encodes_to_its_fixture() {
 #[test]
 fn save_fixture_decodes_to_the_golden_document() {
     let bytes = fs::read(fixture_path()).unwrap();
-    assert_eq!(decode_document(&bytes).unwrap(), golden_document());
+    let document = decode_document(&bytes).unwrap();
+    assert_eq!(decode_table(&document.data).unwrap(), golden_payload());
+    assert_eq!(document, golden_document());
 }

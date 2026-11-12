@@ -9,16 +9,21 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Acacia.SourceGenerator
 {
+    // Registers save types (the type argument of a SaveSystem call) and options types ([Options])
+    // with PersistenceRegistry: their schema and, for options, their id. The tree codec generator
+    // writes and reads their fields; this generator reports a root that has no tree codec.
     [Generator]
     public sealed partial class PersistenceGenerator : IIncrementalGenerator
     {
         private const string PersistenceNamespace = "Acacia.Engine.Persistence";
 
-        private static readonly DiagnosticDescriptor UnsupportedFieldRule =
+        private const string TypeMessage = "Persistence type '{0}' cannot be stored: {1}";
+
+        private static readonly DiagnosticDescriptor UnsupportedTypeRule =
             new DiagnosticDescriptor(
                 "ACAPERSIST001",
-                "Unsupported persistence field",
-                "Persistence field '{0}' uses unsupported type '{1}'",
+                "Unsupported persistence type or field",
+                TypeMessage,
                 "Acacia.Persistence",
                 DiagnosticSeverity.Error,
                 isEnabledByDefault: true);
@@ -27,16 +32,16 @@ namespace Acacia.SourceGenerator
             new DiagnosticDescriptor(
                 "ACAPERSIST002",
                 "Inaccessible persistence type",
-                "Persistence type '{0}' must be public or internal so generated codecs can access it",
+                TypeMessage,
                 "Acacia.Persistence",
                 DiagnosticSeverity.Error,
                 isEnabledByDefault: true);
 
-        private static readonly DiagnosticDescriptor SerializableNestedTypeRule =
+        private static readonly DiagnosticDescriptor SerializableTypeRule =
             new DiagnosticDescriptor(
                 "ACAPERSIST003",
-                "Nested persistence type requires SerializableAttribute",
-                "Nested persistence field '{0}' uses type '{1}', which must be marked [Serializable]",
+                "Persistence type requires SerializableAttribute",
+                TypeMessage,
                 "Acacia.Persistence",
                 DiagnosticSeverity.Error,
                 isEnabledByDefault: true);
@@ -62,29 +67,27 @@ namespace Acacia.SourceGenerator
 
             context.RegisterSourceOutput(roots.Combine(context.CompilationProvider), static (spc, input) =>
             {
-                var source = input.Left;
-                var builder = new ModelBuilder(spc, input.Right);
-                foreach (PersistenceRoot? root in source.Options)
-                {
-                    if (root != null)
-                        builder.AddRoot(root);
-                }
-                foreach (PersistenceRoot? root in source.Saves)
-                {
-                    if (root != null)
-                        builder.AddRoot(root);
-                }
-
-                if (builder.HasErrors)
+                Compilation compilation = input.Right;
+                List<PersistenceRoot> found = MergeRoots(input.Left.Options.Concat(input.Left.Saves));
+                if (found.Count == 0)
                     return;
 
-                List<TypeModel> models = builder.Models;
-                if (models.Count == 0)
+                var checker = new RootChecker(compilation);
+                bool failed = false;
+                foreach (PersistenceRoot root in found)
+                {
+                    Diagnostic? diagnostic = checker.Check(root.Type);
+                    if (diagnostic == null)
+                        continue;
+                    spc.ReportDiagnostic(diagnostic);
+                    failed = true;
+                }
+                if (failed)
                     return;
 
                 spc.AddSource(
                     "PersistenceRegistration.g.cs",
-                    SourceText.From(BuildRegistration(models), Encoding.UTF8));
+                    SourceText.From(BuildRegistration(found, compilation), Encoding.UTF8));
             });
         }
 
@@ -140,16 +143,27 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
-        private static string BuildRegistration(List<TypeModel> models)
+        // One root per type, an options root when any mention is, ordered by canonical name.
+        private static List<PersistenceRoot> MergeRoots(IEnumerable<PersistenceRoot?> found)
+        {
+            var roots = new Dictionary<INamedTypeSymbol, PersistenceRoot>(SymbolEqualityComparer.Default);
+            foreach (PersistenceRoot? root in found)
+            {
+                if (root == null)
+                    continue;
+                if (!roots.TryGetValue(root.Type, out PersistenceRoot? existing) || (root.IsOptions && !existing.IsOptions))
+                    roots[root.Type] = root;
+            }
+            return roots.Values
+                .OrderBy(static root => root.Type.CanonicalName(), StringComparer.Ordinal)
+                .ToList();
+        }
+
+        private static string BuildRegistration(List<PersistenceRoot> roots, Compilation compilation)
         {
             StringBuilder sb = new StringBuilder();
-            Dictionary<string, TypeModel> modelsByHelper =
-                models.ToDictionary(static model => model.HelperName, StringComparer.Ordinal);
             sb.AppendLine("// <auto-generated/>");
             sb.AppendLine("#nullable enable");
-            sb.AppendLine("using System;");
-            sb.AppendLine("using System.Collections.Generic;");
-            sb.AppendLine("using System.IO;");
             sb.AppendLine("using System.Runtime.CompilerServices;");
             sb.AppendLine("using Acacia.Engine.Persistence;");
             sb.AppendLine();
@@ -166,293 +180,48 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("        internal static void Register()");
             sb.AppendLine("        {");
-
-            foreach (TypeModel model in models.Where(static m => m.IsRootOptions))
+            foreach (PersistenceRoot root in roots)
             {
-                sb.AppendLine($"            PersistenceRegistry.RegisterOptions<{model.CodeQualifiedName}>(");
-                sb.AppendLine($"                0x{model.TypeId:X8}U,");
-                AppendTypeSchema(sb, model, modelsByHelper, $"0x{model.TypeId:X8}U", "                ");
-                sb.AppendLine(",");
-                sb.AppendLine($"                static value => Encode_{model.HelperName}(value),");
-                sb.AppendLine($"                static bytes => Decode_{model.HelperName}(bytes),");
-                sb.AppendLine($"                static (target, fieldName) => Reset_{model.HelperName}(target, fieldName));");
+                string code = root.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                if (root.IsOptions)
+                {
+                    string id = $"0x{GeneratorTypes.TypeId(root.Type.CanonicalName()):X16}UL";
+                    sb.AppendLine($"            PersistenceRegistry.RegisterOptions<{code}>(");
+                    sb.AppendLine($"                {id},");
+                    AppendTypeSchema(sb, root.Type, compilation, id);
+                }
+                else
+                {
+                    sb.AppendLine($"            PersistenceRegistry.RegisterSave<{code}>(");
+                    AppendTypeSchema(sb, root.Type, compilation, "null");
+                }
             }
-
-            foreach (TypeModel model in models.Where(static m => m.IsRootSave && !m.IsRootOptions))
-            {
-                sb.AppendLine($"            PersistenceRegistry.RegisterSave<{model.CodeQualifiedName}>(");
-                AppendTypeSchema(sb, model, modelsByHelper, "null", "                ");
-                sb.AppendLine(",");
-                sb.AppendLine($"                static value => Encode_{model.HelperName}(value),");
-                sb.AppendLine($"                static bytes => Decode_{model.HelperName}(bytes));");
-            }
-
             sb.AppendLine("        }");
-            sb.AppendLine();
-
-            foreach (FieldTypeModel enumType in CollectEnumTypes(models))
-            {
-                EmitEnumCodec(sb, enumType);
-            }
-
-            foreach (TypeModel model in models)
-            {
-                EmitCodec(sb, model);
-            }
-
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
         }
 
-        private static void AppendTypeSchema(
-            StringBuilder sb,
-            TypeModel model,
-            Dictionary<string, TypeModel> modelsByHelper,
-            string optionsTypeId,
-            string indent)
+        // The schema of a root: its name, display name, options id and stored fields in key order.
+        private static void AppendTypeSchema(StringBuilder sb, INamedTypeSymbol type, Compilation compilation, string optionsTypeId)
         {
+            const string indent = "                ";
+            string name = type.CanonicalName();
             sb.AppendLine($"{indent}new PersistenceTypeSchema(");
-            sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(model.FullyQualifiedName)}\",");
-            sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(GeneratorNaming.SimpleName(model.FullyQualifiedName))}\",");
-            sb.AppendLine($"{indent}    {optionsTypeId},");
-            AppendFieldArray(sb, model.Fields, modelsByHelper, indent + "    ");
-            sb.Append($"{indent})");
-        }
-
-        private static void AppendFieldArray(
-            StringBuilder sb,
-            IReadOnlyList<FieldModel> fields,
-            Dictionary<string, TypeModel> modelsByHelper,
-            string indent)
-        {
-            sb.AppendLine($"{indent}new PersistenceFieldSchema[]");
-            sb.AppendLine($"{indent}{{");
-            foreach (FieldModel field in fields)
-            {
-                AppendFieldSchema(sb, field.Name, field.StorageName, field.Type, modelsByHelper, indent + "    ");
-                sb.AppendLine(",");
-            }
-            sb.AppendLine($"{indent}}}");
-        }
-
-        private static void AppendFieldSchema(
-            StringBuilder sb,
-            string name,
-            string storageName,
-            FieldTypeModel type,
-            Dictionary<string, TypeModel> modelsByHelper,
-            string indent)
-        {
-            sb.AppendLine($"{indent}new PersistenceFieldSchema(");
             sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(name)}\",");
-            sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(storageName)}\",");
-            sb.AppendLine($"{indent}    PersistenceFieldKind.{FieldKindName(type.Kind)},");
-            sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(type.DisplayTypeName)}\",");
-            if (type.Element is null)
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(GeneratorNaming.SimpleName(name))}\",");
+            sb.AppendLine($"{indent}    {optionsTypeId},");
+            sb.AppendLine($"{indent}    new PersistenceFieldSchema[]");
+            sb.AppendLine($"{indent}    {{");
+            List<IFieldSymbol> fields = GeneratorFields.Collect(type, compilation.Assembly);
+            fields.Sort((left, right) => TreeCodecGenerator.CompareUtf8(left.Name, right.Name));
+            foreach (IFieldSymbol field in fields)
             {
-                sb.AppendLine($"{indent}    null,");
+                sb.AppendLine(
+                    $"{indent}        new PersistenceFieldSchema(\"{GeneratorStrings.LiteralBody(field.Name)}\", " +
+                    $"\"{GeneratorStrings.LiteralBody(field.Type.ToDisplayString())}\"),");
             }
-            else
-            {
-                AppendFieldSchema(sb, "[]", "[]", type.Element, modelsByHelper, indent + "    ");
-                sb.AppendLine(",");
-            }
-
-            if (type.Kind == FieldKind.Object
-                && type.HelperName != null
-                && modelsByHelper.TryGetValue(type.HelperName, out TypeModel? childModel))
-            {
-                AppendFieldArray(sb, childModel.Fields, modelsByHelper, indent + "    ");
-                sb.AppendLine(",");
-            }
-            else
-            {
-                sb.AppendLine($"{indent}    Array.Empty<PersistenceFieldSchema>(),");
-            }
-
-            if (type.Kind == FieldKind.Enum)
-            {
-                sb.AppendLine($"{indent}    new string[] {{ {string.Join(", ", type.EnumMembers.Select(static member => "\"" + GeneratorStrings.LiteralBody(member) + "\""))} }}");
-            }
-            else
-            {
-                sb.AppendLine($"{indent}    Array.Empty<string>()");
-            }
-            sb.Append($"{indent})");
-        }
-
-        private static string FieldKindName(FieldKind kind)
-        {
-            return kind.ToString();
-        }
-
-        private static List<FieldTypeModel> CollectEnumTypes(List<TypeModel> models)
-        {
-            var byHelper = new Dictionary<string, FieldTypeModel>(StringComparer.Ordinal);
-            foreach (TypeModel model in models)
-            {
-                foreach (FieldModel field in model.Fields)
-                    CollectEnumTypes(field.Type, byHelper);
-            }
-            return byHelper.Values.OrderBy(static type => type.EnumHelperName, StringComparer.Ordinal).ToList();
-        }
-
-        private static void CollectEnumTypes(
-            FieldTypeModel type,
-            Dictionary<string, FieldTypeModel> byHelper)
-        {
-            if (type.Kind == FieldKind.Enum && type.EnumHelperName != null)
-                byHelper[type.EnumHelperName] = type;
-            if (type.Element != null)
-                CollectEnumTypes(type.Element, byHelper);
-        }
-
-        private static void EmitEnumCodec(StringBuilder sb, FieldTypeModel enumType)
-        {
-            sb.AppendLine($"        private static string EncodeEnum_{enumType.EnumHelperName}({enumType.CodeQualifiedName} value)");
-            sb.AppendLine("        {");
-            sb.AppendLine("            switch (value)");
-            sb.AppendLine("            {");
-            foreach (string member in enumType.EnumMembers)
-                sb.AppendLine($"                case {enumType.CodeQualifiedName}.{member}: return \"{member}\";");
-            sb.AppendLine("                default: throw new InvalidDataException(\"Unknown enum value for persistence field.\");");
-            sb.AppendLine("            }");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-
-            sb.AppendLine($"        private static {enumType.CodeQualifiedName} DecodeEnum_{enumType.EnumHelperName}(string value)");
-            sb.AppendLine("        {");
-            sb.AppendLine("            switch (value)");
-            sb.AppendLine("            {");
-            foreach (string member in enumType.EnumMembers)
-                sb.AppendLine($"                case \"{member}\": return {enumType.CodeQualifiedName}.{member};");
-            sb.AppendLine("                default: throw new InvalidDataException(\"Unknown enum name in persistence field.\");");
-            sb.AppendLine("            }");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-        }
-
-        private static void EmitCodec(StringBuilder sb, TypeModel model)
-        {
-            sb.AppendLine($"        private static byte[] Encode_{model.HelperName}({model.CodeQualifiedName} value)");
-            sb.AppendLine("        {");
-            sb.AppendLine("            var fields = new Dictionary<string, PersistenceCodec.FieldPayload>(StringComparer.Ordinal);");
-            for (int i = 0; i < model.Fields.Count; i++)
-            {
-                FieldModel field = model.Fields[i];
-                AppendEncodeField(sb, field.Type, $"value.{field.Name}", $"fields[\"{field.StorageName}\"]", $"__p{i}", "            ");
-            }
-            sb.AppendLine("            return PersistenceCodec.EncodeFieldMap(fields);");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-
-            sb.AppendLine($"        private static {model.CodeQualifiedName} Decode_{model.HelperName}(ReadOnlySpan<byte> bytes)");
-            sb.AppendLine("        {");
-            sb.AppendLine("            var fields = PersistenceCodec.DecodeFieldMap(bytes);");
-            sb.AppendLine($"            var value = new {model.CodeQualifiedName}();");
-            for (int i = 0; i < model.Fields.Count; i++)
-            {
-                FieldModel field = model.Fields[i];
-                sb.AppendLine($"            if (fields.TryGetValue(\"{field.StorageName}\", out var __field{i}))");
-                sb.AppendLine("            {");
-                string decoded = AppendDecodeValue(sb, field.Type, $"__field{i}", $"__p{i}", "                ");
-                sb.AppendLine($"                value.{field.Name} = {decoded};");
-                sb.AppendLine("            }");
-            }
-            sb.AppendLine("            return value;");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-
-            if (model.IsRootOptions)
-            {
-                sb.AppendLine($"        private static void Reset_{model.HelperName}({model.CodeQualifiedName} target, string fieldName)");
-                sb.AppendLine("        {");
-                sb.AppendLine($"            var defaults = new {model.CodeQualifiedName}();");
-                sb.AppendLine("            switch (fieldName)");
-                sb.AppendLine("            {");
-                foreach (FieldModel field in model.Fields)
-                {
-                    sb.AppendLine($"                case \"{field.Name}\":");
-                    sb.AppendLine($"                    target.{field.Name} = defaults.{field.Name};");
-                    sb.AppendLine("                    return;");
-                }
-                sb.AppendLine("                default:");
-                sb.AppendLine($"                    throw new MissingMemberException(\"{GeneratorStrings.LiteralBody(model.FullyQualifiedName)}\", fieldName);");
-                sb.AppendLine("            }");
-                sb.AppendLine("        }");
-                sb.AppendLine();
-            }
-        }
-
-        private static void AppendEncodeField(
-            StringBuilder sb,
-            FieldTypeModel type,
-            string valueExpression,
-            string targetExpression,
-            string prefix,
-            string indent)
-        {
-            switch (type.Kind)
-            {
-                case FieldKind.Bool:
-                    sb.AppendLine($"{indent}{targetExpression} = PersistenceCodec.EncodeBool({valueExpression});");
-                    break;
-                case FieldKind.Int32:
-                    sb.AppendLine($"{indent}{targetExpression} = PersistenceCodec.EncodeInt32({valueExpression});");
-                    break;
-                case FieldKind.Int64:
-                    sb.AppendLine($"{indent}{targetExpression} = PersistenceCodec.EncodeInt64({valueExpression});");
-                    break;
-                case FieldKind.Float32:
-                    sb.AppendLine($"{indent}{targetExpression} = PersistenceCodec.EncodeFloat32({valueExpression});");
-                    break;
-                case FieldKind.Float64:
-                    sb.AppendLine($"{indent}{targetExpression} = PersistenceCodec.EncodeFloat64({valueExpression});");
-                    break;
-                case FieldKind.String:
-                    sb.AppendLine($"{indent}{targetExpression} = PersistenceCodec.EncodeString({valueExpression});");
-                    break;
-                case FieldKind.Enum:
-                    sb.AppendLine($"{indent}{targetExpression} = PersistenceCodec.EncodeEnum(EncodeEnum_{type.EnumHelperName}({valueExpression}));");
-                    break;
-                case FieldKind.Object:
-                    sb.AppendLine($"{indent}if ({valueExpression} is null) throw new InvalidOperationException(\"Persistence object field cannot be null.\");");
-                    sb.AppendLine($"{indent}{targetExpression} = PersistenceCodec.EncodeObject(Encode_{type.HelperName}({valueExpression}));");
-                    break;
-                case FieldKind.Array:
-                    sb.AppendLine($"{indent}if ({valueExpression} is null) throw new InvalidOperationException(\"Persistence array field cannot be null.\");");
-                    sb.AppendLine($"{indent}var {prefix}_items = new List<PersistenceCodec.FieldPayload>({valueExpression}.Length);");
-                    sb.AppendLine($"{indent}for (int {prefix}_i = 0; {prefix}_i < {valueExpression}.Length; {prefix}_i++)");
-                    sb.AppendLine($"{indent}{{");
-                    AppendEncodeArrayItem(sb, type.Element!, $"{valueExpression}[{prefix}_i]", $"{prefix}_items", prefix + "_item", indent + "    ");
-                    sb.AppendLine($"{indent}}}");
-                    sb.AppendLine($"{indent}{targetExpression} = PersistenceCodec.EncodeArray({prefix}_items);");
-                    break;
-                case FieldKind.List:
-                    sb.AppendLine($"{indent}if ({valueExpression} is null) throw new InvalidOperationException(\"Persistence list field cannot be null.\");");
-                    sb.AppendLine($"{indent}var {prefix}_items = new List<PersistenceCodec.FieldPayload>({valueExpression}.Count);");
-                    sb.AppendLine($"{indent}for (int {prefix}_i = 0; {prefix}_i < {valueExpression}.Count; {prefix}_i++)");
-                    sb.AppendLine($"{indent}{{");
-                    AppendEncodeArrayItem(sb, type.Element!, $"{valueExpression}[{prefix}_i]", $"{prefix}_items", prefix + "_item", indent + "    ");
-                    sb.AppendLine($"{indent}}}");
-                    sb.AppendLine($"{indent}{targetExpression} = PersistenceCodec.EncodeArray({prefix}_items);");
-                    break;
-            }
-        }
-
-        private static void AppendEncodeArrayItem(
-            StringBuilder sb,
-            FieldTypeModel type,
-            string valueExpression,
-            string listExpression,
-            string prefix,
-            string indent)
-        {
-            string temp = prefix + "_payload";
-            sb.AppendLine($"{indent}PersistenceCodec.FieldPayload {temp};");
-            AppendEncodeField(sb, type, valueExpression, temp, prefix, indent);
-            sb.AppendLine($"{indent}{listExpression}.Add({temp});");
+            sb.AppendLine($"{indent}    }}));");
         }
     }
 }

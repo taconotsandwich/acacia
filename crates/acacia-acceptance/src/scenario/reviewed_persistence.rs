@@ -5,13 +5,15 @@ mod state;
 
 use std::collections::BTreeMap;
 
+use acacia_binary::Value;
+
 pub(crate) use driver::ReviewedPersistenceDriver;
 pub use driver::{
     ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven,
 };
 pub(in crate::scenario) use inspector::{
-    InspectedSave, InspectedValue, REVIEWED_FORMAT, REVIEWED_SCHEMA, ReviewedSaveError,
-    inspect_reviewed_save, inspect_save,
+    InspectedSave, REVIEWED_FORMAT, REVIEWED_SCHEMA, ReviewedSaveError, inspect_reviewed_save,
+    inspect_save,
 };
 pub(in crate::scenario) use rollback::{
     RecordedLiveProjection, RecordedSlotProjection, RollbackExpectation, RollbackLoadOutcome,
@@ -28,20 +30,20 @@ pub(in crate::scenario) fn expected_inspection(timestamp_unix_seconds: i64) -> I
         timestamp_unix_seconds,
         metadata: reviewed_metadata(),
         fields: BTreeMap::from([
-            ("health".to_owned(), InspectedValue::Int64(87)),
+            ("health".to_owned(), Value::Integer(87)),
             (
                 "inventory".to_owned(),
-                InspectedValue::Array(vec![
-                    InspectedValue::String("bronze-key".to_owned()),
-                    InspectedValue::String("healing-herb".to_owned()),
-                    InspectedValue::String("moon-shard".to_owned()),
+                Value::Array(vec![
+                    Value::String("bronze-key".to_owned()),
+                    Value::String("healing-herb".to_owned()),
+                    Value::String("moon-shard".to_owned()),
                 ]),
             ),
             (
                 "level".to_owned(),
-                InspectedValue::String("forest-temple".to_owned()),
+                Value::String("forest-temple".to_owned()),
             ),
-            ("score".to_owned(), InspectedValue::Int64(4_200)),
+            ("score".to_owned(), Value::Integer(4_200)),
         ]),
     }
 }

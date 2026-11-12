@@ -4,9 +4,9 @@ use std::sync::{Mutex, OnceLock};
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
-use acacia_storage::{PersistenceError, SaveDocument, SaveSlotInfo, decode_fields, encode_fields};
+use acacia_storage::{PersistenceError, SaveDocument, SaveSlotInfo};
 
-use super::{async_manager, map_error, map_error_ref, read_metadata};
+use super::{async_manager, map_error_ref, read_metadata};
 
 enum SaveAsyncResult {
     Write(Result<(), PersistenceError>),
@@ -103,13 +103,6 @@ pub unsafe extern "C" fn acacia_save_write_async(
             return 0;
         }
     };
-    let fields = match decode_fields(data) {
-        Ok(fields) => fields,
-        Err(error) => {
-            map_error(error);
-            return 0;
-        }
-    };
     // SAFETY: C# passes every metadata key and value as null or as a
     // NUL-terminated string that outlives this call.
     let metadata = match unsafe { read_metadata(keys, values) } {
@@ -127,8 +120,9 @@ pub unsafe extern "C" fn acacia_save_write_async(
         }
     };
 
+    let data = data.to_vec();
     start_save_async_op(move || {
-        SaveAsyncResult::Write(manager.write_save(slot_index, fields, metadata).map(|_| ()))
+        SaveAsyncResult::Write(manager.write_save(slot_index, data, metadata).map(|_| ()))
     })
 }
 
@@ -283,14 +277,7 @@ pub unsafe extern "C" fn acacia_save_async_take(
         }
         SaveAsyncResult::Read(Ok(Some(document))) => {
             schema_version = document.schema_version;
-            match encode_fields(&document.data) {
-                Ok(encoded) => encoded,
-                Err(error) => {
-                    let status = map_error(error);
-                    ops.remove(&handle);
-                    return status;
-                }
-            }
+            document.data.clone()
         }
         SaveAsyncResult::List(Ok(slots)) => match serde_json::to_vec(slots) {
             Ok(encoded) => encoded,

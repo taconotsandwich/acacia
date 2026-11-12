@@ -79,8 +79,8 @@ public partial class SourceGeneratorTests
                 [Serializable]
                 public sealed class Video { protected internal Video() { } public int Width; }
 
-                [Options]
-                public partial class GameOptions { public Video Display { get; set; } }
+                [System.Serializable, Options]
+                public partial class GameOptions { public Video Display = new(); }
             }
             """;
 
@@ -97,8 +97,8 @@ public partial class SourceGeneratorTests
 
             namespace Game
             {
-                [Options]
-                public partial class GameOptions { public Library.Settings Audio { get; set; } }
+                [System.Serializable, Options]
+                public partial class GameOptions { public Library.Settings Audio; }
             }
             """;
 

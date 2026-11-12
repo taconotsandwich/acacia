@@ -1,5 +1,4 @@
 using System.Reflection;
-using Acacia.Engine.Persistence;
 using Acacia.Engine.Serialization;
 using Xunit;
 
@@ -8,9 +7,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Cross-checks the C# kind tags against the Rust ones, one case per tag, so a
 /// disagreement names the tag. The <c>AVAL</c> cases read the Rust-authored
-/// <c>aval/tag_&lt;name&gt;.aval</c> fixtures (<c>{ "v": value }</c>); the
-/// persistence field types mirror <c>FieldType</c> in
-/// <c>crates/acacia-storage/src/field_codec.rs</c>.
+/// <c>aval/tag_&lt;name&gt;.aval</c> fixtures (<c>{ "v": value }</c>).
 /// </summary>
 public partial class SerializationGoldenTests
 {
@@ -59,27 +56,5 @@ public partial class SerializationGoldenTests
         Dictionary<string, object> root = Table(("v", TagValue(name)));
         SerializationFixtures.AssertShared($"aval/tag_{name}.aval", BinaryValueWriter.EncodeTable(root));
         AssertValue(root, BinaryValueReader.DecodeTable(fixture), $"tag_{name}");
-    }
-
-    [Theory]
-    [InlineData("Bool", 0)]
-    [InlineData("Int32", 1)]
-    [InlineData("Int64", 2)]
-    [InlineData("Float32", 3)]
-    [InlineData("Float64", 4)]
-    [InlineData("String", 5)]
-    [InlineData("Enum", 6)]
-    [InlineData("Array", 7)]
-    [InlineData("Object", 8)]
-    public void PersistenceFieldType_MatchesTheRustFieldType(string name, int rustTag)
-    {
-        var fieldType = Enum.Parse<PersistenceCodec.PersistenceFieldType>(name);
-        Assert.True((byte)fieldType == rustTag, $"PersistenceFieldType.{name} is {(byte)fieldType}, Rust FieldType::{name} is {rustTag}");
-    }
-
-    [Fact]
-    public void PersistenceFieldType_HasNoTagRustLacks()
-    {
-        Assert.Equal(9, Enum.GetValues<PersistenceCodec.PersistenceFieldType>().Length);
     }
 }

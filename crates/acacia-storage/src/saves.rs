@@ -5,7 +5,6 @@ use acacia_binary::binary_io::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::field_codec::{PersistenceFields, PersistenceValue, decode_fields, encode_fields};
 use super::{
     PersistenceError, PersistenceManager, clock::now_unix_seconds, expect_end, expect_magic,
     invalid,
@@ -20,7 +19,8 @@ pub struct SaveDocument {
     pub schema_version: u32,
     pub timestamp_unix_seconds: i64,
     pub metadata: BTreeMap<String, String>,
-    pub data: PersistenceFields,
+    /// The save's value tree, as `acacia_binary::binary_value` bytes. Storage keeps it opaque.
+    pub data: Vec<u8>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -37,7 +37,7 @@ pub struct SaveSlotInfo {
 pub(super) fn write_save(
     manager: &PersistenceManager,
     slot_index: u32,
-    data: PersistenceFields,
+    data: Vec<u8>,
     metadata: BTreeMap<String, String>,
 ) -> Result<SaveSlotInfo, PersistenceError> {
     let key = manager.save_slot_key(slot_index)?;
@@ -98,12 +98,11 @@ fn encode_document(document: &SaveDocument) -> Result<Vec<u8>, PersistenceError>
         write_str32(&mut output, key)?;
         write_str32(&mut output, value)?;
     }
-    let fields = encode_fields(&document.data)?;
     write_u32(
         &mut output,
-        checked_u32_len(fields.len(), "save field payload")?,
+        checked_u32_len(document.data.len(), "save payload")?,
     );
-    output.extend_from_slice(&fields);
+    output.extend_from_slice(&document.data);
     Ok(output)
 }
 
@@ -134,8 +133,8 @@ fn decode_document(input: &[u8]) -> Result<SaveDocument, PersistenceError> {
             return Err(invalid(format!("duplicate save metadata key '{key}'")));
         }
     }
-    let fields_len = read_u32(input, &mut pos)? as usize;
-    let data = decode_fields(read_bytes(input, &mut pos, fields_len)?)?;
+    let data_len = read_u32(input, &mut pos)? as usize;
+    let data = read_bytes(input, &mut pos, data_len)?.to_vec();
     expect_end(input, pos)?;
     Ok(SaveDocument {
         schema_version,
@@ -150,23 +149,12 @@ fn info_from_document(slot_index: u32, document: &SaveDocument) -> SaveSlotInfo 
         slot_index,
         schema_version: document.schema_version,
         timestamp_unix_seconds: document.timestamp_unix_seconds,
-        playtime_seconds: playtime_seconds(document),
+        playtime_seconds: document
+            .metadata
+            .get("playtime_seconds")
+            .and_then(|value| value.parse().ok()),
         thumbnail_path: document.metadata.get("thumbnail_path").cloned(),
         metadata: document.metadata.clone(),
-    }
-}
-
-fn playtime_seconds(document: &SaveDocument) -> Option<f64> {
-    if let Some(value) = document.metadata.get("playtime_seconds")
-        && let Ok(parsed) = value.parse::<f64>()
-    {
-        return Some(parsed);
-    }
-
-    match document.data.get("playtime_seconds") {
-        Some(PersistenceValue::Float(value)) => Some(*value),
-        Some(PersistenceValue::Integer(value)) => Some(*value as f64),
-        _ => None,
     }
 }
 

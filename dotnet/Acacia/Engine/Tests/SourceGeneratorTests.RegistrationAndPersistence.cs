@@ -418,33 +418,34 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void PersistenceGenerator_EmitsDirectCodecsWithoutRuntimeReflection()
+    public void PersistenceGenerator_RegistersSchemasWithoutRuntimeReflection()
     {
         const string userCode = """
             using Acacia.Engine.Persistence;
 
             namespace MyGame
             {
-                [Options]
+                [System.Serializable, Options]
                 public partial class GameOptions
                 {
-                    public float MasterVolume { get; set; } = 1.0f;
-                    public int QualityLevel { get; set; } = 2;
+                    public float MasterVolume = 1.0f;
+                    public int QualityLevel = 2;
                 }
 
                 [System.Serializable]
                 public class PlayerStats
                 {
-                    public int Health { get; set; } = 100;
-                    public double Xp { get; set; }
+                    public int Health = 100;
+                    public double Xp;
                 }
 
+                [System.Serializable]
                 public class PlayerSave
                 {
-                    public string CurrentLevel { get; set; } = "";
-                    public int[] UnlockedAchievements { get; set; } = System.Array.Empty<int>();
-                    public System.Collections.Generic.List<int> Scores { get; set; } = new();
-                    public PlayerStats Stats { get; set; } = new PlayerStats();
+                    public string CurrentLevel = "";
+                    public int[] UnlockedAchievements = System.Array.Empty<int>();
+                    public System.Collections.Generic.List<int> Scores = new();
+                    public PlayerStats Stats = new PlayerStats();
                 }
 
                 public static class Boot
@@ -481,12 +482,10 @@ public partial class SourceGeneratorTests
         Assert.Contains("PersistenceRegistry.RegisterOptions<global::MyGame.GameOptions>", source);
         Assert.Contains("PersistenceRegistry.RegisterSave<global::MyGame.PlayerSave>", source);
         Assert.Contains("new PersistenceTypeSchema(", source);
-        Assert.Contains("PersistenceFieldKind.Float32", source);
-        Assert.Contains("\"master_volume\"", source);
-        Assert.Contains("\"unlocked_achievements\"", source);
-        Assert.Contains("\"scores\"", source);
-        Assert.Contains("value.MasterVolume", source);
-        Assert.Contains("value.Stats", source);
+        Assert.Contains("new PersistenceFieldSchema(\"MasterVolume\", \"float\")", source);
+        Assert.Contains("new PersistenceFieldSchema(\"UnlockedAchievements\", \"int[]\")", source);
+        Assert.Contains("new PersistenceFieldSchema(\"Scores\", \"System.Collections.Generic.List<int>\")", source);
+        Assert.Contains("new PersistenceFieldSchema(\"Stats\", \"MyGame.PlayerStats\")", source);
         Assert.DoesNotContain("System.Reflection", source);
         Assert.DoesNotContain("GetProperties", source);
         Assert.DoesNotContain("GetFields", source);

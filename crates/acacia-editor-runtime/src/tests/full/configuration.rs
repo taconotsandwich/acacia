@@ -109,11 +109,11 @@ fn enter_configures_global_editor_persistence() {
         .expect("play mode must install explicit persistence");
     assert_eq!(manager.max_save_slots(), 10);
 
-    let mut data = acacia_storage::PersistenceFields::new();
-    data.insert(
+    let data = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([(
         "score".to_string(),
-        acacia_storage::PersistenceValue::Integer(9),
-    );
+        acacia_binary::Value::Integer(9),
+    )]))
+    .unwrap();
     manager.write_save(0, data, Default::default()).unwrap();
 
     assert!(expected_save.exists());
@@ -194,9 +194,11 @@ fn enter_uses_player_save_slot_limit() {
 #[cfg(feature = "editor-package-acacia-persistence")]
 #[test]
 fn enter_protects_saves_as_the_player_does() {
+    use acacia_binary::binary_value::{decode_table, encode_table};
+    use acacia_binary::{Table, Value};
     use acacia_storage::{
-        FilesystemBackend, PersistenceEncryption, PersistenceFields, PersistenceIntegrity,
-        PersistenceManager, PersistenceProtection, PersistenceValue, ProtectedBackend,
+        FilesystemBackend, PersistenceEncryption, PersistenceIntegrity, PersistenceManager,
+        PersistenceProtection, ProtectedBackend,
     };
 
     // Cargo sets CARGO_PKG_NAME for every test process, so its value is the
@@ -219,8 +221,7 @@ fn enter_protects_saves_as_the_player_does() {
     backend
         .enter(&two_root_world(), project.path())
         .expect("Play must accept the save protection the player applies");
-    let mut data = PersistenceFields::new();
-    data.insert("score".to_string(), PersistenceValue::Integer(9));
+    let data = encode_table(&Table::from([("score".to_string(), Value::Integer(9))])).unwrap();
     backend
         .session
         .as_ref()
@@ -247,7 +248,10 @@ fn enter_protects_saves_as_the_player_does() {
         .read_save(0)
         .unwrap()
         .expect("the save Play wrote must open with the player's protection");
-    assert_eq!(save.data.get("score"), Some(&PersistenceValue::Integer(9)));
+    assert_eq!(
+        decode_table(&save.data).unwrap().get("score"),
+        Some(&Value::Integer(9))
+    );
     assert!(
         PersistenceManager::filesystem(&save_root, 10)
             .read_save(0)

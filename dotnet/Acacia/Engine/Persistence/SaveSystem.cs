@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Persistence;
 
@@ -32,7 +33,7 @@ public static partial class SaveSystem
     public static void Register<T>()
         where T : class, new()
     {
-        SaveSlot<T>.Descriptor = new SaveDescriptor<T>(PersistenceRegistry.GetSave<T>());
+        _ = PersistenceRegistry.GetSave<T>();
     }
 
     public static void Write<T>(
@@ -48,9 +49,7 @@ public static partial class SaveSystem
         gate.Wait();
         try
         {
-            var descriptor = DescriptorFor<T>();
-            byte[] encoded = descriptor.Codec.Encode(data);
-            WriteEncoded(slotIndex, encoded, metadata);
+            WriteEncoded(slotIndex, Encode(data), metadata);
         }
         finally
         {
@@ -67,13 +66,13 @@ public static partial class SaveSystem
         gate.Wait();
         try
         {
-            var descriptor = DescriptorFor<T>();
+            _ = PersistenceRegistry.GetSave<T>();
             NativeSaveResult read = ReadNative(slotIndex);
             if (!read.Exists)
                 return SaveReadResult<T>.Missing;
 
             RequireSaveSchema(read.SchemaVersion);
-            var data = descriptor.Codec.Decode(read.Bytes);
+            T data = Decode<T>(read.Bytes);
             return new SaveReadResult<T>(true, data, SaveSchema);
         }
         finally
@@ -172,12 +171,8 @@ public static partial class SaveSystem
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await WriteObjectCoreAsync(
-                slotIndex,
-                DescriptorFor<T>(),
-                data,
-                metadata,
-                cancellationToken).ConfigureAwait(false);
+            await WriteEncodedCoreAsync(slotIndex, Encode(data), metadata, cancellationToken)
+                .ConfigureAwait(false);
         }
         finally
         {
@@ -197,7 +192,7 @@ public static partial class SaveSystem
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var descriptor = DescriptorFor<T>();
+            _ = PersistenceRegistry.GetSave<T>();
             NativeSaveResult read = await StartReadNativeOperation(slotIndex)
                 .WaitAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -205,7 +200,7 @@ public static partial class SaveSystem
                 return SaveReadResult<T>.Missing;
 
             RequireSaveSchema(read.SchemaVersion);
-            var data = descriptor.Codec.Decode(read.Bytes);
+            T data = Decode<T>(read.Bytes);
             return new SaveReadResult<T>(true, data, SaveSchema);
         }
         finally
@@ -343,11 +338,6 @@ public static partial class SaveSystem
             operation.TryComplete();
     }
 
-    internal static void TrackTypeForPlayExit<T>() where T : class, new()
-    {
-        PersistenceRegistry.RegisterGameplayReset(ClearDescriptorForPlayExit<T>);
-    }
-
     internal static void ResetForPlayExit()
     {
         lock (AutoSaveGate)
@@ -367,15 +357,18 @@ public static partial class SaveSystem
         SlotLocks.Clear();
     }
 
-    private static void ClearDescriptorForPlayExit<T>() where T : class, new()
+    internal static byte[] Encode<T>(T data) where T : class, new()
     {
-        SaveSlot<T>.Descriptor = null;
+        _ = PersistenceRegistry.GetSave<T>();
+        return TreeSerializer.Write(data);
     }
 
-    private static SaveDescriptor<T> DescriptorFor<T>() where T : class, new()
+    // Strict: a stored key the type no longer has, a value of the wrong type or an unknown enum
+    // name throws a TreeValueException naming its path. A missing key keeps the initializer.
+    internal static T Decode<T>(ReadOnlySpan<byte> bytes) where T : class, new()
     {
-        return SaveSlot<T>.Descriptor
-            ?? new SaveDescriptor<T>(PersistenceRegistry.GetSave<T>());
+        _ = PersistenceRegistry.GetSave<T>();
+        return TreeSerializer.Read<T>(bytes, TreeLoadMode.Strict);
     }
 
     private static SemaphoreSlim SlotLock(int slotIndex)
