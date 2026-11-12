@@ -86,6 +86,17 @@ pub(super) fn render(
                 ),
             ])),
         );
+        // The worker's main calls acacia-script-cs before any thread starts.
+        dependencies.insert(
+            "acacia-script-cs".into(),
+            toml::Value::Table(toml::Table::from_iter([
+                (
+                    "path".into(),
+                    crates.join("acacia-script-cs").display().to_string().into(),
+                ),
+                ("features".into(), toml::Value::Array(vec!["dotnet".into()])),
+            ])),
+        );
         manifest.insert(
             "bin".into(),
             toml::Value::Array(vec![toml::Value::Table(toml::Table::from_iter([

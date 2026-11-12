@@ -439,6 +439,10 @@ fn test_images_publish_the_real_import_worker_with_immutable_identity() {
             .canonicalize()
             .unwrap()
     );
+    assert_eq!(
+        manifest["dependencies"]["acacia-script-cs"]["features"],
+        toml::Value::Array(vec!["dotnet".into()])
+    );
     let command = build.command().unwrap();
     let arguments = command.get_args().collect::<Vec<_>>();
     assert!(
