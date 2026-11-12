@@ -9,6 +9,7 @@ internal static class BinaryValueWriter
     private const byte TagInteger = BinaryValueReader.TagInteger;
     private const byte TagFloat = BinaryValueReader.TagFloat;
     private const byte TagBoolean = BinaryValueReader.TagBoolean;
+    private const byte TagDatetime = BinaryValueReader.TagDatetime;
     private const byte TagArray = BinaryValueReader.TagArray;
     private const byte TagTable = BinaryValueReader.TagTable;
 
@@ -28,6 +29,10 @@ internal static class BinaryValueWriter
             case string text:
                 WriteByte(writer, TagString);
                 WriteString(writer, text);
+                return;
+            case AvalDatetime datetime:
+                WriteByte(writer, TagDatetime);
+                WriteString(writer, datetime.Text);
                 return;
             case bool boolean:
                 WriteByte(writer, TagBoolean);

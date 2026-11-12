@@ -204,14 +204,19 @@ public class BinaryValueReaderTests
     }
 
     [Fact]
-    public void Parse_DatetimeTag_Throws()
+    public void Parse_DatetimeTagReadsItsTextAsRustEncodesIt()
     {
-        // Data-asset fields are never datetimes; the binary reader rejects the tag.
+        // Rust stores a datetime as its text; the reader keeps it apart from a string so it
+        // writes back under the same tag.
         byte[] payload = Header()
-            .Concat(new byte[] { TagTable }).Concat(U32(1))
+            .Concat(new byte[] { TagTable }).Concat(U32(2))
+            .Concat(Str32("type")).Concat(new byte[] { TagString }).Concat(Str32("T"))
             .Concat(Str32("when")).Concat(new byte[] { TagDatetime }).Concat(Str32("1979-05-27"))
             .ToArray();
-        Assert.Throws<FormatException>(() => BinaryValueReader.Parse(payload));
+
+        var (_, fields) = BinaryValueReader.Parse(payload);
+
+        Assert.Equal(new AvalDatetime("1979-05-27"), fields["when"]);
     }
 
     // -- Comparison + payload construction helpers -------------------------------------------------
@@ -258,6 +263,13 @@ public class BinaryValueReaderTests
     {
         var body = Encoding.UTF8.GetBytes(value);
         return U32((uint)body.Length).Concat(body).ToArray();
+    }
+
+    private sealed class Utf8Order : IComparer<byte[]>
+    {
+        public static readonly Utf8Order Instance = new();
+
+        public int Compare(byte[]? left, byte[]? right) => left.AsSpan().SequenceCompareTo(right);
     }
 
     /// <summary>
@@ -325,7 +337,8 @@ public class BinaryValueReaderTests
         {
             _bytes.Add(TagTable);
             _bytes.AddRange(U32((uint)entries.Length));
-            foreach (var (key, value) in entries)
+            // Keys go out in UTF-8 byte order, as every AVAL writer emits them.
+            foreach (var (key, value) in entries.OrderBy(entry => Encoding.UTF8.GetBytes(entry.key), Utf8Order.Instance))
             {
                 _bytes.AddRange(Str32(key));
                 value(this);
