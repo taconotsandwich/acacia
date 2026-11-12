@@ -4,6 +4,8 @@ use alloc::string::String;
 use alloc::vec;
 use serde::Deserialize;
 
+mod golden;
+
 const ASSET_TYPE: &str = "TestAsset";
 const FLOAT_SAMPLES_TYPE: &str = "FloatSamples";
 

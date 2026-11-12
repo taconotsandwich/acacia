@@ -1,6 +1,8 @@
 use super::*;
 use crate::PersistenceManager;
 
+mod golden;
+
 fn data(level: &str, playtime: f64) -> PersistenceFields {
     PersistenceFields::from([
         (

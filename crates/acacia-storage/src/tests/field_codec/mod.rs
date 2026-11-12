@@ -1,5 +1,7 @@
 use super::*;
 
+mod golden;
+
 #[test]
 fn field_buffer_round_trips_nested_values() {
     let stats = PersistenceFields::from([

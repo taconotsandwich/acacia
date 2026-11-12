@@ -1,6 +1,8 @@
 use super::*;
 use crate::{PersistenceManager, PersistenceValue};
 
+mod golden;
+
 fn options(value: &str) -> PersistenceFields {
     PersistenceFields::from([(
         "quality".to_owned(),
