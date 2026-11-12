@@ -1,7 +1,10 @@
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Loader;
+using Acacia.Engine.Serialization;
+using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -11,7 +14,7 @@ namespace Acacia.Engine.Tests;
 /// aggregate check has no generic guard (only script classes are held to the
 /// top-level non-generic shape), so this pins what the behaviour generator
 /// does with it today: its diagnostics, the compile result of its output, the
-/// generated serializer sources and the managed hot-reload round trip.
+/// generated serializer sources and the reload tree round trip.
 /// </summary>
 public partial class SourceGeneratorTests
 {
@@ -58,19 +61,26 @@ public partial class SourceGeneratorTests
 
     /// <summary>
     /// The aggregate is accepted and flattened into native-backed leaves
-    /// (<c>Value.First</c> fixed, <c>Value.Second</c> dynamic), so the managed
-    /// hot-reload payload carries no field for it: the round trip writes an
-    /// empty record and reading it back leaves the target untouched.
+    /// (<c>Value.First</c> fixed, <c>Value.Second</c> dynamic), so the script's reload
+    /// tree carries no field for it: the write is an empty table and reading it back
+    /// leaves the target untouched.
     /// </summary>
     [Fact]
-    public void ClosedGenericAggregate_ManagedPayloadRoundTripsAsEmpty()
+    public void ClosedGenericAggregate_ReloadTreeRoundTripsAsEmpty()
     {
         RunBehaviourGenerator(ClosedGenericAggregateSource, out Compilation output, out _);
+        CSharpGeneratorDriver.Create(new[] { new TreeCodecGenerator().AsSourceGenerator() })
+            .RunGeneratorsAndUpdateCompilation(
+                output,
+                out Compilation withCodecs,
+                out ImmutableArray<Diagnostic> codecDiagnostics,
+                TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(codecDiagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
-        var context = new AssemblyLoadContext(nameof(ClosedGenericAggregate_ManagedPayloadRoundTripsAsEmpty), isCollectible: true);
+        var context = new AssemblyLoadContext(nameof(ClosedGenericAggregate_ReloadTreeRoundTripsAsEmpty), isCollectible: true);
         try
         {
-            Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
+            Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(withCodecs)));
             Type holderType = assembly.GetType("PairGame.Holder", throwOnError: true)!;
             FieldInfo valueField = holderType.GetField("Value")!;
             Type serializer = assembly.GetType("Acacia.Engine.GeneratedScriptSerializer", throwOnError: true)!;
@@ -82,20 +92,16 @@ public partial class SourceGeneratorTests
             var source = (AcaciaScript)Activator.CreateInstance(holderType)!;
             valueField.SetValue(source, pair);
 
-            using var stream = new MemoryStream();
-            using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
-                serializer.GetMethod("SerializePayload", flags)!.Invoke(null, new object[] { source, writer });
-            byte[] payload = stream.ToArray();
-            Assert.Equal(new byte[] { 0, 0, 0, 0 }, payload);
+            var table = (Dictionary<string, object>)serializer.GetMethod("Write", flags)!.Invoke(null, new object[] { source })!;
+            Assert.Empty(table);
 
             var target = (AcaciaScript)Activator.CreateInstance(holderType)!;
-            using var reader = new BinaryReader(new MemoryStream(payload));
-            serializer.GetMethod("DeserializeFields", flags)!.Invoke(null, new object[] { target, reader, reader.ReadInt32() });
-            Assert.Equal(payload.Length, reader.BaseStream.Position);
+            serializer.GetMethod("Read", flags)!.Invoke(null, new object[] { target, table, TreeLoadMode.Lenient });
             Assert.Equal(Activator.CreateInstance(valueField.FieldType), valueField.GetValue(target));
         }
         finally
         {
+            TreeSerializer.ReleaseGameplayAssembly(context);
             context.Unload();
         }
     }

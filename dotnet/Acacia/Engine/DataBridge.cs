@@ -156,7 +156,7 @@ public static class DataBridge
     }
 
     /// <summary>
-    /// C#-side cache lookup used by ScriptSerializer when deserializing asset references.
+    /// C#-side cache lookup of loaded data assets, behind <see cref="Assets"/> lookups and project settings.
     /// </summary>
     internal static AcaciaData? GetCached(AssetId assetId)
     {

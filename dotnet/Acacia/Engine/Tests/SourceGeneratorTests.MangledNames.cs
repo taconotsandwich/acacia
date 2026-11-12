@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -12,7 +11,7 @@ namespace Acacia.Engine.Tests;
 public partial class SourceGeneratorTests
 {
     [Fact]
-    public void MangledNames_ScriptDeserializersStayDistinctAndCompile()
+    public void MangledNames_ScriptSerializerKeepsEachTypeDistinctAndCompiles()
     {
         const string source = """
             using Acacia.Engine;
@@ -44,7 +43,8 @@ public partial class SourceGeneratorTests
             d => d.Severity == DiagnosticSeverity.Error);
         string serializer = Assert.Single(result.GeneratedSources, g => g.HintName == "ScriptSerializer.g.cs")
             .SourceText.ToString();
-        Assert.Equal(3, DistinctDefinitions(serializer, "DeserializeFields_"));
+        foreach (string type in new[] { "global::A.B_C", "global::A.B.C", "global::A_B.C" })
+            Assert.Contains($"TreeSerializer.WriteTable(({type})instance)", serializer, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -71,11 +71,4 @@ public partial class SourceGeneratorTests
             output.GetDiagnostics(TestContext.Current.CancellationToken),
             d => d.Severity == DiagnosticSeverity.Error);
     }
-
-    /// <summary>How many distinct <c>private static</c> methods named <paramref name="prefix"/>... <paramref name="source"/> defines.</summary>
-    private static int DistinctDefinitions(string source, string prefix) =>
-        Regex.Matches(source, "private static [^\\n(]*?\\b(" + Regex.Escape(prefix) + "\\w*)\\(")
-            .Select(match => match.Groups[1].Value)
-            .Distinct(StringComparer.Ordinal)
-            .Count();
 }

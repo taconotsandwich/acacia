@@ -328,18 +328,6 @@ namespace Acacia.SourceGenerator
         }
     }
 
-    internal sealed class SerializableTypeInfo
-    {
-        public string CodeTypeName { get; }
-        public List<SerializableFieldInfo> SubFields { get; }
-
-        public SerializableTypeInfo(string codeTypeName, List<SerializableFieldInfo> subFields)
-        {
-            CodeTypeName = codeTypeName;
-            SubFields = subFields;
-        }
-    }
-
     internal sealed class FieldAttributeData
     {
         public string Kind { get; }

@@ -114,7 +114,7 @@ public partial class SourceGeneratorTests
         {
             ScriptSerializer.RegisterGeneratedModule(
                 "Existing", new[] { "Existing.Script" },
-                (_, writer) => writer.Write(0), (_, _, _) => { },
+                _ => new Dictionary<string, object>(), (_, _, _) => { },
                 value => ReferenceEquals(value, script) ? "Existing.Script" : null);
         }
 
