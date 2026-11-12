@@ -306,7 +306,7 @@ namespace Acacia.SourceGenerator
                 if (roles.Count > 0 && rolesValid &&
                     TryGetFieldInitializerOperation(field, compilation, out IOperation? initializer) &&
                     initializer != null &&
-                    !TrySerializeDefaultOperation(initializer, field.Type, out _))
+                    !TrySerializeDefaultOperation(initializer, field.Type, descriptorValues: false, out _))
                 {
                     sites.Add(new NativeAggregateViolationSite(
                         field.Name,

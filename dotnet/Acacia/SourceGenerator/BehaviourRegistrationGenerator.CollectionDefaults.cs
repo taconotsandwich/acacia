@@ -73,7 +73,7 @@ namespace Acacia.SourceGenerator
             var seenValues = new HashSet<string>(StringComparer.Ordinal);
             foreach (IOperation element in elements)
             {
-                if (!TrySerializeCollectionElement(
+                if (!TrySerializeDefaultOperation(
                     element,
                     elementType,
                     descriptorValues,
@@ -92,17 +92,6 @@ namespace Acacia.SourceGenerator
             }
             json = "[" + string.Join(",", values) + "]";
             return true;
-        }
-
-        private static bool TrySerializeCollectionElement(
-            IOperation operation,
-            ITypeSymbol type,
-            bool descriptorValue,
-            out string json)
-        {
-            return descriptorValue
-                ? TrySerializeDescriptorDefaultOperation(operation, type, out json)
-                : TrySerializeDefaultOperation(operation, type, out json);
         }
 
         private static bool HasDefaultCollectionConstructor(IObjectCreationOperation creation)

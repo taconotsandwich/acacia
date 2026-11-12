@@ -101,7 +101,7 @@ namespace Acacia.SourceGenerator
                         .GetSemanticModel(declarator.SyntaxTree);
                     IOperation? operation = semanticModel.GetOperation(declarator.Initializer.Value);
                     if (operation == null ||
-                        !TrySerializeDefaultOperation(operation, field.Type, out _))
+                        !TrySerializeDefaultOperation(operation, field.Type, descriptorValues: false, out _))
                     {
                         sites.Add(new NativeCollectionInitializerSite(
                             field.Name,
