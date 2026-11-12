@@ -17459,9 +17459,9 @@ internal static partial class NativeMethods
     /// <summary>Load persisted options for a generated options type.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_options_load_native(uint type_id, IntPtr out_buf, uint buf_len, IntPtr out_written);
+    private static partial StatusCode acacia_options_load_native(ulong type_id, IntPtr out_buf, uint buf_len, IntPtr out_written);
 
-    internal static StatusCode acacia_options_load(uint type_id, IntPtr out_buf, uint buf_len, IntPtr out_written)
+    internal static StatusCode acacia_options_load(ulong type_id, IntPtr out_buf, uint buf_len, IntPtr out_written)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -17483,9 +17483,9 @@ internal static partial class NativeMethods
     /// <summary>Persist options for a generated options type.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_save")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_options_save_native(uint type_id, IntPtr data, uint data_len);
+    private static partial StatusCode acacia_options_save_native(ulong type_id, IntPtr data, uint data_len);
 
-    internal static StatusCode acacia_options_save(uint type_id, IntPtr data, uint data_len)
+    internal static StatusCode acacia_options_save(ulong type_id, IntPtr data, uint data_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -17507,9 +17507,9 @@ internal static partial class NativeMethods
     /// <summary>Remove persisted options for a generated options type.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_reset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_options_reset_native(uint type_id);
+    private static partial StatusCode acacia_options_reset_native(ulong type_id);
 
-    internal static StatusCode acacia_options_reset(uint type_id)
+    internal static StatusCode acacia_options_reset(ulong type_id)
     {
         if (!FfiCallProfiler.Enabled)
         {

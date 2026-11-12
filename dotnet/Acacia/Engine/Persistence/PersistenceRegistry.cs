@@ -11,7 +11,7 @@ public static class PersistenceRegistry
     private static readonly Dictionary<string, PersistenceTypeSchema> GameplaySaveSchemas = new(StringComparer.Ordinal);
     private static readonly HashSet<Action> GameplayResetActions = new();
 
-    public static void RegisterOptions<T>(uint typeId, PersistenceTypeSchema schema)
+    public static void RegisterOptions<T>(ulong typeId, PersistenceTypeSchema schema)
         where T : class, new()
     {
         ArgumentNullException.ThrowIfNull(schema);
@@ -148,13 +148,13 @@ public static class PersistenceRegistry
 
     internal sealed class OptionsEntry
     {
-        public OptionsEntry(uint typeId, PersistenceTypeSchema schema)
+        public OptionsEntry(ulong typeId, PersistenceTypeSchema schema)
         {
             TypeId = typeId;
             Schema = schema;
         }
 
-        public uint TypeId { get; }
+        public ulong TypeId { get; }
         public PersistenceTypeSchema Schema { get; }
     }
 

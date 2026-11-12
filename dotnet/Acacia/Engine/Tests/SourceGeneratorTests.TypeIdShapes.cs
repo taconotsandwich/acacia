@@ -137,8 +137,8 @@ public partial class SourceGeneratorTests
         string persistenceSource = string.Join("\n", persistence.GeneratedSources.Select(g => g.SourceText.ToString()));
         Assert.Equal(
             new[] { ("ShapeOptions", "ShapeOptions"), ("Shapes.public", "public") },
-            Regex.Matches(persistenceSource, "new PersistenceTypeSchema\\(\\s*\"([^\"]+)\",\\s*\"([^\"]+)\"")
-                .Select(match => (match.Groups[1].Value, match.Groups[2].Value))
+            Regex.Matches(persistenceSource, "new PersistenceTypeSchema\\(\\s*\"([^\"]+)\",\\s*\"([^\"]+)\",\\s*0x([0-9A-F]{16})UL,")
+                .Select(match => (CheckedName(match.Groups[1].Value, match.Groups[3].Value), match.Groups[2].Value))
                 .Order());
     }
 

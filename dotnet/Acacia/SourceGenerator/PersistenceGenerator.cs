@@ -185,7 +185,7 @@ namespace Acacia.SourceGenerator
                 string code = root.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 if (root.IsOptions)
                 {
-                    string id = $"0x{Fnv1a32(root.Type.CanonicalName()):X8}U";
+                    string id = $"0x{GeneratorTypes.TypeId(root.Type.CanonicalName()):X16}UL";
                     sb.AppendLine($"            PersistenceRegistry.RegisterOptions<{code}>(");
                     sb.AppendLine($"                {id},");
                     AppendTypeSchema(sb, root.Type, compilation, id);
@@ -222,17 +222,6 @@ namespace Acacia.SourceGenerator
                     $"\"{GeneratorStrings.LiteralBody(field.Type.ToDisplayString())}\"),");
             }
             sb.AppendLine($"{indent}    }}));");
-        }
-
-        private static uint Fnv1a32(string value)
-        {
-            uint hash = 2166136261u;
-            foreach (byte b in Encoding.UTF8.GetBytes(value))
-            {
-                hash ^= b;
-                hash *= 16777619u;
-            }
-            return hash == 0 ? 1u : hash;
         }
     }
 }

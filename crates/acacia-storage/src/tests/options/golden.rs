@@ -28,7 +28,7 @@ fn golden_document() -> OptionsDocument {
                 },
             ),
             (
-                u32::MAX,
+                u64::MAX,
                 OptionsEntry {
                     timestamp_unix_seconds: -1,
                     data: encode_table(&Table::new()).unwrap(),
@@ -58,11 +58,11 @@ fn options_document_encodes_to_its_fixture() {
     });
     assert_eq!(expected, actual);
 
-    // Magic, format 1, then the u32 entry count.
+    // Magic, format 1, the u32 entry count, then the first u64 type id.
     assert_eq!(&expected[0..4], b"ACOP");
     assert_eq!(&expected[4..8], &1u32.to_le_bytes());
     assert_eq!(&expected[8..12], &2u32.to_le_bytes());
-    assert_eq!(&expected[12..16], &7u32.to_le_bytes());
+    assert_eq!(&expected[12..20], &7u64.to_le_bytes());
 }
 
 #[test]

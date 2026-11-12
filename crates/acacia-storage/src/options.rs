@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_binary::binary_io::{
-    checked_u32_len, read_bytes, read_i64, read_u32, write_i64, write_u32,
+    checked_u32_len, read_bytes, read_i64, read_u32, read_u64, write_i64, write_u32,
 };
 
 use super::{
@@ -15,7 +15,7 @@ const FORMAT: u32 = 1;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct OptionsDocument {
-    pub types: BTreeMap<u32, OptionsEntry>,
+    pub types: BTreeMap<u64, OptionsEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -27,7 +27,7 @@ pub struct OptionsEntry {
 
 pub(super) fn write_options(
     manager: &PersistenceManager,
-    type_id: u32,
+    type_id: u64,
     data: Vec<u8>,
 ) -> Result<(), PersistenceError> {
     let mut document = load_options_document(manager)?;
@@ -43,7 +43,7 @@ pub(super) fn write_options(
 
 pub(super) fn read_options(
     manager: &PersistenceManager,
-    type_id: u32,
+    type_id: u64,
 ) -> Result<Option<Vec<u8>>, PersistenceError> {
     let document = load_options_document(manager)?;
     Ok(document.types.get(&type_id).map(|entry| entry.data.clone()))
@@ -51,7 +51,7 @@ pub(super) fn read_options(
 
 pub(super) fn reset_options(
     manager: &PersistenceManager,
-    type_id: u32,
+    type_id: u64,
 ) -> Result<(), PersistenceError> {
     let mut document = load_options_document(manager)?;
     document.types.remove(&type_id);
@@ -88,7 +88,7 @@ fn encode_document(document: &OptionsDocument) -> Result<Vec<u8>, PersistenceErr
         checked_u32_len(document.types.len(), "options type count")?,
     );
     for (type_id, entry) in &document.types {
-        write_u32(&mut output, *type_id);
+        output.extend_from_slice(&type_id.to_le_bytes());
         write_i64(&mut output, entry.timestamp_unix_seconds);
         write_u32(
             &mut output,
@@ -112,7 +112,7 @@ fn decode_document(input: &[u8]) -> Result<OptionsDocument, PersistenceError> {
     let count = read_u32(input, &mut pos)?;
     let mut types = BTreeMap::new();
     for _ in 0..count {
-        let type_id = read_u32(input, &mut pos)?;
+        let type_id = read_u64(input, &mut pos)?;
         let timestamp_unix_seconds = read_i64(input, &mut pos)?;
         let data_len = read_u32(input, &mut pos)? as usize;
         let data = read_bytes(input, &mut pos, data_len)?.to_vec();

@@ -6,5 +6,5 @@ public sealed record PersistenceFieldSchema(string Name, string TypeName);
 public sealed record PersistenceTypeSchema(
     string Name,
     string DisplayName,
-    uint? OptionsTypeId,
+    ulong? OptionsTypeId,
     IReadOnlyList<PersistenceFieldSchema> Fields);

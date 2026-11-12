@@ -95,7 +95,7 @@ public static class Options
             OptionsSlot<T>.Changed -= handler;
     }
 
-    internal static uint TypeId<T>() where T : class, new()
+    internal static ulong TypeId<T>() where T : class, new()
     {
         return PersistenceRegistry.GetOptions<T>().TypeId;
     }

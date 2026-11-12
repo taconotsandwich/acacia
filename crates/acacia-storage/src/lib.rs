@@ -176,15 +176,15 @@ impl PersistenceManager {
         saves::list_save_slots(self)
     }
 
-    pub fn write_options(&self, type_id: u32, data: Vec<u8>) -> Result<(), PersistenceError> {
+    pub fn write_options(&self, type_id: u64, data: Vec<u8>) -> Result<(), PersistenceError> {
         options::write_options(self, type_id, data)
     }
 
-    pub fn read_options(&self, type_id: u32) -> Result<Option<Vec<u8>>, PersistenceError> {
+    pub fn read_options(&self, type_id: u64) -> Result<Option<Vec<u8>>, PersistenceError> {
         options::read_options(self, type_id)
     }
 
-    pub fn reset_options(&self, type_id: u32) -> Result<(), PersistenceError> {
+    pub fn reset_options(&self, type_id: u64) -> Result<(), PersistenceError> {
         options::reset_options(self, type_id)
     }
 

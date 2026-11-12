@@ -2358,9 +2358,9 @@ acacia_status_code acacia_particle_system_set_particles(acacia_entity entity, ui
 int32_t acacia_particle_death_events_read(acacia_particle_death_event* out_events, int32_t out_capacity);
 int32_t acacia_particle_collision_events_read(acacia_particle_collision_event* out_events, int32_t out_capacity);
 int32_t acacia_particle_finished_events_read(acacia_particle_system_finished_event* out_events, int32_t out_capacity);
-acacia_status_code acacia_options_load(uint32_t type_id, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);
-acacia_status_code acacia_options_save(uint32_t type_id, const uint8_t* data, uint32_t data_len);
-acacia_status_code acacia_options_reset(uint32_t type_id);
+acacia_status_code acacia_options_load(uint64_t type_id, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);
+acacia_status_code acacia_options_save(uint64_t type_id, const uint8_t* data, uint32_t data_len);
+acacia_status_code acacia_options_reset(uint64_t type_id);
 acacia_status_code acacia_save_write(uint32_t slot_index, const uint8_t* data, uint32_t data_len, const uint8_t* const* metadata_keys, const uint8_t* const* metadata_values, uint32_t metadata_count);
 acacia_status_code acacia_save_read(uint32_t slot_index, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written, uint32_t* out_schema_version);
 acacia_status_code acacia_save_list_slots(uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);

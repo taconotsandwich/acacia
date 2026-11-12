@@ -1,3 +1,5 @@
+using System.IO.Hashing;
+using System.Text;
 using Acacia.Engine.Persistence;
 using Acacia.Engine.Serialization;
 using Xunit;
@@ -79,17 +81,16 @@ public class PersistenceTests
     }
 
     [Fact]
-    public void Options_TypeId_Is_Stable_For_Type()
+    public void Options_TypeId_IsTheXxh64OfTheCanonicalName()
     {
-        uint first = Options.TypeId<TestOptions>();
-        uint second = Options.TypeId<TestOptions>();
+        const string canonicalName = "Acacia.Engine.Tests.PersistenceTests.TestOptions";
+        ulong id = Options.TypeId<TestOptions>();
         var schema = Assert.Single(
             PersistenceRegistry.GetOptionsSchemas(),
-            item => item.Name.EndsWith(nameof(TestOptions), StringComparison.Ordinal));
+            item => item.Name == canonicalName);
 
-        Assert.NotEqual(0u, first);
-        Assert.Equal(first, second);
-        Assert.Equal(first, schema.OptionsTypeId);
+        Assert.Equal(XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(canonicalName)), id);
+        Assert.Equal(id, schema.OptionsTypeId);
         Assert.Equal(
             new[] { new PersistenceFieldSchema("masterVolume", "float"), new PersistenceFieldSchema("quality", "string") },
             schema.Fields);

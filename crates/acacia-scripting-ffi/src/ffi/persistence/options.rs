@@ -10,7 +10,7 @@ use super::{ensure_manager, map_error, write_output};
 /// `out_buf` is null or points to `buf_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_load(
-    type_id: u32,
+    type_id: u64,
     out_buf: *mut u8,
     buf_len: u32,
     out_written: Out<'_, u32>,
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_options_load(
 /// `data` is null or points to `data_len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_save(
-    type_id: u32,
+    type_id: u64,
     data: *const u8,
     data_len: u32,
 ) -> StatusCode {
@@ -73,7 +73,7 @@ pub unsafe extern "C" fn acacia_options_save(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_options_reset(type_id: u32) -> StatusCode {
+pub extern "C" fn acacia_options_reset(type_id: u64) -> StatusCode {
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
             Ok(manager) => manager,

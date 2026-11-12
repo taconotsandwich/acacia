@@ -17,11 +17,11 @@ namespace Acacia.Engine.Generated
         internal static void Register()
         {
             PersistenceRegistry.RegisterOptions<global::SnapshotSaves.AudioOptions>(
-                0xE07C6011U,
+                0x0A88379C8D294FCAUL,
                 new PersistenceTypeSchema(
                     "SnapshotSaves.AudioOptions",
                     "AudioOptions",
-                    0xE07C6011U,
+                    0x0A88379C8D294FCAUL,
                     new PersistenceFieldSchema[]
                     {
                         new PersistenceFieldSchema("MasterVolume", "float"),
