@@ -253,6 +253,7 @@ namespace Acacia.SourceGenerator
                     type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                     keys.Value,
                     keyType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                    TreeLeaves.FormerMembers(keyType),
                     value));
             }
 

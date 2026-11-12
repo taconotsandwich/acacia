@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 
@@ -44,6 +46,74 @@ namespace Acacia.SourceGenerator
             var builder = new StringBuilder();
             AppendCanonicalName(builder, type);
             return builder.ToString();
+        }
+
+        /// <summary>
+        /// Every canonical name a stored tree may give <paramref name="type"/>: its own first,
+        /// then each spelling with an old full name from <c>[FormerlyNamed]</c> in place of the
+        /// current name of the type, a containing type or a type argument.
+        /// </summary>
+        internal static List<string> CanonicalNames(this ITypeSymbol type)
+        {
+            switch (type)
+            {
+                case IArrayTypeSymbol array:
+                    string suffix = "[" + new string(',', array.Rank - 1) + "]";
+                    return CanonicalNames(array.ElementType).Select(name => name + suffix).ToList();
+                case INamedTypeSymbol named:
+                    var heads = new List<string>();
+                    if (named.ContainingType != null)
+                    {
+                        heads.AddRange(CanonicalNames(named.ContainingType).Select(name => name + "." + named.Name));
+                    }
+                    else
+                    {
+                        var head = new StringBuilder();
+                        AppendNamespace(head, named.ContainingNamespace);
+                        heads.Add(head.Append(named.Name).ToString());
+                    }
+                    heads.AddRange(FormerNames(named.OriginalDefinition));
+                    if (named.TypeArguments.Length == 0)
+                        return heads.Distinct(StringComparer.Ordinal).ToList();
+                    List<List<string>> arguments = named.TypeArguments.Select(CanonicalNames).ToList();
+                    var names = new List<string>();
+                    foreach (string head in heads)
+                        AppendArgumentNames(names, head + "<", arguments, 0);
+                    return names.Distinct(StringComparer.Ordinal).ToList();
+                default:
+                    return new List<string> { type.CanonicalName() };
+            }
+        }
+
+        private static void AppendArgumentNames(List<string> names, string prefix, List<List<string>> arguments, int index)
+        {
+            foreach (string argument in arguments[index])
+            {
+                if (index + 1 == arguments.Count)
+                    names.Add(prefix + argument + ">");
+                else
+                    AppendArgumentNames(names, prefix + argument + ",", arguments, index + 1);
+            }
+        }
+
+        /// <summary>The non-empty names <c>[FormerlyNamed]</c> lists on <paramref name="symbol"/>, in order; empty without it.</summary>
+        internal static string[] FormerNames(ISymbol symbol)
+        {
+            foreach (AttributeData attribute in symbol.GetAttributes())
+            {
+                if (!IsExactEngineType(attribute.AttributeClass, "FormerlyNamedAttribute") ||
+                    attribute.ConstructorArguments.Length != 1 ||
+                    attribute.ConstructorArguments[0].Kind != TypedConstantKind.Array)
+                {
+                    continue;
+                }
+                return attribute.ConstructorArguments[0].Values
+                    .Select(value => value.Value as string)
+                    .Where(name => !string.IsNullOrEmpty(name))
+                    .Select(name => name!)
+                    .ToArray();
+            }
+            return Array.Empty<string>();
         }
 
         /// <summary>The type id of <paramref name="canonicalName"/>: xxh64, seed 0, of its UTF-8 bytes.</summary>

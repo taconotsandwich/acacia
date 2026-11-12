@@ -13,8 +13,9 @@ namespace Acacia.SourceGenerator
         /// Writes <c>TreeCodecs.g.cs</c>. Object <c>n</c> gets <c>K_n</c> (its keys), <c>W_n</c>
         /// (its table) and <c>R_n</c> (fills it from a table); every non-leaf field shape gets a
         /// helper pair <c>WV_k</c>/<c>RV_k</c>; a field generated code cannot name directly goes
-        /// through the accessor <c>F_k</c>, or <c>A_k&lt;…&gt;.Field</c> when its declaring type is generic.
-        /// The writer is always <c>w</c> and the reader <c>r</c>.
+        /// through the accessor <c>F_k</c>, or <c>A_k&lt;…&gt;.Field</c> when its declaring type is generic;
+        /// an enum with renamed members gets the table <c>E_k</c>. The writer is always <c>w</c>
+        /// and the reader <c>r</c>.
         /// </summary>
         internal sealed partial class Emitter
         {
@@ -22,6 +23,8 @@ namespace Acacia.SourceGenerator
             private readonly StringBuilder _accessors = new StringBuilder();
             private readonly Dictionary<string, int> _helpers = new Dictionary<string, int>(StringComparer.Ordinal);
             private readonly Dictionary<string, string> _accessorNames = new Dictionary<string, string>(StringComparer.Ordinal);
+            private readonly StringBuilder _tables = new StringBuilder();
+            private readonly Dictionary<string, string> _enumTables = new Dictionary<string, string>(StringComparer.Ordinal);
             private readonly Queue<Shape> _queue = new Queue<Shape>();
 
             public string Emit(List<ObjectModel> objects)
@@ -53,6 +56,7 @@ namespace Acacia.SourceGenerator
                     EmitObject(model);
                 while (_queue.Count > 0)
                     EmitHelper(_queue.Dequeue());
+                _sb.Append(_tables);
                 _sb.Append(_accessors);
                 _sb.AppendLine("    }");
                 _sb.AppendLine("}");
@@ -63,6 +67,7 @@ namespace Acacia.SourceGenerator
             {
                 int n = model.Index;
                 List<FieldModel> fields = model.Fields;
+                List<string>[] former = FormerKeys(fields);
                 bool checkKeys = !model.IgnoreUnknownKeys;
                 if (checkKeys)
                 {
@@ -71,7 +76,8 @@ namespace Acacia.SourceGenerator
                     if (fields.Count == 0)
                         _sb.AppendLine("Array.Empty<string>();");
                     else
-                        _sb.Append("{ ").Append(string.Join(", ", fields.Select(field => GeneratorStrings.Quote(field.Name)))).AppendLine(" };");
+                        _sb.Append("{ ").Append(string.Join(", ", fields.Select(field => field.Name).Concat(former.SelectMany(keys => keys))
+                            .Select(GeneratorStrings.Quote))).AppendLine(" };");
                 }
 
                 string[] access = fields.Select(Access).ToArray();
@@ -115,7 +121,10 @@ namespace Acacia.SourceGenerator
                 for (int j = 0; j < fields.Count; j++)
                 {
                     string key = GeneratorStrings.Quote(fields[j].Name);
-                    _sb.Append("            if (table.TryGetValue(").Append(key).AppendLine(", out v))");
+                    _sb.Append("            if (table.TryGetValue(").Append(key).Append(", out v)");
+                    foreach (string old in former[j])
+                        _sb.Append(" || table.TryGetValue(").Append(GeneratorStrings.Quote(old)).Append(", out v)");
+                    _sb.AppendLine(")");
                     _sb.AppendLine("            {");
                     if (checkKeys)
                         _sb.AppendLine("                found++;");
@@ -133,6 +142,27 @@ namespace Acacia.SourceGenerator
                     _sb.Append("            r.EndTable(table, found, K_").Append(n).AppendLine(", reserved != 0);");
                 EmitAfterFill(model);
                 _sb.AppendLine("        }");
+            }
+
+            /// <summary>
+            /// The old keys each field reads when its own is not stored, from
+            /// <c>[FormerlyNamed]</c>: an old key that is another field's name, or that an
+            /// earlier field claims, is left out.
+            /// </summary>
+            private static List<string>[] FormerKeys(List<FieldModel> fields)
+            {
+                var taken = new HashSet<string>(fields.Select(field => field.Name), StringComparer.Ordinal);
+                var keys = new List<string>[fields.Count];
+                for (int j = 0; j < fields.Count; j++)
+                {
+                    keys[j] = new List<string>();
+                    foreach (string name in fields[j].FormerNames)
+                    {
+                        if (taken.Add(name))
+                            keys[j].Add(name);
+                    }
+                }
+                return keys;
             }
 
             /// <summary>
@@ -231,10 +261,29 @@ namespace Acacia.SourceGenerator
                     : "WV_" + Helper(shape) + "(" + value + ", w)";
 
             /// <summary>The value <paramref name="node"/> holds; <paramref name="current"/> is what a missing key keeps.</summary>
-            private string Read(Shape shape, string node, string current) =>
-                shape.Kind == ShapeKind.Leaf
-                    ? shape.ReadTemplate.Replace("{0}", node)
-                    : "RV_" + Helper(shape) + "(" + node + ", " + current + ", r)";
+            private string Read(Shape shape, string node, string current)
+            {
+                if (shape.Kind != ShapeKind.Leaf)
+                    return "RV_" + Helper(shape) + "(" + node + ", " + current + ", r)";
+                string read = shape.ReadTemplate.Replace("{0}", node);
+                return shape.FormerMembers.Length == 0 ? read : read.Replace("{1}", FormerMembers(shape.Code, shape.FormerMembers));
+            }
+
+            /// <summary>
+            /// <c>E_k</c>: the old and the current name of each renamed member of the enum
+            /// <paramref name="code"/>, in pairs, declared once per enum.
+            /// </summary>
+            private string FormerMembers(string code, string[] pairs)
+            {
+                if (_enumTables.TryGetValue(code, out string? name))
+                    return name;
+                name = "E_" + _enumTables.Count;
+                _enumTables.Add(code, name);
+                _tables.AppendLine();
+                _tables.Append("        private static readonly string[] ").Append(name).Append(" = { ")
+                    .Append(string.Join(", ", pairs.Select(GeneratorStrings.Quote))).AppendLine(" };");
+                return name;
+            }
 
             /// <summary>The value a new element starts from: <c>new T()</c> for a struct, so its initializers run.</summary>
             private static string Fresh(Shape shape) => shape.IsStruct ? "new " + shape.Code + "()" : "default";

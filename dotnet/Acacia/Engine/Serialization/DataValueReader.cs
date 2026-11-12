@@ -147,6 +147,14 @@ public static partial class DataValueReader
         };
     }
 
+    /// <summary>True when <paramref name="name"/> is a member name of <typeparamref name="TEnum"/> or its snake_case form.</summary>
+    internal static bool IsEnumName<TEnum>(string name) where TEnum : struct, Enum =>
+        EnumMembers.For(typeof(TEnum)).ByName.ContainsKey(name);
+
+    /// <summary>True when <paramref name="name"/> spells the member name <paramref name="declared"/>, as declared or in snake_case.</summary>
+    internal static bool NamesMember(string name, string declared) =>
+        name == declared || name == EnumMembers.SnakeCase(declared);
+
     private static string FieldPrefix(string? field) => field is null ? "" : $"Field '{field}': ";
 
     /// <summary>The members of one enum type by name, snake_case name and integer value.</summary>
@@ -183,7 +191,7 @@ public static partial class DataValueReader
         /// <c>PingPong</c> is <c>ping_pong</c>: an underscore before every upper-case letter
         /// after the first, then lower case; the Rust importer spells it the same way.
         /// </summary>
-        private static string SnakeCase(string name)
+        internal static string SnakeCase(string name)
         {
             var snake = new StringBuilder(name.Length + 4);
             for (int i = 0; i < name.Length; i++)

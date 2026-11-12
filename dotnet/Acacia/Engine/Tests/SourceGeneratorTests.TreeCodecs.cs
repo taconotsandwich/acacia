@@ -19,7 +19,7 @@ public partial class SourceGeneratorTests
 
         namespace SnapshotTree;
 
-        public enum Element { Fire, Ice = 2 }
+        public enum Element { Fire, [FormerlyNamed("Frost")] Ice = 2 }
 
         public interface IEffect { }
 
@@ -30,7 +30,7 @@ public partial class SourceGeneratorTests
             [Reference] public IEffect? Next;
         }
 
-        [Serializable]
+        [Serializable, FormerlyNamed("SnapshotTree.Chill")]
         public sealed class Freeze : IEffect
         {
             public int Turns;
@@ -64,7 +64,7 @@ public partial class SourceGeneratorTests
 
         public sealed class WeaponData : AcaciaData
         {
-            public int Damage;
+            [FormerlyNamed("Power")] public int Damage;
             public string @class = "";
             public Upgrade[] Upgrades = Array.Empty<Upgrade>();
             public List<Stats> History = new();

@@ -73,6 +73,7 @@ files = [
   "FfiAssetRef.cs",
   "FfiTypes.g.cs",
   "FilePathAttribute.cs",
+  "FormerlyNamedAttribute.cs",
   "GameplayAssemblyLoader.cs",
   "GameplayAssemblyLoader.Testing.cs",
   "GameplayRegistrationOwner.cs",

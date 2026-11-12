@@ -120,6 +120,30 @@ public sealed class TreeReader
 
     public static TEnum EnumKey<TEnum>(string key) where TEnum : struct, Enum => DataValueReader.ToEnum<TEnum>(key);
 
+    /// <summary>An enum key that may be a member's old name: <paramref name="former"/> as for <see cref="EnumOf{TEnum}"/>.</summary>
+    public static TEnum EnumKey<TEnum>(string key, string[] former) where TEnum : struct, Enum =>
+        DataValueReader.ToEnum<TEnum>(CurrentMember<TEnum>(key, former));
+
+    /// <summary>
+    /// An enum value by the <see cref="DataValueReader.ToEnum{TEnum}"/> rule, or by an old
+    /// member name, as declared or in snake_case. <paramref name="former"/> holds each old
+    /// name followed by the member's current name; a current name wins over an old one.
+    /// </summary>
+    public static TEnum EnumOf<TEnum>(object value, string[] former) where TEnum : struct, Enum =>
+        DataValueReader.ToEnum<TEnum>(value is string name ? CurrentMember<TEnum>(name, former) : value);
+
+    private static string CurrentMember<TEnum>(string name, string[] former) where TEnum : struct, Enum
+    {
+        if (DataValueReader.IsEnumName<TEnum>(name))
+            return name;
+        for (int i = 0; i < former.Length; i += 2)
+        {
+            if (DataValueReader.NamesMember(name, former[i]))
+                return former[i + 1];
+        }
+        return name;
+    }
+
     // [Reference] graphs. The first occurrence of an object is a table with `$type`, the
     // canonical name of its runtime type, and `$id`, optional when nothing refers back to it;
     // a later occurrence is `{"$ref": id}`.

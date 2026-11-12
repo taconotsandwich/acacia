@@ -114,6 +114,15 @@ namespace Acacia.SourceGenerator
             /// <summary>The C# type of a dictionary key.</summary>
             public string KeyCode { get; private set; } = string.Empty;
 
+            /// <summary>
+            /// An enum leaf's old member names, each followed by the member's current name;
+            /// empty when no member has <c>[FormerlyNamed]</c>.
+            /// </summary>
+            public string[] FormerMembers { get; private set; } = new string[0];
+
+            /// <summary>The <see cref="FormerMembers"/> of an enum dictionary key.</summary>
+            public string[] KeyFormerMembers { get; private set; } = new string[0];
+
             /// <summary>The by-value class or struct.</summary>
             public ObjectModel? Object { get; private set; }
 
@@ -132,6 +141,15 @@ namespace Acacia.SourceGenerator
             public static Shape Leaf(string code, string read, string write) =>
                 new Shape(ShapeKind.Leaf, code, code) { ReadTemplate = read, WriteTemplate = write };
 
+            /// <summary>An enum leaf with renamed members: <c>{1}</c> in its read template is the table of <paramref name="formerMembers"/>.</summary>
+            public static Shape EnumLeaf(string code, string[] formerMembers) =>
+                new Shape(ShapeKind.Leaf, code, code)
+                {
+                    ReadTemplate = "TreeReader.EnumOf<" + code + ">({0}, {1})",
+                    WriteTemplate = "TreeWriter.OfEnum({0})",
+                    FormerMembers = formerMembers,
+                };
+
             public static Shape Unsupported(string code, Problem problem) =>
                 new Shape(ShapeKind.Leaf, code, "!" + code) { Problem = problem };
 
@@ -144,12 +162,13 @@ namespace Acacia.SourceGenerator
             public static Shape Collection(ShapeKind kind, string code, Shape element) =>
                 new Shape(kind, code, KindPrefix(kind) + code + "|" + element.Key) { Element = element };
 
-            public static Shape Dictionary(string code, KeyKind keys, string keyCode, Shape value) =>
+            public static Shape Dictionary(string code, KeyKind keys, string keyCode, string[] keyFormerMembers, Shape value) =>
                 new Shape(ShapeKind.Dictionary, code, "d:" + code + "|" + value.Key)
                 {
                     Element = value,
                     Keys = keys,
                     KeyCode = keyCode,
+                    KeyFormerMembers = keyFormerMembers,
                 };
 
             private static string KindPrefix(ShapeKind kind)
@@ -227,6 +246,9 @@ namespace Acacia.SourceGenerator
             public IFieldSymbol Symbol { get; }
 
             public string Name => Symbol.Name;
+
+            /// <summary>The old names <c>[FormerlyNamed]</c> lists, whose stored keys fill the field when its own is not stored.</summary>
+            public string[] FormerNames => GeneratorTypes.FormerNames(Symbol);
 
             public Shape Shape { get; }
 
