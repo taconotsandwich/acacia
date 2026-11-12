@@ -43,6 +43,7 @@ fn report_native_script_refresh(
 ) {
     match refresh {
         Ok(NativeScriptManifestRefresh::NoPlugins)
+        | Ok(NativeScriptManifestRefresh::NoScripts)
         | Ok(NativeScriptManifestRefresh::Written { .. }) => {}
         Ok(NativeScriptManifestRefresh::NotBuilt { plugin }) => {
             session.push_console_entry(ConsoleEntry::info(

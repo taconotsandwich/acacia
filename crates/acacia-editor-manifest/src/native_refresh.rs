@@ -2,7 +2,10 @@
 
 use std::path::Path;
 
-use acacia_project::native_plugins::play_image::{ProjectPlayImage, image_root};
+use acacia_project::native_plugins::{
+    crate_names_script_api,
+    play_image::{ProjectPlayImage, image_root},
+};
 use acacia_script_manifest::{SCRIPT_MANIFEST_JSON_SCHEMA, ScriptManifestJson};
 
 use super::native_manifest;
@@ -20,6 +23,9 @@ pub enum NativeScriptManifestRefresh {
     /// be read and the manifest on disk was left exactly as it was. Not a fault:
     /// a project is unbuilt until its first build.
     NotBuilt { plugin: String },
+    /// Nothing is built and no plugin crate names the script API, so no plugin
+    /// can have scripts to wait for; the manifest on disk was left as it was.
+    NoScripts,
     /// The manifest was rewritten from this many published documents.
     Written { plugins: usize },
 }
@@ -43,25 +49,34 @@ pub fn refresh_native_script_manifest(
     };
     let scripts_dir = project_root.join(SCRIPTS_DIR);
     // Only crates declare scripts; a built library has none.
-    let Some(first_crate) = manifest
+    let crates = manifest
         .native_plugins
         .iter()
-        .filter(|(_, plugin)| plugin.crate_path().is_some())
-        .map(|(key, _)| key)
-        .min()
-    else {
+        .filter_map(|(key, plugin)| Some((key, plugin.crate_path()?)))
+        .collect::<Vec<_>>();
+    if crates.is_empty() {
         remove_stale_manifest(&scripts_dir)?;
         return Ok(NativeScriptManifestRefresh::NoPlugins);
-    };
+    }
     // Opening an unbuilt project reads metadata; it must not invoke Cargo or
     // rustup just to discover that there is no published image to read yet.
+    // Without Cargo, a crate's own manifest is the sign of scripts; one that
+    // cannot be read may still have them.
     if !image_root(project_root)
         .join("current.json")
         .try_exists()
         .map_err(|error| error.to_string())?
     {
-        return Ok(NativeScriptManifestRefresh::NotBuilt {
-            plugin: first_crate.clone(),
+        let scripted = crates
+            .into_iter()
+            .filter(|(_, path)| crate_names_script_api(project_root, path) != Some(false))
+            .map(|(key, _)| key)
+            .min();
+        return Ok(match scripted {
+            Some(plugin) => NativeScriptManifestRefresh::NotBuilt {
+                plugin: plugin.clone(),
+            },
+            None => NativeScriptManifestRefresh::NoScripts,
         });
     }
     let plugins = acacia_project::native_plugins::resolve_native_plugins(

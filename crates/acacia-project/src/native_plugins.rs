@@ -320,6 +320,36 @@ pub fn resolve_native_plugins_for_target(
     Ok(plugins)
 }
 
+/// Whether the plugin crate at `crate_path` names `acacia-script-rs` in its own
+/// Cargo manifest, read without running Cargo. `#[script]` expands to paths
+/// through `::acacia_script_rs`, so a crate that does not name it declares no
+/// scripts. `None` when the manifest cannot be read or parsed.
+pub fn crate_names_script_api(project_dir: &Path, crate_path: &str) -> Option<bool> {
+    const SCRIPT_API: &str = "acacia-script-rs";
+    let text = std::fs::read_to_string(project_dir.join(crate_path).join("Cargo.toml")).ok()?;
+    let manifest = toml::from_str::<toml::Value>(&text).ok()?;
+    let names = |dependencies: Option<&toml::Value>| {
+        dependencies
+            .and_then(toml::Value::as_table)
+            .is_some_and(|dependencies| {
+                dependencies.iter().any(|(name, dependency)| {
+                    name == SCRIPT_API
+                        || dependency.get("package").and_then(toml::Value::as_str)
+                            == Some(SCRIPT_API)
+                })
+            })
+    };
+    let targets = manifest.get("target").and_then(toml::Value::as_table);
+    Some(
+        names(manifest.get("dependencies"))
+            || targets.is_some_and(|targets| {
+                targets
+                    .values()
+                    .any(|target| names(target.get("dependencies")))
+            }),
+    )
+}
+
 /// The selected plugins the engine builds from crates. Built libraries are
 /// [`prebuilt_native_plugins`].
 fn resolve_native_plugins_at(
