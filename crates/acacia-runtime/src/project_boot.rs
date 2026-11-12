@@ -349,7 +349,12 @@ pub(crate) fn encode_runtime_manifest_with_packages(packages: &[&str]) -> Vec<u8
         persistence_encryption: "none".to_string(),
         persistence_integrity: "none".to_string(),
         persistence_secret_key_env: None,
-        embedded_native_plugins: Vec::new(),
+        // An embedded product refuses a manifest that names no linked plugin.
+        embedded_native_plugins: if cfg!(feature = "native-plugin-embedded") {
+            vec!["gameplay".to_string()]
+        } else {
+            Vec::new()
+        },
         native_plugins: Vec::new(),
         renderers: RendererManifest::default(),
     })
