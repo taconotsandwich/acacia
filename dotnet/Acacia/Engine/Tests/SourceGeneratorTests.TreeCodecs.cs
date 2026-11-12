@@ -174,12 +174,13 @@ public partial class SourceGeneratorTests
                     {
                         [Reference] public Library.IAbility? Ability;
                     }
-                    """),
+                    """, cancellationToken: TestContext.Current.CancellationToken),
             },
             PlatformReferences().Append(CompileLibraryImage("AbilityLibrary", AbilityLibrary)),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new TreeCodecGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, TestContext.Current.CancellationToken);
 
         AssertNoErrors(diagnostics, output);
         string source = Assert.Single(Assert.Single(driver.GetRunResult().Results).GeneratedSources).SourceText.ToString();
