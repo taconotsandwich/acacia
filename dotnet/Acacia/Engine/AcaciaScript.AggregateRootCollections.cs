@@ -464,11 +464,7 @@ public abstract partial class AcaciaScript {
         private static byte[] EncodeGuid(Guid value)
         {
             byte[] bytes = new byte[16];
-            unsafe
-            {
-                fixed (byte* pointer = bytes)
-                    UuidConvert.ToBigEndian(value, pointer);
-            }
+            UuidConvert.ToBigEndian(value, bytes);
             return bytes;
         }
 

@@ -33,7 +33,7 @@ public sealed partial class TextRenderer : Component
             Color = new FfiColor { R = 1, G = 1, B = 1, A = 1 },
             Visible = 1,
         };
-        UuidConvert.ToBigEndian(font.Id.Value, data.FontId);
+        UuidConvert.ToBigEndian(font.Id.Value, new Span<byte>(data.FontId, 16));
         byte[] bytes = TextBytes(text);
         fixed (byte* pointer = bytes)
             ThrowIfFailed(NativeMethods.acacia_ui_text_renderer_add(entity.Inner, (IntPtr)(&data), (IntPtr)pointer, bytes.Length));
@@ -79,13 +79,13 @@ public sealed partial class TextRenderer : Component
         get
         {
             var data = ReadData();
-            Guid id = UuidConvert.FromBigEndian(data.FontId);
+            Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.FontId, 16));
             return id == Guid.Empty ? AssetRef<FontAsset>.Empty : AssetRef<FontAsset>.From(id);
         }
         set
         {
             var data = ReadData();
-            UuidConvert.ToBigEndian(value.Id.Value, data.FontId);
+            UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(data.FontId, 16));
             WriteData(data);
         }
     }

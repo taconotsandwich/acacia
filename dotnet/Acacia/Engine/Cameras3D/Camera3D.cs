@@ -484,7 +484,7 @@ public sealed partial class Camera3D : Component3D
             unsafe
             {
                 var data = ReadNativeCamera();
-                Guid id = UuidConvert.FromBigEndian(data.RendererId);
+                Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.RendererId, 16));
                 return id == Guid.Empty ? AssetRef<AcaciaRendererAsset3D>.Empty : AssetRef<AcaciaRendererAsset3D>.From(id);
             }
         }
@@ -493,7 +493,7 @@ public sealed partial class Camera3D : Component3D
             unsafe
             {
                 var data = ReadNativeCamera();
-                UuidConvert.ToBigEndian(value.Id.Value, data.RendererId);
+                UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(data.RendererId, 16));
                 WriteNativeCamera(data);
             }
         }

@@ -190,7 +190,7 @@ public sealed class StylizedMaterial : Material
                 IdHi,
                 (byte)slot,
                 (nint)assetId));
-            return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(assetId)));
+            return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16))));
         }
     }
 
@@ -199,7 +199,7 @@ public sealed class StylizedMaterial : Material
         unsafe
         {
             byte* assetId = stackalloc byte[16];
-            UuidConvert.ToBigEndian(texture.Id.Value, assetId);
+            UuidConvert.ToBigEndian(texture.Id.Value, new Span<byte>(assetId, 16));
             ThrowIfFailed(NativeMethods.acacia_material_set_stylized_texture(
                 IdLo,
                 IdHi,

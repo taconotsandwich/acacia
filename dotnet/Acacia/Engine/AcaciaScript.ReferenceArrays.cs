@@ -195,14 +195,8 @@ public abstract partial class AcaciaScript {
 
         byte[] payload = new byte[4 + (16 * guids.Length)];
         System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, guids.Length);
-        unsafe
-        {
-            fixed (byte* p = payload)
-            {
-                for (int i = 0; i < guids.Length; i++)
-                    UuidConvert.ToBigEndian(guids[i], p + 4 + (16 * i));
-            }
-        }
+        for (int i = 0; i < guids.Length; i++)
+            UuidConvert.ToBigEndian(guids[i], payload.AsSpan(4 + (16 * i)));
 
         return payload;
     }

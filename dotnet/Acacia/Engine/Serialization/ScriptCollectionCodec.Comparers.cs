@@ -217,19 +217,14 @@ internal sealed partial class ScriptCollectionCodec<T>
         }
     }
 
-    private static unsafe byte[] EncodeGuid(Guid value)
+    private static byte[] EncodeGuid(Guid value)
     {
         byte[] bytes = new byte[16];
-        fixed (byte* pointer = bytes)
-            UuidConvert.ToBigEndian(value, pointer);
+        UuidConvert.ToBigEndian(value, bytes);
         return bytes;
     }
 
-    private static unsafe Guid DecodeGuid(ReadOnlySpan<byte> bytes)
-    {
-        fixed (byte* pointer = bytes)
-            return UuidConvert.FromBigEndian(pointer);
-    }
+    private static Guid DecodeGuid(ReadOnlySpan<byte> bytes) => UuidConvert.FromBigEndian(bytes);
 
     private sealed class AggregateWireComparer : IEqualityComparer<T>, IScriptCollectionWireComparer
     {

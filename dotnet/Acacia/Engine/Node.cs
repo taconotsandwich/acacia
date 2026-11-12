@@ -54,7 +54,7 @@ public partial class Node : IEquatable<Node>
                 var status = NativeMethods.acacia_node_get_id(Inner, (IntPtr)buf);
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Node id lookup failed", status));
-                return new NodeId(UuidConvert.FromBigEndian(buf));
+                return new NodeId(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(buf, 16)));
             }
         }
     }

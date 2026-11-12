@@ -14,7 +14,7 @@ internal struct FfiAssetRef
         {
             fixed (byte* ptr = Bytes)
             {
-                return UuidConvert.FromBigEndian(ptr);
+                return UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(ptr, 16));
             }
         }
     }
@@ -25,7 +25,7 @@ internal struct FfiAssetRef
         unsafe
         {
             byte* ptr = result.Bytes;
-            UuidConvert.ToBigEndian(guid, ptr);
+            UuidConvert.ToBigEndian(guid, new Span<byte>(ptr, 16));
         }
         return result;
     }
