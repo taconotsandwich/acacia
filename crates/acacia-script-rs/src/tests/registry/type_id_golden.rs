@@ -70,6 +70,12 @@ const GOLDEN: &[Golden] = &[
         name: "_priv::_Type2",
         id: 0x5142_4F0F_40FB_7383,
     },
+    // A `#[script]` declared in a nested module (`tests/plugin/shadowing.rs`):
+    // the module path is dropped, only the crate segment and identifier stay.
+    Golden {
+        name: "plugin::Probe",
+        id: 0xEEA9_2EB0_D76B_1EEF,
+    },
     // C# script names, hashed straight through `from_name` the way the source
     // generator hashes a fully-qualified type name.
     Golden {
@@ -84,6 +90,55 @@ const GOLDEN: &[Golden] = &[
         name: "MyGame.Gameplay.Player",
         id: 0x1CAD_CD16_870C_9774,
     },
+    // Names the C# generators emit per type shape, pinned with the same ids in
+    // `dotnet/Acacia/Engine/Tests/SourceGeneratorTests.TypeIdPins.cs`. Scripts
+    // and data assets use the C# spelling without `global::`; reference
+    // implementers use the CLR spelling (`System.Int32`), nested types joined
+    // with `.`. Nested and generic scripts are rejected and get no id.
+    Golden {
+        name: "TypeIdGame.Owner",
+        id: 0x39DB_3C66_1087_CFBA,
+    },
+    Golden {
+        name: "GlobalScript",
+        id: 0x695D_2C7A_969B_8124,
+    },
+    Golden {
+        name: "TypeIdGame.TopAbility",
+        id: 0x6461_14B8_123A_B2D7,
+    },
+    Golden {
+        name: "TypeIdGame.Shelf.NestedAbility",
+        id: 0x1119_81BF_F1D1_BCBF,
+    },
+    Golden {
+        name: "GlobalAbility",
+        id: 0x0D25_0CCB_8CD9_70DA,
+    },
+    Golden {
+        name: "TypeIdGame.Box<System.Int32>",
+        id: 0x4F7D_715B_1675_9F1E,
+    },
+    Golden {
+        name: "TypeIdGame.Box<System.Collections.Generic.List<System.Int32>>",
+        id: 0x0B2D_9CEA_F458_CB4E,
+    },
+    Golden {
+        name: "TypeIdGame.Outer<System.Int32>.Inner<System.Int64>",
+        id: 0x6D68_AC87_AC4C_B94A,
+    },
+    Golden {
+        name: "TypeIdData.TopData",
+        id: 0xCDAE_1343_D5B7_B270,
+    },
+    Golden {
+        name: "TypeIdData.Armory.Blade",
+        id: 0x9FCA_8325_3DB0_CB39,
+    },
+    Golden {
+        name: "GlobalData",
+        id: 0xB1A4_7F76_6C9A_0658,
+    },
 ];
 
 /// The Rust-form names above, split the way the derive macro splits them:
@@ -95,12 +150,42 @@ const RUST_PARTS: &[(&str, &str, &str)] = &[
     ("my_game", "Player", "my_game::Player"),
     ("acacia_script_rs", "Knob", "acacia_script_rs::Knob"),
     ("_priv", "_Type2", "_priv::_Type2"),
+    ("plugin", "Probe", "plugin::Probe"),
 ];
 
 /// The C#-form names above. `ScriptName` must reject every one of them: a `.`
 /// name is never a Rust script name, only a foreign inhabitant of the same
 /// hash space.
 const CS_NAMES: &[&str] = &["MyGame.Player", "TestGame.Mover", "MyGame.Gameplay.Player"];
+
+/// C# generator names by shape, with what [`ScriptName::parse`] makes of
+/// them. A global-namespace C# name has no `.`, so it is not recognised as a
+/// C# name: it fails as a one-segment Rust name instead.
+const CS_GENERATED: &[(&str, ScriptNameError)] = &[
+    ("TypeIdGame.Owner", ScriptNameError::CsSeparator),
+    ("TypeIdGame.TopAbility", ScriptNameError::CsSeparator),
+    (
+        "TypeIdGame.Shelf.NestedAbility",
+        ScriptNameError::CsSeparator,
+    ),
+    ("TypeIdGame.Box<System.Int32>", ScriptNameError::CsSeparator),
+    (
+        "TypeIdGame.Box<System.Collections.Generic.List<System.Int32>>",
+        ScriptNameError::CsSeparator,
+    ),
+    (
+        "TypeIdGame.Outer<System.Int32>.Inner<System.Int64>",
+        ScriptNameError::CsSeparator,
+    ),
+    ("TypeIdData.TopData", ScriptNameError::CsSeparator),
+    ("TypeIdData.Armory.Blade", ScriptNameError::CsSeparator),
+    ("GlobalScript", ScriptNameError::NotTwoSegments { found: 1 }),
+    (
+        "GlobalAbility",
+        ScriptNameError::NotTwoSegments { found: 1 },
+    ),
+    ("GlobalData", ScriptNameError::NotTwoSegments { found: 1 }),
+];
 
 /// Rust and C# spellings of one logical type. Distinct byte strings, so
 /// distinct ids - the two front-ends never collide over "the same" type.
@@ -160,6 +245,14 @@ fn cs_names_hash_here_but_never_parse_as_rust_names() {
             ScriptNameError::CsSeparator,
             "{name:?}"
         );
+    }
+}
+
+#[test]
+fn cs_generated_names_hash_here_and_parse_as_pinned() {
+    for (name, error) in CS_GENERATED {
+        assert_eq!(ScriptTypeId::from_name(name).0, pinned(name), "{name:?}");
+        assert_eq!(&ScriptName::parse(name).unwrap_err(), error, "{name:?}");
     }
 }
 

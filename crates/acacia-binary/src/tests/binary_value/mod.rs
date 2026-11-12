@@ -3,6 +3,9 @@ use crate::Value;
 use alloc::borrow::ToOwned;
 use alloc::vec;
 
+mod golden;
+mod tags;
+
 fn round_trip(value: &Value) -> Vec<u8> {
     let bytes = encode(value);
     let decoded = decode(&bytes).expect("decode must succeed");
