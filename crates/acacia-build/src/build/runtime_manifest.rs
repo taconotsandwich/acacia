@@ -70,7 +70,7 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         )
         .map_err(CliError::Other)?,
     };
-    let bytes = acacia_loader::binary_manifest::encode(&manifest);
+    let bytes = acacia_loader::binary_manifest::encode(&manifest)?;
     std::fs::write(data_dir.join("runtime.bin"), bytes)?;
     Ok(())
 }

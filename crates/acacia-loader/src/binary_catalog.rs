@@ -8,7 +8,10 @@ use crate::catalog::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupI
 use crate::error::AssetError;
 use acacia_binary::binary_io::{read_str, read_u16, read_u32, read_u64};
 #[cfg(any(feature = "authoring", test))]
-use acacia_binary::binary_io::{write_str, write_u16, write_u32, write_u64};
+use acacia_binary::{
+    BinaryError,
+    binary_io::{checked_u16_len, checked_u32_len, write_str, write_u16, write_u32, write_u64},
+};
 
 // ---------------------------------------------------------------------------
 // Binary format constants
@@ -59,7 +62,10 @@ fn compression_from_u8(v: u8) -> Result<Compression, AssetError> {
 
 /// Produce the binary catalog blob from `entries` and `groups`.
 #[cfg(any(feature = "authoring", test))]
-pub fn generate_catalog(entries: &[CatalogEntry], groups: &[GroupDescriptor]) -> Vec<u8> {
+pub fn generate_catalog(
+    entries: &[CatalogEntry],
+    groups: &[GroupDescriptor],
+) -> Result<Vec<u8>, BinaryError> {
     BinaryCatalog::encode(entries, groups)
 }
 
@@ -79,48 +85,69 @@ pub struct BinaryCatalog {
 
 impl BinaryCatalog {
     /// Serialize `entries` and `groups` into the binary catalog format.
+    ///
+    /// Returns [`BinaryError::Length`] when a string or list is too long for its
+    /// length prefix.
     #[cfg(any(feature = "authoring", test))]
-    pub fn encode(entries: &[CatalogEntry], groups: &[GroupDescriptor]) -> Vec<u8> {
+    pub fn encode(
+        entries: &[CatalogEntry],
+        groups: &[GroupDescriptor],
+    ) -> Result<Vec<u8>, BinaryError> {
         let mut buf: Vec<u8> = Vec::new();
 
         buf.extend_from_slice(&MAGIC);
         write_u32(&mut buf, BINARY_CATALOG_V1);
-        write_u32(&mut buf, entries.len() as u32);
+        write_u32(
+            &mut buf,
+            checked_u32_len(entries.len(), "catalog entry count")?,
+        );
 
         for entry in entries {
             buf.extend_from_slice(entry.asset_id.uuid().as_bytes());
 
-            write_str(&mut buf, &entry.type_name);
+            write_str(&mut buf, &entry.type_name)?;
             write_u32(&mut buf, entry.content_group.0);
             write_u64(&mut buf, entry.offset);
             write_u32(&mut buf, entry.compressed_size);
             write_u32(&mut buf, entry.uncompressed_size);
 
-            write_u16(&mut buf, entry.dependencies.len() as u16);
+            write_u16(
+                &mut buf,
+                checked_u16_len(entry.dependencies.len(), "catalog dependency count")?,
+            );
             for dep in &entry.dependencies {
                 buf.extend_from_slice(dep.uuid().as_bytes());
             }
 
-            write_u16(&mut buf, entry.keys.len() as u16);
+            write_u16(
+                &mut buf,
+                checked_u16_len(entry.keys.len(), "catalog key count")?,
+            );
             for key in &entry.keys {
-                write_str(&mut buf, key);
+                write_str(&mut buf, key)?;
             }
 
-            write_u16(&mut buf, entry.labels.len() as u16);
+            write_u16(
+                &mut buf,
+                checked_u16_len(entry.labels.len(), "catalog label count")?,
+            );
             for label in &entry.labels {
-                write_str(&mut buf, label);
+                write_str(&mut buf, label)?;
             }
         }
 
-        write_u32(&mut buf, groups.len() as u32);
+        write_u32(
+            &mut buf,
+            checked_u32_len(groups.len(), "catalog group count")?,
+        );
         for group in groups {
             write_u32(&mut buf, group.id.0);
-            write_str(&mut buf, &group.file);
+            write_str(&mut buf, &group.file)?;
             buf.push(compression_to_u8(group.compression));
             buf.push(u8::from(group.always_loaded));
         }
 
-        buf
+        Ok(buf)
     }
 
     /// Parse a binary catalog from raw bytes.

@@ -61,7 +61,7 @@ dimension = "3d"
     .unwrap();
     std::fs::write(
         directory.path().join("catalog.bin"),
-        acacia_loader::BinaryCatalog::encode(&[], &[]),
+        acacia_loader::BinaryCatalog::encode(&[], &[]).unwrap(),
     )
     .unwrap();
     let config = RuntimeConfig {

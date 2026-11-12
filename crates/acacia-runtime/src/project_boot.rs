@@ -352,6 +352,7 @@ pub(crate) fn encode_runtime_manifest_with_packages(packages: &[&str]) -> Vec<u8
         native_plugins: Vec::new(),
         renderers: RendererManifest::default(),
     })
+    .expect("test runtime manifest should encode")
 }
 
 #[cfg(test)]

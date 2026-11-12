@@ -1,6 +1,5 @@
 #![forbid(unsafe_code)]
 
-mod binary;
 mod clock;
 mod field_codec;
 mod options;
@@ -12,6 +11,7 @@ mod backend_fs;
 mod backend_local_storage;
 mod backend_protected;
 
+use acacia_binary::{BinaryError, binary_io::read_bytes};
 use acacia_core::Resource;
 use std::sync::Arc;
 
@@ -45,6 +45,39 @@ pub enum PersistenceError {
     UnsupportedSchema { expected: u32, actual: u32 },
     #[error("invalid persistence data: {0}")]
     InvalidData(String),
+}
+
+/// Every `acacia-binary` encode or decode failure is invalid persistence data.
+impl From<BinaryError> for PersistenceError {
+    fn from(error: BinaryError) -> Self {
+        Self::InvalidData(error.to_string())
+    }
+}
+
+pub(crate) fn invalid(message: impl Into<String>) -> PersistenceError {
+    PersistenceError::InvalidData(message.into())
+}
+
+/// Read a document's four-byte magic and reject any other tag.
+pub(crate) fn expect_magic(
+    input: &[u8],
+    pos: &mut usize,
+    magic: &[u8; 4],
+) -> Result<(), PersistenceError> {
+    if read_bytes(input, pos, magic.len())? == magic {
+        Ok(())
+    } else {
+        Err(invalid("persistence document has invalid magic"))
+    }
+}
+
+/// Reject bytes left over after a complete document or field buffer.
+pub(crate) fn expect_end(input: &[u8], pos: usize) -> Result<(), PersistenceError> {
+    if pos == input.len() {
+        Ok(())
+    } else {
+        Err(invalid("persistence document has trailing bytes"))
+    }
 }
 
 pub trait PersistenceBackend: Send + Sync {

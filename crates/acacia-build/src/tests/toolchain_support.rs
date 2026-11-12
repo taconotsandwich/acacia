@@ -88,7 +88,7 @@ pub(crate) fn context(root: &Path) -> crate::BuildContext {
     std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
     std::fs::write(
         ctx.build_dir.join("data/catalog.bin"),
-        acacia_loader::BinaryCatalog::encode(&[], &[]),
+        acacia_loader::BinaryCatalog::encode(&[], &[]).unwrap(),
     )
     .unwrap();
     ctx

@@ -127,7 +127,7 @@ fn full_round_trip_pack_catalog_load() {
     }];
 
     // 6. Generate a BinaryCatalog and write it + the group file to disk
-    let catalog_bytes = BinaryCatalog::encode(&entries, &groups);
+    let catalog_bytes = BinaryCatalog::encode(&entries, &groups).unwrap();
     let catalog =
         BinaryCatalog::from_bytes(&catalog_bytes).expect("failed to parse binary catalog");
 
@@ -314,7 +314,7 @@ fn toml_and_binary_catalog_agree() {
     ];
 
     // Build BinaryCatalog via generate_catalog -> from_bytes
-    let binary_bytes = acacia_loader::generate_catalog(&entries, &groups);
+    let binary_bytes = acacia_loader::generate_catalog(&entries, &groups).unwrap();
     let binary = BinaryCatalog::from_bytes(&binary_bytes).expect("binary catalog parse failed");
 
     // Build TomlCatalog from the same data by constructing TOML manually

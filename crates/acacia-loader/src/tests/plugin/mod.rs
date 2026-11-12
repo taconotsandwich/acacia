@@ -123,10 +123,9 @@ fn player_plugin_decodes_text_from_a_packed_group() {
         keys: vec!["project://assets/story.txt".to_string()],
         labels: Vec::new(),
     };
-    let catalog = BinaryCatalog::from_bytes(&generate_catalog(
-        core::slice::from_ref(&entry),
-        core::slice::from_ref(&group),
-    ))
+    let catalog = BinaryCatalog::from_bytes(
+        &generate_catalog(core::slice::from_ref(&entry), core::slice::from_ref(&group)).unwrap(),
+    )
     .expect("decode binary catalog");
     let mut provider = PackedMemoryProvider::new();
     provider.insert_group(&group.file, encoded.into_bytes());

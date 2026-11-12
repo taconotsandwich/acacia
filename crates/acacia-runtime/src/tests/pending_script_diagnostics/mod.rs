@@ -142,7 +142,7 @@ fn staged_boot_app(script_name: &str) -> (App, acacia_core::Entity, tempfile::Te
     .expect("boot fixture needs a runtime manifest");
     std::fs::write(
         data_dir.path().join("catalog.bin"),
-        acacia_loader::BinaryCatalog::encode(&[], &[]),
+        acacia_loader::BinaryCatalog::encode(&[], &[]).unwrap(),
     )
     .expect("boot fixture needs an asset catalog");
 

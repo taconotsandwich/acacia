@@ -39,7 +39,7 @@ fn write_bin_catalog(dir: &Path, name: &str, entries: &[CatalogEntry]) -> std::p
         compression: Compression::None,
         always_loaded: false,
     }];
-    let bytes = acacia_loader::BinaryCatalog::encode(entries, &groups);
+    let bytes = acacia_loader::BinaryCatalog::encode(entries, &groups).unwrap();
     std::fs::write(&path, bytes).unwrap();
     path
 }

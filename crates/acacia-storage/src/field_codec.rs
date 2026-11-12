@@ -1,8 +1,11 @@
 use std::collections::BTreeMap;
 use std::convert::TryFrom;
 
-use super::PersistenceError;
-use super::binary::{Reader, checked_u16_len, checked_u32_len, invalid, write_u16, write_u32};
+use acacia_binary::binary_io::{
+    checked_u32_len, read_bytes, read_str, read_u8, read_u32, write_str, write_u32,
+};
+
+use super::{PersistenceError, expect_end, invalid};
 
 pub type PersistenceFields = BTreeMap<String, PersistenceValue>;
 
@@ -50,9 +53,19 @@ impl TryFrom<u8> for FieldType {
 }
 
 pub fn decode_fields(input: &[u8]) -> Result<PersistenceFields, PersistenceError> {
-    let mut reader = Reader::new(input);
-    let fields = decode_fields_from_reader(&mut reader)?;
-    reader.expect_end()?;
+    let mut pos = 0;
+    let field_count = read_u32(input, &mut pos)? as usize;
+    let mut fields = PersistenceFields::new();
+    for _ in 0..field_count {
+        let name = read_str(input, &mut pos)?.to_owned();
+        let field_type = FieldType::try_from(read_u8(input, &mut pos)?)?;
+        let payload_len = read_u32(input, &mut pos)? as usize;
+        let value = decode_value(field_type, read_bytes(input, &mut pos, payload_len)?)?;
+        if fields.insert(name.clone(), value).is_some() {
+            return Err(invalid(format!("duplicate persistence field '{name}'")));
+        }
+    }
+    expect_end(input, pos)?;
     Ok(fields)
 }
 
@@ -60,12 +73,7 @@ pub fn encode_fields(fields: &PersistenceFields) -> Result<Vec<u8>, PersistenceE
     let mut output = Vec::new();
     write_u32(&mut output, checked_u32_len(fields.len(), "field count")?);
     for (name, value) in fields {
-        let name_bytes = name.as_bytes();
-        write_u16(
-            &mut output,
-            checked_u16_len(name_bytes.len(), "field name")?,
-        );
-        output.extend_from_slice(name_bytes);
+        write_str(&mut output, name)?;
         let (field_type, payload) = encode_value(value)?;
         output.push(field_type as u8);
         write_u32(
@@ -75,26 +83,6 @@ pub fn encode_fields(fields: &PersistenceFields) -> Result<Vec<u8>, PersistenceE
         output.extend_from_slice(&payload);
     }
     Ok(output)
-}
-
-fn decode_fields_from_reader(
-    reader: &mut Reader<'_>,
-) -> Result<PersistenceFields, PersistenceError> {
-    let field_count = reader.read_u32()? as usize;
-    let mut fields = PersistenceFields::new();
-    for _ in 0..field_count {
-        let name_len = reader.read_u16()? as usize;
-        let name = std::str::from_utf8(reader.read_bytes(name_len)?)
-            .map_err(|error| invalid(format!("field name is not UTF-8: {error}")))?
-            .to_owned();
-        let field_type = FieldType::try_from(reader.read_u8()?)?;
-        let payload_len = reader.read_u32()? as usize;
-        let value = decode_value(field_type, reader.read_bytes(payload_len)?)?;
-        if fields.insert(name.clone(), value).is_some() {
-            return Err(invalid(format!("duplicate persistence field '{name}'")));
-        }
-    }
-    Ok(fields)
 }
 
 fn decode_value(
@@ -124,12 +112,7 @@ fn decode_value(
             .map(|value| PersistenceValue::String(value.to_owned()))
             .map_err(|error| invalid(format!("string field is not UTF-8: {error}"))),
         FieldType::Array => decode_array(payload),
-        FieldType::Object => {
-            let mut reader = Reader::new(payload);
-            let fields = decode_fields_from_reader(&mut reader)?;
-            reader.expect_end()?;
-            Ok(PersistenceValue::Object(fields))
-        }
+        FieldType::Object => decode_fields(payload).map(PersistenceValue::Object),
     }
 }
 
@@ -161,15 +144,18 @@ fn encode_value(value: &PersistenceValue) -> Result<(FieldType, Vec<u8>), Persis
 }
 
 fn decode_array(payload: &[u8]) -> Result<PersistenceValue, PersistenceError> {
-    let mut reader = Reader::new(payload);
-    let count = reader.read_u32()? as usize;
+    let mut pos = 0;
+    let count = read_u32(payload, &mut pos)? as usize;
     let mut values = Vec::with_capacity(count);
     for _ in 0..count {
-        let field_type = FieldType::try_from(reader.read_u8()?)?;
-        let payload_len = reader.read_u32()? as usize;
-        values.push(decode_value(field_type, reader.read_bytes(payload_len)?)?);
+        let field_type = FieldType::try_from(read_u8(payload, &mut pos)?)?;
+        let payload_len = read_u32(payload, &mut pos)? as usize;
+        values.push(decode_value(
+            field_type,
+            read_bytes(payload, &mut pos, payload_len)?,
+        )?);
     }
-    reader.expect_end()?;
+    expect_end(payload, pos)?;
     Ok(PersistenceValue::Array(values))
 }
 

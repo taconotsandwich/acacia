@@ -71,7 +71,9 @@ pub fn content_image(
     settings: &[(&str, Table)],
     node: Option<(&str, Vec<u8>)>,
 ) -> Vec<u8> {
-    let mut builder = ContentImageBuilder::new(binary_manifest::encode(&manifest));
+    let mut builder = ContentImageBuilder::new(
+        binary_manifest::encode(&manifest).expect("fixture manifest should encode"),
+    );
     for (path, table) in settings {
         builder
             .add_setting(

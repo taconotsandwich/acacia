@@ -59,7 +59,7 @@ fn malformed_project_settings_record_a_fatal_server_startup_error() {
     .unwrap();
     std::fs::write(
         data_dir.path().join("catalog.bin"),
-        acacia_loader::BinaryCatalog::encode(&[], &[]),
+        acacia_loader::BinaryCatalog::encode(&[], &[]).unwrap(),
     )
     .unwrap();
     let settings_dir = acacia_app::SettingsScope::Project

@@ -18,7 +18,8 @@ fn game_outputs_preserve_engine_identity() {
         "[project]\nname = \"identity\"\n[engine]\nversion = \"99.0.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let ctx =
+        BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
     write_runtime_build_receipt(&ctx, "acacia-runtime", "build", None).unwrap();
     let manifest = decode_runtime_manifest(&ctx);
@@ -29,8 +30,9 @@ fn game_outputs_preserve_engine_identity() {
     assert_eq!(manifest.engine_identity, ctx.engine_identity);
     assert_eq!(receipt.engine_identity, manifest.engine_identity);
     assert_ne!(manifest.engine_identity.version(), "99.0.0");
-    let image =
-        acacia_loader::ContentImageBuilder::new(acacia_loader::binary_manifest::encode(&manifest));
+    let image = acacia_loader::ContentImageBuilder::new(
+        acacia_loader::binary_manifest::encode(&manifest).unwrap(),
+    );
     let encoded = image.encode().unwrap();
     let decoded = acacia_loader::ContentImage::from_bytes(&encoded).unwrap();
     assert_eq!(
@@ -202,21 +204,31 @@ enabled = ["acacia-rendering2d", "acacia-import-gltf", "acacia-platform-macos"]
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
-    assert!(manifest
-        .engine_packages
-        .contains(&"acacia-core".to_string()));
-    assert!(manifest
-        .engine_packages
-        .contains(&"acacia-rendering2d".to_string()));
-    assert!(!manifest
-        .engine_packages
-        .contains(&"acacia-platform-build".to_string()));
-    assert!(!manifest
-        .engine_packages
-        .contains(&"acacia-platform-macos".to_string()));
-    assert!(!manifest
-        .engine_packages
-        .contains(&"acacia-import-gltf".to_string()));
+    assert!(
+        manifest
+            .engine_packages
+            .contains(&"acacia-core".to_string())
+    );
+    assert!(
+        manifest
+            .engine_packages
+            .contains(&"acacia-rendering2d".to_string())
+    );
+    assert!(
+        !manifest
+            .engine_packages
+            .contains(&"acacia-platform-build".to_string())
+    );
+    assert!(
+        !manifest
+            .engine_packages
+            .contains(&"acacia-platform-macos".to_string())
+    );
+    assert!(
+        !manifest
+            .engine_packages
+            .contains(&"acacia-import-gltf".to_string())
+    );
 }
 
 #[test]
