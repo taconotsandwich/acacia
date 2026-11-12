@@ -83,3 +83,62 @@ fn invalid_pins_report_the_source_path() {
         assert_eq!(value(&command), None);
     }
 }
+
+/// A `bin` directory under `root` holding an empty stand-in for `cargo`.
+fn cargo_bin(root: &Path) -> PathBuf {
+    let bin = root.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(
+        bin.join(format!("cargo{}", std::env::consts::EXE_SUFFIX)),
+        "",
+    )
+    .unwrap();
+    bin
+}
+
+#[test]
+fn rustup_bin_is_appended_when_path_has_no_cargo() {
+    let temp = tempfile::tempdir().unwrap();
+    let system = temp.path().join("system");
+    fs::create_dir_all(&system).unwrap();
+    let path = std::env::join_paths([&system]).unwrap();
+
+    let cargo_home = temp.path().join("cargo-home");
+    let bin = cargo_bin(&cargo_home);
+    assert_eq!(
+        path_with_cargo(Some(&path), Some(cargo_home.as_os_str()), None),
+        Some(std::env::join_paths([&system, &bin]).unwrap())
+    );
+    assert_eq!(
+        path_with_cargo(None, Some(cargo_home.as_os_str()), None),
+        Some(std::env::join_paths([&bin]).unwrap())
+    );
+
+    let home = temp.path().join("home");
+    let default_bin = cargo_bin(&home.join(".cargo"));
+    assert_eq!(
+        path_with_cargo(Some(&path), None, Some(&home)),
+        Some(std::env::join_paths([&system, &default_bin]).unwrap())
+    );
+}
+
+#[test]
+fn path_is_kept_when_it_finds_cargo_or_rustup_has_none() {
+    let temp = tempfile::tempdir().unwrap();
+    let cargo_home = temp.path().join("cargo-home");
+    let bin = cargo_bin(&cargo_home);
+    let home = temp.path().join("home");
+    cargo_bin(&home.join(".cargo"));
+    let path = std::env::join_paths([&bin]).unwrap();
+    assert_eq!(path_with_cargo(Some(&path), None, Some(&home)), None);
+
+    let empty = temp.path().join("empty");
+    fs::create_dir_all(&empty).unwrap();
+    let path = std::env::join_paths([&empty]).unwrap();
+    // `CARGO_HOME` wins over the home directory, as it does for Rustup.
+    assert_eq!(
+        path_with_cargo(Some(&path), Some(empty.as_os_str()), Some(&home)),
+        None
+    );
+    assert_eq!(path_with_cargo(Some(&path), None, None), None);
+}
