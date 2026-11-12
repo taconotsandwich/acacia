@@ -196,6 +196,24 @@ public static partial class ScriptReferenceRuntime
         }
     }
 
+    /// <summary>
+    /// Forgets every registered storage and every link, so the storage types a reloaded consumer
+    /// registers take effect and no table keeps an unloaded context's types alive. A foreign
+    /// object that outlives the reload is linked to a new storage when it is next stored, and a
+    /// callback end copies into no storage linked before the reset.
+    /// </summary>
+    private static void ResetForeignReferences()
+    {
+        lock (ForeignGate)
+        {
+            AdaptersByForeignType.Clear();
+            AdaptersByStorageType.Clear();
+            LinksByForeign.Clear();
+            LinksByStorage.Clear();
+            Volatile.Write(ref s_hasForeignLinks, false);
+        }
+    }
+
     private static ForeignLink? LinkOfForeign(object? value)
     {
         if (value is null or IAcaciaReferenceObject)

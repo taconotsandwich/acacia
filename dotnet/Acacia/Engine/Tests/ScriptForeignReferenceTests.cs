@@ -8,17 +8,21 @@ namespace Acacia.Engine.Tests;
 /// to it: every store, and the end of a callback for an attached storage, copies into the
 /// storage the fields changed since the last copy, and reading the storage back gives the one
 /// foreign object linked to it, created from the stored fields when there is none.
-/// The tests run alone: the end of any callback copies into every attached storage.
+/// The tests run alone: the end of any callback copies into every attached storage. Each test
+/// registers the storage again, as a reload clears every registration.
 /// </summary>
 [Collection(ScriptPacketDataPlaneCollection.Name)]
 public sealed class ScriptForeignReferenceTests
 {
     private static readonly ReferenceAttachment Attached = default(ReferenceAttachment).Bind(1, 1, 1, 1, 1);
 
-    static ScriptForeignReferenceTests() =>
-        ScriptReferenceRuntime.RegisterForeignReference<Foreign, Storage>(
+    public ScriptForeignReferenceTests() => Register(static () => new Storage());
+
+    private static void Register<TStorage>(Func<TStorage> createStorage)
+        where TStorage : Storage =>
+        ScriptReferenceRuntime.RegisterForeignReference<Foreign, TStorage>(
             static () => new Foreign(),
-            static () => new Storage(),
+            createStorage,
             static (foreign, storage, synced) =>
             {
                 if (ScriptReferenceRuntime.ForeignBitsChanged(foreign.Power, synced.Power))
@@ -163,6 +167,34 @@ public sealed class ScriptForeignReferenceTests
     }
 
     [Fact]
+    public void A_reload_replaces_the_storage_registered_for_a_foreign_type()
+    {
+        var foreign = new Foreign { Power = 7 };
+        Storage unloaded = Assert.IsType<Storage>(ScriptReferenceRuntime.StoredReferenceValue(foreign));
+        unloaded.Attachment = Attached;
+        try
+        {
+            ScriptReferenceRuntime.ResetForReload();
+            Register(static () => new ReloadedStorage());
+
+            foreign.Power = 9;
+            ScriptOwnerCache.BeginImplicitWriteBatch();
+            ScriptOwnerCache.EndImplicitWriteBatch();
+            Assert.Equal(7f, unloaded.Power);
+
+            ReloadedStorage reloaded = Assert.IsType<ReloadedStorage>(
+                ScriptReferenceRuntime.StoredReferenceValue(foreign));
+            Assert.Equal(9f, reloaded.Power);
+            Assert.Same(foreign, ScriptReferenceRuntime.ReadReferenceValue(reloaded));
+            Assert.Same(unloaded, ScriptReferenceRuntime.ReadReferenceValue(unloaded));
+        }
+        finally
+        {
+            ScriptReferenceRuntime.ResetForTests();
+        }
+    }
+
+    [Fact]
     public void Values_without_a_registered_storage_pass_through()
     {
         var plain = new object();
@@ -197,7 +229,7 @@ public sealed class ScriptForeignReferenceTests
     }
 
     /// <summary>Stands in for a woven storage, counting the writes to each field.</summary>
-    private sealed class Storage : IAcaciaReferenceObject
+    private class Storage : IAcaciaReferenceObject
     {
         private float _power;
         private string? _label;
@@ -254,4 +286,7 @@ public sealed class ScriptForeignReferenceTests
         {
         }
     }
+
+    /// <summary>Stands in for the storage a reloaded consumer generates for the same foreign type.</summary>
+    private sealed class ReloadedStorage : Storage;
 }
