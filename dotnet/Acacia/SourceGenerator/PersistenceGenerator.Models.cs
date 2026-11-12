@@ -56,12 +56,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string SimpleName(string fullyQualifiedName)
-        {
-            int index = fullyQualifiedName.LastIndexOf('.');
-            return index < 0 ? fullyQualifiedName : fullyQualifiedName.Substring(index + 1);
-        }
-
         private static string ToSnakeCase(string name)
         {
             if (string.IsNullOrEmpty(name))

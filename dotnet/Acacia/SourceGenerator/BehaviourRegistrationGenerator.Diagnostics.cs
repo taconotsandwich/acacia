@@ -69,8 +69,7 @@ namespace Acacia.SourceGenerator
                     continue;
 
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                string fullTypeName = field.Type.ClrName();
                 SerializableFieldInfo? info = ClassifySerializableField(
                     field.Name,
                     codeTypeName,
@@ -195,8 +194,7 @@ namespace Acacia.SourceGenerator
                 return true;
 
             string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+            string fullTypeName = field.Type.ClrName();
             SerializableFieldInfo? info = ClassifySerializableField(
                 field.Name,
                 codeTypeName,

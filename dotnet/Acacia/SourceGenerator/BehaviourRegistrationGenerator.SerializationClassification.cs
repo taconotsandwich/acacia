@@ -49,8 +49,7 @@ namespace Acacia.SourceGenerator
             if (typeSymbol.TypeKind == TypeKind.Enum && typeSymbol is INamedTypeSymbol enumType)
             {
                 var underlying = enumType.EnumUnderlyingType;
-                string? underlyingName = underlying?.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                string? underlyingName = underlying?.ClrName();
                 List<string> enumVariants = GetEnumVariantsForSymbol(enumType);
                 return new SerializableFieldInfo(fieldName, codeTypeName, "enum",
                     enumUnderlyingType: underlyingName,
@@ -67,8 +66,7 @@ namespace Acacia.SourceGenerator
             if (typeSymbol is IArrayTypeSymbol arrayType && arrayType.Rank == 1)
             {
                 string elemCode = arrayType.ElementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string elemFull = arrayType.ElementType.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                string elemFull = arrayType.ElementType.ClrName();
                 string? refCat = referenceContract != null
                     ? "reference"
                     : ClassifyRefElementCategory(arrayType.ElementType);
@@ -100,14 +98,12 @@ namespace Acacia.SourceGenerator
             // List<T>
             if (typeSymbol is INamedTypeSymbol namedType1 &&
                 namedType1.IsGenericType &&
-                namedType1.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) == "System.Collections.Generic.List<T>" &&
+                namedType1.ConstructedFrom.ClrName() == "System.Collections.Generic.List<T>" &&
                 namedType1.TypeArguments.Length == 1)
             {
                 var elemType = namedType1.TypeArguments[0];
                 string elemCode = elemType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string elemFull = elemType.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                string elemFull = elemType.ClrName();
                 string? refCat = referenceContract != null
                     ? "reference"
                     : ClassifyRefElementCategory(elemType);
@@ -141,14 +137,12 @@ namespace Acacia.SourceGenerator
             // reference elements are accepted.
             if (typeSymbol is INamedTypeSymbol hashSetType &&
                 hashSetType.IsGenericType &&
-                hashSetType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) == "System.Collections.Generic.HashSet<T>" &&
+                hashSetType.ConstructedFrom.ClrName() == "System.Collections.Generic.HashSet<T>" &&
                 hashSetType.TypeArguments.Length == 1)
             {
                 ITypeSymbol elementType = hashSetType.TypeArguments[0];
                 string elementCode = elementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string elementFull = elementType.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                string elementFull = elementType.ClrName();
                 string? referenceCategory = referenceContract != null
                     ? "reference"
                     : ClassifyRefElementCategory(elementType);
@@ -182,16 +176,15 @@ namespace Acacia.SourceGenerator
             // Dictionary<K,V>
             if (typeSymbol is INamedTypeSymbol namedType2 &&
                 namedType2.IsGenericType &&
-                namedType2.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) == "System.Collections.Generic.Dictionary<TKey, TValue>" &&
+                namedType2.ConstructedFrom.ClrName() == "System.Collections.Generic.Dictionary<TKey, TValue>" &&
                 namedType2.TypeArguments.Length == 2)
             {
                 var keyType = namedType2.TypeArguments[0];
                 var valType = namedType2.TypeArguments[1];
                 string keyCode = keyType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string valCode = valType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string keyFull = keyType.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
-                string valFull = valType.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
+                string keyFull = keyType.ClrName();
+                string valFull = valType.ClrName();
                 string? keyCat = ClassifyElementType(keyFull, keyType);
                 string? valueReferenceCategory = referenceContract != null
                     ? "reference"
@@ -308,7 +301,7 @@ namespace Acacia.SourceGenerator
             if (typeSymbol is not INamedTypeSymbol namedType) return null;
             if (typeSymbol.TypeKind != TypeKind.Struct) return null;
             string? cat = ClassifyElementType(
-                typeSymbol.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty),
+                typeSymbol.ClrName(),
                 typeSymbol);
             if (cat != "serializable") return null;
             if (!TryAnalyzeAggregateType(
@@ -345,7 +338,7 @@ namespace Acacia.SourceGenerator
                     if (!seenNames.Add(field.Name)) continue;
 
                     string nestedCodeType = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    string nestedFullType = field.Type.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
+                    string nestedFullType = field.Type.ClrName();
                     ReferenceContractInfo? referenceContract =
                         referenceBuilder?.AnalyzeField(field);
                     if (HasReferenceAttribute(field) && referenceContract == null)
@@ -409,8 +402,7 @@ namespace Acacia.SourceGenerator
             if (InheritsFrom(componentType, BehaviourName))
             {
                 string fullName = componentType
-                    .ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                    .ClrName();
                 return ScriptDescriptorKey(fullName);
             }
 
@@ -441,8 +433,7 @@ namespace Acacia.SourceGenerator
             if (typeSymbol.TypeKind == TypeKind.Enum && typeSymbol is INamedTypeSymbol enumType)
             {
                 var underlying = enumType.EnumUnderlyingType;
-                return underlying?.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                return underlying?.ClrName();
             }
             return null;
         }
@@ -511,8 +502,7 @@ namespace Acacia.SourceGenerator
             if (field.Type.TypeKind == TypeKind.Enum)
                 return true;
 
-            string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+            string fullTypeName = field.Type.ClrName();
             return SupportedFixedNativeTypes.ContainsKey(fullTypeName);
         }
 

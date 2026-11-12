@@ -178,7 +178,7 @@ namespace Acacia.SourceGenerator
                 fullyQualifiedName,
                 namespaceName,
                 symbol.Name,
-                AccessibilityKeyword(symbol.DeclaredAccessibility),
+                GeneratorNaming.AccessibilityKeyword(symbol.DeclaredAccessibility),
                 isPartial,
                 classDecl.Identifier.GetLocation(),
                 leaves);
@@ -343,7 +343,7 @@ namespace Acacia.SourceGenerator
                 return;
 
             spc.AddSource(
-                $"{HintName(info.FullyQualifiedName)}.LeafProvider.g.cs",
+                $"{GeneratorNaming.Mangle(info.FullyQualifiedName)}.LeafProvider.g.cs",
                 SourceText.From(BuildSource(info), Encoding.UTF8));
         }
 
@@ -412,30 +412,6 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"{indent}    table.{register}({GeneratorStrings.Literal(leaf.RegisteredName)}, this.{leaf.MethodName});");
             }
             sb.AppendLine($"{indent}}}");
-        }
-
-        private static string HintName(string fullyQualifiedName)
-        {
-            StringBuilder sb = new StringBuilder(fullyQualifiedName.Length);
-            foreach (char c in fullyQualifiedName)
-            {
-                sb.Append(char.IsLetterOrDigit(c) ? c : '_');
-            }
-            return sb.ToString();
-        }
-
-        private static string AccessibilityKeyword(Accessibility accessibility)
-        {
-            switch (accessibility)
-            {
-                case Accessibility.Public: return "public ";
-                case Accessibility.Internal: return "internal ";
-                case Accessibility.Private: return "private ";
-                case Accessibility.Protected: return "protected ";
-                case Accessibility.ProtectedOrInternal: return "protected internal ";
-                case Accessibility.ProtectedAndInternal: return "private protected ";
-                default: return string.Empty;
-            }
         }
 
         // Mirror of Acacia.Engine.Behavior.LeafKind so the generator stays

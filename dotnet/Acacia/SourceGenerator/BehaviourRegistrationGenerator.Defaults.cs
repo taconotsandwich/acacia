@@ -148,10 +148,8 @@ namespace Acacia.SourceGenerator
                 string currentPath = path.Count == 0
                     ? rootPath
                     : rootPath + "." + string.Join(".", path);
-                string declaredType = type.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
-                string constructedType = creation.Type?.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) ?? "<unknown>";
+                string declaredType = type.ClrName();
+                string constructedType = creation.Type?.ClrName() ?? "<unknown>";
                 error = $"aggregate initializer at '{currentPath}' constructs runtime type " +
                     $"'{constructedType}', but by-value aggregates require the exact declared type " +
                     $"'{declaredType}'";
@@ -354,8 +352,7 @@ namespace Acacia.SourceGenerator
                     return "0.0";
             }
 
-            string fullTypeName = type.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+            string fullTypeName = type.ClrName();
             switch (fullTypeName)
             {
                 case "System.Numerics.Vector2":

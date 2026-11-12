@@ -53,7 +53,7 @@ namespace Acacia.SourceGenerator
                     return null;
                 }
 
-                string declaredType = DisplayType(roleType!);
+                string declaredType = roleType!.ClrName();
                 if (roleType!.TypeKind == TypeKind.Struct)
                 {
                     ReportStruct(declaredType, declaredType, SymbolLocation(roleType));
@@ -89,7 +89,7 @@ namespace Acacia.SourceGenerator
                         consideredImplementers);
                 }
                 foreach (INamedTypeSymbol candidate in EnumerateCompilationTypes(
-                    _compilation.Assembly.GlobalNamespace).OrderBy(DisplayType, StringComparer.Ordinal))
+                    _compilation.Assembly.GlobalNamespace).OrderBy(type => type.ClrName(), StringComparer.Ordinal))
                 {
                     foreach (INamedTypeSymbol constructed in ConstructImplementers(
                         field,
@@ -129,7 +129,7 @@ namespace Acacia.SourceGenerator
                 List<ReferenceImplementerInfo> implementers,
                 HashSet<string> consideredImplementers)
             {
-                string candidateName = DisplayType(candidate);
+                string candidateName = candidate.ClrName();
                 if (!consideredImplementers.Add(candidateName))
                     return;
                 if (candidate.TypeKind == TypeKind.Struct)
@@ -236,7 +236,7 @@ namespace Acacia.SourceGenerator
                     {
                         ReportUnsupported(
                             field,
-                            $"generic implementation '{DisplayType(definition)}' for '{declaredType}' has type parameters that cannot be inferred from the closed contract",
+                            $"generic implementation '{definition.ClrName()}' for '{declaredType}' has type parameters that cannot be inferred from the closed contract",
                             SymbolLocation(definition));
                         yield break;
                     }
@@ -246,7 +246,7 @@ namespace Acacia.SourceGenerator
                     {
                         ReportUnsupported(
                             field,
-                            $"generic implementation '{DisplayType(definition)}' cannot be constructed for closed contract '{declaredType}' because its generic constraints are not satisfied",
+                            $"generic implementation '{definition.ClrName()}' cannot be constructed for closed contract '{declaredType}' because its generic constraints are not satisfied",
                             SymbolLocation(definition));
                         yield break;
                     }

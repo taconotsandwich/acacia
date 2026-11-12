@@ -133,8 +133,7 @@ namespace Acacia.SourceGenerator
             string serializedKey)
         {
             operation = UnwrapDefaultOperation(operation);
-            string fullTypeName = keyType.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+            string fullTypeName = keyType.ClrName();
             if (fullTypeName == "System.Numerics.Vector2" ||
                 fullTypeName == "System.Numerics.Vector3" ||
                 fullTypeName == "System.Numerics.Vector4" ||
@@ -194,8 +193,7 @@ namespace Acacia.SourceGenerator
         {
             if (argument.Parameter?.Type is not INamedTypeSymbol parameterType ||
                 !parameterType.IsGenericType ||
-                parameterType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) !=
+                parameterType.ConstructedFrom.ClrName() !=
                     "System.Collections.Generic.IEqualityComparer<T>")
             {
                 return false;
@@ -211,8 +209,7 @@ namespace Acacia.SourceGenerator
                 return false;
 
             string containingType = property.Property.ContainingType
-                .ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+                .ClrName();
             if (property.Property.Name == "Ordinal" &&
                 containingType == "System.StringComparer")
             {
@@ -221,8 +218,7 @@ namespace Acacia.SourceGenerator
 
             string constructedFrom = property.Property.ContainingType.IsGenericType
                 ? property.Property.ContainingType.ConstructedFrom
-                    .ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty)
+                    .ClrName()
                 : string.Empty;
             return property.Property.Name == "Default" &&
                 constructedFrom == "System.Collections.Generic.EqualityComparer<T>";
@@ -238,8 +234,7 @@ namespace Acacia.SourceGenerator
                 return false;
             }
 
-            string constructedFrom = namedType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+            string constructedFrom = namedType.ConstructedFrom.ClrName();
             if (constructedFrom != "System.Collections.Generic.List<T>")
                 return false;
 
@@ -257,8 +252,7 @@ namespace Acacia.SourceGenerator
             if (type is not INamedTypeSymbol namedType ||
                 !namedType.IsGenericType ||
                 namedType.TypeArguments.Length != 2 ||
-                namedType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) !=
+                namedType.ConstructedFrom.ClrName() !=
                     "System.Collections.Generic.Dictionary<TKey, TValue>")
             {
                 return false;
@@ -275,8 +269,7 @@ namespace Acacia.SourceGenerator
             if (type is not INamedTypeSymbol namedType ||
                 !namedType.IsGenericType ||
                 namedType.TypeArguments.Length != 1 ||
-                namedType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) !=
+                namedType.ConstructedFrom.ClrName() !=
                     "System.Collections.Generic.HashSet<T>")
             {
                 return false;

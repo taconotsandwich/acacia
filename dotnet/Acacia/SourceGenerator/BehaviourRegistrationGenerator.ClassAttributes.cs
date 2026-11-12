@@ -154,8 +154,7 @@ namespace Acacia.SourceGenerator
                     if (InheritsFrom(requiredType, BehaviourName))
                     {
                         string name = requiredType
-                            .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                            .Replace("global::", string.Empty);
+                            .FullName();
                         scriptTypeId = XxHash64.Hash(Encoding.UTF8.GetBytes(name));
                     }
                     required.Add(new RequiredComponentInfo(key, scriptTypeId));

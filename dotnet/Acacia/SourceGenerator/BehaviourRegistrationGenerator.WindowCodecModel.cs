@@ -43,7 +43,7 @@ namespace Acacia.SourceGenerator
             if (type is INamedTypeSymbol named && named.IsGenericType)
                 return named.ContainingAssembly.Identity.Name + ":" + MetadataFullName(named.OriginalDefinition) +
                     "<" + string.Join(",", named.TypeArguments.Select(WindowTypeSchema)) + ">";
-            return type.ContainingAssembly?.Identity.Name + ":" + type.ToDisplayString(ClrTypeFormat);
+            return type.ContainingAssembly?.Identity.Name + ":" + type.ToDisplayString(GeneratorTypes.ClrTypeFormat);
         }
 
         private sealed class WindowCodecModel
@@ -91,7 +91,7 @@ namespace Acacia.SourceGenerator
             WindowValueModel Value(ITypeSymbol symbol)
             {
                 if (values.TryGetValue(symbol, out WindowValueModel? existing)) return existing;
-                string full = symbol.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
+                string full = symbol.ClrName();
                 string? category = null;
                 if (!SerializablePrimitiveCategories.TryGetValue(full, out category) &&
                     !SerializableMathCategories.TryGetValue(full, out category))

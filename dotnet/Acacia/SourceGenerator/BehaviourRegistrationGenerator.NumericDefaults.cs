@@ -44,8 +44,7 @@ namespace Acacia.SourceGenerator
             ITypeSymbol targetType,
             out string json)
         {
-            string fullTypeName = targetType.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+            string fullTypeName = targetType.ClrName();
             if (fullTypeName != "System.Numerics.Vector2" &&
                 fullTypeName != "System.Numerics.Vector3" &&
                 fullTypeName != "System.Numerics.Vector4" &&
@@ -57,8 +56,7 @@ namespace Acacia.SourceGenerator
 
             if (operation is IPropertyReferenceOperation propertyReference &&
                 propertyReference.Property.IsStatic &&
-                propertyReference.Property.ContainingType.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) == fullTypeName &&
+                propertyReference.Property.ContainingType.ClrName() == fullTypeName &&
                 TryGetKnownNumericsProperty(fullTypeName, propertyReference.Property.Name, out json))
             {
                 return true;
@@ -80,8 +78,7 @@ namespace Acacia.SourceGenerator
             foreach (IArgumentOperation argument in creation.Arguments)
             {
                 string argumentType = argument.Parameter?.Type
-                    .ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty) ?? string.Empty;
+                    .ClrName() ?? string.Empty;
                 if (argumentType == "System.Numerics.Vector2" ||
                     argumentType == "System.Numerics.Vector3" ||
                     argumentType == "System.Numerics.Vector4")

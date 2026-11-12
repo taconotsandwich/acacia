@@ -147,13 +147,6 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-        // FullyQualifiedFormat includes UseSpecialTypes, which returns "float"
-        // instead of "global::System.Single". We need the CLR name for lookup.
-        private static readonly SymbolDisplayFormat ClrTypeFormat = new SymbolDisplayFormat(
-            globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Included,
-            typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
-            genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters);
-
         private static readonly Dictionary<string, string> SupportedFixedNativeTypes = new Dictionary<string, string>
         {
             { "System.Single", "float" },

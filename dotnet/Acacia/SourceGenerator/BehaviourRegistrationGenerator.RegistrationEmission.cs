@@ -522,20 +522,6 @@ namespace Acacia.SourceGenerator
             return name.Replace("+", "_");
         }
 
-        private static string AccessibilityKeyword(Accessibility accessibility)
-        {
-            switch (accessibility)
-            {
-                case Accessibility.Public: return "public ";
-                case Accessibility.Internal: return "internal ";
-                case Accessibility.Private: return "private ";
-                case Accessibility.Protected: return "protected ";
-                case Accessibility.ProtectedOrInternal: return "protected internal ";
-                case Accessibility.ProtectedAndInternal: return "private protected ";
-                default: return string.Empty;
-            }
-        }
-
         private static string GetFieldAccessorSuffix(string fieldName)
             => SanitizeIdentifier(fieldName);
 

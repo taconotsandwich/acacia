@@ -49,7 +49,7 @@ namespace Acacia.SourceGenerator
         // The key an InspectorAttribute subclass names itself by in a field's
         // descriptor, and a drawer names what it draws by.
         private static string InspectorAttributeKey(INamedTypeSymbol attribute) =>
-            ScriptDescriptorKey(attribute.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty));
+            ScriptDescriptorKey(attribute.ClrName());
 
         private static void AddFieldDrawer(
             Compilation compilation,

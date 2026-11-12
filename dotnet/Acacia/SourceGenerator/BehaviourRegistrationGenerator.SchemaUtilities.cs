@@ -130,12 +130,6 @@ namespace Acacia.SourceGenerator
             return "@\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
-        private static string GetSimpleName(string fullyQualifiedName)
-        {
-            int lastDot = fullyQualifiedName.LastIndexOf('.');
-            return lastDot >= 0 ? fullyQualifiedName.Substring(lastDot + 1) : fullyQualifiedName;
-        }
-
         private static string GetNamespaceName(string fullyQualifiedName)
         {
             int lastDot = fullyQualifiedName.LastIndexOf('.');

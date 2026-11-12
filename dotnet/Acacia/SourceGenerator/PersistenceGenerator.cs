@@ -242,7 +242,7 @@ namespace Acacia.SourceGenerator
         {
             sb.AppendLine($"{indent}new PersistenceTypeSchema(");
             sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(model.FullyQualifiedName)}\",");
-            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(SimpleName(model.FullyQualifiedName))}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(GeneratorNaming.SimpleName(model.FullyQualifiedName))}\",");
             sb.AppendLine($"{indent}    {optionsTypeId},");
             AppendFieldArray(sb, model.Fields, modelsByHelper, indent + "    ");
             sb.Append($"{indent})");

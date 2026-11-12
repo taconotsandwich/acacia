@@ -61,7 +61,7 @@ namespace Acacia.SourceGenerator
                     return "{\"kind\":\"table\",\"fields\":" + BuildNestedDescriptorFieldsJson(field.SubFields) + "}";
                 case "data":
                     {
-                        string dataKey = GetSimpleName(field.TypeName);
+                        string dataKey = GeneratorNaming.SimpleName(field.TypeName);
                         if (!string.IsNullOrEmpty(dataKey))
                             return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
                                 JsonString(DescriptorIdForKey(dataKey)) + ",\"key\":" + JsonString(dataKey) + "}}";
@@ -77,7 +77,7 @@ namespace Acacia.SourceGenerator
                     }
                 case "assetRefBare":
                     {
-                        string bareKey = GetSimpleName(field.TypeName);
+                        string bareKey = GeneratorNaming.SimpleName(field.TypeName);
                         if (!string.IsNullOrEmpty(bareKey))
                             return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
                                 JsonString(DescriptorIdForKey(bareKey)) + ",\"key\":" + JsonString(bareKey) + "}}";

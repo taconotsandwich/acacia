@@ -149,9 +149,6 @@ namespace Acacia.SourceGenerator
                accessibility == Accessibility.Internal ||
                accessibility == Accessibility.ProtectedOrInternal;
 
-        private static string DisplayType(ITypeSymbol type)
-            => type.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
-
         private static Location SymbolLocation(ISymbol symbol)
             => symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? Location.None;
 
@@ -236,8 +233,7 @@ namespace Acacia.SourceGenerator
                     }
 
                     string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                        .Replace("global::", string.Empty);
+                    string fullTypeName = field.Type.ClrName();
 
                     ReferenceContractInfo? referenceContract =
                         referenceBuilder?.AnalyzeField(field);
@@ -429,8 +425,7 @@ namespace Acacia.SourceGenerator
                 // Type argument: emit typeof(...) as a string
                 if (constant.Value is INamedTypeSymbol typeSymbol)
                 {
-                    string typeName = typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                        .Replace("global::", string.Empty);
+                    string typeName = typeSymbol.FullName();
                     return $"\"{typeName}\"";
                 }
                 return "null";
@@ -497,8 +492,7 @@ namespace Acacia.SourceGenerator
             {
                 if (constant.Value is INamedTypeSymbol typeSymbol)
                 {
-                    return JsonString(typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                        .Replace("global::", string.Empty));
+                    return JsonString(typeSymbol.FullName());
                 }
                 return "null";
             }

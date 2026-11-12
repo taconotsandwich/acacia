@@ -230,7 +230,7 @@ namespace Acacia.SourceGenerator
                     continue;
 
                 string namespaceName = GetNamespaceName(b.FullyQualifiedName);
-                string className = GetSimpleName(b.FullyQualifiedName);
+                string className = GeneratorNaming.SimpleName(b.FullyQualifiedName);
                 if (!string.IsNullOrEmpty(namespaceName))
                 {
                     sb.AppendLine($"namespace {namespaceName}");

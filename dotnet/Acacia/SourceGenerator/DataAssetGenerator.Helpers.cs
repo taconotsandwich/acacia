@@ -261,7 +261,7 @@ namespace Acacia.SourceGenerator
         }
 
         private static string PopulateName(string codeQualifiedName) =>
-            "__PopulateNested_" + Mangle(codeQualifiedName);
+            "__PopulateNested_" + GeneratorNaming.Mangle(codeQualifiedName);
 
         /// <summary>
         /// Emit the baked <c>Acacia.Generated.DataAssetManifest.Json</c> constant

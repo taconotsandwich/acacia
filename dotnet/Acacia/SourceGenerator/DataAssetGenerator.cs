@@ -153,21 +153,13 @@ namespace Acacia.SourceGenerator
 
             // Reserve the slot before recursing so a self/mutually referential nested type
             // (rare, but possible) does not loop forever.
-            nestedTypes[code] = new NestedTypeInfo(code, Mangle(code), new List<DataFieldInfo>());
+            nestedTypes[code] = new NestedTypeInfo(code, GeneratorNaming.Mangle(code), new List<DataFieldInfo>());
             List<DataFieldInfo> nestedFields = CollectFields(nested, nestedTypes);
-            nestedTypes[code] = new NestedTypeInfo(code, Mangle(code), nestedFields);
+            nestedTypes[code] = new NestedTypeInfo(code, GeneratorNaming.Mangle(code), nestedFields);
         }
 
         private static string NestedCode(INamedTypeSymbol type) =>
             type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-
-        private static string Mangle(string codeQualifiedName)
-        {
-            StringBuilder sb = new StringBuilder(codeQualifiedName.Length);
-            foreach (char c in codeQualifiedName)
-                sb.Append(char.IsLetterOrDigit(c) ? c : '_');
-            return sb.ToString();
-        }
 
         // A bindable nested-table field type: a concrete (non-abstract) class with a public
         // parameterless constructor, excluding string and the engine value types handled above.

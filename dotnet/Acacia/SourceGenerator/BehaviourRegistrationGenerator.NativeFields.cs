@@ -129,8 +129,7 @@ namespace Acacia.SourceGenerator
             ReferenceContractInfo? referenceContract = null)
         {
             string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+            string fullTypeName = field.Type.ClrName();
 
             if (referenceContract != null && IsDirectReferenceFieldType(field.Type))
             {
@@ -184,8 +183,7 @@ namespace Acacia.SourceGenerator
                 enumType.EnumUnderlyingType != null)
             {
                 string underlyingName = enumType.EnumUnderlyingType
-                    .ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                    .ClrName();
                 if (SupportedFixedNativeTypes.TryGetValue(underlyingName, out string? mappedName))
                 {
                     return new FixedNativeFieldInfo(
@@ -279,8 +277,7 @@ namespace Acacia.SourceGenerator
                                 string canonicalName = string.Join(".", memberPath);
                                 string leafCodeTypeName = leaf.Field.Type.ToDisplayString(
                                     SymbolDisplayFormat.FullyQualifiedFormat);
-                                string leafFullTypeName = leaf.Field.Type.ToDisplayString(ClrTypeFormat)
-                                    .Replace("global::", string.Empty);
+                                string leafFullTypeName = leaf.Field.Type.ClrName();
                                 SerializableFieldInfo? flattened = ClassifySerializableField(
                                     canonicalName,
                                     leafCodeTypeName,
@@ -308,8 +305,7 @@ namespace Acacia.SourceGenerator
                         continue;
 
                     string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                        .Replace("global::", string.Empty);
+                    string fullTypeName = field.Type.ClrName();
 
                     SerializableFieldInfo? info = ClassifySerializableField(
                         field.Name,
@@ -416,7 +412,7 @@ namespace Acacia.SourceGenerator
                 aggregateFields.Add(new AggregateFieldInfo(
                     canonicalName,
                     memberPath.ToArray(),
-                    aggregateType.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty),
+                    aggregateType.ClrName(),
                     aggregateType.IsValueType));
             }
 
