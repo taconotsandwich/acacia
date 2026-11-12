@@ -1,0 +1,50 @@
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// Every script gets a value-tree root over the fields its reload snapshot stores: the
+/// serialized fields native storage does not keep, so only bare assets today.
+/// </summary>
+public partial class SourceGeneratorTests
+{
+    [Fact]
+    public void TreeCodecs_ScriptRootCoversTheFieldsTheReloadStores()
+    {
+        const string source = """
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                public partial class Sidekick : AcaciaScript
+                {
+                    public float Loyalty;
+                }
+
+                public partial class Hero : AcaciaScript
+                {
+                    public int Level;
+                    public string Title = "";
+                    public List<int> Slots = new();
+                    public AssetRef<TextureAsset> Portrait;
+                    public Sidekick? Buddy;
+                    public TextureAsset? Icon;
+                    [SerializeField] private TextureAsset? _spare;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunTreeCodecGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string codec = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        Assert.Contains("TreeSerializer.Register<global::Game.Hero>(", codec, StringComparison.Ordinal);
+        Assert.Contains("TreeSerializer.Register<global::Game.Sidekick>(", codec, StringComparison.Ordinal);
+        Assert.Matches(@"K_\d+ = \{ ""Icon"", ""_spare"" \};", codec);
+        Assert.Matches(@"K_\d+ = Array\.Empty<string>\(\);", codec);
+        Assert.Contains("ScriptSerializer.LoadedAsset<global::Acacia.Engine.TextureAsset>(v)", codec, StringComparison.Ordinal);
+    }
+}

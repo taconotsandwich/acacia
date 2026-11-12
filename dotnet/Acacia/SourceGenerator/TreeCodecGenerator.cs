@@ -38,6 +38,7 @@ namespace Acacia.SourceGenerator
                 return null;
             var builder = new ModelBuilder(compilation);
             builder.AddRoots();
+            builder.AddScriptRoots();
             builder.Complete();
             List<ObjectModel> objects = builder.Resolve();
             diagnostics.AddRange(DataAssetDiagnostics(builder.Objects));

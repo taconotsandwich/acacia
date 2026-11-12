@@ -299,6 +299,13 @@ public static partial class ScriptSerializer
         TrackedInstances.Clear();
     }
 
+    /// <summary>
+    /// The loaded asset a script field's reload value names, or null when the value is
+    /// empty or no such asset is loaded. Generated script codecs read bare asset fields with it.
+    /// </summary>
+    public static TAsset? LoadedAsset<TAsset>(object value) where TAsset : Asset =>
+        Assets.TryGetLoaded(DataValueReader.ToAssetRef<TAsset>(value), out TAsset? asset) ? asset : null;
+
     internal static void ClearGeneratedBindings()
     {
         TrackedInstances.Clear();

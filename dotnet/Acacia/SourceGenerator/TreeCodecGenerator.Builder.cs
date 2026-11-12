@@ -13,7 +13,7 @@ namespace Acacia.SourceGenerator
         /// fields reach by value, and every <c>[Reference]</c> implementation, then marks the
         /// ones a field problem leaves without a codec.
         /// </summary>
-        internal sealed class ModelBuilder
+        internal sealed partial class ModelBuilder
         {
             private readonly Compilation _compilation;
             private readonly BehaviourRegistrationGenerator.TreeReferenceModel _references;
