@@ -440,7 +440,7 @@ fn pack(data: &Path, assets: &[ImportedAsset]) {
     std::fs::write(data.join(GROUP_FILE), group.into_bytes()).expect("write content group");
     std::fs::write(
         data.join("catalog.bin"),
-        acacia_loader::BinaryCatalog::encode(&entries, &groups),
+        acacia_loader::BinaryCatalog::encode(&entries, &groups).unwrap(),
     )
     .expect("write catalog");
 }

@@ -43,7 +43,7 @@ fn make_entries_and_groups() -> (Vec<CatalogEntry>, Vec<GroupDescriptor>) {
 #[test]
 fn write_read_round_trip() {
     let (entries, groups) = make_entries_and_groups();
-    let bytes = BinaryCatalog::encode(&entries, &groups);
+    let bytes = BinaryCatalog::encode(&entries, &groups).unwrap();
     let catalog = BinaryCatalog::from_bytes(&bytes).expect("from_bytes failed");
 
     assert_eq!(catalog.all_entries().len(), entries.len());
@@ -69,7 +69,7 @@ fn write_read_round_trip() {
 #[test]
 fn resolve_functions_work_after_parse() {
     let (entries, groups) = make_entries_and_groups();
-    let bytes = BinaryCatalog::encode(&entries, &groups);
+    let bytes = BinaryCatalog::encode(&entries, &groups).unwrap();
     let catalog = BinaryCatalog::from_bytes(&bytes).expect("from_bytes failed");
 
     let by_key = catalog
@@ -91,7 +91,7 @@ fn resolve_functions_work_after_parse() {
 
 #[test]
 fn wrong_magic_returns_error() {
-    let mut bytes = BinaryCatalog::encode(&[], &[]);
+    let mut bytes = BinaryCatalog::encode(&[], &[]).unwrap();
     bytes[0] = b'X';
     let result = BinaryCatalog::from_bytes(&bytes);
     assert!(result.is_err());
@@ -103,7 +103,7 @@ fn wrong_magic_returns_error() {
 fn binary_and_toml_catalog_agree() {
     let (entries, groups) = make_entries_and_groups();
 
-    let bytes = BinaryCatalog::encode(&entries, &groups);
+    let bytes = BinaryCatalog::encode(&entries, &groups).unwrap();
     let binary = BinaryCatalog::from_bytes(&bytes).expect("from_bytes failed");
 
     let toml_str = {
@@ -184,7 +184,7 @@ fn from_bytes_rejects_duplicate_asset_ids() {
     let (mut entries, groups) = make_entries_and_groups();
     entries[1].asset_id = entries[0].asset_id;
 
-    let bytes = BinaryCatalog::encode(&entries, &groups);
+    let bytes = BinaryCatalog::encode(&entries, &groups).unwrap();
     let err = BinaryCatalog::from_bytes(&bytes).expect_err("duplicate id should fail");
 
     assert!(err.to_string().contains("duplicate asset_id"));
@@ -195,7 +195,7 @@ fn from_bytes_rejects_duplicate_keys() {
     let (mut entries, groups) = make_entries_and_groups();
     entries[1].keys = entries[0].keys.clone();
 
-    let bytes = BinaryCatalog::encode(&entries, &groups);
+    let bytes = BinaryCatalog::encode(&entries, &groups).unwrap();
     let err = BinaryCatalog::from_bytes(&bytes).expect_err("duplicate key should fail");
 
     assert!(err.to_string().contains("duplicate key"));
@@ -211,8 +211,22 @@ fn from_bytes_rejects_duplicate_group_ids() {
         always_loaded: false,
     });
 
-    let bytes = BinaryCatalog::encode(&entries, &groups);
+    let bytes = BinaryCatalog::encode(&entries, &groups).unwrap();
     let err = BinaryCatalog::from_bytes(&bytes).expect_err("duplicate group should fail");
 
     assert!(err.to_string().contains("duplicate group id"));
+}
+
+#[test]
+fn encode_rejects_a_label_count_past_its_u16_prefix() {
+    let (mut entries, groups) = make_entries_and_groups();
+    entries[0].labels = vec![String::new(); u16::MAX as usize + 1];
+    let err = BinaryCatalog::encode(&entries, &groups).expect_err("label count must not wrap");
+    assert!(matches!(
+        err,
+        acacia_binary::BinaryError::Length {
+            what: "catalog label count",
+            ..
+        }
+    ));
 }

@@ -26,7 +26,7 @@ const FORMAT_VERSION: u16 = 1;
 /// # Panics
 ///
 /// Panics if the value's [`Serialize`] implementation rejects postcard
-/// serialization.
+/// serialization, or if `type_name` is longer than `u32::MAX` bytes.
 #[cfg(any(feature = "typed-payload-encoding", test))]
 pub fn encode<T: Serialize>(type_name: &str, value: &T) -> Vec<u8> {
     let payload = postcard::to_allocvec(value)
@@ -34,7 +34,7 @@ pub fn encode<T: Serialize>(type_name: &str, value: &T) -> Vec<u8> {
     let mut buf = Vec::with_capacity(10 + type_name.len() + payload.len());
     buf.extend_from_slice(&MAGIC);
     write_u16(&mut buf, FORMAT_VERSION);
-    write_str32(&mut buf, type_name);
+    write_str32(&mut buf, type_name).unwrap_or_else(|error| panic!("typed payload: {error}"));
     buf.extend_from_slice(&payload);
     buf
 }

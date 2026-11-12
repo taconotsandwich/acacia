@@ -64,7 +64,8 @@ pub(crate) fn start_player(
             embedded_native_plugins: Vec::new(),
             native_plugins: Vec::new(),
             renderers,
-        }),
+        })
+        .unwrap(),
     )
     .expect("write runtime manifest");
     pack(data, assets);

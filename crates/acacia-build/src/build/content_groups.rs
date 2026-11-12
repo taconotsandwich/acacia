@@ -361,7 +361,7 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
         )));
     }
 
-    let catalog_bytes = BinaryCatalog::encode(&staging.entries, &staging.groups);
+    let catalog_bytes = BinaryCatalog::encode(&staging.entries, &staging.groups)?;
     std::fs::write(data_dir.join("catalog.bin"), &catalog_bytes)?;
 
     let _ = std::fs::remove_dir_all(data_dir.join(".catalog_staging"));

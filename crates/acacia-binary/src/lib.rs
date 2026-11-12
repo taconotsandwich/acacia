@@ -25,9 +25,16 @@ pub mod value;
 pub use value::to_value;
 pub use value::{Table, Value, ValueError, from_value};
 
-/// Errors produced while decoding a binary payload.
+/// Errors produced while encoding or decoding a binary payload.
 #[derive(Debug, thiserror::Error)]
 pub enum BinaryError {
     #[error("{0}")]
     Deserialize(String),
+    /// A length or count is too large for the prefix that stores it.
+    #[error("binary io: {what} length {len} exceeds {max}")]
+    Length {
+        what: &'static str,
+        len: usize,
+        max: u32,
+    },
 }

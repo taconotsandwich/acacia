@@ -127,12 +127,12 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
     };
     std::fs::write(
         data.join("runtime.bin"),
-        acacia_loader::binary_manifest::encode(&manifest),
+        acacia_loader::binary_manifest::encode(&manifest).unwrap(),
     )
     .unwrap();
     std::fs::write(
         data.join("catalog.bin"),
-        acacia_loader::BinaryCatalog::encode(&[], &[]),
+        acacia_loader::BinaryCatalog::encode(&[], &[]).unwrap(),
     )
     .unwrap();
     let shaders = Arc::new(

@@ -140,7 +140,7 @@ fn invalid_booleans_do_not_advance_and_option_payload_errors_keep_presence() {
 fn string_prefix_widths_preserve_their_boundaries() {
     let short = "x".repeat(u16::MAX as usize);
     let mut bytes = Vec::new();
-    write_str(&mut bytes, &short);
+    write_str(&mut bytes, &short).unwrap();
     assert_eq!(&bytes[..2], &[0xff, 0xff]);
     let mut pos = 0;
     assert_eq!(read_str(&bytes, &mut pos).unwrap(), short);
@@ -148,9 +148,83 @@ fn string_prefix_widths_preserve_their_boundaries() {
 
     let long = "x".repeat(u16::MAX as usize + 1);
     bytes.clear();
-    write_str32(&mut bytes, &long);
+    write_str32(&mut bytes, &long).unwrap();
     assert_eq!(&bytes[..4], &[0, 0, 1, 0]);
     pos = 0;
     assert_eq!(read_str32(&bytes, &mut pos).unwrap(), long);
     assert_eq!(pos, bytes.len());
+}
+
+fn assert_length_error(error: crate::BinaryError, what: &str, len: usize, max: u32) {
+    match error {
+        crate::BinaryError::Length {
+            what: actual_what,
+            len: actual_len,
+            max: actual_max,
+        } => assert_eq!((actual_what, actual_len, actual_max), (what, len, max)),
+        other => panic!("expected a length error, got {other:?}"),
+    }
+}
+
+#[test]
+fn over_long_strings_return_a_length_error_and_write_nothing() {
+    let long = "x".repeat(u16::MAX as usize + 1);
+    let prefix = [0xaa, 0xbb];
+
+    let mut bytes = prefix.to_vec();
+    let error = write_str(&mut bytes, &long).unwrap_err();
+    assert_length_error(error, "string", long.len(), u16::MAX.into());
+    assert_eq!(bytes, prefix);
+
+    let error = write_opt_str(&mut bytes, Some(&long)).unwrap_err();
+    assert_length_error(error, "string", long.len(), u16::MAX.into());
+    assert_eq!(bytes, prefix);
+
+    let values = ["fits".to_string(), long.clone()];
+    let error = write_str_vec(&mut bytes, &values).unwrap_err();
+    assert_length_error(error, "string", long.len(), u16::MAX.into());
+    assert_eq!(bytes, prefix);
+}
+
+#[test]
+fn over_long_string_vec_count_returns_a_length_error_and_writes_nothing() {
+    let values = alloc::vec![String::new(); u16::MAX as usize + 1];
+    let mut bytes = alloc::vec![0xaa];
+    let error = write_str_vec(&mut bytes, &values).unwrap_err();
+    assert_length_error(error, "string vec", values.len(), u16::MAX.into());
+    assert_eq!(bytes, [0xaa]);
+}
+
+#[test]
+fn length_prefixes_reject_values_past_their_width() {
+    assert_eq!(
+        checked_u16_len(u16::MAX as usize, "count").unwrap(),
+        u16::MAX
+    );
+    assert_length_error(
+        checked_u16_len(u16::MAX as usize + 1, "count").unwrap_err(),
+        "count",
+        u16::MAX as usize + 1,
+        u16::MAX.into(),
+    );
+    assert_eq!(
+        checked_u32_len(u32::MAX as usize, "count").unwrap(),
+        u32::MAX
+    );
+    #[cfg(target_pointer_width = "64")]
+    assert_length_error(
+        checked_u32_len(u32::MAX as usize + 1, "count").unwrap_err(),
+        "count",
+        u32::MAX as usize + 1,
+        u32::MAX,
+    );
+}
+
+#[test]
+fn length_errors_name_the_value_and_its_limit() {
+    let error = checked_u16_len(70_000, "string").unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "binary io: string length 70000 exceeds 65535"
+    );
 }

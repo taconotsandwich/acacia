@@ -8,7 +8,13 @@
 use crate::error::AssetError;
 use acacia_binary::binary_io::{read_opt_str, read_str, read_str_vec, read_u16, read_u32};
 #[cfg(any(feature = "authoring", test))]
-use acacia_binary::binary_io::{write_opt_str, write_str, write_str_vec, write_u16, write_u32};
+use acacia_binary::{
+    BinaryError,
+    binary_io::{
+        checked_u16_len, checked_u32_len, write_opt_str, write_str, write_str_vec, write_u16,
+        write_u32,
+    },
+};
 use acacia_core::AssetId;
 use acacia_engine_identity::EngineBuildIdentity;
 use alloc::borrow::ToOwned;
@@ -153,51 +159,64 @@ impl RendererManifest {
 // ---------------------------------------------------------------------------
 
 /// Serialize `manifest` into the binary runtime manifest format.
+///
+/// Returns [`BinaryError::Length`] when a string, list, or renderer pipeline is
+/// too long for its length prefix.
 #[cfg(any(feature = "authoring", test))]
-pub fn encode(manifest: &RuntimeManifest) -> Vec<u8> {
+pub fn encode(manifest: &RuntimeManifest) -> Result<Vec<u8>, BinaryError> {
     let mut buf: Vec<u8> = Vec::new();
 
     buf.extend_from_slice(&MAGIC);
     write_u32(&mut buf, RUNTIME_MANIFEST_VERSION);
 
-    write_str(&mut buf, &manifest.project_name);
-    write_opt_str(&mut buf, manifest.startup_world.as_deref());
-    write_opt_str(&mut buf, manifest.startup_node_bin.as_deref());
-    write_str_vec(&mut buf, &manifest.engine_packages);
-    write_str_vec(&mut buf, &manifest.project_settings);
+    write_str(&mut buf, &manifest.project_name)?;
+    write_opt_str(&mut buf, manifest.startup_world.as_deref())?;
+    write_opt_str(&mut buf, manifest.startup_node_bin.as_deref())?;
+    write_str_vec(&mut buf, &manifest.engine_packages)?;
+    write_str_vec(&mut buf, &manifest.project_settings)?;
     encode_graphics(&mut buf, &manifest.graphics);
     write_u32(&mut buf, manifest.max_save_slots);
-    write_str(&mut buf, &manifest.persistence_encryption);
-    write_str(&mut buf, &manifest.persistence_integrity);
-    write_opt_str(&mut buf, manifest.persistence_secret_key_env.as_deref());
-    write_str_vec(&mut buf, &manifest.embedded_native_plugins);
+    write_str(&mut buf, &manifest.persistence_encryption)?;
+    write_str(&mut buf, &manifest.persistence_integrity)?;
+    write_opt_str(&mut buf, manifest.persistence_secret_key_env.as_deref())?;
+    write_str_vec(&mut buf, &manifest.embedded_native_plugins)?;
 
-    write_u16(&mut buf, manifest.native_plugins.len() as u16);
+    write_u16(
+        &mut buf,
+        checked_u16_len(manifest.native_plugins.len(), "native plugin count")?,
+    );
     for (key, value) in &manifest.native_plugins {
-        write_str(&mut buf, key);
-        write_str(&mut buf, value);
+        write_str(&mut buf, key)?;
+        write_str(&mut buf, value)?;
     }
 
-    write_str(&mut buf, manifest.engine_identity.version());
-    write_str(&mut buf, manifest.engine_identity.commit());
+    write_str(&mut buf, manifest.engine_identity.version())?;
+    write_str(&mut buf, manifest.engine_identity.commit())?;
     buf.push(u8::from(manifest.engine_identity.is_dirty()));
-    encode_renderers(&mut buf, &manifest.renderers);
+    encode_renderers(&mut buf, &manifest.renderers)?;
 
-    buf
+    Ok(buf)
 }
 
 /// Write the renderer count, each renderer's id and length-prefixed pipeline
 /// payload, then the optional Camera3D and Camera2D defaults.
 #[cfg(any(feature = "authoring", test))]
-fn encode_renderers(buf: &mut Vec<u8>, renderers: &RendererManifest) {
-    write_u16(buf, renderers.renderers.len() as u16);
+fn encode_renderers(buf: &mut Vec<u8>, renderers: &RendererManifest) -> Result<(), BinaryError> {
+    write_u16(
+        buf,
+        checked_u16_len(renderers.renderers.len(), "renderer count")?,
+    );
     for renderer in &renderers.renderers {
         buf.extend_from_slice(renderer.id.uuid().as_bytes());
-        write_u32(buf, renderer.pipeline.len() as u32);
+        write_u32(
+            buf,
+            checked_u32_len(renderer.pipeline.len(), "renderer pipeline")?,
+        );
         buf.extend_from_slice(&renderer.pipeline);
     }
     write_opt_asset_id(buf, renderers.default_camera3d);
     write_opt_asset_id(buf, renderers.default_camera2d);
+    Ok(())
 }
 
 #[cfg(any(feature = "authoring", test))]

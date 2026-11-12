@@ -131,7 +131,7 @@ fn from_bytes_rejects_duplicate_paths() {
     write_u32(&mut bytes, 0);
     write_u32(&mut bytes, 2);
     for payload in [b"first".as_slice(), b"second".as_slice()] {
-        write_str(&mut bytes, "settings/duplicate.bin");
+        write_str(&mut bytes, "settings/duplicate.bin").unwrap();
         write_u32(&mut bytes, payload.len() as u32);
         bytes.extend_from_slice(payload);
     }
@@ -172,7 +172,7 @@ fn builder_rejects_long_paths() {
 #[test]
 fn runtime_manifest_decodes_from_image() {
     let expected = manifest();
-    let runtime = binary_manifest::encode(&expected);
+    let runtime = binary_manifest::encode(&expected).unwrap();
     let bytes = ContentImageBuilder::new(runtime)
         .encode()
         .expect("image should encode");

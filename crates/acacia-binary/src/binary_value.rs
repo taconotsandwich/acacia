@@ -18,7 +18,9 @@ use alloc::vec::Vec;
 
 use crate::binary_io::read_u16;
 #[cfg(any(feature = "authoring", test))]
-use crate::binary_io::{write_bool, write_f64, write_i64, write_str32, write_u16, write_u32};
+use crate::binary_io::{
+    checked_u32_len, write_bool, write_f64, write_i64, write_str32, write_u16, write_u32,
+};
 use crate::{BinaryError, Table, Value};
 
 // ---------------------------------------------------------------------------
@@ -156,12 +158,17 @@ impl ValueDecode<'_> {
 }
 
 /// Encode a [`Value`] into the length-prefixed binary format.
+///
+/// # Panics
+///
+/// Panics if a string holds more than `u32::MAX` bytes, or an array or table
+/// more than `u32::MAX` entries, which its `u32` prefix cannot represent.
 #[cfg(any(feature = "authoring", test))]
 pub fn encode(value: &Value) -> Vec<u8> {
     let mut buf = Vec::new();
     buf.extend_from_slice(&MAGIC);
     write_u16(&mut buf, FORMAT_VERSION);
-    write_value(&mut buf, value);
+    write_value(&mut buf, value).unwrap_or_else(|error| panic!("binary value: {error}"));
     buf
 }
 
@@ -204,11 +211,11 @@ pub fn decode(bytes: &[u8]) -> Result<Value, BinaryError> {
 // ---------------------------------------------------------------------------
 
 #[cfg(any(feature = "authoring", test))]
-fn write_value(buf: &mut Vec<u8>, value: &Value) {
+fn write_value(buf: &mut Vec<u8>, value: &Value) -> Result<(), BinaryError> {
     match value {
         Value::String(s) => {
             buf.push(TAG_STRING);
-            write_str32(buf, s);
+            write_str32(buf, s)?;
         }
         Value::Integer(i) => {
             buf.push(TAG_INTEGER);
@@ -224,28 +231,29 @@ fn write_value(buf: &mut Vec<u8>, value: &Value) {
         }
         Value::Datetime(dt) => {
             buf.push(TAG_DATETIME);
-            write_str32(buf, &dt.to_string());
+            write_str32(buf, &dt.to_string())?;
         }
         Value::Array(items) => {
             buf.push(TAG_ARRAY);
-            write_u32(buf, items.len() as u32);
+            write_u32(buf, checked_u32_len(items.len(), "array")?);
             for item in items {
-                write_value(buf, item);
+                write_value(buf, item)?;
             }
         }
         Value::Table(table) => {
             buf.push(TAG_TABLE);
-            write_u32(buf, table.len() as u32);
+            write_u32(buf, checked_u32_len(table.len(), "table")?);
             // Sort by key so the output is deterministic regardless of whether
             // the map preserves insertion order or is already ordered.
             let mut entries: Vec<(&String, &Value)> = table.iter().collect();
             entries.sort_by(|a, b| a.0.cmp(b.0));
             for (key, item) in entries {
-                write_str32(buf, key);
-                write_value(buf, item);
+                write_str32(buf, key)?;
+                write_value(buf, item)?;
             }
         }
     }
+    Ok(())
 }
 
 fn read_value_bool(bytes: &[u8], position: &mut usize) -> Result<bool, BinaryError> {

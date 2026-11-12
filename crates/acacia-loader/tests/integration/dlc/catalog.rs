@@ -276,7 +276,7 @@ fn dlc_binary_catalog_round_trip() {
     let toml_str = entries_to_toml(&entries, &groups);
     let toml_catalog = TomlCatalog::from_toml(&toml_str).expect("toml parse failed");
 
-    let binary_bytes = BinaryCatalog::encode(&entries, &groups);
+    let binary_bytes = BinaryCatalog::encode(&entries, &groups).unwrap();
     let binary_catalog = BinaryCatalog::from_bytes(&binary_bytes).expect("binary parse failed");
 
     for entry in &entries {

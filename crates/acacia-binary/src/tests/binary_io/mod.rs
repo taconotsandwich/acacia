@@ -9,7 +9,7 @@ fn primitive_round_trip() {
     write_u16(&mut buf, 0x1234);
     write_u32(&mut buf, 0x89AB_CDEF);
     write_u64(&mut buf, 0x0123_4567_89AB_CDEF);
-    write_str(&mut buf, "primitive");
+    write_str(&mut buf, "primitive").unwrap();
 
     let mut pos = 0;
     assert_eq!(read_u16(&buf, &mut pos).unwrap(), 0x1234);
@@ -108,9 +108,9 @@ fn f64_truncated_errors() {
 fn str32_round_trip() {
     let big = "z".repeat(70_000);
     let mut buf = Vec::new();
-    write_str32(&mut buf, "");
-    write_str32(&mut buf, "str32 value");
-    write_str32(&mut buf, &big);
+    write_str32(&mut buf, "").unwrap();
+    write_str32(&mut buf, "str32 value").unwrap();
+    write_str32(&mut buf, &big).unwrap();
 
     let mut pos = 0;
     assert_eq!(read_str32(&buf, &mut pos).unwrap(), "");
@@ -122,7 +122,7 @@ fn str32_round_trip() {
 #[test]
 fn str32_truncated_errors() {
     let mut buf = Vec::new();
-    write_str32(&mut buf, "truncated");
+    write_str32(&mut buf, "truncated").unwrap();
     buf.truncate(buf.len() - 1);
 
     let mut pos = 0;
@@ -133,8 +133,8 @@ fn str32_truncated_errors() {
 #[test]
 fn opt_str_round_trip() {
     let mut buf = Vec::new();
-    write_opt_str(&mut buf, Some("hello"));
-    write_opt_str(&mut buf, None);
+    write_opt_str(&mut buf, Some("hello")).unwrap();
+    write_opt_str(&mut buf, None).unwrap();
 
     let mut pos = 0;
     assert_eq!(
@@ -173,7 +173,7 @@ fn opt_u32_round_trip() {
 fn str_vec_round_trip() {
     let values = vec!["a".to_string(), "bb".to_string(), "ccc".to_string()];
     let mut buf = Vec::new();
-    write_str_vec(&mut buf, &values);
+    write_str_vec(&mut buf, &values).unwrap();
 
     let mut pos = 0;
     assert_eq!(read_str_vec(&buf, &mut pos).unwrap(), values);
@@ -183,7 +183,7 @@ fn str_vec_round_trip() {
 #[test]
 fn str_vec_truncated_errors() {
     let mut buf = Vec::new();
-    write_str_vec(&mut buf, &["only".to_string()]);
+    write_str_vec(&mut buf, &["only".to_string()]).unwrap();
     buf.truncate(buf.len() - 1);
 
     let mut pos = 0;
