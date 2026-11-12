@@ -36,6 +36,28 @@ fn typed_data_rejects_non_finite_numbers_and_names_the_key() {
         .expect("finite numbers import");
 }
 
+/// The `AVAL` reader follows 64 levels below the root, so an import must not
+/// bake a deeper value that would only fail when the asset loads.
+#[test]
+fn typed_data_nested_past_the_depth_limit_is_an_import_error() {
+    // `[a.a...a]` with `tables` keys puts `x` at level `tables + 1`.
+    let nested = |tables: usize| {
+        format!(
+            "type = \"Stats\"\n[{}]\nx = 1\n",
+            ["a"; 64][..tables].join(".")
+        )
+    };
+
+    let message = import_source(&nested(64))
+        .expect_err("a value the reader would reject must not import")
+        .to_string();
+    assert!(
+        message.contains("authored.acaciadata: value nesting exceeds the 64 level limit"),
+        "{message}"
+    );
+    import_source(&nested(63)).expect("64 levels import");
+}
+
 #[cfg(feature = "acacia-animation3d")]
 #[test]
 fn rotations_are_normalised_and_a_degenerate_one_is_an_error() {

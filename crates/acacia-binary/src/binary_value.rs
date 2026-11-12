@@ -40,7 +40,9 @@ const TAG_TABLE: u8 = 6;
 const VALUE_REFERENCE_BIT: u32 = 1 << 31;
 const VALUE_REFERENCE_MASK: u32 = VALUE_REFERENCE_BIT - 1;
 
-/// Deepest nesting [`ValueDecode::decode`] will follow before giving up.
+/// Deepest nesting [`ValueDecode::decode`] will follow before giving up, and
+/// the deepest [`encode`] will write, so it never writes a value the reader
+/// rejects. The root is level 0.
 ///
 /// Arrays and tables recurse, so a malformed file can otherwise drive the
 /// decoder past the stack and abort the process instead of returning an error.
@@ -157,20 +159,21 @@ impl ValueDecode<'_> {
 ///
 /// Returns [`BinaryError::Length`] if a string holds more than `u32::MAX`
 /// bytes, or an array or table more than `u32::MAX` entries, which its `u32`
-/// prefix cannot represent.
+/// prefix cannot represent, and [`BinaryError::Serialize`] if the value nests
+/// deeper than the 64 levels the reader follows.
 pub fn encode(value: &Value) -> Result<Vec<u8>, BinaryError> {
     let mut buf = header();
-    write_value(&mut buf, value)?;
+    write_value(&mut buf, value, 0)?;
     Ok(buf)
 }
 
 /// Encode a [`Table`] as the root value: the same bytes as [`encode`] of
 /// `Value::Table`, without cloning the table into a [`Value`] first.
 ///
-/// Returns [`BinaryError::Length`] under the same conditions as [`encode`].
+/// Returns the same errors as [`encode`].
 pub fn encode_table(table: &Table) -> Result<Vec<u8>, BinaryError> {
     let mut buf = header();
-    write_table(&mut buf, table)?;
+    write_table(&mut buf, table, 0)?;
     Ok(buf)
 }
 
@@ -229,7 +232,12 @@ fn header() -> Vec<u8> {
     buf
 }
 
-fn write_value(buf: &mut Vec<u8>, value: &Value) -> Result<(), BinaryError> {
+fn write_value(buf: &mut Vec<u8>, value: &Value, depth: u32) -> Result<(), BinaryError> {
+    if depth > MAX_DEPTH {
+        return Err(BinaryError::Serialize(format!(
+            "value nesting exceeds the {MAX_DEPTH} level limit"
+        )));
+    }
     match value {
         Value::String(s) => {
             buf.push(TAG_STRING);
@@ -255,15 +263,15 @@ fn write_value(buf: &mut Vec<u8>, value: &Value) -> Result<(), BinaryError> {
             buf.push(TAG_ARRAY);
             write_u32(buf, checked_u32_len(items.len(), "array")?);
             for item in items {
-                write_value(buf, item)?;
+                write_value(buf, item, depth + 1)?;
             }
         }
-        Value::Table(table) => write_table(buf, table)?,
+        Value::Table(table) => write_table(buf, table, depth)?,
     }
     Ok(())
 }
 
-fn write_table(buf: &mut Vec<u8>, table: &Table) -> Result<(), BinaryError> {
+fn write_table(buf: &mut Vec<u8>, table: &Table, depth: u32) -> Result<(), BinaryError> {
     buf.push(TAG_TABLE);
     write_u32(buf, checked_u32_len(table.len(), "table")?);
     // Sort by key so the output is deterministic regardless of whether
@@ -272,7 +280,7 @@ fn write_table(buf: &mut Vec<u8>, table: &Table) -> Result<(), BinaryError> {
     entries.sort_by(|a, b| a.0.cmp(b.0));
     for (key, item) in entries {
         write_str32(buf, key)?;
-        write_value(buf, item)?;
+        write_value(buf, item, depth + 1)?;
     }
     Ok(())
 }

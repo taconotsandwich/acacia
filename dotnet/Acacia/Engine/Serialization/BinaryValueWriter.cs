@@ -18,12 +18,17 @@ internal static class BinaryValueWriter
         var writer = new ArrayBufferWriter<byte>();
         WriteBytes(writer, BinaryValueReader.Magic);
         WriteU16(writer, BinaryValueReader.Format);
-        WriteTable(writer, table);
+        WriteTable(writer, table, 0);
         return writer.WrittenSpan.ToArray();
     }
 
-    private static void WriteValue(ArrayBufferWriter<byte> writer, object value)
+    private static void WriteValue(ArrayBufferWriter<byte> writer, object value, int depth)
     {
+        // The reader rejects a value nested past the limit, so writing one would only fail later.
+        if (depth > BinaryValueReader.MaxDepth)
+            throw new InvalidOperationException(
+                $"Binary value nesting exceeds the {BinaryValueReader.MaxDepth} level limit.");
+
         switch (value)
         {
             case string text:
@@ -66,10 +71,10 @@ internal static class BinaryValueWriter
                 WriteFloat(writer, number);
                 return;
             case IReadOnlyList<object> items:
-                WriteArray(writer, items);
+                WriteArray(writer, items, depth);
                 return;
             case IReadOnlyDictionary<string, object> table:
-                WriteTable(writer, table);
+                WriteTable(writer, table, depth);
                 return;
             default:
                 throw new InvalidOperationException(
@@ -96,17 +101,18 @@ internal static class BinaryValueWriter
         writer.Advance(sizeof(double));
     }
 
-    private static void WriteArray(ArrayBufferWriter<byte> writer, IReadOnlyList<object> items)
+    private static void WriteArray(ArrayBufferWriter<byte> writer, IReadOnlyList<object> items, int depth)
     {
         WriteByte(writer, TagArray);
         WriteU32(writer, checked((uint)items.Count));
         foreach (object item in items)
-            WriteValue(writer, item);
+            WriteValue(writer, item, depth + 1);
     }
 
     private static void WriteTable(
         ArrayBufferWriter<byte> writer,
-        IReadOnlyDictionary<string, object> table)
+        IReadOnlyDictionary<string, object> table,
+        int depth)
     {
         WriteByte(writer, TagTable);
         WriteU32(writer, checked((uint)table.Count));
@@ -121,7 +127,7 @@ internal static class BinaryValueWriter
         {
             WriteU32(writer, checked((uint)key.Length));
             writer.Write(key);
-            WriteValue(writer, value);
+            WriteValue(writer, value, depth + 1);
         }
     }
 
