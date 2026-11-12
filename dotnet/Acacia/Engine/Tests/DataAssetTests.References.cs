@@ -10,7 +10,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public partial class DataAssetTests
 {
-    /// <summary>The plan's <c>AbilityData</c> example.</summary>
+    /// <summary>The plan's example, which the acacia-import suite bakes into <c>aval/ability_data.rust.aval</c>.</summary>
     private const string AbilityExample = """
         type = "AbilityData"
         abilityName = "Toxic Detonation"
@@ -31,6 +31,22 @@ public partial class DataAssetTests
 
     [Fact]
     public void Load_AReferenceNamesItsImplementationWithType() => AssertAbilityExample(LoadAbility(AbilityExample));
+
+    /// <summary>
+    /// End to end: the importer bakes the example, and the data-asset load path builds its
+    /// objects from those bytes, which are the bytes the C# tests encode the TOML to.
+    /// </summary>
+    [Fact]
+    public void Load_TheImportedAbilityExampleBuildsItsReferences()
+    {
+        byte[] imported = SerializationFixtures.AssertShared("aval/ability_data.rust.aval", TestDataPayload.Encode(AbilityExample));
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, imported));
+
+        AssertAbilityExample(Assert.IsType<AbilityData>(DataBridge.GetCached(id)));
+    }
 
     private static void AssertAbilityExample(AbilityData ability)
     {
