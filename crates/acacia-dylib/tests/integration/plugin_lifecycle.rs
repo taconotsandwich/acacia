@@ -68,6 +68,8 @@ impl LifecycleFixture {
 #[test]
 fn load_runs_once_and_unload_waits_for_the_last_handle() {
     let fixture = LifecycleFixture::new();
+    #[cfg(target_os = "macos")]
+    assert!(!image_is_loaded(&fixture.dylib));
     let mut registry = FunctionRegistry::new();
     // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
     let library = unsafe { registry.load(&fixture.dylib) }.expect("load should succeed");
@@ -93,6 +95,31 @@ fn load_runs_once_and_unload_waits_for_the_last_handle() {
 
     drop(library);
     assert!(fixture.unloaded(), "the last handle should run unload");
+    // dyld never unmaps an image that has thread-local variables, and a Rust
+    // plugin has some from the standard library. So `unload` runs, and the
+    // image stays mapped until the process exits.
+    #[cfg(target_os = "macos")]
+    assert!(
+        image_is_loaded(&fixture.dylib),
+        "dyld unmapped a Rust plugin"
+    );
+}
+
+/// Whether this process still has the image at `path` loaded.
+#[cfg(target_os = "macos")]
+fn image_is_loaded(path: &std::path::Path) -> bool {
+    /// `RTLD_NOLOAD` in macOS's `<dlfcn.h>`.
+    const RTLD_NOLOAD: core::ffi::c_int = 0x10;
+    // SAFETY: with `RTLD_NOLOAD`, `dlopen` loads nothing: it only takes another
+    // reference to an image already loaded, whose initializers have run, and
+    // dropping the result gives that reference back.
+    unsafe {
+        libloading::os::unix::Library::open(
+            Some(path),
+            RTLD_NOLOAD | libloading::os::unix::RTLD_LAZY,
+        )
+    }
+    .is_ok()
 }
 
 #[test]
