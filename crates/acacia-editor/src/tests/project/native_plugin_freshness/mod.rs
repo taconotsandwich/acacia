@@ -230,18 +230,29 @@ fn a_plugin_in_the_editor_also_waits_for_its_editor_build() {
         NativePluginBuildState::Fresh
     );
 
-    // Only the editor's build fell behind the source.
-    write_plugin_source(&project, "native/glue.c", epoch(25));
-    write_plugin_artifact(&project, epoch(30));
-    assert!(matches!(
-        native_plugin_build_state(&project),
-        NativePluginBuildState::Stale { .. }
-    ));
-    write_at(&pointer, &published, epoch(30));
-    assert_eq!(
-        native_plugin_build_state(&project),
-        NativePluginBuildState::Fresh
-    );
+    // Only the editor's build fell behind the source, in any language the
+    // plugin's `build.rs` compiles.
+    for (source, built) in [
+        ("native/glue.c", 30),
+        ("native/glue.m", 40),
+        ("native/glue.mm", 50),
+        ("native/bridge.swift", 60),
+    ] {
+        write_plugin_source(&project, source, epoch(built - 5));
+        write_plugin_artifact(&project, epoch(built));
+        assert!(
+            matches!(
+                native_plugin_build_state(&project),
+                NativePluginBuildState::Stale { .. }
+            ),
+            "{source}"
+        );
+        write_at(&pointer, &published, epoch(built));
+        assert_eq!(
+            native_plugin_build_state(&project),
+            NativePluginBuildState::Fresh
+        );
+    }
 
     // Built with other features than the manifest now selects.
     let contents = contents.replace("editor = true", "editor = true, default-features = false");

@@ -173,7 +173,7 @@ fn is_native_source(path: &Path) -> bool {
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| {
             extension == "rs"
-                || acacia_project::native_plugins::C_SOURCE_EXTENSIONS.contains(&extension)
+                || acacia_project::native_plugins::NATIVE_SOURCE_EXTENSIONS.contains(&extension)
         })
 }
 

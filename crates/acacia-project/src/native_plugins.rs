@@ -26,8 +26,11 @@ pub use runtime_build::build_runtime_plugins;
 #[cfg(test)]
 use host_artifact::importer_command;
 
-/// The sources of a plugin crate whose `build.rs` compiles C or C++.
-pub const C_SOURCE_EXTENSIONS: [&str; 7] = ["c", "cc", "cpp", "cxx", "h", "hh", "hpp"];
+/// The sources of a plugin crate whose `build.rs` compiles C, C++, Objective-C
+/// or Swift.
+pub const NATIVE_SOURCE_EXTENSIONS: [&str; 10] = [
+    "c", "cc", "cpp", "cxx", "h", "hh", "hpp", "m", "mm", "swift",
+];
 
 #[derive(Clone, Debug)]
 pub struct ResolvedNativePlugin {

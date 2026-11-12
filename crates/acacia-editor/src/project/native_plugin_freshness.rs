@@ -3,7 +3,7 @@ use std::time::SystemTime;
 
 use acacia_project::manifest::ProjectManifest;
 use acacia_project::native_plugins::{
-    C_SOURCE_EXTENSIONS,
+    NATIVE_SOURCE_EXTENSIONS,
     editor_native::{self, EditorNativeImage},
     play_image::{ProjectPlayImage, image_root},
     resolve_native_plugins,
@@ -189,7 +189,7 @@ fn is_plugin_source(path: &Path) -> bool {
             .and_then(|extension| extension.to_str())
             .is_some_and(|extension| {
                 PLUGIN_SOURCE_EXTENSIONS.contains(&extension)
-                    || C_SOURCE_EXTENSIONS.contains(&extension)
+                    || NATIVE_SOURCE_EXTENSIONS.contains(&extension)
             })
 }
 

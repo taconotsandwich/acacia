@@ -14,6 +14,9 @@ fn a_plugin_in_the_editor_is_watched_without_rust_scripts() {
         "plugins/opted/src/lib.rs",
         "plugins/opted/native/glue.c",
         "plugins/opted/native/glue.h",
+        "plugins/opted/native/glue.m",
+        "plugins/opted/native/glue.mm",
+        "plugins/opted/native/bridge.swift",
         "plugins/opted/notes.txt",
         "plugins/other/src/lib.rs",
     ] {
@@ -34,8 +37,11 @@ fn a_plugin_in_the_editor_is_watched_without_rust_scripts() {
         watched,
         [
             "plugins/opted/Cargo.toml",
+            "plugins/opted/native/bridge.swift",
             "plugins/opted/native/glue.c",
             "plugins/opted/native/glue.h",
+            "plugins/opted/native/glue.m",
+            "plugins/opted/native/glue.mm",
             "plugins/opted/src/lib.rs",
         ]
         .map(PathBuf::from)
