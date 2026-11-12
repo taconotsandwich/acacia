@@ -1,12 +1,13 @@
-//! Golden `ACSV` save document bytes. The fixture lives in
-//! `testdata/serialization/storage/`; regenerate it with
+//! Golden `ACSV` save document bytes. The fixtures live in
+//! `testdata/serialization/storage/`; regenerate them with
 //! `ACACIA_UPDATE_SERIALIZATION_FIXTURES=1` only for an intended format change.
-//! Its payload is `testdata/serialization/persistence/save.aval`, the save tree
-//! the C# suite writes (`SerializationGoldenTests.Persistence.cs`) and reads
-//! back out of this document.
+//! Their payloads are save trees the C# suite writes under
+//! `testdata/serialization/persistence/` (`SerializationGoldenTests.Persistence.cs`
+//! and `SerializationGoldenTests.MasterSave.cs`) and reads back out of these
+//! documents.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use acacia_binary::binary_value::{decode_table, encode_table};
 use acacia_binary::{Table, Value};
@@ -22,6 +23,33 @@ fn fixture_path() -> PathBuf {
 fn payload_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../testdata/serialization/persistence/save.aval")
+}
+
+fn master_save_v1_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/serialization/storage/master_save_v1.acsv")
+}
+
+fn master_save_v1_payload_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/serialization/persistence/master_save_v1.aval")
+}
+
+// Writes `actual` to `path` first when the update variable is set, then
+// returns the fixture after checking it matches.
+fn assert_fixture(path: &Path, actual: &[u8]) -> Vec<u8> {
+    if std::env::var(UPDATE_ENV).as_deref() == Ok("1") {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, actual).unwrap();
+    }
+    let expected = fs::read(path).unwrap_or_else(|error| {
+        panic!(
+            "missing fixture {}: {error}; run with {UPDATE_ENV}=1",
+            path.display()
+        )
+    });
+    assert_eq!(expected, actual);
+    expected
 }
 
 fn golden_document() -> SaveDocument {
@@ -91,19 +119,10 @@ fn save_payload_fixture_is_the_golden_tree() {
 
 #[test]
 fn save_document_encodes_to_its_fixture() {
-    let actual = encode_document(&golden_document()).unwrap();
-    let path = fixture_path();
-    if std::env::var(UPDATE_ENV).as_deref() == Ok("1") {
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, &actual).unwrap();
-    }
-    let expected = fs::read(&path).unwrap_or_else(|error| {
-        panic!(
-            "missing fixture {}: {error}; run with {UPDATE_ENV}=1",
-            path.display()
-        )
-    });
-    assert_eq!(expected, actual);
+    let expected = assert_fixture(
+        &fixture_path(),
+        &encode_document(&golden_document()).unwrap(),
+    );
 
     // Magic, format 1, schema 1, then the i64 timestamp.
     assert_eq!(&expected[0..4], b"ACSV");
@@ -119,4 +138,32 @@ fn save_fixture_decodes_to_the_golden_document() {
     let document = decode_document(&bytes).unwrap();
     assert_eq!(decode_table(&document.data).unwrap(), golden_payload());
     assert_eq!(document, golden_document());
+}
+
+// The plan's `MasterSave` as a version-1 build left it in a slot: no
+// `$version`, `gold` where `coins` is now and the old `legacyFlags` list. The
+// C# suite reads it out of this document and upgrades it.
+fn master_save_v1_document() -> SaveDocument {
+    SaveDocument {
+        schema_version: SAVE_SCHEMA,
+        timestamp_unix_seconds: 1_690_000_000,
+        metadata: BTreeMap::from([("chapter".to_owned(), "1".to_owned())]),
+        data: fs::read(master_save_v1_payload_path()).unwrap(),
+    }
+}
+
+#[test]
+fn master_save_v1_document_holds_the_version_one_tree() {
+    let expected = assert_fixture(
+        &master_save_v1_path(),
+        &encode_document(&master_save_v1_document()).unwrap(),
+    );
+
+    let document = decode_document(&expected).unwrap();
+    assert_eq!(document, master_save_v1_document());
+    let tree = decode_table(&document.data).unwrap();
+    assert_eq!(tree.get("gold"), Some(&Value::Integer(120)));
+    assert!(tree.contains_key("legacyFlags"));
+    assert!(!tree.contains_key("$version"));
+    assert!(!tree.contains_key("coins"));
 }

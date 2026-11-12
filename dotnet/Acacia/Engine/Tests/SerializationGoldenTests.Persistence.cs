@@ -50,19 +50,9 @@ public partial class SerializationGoldenTests
     public void StorageSave_HoldsTheSaveTree()
     {
         SaveSystem.Register<GoldenSave>();
-        var slot = new StoredBytes(SerializationFixtures.Read("storage/save.acsv"));
+        (long timestamp, Dictionary<string, string> metadata, byte[] payload) = SlotFile("storage/save.acsv");
 
-        // Magic, format, schema, timestamp, metadata pairs, then the payload.
-        Assert.Equal("ACSV", slot.Ascii(4));
-        Assert.Equal(1u, slot.U32());
-        Assert.Equal((uint)SaveSystem.SaveSchema, slot.U32());
-        Assert.Equal(1_700_000_000L, slot.I64());
-        var metadata = new Dictionary<string, string>();
-        for (uint index = slot.U32(); index > 0; index--)
-            metadata.Add(slot.Str32(), slot.Str32());
-        byte[] payload = slot.Bytes(slot.U32());
-        slot.End();
-
+        Assert.Equal(1_700_000_000L, timestamp);
         Assert.Equal(new Dictionary<string, string> { ["chapter"] = "2", ["character"] = "Aría" }, metadata);
         Assert.Equal(Convert.ToHexString(SerializationFixtures.Read("persistence/save.aval")), Convert.ToHexString(payload));
         GoldenSave save = SaveSystem.Decode<GoldenSave>(payload);
@@ -91,6 +81,24 @@ public partial class SerializationGoldenTests
         Assert.Equal(Convert.ToHexString(SerializationFixtures.Read("persistence/options.aval")), Convert.ToHexString(payload));
         GoldenOptions options = TreeSerializer.Read<GoldenOptions>(payload, TreeLoadMode.Strict);
         Assert.Equal((0.5f, "ultra"), (options.masterVolume, options.quality));
+    }
+
+    /// <summary>The timestamp, metadata and payload of the save slot file at <paramref name="relativePath"/>.</summary>
+    private static (long Timestamp, Dictionary<string, string> Metadata, byte[] Payload) SlotFile(string relativePath)
+    {
+        var slot = new StoredBytes(SerializationFixtures.Read(relativePath));
+
+        // Magic, format, schema, timestamp, metadata pairs, then the payload.
+        Assert.Equal("ACSV", slot.Ascii(4));
+        Assert.Equal(1u, slot.U32());
+        Assert.Equal((uint)SaveSystem.SaveSchema, slot.U32());
+        long timestamp = slot.I64();
+        var metadata = new Dictionary<string, string>();
+        for (uint index = slot.U32(); index > 0; index--)
+            metadata.Add(slot.Str32(), slot.Str32());
+        byte[] payload = slot.Bytes(slot.U32());
+        slot.End();
+        return (timestamp, metadata, payload);
     }
 
     private sealed class StoredBytes(byte[] bytes)
