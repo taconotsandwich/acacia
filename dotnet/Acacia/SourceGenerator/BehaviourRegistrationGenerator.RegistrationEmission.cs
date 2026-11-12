@@ -560,30 +560,6 @@ namespace Acacia.SourceGenerator
             return $"{indent}{varName}.{field.Name} = {valueExpression};";
         }
 
-        private static int GetTypeSize(string typeName)
-        {
-            switch (typeName)
-            {
-                case "byte": return 1;
-                case "bool": return 1;
-                case "short": return 2;
-                case "int": return 4;
-                case "uint": return 4;
-                case "float": return 4;
-                case "long": return 8;
-                case "ulong": return 8;
-                case "double": return 8;
-                case "System.Numerics.Vector2": return 8;
-                case "System.Numerics.Vector3": return 12;
-                case "System.Numerics.Vector4": return 16;
-                case "System.Numerics.Quaternion": return 16;
-                case "assetRef": return 16;
-                case "nodeRef": return 16;
-                case "componentRef": return 16;
-                default: return 0;
-            }
-        }
-
         /// <summary>
         /// The inline serializable fields the managed serializer must still persist:
         /// everything except the fields the weaver backs elsewhere. Every fixed field
