@@ -222,7 +222,7 @@ internal static class InspectorValues
         {
             bool flag => flag ? "true" : "false",
             string textValue => textValue,
-            Enum variant => variant.ToString(),
+            Enum variant => DataValueReader.EnumName(variant.GetType(), variant, path),
             float number => Number(number, path),
             double number => Number(number, path),
             Vector2 vector => Numbers(path, vector.X, vector.Y),

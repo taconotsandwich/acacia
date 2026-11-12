@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
@@ -11,6 +12,7 @@ public enum CombineMode2D : byte
 }
 
 /// <summary>Project-wide 2D physics configuration such as gravity, solver iterations, and material defaults.</summary>
+[IgnoreUnknownKeys]
 [ProjectSettings("physics2d")]
 public class PhysicsSettings2D : AcaciaData
 {

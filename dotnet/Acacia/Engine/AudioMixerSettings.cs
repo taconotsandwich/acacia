@@ -1,6 +1,9 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine;
 
 /// <summary>Project-wide audio mixer configuration including sample rate, buffer size, and voice limits.</summary>
+[IgnoreUnknownKeys]
 [ProjectSettings("audio_mixer")]
 public class AudioMixerSettings : AcaciaData
 {
@@ -22,6 +25,8 @@ public class AudioMixerSettings : AcaciaData
 
     public int max_stream_voices = 16;
 
+    /// <summary>The spatializer native code applies; managed code does not load it.</summary>
+    [NonSerialized]
     public AudioSpatializer spatializer = AudioSpatializer.Panning;
 
     /// <summary>Speed of sound in meters per second for spatial calculations.</summary>

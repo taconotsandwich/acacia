@@ -154,6 +154,19 @@ public sealed class AuthoredValueDecodingTests
             DecodeError<PropertyValue>("""{"kind":99}"""));
     }
 
+    [Fact]
+    public void InspectorTarget_WritesEnumsByTheReaderRule()
+    {
+        var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject { ["Mode"] = "Always" });
+
+        target.Set(s => s.Mode, AuthoredValuesMode.OnDemand);
+        Assert.Equal(AuthoredValuesMode.OnDemand, target.Get(s => s.Mode));
+
+        var error = Assert.Throws<FormatException>(() => target.Set(s => s.Mode, (AuthoredValuesMode)99));
+        Assert.Equal("Field 'Mode': 99 is not a declared AuthoredValuesMode member, so it cannot be stored.", error.Message);
+        Assert.Equal(AuthoredValuesMode.OnDemand, target.Get(s => s.Mode));
+    }
+
     internal static T Decode<T>(string value)
     {
         var response = NativeEditorHostWire.DeserializeResponse(Envelope(value), typeof(T));

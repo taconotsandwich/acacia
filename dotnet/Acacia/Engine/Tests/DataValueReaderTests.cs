@@ -62,10 +62,10 @@ public class DataValueReaderTests
         DataBridge.ClearCache();
         var toml = "type = \"EnumDataAsset\"\nrarity = 5\n";
 
-        var error = Assert.Throws<FormatException>(
+        var error = Assert.Throws<TreeValueException>(
             () => DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml)));
 
-        Assert.Contains("5 is not a declared HarvestedRarity value", error.Message);
+        Assert.Equal("rarity: 5 is not a declared HarvestedRarity value.", error.Message);
     }
 }
 

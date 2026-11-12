@@ -8,12 +8,9 @@ using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
 {
-    public partial class DataAssetGenerator     {
-
-        /// <summary>
-        /// The four array element types the runtime loads (long/int/float/string).
-        /// Matches the array branch of <see cref="GetConversionExpression"/>.
-        /// </summary>
+    public partial class DataAssetGenerator
+    {
+        /// <summary>The four array element types the manifest tags (long/int/float/string).</summary>
         private static string? ElementTypeTagJson(ITypeSymbol elementType)
         {
             switch (elementType.SpecialType)
@@ -65,8 +62,8 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>
-        /// The fields a data type binds: <see cref="GeneratorFields"/> over the type and its bases
-        /// below <c>AcaciaData</c>, less those the generated binder, a separate class, cannot reach.
+        /// The fields the manifest describes: <see cref="GeneratorFields"/> over the type and its
+        /// bases below <c>AcaciaData</c>, less those code outside the type cannot reach.
         /// </summary>
         private static IEnumerable<IFieldSymbol> GetDataFields(INamedTypeSymbol symbol, Compilation compilation) =>
             GeneratorFields.Collect(symbol, compilation.Assembly, type => GeneratorTypes.IsExactEngineType(type, DataBaseName))
@@ -124,124 +121,31 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("        private static void RegisterManagedTypes()");
             sb.AppendLine("        {");
-            int typeIndex = 0;
-            int valueIndex = 0;
             foreach (DataAssetInfo d in dataAssets)
             {
                 sb.AppendLine($"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\"{GeneratorStrings.LiteralBody(d.SimpleName)}\");");
                 if (d.IsAbstract)
-                {
-                    typeIndex++;
                     continue;
-                }
 
-                string instanceVar = $"__data{typeIndex}";
                 sb.AppendLine("            DataBridge.RegisterDataType(");
                 sb.AppendLine($"                0x{d.TypeId:X16}UL,");
                 sb.AppendLine($"                \"{GeneratorStrings.LiteralBody(d.SimpleName)}\",");
                 sb.AppendLine($"                static () => new {d.CodeQualifiedName}(),");
                 sb.AppendLine("                static (instance, fields) =>");
                 sb.AppendLine("                {");
-                sb.AppendLine($"                    var {instanceVar} = ({d.CodeQualifiedName})instance;");
-                foreach (DataFieldInfo f in d.Fields)
-                {
-                    AppendFieldBinding(sb, "                    ", instanceVar, f, ref valueIndex);
-                }
+                sb.AppendLine($"                    var value = ({d.CodeQualifiedName})instance;");
+                sb.AppendLine("                    TreeSerializer.ReadInto(ref value, fields, TreeLoadMode.Strict);");
                 sb.AppendLine("                });");
                 if (d.ProjectSettingsName != null)
                 {
                     sb.AppendLine($"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\");");
                 }
-                typeIndex++;
             }
             sb.AppendLine("        }");
-
-            // Emit one populate helper per distinct nested plain-class type reachable from any
-            // data asset (deduped across assets by code-qualified name).
-            Dictionary<string, NestedTypeInfo> nested = new Dictionary<string, NestedTypeInfo>();
-            foreach (DataAssetInfo d in dataAssets)
-            {
-                foreach (NestedTypeInfo n in d.NestedTypes)
-                {
-                    if (!nested.ContainsKey(n.CodeQualifiedName))
-                        nested[n.CodeQualifiedName] = n;
-                }
-            }
-
-            foreach (NestedTypeInfo n in nested.Values)
-            {
-                sb.AppendLine();
-                AppendNestedHelper(sb, n, ref valueIndex);
-            }
-
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
         }
-
-        // Emit the binding for one field of <paramref name="targetVar"/> from a `fields` dictionary
-        // in scope: a scalar/array conversion, a nested-table populate, or an array-of-tables loop.
-        private static void AppendFieldBinding(
-            StringBuilder sb, string indent, string targetVar, DataFieldInfo f, ref int valueIndex)
-        {
-            string valueVar = $"__v{valueIndex++}";
-            string target = f.OwnerCast == null ? targetVar : $"(({f.OwnerCast}){targetVar})";
-            switch (f.Kind)
-            {
-                case FieldKind.Scalar:
-                    string conversion = string.Format(f.ConversionExpression, valueVar);
-                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {target}.{f.Name} = {conversion};");
-                    break;
-
-                case FieldKind.Table:
-                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {target}.{f.Name} = {PopulateName(f.NestedCode!)}(DataValueReader.ToTable({valueVar}, \"{f.Name}\"));");
-                    break;
-
-                case FieldKind.TableArray:
-                    string listVar = $"__l{valueIndex++}";
-                    string idxVar = $"__i{valueIndex++}";
-                    string assign = f.IsList
-                        ? $"new System.Collections.Generic.List<{f.NestedCode}>({listVar}.Count)"
-                        : $"new {f.NestedCode}[{listVar}.Count]";
-                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar}))");
-                    sb.AppendLine($"{indent}{{");
-                    sb.AppendLine($"{indent}    var {listVar} = DataValueReader.ToTableArray({valueVar}, \"{f.Name}\");");
-                    sb.AppendLine($"{indent}    var {f.Name}__dst = {assign};");
-                    sb.AppendLine($"{indent}    for (int {idxVar} = 0; {idxVar} < {listVar}.Count; {idxVar}++)");
-                    if (f.IsList)
-                        sb.AppendLine($"{indent}        {f.Name}__dst.Add({PopulateName(f.NestedCode!)}({listVar}[{idxVar}]));");
-                    else
-                        sb.AppendLine($"{indent}        {f.Name}__dst[{idxVar}] = {PopulateName(f.NestedCode!)}({listVar}[{idxVar}]);");
-                    sb.AppendLine($"{indent}    {target}.{f.Name} = {f.Name}__dst;");
-                    sb.AppendLine($"{indent}}}");
-                    break;
-            }
-        }
-
-        // Emit `private static T __PopulateNested_<mangle>(Dictionary<string,object> fields)` that
-        // constructs a T, rejects unknown keys loudly, binds each field, and returns it.
-        private static void AppendNestedHelper(StringBuilder sb, NestedTypeInfo n, ref int valueIndex)
-        {
-            sb.AppendLine($"        private static {n.CodeQualifiedName} {PopulateName(n.CodeQualifiedName)}(System.Collections.Generic.Dictionary<string, object> fields)");
-            sb.AppendLine("        {");
-            sb.AppendLine($"            var __t = new {n.CodeQualifiedName}();");
-
-            StringBuilder known = new StringBuilder();
-            foreach (DataFieldInfo f in n.Fields)
-                known.Append($", \"{f.Name}\"");
-            sb.AppendLine($"            DataValueReader.RequireKnownTableKeys(fields, \"{GeneratorStrings.LiteralBody(n.CodeQualifiedName)}\"{known});");
-
-            foreach (DataFieldInfo f in n.Fields)
-            {
-                AppendFieldBinding(sb, "            ", "__t", f, ref valueIndex);
-            }
-
-            sb.AppendLine("            return __t;");
-            sb.AppendLine("        }");
-        }
-
-        private static string PopulateName(string codeQualifiedName) =>
-            "__PopulateNested_" + GeneratorNaming.Mangle(codeQualifiedName);
 
         /// <summary>
         /// Emit the baked <c>Acacia.Generated.DataAssetManifest.Json</c> constant
@@ -301,8 +205,7 @@ namespace Acacia.SourceGenerator
                     DataFieldInfo f = d.Fields[i];
                     sb.Append("{\"name\":");
                     sb.Append(GeneratorStrings.JsonString(f.Name));
-                    // The runtime populate delegate looks up `fields[fieldName]`
-                    // verbatim, so the TOML key is the C# field name with no casing
+                    // The tree codec keys each field by its C# name with no casing
                     // transform. Emit it explicitly so the editor write path keys off
                     // the manifest, not an inferred convention.
                     sb.Append(",\"tomlKey\":");

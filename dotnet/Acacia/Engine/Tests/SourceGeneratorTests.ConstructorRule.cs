@@ -30,20 +30,20 @@ public partial class SourceGeneratorTests
         """;
 
     [Fact]
-    public void ConstructorRule_DataAssetBindsNestedClassWithInternalConstructor()
+    public void ConstructorRule_DataAssetLoadsNestedClassWithInternalConstructor()
     {
         const string source = """
+            using System;
             using Acacia.Engine;
 
             namespace Game
             {
+                [Serializable]
                 public sealed class Upgrade { internal Upgrade() { } public int Level; }
-                public sealed class Hidden { private Hidden() { } public int Level; }
 
                 public sealed class Weapon : AcaciaData
                 {
                     public Upgrade Next = new();
-                    public Hidden Secret;
                 }
             }
             """;
@@ -57,6 +57,14 @@ public partial class SourceGeneratorTests
         Assert.Equal(
             new[] { "Next" },
             weapon.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString()));
+
+        GeneratorRunResult codecs = RunTreeCodecGenerator(source, out Compilation codecOutput, out ImmutableArray<Diagnostic> codecDiagnostics);
+
+        AssertNoErrors(codecDiagnostics, codecOutput);
+        Assert.Contains(
+            "static () => new global::Game.Upgrade()",
+            Assert.Single(codecs.GeneratedSources).SourceText.ToString(),
+            StringComparison.Ordinal);
     }
 
     [Fact]

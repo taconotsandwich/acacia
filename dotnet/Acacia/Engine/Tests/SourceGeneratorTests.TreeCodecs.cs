@@ -1,0 +1,166 @@
+using System.Collections.Immutable;
+using Acacia.SourceGenerator;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// The value-tree codec generator emits one write and one read per <c>[Serializable]</c> type,
+/// data asset and closed generic its fields reach, and leaves out a type it cannot store.
+/// </summary>
+public partial class SourceGeneratorTests
+{
+    private const string TreeCodecSource = """
+        using System;
+        using System.Collections.Generic;
+        using Acacia.Engine;
+
+        namespace SnapshotTree;
+
+        public enum Element { Fire, Ice = 2 }
+
+        public interface IEffect { }
+
+        [Serializable]
+        public sealed class Burn : IEffect
+        {
+            public float Rate = 1f;
+            [Reference] public IEffect? Next;
+        }
+
+        [Serializable]
+        public sealed class Freeze : IEffect
+        {
+            public int Turns;
+        }
+
+        [Serializable]
+        public struct Range<T>
+        {
+            public T Min;
+            public T Max;
+            [SerializeField] private T step;
+        }
+
+        [Serializable]
+        public struct Stats : ISerializationCallbacks
+        {
+            public int Health;
+            public float? Shield;
+
+            public void OnAfterLoad() => Health = Math.Max(Health, 1);
+        }
+
+        [Serializable]
+        public sealed class Upgrade
+        {
+            [SerializeField] private int cost;
+            public string Name = "";
+            public Element Element;
+            public Range<int> Levels;
+        }
+
+        public sealed class WeaponData : AcaciaData
+        {
+            public int Damage;
+            public string @class = "";
+            public Upgrade[] Upgrades = Array.Empty<Upgrade>();
+            public List<Stats> History = new();
+            public HashSet<Element> Elements = new();
+            public Dictionary<string, int> Costs = new();
+            public Dictionary<Element, Upgrade> ByElement = new();
+            public AssetRef<TextureAsset> Icon;
+            [Reference] public IEffect? Effect;
+            [Reference] public List<IEffect> Effects = new();
+        }
+
+        [Serializable]
+        public sealed class Opaque
+        {
+            public object Anything = new();
+        }
+        """;
+
+    [Fact]
+    public void GeneratorSnapshot_TreeCodecs()
+    {
+        GeneratorRunResult result = RunTreeCodecGenerator(TreeCodecSource, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        AssertRunSnapshot("TreeCodecs", result.GeneratedSources.Select(g => g.HintName), diagnostics);
+        string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        SerializationFixtures.AssertSnapshot(Path.Combine("TreeCodecs", "TreeCodecs.g.cs.txt"), source);
+    }
+
+    [Fact]
+    public void TreeCodecs_LeaveOutATypeWithAFieldTheyCannotStore()
+    {
+        GeneratorRunResult result = RunTreeCodecGenerator(TreeCodecSource, out _, out _);
+
+        string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        Assert.DoesNotContain("SnapshotTree.Opaque", source, StringComparison.Ordinal);
+        Assert.Contains("TreeSerializer.Register<global::SnapshotTree.Range<int>>", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TreeCodecs_AForeignTypeStoresItsPublicFieldsOnly()
+    {
+        GeneratorRunResult result = RunGeneratorWithLibrary(
+            new TreeCodecGenerator(),
+            """
+            using System;
+            using Acacia.Engine;
+
+            namespace ExternalLib;
+
+            [Serializable]
+            public sealed class Foreign
+            {
+                public int Shown;
+                [SerializeField] private int hidden;
+                internal int Internal;
+            }
+            """,
+            """
+            using System;
+
+            namespace Consumer;
+
+            [Serializable]
+            public sealed class Local
+            {
+                public ExternalLib.Foreign Foreign = new();
+            }
+            """,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        Assert.Contains(
+            "TreeSerializer.Register<global::ExternalLib.Foreign>(W_1, static (ref global::ExternalLib.Foreign value, " +
+            "Dictionary<string, object> table, TreeReader r) => R_1(ref value, table, r, 0), " +
+            "static () => new global::ExternalLib.Foreign(), owned: false);",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains("private static readonly string[] K_1 = { \"Shown\" };", source, StringComparison.Ordinal);
+    }
+
+    private static GeneratorRunResult RunTreeCodecGenerator(
+        string userCode,
+        out Compilation outputCompilation,
+        out ImmutableArray<Diagnostic> diagnostics)
+    {
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "TreeCodecGeneratorTest",
+            new[] { CSharpSyntaxTree.ParseText(userCode) },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new TreeCodecGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
+        return Assert.Single(driver.GetRunResult().Results);
+    }
+}

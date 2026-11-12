@@ -1,6 +1,9 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine;
 
 /// <summary>Project-wide input log configuration.</summary>
+[IgnoreUnknownKeys]
 [ProjectSettings("input")]
 public class InputSettings : AcaciaData
 {

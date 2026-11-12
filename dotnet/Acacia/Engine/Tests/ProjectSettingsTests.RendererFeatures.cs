@@ -1,6 +1,7 @@
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
+using Acacia.Engine.Serialization;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -227,14 +228,14 @@ public partial class ProjectSettingsTests
     {
         DataBridge.ClearCache();
         // An undeclared mode stops at the enum rule when the asset loads.
-        Assert.Contains(
-            "2 is not a declared AcaciaColorGradingMode value",
-            Assert.Throws<FormatException>(() => LoadDataAsset(
+        Assert.Equal(
+            "mode: 2 is not a declared AcaciaColorGradingMode value.",
+            Assert.Throws<TreeValueException>(() => LoadDataAsset(
                 AssetId.New().ToString(),
                 "type = \"AcaciaColorGradingFeature\"\nmode = 2")).Message);
-        Assert.Contains(
-            "3 is not a declared AcaciaAntiAliasingMode value",
-            Assert.Throws<FormatException>(() => LoadDataAsset(
+        Assert.Equal(
+            "mode: 3 is not a declared AcaciaAntiAliasingMode value.",
+            Assert.Throws<TreeValueException>(() => LoadDataAsset(
                 AssetId.New().ToString(),
                 "type = \"AcaciaAntiAliasingFeature\"\nmode = 3")).Message);
 

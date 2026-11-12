@@ -1,8 +1,11 @@
 #nullable enable
 
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Renderer asset containing the ordered render-feature list.</summary>
+[IgnoreUnknownKeys]
 public abstract partial class AcaciaRendererAsset : AcaciaData
 {
     private enum PipelineSlotKind

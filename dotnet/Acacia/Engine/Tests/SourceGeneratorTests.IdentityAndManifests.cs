@@ -279,8 +279,19 @@ public partial class SourceGeneratorTests
                 source => source.HintName == "DataRegistration.g.cs")
             .SourceText.ToString();
         Assert.Contains("exact-settings", exactRegistration, StringComparison.Ordinal);
-        Assert.Contains("Internal", exactRegistration, StringComparison.Ordinal);
-        Assert.Contains("Public", exactRegistration, StringComparison.Ordinal);
+        string exactManifestSource = Assert.Single(
+                exactResult.GeneratedSources,
+                source => source.HintName == "DataAssetManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument exactDocument = JsonDocument.Parse(
+            ExtractGeneratedConstString(exactManifestSource, "Json"));
+        Assert.Equal(
+            new[] { "Internal", "Public" },
+            Assert.Single(exactDocument.RootElement.GetProperty("types").EnumerateArray())
+                .GetProperty("fields")
+                .EnumerateArray()
+                .Select(field => field.GetProperty("name").GetString()!)
+                .Order(StringComparer.Ordinal));
     }
 
     [Fact]

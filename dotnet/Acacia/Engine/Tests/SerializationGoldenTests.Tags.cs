@@ -17,7 +17,7 @@ public partial class SerializationGoldenTests
     // Header (6), table tag (1), entry count (4), key length (4), key "v" (1).
     private const int TagOffset = 16;
 
-    private static object? TagValue(string name) => name switch
+    private static object TagValue(string name) => name switch
     {
         "string" => "s",
         "integer" => 7L,
@@ -25,7 +25,8 @@ public partial class SerializationGoldenTests
         "boolean" => true,
         "array" => Items(1L),
         "table" => Table(("k", false)),
-        _ => null,
+        "datetime" => new AvalDatetime("1979-05-27T07:32:00Z"),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
     };
 
     private static byte? TagConstant(Type codec, string name)
@@ -52,19 +53,10 @@ public partial class SerializationGoldenTests
             TagConstant(typeof(BinaryValueReader), name) == rustTag,
             $"BinaryValueReader.Tag{name} is {TagConstant(typeof(BinaryValueReader), name)}, Rust TAG_{name.ToUpperInvariant()} is {rustTag}");
 
-        if (TagValue(name) is not { } value)
-        {
-            // Datetime: the reader knows the tag but refuses it, and the writer has no constant for it.
-            FormatException refused = Assert.Throws<FormatException>(() => BinaryValueReader.DecodeTable(fixture));
-            Assert.Equal("Binary value: datetime fields are not supported in data assets.", refused.Message);
-            Assert.Null(TagConstant(typeof(BinaryValueWriter), name));
-            return;
-        }
-
         Assert.True(
             TagConstant(typeof(BinaryValueWriter), name) == rustTag,
             $"BinaryValueWriter.Tag{name} is {TagConstant(typeof(BinaryValueWriter), name)}, Rust TAG_{name.ToUpperInvariant()} is {rustTag}");
-        Dictionary<string, object> root = Table(("v", value));
+        Dictionary<string, object> root = Table(("v", TagValue(name)));
         SerializationFixtures.AssertShared($"aval/tag_{name}.aval", BinaryValueWriter.EncodeTable(root));
         AssertValue(root, BinaryValueReader.DecodeTable(fixture), $"tag_{name}");
     }
