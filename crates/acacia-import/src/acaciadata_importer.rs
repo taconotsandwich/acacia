@@ -17,7 +17,7 @@ use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 use acacia_animation3d::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata, read_acaciadata_type_header,
+    ImportStage, Importer, ImporterMetadata,
 };
 use acacia_core::AssetId;
 #[cfg(feature = "acacia-graph")]

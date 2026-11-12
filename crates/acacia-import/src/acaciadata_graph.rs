@@ -39,19 +39,13 @@ const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acaciadata";
 /// import so action evaluation never silently accepts an un-compilable graph.
 pub(crate) fn graph_action_variant(
     compilers: &GraphCompilerRegistry,
-    source: &Path,
+    source_path: &str,
+    graph_source: &GraphSourceDocument,
 ) -> Result<String, AssetRegistryError> {
-    let source_display = source.display().to_string();
-    let bytes = fs::read(source)?;
-    let graph_source = GraphSourceDocument::parse(&bytes).map_err(|error| {
-        AssetRegistryError::Import(format!(
-            "failed to parse Graph source '{source_display}': {error}"
-        ))
-    })?;
     let domain = &graph_source.graph().domain.key;
     let compiler = compilers.get(domain).ok_or_else(|| {
         AssetRegistryError::Import(format!(
-            "Graph source '{source_display}' uses domain '{domain}' but no Graph compiler is registered"
+            "Graph source '{source_path}' uses domain '{domain}' but no Graph compiler is registered"
         ))
     })?;
     Ok(format!(
@@ -108,14 +102,9 @@ impl GraphAssetResolver for ImportGraphAssetResolver<'_> {
 pub(crate) fn analyze_graph_dependencies(
     request: &ImportAnalyzeRequest,
     compilers: &GraphCompilerRegistry,
+    source: &GraphSourceDocument,
 ) -> Result<Vec<AssetId>, AssetRegistryError> {
     let source_path = request.source_path();
-    let bytes = fs::read(source_path)?;
-    let source = GraphSourceDocument::parse(&bytes).map_err(|error| {
-        AssetRegistryError::Import(format!(
-            "failed to parse Graph source '{source_path}': {error}"
-        ))
-    })?;
     let domain = &source.graph().domain.key;
     let compiler = compilers.get(domain).ok_or_else(|| {
         AssetRegistryError::Import(format!(

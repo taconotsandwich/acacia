@@ -3,11 +3,7 @@ use std::path::Path;
 use acacia_asset::AssetRegistryError;
 use acacia_binary::{Table, Value};
 
-pub(super) fn references(source: &Path) -> Result<Vec<String>, AssetRegistryError> {
-    let text = std::fs::read_to_string(source)?;
-    let value: Value = toml::from_str(&text).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {error}", source.display()))
-    })?;
+pub(super) fn references(value: &Value, source: &Path) -> Result<Vec<String>, AssetRegistryError> {
     let mut references = Vec::new();
     if let Some(fill) = value.get("fill") {
         let fill = fill
@@ -16,7 +12,7 @@ pub(super) fn references(source: &Path) -> Result<Vec<String>, AssetRegistryErro
         reference(fill, "texture", source, &mut references)?;
         reference(fill, "normal_map", source, &mut references)?;
     }
-    for range in tables(&value, "angle_ranges", source)? {
+    for range in tables(value, "angle_ranges", source)? {
         if let Some(sprites) = range.get("sprites") {
             let sprites = sprites
                 .as_array()
@@ -26,7 +22,7 @@ pub(super) fn references(source: &Path) -> Result<Vec<String>, AssetRegistryErro
             }
         }
     }
-    for corner in tables(&value, "corners", source)? {
+    for corner in tables(value, "corners", source)? {
         reference(corner, "sprite", source, &mut references)?;
     }
     Ok(references)
