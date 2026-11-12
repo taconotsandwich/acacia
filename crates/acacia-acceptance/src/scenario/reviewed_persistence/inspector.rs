@@ -1,5 +1,8 @@
 use std::collections::BTreeMap;
 
+use acacia_binary::Table;
+use acacia_binary::binary_value::decode_table;
+
 const SAVE_MAGIC: &[u8; 4] = b"ACSV";
 pub(in crate::scenario) const REVIEWED_FORMAT: u32 = 1;
 pub(in crate::scenario) const REVIEWED_SCHEMA: u32 = 1;
@@ -10,20 +13,7 @@ pub(in crate::scenario) struct InspectedSave {
     pub schema: u32,
     pub timestamp_unix_seconds: i64,
     pub metadata: BTreeMap<String, String>,
-    pub fields: BTreeMap<String, InspectedValue>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(in crate::scenario) enum InspectedValue {
-    Bool(bool),
-    Int32(i32),
-    Int64(i64),
-    Float32Bits(u32),
-    Float64Bits(u64),
-    String(String),
-    Enum(String),
-    Array(Vec<Self>),
-    Object(BTreeMap<String, Self>),
+    pub fields: Table,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -37,15 +27,8 @@ pub(in crate::scenario) enum InspectionError {
     InvalidUtf8 {
         context: &'static str,
     },
-    InvalidBool(u8),
-    InvalidPayloadLength {
-        field_type: u8,
-        expected: usize,
-        actual: usize,
-    },
-    UnknownFieldType(u8),
+    InvalidPayload(String),
     DuplicateMetadata(String),
-    DuplicateField(String),
     TrailingBytes {
         context: &'static str,
         count: usize,
@@ -77,10 +60,9 @@ pub(in crate::scenario) fn inspect_save(bytes: &[u8]) -> Result<InspectedSave, I
             return Err(InspectionError::DuplicateMetadata(key));
         }
     }
-    let field_payload_length = cursor.u32()? as usize;
-    let mut field_cursor = Cursor::new(cursor.bytes(field_payload_length)?);
-    let fields = inspect_fields(&mut field_cursor)?;
-    field_cursor.finish("field payload")?;
+    let payload_length = cursor.u32()? as usize;
+    let fields = decode_table(cursor.bytes(payload_length)?)
+        .map_err(|error| InspectionError::InvalidPayload(error.to_string()))?;
     cursor.finish("save container")?;
     Ok(InspectedSave {
         format,
@@ -108,104 +90,6 @@ pub(in crate::scenario) fn inspect_reviewed_save(
         });
     }
     Ok(inspected)
-}
-
-fn inspect_fields(
-    cursor: &mut Cursor<'_>,
-) -> Result<BTreeMap<String, InspectedValue>, InspectionError> {
-    let field_count = cursor.u32()?;
-    let mut fields = BTreeMap::new();
-    for _ in 0..field_count {
-        let name_length = cursor.u16()? as usize;
-        let name = cursor.string(name_length, "field name")?;
-        let field_type = cursor.u8()?;
-        let payload_length = cursor.u32()? as usize;
-        let value = inspect_value(field_type, cursor.bytes(payload_length)?)?;
-        if fields.insert(name.clone(), value).is_some() {
-            return Err(InspectionError::DuplicateField(name));
-        }
-    }
-    Ok(fields)
-}
-
-fn inspect_value(field_type: u8, payload: &[u8]) -> Result<InspectedValue, InspectionError> {
-    match field_type {
-        0 => {
-            require_payload_length(field_type, payload, 1)?;
-            match payload[0] {
-                0 => Ok(InspectedValue::Bool(false)),
-                1 => Ok(InspectedValue::Bool(true)),
-                value => Err(InspectionError::InvalidBool(value)),
-            }
-        }
-        1 => {
-            require_payload_length(field_type, payload, 4)?;
-            Ok(InspectedValue::Int32(i32::from_le_bytes(
-                payload.try_into().expect("length was checked"),
-            )))
-        }
-        2 => {
-            require_payload_length(field_type, payload, 8)?;
-            Ok(InspectedValue::Int64(i64::from_le_bytes(
-                payload.try_into().expect("length was checked"),
-            )))
-        }
-        3 => {
-            require_payload_length(field_type, payload, 4)?;
-            Ok(InspectedValue::Float32Bits(u32::from_le_bytes(
-                payload.try_into().expect("length was checked"),
-            )))
-        }
-        4 => {
-            require_payload_length(field_type, payload, 8)?;
-            Ok(InspectedValue::Float64Bits(u64::from_le_bytes(
-                payload.try_into().expect("length was checked"),
-            )))
-        }
-        5 => decode_payload_string(payload, "string payload").map(InspectedValue::String),
-        6 => decode_payload_string(payload, "enum payload").map(InspectedValue::Enum),
-        7 => {
-            let mut cursor = Cursor::new(payload);
-            let item_count = cursor.u32()?;
-            let mut values = Vec::with_capacity(item_count as usize);
-            for _ in 0..item_count {
-                let item_type = cursor.u8()?;
-                let item_length = cursor.u32()? as usize;
-                values.push(inspect_value(item_type, cursor.bytes(item_length)?)?);
-            }
-            cursor.finish("array payload")?;
-            Ok(InspectedValue::Array(values))
-        }
-        8 => {
-            let mut cursor = Cursor::new(payload);
-            let fields = inspect_fields(&mut cursor)?;
-            cursor.finish("object payload")?;
-            Ok(InspectedValue::Object(fields))
-        }
-        other => Err(InspectionError::UnknownFieldType(other)),
-    }
-}
-
-fn require_payload_length(
-    field_type: u8,
-    payload: &[u8],
-    expected: usize,
-) -> Result<(), InspectionError> {
-    if payload.len() == expected {
-        Ok(())
-    } else {
-        Err(InspectionError::InvalidPayloadLength {
-            field_type,
-            expected,
-            actual: payload.len(),
-        })
-    }
-}
-
-fn decode_payload_string(payload: &[u8], context: &'static str) -> Result<String, InspectionError> {
-    std::str::from_utf8(payload)
-        .map(str::to_owned)
-        .map_err(|_| InspectionError::InvalidUtf8 { context })
 }
 
 struct Cursor<'a> {
@@ -239,14 +123,6 @@ impl<'a> Cursor<'a> {
             .expect("requested slice length matches array"))
     }
 
-    fn u8(&mut self) -> Result<u8, InspectionError> {
-        Ok(self.bytes(1)?[0])
-    }
-
-    fn u16(&mut self) -> Result<u16, InspectionError> {
-        Ok(u16::from_le_bytes(self.array()?))
-    }
-
     fn u32(&mut self) -> Result<u32, InspectionError> {
         Ok(u32::from_le_bytes(self.array()?))
     }
@@ -255,13 +131,11 @@ impl<'a> Cursor<'a> {
         Ok(i64::from_le_bytes(self.array()?))
     }
 
-    fn string(&mut self, length: usize, context: &'static str) -> Result<String, InspectionError> {
-        decode_payload_string(self.bytes(length)?, context)
-    }
-
     fn length_prefixed_string(&mut self, context: &'static str) -> Result<String, InspectionError> {
         let length = self.u32()? as usize;
-        self.string(length, context)
+        std::str::from_utf8(self.bytes(length)?)
+            .map(str::to_owned)
+            .map_err(|_| InspectionError::InvalidUtf8 { context })
     }
 
     fn finish(self, context: &'static str) -> Result<(), InspectionError> {

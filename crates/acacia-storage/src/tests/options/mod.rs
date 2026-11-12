@@ -1,13 +1,17 @@
+use acacia_binary::Value;
+use acacia_binary::binary_value::encode_table;
+
 use super::*;
-use crate::{PersistenceManager, PersistenceValue};
+use crate::PersistenceManager;
 
 mod golden;
 
-fn options(value: &str) -> PersistenceFields {
-    PersistenceFields::from([(
+fn options(value: &str) -> Vec<u8> {
+    encode_table(&BTreeMap::from([(
         "quality".to_owned(),
-        PersistenceValue::String(value.to_owned()),
-    )])
+        Value::String(value.to_owned()),
+    )]))
+    .unwrap()
 }
 
 #[test]
@@ -18,10 +22,7 @@ fn options_round_trip_preserves_type_data() {
     manager.write_options(123, options("high")).unwrap();
     let loaded = manager.read_options(123).unwrap().unwrap();
 
-    assert_eq!(
-        loaded.get("quality"),
-        Some(&PersistenceValue::String("high".to_owned()))
-    );
+    assert_eq!(loaded, options("high"));
 }
 
 #[test]
@@ -32,14 +33,8 @@ fn options_types_are_isolated() {
     manager.write_options(1, options("low")).unwrap();
     manager.write_options(2, options("ultra")).unwrap();
 
-    assert_eq!(
-        manager.read_options(1).unwrap().unwrap().get("quality"),
-        Some(&PersistenceValue::String("low".to_owned()))
-    );
-    assert_eq!(
-        manager.read_options(2).unwrap().unwrap().get("quality"),
-        Some(&PersistenceValue::String("ultra".to_owned()))
-    );
+    assert_eq!(manager.read_options(1).unwrap(), Some(options("low")));
+    assert_eq!(manager.read_options(2).unwrap(), Some(options("ultra")));
 }
 
 #[test]

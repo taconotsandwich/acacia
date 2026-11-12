@@ -532,7 +532,6 @@
     <Compile Include="Persistence/AutoSaveConfig.cs" />
     <Compile Include="Persistence/Options.cs" />
     <Compile Include="Persistence/OptionsAttribute.cs" />
-    <Compile Include="Persistence/PersistenceCodec.cs" />
     <Compile Include="Persistence/PersistenceRegistry.cs" />
     <Compile Include="Persistence/PersistenceSchema.cs" />
     <Compile Include="Persistence/SaveMetadata.cs" />

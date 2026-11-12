@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 
 mod clock;
-mod field_codec;
 mod options;
 mod saves;
 
@@ -23,9 +22,6 @@ pub use backend_fs::FilesystemBackend;
 pub use backend_local_storage::LocalStorageBackend;
 pub use backend_protected::{
     PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend,
-};
-pub use field_codec::{
-    FieldType, PersistenceFields, PersistenceValue, decode_fields, encode_fields,
 };
 pub use options::{OptionsDocument, OptionsEntry};
 pub use saves::{SAVE_SCHEMA, SaveDocument, SaveSlotInfo};
@@ -71,7 +67,7 @@ pub(crate) fn expect_magic(
     }
 }
 
-/// Reject bytes left over after a complete document or field buffer.
+/// Reject bytes left over after a complete document.
 pub(crate) fn expect_end(input: &[u8], pos: usize) -> Result<(), PersistenceError> {
     if pos == input.len() {
         Ok(())
@@ -156,7 +152,7 @@ impl PersistenceManager {
     pub fn write_save(
         &self,
         slot_index: u32,
-        data: PersistenceFields,
+        data: Vec<u8>,
         metadata: std::collections::BTreeMap<String, String>,
     ) -> Result<SaveSlotInfo, PersistenceError> {
         saves::write_save(self, slot_index, data, metadata)
@@ -180,18 +176,11 @@ impl PersistenceManager {
         saves::list_save_slots(self)
     }
 
-    pub fn write_options(
-        &self,
-        type_id: u32,
-        data: PersistenceFields,
-    ) -> Result<(), PersistenceError> {
+    pub fn write_options(&self, type_id: u32, data: Vec<u8>) -> Result<(), PersistenceError> {
         options::write_options(self, type_id, data)
     }
 
-    pub fn read_options(
-        &self,
-        type_id: u32,
-    ) -> Result<Option<PersistenceFields>, PersistenceError> {
+    pub fn read_options(&self, type_id: u32) -> Result<Option<Vec<u8>>, PersistenceError> {
         options::read_options(self, type_id)
     }
 

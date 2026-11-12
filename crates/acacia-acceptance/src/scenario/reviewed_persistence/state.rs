@@ -1,8 +1,8 @@
 use std::fmt;
 
-use acacia_storage::{
-    PersistenceError, PersistenceFields, PersistenceManager, PersistenceValue, SaveDocument,
-};
+use acacia_binary::binary_value::{decode_table, encode_table};
+use acacia_binary::{Table, Value};
+use acacia_storage::{PersistenceError, PersistenceManager, SaveDocument};
 use acacia_validation::EvidenceDigest;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -36,29 +36,26 @@ impl LivePersistenceState {
         }
     }
 
-    pub(in crate::scenario) fn fields(&self) -> PersistenceFields {
-        PersistenceFields::from([
-            ("health".to_owned(), PersistenceValue::Integer(self.health)),
+    pub(in crate::scenario) fn fields(&self) -> Table {
+        Table::from([
+            ("health".to_owned(), Value::Integer(self.health)),
             (
                 "inventory".to_owned(),
-                PersistenceValue::Array(
-                    self.inventory
-                        .iter()
-                        .cloned()
-                        .map(PersistenceValue::String)
-                        .collect(),
-                ),
+                Value::Array(self.inventory.iter().cloned().map(Value::String).collect()),
             ),
-            (
-                "level".to_owned(),
-                PersistenceValue::String(self.level.clone()),
-            ),
-            ("score".to_owned(), PersistenceValue::Integer(self.score)),
+            ("level".to_owned(), Value::String(self.level.clone())),
+            ("score".to_owned(), Value::Integer(self.score)),
         ])
     }
 
+    // The save payload: the value tree bytes of `fields`.
+    pub(in crate::scenario) fn payload(&self) -> Vec<u8> {
+        encode_table(&self.fields()).expect("the live projection encodes as a value tree")
+    }
+
     fn from_document(document: SaveDocument) -> Result<Self, ProjectionError> {
-        let mut fields = document.data;
+        let mut fields = decode_table(&document.data)
+            .map_err(|error| ProjectionError::MalformedPayload(error.to_string()))?;
         let health = take_integer(&mut fields, "health")?;
         let inventory = take_string_array(&mut fields, "inventory")?;
         let level = take_string(&mut fields, "level")?;
@@ -80,6 +77,7 @@ impl LivePersistenceState {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::scenario) enum ProjectionError {
     EmptySlot,
+    MalformedPayload(String),
     MissingField(&'static str),
     WrongType(&'static str),
     WrongArrayItemType { field: &'static str, index: usize },
@@ -131,43 +129,37 @@ pub(in crate::scenario) fn live_projection_digest(state: &LivePersistenceState) 
     EvidenceDigest::from_bytes(&bytes)
 }
 
-fn take_integer(
-    fields: &mut PersistenceFields,
-    name: &'static str,
-) -> Result<i64, ProjectionError> {
+fn take_integer(fields: &mut Table, name: &'static str) -> Result<i64, ProjectionError> {
     match fields.remove(name) {
-        Some(PersistenceValue::Integer(value)) => Ok(value),
+        Some(Value::Integer(value)) => Ok(value),
         Some(_) => Err(ProjectionError::WrongType(name)),
         None => Err(ProjectionError::MissingField(name)),
     }
 }
 
-fn take_string(
-    fields: &mut PersistenceFields,
-    name: &'static str,
-) -> Result<String, ProjectionError> {
+fn take_string(fields: &mut Table, name: &'static str) -> Result<String, ProjectionError> {
     match fields.remove(name) {
-        Some(PersistenceValue::String(value)) => Ok(value),
+        Some(Value::String(value)) => Ok(value),
         Some(_) => Err(ProjectionError::WrongType(name)),
         None => Err(ProjectionError::MissingField(name)),
     }
 }
 
 fn take_string_array(
-    fields: &mut PersistenceFields,
+    fields: &mut Table,
     name: &'static str,
 ) -> Result<Vec<String>, ProjectionError> {
     let Some(value) = fields.remove(name) else {
         return Err(ProjectionError::MissingField(name));
     };
-    let PersistenceValue::Array(items) = value else {
+    let Value::Array(items) = value else {
         return Err(ProjectionError::WrongType(name));
     };
     items
         .into_iter()
         .enumerate()
         .map(|(index, item)| match item {
-            PersistenceValue::String(value) => Ok(value),
+            Value::String(value) => Ok(value),
             _ => Err(ProjectionError::WrongArrayItemType { field: name, index }),
         })
         .collect()

@@ -226,29 +226,29 @@ public partial class SourceGeneratorTests
             [Serializable]
             public sealed class Stats
             {
-                public int Health { get; set; }
-                public double Xp { get; set; }
+                public int Health;
+                public double Xp;
             }
 
             [Serializable]
             public sealed class Progress
             {
-                public bool HardMode { get; set; }
-                public int Lives { get; set; }
-                public long Score { get; set; }
-                public float Speed { get; set; }
-                public double Ratio { get; set; }
-                public string Level { get; set; } = "";
-                public Difficulty Difficulty { get; set; }
-                public int[] Unlocked { get; set; } = Array.Empty<int>();
-                public List<string> Notes { get; set; } = new();
-                public Stats Stats { get; set; } = new();
+                public bool HardMode;
+                public int Lives;
+                public long Score;
+                public float Speed;
+                public double Ratio;
+                public string Level = "";
+                public Difficulty Difficulty;
+                public int[] Unlocked = Array.Empty<int>();
+                public List<string> Notes = new();
+                public Stats Stats = new();
             }
 
             [Serializable, Options]
             public sealed class AudioOptions
             {
-                public float MasterVolume { get; set; } = 1f;
+                public float MasterVolume = 1f;
             }
 
             public static class Boot

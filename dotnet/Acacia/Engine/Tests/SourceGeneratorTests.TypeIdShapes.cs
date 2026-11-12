@@ -38,7 +38,7 @@ public partial class SourceGeneratorTests
         public struct ShapeMessage : INetMessage { public int Value; }
 
         [System.Serializable, Options]
-        public partial class ShapeOptions { public int Value { get; set; } }
+        public partial class ShapeOptions { public int Value; }
 
         namespace Shapes
         {
@@ -74,7 +74,7 @@ public partial class SourceGeneratorTests
             public struct @struct : INetMessage { public int Value; }
 
             [System.Serializable, Options]
-            public partial class @public { public int Value { get; set; } }
+            public partial class @public { public int Value; }
         }
         """;
 

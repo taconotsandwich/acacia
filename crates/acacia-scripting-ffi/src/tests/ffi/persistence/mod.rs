@@ -1,12 +1,12 @@
 use super::*;
+use acacia_binary::Value;
+use acacia_binary::binary_value::encode_table;
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_storage::{
-    PersistenceFields, PersistenceManager, PersistenceValue, decode_fields, encode_fields,
-};
+use acacia_storage::PersistenceManager;
 use std::ffi::CString;
 
 fn with_temp_manager<T>(f: impl FnOnce() -> T) -> T {
@@ -16,12 +16,15 @@ fn with_temp_manager<T>(f: impl FnOnce() -> T) -> T {
     enter_world(&mut world, |_| f()).expect("no world is bound")
 }
 
+// The value tree bytes of a table with one key, as C# writes a save or options payload.
+fn tree(key: &str, value: Value) -> Vec<u8> {
+    encode_table(&[(key.to_owned(), value)].into_iter().collect()).unwrap()
+}
+
 #[test]
 fn save_exists_reports_written_slot() {
     with_temp_manager(|| {
-        let mut table = PersistenceFields::new();
-        table.insert("score".to_string(), PersistenceValue::Integer(5));
-        let encoded = encode_fields(&table).unwrap();
+        let encoded = tree("score", Value::Integer(5));
 
         // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes and the
         // metadata count is zero.
@@ -97,7 +100,7 @@ fn save_buffers_name_a_bad_argument() {
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "data: null pointer with length 3");
 
-        let encoded = encode_fields(&PersistenceFields::new()).unwrap();
+        let encoded = tree("score", Value::Integer(0));
         let values = [std::ptr::null::<u8>()];
         // SAFETY: a null `metadata_keys` with a non-zero count is rejected
         // unread; `encoded` and `values` are live buffers of their lengths.
@@ -159,7 +162,7 @@ fn save_buffers_name_a_bad_argument() {
 #[test]
 fn save_metadata_names_a_bad_key_or_value() {
     with_temp_manager(|| {
-        let encoded = encode_fields(&PersistenceFields::new()).unwrap();
+        let encoded = tree("score", Value::Integer(0));
         let key = c"level".as_ptr().cast::<u8>();
         let bad_value = c"ab\xffc".as_ptr().cast::<u8>();
         let cases = [
@@ -212,9 +215,7 @@ fn save_metadata_names_a_bad_key_or_value() {
 fn save_ffi_requires_explicit_persistence_manager() {
     let mut world = World::new();
     enter_world(&mut world, |scope| {
-        let mut table = PersistenceFields::new();
-        table.insert("score".to_string(), PersistenceValue::Integer(5));
-        let encoded = encode_fields(&table).unwrap();
+        let encoded = tree("score", Value::Integer(5));
 
         // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes and the
         // metadata count is zero.
@@ -238,9 +239,7 @@ fn save_ffi_requires_explicit_persistence_manager() {
 #[test]
 fn options_ffi_round_trips_and_resets_type_data() {
     with_temp_manager(|| {
-        let mut table = PersistenceFields::new();
-        table.insert("master_volume".to_string(), PersistenceValue::Float(0.75));
-        let encoded = encode_fields(&table).unwrap();
+        let encoded = tree("master_volume", Value::Float(0.75));
 
         // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
         let status = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
@@ -265,11 +264,7 @@ fn options_ffi_round_trips_and_resets_type_data() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        let decoded = decode_fields(&out).unwrap();
-        assert_eq!(
-            decoded.get("master_volume"),
-            Some(&PersistenceValue::Float(0.75))
-        );
+        assert_eq!(out, encoded);
 
         let status = acacia_options_reset(44);
         assert_eq!(status, StatusCode::Ok);
@@ -284,9 +279,7 @@ fn options_ffi_round_trips_and_resets_type_data() {
 #[test]
 fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
     with_temp_manager(|| {
-        let mut table = PersistenceFields::new();
-        table.insert("score".to_string(), PersistenceValue::Integer(42));
-        let encoded = encode_fields(&table).unwrap();
+        let encoded = tree("score", Value::Integer(42));
 
         let key = CString::new("character").unwrap();
         let value = CString::new("Aria").unwrap();
@@ -337,8 +330,7 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        let decoded = decode_fields(&out).unwrap();
-        assert_eq!(decoded.get("score"), Some(&PersistenceValue::Integer(42)));
+        assert_eq!(out, encoded);
 
         let mut required = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
@@ -367,9 +359,7 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
 #[test]
 fn save_async_write_and_read_complete_through_handles() {
     with_temp_manager(|| {
-        let mut table = PersistenceFields::new();
-        table.insert("score".to_string(), PersistenceValue::Integer(99));
-        let encoded = encode_fields(&table).unwrap();
+        let encoded = tree("score", Value::Integer(99));
 
         // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes and the
         // metadata count is zero.
@@ -400,8 +390,7 @@ fn save_async_write_and_read_complete_through_handles() {
         let mut out = vec![0u8; required as usize];
         let (status, _, _) = take_async(read_handle, &mut out);
         assert_eq!(status, StatusCode::Ok);
-        let decoded = decode_fields(&out).unwrap();
-        assert_eq!(decoded.get("score"), Some(&PersistenceValue::Integer(99)));
+        assert_eq!(out, encoded);
     });
 }
 

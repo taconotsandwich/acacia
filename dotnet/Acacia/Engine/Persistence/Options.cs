@@ -1,3 +1,5 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine.Persistence;
 
 public delegate void OptionsChangedHandler<T>(T options) where T : class, new();
@@ -13,7 +15,7 @@ public static class Options
             if (OptionsSlot<T>.Instance is not null)
                 return OptionsSlot<T>.Instance;
 
-            if (TryLoad(descriptor, out var loaded))
+            if (TryLoad(descriptor, out T loaded))
             {
                 OptionsSlot<T>.Instance = loaded;
                 return loaded;
@@ -69,7 +71,7 @@ public static class Options
         lock (OptionsSlot<T>.Gate)
         {
             instance = Get<T>();
-            descriptor.ResetField(instance, fieldName);
+            ResetField(instance, fieldName);
             SaveCore(descriptor, instance);
             changed = OptionsSlot<T>.Changed;
         }
@@ -98,6 +100,16 @@ public static class Options
         return PersistenceRegistry.GetOptions<T>().TypeId;
     }
 
+    // Sets one stored field back to the value a new T starts with.
+    internal static void ResetField<T>(T instance, string fieldName) where T : class, new()
+    {
+        Dictionary<string, object> defaults = TreeSerializer.WriteTable(new T());
+        if (!defaults.TryGetValue(fieldName, out object? value))
+            throw new MissingMemberException(typeof(T).FullName, fieldName);
+        var field = new Dictionary<string, object>(StringComparer.Ordinal) { [fieldName] = value };
+        TreeSerializer.ReadInto(ref instance, field, TreeLoadMode.Strict);
+    }
+
     internal static void TrackTypeForPlayExit<T>() where T : class, new()
     {
         PersistenceRegistry.RegisterGameplayReset(ClearForPlayExit<T>);
@@ -113,7 +125,7 @@ public static class Options
     }
 
     private static unsafe bool TryLoad<T>(
-        PersistenceRegistry.OptionsEntry<T> descriptor,
+        PersistenceRegistry.OptionsEntry descriptor,
         out T options)
         where T : class, new()
     {
@@ -160,18 +172,18 @@ public static class Options
             {
                 if (required < bytes.Length)
                     Array.Resize(ref bytes, checked((int)required));
-                options = descriptor.Decode(bytes);
+                options = TreeSerializer.Read<T>(bytes, TreeLoadMode.Strict);
                 return true;
             }
         }
     }
 
     private static unsafe void SaveCore<T>(
-        PersistenceRegistry.OptionsEntry<T> descriptor,
+        PersistenceRegistry.OptionsEntry descriptor,
         T options)
         where T : class, new()
     {
-        byte[] encoded = descriptor.Encode(options);
+        byte[] encoded = TreeSerializer.Write(options);
         fixed (byte* dataPtr = encoded)
         {
             StatusCode status = global::Acacia.Engine.NativeMethods.acacia_options_save(

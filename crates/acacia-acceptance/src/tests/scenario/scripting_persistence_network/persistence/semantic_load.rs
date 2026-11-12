@@ -1,3 +1,6 @@
+use acacia_binary::Value;
+use acacia_binary::binary_value::encode_table;
+
 use super::support::*;
 use crate::scenario::reviewed_persistence::inspect_reviewed_save;
 
@@ -33,11 +36,15 @@ fn semantic_load_validates_the_complete_candidate_before_committing() {
     let mut invalid_fields = LivePersistenceState::reviewed().fields();
     invalid_fields.insert(
         "health".to_owned(),
-        acacia_storage::PersistenceValue::String("not-an-integer".to_owned()),
+        Value::String("not-an-integer".to_owned()),
     );
     harness
         .manager
-        .write_save(0, invalid_fields, reviewed_metadata())
+        .write_save(
+            0,
+            encode_table(&invalid_fields).unwrap(),
+            reviewed_metadata(),
+        )
         .unwrap();
     let mut live = LivePersistenceState::sentinel();
     let before = live.clone();

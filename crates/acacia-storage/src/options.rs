@@ -4,7 +4,6 @@ use acacia_binary::binary_io::{
     checked_u32_len, read_bytes, read_i64, read_u32, write_i64, write_u32,
 };
 
-use super::field_codec::{PersistenceFields, decode_fields, encode_fields};
 use super::{
     PersistenceError, PersistenceManager, clock::now_unix_seconds, expect_end, expect_magic,
     invalid,
@@ -22,13 +21,14 @@ pub struct OptionsDocument {
 #[derive(Debug, Clone, PartialEq)]
 pub struct OptionsEntry {
     pub timestamp_unix_seconds: i64,
-    pub data: PersistenceFields,
+    /// The options value tree, as `acacia_binary::binary_value` bytes. Storage keeps it opaque.
+    pub data: Vec<u8>,
 }
 
 pub(super) fn write_options(
     manager: &PersistenceManager,
     type_id: u32,
-    data: PersistenceFields,
+    data: Vec<u8>,
 ) -> Result<(), PersistenceError> {
     let mut document = load_options_document(manager)?;
     document.types.insert(
@@ -44,7 +44,7 @@ pub(super) fn write_options(
 pub(super) fn read_options(
     manager: &PersistenceManager,
     type_id: u32,
-) -> Result<Option<PersistenceFields>, PersistenceError> {
+) -> Result<Option<Vec<u8>>, PersistenceError> {
     let document = load_options_document(manager)?;
     Ok(document.types.get(&type_id).map(|entry| entry.data.clone()))
 }
@@ -90,12 +90,11 @@ fn encode_document(document: &OptionsDocument) -> Result<Vec<u8>, PersistenceErr
     for (type_id, entry) in &document.types {
         write_u32(&mut output, *type_id);
         write_i64(&mut output, entry.timestamp_unix_seconds);
-        let fields = encode_fields(&entry.data)?;
         write_u32(
             &mut output,
-            checked_u32_len(fields.len(), "options field payload")?,
+            checked_u32_len(entry.data.len(), "options payload")?,
         );
-        output.extend_from_slice(&fields);
+        output.extend_from_slice(&entry.data);
     }
     Ok(output)
 }
@@ -115,8 +114,8 @@ fn decode_document(input: &[u8]) -> Result<OptionsDocument, PersistenceError> {
     for _ in 0..count {
         let type_id = read_u32(input, &mut pos)?;
         let timestamp_unix_seconds = read_i64(input, &mut pos)?;
-        let fields_len = read_u32(input, &mut pos)? as usize;
-        let data = decode_fields(read_bytes(input, &mut pos, fields_len)?)?;
+        let data_len = read_u32(input, &mut pos)? as usize;
+        let data = read_bytes(input, &mut pos, data_len)?.to_vec();
         if types
             .insert(
                 type_id,

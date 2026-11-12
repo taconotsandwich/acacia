@@ -5,6 +5,9 @@
 use std::fs;
 use std::path::PathBuf;
 
+use acacia_binary::binary_value::{decode_table, encode_table};
+use acacia_binary::{Table, Value};
+
 use super::*;
 
 const UPDATE_ENV: &str = "ACACIA_UPDATE_SERIALIZATION_FIXTURES";
@@ -21,21 +24,22 @@ fn golden_document() -> OptionsDocument {
                 7,
                 OptionsEntry {
                     timestamp_unix_seconds: 1_700_000_000,
-                    data: PersistenceFields::from([(
-                        "quality".to_owned(),
-                        PersistenceValue::String("high".to_owned()),
-                    )]),
+                    data: encode_table(&golden_payload()).unwrap(),
                 },
             ),
             (
                 u32::MAX,
                 OptionsEntry {
                     timestamp_unix_seconds: -1,
-                    data: PersistenceFields::new(),
+                    data: encode_table(&Table::new()).unwrap(),
                 },
             ),
         ]),
     }
+}
+
+fn golden_payload() -> Table {
+    Table::from([("quality".to_owned(), Value::String("high".to_owned()))])
 }
 
 #[test]
@@ -64,5 +68,10 @@ fn options_document_encodes_to_its_fixture() {
 #[test]
 fn options_fixture_decodes_to_the_golden_document() {
     let bytes = fs::read(fixture_path()).unwrap();
-    assert_eq!(decode_document(&bytes).unwrap(), golden_document());
+    let document = decode_document(&bytes).unwrap();
+    assert_eq!(
+        decode_table(&document.types[&7].data).unwrap(),
+        golden_payload()
+    );
+    assert_eq!(document, golden_document());
 }

@@ -615,7 +615,6 @@ files = [
   "Persistence/AutoSaveConfig.cs",
   "Persistence/Options.cs",
   "Persistence/OptionsAttribute.cs",
-  "Persistence/PersistenceCodec.cs",
   "Persistence/PersistenceRegistry.cs",
   "Persistence/PersistenceSchema.cs",
   "Persistence/SaveMetadata.cs",

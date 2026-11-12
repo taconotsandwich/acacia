@@ -2,7 +2,6 @@ use acacia_scripting_core::abi::{Out, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
-use acacia_storage::{decode_fields, encode_fields};
 
 use super::{ensure_manager, map_error, write_output};
 
@@ -27,19 +26,15 @@ pub unsafe extern "C" fn acacia_options_load(
             Ok(manager) => manager,
             Err(status) => return status,
         };
-        let fields = match manager.read_options(type_id) {
-            Ok(Some(fields)) => fields,
+        let data = match manager.read_options(type_id) {
+            Ok(Some(data)) => data,
             Ok(None) => {
                 set_last_error("options type is not persisted");
                 return StatusCode::ComponentNotFound;
             }
             Err(error) => return map_error(error),
         };
-        let encoded = match encode_fields(&fields) {
-            Ok(encoded) => encoded,
-            Err(error) => return map_error(error),
-        };
-        write_output(&encoded, out, out_written)
+        write_output(&data, out, out_written)
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
@@ -61,17 +56,12 @@ pub unsafe extern "C" fn acacia_options_save(
         Ok(data) => data,
         Err(err) => return report("data", err),
     };
-    let fields = match decode_fields(data) {
-        Ok(fields) => fields,
-        Err(error) => return map_error(error),
-    };
-
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
             Ok(manager) => manager,
             Err(status) => return status,
         };
-        match manager.write_options(type_id, fields) {
+        match manager.write_options(type_id, data.to_vec()) {
             Ok(()) => StatusCode::Ok,
             Err(error) => map_error(error),
         }
