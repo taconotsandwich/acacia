@@ -33,7 +33,7 @@ namespace Acacia.Engine
                 static (instance, fields) =>
                 {
                     var value = (global::SnapshotData.WeaponData)instance;
-                    TreeSerializer.ReadInto(ref value, fields, TreeLoadMode.Strict);
+                    TreeSerializer.ReadDataAsset(ref value, fields);
                 });
         }
     }

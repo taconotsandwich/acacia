@@ -177,12 +177,34 @@ fn depth_64_fixture_decodes() {
     assert_eq!(decode(&fixture).unwrap(), nested(MAX_DEPTH));
 }
 
+/// The bytes of [`nested`], written without the encoder's depth limit.
+fn raw_nested(arrays: u32) -> Vec<u8> {
+    let mut bytes = header();
+    bytes.push(TAG_TABLE);
+    write_u32(&mut bytes, 1);
+    write_u32(&mut bytes, 1);
+    bytes.push(b'v');
+    for level in 1..=arrays {
+        bytes.push(TAG_ARRAY);
+        write_u32(&mut bytes, u32::from(level < arrays));
+    }
+    bytes
+}
+
+#[test]
+fn encoding_past_the_depth_limit_is_an_error() {
+    let err = encode(&nested(MAX_DEPTH + 1)).expect_err("the reader would reject it");
+    assert_eq!(err.to_string(), "value nesting exceeds the 64 level limit");
+    let Value::Table(table) = nested(MAX_DEPTH + 1) else {
+        unreachable!()
+    };
+    assert!(encode_table(&table).is_err());
+    assert_eq!(raw_nested(MAX_DEPTH), encode(&nested(MAX_DEPTH)).unwrap());
+}
+
 #[test]
 fn depth_65_fixture_is_rejected() {
-    let fixture = assert_fixture(
-        "depth_65.invalid.aval",
-        &encode(&nested(MAX_DEPTH + 1)).unwrap(),
-    );
+    let fixture = assert_fixture("depth_65.invalid.aval", &raw_nested(MAX_DEPTH + 1));
     let err = decode(&fixture).expect_err("nesting past the limit must fail");
     // Header (6), root table tag and count (5), key `v` (5), then 64 arrays of
     // tag and count (5 each): the 65th array's tag.

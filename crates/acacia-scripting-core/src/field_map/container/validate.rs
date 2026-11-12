@@ -132,17 +132,9 @@ pub(super) fn validate_reference_graph(
 }
 
 pub(super) fn validate_type_name(value: &str, context: &str) -> io::Result<()> {
-    if !is_valid_dotted_path(value)
-        || value.split('.').any(|segment| {
-            let mut characters = segment.chars();
-            !characters
-                .next()
-                .is_some_and(|character| character == '_' || character.is_alphabetic())
-                || characters.any(|character| character != '_' && !character.is_alphanumeric())
-        })
-    {
+    if !acacia_api_desc::is_canonical_type_name(value) {
         return Err(invalid_data(format!(
-            "{context} has invalid dotted type name {value:?}"
+            "{context} has invalid canonical type name {value:?}"
         )));
     }
     Ok(())

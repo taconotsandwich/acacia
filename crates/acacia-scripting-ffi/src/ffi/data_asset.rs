@@ -7,7 +7,10 @@ mod registry;
 pub use registry::acacia_data_register_type;
 
 mod bridge;
-pub use bridge::{acacia_data_evict, acacia_data_load, acacia_data_load_ref, acacia_data_reload};
+pub use bridge::{
+    acacia_data_evict, acacia_data_load, acacia_data_load_ref, acacia_data_reload,
+    acacia_data_report_load_error,
+};
 
 mod pre_cache;
 pub use pre_cache::{pre_cache_acaciadata, pre_cache_project_settings};

@@ -118,7 +118,7 @@ public partial class SourceGeneratorTests
 
         AssertNoErrors(diagnostics, output);
         string registration = Assert.Single(result.GeneratedSources, g => g.HintName == "DataRegistration.g.cs").SourceText.ToString();
-        Assert.Contains("TreeSerializer.ReadInto(ref value, fields, TreeLoadMode.Strict);", registration, StringComparison.Ordinal);
+        Assert.Contains("TreeSerializer.ReadDataAsset(ref value, fields);", registration, StringComparison.Ordinal);
         Assert.DoesNotContain("__PopulateNested_", registration, StringComparison.Ordinal);
     }
 }

@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace Acacia.SourceGenerator
 {
     public partial class TreeCodecGenerator
@@ -21,6 +23,8 @@ namespace Acacia.SourceGenerator
                     case ShapeKind.Nullable: WriteNullable(shape); break;
                 }
                 _sb.AppendLine("        }");
+                if (shape.Kind == ShapeKind.Reference)
+                    EmitNames(shape, k);
                 _sb.AppendLine();
                 _sb.Append("        private static ").Append(shape.Code).Append(" RV_").Append(k).Append("(object v, ")
                     .Append(shape.Code).AppendLine(" current, TreeReader r)");
@@ -94,7 +98,8 @@ namespace Acacia.SourceGenerator
             /// <summary>
             /// A <c>$ref</c> resolves to an object read before it. Otherwise <c>$type</c> picks the
             /// implementation, which is registered under its <c>$id</c> before its fields are
-            /// read, so a cycle back to it resolves.
+            /// read, so a cycle back to it resolves. A data asset names it with <c>type</c>
+            /// instead, by a name <c>N_k</c> lists.
             /// </summary>
             private void ReadReference(Shape shape)
             {
@@ -103,7 +108,7 @@ namespace Acacia.SourceGenerator
                 _sb.Append("            ").Append(shape.Code).AppendLine(" target;");
                 _sb.Append("            if (r.TryResolve<").Append(shape.Code).Append(">(table, ").Append(contract).AppendLine(", out target))");
                 _sb.AppendLine("                return target;");
-                _sb.AppendLine("            string type = TreeReader.TypeName(table);");
+                _sb.Append("            string type = r.TypeName(table, N_").Append(_helpers[shape.Key]).AppendLine(");");
                 _sb.AppendLine("            switch (type)");
                 _sb.AppendLine("            {");
                 foreach (ObjectModel implementer in shape.Implementers)
@@ -119,6 +124,25 @@ namespace Acacia.SourceGenerator
                 _sb.AppendLine("                default:");
                 _sb.Append("                    return r.UnknownType<").Append(shape.Code).Append(">(type, ").Append(contract).AppendLine(");");
                 _sb.AppendLine("            }");
+            }
+
+            /// <summary>
+            /// <c>N_k</c>: the short and the canonical name of each implementation, in pairs, by
+            /// which a data asset's <c>type</c> key names one.
+            /// </summary>
+            private void EmitNames(Shape shape, int k)
+            {
+                _sb.AppendLine();
+                _sb.Append("        private static readonly string[] N_").Append(k).Append(" = ");
+                if (shape.Implementers.Count == 0)
+                {
+                    _sb.AppendLine("Array.Empty<string>();");
+                    return;
+                }
+                _sb.Append("{ ")
+                    .Append(string.Join(", ", shape.Implementers.Select(implementer =>
+                        GeneratorStrings.Quote(implementer.Symbol.Name) + ", " + GeneratorStrings.Quote(implementer.Canonical))))
+                    .AppendLine(" };");
             }
 
             private void WriteSequence(Shape shape, string count)
@@ -158,21 +182,25 @@ namespace Acacia.SourceGenerator
 
             /// <summary>
             /// A set is an array. One of strings, enums or integers is sorted (null first,
-            /// integers by value, strings by UTF-8 bytes); one of references keeps its order.
+            /// integers by value, strings by UTF-8 bytes); one of references is put in the
+            /// order <c>TreeWriter.OrderReferenceSet</c> gives, so its ids do not depend on
+            /// the order the objects were added in.
             /// </summary>
             private void WriteSet(Shape shape)
             {
                 Shape element = shape.Element!;
+                bool references = element.Kind == ShapeKind.Reference;
                 _sb.AppendLine("            if (value is null)");
                 _sb.AppendLine("                return TreeWriter.Null();");
                 _sb.AppendLine("            var items = new List<object>(value.Count);");
                 _sb.AppendLine("            int i = 0;");
-                _sb.Append("            foreach (").Append(element.Code).AppendLine(" item in value)");
+                _sb.Append("            foreach (").Append(element.Code).Append(" item in ")
+                    .Append(references ? "w.OrderReferenceSet(value, WV_" + Helper(element) + ")" : "value").AppendLine(")");
                 _sb.AppendLine("            {");
                 AppendWriteElement("items.Add(" + Write(element, "item") + ");", "TreeWriter.Index(i)");
                 _sb.AppendLine("                i++;");
                 _sb.AppendLine("            }");
-                if (element.Kind != ShapeKind.Reference)
+                if (!references)
                     _sb.AppendLine("            TreeWriter.SortSet(items);");
                 _sb.AppendLine("            return items;");
             }

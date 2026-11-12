@@ -441,12 +441,10 @@ public static partial class Assets
                 progress: () => 1f);
         }
 
-        // The managed loader keeps why it failed; the native status alone does not say.
-        string? detail = DataBridge.TakeLoadError(asset.Id);
+        // A failed managed load reports its error, with the field path, as the native last error.
         var error = status == StatusCode.Ok
             ? $"Data asset '{asset}' did not produce a compatible managed instance."
-            : NativeErrors.Describe($"Data asset load failed for '{asset}'", status)
-                + (detail == null ? string.Empty : ": " + detail);
+            : NativeErrors.Describe($"Data asset load failed for '{asset}'", status);
 
         return new AssetHandle<T>(
             asset,

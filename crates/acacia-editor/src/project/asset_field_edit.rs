@@ -8,6 +8,7 @@ use crate::data_fields::{DataFieldDescriptor, DataTypeSchema};
 use crate::material_fields::{MaterialFieldDescriptor, material_fields};
 use crate::state::{EditorState, parse_component_field_value};
 
+use super::data_inspector::{implementer_named, short_type_name};
 use super::paths::write_project_file_atomically;
 use super::toml_edit_value::toml_value_to_item;
 use super::{
@@ -215,6 +216,10 @@ fn apply_data_field_edit(
         });
     }
 
+    if let FieldType::Reference { contract } = &descriptor.ty {
+        return apply_data_reference_type(document, key, contract, value);
+    }
+
     // Asset references (and plain strings) clear the key when empty; a non-empty
     // value is stored trimmed.
     if matches!(
@@ -238,6 +243,55 @@ fn apply_data_field_edit(
             }
         })?;
     document[key] = toml_value_to_item(&parsed);
+    Ok(())
+}
+
+/// Set the implementation a `[Reference]` field holds from the type picker's
+/// `value`: an implementation's type id makes the field a fresh instance of it,
+/// a table with only its `type` key, and `0` removes the key, which is null.
+/// Picking the implementation the field already holds keeps its values.
+fn apply_data_reference_type(
+    document: &mut toml_edit::DocumentMut,
+    key: &str,
+    contract: &acacia_api_desc::ReferenceContract,
+    value: &str,
+) -> Result<(), EditorProjectError> {
+    let invalid = |message: String| EditorProjectError::InvalidDataFieldValue {
+        field: key.to_string(),
+        message,
+    };
+    let type_id = value
+        .trim()
+        .parse::<u64>()
+        .map_err(|_| invalid(format!("'{value}' is not a reference type id")))?;
+    if type_id == 0 {
+        document.as_table_mut().remove(key);
+        return Ok(());
+    }
+    let implementer = contract
+        .implementers
+        .iter()
+        .find(|implementer| implementer.type_id == type_id)
+        .ok_or_else(|| {
+            invalid(format!(
+                "type id {type_id} does not implement '{}'",
+                contract.declared_type
+            ))
+        })?;
+    let current = document
+        .get(key)
+        .and_then(|item| item.get("type"))
+        .and_then(toml_edit::Item::as_str)
+        .and_then(|name| implementer_named(contract, name));
+    if current.is_some_and(|current| current.type_id == type_id) {
+        return Ok(());
+    }
+    let mut table = toml_edit::Table::new();
+    table.insert(
+        "type",
+        toml_edit::value(short_type_name(&implementer.full_name)),
+    );
+    document[key] = toml_edit::Item::Table(table);
     Ok(())
 }
 

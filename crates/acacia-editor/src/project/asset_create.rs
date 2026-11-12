@@ -163,23 +163,28 @@ fn default_data_asset_document(schema: &DataTypeSchema) -> String {
     if !schema.fields.is_empty() {
         document.push('\n');
         for field in &schema.fields {
+            let value = match &field.default {
+                Some(value) => value.to_string(),
+                None => match default_field_toml(&field.ty) {
+                    Some(value) => value,
+                    None => continue,
+                },
+            };
             document.push_str(&field.key);
             document.push_str(" = ");
-            match &field.default {
-                Some(value) => document.push_str(&value.to_string()),
-                None => document.push_str(&default_field_toml(&field.ty)),
-            }
+            document.push_str(&value);
             document.push('\n');
         }
     }
     document
 }
 
-/// The zero/default value for a harvested field type, rendered as a TOML literal.
-fn default_field_toml(ty: &acacia_api_desc::FieldType) -> String {
+/// The zero/default value for a harvested field type, rendered as a TOML
+/// literal, or `None` for a `[Reference]`: a null reference is an absent key.
+fn default_field_toml(ty: &acacia_api_desc::FieldType) -> Option<String> {
     use acacia_api_desc::FieldType;
 
-    match ty {
+    Some(match ty {
         FieldType::Bool => "false".to_string(),
         FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => "0".to_string(),
         FieldType::F32 | FieldType::F64 => "0.0".to_string(),
@@ -187,7 +192,7 @@ fn default_field_toml(ty: &acacia_api_desc::FieldType) -> String {
         | FieldType::AssetRef { .. }
         | FieldType::EntityRef
         | FieldType::ComponentRef { .. } => "\"\"".to_string(),
-        FieldType::Reference { .. } => "0".to_string(),
+        FieldType::Reference { .. } => return None,
         FieldType::Vec2 => "[0.0, 0.0]".to_string(),
         FieldType::Vec3 => "[0.0, 0.0, 0.0]".to_string(),
         FieldType::Vec4 => "[0.0, 0.0, 0.0, 0.0]".to_string(),
@@ -199,5 +204,5 @@ fn default_field_toml(ty: &acacia_api_desc::FieldType) -> String {
         },
         FieldType::Array { .. } => "[]".to_string(),
         FieldType::Table { .. } | FieldType::Bytes | FieldType::Custom { .. } => "\"\"".to_string(),
-    }
+    })
 }

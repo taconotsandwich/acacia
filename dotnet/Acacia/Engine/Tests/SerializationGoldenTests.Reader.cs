@@ -32,11 +32,20 @@ public partial class SerializationGoldenTests
         AssertValue(value, BinaryValueReader.DecodeTable(fixture), "$");
     }
 
+    /// <summary>The writer holds the reader's limit, so the over-deep fixture is built from raw bytes.</summary>
+    [Fact]
+    public void Aval_WriterRejectsNestingPastTheLimit()
+    {
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => BinaryValueWriter.EncodeTable(NestedArrays(65)));
+
+        Assert.Equal("Binary value nesting exceeds the 64 level limit.", error.Message);
+    }
+
     [Fact]
     public void Aval_ReaderRejectsNestingPastTheLimit()
     {
-        byte[] fixture = SerializationFixtures.AssertBytes(
-            "aval/depth_65.invalid.aval", BinaryValueWriter.EncodeTable(NestedArrays(65)));
+        byte[] fixture = SerializationFixtures.AssertBytes("aval/depth_65.invalid.aval", RawNestedArrays(65));
 
         FormatException error = Assert.Throws<FormatException>(() => BinaryValueReader.DecodeTable(fixture));
         // Header (6), table (5), key "v" (5), then 64 arrays of 5 bytes: the 65th array's tag.
@@ -84,6 +93,24 @@ public partial class SerializationGoldenTests
         byte[] fixture = SerializationFixtures.AssertShared("aval/datetime.rust.aval", BinaryValueWriter.EncodeTable(value));
 
         AssertValue(value, BinaryValueReader.DecodeTable(fixture), "$");
+    }
+
+    /// <summary>The bytes of <see cref="NestedArrays"/>, written without the writer's depth limit.</summary>
+    private static byte[] RawNestedArrays(int arrays)
+    {
+        var bytes = new List<byte>();
+        bytes.AddRange("AVAL"u8.ToArray());
+        bytes.AddRange(new byte[] { 1, 0, BinaryValueReader.TagTable });
+        AddU32(bytes, 1);
+        AddU32(bytes, 1);
+        bytes.Add((byte)'v');
+        for (int i = 1; i <= arrays; i++)
+        {
+            bytes.Add(BinaryValueReader.TagArray);
+            AddU32(bytes, i < arrays ? 1u : 0u);
+        }
+
+        return bytes.ToArray();
     }
 
     /// <summary>A root table of integers with its entries in the given order, sorted or not.</summary>

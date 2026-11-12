@@ -41,6 +41,7 @@ namespace Acacia.SourceGenerator
             builder.Complete();
             List<ObjectModel> objects = builder.Resolve();
             diagnostics.AddRange(DataAssetDiagnostics(builder.Objects));
+            diagnostics.AddRange(DataAssetReferenceDiagnostics(builder.Objects));
             return objects.Count == 0 ? null : new Emitter().Emit(objects);
         }
     }

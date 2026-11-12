@@ -19,6 +19,8 @@ namespace Acacia.SourceGenerator
             private readonly Dictionary<string, ReferenceTypeInfo> _builtTypes =
                 new Dictionary<string, ReferenceTypeInfo>(StringComparer.Ordinal);
             private readonly HashSet<string> _reported = new HashSet<string>(StringComparer.Ordinal);
+            private readonly Dictionary<IFieldSymbol, string> _unclosed =
+                new Dictionary<IFieldSymbol, string>(SymbolEqualityComparer.Default);
             private bool _isBuilding;
 
             public List<ReferenceViolation> Violations { get; } = new List<ReferenceViolation>();
@@ -232,7 +234,7 @@ namespace Acacia.SourceGenerator
                     }
                     if (!complete)
                     {
-                        ReportUnsupported(
+                        ReportUnclosed(
                             field,
                             $"generic implementation '{definition.ClrName()}' for '{declaredType}' has type parameters that cannot be inferred from the closed contract",
                             SymbolLocation(definition));
@@ -242,7 +244,7 @@ namespace Acacia.SourceGenerator
                         definitionChain,
                         substitutions))
                     {
-                        ReportUnsupported(
+                        ReportUnclosed(
                             field,
                             $"generic implementation '{definition.ClrName()}' cannot be constructed for closed contract '{declaredType}' because its generic constraints are not satisfied",
                             SymbolLocation(definition));
@@ -256,6 +258,17 @@ namespace Acacia.SourceGenerator
                         yield return constructed;
                     yield break;
                 }
+            }
+
+            /// <summary>
+            /// Reports a generic implementation of <paramref name="field"/>'s base that cannot be
+            /// closed from it, and keeps the first reason per field for the tree codecs.
+            /// </summary>
+            private void ReportUnclosed(IFieldSymbol field, string detail, Location location)
+            {
+                ReportUnsupported(field, detail, location);
+                if (!_unclosed.ContainsKey(field))
+                    _unclosed.Add(field, detail);
             }
 
             private static INamedTypeSymbol[] GenericDefinitionChain(

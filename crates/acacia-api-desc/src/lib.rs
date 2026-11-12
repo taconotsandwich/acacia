@@ -27,11 +27,13 @@ mod component;
 mod editor_icons;
 mod field;
 mod identity;
+mod type_name;
 
 pub use component::*;
 pub use editor_icons::EditorIcons;
 pub use field::*;
 pub use identity::*;
+pub use type_name::is_canonical_type_name;
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

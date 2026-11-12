@@ -1,11 +1,14 @@
 use std::path::Path;
 
+use acacia_api_desc::{ReferenceContract, ReferenceImplementer};
+
 use crate::data_fields::{
     DataAssetManifest, DataFieldDescriptor, DataTypeSchema, builtin_engine_data_schema,
 };
 use crate::material_fields::is_material_type;
 use crate::state::{
-    FieldHints, InspectorField, asset_type_for_field, editor_kind_for_field, format_component_value,
+    FieldHints, InspectorField, asset_type_for_field, editor_kind_for_field,
+    format_component_value, reference_type_option_values,
 };
 
 use super::paths::{resolve_asset_source_file, source_path_from_registry_path};
@@ -141,6 +144,9 @@ fn data_inspector_field(
 ) -> InspectorField {
     use acacia_api_desc::FieldType;
 
+    if let FieldType::Reference { contract } = &descriptor.ty {
+        return data_reference_field(type_name, descriptor, contract, table);
+    }
     let (editor_kind, enum_variants, editable) = editor_kind_for_field(&descriptor.ty);
     // Arrays are inline-non-editable here: `editor_kind_for_field` already returns
     // ("none", _, false) for them, so the row is read-only and shows the formatted
@@ -175,6 +181,85 @@ fn data_inspector_field(
         asset_type: asset_type_for_field(&descriptor.ty),
         hints: FieldHints::default(),
     }
+}
+
+/// The type picker row of a `[Reference]` field: its current implementation and
+/// every implementation of its base, `None` first. A pick sends the option at
+/// the same index, the implementation's type id, or `0` for none.
+fn data_reference_field(
+    type_name: &str,
+    descriptor: &DataFieldDescriptor,
+    contract: &ReferenceContract,
+    table: &acacia_binary::Table,
+) -> InspectorField {
+    InspectorField {
+        editable: true,
+        field_key: descriptor.key.clone(),
+        editor_kind: "reference-type".to_string(),
+        enum_variants: std::iter::once("None".to_string())
+            .chain(contract.implementers.iter().map(|i| i.full_name.clone()))
+            .collect(),
+        option_values: reference_type_option_values(&descriptor.ty),
+        ..InspectorField::new(
+            type_name,
+            descriptor.key.as_str(),
+            reference_display(contract, table.get(&descriptor.key)),
+        )
+    }
+}
+
+/// The implementation a stored `[Reference]` table names with its `type` key,
+/// by its full name as the picker lists it.
+fn reference_display(
+    contract: &ReferenceContract,
+    stored: Option<&acacia_binary::Value>,
+) -> String {
+    let Some(stored) = stored else {
+        return "None".to_string();
+    };
+    let Some(name) = stored
+        .as_table()
+        .and_then(|table| table.get("type"))
+        .and_then(acacia_binary::Value::as_str)
+    else {
+        return "Missing type".to_string();
+    };
+    implementer_named(contract, name)
+        .map(|implementer| implementer.full_name.clone())
+        .unwrap_or_else(|| format!("Unknown type '{name}'"))
+}
+
+/// The implementation `name` means in a data asset's `type` key: its short
+/// name or its full canonical name.
+pub(super) fn implementer_named<'a>(
+    contract: &'a ReferenceContract,
+    name: &str,
+) -> Option<&'a ReferenceImplementer> {
+    contract.implementers.iter().find(|implementer| {
+        implementer.full_name == name || short_type_name(&implementer.full_name) == name
+    })
+}
+
+/// The short name a data asset's `type` key names an implementation by: the
+/// last segment of its canonical name, without type arguments
+/// (`Game.Burn<Game.Fire>` is `Burn`).
+pub(super) fn short_type_name(full_name: &str) -> &str {
+    let mut depth = 0usize;
+    let (mut start, mut end) = (0, full_name.len());
+    for (index, character) in full_name.char_indices() {
+        match character {
+            '<' => {
+                if depth == 0 {
+                    end = index;
+                }
+                depth += 1;
+            }
+            '>' => depth = depth.saturating_sub(1),
+            '.' if depth == 0 => (start, end) = (index + 1, full_name.len()),
+            _ => {}
+        }
+    }
+    &full_name[start..end]
 }
 
 /// A single read-only row shown for a `.acaciadata` data file whose schema is not

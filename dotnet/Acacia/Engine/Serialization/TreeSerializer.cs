@@ -59,6 +59,20 @@ public static class TreeSerializer
     public static void ReadInto<T>(ref T value, Dictionary<string, object> table, TreeLoadMode mode) =>
         ReadInto(For<T>(), ref value, table, mode);
 
+    /// <summary>
+    /// Overwrites the fields of the data asset <paramref name="value"/> that <paramref name="table"/>
+    /// holds, strictly: each <c>[Reference]</c> object names its implementation with <c>type</c>,
+    /// and the tree shares no object.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static void ReadDataAsset<T>(ref T value, Dictionary<string, object> table)
+    {
+        Codec<T> codec = For<T>();
+        if (value is null)
+            value = codec.Create();
+        codec.Read(ref value, table, new TreeReader(TreeLoadMode.Strict, dataAsset: true));
+    }
+
     /// <summary>True when the generator emitted a codec for <typeparamref name="T"/>.</summary>
     public static bool CanSerialize<T>()
     {

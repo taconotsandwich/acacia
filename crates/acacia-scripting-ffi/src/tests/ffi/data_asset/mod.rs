@@ -596,3 +596,4 @@ fn load_ref_loads_the_catalog_payload_under_the_uuid_text() {
 mod buffers;
 #[cfg(feature = "acacia-input")]
 mod input_identity;
+mod load_errors;

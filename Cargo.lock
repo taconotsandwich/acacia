@@ -2691,6 +2691,7 @@ dependencies = [
 name = "acacia-scripting-core"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-benchmark-support",
  "acacia-binary",

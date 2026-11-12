@@ -75,14 +75,24 @@ namespace Acacia.SourceGenerator
         }
 
         // The manifest fields of a data class, each with its <c>{"kind":...}</c> type tag: the
-        // scalar, vector, array and asset reference fields, a nested plain class, and an array
-        // or List of one. The tree codec loads the asset; the manifest describes what the
-        // editor's inspector edits.
+        // scalar, vector, array and asset reference fields, [Reference] fields, a nested plain
+        // class, and an array or List of one. The tree codec loads the asset; the manifest
+        // describes what the editor's inspector edits.
         private static List<DataFieldInfo> CollectFields(INamedTypeSymbol owner, Compilation compilation)
         {
             List<DataFieldInfo> fields = new List<DataFieldInfo>();
+            BehaviourRegistrationGenerator.TreeReferenceModel? references = null;
             foreach (IFieldSymbol field in GetDataFields(owner, compilation))
             {
+                if (BehaviourRegistrationGenerator.TreeReferenceModel.IsReference(field))
+                {
+                    references ??= new BehaviourRegistrationGenerator.TreeReferenceModel(compilation);
+                    string? reference = ReferenceTypeTagJson(field, references);
+                    if (reference != null)
+                        fields.Add(new DataFieldInfo(field.Name, reference));
+                    continue;
+                }
+
                 string? tag = GetFieldTypeTagJson(field.Type);
                 if (tag != null)
                 {
@@ -103,6 +113,24 @@ namespace Acacia.SourceGenerator
             }
 
             return fields;
+        }
+
+        // A [Reference] field's type tag: the reference contract, with the implementations the
+        // inspector's type picker lists, or an array of it for a collection of references. Null
+        // for a field the reference model rejects (the tree codec reports it) and for a
+        // dictionary of references, which the manifest does not describe.
+        private static string? ReferenceTypeTagJson(
+            IFieldSymbol field,
+            BehaviourRegistrationGenerator.TreeReferenceModel references)
+        {
+            ReferenceContractInfo? contract = references.Contract(field);
+            if (contract == null || GeneratorTypes.IsDictionaryType(field.Type, out _, out _))
+                return null;
+            string reference = BehaviourRegistrationGenerator.GetDescriptorReferenceTypeJson(contract);
+            bool collection = field.Type is IArrayTypeSymbol ||
+                GeneratorTypes.IsListType(field.Type, out _) ||
+                GeneratorTypes.IsHashSetType(field.Type, out _);
+            return collection ? FieldTypeJson.ForArray(reference) : reference;
         }
 
         // A bindable nested-table field type: a concrete (non-abstract) class with a parameterless

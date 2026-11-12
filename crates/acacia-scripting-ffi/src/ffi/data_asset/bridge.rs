@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_scripting_core::abi::{IdIn, required, slice, utf8};
 use acacia_scripting_core::data_dispatch::DataDispatcher;
 use acacia_scripting_core::data_store::{DataAssetEntry, DataAssetStore};
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::error_buffer::{peek_last_error, set_last_error};
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
 
@@ -99,22 +99,21 @@ pub(super) fn load_payload(asset_id: &str, payload: &[u8]) -> StatusCode {
             }
         };
 
-        // SAFETY: `load_fn` is the managed DataBridge load callback; it reads
-        // `asset_id.len()` bytes from `asset_id` and `payload.len()` bytes from
-        // `payload`, which both stay borrowed for the call.
-        let result = unsafe {
-            load_fn(
-                asset_id.as_ptr(),
-                asset_id.len() as i32,
-                0,
-                payload.as_ptr(),
-                payload.len() as i32,
-            )
-        };
-
-        if result != 0 {
-            set_last_error("managed data load failed");
-            return StatusCode::InternalError;
+        if let Err(status) = call_managed("load", || {
+            // SAFETY: `load_fn` is the managed DataBridge load callback; it reads
+            // `asset_id.len()` bytes from `asset_id` and `payload.len()` bytes from
+            // `payload`, which both stay borrowed for the call.
+            unsafe {
+                load_fn(
+                    asset_id.as_ptr(),
+                    asset_id.len() as i32,
+                    0,
+                    payload.as_ptr(),
+                    payload.len() as i32,
+                )
+            }
+        }) {
+            return status;
         }
 
         #[cfg(feature = "acacia-input")]
@@ -138,6 +137,43 @@ pub(super) fn load_payload(asset_id: &str, payload: &[u8]) -> StatusCode {
             set_last_error("no world pointer set");
             StatusCode::InternalError
         }
+    }
+}
+
+/// Run one managed DataBridge load or reload callback. A failed call keeps the
+/// error the callback sent through [`acacia_data_report_load_error`], such as a
+/// tree error with its field path, as the last error, or names `operation` when
+/// the callback sent none.
+fn call_managed(operation: &str, call: impl FnOnce() -> i32) -> Result<(), StatusCode> {
+    set_last_error("");
+    if call() == 0 {
+        return Ok(());
+    }
+    if peek_last_error().is_empty() {
+        set_last_error(&format!("managed data {operation} failed"));
+    }
+    Err(StatusCode::InternalError)
+}
+
+/// Record why the managed DataBridge failed the load or reload it is running,
+/// as the last error its native caller reports.
+///
+/// # Safety
+///
+/// `message_ptr` points to `message_len` readable UTF-8 bytes, or
+/// `message_len` is 0.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_data_report_load_error(
+    message_ptr: *const u8,
+    message_len: i32,
+) -> StatusCode {
+    // SAFETY: C# passes `message_ptr` as `message_len` readable UTF-8 bytes.
+    match unsafe { utf8(message_ptr, message_len) } {
+        Ok(message) => {
+            set_last_error(message);
+            StatusCode::Ok
+        }
+        Err(err) => report("message_ptr", err),
     }
 }
 
@@ -250,21 +286,20 @@ pub unsafe extern "C" fn acacia_data_reload(
             }
         };
 
-        // SAFETY: `reload_fn` is the managed DataBridge reload callback; it reads
-        // `asset_id.len()` bytes from `asset_id` and `payload.len()` bytes from
-        // `payload`, which both stay borrowed for the call.
-        let result = unsafe {
-            reload_fn(
-                asset_id.as_ptr(),
-                asset_id.len() as i32,
-                payload.as_ptr(),
-                payload.len() as i32,
-            )
-        };
-
-        if result != 0 {
-            set_last_error("managed data reload failed");
-            return StatusCode::InternalError;
+        if let Err(status) = call_managed("reload", || {
+            // SAFETY: `reload_fn` is the managed DataBridge reload callback; it reads
+            // `asset_id.len()` bytes from `asset_id` and `payload.len()` bytes from
+            // `payload`, which both stay borrowed for the call.
+            unsafe {
+                reload_fn(
+                    asset_id.as_ptr(),
+                    asset_id.len() as i32,
+                    payload.as_ptr(),
+                    payload.len() as i32,
+                )
+            }
+        }) {
+            return status;
         }
 
         #[cfg(feature = "acacia-input")]

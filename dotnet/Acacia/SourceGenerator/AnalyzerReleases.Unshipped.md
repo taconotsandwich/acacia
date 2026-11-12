@@ -21,6 +21,8 @@ ACACIA_TWEEN_001 | Acacia.Usage | Error | TweenBinding selector must target a fl
 ACAPERSIST001 | Acacia.Persistence | Error | Unsupported persistence field type
 ACAPERSIST002 | Acacia.Persistence | Error | Persistence type must be accessible to generated codecs
 ACAPERSIST003 | Acacia.Persistence | Error | Nested persistence field type must be marked Serializable
+ACASER002 | Acacia.Serialization | Error | Data asset [Reference] implementations need distinct short names
+ACASER004 | Acacia.Serialization | Error | Data asset [Reference] implementation has a field named 'type'
 ACACIA101 | Acacia.Networking | Error | Unsupported [NetMessage] field type
 ACACIA102 | Acacia.Networking | Error | [ServerRpc] / [ClientRpc] methods must return void
 ACACIA103 | Acacia.Networking | Warning | [ServerOnly] / [ClientOnly] requires AcaciaScript
