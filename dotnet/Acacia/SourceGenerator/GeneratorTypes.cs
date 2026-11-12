@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
 
@@ -186,9 +187,41 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
-        /// <summary>True when <paramref name="symbol"/> carries <c>[System.Serializable]</c>.</summary>
+        /// <summary>
+        /// True when <paramref name="symbol"/> is a type marked <c>[System.Serializable]</c>. On a
+        /// type from a referenced image the attribute survives only as a metadata flag, which
+        /// <see cref="ISymbol.GetAttributes"/> does not return, so the flag decides. Framework
+        /// types do not count: their flag is the runtime's, not an opt-in to engine serialization.
+        /// </summary>
         internal static bool HasSerializableAttribute(ISymbol symbol) =>
-            HasAttribute(symbol, attribute => IsExactSystemType(attribute, "SerializableAttribute"));
+            symbol is INamedTypeSymbol type
+                ? type.IsSerializable && !IsFrameworkAssembly(type.ContainingAssembly)
+                : HasAttribute(symbol, attribute => IsExactSystemType(attribute, "SerializableAttribute"));
+
+        /// <summary>
+        /// True when <paramref name="assembly"/> ships with .NET: it is signed with one of the
+        /// framework's public key tokens.
+        /// </summary>
+        internal static bool IsFrameworkAssembly(IAssemblySymbol? assembly)
+        {
+            ImmutableArray<byte> token = assembly?.Identity.PublicKeyToken ?? default;
+            if (token.IsDefaultOrEmpty)
+                return false;
+            var hex = new StringBuilder(token.Length * 2);
+            foreach (byte value in token)
+                hex.Append(value.ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
+            return Array.IndexOf(FrameworkPublicKeyTokens, hex.ToString()) >= 0;
+        }
+
+        private static readonly string[] FrameworkPublicKeyTokens =
+        {
+            "b77a5c561934e089",
+            "b03f5f7f11d50a3a",
+            "7cec85d7bea7798e",
+            "cc7b13ffcd2ddd51",
+            "31bf3856ad364e35",
+            "adb9793829ddae60",
+        };
 
         /// <summary>True for <c>System.Collections.Generic.List&lt;T&gt;</c>, with its element type.</summary>
         internal static bool IsListType(ITypeSymbol type, out ITypeSymbol? elementType)

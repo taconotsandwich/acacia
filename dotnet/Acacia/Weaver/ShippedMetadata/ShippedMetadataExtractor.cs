@@ -115,6 +115,7 @@ public static partial class ShippedMetadataCompiler
         foreach (CanonicalTypeMetadata owner in owners)
         {
             TypeDefinition definition = ResolveManifestType(module, owner.FullName)
+                ?? ResolveForeignReferenceStorage(module, owner)
                 ?? throw new WeaverException(
                     $"manifest owner '{owner.FullName}' is absent from shipped assembly " +
                     $"'{assemblyIdentity}'.");
@@ -216,6 +217,19 @@ public static partial class ShippedMetadataCompiler
                 string.Equals(candidate, definitionName, StringComparison.Ordinal);
         });
     }
+
+    /// <summary>
+    /// The storage class this assembly generated for <paramref name="owner"/> when it is a
+    /// reference implementation declared by another assembly: the woven metadata sits there.
+    /// </summary>
+    private static TypeDefinition? ResolveForeignReferenceStorage(
+        ModuleDefinition module,
+        CanonicalTypeMetadata owner) =>
+        owner.IsReferenceType
+            ? module.GetType(
+                ManagedTypeNames.ForeignReferenceStorageNamespace,
+                ManagedTypeNames.ForeignReferenceStorageName(owner.TypeId))
+            : null;
 
     private static (string DefinitionName, int Arity) ManifestDefinitionIdentity(string fullName)
     {

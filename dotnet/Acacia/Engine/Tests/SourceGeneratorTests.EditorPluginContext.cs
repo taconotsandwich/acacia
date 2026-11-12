@@ -31,7 +31,7 @@ public partial class SourceGeneratorTests
         {
             ScriptRuntime.RegisterManagedScriptFactory(1, 1, "Existing.Script", 0, () => script);
             RegisterExistingSerializer();
-            ScriptReferenceRuntime.RegisterFactory(2, 3, "Existing.Reference", () => reference);
+            ScriptReferenceRuntime.RegisterFactory<EditorContextReference>(2, 3, "Existing.Reference", () => reference);
 
             // A normal load installs generated serializers, data factories and schemas.
             RecordGameplayBindings(LoadCandidate(false));

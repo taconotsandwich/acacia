@@ -76,16 +76,39 @@ public sealed partial class Tier1FieldWeavePass
 
     private static TypeDefinition ResolveLocalManifestTypeDefinition(
         ModuleDefinition module,
-        string fullName)
+        ManifestType manifestType) =>
+        ResolveWovenManifestType(module, manifestType).Definition;
+
+    /// <summary>True when <paramref name="woven"/> is the generated storage of a foreign implementation.</summary>
+    private static bool IsForeignReferenceStorage(ResolvedManifestType woven, ManifestType manifestType) =>
+        woven.Definition.Namespace == ManagedTypeNames.ForeignReferenceStorageNamespace &&
+        woven.Definition.Name == ManagedTypeNames.ForeignReferenceStorageName(manifestType.TypeId);
+
+    /// <summary>
+    /// The type in <paramref name="module"/> that the Weaver weaves for <paramref name="manifestType"/>:
+    /// the type itself when the module declares it, otherwise the storage class the generator
+    /// emitted for an implementation declared in another assembly. That class carries the
+    /// foreign type's public fields under the foreign type's identity.
+    /// </summary>
+    private static ResolvedManifestType ResolveWovenManifestType(
+        ModuleDefinition module,
+        ManifestType manifestType)
     {
-        ResolvedManifestType resolved = ResolveManifestType(module, fullName);
-        if (resolved.Definition.Module != module)
+        ResolvedManifestType resolved = ResolveManifestType(module, manifestType.FullName);
+        if (resolved.Definition.Module == module)
+            return resolved;
+        TypeDefinition? storage = module.GetType(
+            ManagedTypeNames.ForeignReferenceStorageNamespace,
+            ManagedTypeNames.ForeignReferenceStorageName(manifestType.TypeId));
+        if (storage is null)
         {
             throw new WeaverException(
-                $"ECS reference type '{fullName}' is not local to assembly " +
-                $"'{module.Assembly.Name.Name}'.");
+                $"ECS type '{manifestType.FullName}' is not local to assembly " +
+                $"'{module.Assembly.Name.Name}', which has no generated storage type " +
+                $"'{ManagedTypeNames.ForeignReferenceStorageNamespace}." +
+                $"{ManagedTypeNames.ForeignReferenceStorageName(manifestType.TypeId)}' for it.");
         }
-        return resolved.Definition;
+        return new ResolvedManifestType(storage, storage);
     }
 
     private static TypeReference CloseManifestType(

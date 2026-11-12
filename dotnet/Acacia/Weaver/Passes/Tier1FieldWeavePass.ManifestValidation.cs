@@ -427,21 +427,19 @@ public sealed partial class Tier1FieldWeavePass
         IReadOnlyList<ManifestType> referenceTypes,
         IEnumerable<ManifestReferenceContract> contracts)
     {
-        var localTypes = new Dictionary<string, ResolvedManifestType>(StringComparer.Ordinal);
+        var implementations = new Dictionary<string, ResolvedManifestType>(StringComparer.Ordinal);
 
         foreach (ManifestType referenceType in referenceTypes)
         {
-            ResolvedManifestType implementation = ResolveManifestType(
-                module,
-                referenceType.FullName);
-            if (implementation.Definition.Module != module)
-            {
-                throw new WeaverException(
-                    $"ECS reference type '{referenceType.FullName}' is not defined in assembly " +
-                    $"'{module.Assembly.Name.Name}'; a local factory/layout cannot be emitted.");
-            }
-            localTypes.Add(referenceType.FullName, implementation);
-            ValidateReferenceImplementationShape(implementation, referenceType.FullName);
+            ResolvedManifestType woven = ResolveWovenManifestType(module, referenceType);
+            ValidateReferenceImplementationShape(woven, referenceType.FullName);
+            // A foreign implementation is woven as its local storage type, but the contract
+            // holds the foreign type itself.
+            implementations.Add(
+                referenceType.FullName,
+                IsForeignReferenceStorage(woven, referenceType)
+                    ? ResolveManifestType(module, referenceType.FullName)
+                    : woven);
         }
 
         foreach (ManifestReferenceContract contract in contracts
@@ -459,7 +457,7 @@ public sealed partial class Tier1FieldWeavePass
 
             foreach (ManifestReferenceImplementer listed in contract.Implementers)
             {
-                ResolvedManifestType implementation = localTypes[listed.FullName];
+                ResolvedManifestType implementation = implementations[listed.FullName];
                 if (!IsIlAssignableTo(implementation.ClosedType, declared.ClosedType))
                 {
                     throw new WeaverException(

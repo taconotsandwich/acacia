@@ -5,6 +5,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <!-- The tests host this output directory as the app: its deps.json names the
+         engine's package dependencies (System.IO.Hashing), so they must sit here. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <NoWarn>$(NoWarn);CS0436</NoWarn>
     <AcaciaGameAssembly>true</AcaciaGameAssembly>
     <!-- This fixture is the single leaf assembly of its "game": it owns the FFI

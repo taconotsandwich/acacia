@@ -57,6 +57,16 @@ internal static class ManagedTypeNames
     internal const string ReferenceAttachment = EngineNamespacePrefix + "ReferenceAttachment";
     internal const string RequireComponentAttribute =
         EngineNamespacePrefix + "RequireComponentAttribute";
+    /// <summary>
+    /// Namespace of the storage classes the generator emits for reference implementations
+    /// declared in another assembly; the generator spells it the same way.
+    /// </summary>
+    internal const string ForeignReferenceStorageNamespace = "Acacia.Generated.ForeignReferences";
+
+    /// <summary>The storage class name for the implementation with canonical type id <paramref name="typeId"/>.</summary>
+    internal static string ForeignReferenceStorageName(ulong typeId) =>
+        "Reference_" + typeId.ToString("X16", System.Globalization.CultureInfo.InvariantCulture);
+
     internal const string ScriptReferenceRuntime =
         EngineNamespacePrefix + "ScriptReferenceRuntime";
     internal const string ScriptRegistration = EngineNamespacePrefix + "ScriptRegistration";

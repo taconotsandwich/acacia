@@ -384,7 +384,7 @@ public abstract partial class AcaciaScript {
         {
             if (value is null)
                 return;
-            if (value is not IAcaciaReferenceObject reference)
+            if (ScriptReferenceRuntime.StoredReferenceIdentity(value) is not IAcaciaReferenceObject reference)
             {
                 throw new InvalidOperationException(
                     $"Aggregate-root field '{fieldName}' contains a reference value that was not processed by the Acacia reference weaver.");
@@ -410,7 +410,7 @@ public abstract partial class AcaciaScript {
                     hasNull = true;
                     continue;
                 }
-                var reference = (IAcaciaReferenceObject)value;
+                var reference = (IAcaciaReferenceObject)ScriptReferenceRuntime.StoredReferenceIdentity(value)!;
                 ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
                 if (attachment.IsDetached)
                     detached.Add(value);

@@ -323,7 +323,7 @@ public partial class SourceGeneratorTests
             .SourceText.ToString();
         Assert.Contains("internal static void RegisterAll()", factorySource, StringComparison.Ordinal);
         Assert.DoesNotContain(
-            "ScriptReferenceRuntime.RegisterFactory(",
+            "ScriptReferenceRuntime.RegisterFactory",
             factorySource,
             StringComparison.Ordinal);
         Assert.DoesNotContain("ReferenceOnlyLib.Payload", factorySource, StringComparison.Ordinal);

@@ -312,7 +312,7 @@ public sealed partial class Tier1FieldWeavePass
         var scriptSignatures = new Dictionary<ulong, byte[]>();
         foreach (ManifestType type in scriptTypes)
         {
-            TypeDefinition definition = ResolveLocalManifestTypeDefinition(module, type.FullName);
+            TypeDefinition definition = ResolveLocalManifestTypeDefinition(module, type);
             OwnerLayoutMetadata metadata = ComputeScriptPacketLayoutMetadata(type);
             RecordLayoutSignature(scriptSignatures, metadata, type.FullName, "script packet");
             if (!scriptDefinitions.Add(definition) && TotalGenericArity(definition) == 0)
@@ -327,7 +327,7 @@ public sealed partial class Tier1FieldWeavePass
         var referenceSignatures = new Dictionary<ulong, byte[]>();
         foreach (ManifestType type in referenceTypes)
         {
-            TypeDefinition definition = ResolveLocalManifestTypeDefinition(module, type.FullName);
+            TypeDefinition definition = ResolveLocalManifestTypeDefinition(module, type);
             OwnerLayoutMetadata metadata = ComputeReferenceLayoutMetadata(type);
             RecordLayoutSignature(referenceSignatures, metadata, type.FullName, "reference");
             if (scriptDefinitions.Contains(definition))

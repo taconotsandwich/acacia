@@ -351,7 +351,7 @@ internal sealed partial class ScriptCollectionCodec<T>
         {
             if (value is null)
                 return null;
-            if (value is IAcaciaReferenceObject reference)
+            if (ScriptReferenceRuntime.StoredReferenceIdentity(value) is IAcaciaReferenceObject reference)
                 return reference;
             throw new InvalidOperationException(
                 "A serialized reference value was not processed by the Acacia reference weaver.");

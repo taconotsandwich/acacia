@@ -33,6 +33,8 @@ public static partial class ShippedMetadataCompiler
             .ToArray();
         CanonicalTypeMetadata[] referenceTypes = orderedAssemblies
             .SelectMany(assembly => assembly.Canonical.ReferenceTypes)
+            .GroupBy(type => type.FullName, StringComparer.Ordinal)
+            .Select(DeduplicateReferenceType)
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .ToArray();
         ValidateMergedTypes(scriptTypes, referenceTypes);
@@ -72,6 +74,28 @@ public static partial class ShippedMetadataCompiler
             dataManifest,
             descriptorManifest,
             fingerprints);
+    }
+
+    /// <summary>
+    /// One reference implementation described by every assembly that stores it: each consumer
+    /// of a type from another assembly lists it, so equal descriptions are one type, and
+    /// differing ones are an error.
+    /// </summary>
+    private static CanonicalTypeMetadata DeduplicateReferenceType(
+        IGrouping<string, CanonicalTypeMetadata> copies)
+    {
+        CanonicalTypeMetadata first = copies.First();
+        if (copies.Any(copy => copy.TypeId != first.TypeId ||
+                copy.LayoutFingerprint != first.LayoutFingerprint ||
+                copy.NetworkSchemaId != first.NetworkSchemaId ||
+                !string.Equals(copy.WovenFieldTable, first.WovenFieldTable, StringComparison.Ordinal) ||
+                !copy.LayoutSignature.AsSpan().SequenceEqual(first.LayoutSignature)))
+        {
+            throw new WeaverException(
+                $"shipped metadata merge repeats reference type '{first.FullName}' with " +
+                "differing layouts.");
+        }
+        return first;
     }
 
     private static ShippedAssemblyMetadata DeduplicateAssemblyIdentity(

@@ -91,8 +91,9 @@ namespace Acacia.SourceGenerator
                         implementers,
                         consideredImplementers);
                 }
-                foreach (INamedTypeSymbol candidate in EnumerateCompilationTypes(
-                    _compilation.Assembly.GlobalNamespace).OrderBy(type => type.CanonicalName(), StringComparer.Ordinal))
+                foreach (INamedTypeSymbol candidate in EnumerateCompilationTypes(_compilation.Assembly.GlobalNamespace)
+                    .Concat(ForeignImplementationCandidates(roleType))
+                    .OrderBy(type => type.CanonicalName(), StringComparer.Ordinal))
                 {
                     foreach (INamedTypeSymbol constructed in ConstructImplementers(
                         field,
@@ -133,6 +134,8 @@ namespace Acacia.SourceGenerator
                 HashSet<string> consideredImplementers)
             {
                 string candidateName = candidate.CanonicalName();
+                if (HasNameConflict(field, candidate, candidateName, implementers))
+                    return;
                 if (!consideredImplementers.Add(candidateName))
                     return;
                 if (candidate.TypeKind == TypeKind.Struct)
@@ -147,7 +150,7 @@ namespace Acacia.SourceGenerator
                     ReportUnsupported(
                         field,
                         $"component implementation '{candidateName}' cannot use [Reference] object identity",
-                        SymbolLocation(candidate));
+                        SourceLocation(candidate));
                     return;
                 }
                 if (ContainsOpenType(candidate))
@@ -155,7 +158,7 @@ namespace Acacia.SourceGenerator
                     ReportUnsupported(
                         field,
                         $"generic implementation '{candidateName}' contains open or unbound type arguments",
-                        SymbolLocation(candidate));
+                        SourceLocation(candidate));
                     return;
                 }
                 if (!GeneratorTypes.HasSerializableAttribute(candidate))
@@ -163,32 +166,25 @@ namespace Acacia.SourceGenerator
                     ReportUnsupported(
                         field,
                         $"concrete implementation '{candidateName}' must be [Serializable]",
-                        SymbolLocation(candidate));
+                        SourceLocation(candidate));
                     return;
                 }
 
-                bool isLocal = SymbolEqualityComparer.Default.Equals(
-                    candidate.ContainingAssembly,
-                    _compilation.Assembly);
-                if (!isLocal)
-                {
-                    ReportUnsupported(
-                        field,
-                        $"concrete implementation '{candidateName}' is defined outside this assembly and has no locally generated factory/layout",
-                        SymbolLocation(candidate));
-                    return;
-                }
                 if (!GeneratorTypes.HasCallableParameterlessConstructor(candidate, _compilation))
                 {
                     ReportUnsupported(
                         field,
                         $"concrete implementation '{candidateName}' needs an accessible parameterless constructor for generated factories",
-                        SymbolLocation(candidate));
+                        SourceLocation(candidate));
                     return;
                 }
 
+                if (HasUnstorableForeignField(field, candidate, candidateName))
+                    return;
+
                 implementers.Add(new ReferenceImplementerInfo(candidateName, GeneratorTypes.TypeId(candidateName)));
                 _queuedTypes[candidate] = candidate;
+                _implementerNames[candidateName] = candidate;
             }
 
             private IEnumerable<INamedTypeSymbol> ConstructImplementers(

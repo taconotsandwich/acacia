@@ -201,6 +201,7 @@ files = [
   "ScriptReferenceHandleRegistry.cs",
   "ScriptReferenceMutationWriter.cs",
   "ScriptReferenceRuntime.Factories.cs",
+  "ScriptReferenceRuntime.ForeignReferences.cs",
   "ScriptReferenceRuntime.ReferenceAggregates.cs",
   "ScriptReferenceRuntime.Storage.cs",
   "ScriptReferenceRuntime.cs",

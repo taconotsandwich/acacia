@@ -24,17 +24,20 @@ public static partial class ScriptReferenceRuntime
         internal ulong TypeId { get; }
         internal ulong LayoutFingerprint { get; }
         internal string CanonicalTypeName { get; }
+        internal Type ImplementationType { get; }
         internal Func<object> Factory { get; }
 
         internal FactoryEntry(
             ulong typeId,
             ulong layoutFingerprint,
             string canonicalTypeName,
+            Type implementationType,
             Func<object> factory)
         {
             TypeId = typeId;
             LayoutFingerprint = layoutFingerprint;
             CanonicalTypeName = canonicalTypeName;
+            ImplementationType = implementationType;
             Factory = factory;
         }
     }
@@ -48,11 +51,18 @@ public static partial class ScriptReferenceRuntime
     private static Action<string> WarningSink = static message =>
         Debug.LogWarningAlways(message, "ScriptReference");
 
-    public static void RegisterFactory(
+    /// <summary>
+    /// Registers the factory for the reference implementation <typeparamref name="TImplementation"/>.
+    /// Every assembly that stores the implementation registers it, so registering the same
+    /// implementation again with the same identity and layout keeps the first factory; another
+    /// implementation under a registered type id or name is an error that names both.
+    /// </summary>
+    public static void RegisterFactory<TImplementation>(
         ulong typeId,
         ulong layoutFingerprint,
         string canonicalTypeName,
         Func<object> factory)
+        where TImplementation : class
     {
         if (typeId == 0)
             throw new ArgumentOutOfRangeException(nameof(typeId), "A reference factory needs a non-zero canonical type ID.");
@@ -71,27 +81,39 @@ public static partial class ScriptReferenceRuntime
                     typeId,
                     layoutFingerprint,
                     canonicalTypeName,
+                    typeof(TImplementation),
                     factory);
                 FactoriesById.Add(typeId, entry);
                 FactoriesByName.Add(canonicalTypeName, entry);
                 return;
             }
 
+            FactoryEntry registered = (byId ?? byName)!;
+            if (registered.ImplementationType != typeof(TImplementation))
+            {
+                throw new InvalidOperationException(
+                    $"Reference type ID 0x{typeId:X16} ('{canonicalTypeName}') cannot register " +
+                    $"{DescribeImplementation(typeof(TImplementation))}: type ID 0x{registered.TypeId:X16} " +
+                    $"('{registered.CanonicalTypeName}') is already registered for " +
+                    $"{DescribeImplementation(registered.ImplementationType)}.");
+            }
             if (!hasId || !hasName || !ReferenceEquals(byId, byName))
             {
                 throw new InvalidOperationException(
                     $"Reference factory registration conflicts for type ID 0x{typeId:X16} and canonical name '{canonicalTypeName}'.");
             }
-            if (byId!.TypeId != typeId ||
-                byId.LayoutFingerprint != layoutFingerprint ||
-                !string.Equals(byId.CanonicalTypeName, canonicalTypeName, StringComparison.Ordinal) ||
-                !byId.Factory.Equals(factory))
+            if (registered.LayoutFingerprint != layoutFingerprint)
             {
                 throw new InvalidOperationException(
-                    $"Reference factory registration for type ID 0x{typeId:X16} and canonical name '{canonicalTypeName}' is not an exact duplicate.");
+                    $"Reference factory registration for type ID 0x{typeId:X16} and canonical name '{canonicalTypeName}' " +
+                    $"has layout 0x{layoutFingerprint:X16}, but {DescribeImplementation(registered.ImplementationType)} " +
+                    $"is registered with layout 0x{registered.LayoutFingerprint:X16}.");
             }
         }
     }
+
+    private static string DescribeImplementation(Type type) =>
+        $"'{type.FullName}' from assembly '{type.Assembly.GetName().Name}'";
 
     public static ReferenceFactoryResult Create(
         ulong typeId,
@@ -169,7 +191,7 @@ public static partial class ScriptReferenceRuntime
             Create);
         if (resolved is null)
             return null;
-        if (resolved is T typed)
+        if (ReadReferenceValue(resolved) is T typed)
             return typed;
         throw new InvalidOperationException(
             $"Native reference contract validation returned a managed object incompatible with serialized field '{storageName}'.");

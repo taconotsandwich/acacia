@@ -364,8 +364,13 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (ReferenceTypeInfo referenceType in referenceTypes)
             {
+                string created = referenceType.ForeignAssembly == null
+                    ? referenceType.CodeQualifiedName
+                    : ForeignStorageCodeName(referenceType);
                 sb.AppendLine(
-                    $"            ScriptReferenceRuntime.RegisterFactory(0x{referenceType.TypeId:X16}UL, Type_{referenceType.TypeId:X16}, {GeneratorStrings.Quote(referenceType.FullyQualifiedName)}, static () => new {referenceType.CodeQualifiedName}());");
+                    $"            ScriptReferenceRuntime.RegisterFactory<{referenceType.CodeQualifiedName}>(0x{referenceType.TypeId:X16}UL, Type_{referenceType.TypeId:X16}, {GeneratorStrings.Quote(referenceType.FullyQualifiedName)}, static () => new {created}());");
+                if (referenceType.ForeignAssembly != null)
+                    AppendForeignReferenceRegistration(sb, referenceType);
             }
             sb.AppendLine("        }");
             sb.AppendLine("    }");

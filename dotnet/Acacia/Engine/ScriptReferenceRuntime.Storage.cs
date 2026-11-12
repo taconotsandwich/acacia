@@ -339,5 +339,6 @@ public static partial class ScriptReferenceRuntime
                 WarningSink = static message => Debug.LogWarningAlways(message, "ScriptReference");
             }
         }
+        ResetForeignReferences();
     }
 }

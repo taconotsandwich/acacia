@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
 using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
@@ -83,8 +86,24 @@ namespace Acacia.SourceGenerator
         internal static bool HasSerializeField(ISymbol symbol) =>
             GeneratorTypes.HasAttribute(symbol, attribute => GeneratorTypes.IsExactEngineType(attribute, "SerializeFieldAttribute"));
 
-        /// <summary>True when <paramref name="symbol"/> carries <c>[System.NonSerialized]</c>.</summary>
+        /// <summary>
+        /// True when <paramref name="symbol"/> carries <c>[System.NonSerialized]</c>. On a field
+        /// from a referenced image the attribute survives only as the <c>NotSerialized</c>
+        /// metadata flag, which <see cref="ISymbol.GetAttributes"/> does not return, so the
+        /// field's metadata row decides.
+        /// </summary>
         internal static bool HasNonSerialized(ISymbol symbol) =>
-            GeneratorTypes.HasAttribute(symbol, attribute => GeneratorTypes.IsExactSystemType(attribute, "NonSerializedAttribute"));
+            GeneratorTypes.HasAttribute(symbol, attribute => GeneratorTypes.IsExactSystemType(attribute, "NonSerializedAttribute")) ||
+            (symbol is IFieldSymbol field && IsNotSerializedInMetadata(field.OriginalDefinition));
+
+        private static bool IsNotSerializedInMetadata(IFieldSymbol field)
+        {
+            ModuleMetadata? metadata = field.ContainingModule?.GetMetadata();
+            if (metadata == null || field.MetadataToken == 0)
+                return false;
+            FieldDefinition definition = metadata.GetMetadataReader()
+                .GetFieldDefinition(MetadataTokens.FieldDefinitionHandle(field.MetadataToken));
+            return (definition.Attributes & FieldAttributes.NotSerialized) != 0;
+        }
     }
 }
