@@ -134,6 +134,8 @@ namespace Acacia.SourceGenerator
                 HashSet<string> consideredImplementers)
             {
                 string candidateName = candidate.CanonicalName();
+                if (HasNameConflict(field, candidate, candidateName, implementers))
+                    return;
                 if (!consideredImplementers.Add(candidateName))
                     return;
                 if (candidate.TypeKind == TypeKind.Struct)
@@ -179,6 +181,7 @@ namespace Acacia.SourceGenerator
 
                 implementers.Add(new ReferenceImplementerInfo(candidateName, GeneratorTypes.TypeId(candidateName)));
                 _queuedTypes[candidate] = candidate;
+                _implementerNames[candidateName] = candidate;
             }
 
             private IEnumerable<INamedTypeSymbol> ConstructImplementers(

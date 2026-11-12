@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using System.Text.Json;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
@@ -142,6 +143,81 @@ public partial class SourceGeneratorTests
         AssertNoErrors(diagnostics, output);
         Assert.Equal(new[] { "Stats.Shown" }, EcsFieldNames(result, "fixedFields"));
     }
+
+    [Fact]
+    public void CrossAssemblyReference_RegistersTheForeignImplementationsTheConsumerUses()
+    {
+        GeneratorRunResult result = RunBehaviourGeneratorWithImages(
+            HeroWithAbility,
+            new[] { CompileLibraryImage("AbilityLibrary", AbilityLibrary) },
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string registration = Assert.Single(
+                result.GeneratedSources,
+                generated => generated.HintName == "ReferenceFactoryRegistration.g.cs")
+            .SourceText.ToString();
+        foreach (string name in new[] { "Library.Heavy", "Library.Silent", "Library.Slash" })
+        {
+            ulong typeId = XxHash64.Hash(Encoding.UTF8.GetBytes(name));
+            Assert.Contains(
+                $"ScriptReferenceRuntime.RegisterFactory<global::{name}>(0x{typeId:X16}UL, Type_{typeId:X16}, \"{name}\",",
+                registration,
+                StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void CrossAssemblyReference_RejectsOneCanonicalNameDeclaredByTwoAssemblies()
+    {
+        const string contracts = """
+            namespace Library
+            {
+                public interface IAbility { }
+            }
+            """;
+        const string pack = """
+            using System;
+
+            namespace Library
+            {
+                [Serializable]
+                public sealed class Dup : IAbility { public int Value; }
+            }
+            """;
+        MetadataReference contractImage = CompileLibraryImage("AbilityContracts", contracts);
+
+        RunBehaviourGeneratorWithImages(
+            HeroWithAbility,
+            new[]
+            {
+                contractImage,
+                CompileLibraryImage("AbilityPackA", pack, contractImage),
+                CompileLibraryImage("AbilityPackB", pack, contractImage),
+            },
+            out _,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic error = Assert.Single(
+            diagnostics,
+            diagnostic => diagnostic.Id == "ACACIA013" && diagnostic.GetMessage().Contains("Library.Dup", StringComparison.Ordinal));
+        Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains("AbilityPackA", error.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("AbilityPackB", error.GetMessage(), StringComparison.Ordinal);
+    }
+
+    private const string HeroWithAbility = """
+        using Acacia.Engine;
+
+        namespace Game
+        {
+            public partial class Hero : AcaciaScript
+            {
+                [Reference] public Library.IAbility? Ability;
+            }
+        }
+        """;
 
     private static JsonDocument EcsManifestDocument(GeneratorRunResult result)
     {

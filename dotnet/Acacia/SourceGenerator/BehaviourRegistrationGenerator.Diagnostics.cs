@@ -365,7 +365,7 @@ namespace Acacia.SourceGenerator
             foreach (ReferenceTypeInfo referenceType in referenceTypes)
             {
                 sb.AppendLine(
-                    $"            ScriptReferenceRuntime.RegisterFactory(0x{referenceType.TypeId:X16}UL, Type_{referenceType.TypeId:X16}, {GeneratorStrings.Quote(referenceType.FullyQualifiedName)}, static () => new {referenceType.CodeQualifiedName}());");
+                    $"            ScriptReferenceRuntime.RegisterFactory<{referenceType.CodeQualifiedName}>(0x{referenceType.TypeId:X16}UL, Type_{referenceType.TypeId:X16}, {GeneratorStrings.Quote(referenceType.FullyQualifiedName)}, static () => new {referenceType.CodeQualifiedName}());");
             }
             sb.AppendLine("        }");
             sb.AppendLine("    }");

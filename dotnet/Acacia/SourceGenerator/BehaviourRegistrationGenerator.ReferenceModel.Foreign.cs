@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -9,6 +10,8 @@ namespace Acacia.SourceGenerator
         private sealed partial class ReferenceModelBuilder
         {
             private List<INamedTypeSymbol>? _foreignCandidates;
+            private readonly Dictionary<string, INamedTypeSymbol> _implementerNames =
+                new Dictionary<string, INamedTypeSymbol>(StringComparer.Ordinal);
 
             /// <summary>
             /// The types from referenced assemblies that may implement <paramref name="role"/>:
@@ -52,6 +55,34 @@ namespace Acacia.SourceGenerator
                     }
                 }
                 return candidates;
+            }
+
+            /// <summary>
+            /// True, after reporting it, when an accepted implementation from another assembly
+            /// already has <paramref name="candidateName"/>: both would hash to one type id, and
+            /// generated code could not name either. The accepted one is withdrawn as well.
+            /// </summary>
+            private bool HasNameConflict(
+                IFieldSymbol field,
+                INamedTypeSymbol candidate,
+                string candidateName,
+                List<ReferenceImplementerInfo> implementers)
+            {
+                if (!_implementerNames.TryGetValue(candidateName, out INamedTypeSymbol? accepted) ||
+                    SymbolEqualityComparer.Default.Equals(accepted, candidate))
+                {
+                    return false;
+                }
+                ReportUnsupported(
+                    field,
+                    $"implementation name '{candidateName}' is declared by both assembly " +
+                    $"'{accepted.ContainingAssembly?.Name}' and assembly '{candidate.ContainingAssembly?.Name}'; " +
+                    "one canonical name, and so one type id, must name one type",
+                    SourceLocation(candidate) ?? SourceLocation(accepted));
+                _queuedTypes.Remove(accepted);
+                implementers.RemoveAll(implementer =>
+                    string.Equals(implementer.FullyQualifiedName, candidateName, StringComparison.Ordinal));
+                return true;
             }
 
             private static bool IsWovenReferenceObject(INamedTypeSymbol type) =>
