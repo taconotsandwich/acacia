@@ -4,27 +4,6 @@ namespace Acacia.Engine;
 
 public abstract partial class AcaciaScript {
 
-    /// <summary>
-    /// Encode a string to the native dynamic scalar-string wire format: a
-    /// little-endian <c>Int32</c> length
-    /// prefix (<c>-1</c> for null) followed by the UTF-8 bytes.
-    /// </summary>
-    private static byte[] EncodeStringPayload(string? value)
-    {
-        if (value == null)
-        {
-            byte[] nullPayload = new byte[4];
-            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(nullPayload, -1);
-            return nullPayload;
-        }
-
-        byte[] utf8 = RuntimeReferenceGuards.StrictUtf8.GetBytes(value);
-        byte[] payload = new byte[4 + utf8.Length];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, utf8.Length);
-        utf8.CopyTo(payload, 4);
-        return payload;
-    }
-
     /// <summary>Decode the length-prefixed string wire format; a <c>-1</c> prefix is null.</summary>
     private static string? DecodeStringPayload(byte[] payload)
     {
@@ -212,11 +191,7 @@ public abstract partial class AcaciaScript {
     private static byte[] EncodeGuidArrayPayload(Guid[]? guids)
     {
         if (guids == null)
-        {
-            byte[] nullPayload = new byte[4];
-            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(nullPayload, -1);
-            return nullPayload;
-        }
+            return ScriptReferenceWireEncoding.NullPayload();
 
         byte[] payload = new byte[4 + (16 * guids.Length)];
         System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, guids.Length);

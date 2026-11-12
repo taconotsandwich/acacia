@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using Acacia.Engine.Serialization;
+using static Acacia.Engine.Serialization.ScriptReferenceWireEncoding;
 
 namespace Acacia.Engine;
 public static partial class ScriptReferenceRuntime

@@ -157,18 +157,10 @@ internal sealed partial class ScriptCollectionCodec<T>
     private InvalidOperationException Malformed(int actual, int expected)
         => new($"Native dynamic collection element tag {Tag} returned {actual} bytes; expected {expected}.");
 
-    internal static int FixedSizeForTag(byte tag) => tag switch
-    {
-        0 or 1 or 6 => 4,
-        2 or 12 or 14 => 1,
-        3 or 4 or 7 => 8,
-        5 or 15 or 16 => 2,
-        8 => 8,
-        9 => 12,
-        10 or 11 => 16,
-        AssetRefTag or NodeRefTag => 16,
-        _ => throw new ArgumentOutOfRangeException(nameof(tag), tag, "Unsupported dynamic collection scalar tag."),
-    };
+    internal static int FixedSizeForTag(byte tag) =>
+        ScriptReferenceWireEncoding.TryGetFixedWidth(tag, out int width)
+            ? width
+            : throw new ArgumentOutOfRangeException(nameof(tag), tag, "Unsupported dynamic collection scalar tag.");
 
     private static Type ClrTypeForTag(byte tag) => tag switch
     {
@@ -193,20 +185,9 @@ internal sealed partial class ScriptCollectionCodec<T>
 
     private static byte[] EncodeString(string? value)
     {
-        if (value == null)
-        {
-            byte[] nullPayload = new byte[4];
-            BinaryPrimitives.WriteInt32LittleEndian(nullPayload, -1);
-            return nullPayload;
-        }
-
         try
         {
-            int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(value);
-            byte[] payload = new byte[checked(4 + byteCount)];
-            BinaryPrimitives.WriteInt32LittleEndian(payload, byteCount);
-            RuntimeReferenceGuards.StrictUtf8.GetBytes(value, payload.AsSpan(4));
-            return payload;
+            return ScriptReferenceWireEncoding.EncodeNullableString(value);
         }
         catch (EncoderFallbackException exception)
         {
