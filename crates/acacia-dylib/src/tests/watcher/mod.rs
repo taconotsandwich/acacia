@@ -281,6 +281,9 @@ fn rescan_retries_registration_when_a_parent_directory_returns() {
     assert_eq!(wait_for_changes(&mut watcher)[0].path, path);
 }
 
+// Windows' watcher only queues an unwatch for its thread and never reports one
+// failing, so there is no failure to provoke there.
+#[cfg(not(windows))]
 #[test]
 fn unwatch_failure_is_returned_and_tracking_survives_until_repaired() {
     let (_dir, path, mut watcher) = fixture();

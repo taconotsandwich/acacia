@@ -100,7 +100,6 @@ fn test_entry_symbol_follows_the_library_file_name() {
 }
 
 #[test]
-#[cfg(unix)]
 fn test_c_plugin_loads_through_the_public_header() {
     let directory = tempfile::tempdir().expect("create temporary directory");
     let library_path = crate::support::build_c_fixture(directory.path());

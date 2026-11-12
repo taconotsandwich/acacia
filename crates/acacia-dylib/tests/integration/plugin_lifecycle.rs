@@ -68,7 +68,7 @@ impl LifecycleFixture {
 #[test]
 fn load_runs_once_and_unload_waits_for_the_last_handle() {
     let fixture = LifecycleFixture::new();
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     assert!(!image_is_loaded(&fixture.dylib));
     let mut registry = FunctionRegistry::new();
     // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
@@ -103,6 +103,20 @@ fn load_runs_once_and_unload_waits_for_the_last_handle() {
         image_is_loaded(&fixture.dylib),
         "dyld unmapped a Rust plugin"
     );
+    // Windows unmaps it, which lets a rebuild replace the file.
+    #[cfg(windows)]
+    assert!(
+        !image_is_loaded(&fixture.dylib),
+        "the last handle left the plugin mapped"
+    );
+}
+
+/// Whether this process still has the image at `path` loaded.
+#[cfg(windows)]
+fn image_is_loaded(path: &std::path::Path) -> bool {
+    // `GetModuleHandleExW` only finds an image already loaded, and dropping the
+    // reference it takes gives it back.
+    libloading::os::windows::Library::open_already_loaded(path).is_ok()
 }
 
 /// Whether this process still has the image at `path` loaded.
