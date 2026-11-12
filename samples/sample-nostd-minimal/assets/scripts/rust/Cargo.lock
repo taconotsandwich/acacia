@@ -54,6 +54,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-engine-identity",
+ "acacia-ffi-abi",
  "acacia-loader",
  "acacia-node",
  "acacia-script-rs",
@@ -119,6 +120,10 @@ dependencies = [
  "toml",
  "tracing",
 ]
+
+[[package]]
+name = "acacia-ffi-abi"
+version = "0.1.0"
 
 [[package]]
 name = "acacia-loader"
@@ -220,6 +225,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "glam",
  "xxhash-rust",
 ]

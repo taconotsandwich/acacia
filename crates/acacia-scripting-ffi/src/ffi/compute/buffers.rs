@@ -3,15 +3,17 @@ use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry, Comp
 use acacia_gpu::handle::Handle;
 use acacia_gpu::readback::{ReadbackRegistry, ReadbackRequest};
 use acacia_gpu::{BufferStore, GpuDevice};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::{StatusCode, report};
 
 fn sync_compute_buffer_to_cpu_in_world(
     world: &mut World,
     handle: Handle<ComputeBufferEntry>,
 ) -> Result<(), String> {
     let gpu_resources = RemovedComputeBufferGpuResources::take(world, true);
+    let world = &mut *gpu_resources.world;
     if let (Some(gpu), Some(buffer_store)) = (
         gpu_resources.gpu.as_ref(),
         gpu_resources.buffer_store.as_ref(),
@@ -25,14 +27,14 @@ fn sync_compute_buffer_to_cpu_in_world(
     }
 }
 
-struct RemovedComputeBufferGpuResources {
-    world: *mut World,
+struct RemovedComputeBufferGpuResources<'w> {
+    world: &'w mut World,
     gpu: Option<GpuDevice>,
     buffer_store: Option<BufferStore>,
 }
 
-impl RemovedComputeBufferGpuResources {
-    fn take(world: &mut World, include_gpu: bool) -> Self {
+impl<'w> RemovedComputeBufferGpuResources<'w> {
+    fn take(world: &'w mut World, include_gpu: bool) -> Self {
         let gpu = if include_gpu {
             world.remove_resource::<GpuDevice>()
         } else {
@@ -47,11 +49,9 @@ impl RemovedComputeBufferGpuResources {
     }
 }
 
-impl Drop for RemovedComputeBufferGpuResources {
+impl Drop for RemovedComputeBufferGpuResources<'_> {
     fn drop(&mut self) {
-        // SAFETY: created from the unique `&mut World` supplied by the FFI
-        // world callback and dropped before that callback returns.
-        let world = unsafe { &mut *self.world };
+        let world = &mut *self.world;
         if let Some(gpu) = self.gpu.take() {
             world.insert_resource(gpu);
         }
@@ -66,20 +66,15 @@ impl Drop for RemovedComputeBufferGpuResources {
 // ---------------------------------------------------------------------------
 
 /// Create a new compute buffer.
-///
-/// # Safety
-///
-/// `out_handle` must be a valid, writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_buffer_create(
+pub extern "C" fn acacia_compute_buffer_create(
     count: i32,
     stride: i32,
     buffer_type: i32,
-    out_handle: *mut u64,
+    out_handle: Out<'_, u64>,
 ) -> StatusCode {
     if out_handle.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_handle", ArgError::Null { len: None });
     }
     if count <= 0 || stride <= 0 {
         set_last_error("count and stride must be positive");
@@ -97,7 +92,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_create(
         let reg = world.resource_mut::<ComputeBufferRegistry>();
         match reg.create(count as u32, stride as u32, bt) {
             Some(handle) => {
-                unsafe { *out_handle = handle.to_bits() };
+                out_handle.write(handle.to_bits());
                 StatusCode::Ok
             }
             None => {
@@ -118,23 +113,23 @@ pub unsafe extern "C" fn acacia_compute_buffer_create(
 ///
 /// # Safety
 ///
-/// `data_ptr` must point to at least `data_len` readable bytes.
+/// `data_ptr` points to `data_len` readable bytes, or `data_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_set_data(
     handle: u64,
     data_ptr: *const u8,
     data_len: i32,
 ) -> StatusCode {
-    if data_ptr.is_null() || data_len < 0 {
-        set_last_error("null data pointer or negative length");
-        return StatusCode::InvalidArgument;
-    }
-    let slice = unsafe { std::slice::from_raw_parts(data_ptr, data_len as usize) };
+    // SAFETY: C# passes `data_ptr` as `data_len` readable bytes.
+    let data = match unsafe { slice(data_ptr, data_len) } {
+        Ok(data) => data,
+        Err(err) => return report("data_ptr", err),
+    };
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeBufferRegistry>();
-        let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
-        if reg.set_data(h, slice) {
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
+        if reg.set_data(h, data) {
             StatusCode::Ok
         } else {
             set_last_error("invalid handle or data size mismatch");
@@ -149,24 +144,25 @@ pub unsafe extern "C" fn acacia_compute_buffer_set_data(
     }
 }
 
-/// Get the data of a compute buffer.
+/// Get the data of a compute buffer, copying as much as fits in `out_ptr`.
 ///
 /// # Safety
 ///
-/// `out_ptr` must point to at least `buf_len` writable bytes.
+/// `out_ptr` points to `buf_len` writable bytes, or `buf_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_get_data(
     handle: u64,
     out_ptr: *mut u8,
     buf_len: i32,
 ) -> StatusCode {
-    if out_ptr.is_null() || buf_len < 0 {
-        set_last_error("null output pointer or negative length");
-        return StatusCode::InvalidArgument;
-    }
+    // SAFETY: C# passes `out_ptr` as `buf_len` writable bytes.
+    let out = match unsafe { out_slice(out_ptr, buf_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_ptr", err),
+    };
 
     match with_world_mut(|world| {
-        let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
         if let Err(err) = sync_compute_buffer_to_cpu_in_world(world, h) {
             set_last_error(&format!("failed to synchronize compute buffer: {err}"));
             return StatusCode::InternalError;
@@ -174,10 +170,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_data(
         let reg = world.resource::<ComputeBufferRegistry>();
         match reg.get_data(h) {
             Some(data) => {
-                let copy_len = data.len().min(buf_len as usize);
-                unsafe {
-                    std::ptr::copy_nonoverlapping(data.as_ptr(), out_ptr, copy_len);
-                }
+                let _ = copy_truncating(out, data);
                 StatusCode::Ok
             }
             None => {
@@ -195,26 +188,21 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_data(
 }
 
 /// Get the element count of a compute buffer.
-///
-/// # Safety
-///
-/// `out_count` must be a valid, writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_buffer_get_count(
+pub extern "C" fn acacia_compute_buffer_get_count(
     handle: u64,
-    out_count: *mut i32,
+    out_count: Out<'_, i32>,
 ) -> StatusCode {
     if out_count.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_count", ArgError::Null { len: None });
     }
 
     match with_world(|world| {
         let reg = world.resource::<ComputeBufferRegistry>();
-        let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
         match reg.get(h) {
             Some(entry) => {
-                unsafe { *out_count = entry.count as i32 };
+                out_count.write(entry.count as i32);
                 StatusCode::Ok
             }
             None => {
@@ -232,26 +220,21 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_count(
 }
 
 /// Get the stride of a compute buffer.
-///
-/// # Safety
-///
-/// `out_stride` must be a valid, writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_buffer_get_stride(
+pub extern "C" fn acacia_compute_buffer_get_stride(
     handle: u64,
-    out_stride: *mut i32,
+    out_stride: Out<'_, i32>,
 ) -> StatusCode {
     if out_stride.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_stride", ArgError::Null { len: None });
     }
 
     match with_world(|world| {
         let reg = world.resource::<ComputeBufferRegistry>();
-        let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
         match reg.get(h) {
             Some(entry) => {
-                unsafe { *out_stride = entry.stride as i32 };
+                out_stride.write(entry.stride as i32);
                 StatusCode::Ok
             }
             None => {
@@ -272,8 +255,9 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_stride(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
-        let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
         let mut gpu_resources = RemovedComputeBufferGpuResources::take(world, false);
+        let world = &mut *gpu_resources.world;
         let destroyed = {
             let reg = world.resource_mut::<ComputeBufferRegistry>();
             if let Some(buffer_store) = gpu_resources.buffer_store.as_mut() {
@@ -302,22 +286,17 @@ pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
 // ---------------------------------------------------------------------------
 
 /// Request a readback from a compute buffer.
-///
-/// # Safety
-///
-/// `out_handle` must be a valid, writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_readback_request_buffer(
+pub extern "C" fn acacia_readback_request_buffer(
     buffer_handle: u64,
-    out_handle: *mut u64,
+    out_handle: Out<'_, u64>,
 ) -> StatusCode {
     if out_handle.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_handle", ArgError::Null { len: None });
     }
 
     match with_world_mut(|world| {
-        let buf_h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(buffer_handle) };
+        let buf_h: Handle<ComputeBufferEntry> = Handle::from_bits(buffer_handle);
         if world
             .resource::<ComputeBufferRegistry>()
             .get(buf_h)
@@ -327,6 +306,7 @@ pub unsafe extern "C" fn acacia_readback_request_buffer(
             return StatusCode::InvalidArgument;
         }
         let mut gpu_resources = RemovedComputeBufferGpuResources::take(world, true);
+        let world = &mut *gpu_resources.world;
         let (Some(gpu), Some(buffer_store)) = (
             gpu_resources.gpu.as_ref(),
             gpu_resources.buffer_store.as_mut(),
@@ -356,7 +336,7 @@ pub unsafe extern "C" fn acacia_readback_request_buffer(
         let handle = world
             .resource_mut::<ReadbackRegistry>()
             .request_gpu_buffer(gpu, source, size);
-        unsafe { *out_handle = handle.to_bits() };
+        out_handle.write(handle.to_bits());
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -368,24 +348,20 @@ pub unsafe extern "C" fn acacia_readback_request_buffer(
 }
 
 /// Poll the status of a readback request.
-///
-/// # Safety
-///
-/// `out_status` must be a valid, writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_readback_poll(handle: u64, out_status: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> StatusCode {
     if out_status.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_status", ArgError::Null { len: None });
     }
 
     match with_world_mut(|world| {
         let gpu_resources = RemovedComputeBufferGpuResources::take(world, true);
+        let world = &mut *gpu_resources.world;
         let reg = world.resource_mut::<ReadbackRegistry>();
-        let h: Handle<ReadbackRequest> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ReadbackRequest> = Handle::from_bits(handle);
         match reg.poll(h, gpu_resources.gpu.as_ref()) {
             Some(status) => {
-                unsafe { *out_status = status as u8 };
+                out_status.write(status as u8);
                 StatusCode::Ok
             }
             None => {
@@ -402,31 +378,30 @@ pub unsafe extern "C" fn acacia_readback_poll(handle: u64, out_status: *mut u8) 
     }
 }
 
-/// Get the data from a completed readback request.
+/// Get the data from a completed readback request, copying as much as fits
+/// in `out_ptr`.
 ///
 /// # Safety
 ///
-/// `out_ptr` must point to at least `buf_len` writable bytes.
+/// `out_ptr` points to `buf_len` writable bytes, or `buf_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_readback_get_data(
     handle: u64,
     out_ptr: *mut u8,
     buf_len: i32,
 ) -> StatusCode {
-    if out_ptr.is_null() || buf_len < 0 {
-        set_last_error("null output pointer or negative length");
-        return StatusCode::InvalidArgument;
-    }
+    // SAFETY: C# passes `out_ptr` as `buf_len` writable bytes.
+    let out = match unsafe { out_slice(out_ptr, buf_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_ptr", err),
+    };
 
     match with_world(|world| {
         let reg = world.resource::<ReadbackRegistry>();
-        let h: Handle<ReadbackRequest> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ReadbackRequest> = Handle::from_bits(handle);
         match reg.get_data(h) {
             Some(data) => {
-                let copy_len = data.len().min(buf_len as usize);
-                unsafe {
-                    std::ptr::copy_nonoverlapping(data.as_ptr(), out_ptr, copy_len);
-                }
+                let _ = copy_truncating(out, data);
                 StatusCode::Ok
             }
             None => {
@@ -448,7 +423,7 @@ pub unsafe extern "C" fn acacia_readback_get_data(
 pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ReadbackRegistry>();
-        let h: Handle<ReadbackRequest> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ReadbackRequest> = Handle::from_bits(handle);
         if reg.release(h) {
             StatusCode::Ok
         } else {

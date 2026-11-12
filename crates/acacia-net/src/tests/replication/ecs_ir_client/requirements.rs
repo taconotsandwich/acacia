@@ -120,22 +120,24 @@ fn removing_direct_script_prunes_orphaned_automatic_requirements() {
         );
     }
     TEARDOWN_STORAGE.with(|observed| observed.borrow_mut().clear());
-    acacia_scripting_core::ffi::world_ptr::set_world_ptr(&mut fixture.world as *mut World);
-
-    let removal = EcsIrSnapshotBatch::new(
-        NonZeroU64::new(2).unwrap(),
-        Default::default(),
-        Vec::new(),
-        Vec::new(),
-        vec![EcsIrScriptKey::new(fixture.network_id, DEPENDENT_SCRIPT_TYPE_ID).unwrap()],
-        Vec::new(),
-    )
-    .unwrap();
-    fixture
-        .client
-        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &removal)
+    acacia_scripting_core::ffi::world_ptr::enter_world(&mut fixture.world, |scope| {
+        let removal = EcsIrSnapshotBatch::new(
+            NonZeroU64::new(2).unwrap(),
+            Default::default(),
+            Vec::new(),
+            Vec::new(),
+            vec![EcsIrScriptKey::new(fixture.network_id, DEPENDENT_SCRIPT_TYPE_ID).unwrap()],
+            Vec::new(),
+        )
         .unwrap();
-    acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
+        scope.with_mut(|world| {
+            fixture
+                .client
+                .apply_snapshot(world, fixture.peer, &fixture.catalog, &removal)
+                .unwrap();
+        });
+    })
+    .expect("no world is bound");
     TEARDOWN_STORAGE.with(|observed| {
         assert_eq!(
             observed.borrow().as_slice(),

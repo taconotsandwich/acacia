@@ -1,7 +1,8 @@
+use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use crate::LineRendererData;
 
@@ -143,20 +144,22 @@ pub extern "C" fn acacia_line_renderer3d_set_position(
     })
 }
 
-/// # Safety
-///
-/// `out_x`, `out_y`, `out_z` must each point to valid writable `f32`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_line_renderer3d_get_position(
+pub extern "C" fn acacia_line_renderer3d_get_position(
     entity: FfiEntity,
     index: i32,
-    out_x: *mut f32,
-    out_y: *mut f32,
-    out_z: *mut f32,
+    out_x: Out<'_, f32>,
+    out_y: Out<'_, f32>,
+    out_z: Out<'_, f32>,
 ) -> StatusCode {
-    if out_x.is_null() || out_y.is_null() || out_z.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+    if out_x.is_null() {
+        return report("out_x", ArgError::Null { len: None });
+    }
+    if out_y.is_null() {
+        return report("out_y", ArgError::Null { len: None });
+    }
+    if out_z.is_null() {
+        return report("out_z", ArgError::Null { len: None });
     }
 
     if index < 0 {
@@ -170,40 +173,26 @@ pub unsafe extern "C" fn acacia_line_renderer3d_get_position(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if let Some(points) = overlay_points(e) {
-            match points.get(index as usize).copied() {
-                Some(pos) => {
-                    unsafe {
-                        *out_x = pos.x;
-                        *out_y = pos.y;
-                        *out_z = pos.z;
-                    }
-                    return StatusCode::Ok;
-                }
+        let position = match overlay_points(e) {
+            Some(points) => points.get(index as usize).copied(),
+            None => match world.get_component::<LineRendererData>(e) {
+                Some(lr) => lr.get_position(index as usize),
                 None => {
-                    set_last_error("index out of bounds");
-                    return StatusCode::InvalidArgument;
-                }
-            }
-        }
-        match world.get_component::<LineRendererData>(e) {
-            Some(lr) => match lr.get_position(index as usize) {
-                Some(pos) => {
-                    unsafe {
-                        *out_x = pos.x;
-                        *out_y = pos.y;
-                        *out_z = pos.z;
-                    }
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("index out of bounds");
-                    StatusCode::InvalidArgument
+                    set_last_error("entity has no LineRendererData");
+                    return StatusCode::ComponentNotFound;
                 }
             },
+        };
+        match position {
+            Some(pos) => {
+                out_x.write(pos.x);
+                out_y.write(pos.y);
+                out_z.write(pos.z);
+                StatusCode::Ok
+            }
             None => {
-                set_last_error("entity has no LineRendererData");
-                StatusCode::ComponentNotFound
+                set_last_error("index out of bounds");
+                StatusCode::InvalidArgument
             }
         }
     }) {
@@ -215,35 +204,25 @@ pub unsafe extern "C" fn acacia_line_renderer3d_get_position(
     }
 }
 
+/// `ptr` holds `count` positions as consecutive `x, y, z` floats.
+///
 /// # Safety
 ///
-/// `ptr` must point to a contiguous array of at least `count * 3` floats.
+/// When `count` is above zero, `ptr` must point to `count * 3` readable `f32`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_line_renderer3d_set_positions(
     entity: FfiEntity,
     ptr: *const f32,
     count: i32,
 ) -> StatusCode {
-    if count < 0 {
-        set_last_error("position count cannot be negative");
-        return StatusCode::InvalidArgument;
-    }
-    if ptr.is_null() && count > 0 {
-        set_last_error("null pointer argument");
-        return StatusCode::InvalidArgument;
-    }
-    let count = count as usize;
-    let slice = if count == 0 {
-        &[][..]
-    } else {
-        unsafe { std::slice::from_raw_parts(ptr, count * 3) }
+    // SAFETY: C# passes `ptr` as `count` readable `x, y, z` triples; `[f32; 3]`
+    // has the alignment of `f32`, and `slice` checks the byte size of
+    // `count * 3` floats.
+    let points = match unsafe { abi::slice(ptr.cast::<[f32; 3]>(), count) } {
+        Ok(points) => points,
+        Err(err) => return report("ptr", err),
     };
-    let positions: Vec<glam::Vec3> = slice
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|c| glam::Vec3::new(c[0], c[1], c[2]))
-        .collect();
+    let positions: Vec<glam::Vec3> = points.iter().copied().map(glam::Vec3::from).collect();
     for (index, position) in positions.iter().copied().enumerate() {
         if let Err(status) = require_finite_vec3(position, &format!("positions[{index}]")) {
             return status;

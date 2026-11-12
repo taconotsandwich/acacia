@@ -1,5 +1,5 @@
 use std::{
-    ffi::{OsStr, OsString},
+    ffi::OsStr,
     fs,
     path::{Path, PathBuf},
     time::Duration,
@@ -8,7 +8,7 @@ use std::{
 use acacia_script_cs::hosting::hostfxr::Hostfxr;
 
 use super::*;
-use crate::executable_artifact::lock_test_environment;
+use crate::executable_artifact::{ExecutableLocations, acceptance_test_worker};
 use crate::{
     CapabilityPreflightOutcome, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId,
     ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry,
@@ -19,33 +19,6 @@ const WORKER_TIMEOUT: Duration = Duration::from_secs(600);
 
 extern "C" fn native_ffi_marker() -> u32 {
     acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
-}
-
-struct EnvironmentGuard {
-    name: &'static str,
-    previous: Option<OsString>,
-}
-
-impl EnvironmentGuard {
-    fn install(worker: &Path) -> Self {
-        let name = ExecutableRole::AcceptanceTest.environment_variable();
-        let previous = std::env::var_os(name);
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(name, worker) };
-        Self { name, previous }
-    }
-}
-
-impl Drop for EnvironmentGuard {
-    fn drop(&mut self) {
-        if let Some(previous) = &self.previous {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::set_var(self.name, previous) };
-        } else {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var(self.name) };
-        }
-    }
 }
 
 fn fixture_workspace() -> FixtureWorkspace {
@@ -61,7 +34,7 @@ fn fixture_workspace() -> FixtureWorkspace {
 }
 
 fn exact_worker_copy(parent: &Path) -> PathBuf {
-    let source = std::env::current_exe().unwrap().canonicalize().unwrap();
+    let source = acceptance_test_worker();
     let destination = parent.join(ExecutableRole::AcceptanceTest.file_name());
     fs::copy(source, &destination).unwrap();
     destination.canonicalize().unwrap()
@@ -124,14 +97,14 @@ fn capability_decision() -> CapabilityExecutionDecision {
 
 #[test]
 fn adapter_hosts_and_runs_one_exact_managed_abi_session() {
-    let _environment_lock = lock_test_environment();
     let workspace = fixture_workspace();
     let scenario_root = workspace.scenario_root().to_owned();
     let filesystem_root = workspace.working_root().to_owned();
     let worker_source_root = tempfile::tempdir().unwrap();
     let worker = exact_worker_copy(worker_source_root.path());
-    let _environment = EnvironmentGuard::install(&worker);
-    let mut resources = ScenarioAdapterResources::default();
+    let mut resources = ScenarioAdapterResources::with_executables(
+        ExecutableLocations::default().with(ExecutableRole::AcceptanceTest, worker),
+    );
     let adapter = ManagedCoreclrAdapter::install(
         ClockControl::None,
         RandomnessControl::None,

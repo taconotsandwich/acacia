@@ -1,7 +1,7 @@
 # Tilemap3D component FFI: cell reads and writes, cell bounds, the
 # tilemap-wide settings, collision and tile-property queries, coordinate
-# conversion and raycasts, plus the TileData3D codec over opaque handles.
-# Cells cross as three i32s; tile ids cross as i32 with -1 meaning
+# conversion and raycasts, plus the TileData3D codec over generational u64
+# handles. Cells cross as three i32s; tile ids cross as i32 with -1 meaning
 # "empty cell" and orientations as their u8 index below 24.
 
 [[functions]]
@@ -310,32 +310,32 @@ doc = "Cast a world-space ray through the cells, finding the first cell that hol
 
 [[functions]]
 name = "acacia_tilemap3d_tile_data_new"
-returns = "*mut void"
+returns = "u64"
 params = []
-doc = "Allocate an empty TileData3D (empty cell bounds at the origin). Returns an opaque handle; dispose with acacia_tilemap3d_tile_data_dispose."
+doc = "Allocate an empty TileData3D (empty cell bounds at the origin). Returns a handle, or 0 with the reason as the last error; dispose with acacia_tilemap3d_tile_data_dispose."
 
 [[functions]]
 name = "acacia_tilemap3d_tile_data_decode"
-returns = "*mut void"
+returns = "u64"
 params = [
     { name = "bytes_ptr", type = "*const u8" },
     { name = "bytes_len", type = "i32" },
 ]
-doc = "Decode TileData3D asset bytes into a new opaque handle, or return null with the reason as the last error. Dispose with acacia_tilemap3d_tile_data_dispose."
+doc = "Decode TileData3D asset bytes into a new handle, or return 0 with the reason as the last error. Dispose with acacia_tilemap3d_tile_data_dispose."
 
 [[functions]]
 name = "acacia_tilemap3d_tile_data_dispose"
 returns = "void"
 params = [
-    { name = "data", type = "*mut void" },
+    { name = "data", type = "u64" },
 ]
-doc = "Free a TileData3D handle from acacia_tilemap3d_tile_data_new or acacia_tilemap3d_tile_data_decode. A null handle is a no-op."
+doc = "Free a TileData3D handle from acacia_tilemap3d_tile_data_new or acacia_tilemap3d_tile_data_decode. A handle that is not live, 0 included, is a no-op."
 
 [[functions]]
 name = "acacia_tilemap3d_tile_data_encode"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*const void" },
+    { name = "data", type = "u64" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "i32" },
     { name = "out_len", type = "*mut i32" },
@@ -346,7 +346,7 @@ doc = "Encode a TileData3D handle as TileData3D asset bytes. out_len always rece
 name = "acacia_tilemap3d_tile_data_get_cell_bounds"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*const void" },
+    { name = "data", type = "u64" },
     { name = "out_bounds", type = "*mut i32", web_fixed_elements = 6 },
 ]
 doc = "Read the cell bounds of a TileData3D handle into six i32s: the min cell, then the size."
@@ -355,7 +355,7 @@ doc = "Read the cell bounds of a TileData3D handle into six i32s: the min cell, 
 name = "acacia_tilemap3d_tile_data_get_used_cell_count"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*const void" },
+    { name = "data", type = "u64" },
     { name = "out_count", type = "*mut i32" },
 ]
 doc = "Read how many cells of a TileData3D handle hold a tile."
@@ -364,7 +364,7 @@ doc = "Read how many cells of a TileData3D handle hold a tile."
 name = "acacia_tilemap3d_tile_data_get_used_cells"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*const void" },
+    { name = "data", type = "u64" },
     { name = "out_cells", type = "*mut i32" },
     { name = "capacity", type = "i32" },
     { name = "out_count", type = "*mut i32" },
@@ -375,7 +375,7 @@ doc = "Read the cells of a TileData3D handle that hold a tile as x, y, z triples
 name = "acacia_tilemap3d_tile_data_get_tile"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*const void" },
+    { name = "data", type = "u64" },
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "z", type = "i32" },
@@ -388,7 +388,7 @@ doc = "Read the cell value of a TileData3D handle: the tile id (-1 = empty) and 
 name = "acacia_tilemap3d_tile_data_set_tile"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*mut void" },
+    { name = "data", type = "u64" },
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "z", type = "i32" },
@@ -401,7 +401,7 @@ doc = "Write the tile id (-1 clears) and orientation index at a cell of a TileDa
 name = "acacia_tilemap3d_tile_data_box_fill"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*mut void" },
+    { name = "data", type = "u64" },
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "z", type = "i32" },
@@ -417,7 +417,7 @@ doc = "Write one tile id (-1 clears) and orientation to every cell of a box of a
 name = "acacia_tilemap3d_tile_data_resize_bounds"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*mut void" },
+    { name = "data", type = "u64" },
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "z", type = "i32" },
@@ -431,7 +431,7 @@ doc = "Resize the cell bounds of a TileData3D handle, keeping the tiles inside b
 name = "acacia_tilemap3d_tile_data_compress_bounds"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*mut void" },
+    { name = "data", type = "u64" },
 ]
 doc = "Shrink the cell bounds of a TileData3D handle to the cells that hold a tile, or to empty bounds at the origin when none does."
 
@@ -439,7 +439,7 @@ doc = "Shrink the cell bounds of a TileData3D handle to the cells that hold a ti
 name = "acacia_tilemap3d_tile_data_raycast"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*const void" },
+    { name = "data", type = "u64" },
     { name = "origin", type = "Vec3" },
     { name = "direction", type = "Vec3" },
     { name = "cell_size", type = "Vec3" },

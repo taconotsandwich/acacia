@@ -234,16 +234,7 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
     };
     use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
     use acacia_script_rs::ctx::ScriptSeams;
-    use acacia_scripting_core::ffi::{
-        access::ffi_entity,
-        world_ptr::{clear_world_ptr, set_world_ptr},
-    };
-    struct Binding;
-    impl Drop for Binding {
-        fn drop(&mut self) {
-            clear_world_ptr();
-        }
-    }
+    use acacia_scripting_core::ffi::{access::ffi_entity, world_ptr::enter_world};
     let mut world = World::new();
     let entity = world.spawn();
     let bridge = bridge();
@@ -268,77 +259,88 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
             .unwrap();
         interest.set_client_view(PEER, None).unwrap();
     }
-    assert!(set_world_ptr(&mut world));
-    let _binding = Binding;
-    assert_eq!(
-        acacia_net_interest_subscribe(PEER.0, ffi_entity(entity), 1),
-        0
-    );
-    net_interest_update(&mut world);
-    assert_eq!(
-        world
-            .resource::<InterestTracker>()
-            .client_set(PEER)
-            .collect::<Vec<_>>(),
-        [entity]
-    );
-    // Updating an existing actor must move its grid entry and change visibility
-    // while retaining the explicit subscription created through the Rust host.
-    for (visibility, visible) in [(2, false), (1, true), (0, true)] {
+    enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_net_interest_track(ffi_entity(entity), 500.0, 0.0, 0.0, visibility),
+            acacia_net_interest_subscribe(PEER.0, ffi_entity(entity), 1),
             0
         );
-        net_interest_update(&mut world);
-        let tracker = world.resource::<InterestTracker>();
-        assert_eq!(tracker.grid().len(), 1);
-        assert_eq!(tracker.client_set(PEER).any(|item| item == entity), visible);
-    }
-    assert_eq!(
-        acacia_net_interest_subscribe(PEER.0, ffi_entity(entity), 0),
-        0
-    );
-    assert_eq!(acacia_net_interest_view(PEER.0, 1, 0.0, 0.0, 0.0, 25.0), 0);
-    net_interest_update(&mut world);
-    assert_eq!(
-        world.resource::<InterestTracker>().client_set(PEER).count(),
-        0
-    );
-    assert_eq!(
-        acacia_net_interest_view(PEER.0, 1, 500.0, 0.0, 0.0, 25.0),
-        0
-    );
-    net_interest_update(&mut world);
-    assert_eq!(
-        world
-            .resource::<InterestTracker>()
-            .client_set(PEER)
-            .collect::<Vec<_>>(),
-        [entity]
-    );
-    assert_eq!(
-        acacia_net_interest_track(ffi_entity(entity), f32::INFINITY, 0.0, 0.0, 0),
-        acacia_scripting_core::StatusCode::InvalidArgument as u32
-    );
-    assert_eq!(
-        acacia_net_interest_view(PEER.0, 2, 0.0, 0.0, 0.0, 10.0),
-        acacia_scripting_core::StatusCode::InvalidArgument as u32
-    );
-    bridge.transition(ReplicationBridgeRole::Client, 2).unwrap();
-    assert_eq!(
-        acacia_net_interest_view(PEER.0, 0, 0.0, 0.0, 0.0, 0.0),
-        acacia_net::ffi::net_status::Conflict
-    );
-    let mut ctx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    );
-    assert!(matches!(
-        ctx.network_interest(),
-        Err(InterestError::NotAuthority)
-    ));
+        scope.with_mut(net_interest_update);
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .resource::<InterestTracker>()
+                    .client_set(PEER)
+                    .collect::<Vec<_>>(),
+                [entity]
+            );
+        });
+        // Updating an existing actor must move its grid entry and change visibility
+        // while retaining the explicit subscription created through the Rust host.
+        for (visibility, visible) in [(2, false), (1, true), (0, true)] {
+            assert_eq!(
+                acacia_net_interest_track(ffi_entity(entity), 500.0, 0.0, 0.0, visibility),
+                0
+            );
+            scope.with_mut(|world| {
+                net_interest_update(world);
+                let tracker = world.resource::<InterestTracker>();
+                assert_eq!(tracker.grid().len(), 1);
+                assert_eq!(tracker.client_set(PEER).any(|item| item == entity), visible);
+            });
+        }
+        assert_eq!(
+            acacia_net_interest_subscribe(PEER.0, ffi_entity(entity), 0),
+            0
+        );
+        assert_eq!(acacia_net_interest_view(PEER.0, 1, 0.0, 0.0, 0.0, 25.0), 0);
+        scope.with_mut(net_interest_update);
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.resource::<InterestTracker>().client_set(PEER).count(),
+                0
+            );
+        });
+        assert_eq!(
+            acacia_net_interest_view(PEER.0, 1, 500.0, 0.0, 0.0, 25.0),
+            0
+        );
+        scope.with_mut(net_interest_update);
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .resource::<InterestTracker>()
+                    .client_set(PEER)
+                    .collect::<Vec<_>>(),
+                [entity]
+            );
+        });
+        assert_eq!(
+            acacia_net_interest_track(ffi_entity(entity), f32::INFINITY, 0.0, 0.0, 0),
+            acacia_scripting_core::StatusCode::InvalidArgument as u32
+        );
+        assert_eq!(
+            acacia_net_interest_view(PEER.0, 2, 0.0, 0.0, 0.0, 10.0),
+            acacia_scripting_core::StatusCode::InvalidArgument as u32
+        );
+        bridge.transition(ReplicationBridgeRole::Client, 2).unwrap();
+        assert_eq!(
+            acacia_net_interest_view(PEER.0, 0, 0.0, 0.0, 0.0, 0.0),
+            acacia_net::ffi::net_status::Conflict
+        );
+        scope.with_mut(|world| {
+            let mut ctx = ScriptCtx::new(
+                entity,
+                0.0,
+                0.0,
+                0.0,
+                WorldAccess::from_shared(world),
+                &seams,
+            );
+            assert!(matches!(
+                ctx.network_interest(),
+                Err(InterestError::NotAuthority)
+            ));
+        });
+    })
+    .expect("no world is bound");
 }

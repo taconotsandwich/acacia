@@ -15,7 +15,8 @@ use acacia_physics2d::ffi::gravity::{
 use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_physics2d::{PhysicsBackend2D, PhysicsConfig2D};
 use acacia_physics2d_rapier::RapierBackend2D;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, StatusCode};
 use glam::Vec2;
 
@@ -34,19 +35,18 @@ fn setup_world() -> World {
 #[test]
 fn gravity_get_set_default_world() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    let new_gravity = FfiVec2 { x: 0.0, y: -42.0 };
-    assert_eq!(
-        unsafe { acacia_physics_2d_set_gravity(0, &new_gravity) },
-        StatusCode::Ok
-    );
-    let mut out = FfiVec2 { x: 0.0, y: 0.0 };
-    assert_eq!(
-        unsafe { acacia_physics_2d_get_gravity(0, &mut out) },
-        StatusCode::Ok
-    );
-    assert_eq!(out.y, -42.0);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let new_gravity = FfiVec2 { x: 0.0, y: -42.0 };
+        assert_eq!(
+            acacia_physics_2d_set_gravity(0, Some(&new_gravity)),
+            StatusCode::Ok
+        );
+        let mut out = FfiVec2 { x: 0.0, y: 0.0 };
+        assert_eq!(
+            acacia_physics_2d_get_gravity(0, Out::from(&mut out)),
+            StatusCode::Ok
+        );
+        assert_eq!(out.y, -42.0);
+    })
+    .expect("no world is bound");
 }

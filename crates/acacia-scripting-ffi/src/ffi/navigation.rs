@@ -6,12 +6,15 @@
 //! a non-zero `u64` id. The registry is guarded by a `Mutex`; the contention
 //! is low because lookups are short-lived (poll, take, destroy).
 
+use std::mem::MaybeUninit;
+
 #[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 use acacia_core::Entity;
 #[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 use acacia_scripting_core::FfiEntity;
 #[cfg(feature = "acacia-navigation2d")]
 use acacia_scripting_core::FfiVec2;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 #[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
@@ -78,70 +81,37 @@ fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
     Vec2::new(v.x, v.y)
 }
 
-#[cfg(feature = "acacia-navigation3d")]
-fn write_vec3(out: *mut FfiVec3, v: Vec3) {
-    unsafe {
-        *out = FfiVec3 {
-            x: v.x,
-            y: v.y,
-            z: v.z,
-        };
-    }
-}
-
 #[cfg(feature = "acacia-navigation2d")]
-fn write_vec2(out: *mut FfiVec2, v: Vec2) {
-    unsafe {
-        *out = FfiVec2 { x: v.x, y: v.y };
-    }
+fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
+    FfiVec2 { x: v.x, y: v.y }
 }
 
-/// Copy waypoints into the caller buffer and record total counts.
+/// Copy what fits of `path` into `out_waypoints` and record its totals.
 ///
-/// Returns the number of waypoints written (always <= capacity). When the
-/// path is longer than `capacity`, the function returns `TRUNCATED` and
-/// writes the requested total point count into `*out_count`.
-///
-/// # Safety
-///
-/// `out_waypoints` must be writable for `capacity` `FfiVec3` elements (or
-/// null when capacity == 0). The other out-pointers must each be valid or
-/// null (in which case the field is skipped).
-unsafe fn write_path_into_buffer(
+/// Returns the point count, or `TRUNCATED` when the path has more points than
+/// `capacity`. A null buffer arrives as an empty `out_waypoints`: it receives
+/// nothing and the result is still measured against `capacity`. `out_count`
+/// receives the full point count either way, so the caller can grow the buffer
+/// and retry.
+fn write_path_into_buffer(
     path: &acacia_navigation_core::NavPath3D,
-    out_waypoints: *mut FfiVec3,
+    out_waypoints: &mut [MaybeUninit<FfiVec3>],
     capacity: u32,
-    out_count: *mut u32,
-    out_is_complete: *mut u8,
-    out_total_length: *mut f32,
+    out_count: Out<'_, u32>,
+    out_is_complete: Out<'_, u8>,
+    out_total_length: Out<'_, f32>,
 ) -> i32 {
     let waypoints = path.waypoints();
-    let total = waypoints.len() as u32;
-    let writeable = total.min(capacity);
-    if !out_waypoints.is_null() && writeable > 0 {
-        for (i, w) in waypoints.iter().take(writeable as usize).enumerate() {
-            unsafe {
-                *out_waypoints.add(i) = FfiVec3 {
-                    x: w.x,
-                    y: w.y,
-                    z: w.z,
-                };
-            }
-        }
+    for (slot, &point) in out_waypoints.iter_mut().zip(waypoints) {
+        slot.write(FfiVec3::from(point));
     }
-    if !out_count.is_null() {
-        unsafe { *out_count = total };
-    }
-    if !out_is_complete.is_null() {
-        unsafe { *out_is_complete = path.is_complete() as u8 };
-    }
-    if !out_total_length.is_null() {
-        unsafe { *out_total_length = path.total_length() };
-    }
-    if total > capacity {
+    out_count.write(waypoints.len() as u32);
+    out_is_complete.write(path.is_complete() as u8);
+    out_total_length.write(path.total_length());
+    if waypoints.len() > capacity as usize {
         TRUNCATED
     } else {
-        writeable as i32
+        waypoints.len() as i32
     }
 }
 

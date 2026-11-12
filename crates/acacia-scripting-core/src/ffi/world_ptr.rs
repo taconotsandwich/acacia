@@ -1,447 +1,264 @@
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+//! The script world context: the thread-local slot through which managed
+//! callbacks reach the world that native code is running them for.
+//!
+//! The slot is a stack of frames. Every frame pointer derives from a live
+//! exclusive borrow that its owner hands over for the frame's whole lifetime
+//! and does not touch again until the frame pops. A frame lends its world to
+//! one party at a time: host code ([`WorldScope::with_mut`],
+//! [`with_active_world`]) or managed callbacks ([`with_world`],
+//! [`with_world_mut`]). When host code that holds the world crosses into
+//! managed code, [`cross_world`] pushes a nested frame derived from the
+//! host's own borrow, so a callback that re-enters always reaches the world
+//! through the borrow that is live at that moment.
+
+use std::cell::{Cell, RefCell};
 use std::marker::PhantomData;
-use std::sync::{Mutex, MutexGuard, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::ptr::NonNull;
 
 use acacia_ecs::world::World;
 
 thread_local! {
-    static WORLD_CONTEXT: RefCell<ScriptWorldContext> =
-        const { RefCell::new(ScriptWorldContext::empty()) };
+    static FRAMES: RefCell<Vec<WorldFrame>> = const { RefCell::new(Vec::new()) };
+    static NEXT_SERIAL: Cell<u64> = const { Cell::new(0) };
+    static OWNED_WORLD: RefCell<Option<InstalledWorld<World>>> = const { RefCell::new(None) };
 }
-
-static WORLD_BORROWS: OnceLock<Mutex<HashMap<usize, BorrowState>>> = OnceLock::new();
-static CLAIMED_WORLDS: OnceLock<RwLock<HashSet<usize>>> = OnceLock::new();
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BorrowState {
+    /// Nobody holds the world; managed callbacks may borrow it.
     Unborrowed,
+    /// Host code holds the world; only a crossing it makes may re-enter.
+    Host,
     Shared(usize),
     Exclusive,
-}
-
-struct ScriptWorldContext {
-    world: *mut World,
-    borrow: BorrowState,
-}
-
-impl ScriptWorldContext {
-    const fn empty() -> Self {
-        Self {
-            world: std::ptr::null_mut(),
-            borrow: BorrowState::Unborrowed,
-        }
-    }
-
-    fn can_clear(&self) -> bool {
-        matches!(self.borrow, BorrowState::Unborrowed)
-    }
-
-    fn can_set(&self, world: *mut World) -> bool {
-        if world.is_null() {
-            return self.can_clear();
-        }
-
-        self.can_clear() && self.world.is_null()
-    }
+    /// Managed code holds raw storage pointers; nothing may borrow the world.
+    Blocked,
 }
 
 #[derive(Clone, Copy)]
-enum BorrowKind {
-    Shared,
-    Exclusive,
+struct WorldFrame {
+    world: NonNull<World>,
+    serial: u64,
+    /// Whether managed callbacks may borrow this frame's world.
+    managed: bool,
+    borrow: BorrowState,
 }
 
-struct WorldBorrowGuard {
-    kind: BorrowKind,
-    ptr: *mut World,
-    _not_send: PhantomData<*mut ()>,
+fn frames_empty() -> bool {
+    FRAMES.with(|frames| frames.borrow().is_empty())
 }
 
-impl Drop for WorldBorrowGuard {
-    fn drop(&mut self) {
-        WORLD_CONTEXT.with(|ctx| {
-            let mut ctx = ctx.borrow_mut();
-            match (self.kind, ctx.borrow) {
-                (BorrowKind::Shared, BorrowState::Shared(1)) => {
-                    ctx.borrow = BorrowState::Unborrowed;
-                }
-                (BorrowKind::Shared, BorrowState::Shared(count)) if count > 1 => {
-                    ctx.borrow = BorrowState::Shared(count - 1);
-                }
-                (BorrowKind::Exclusive, BorrowState::Exclusive) => {
-                    ctx.borrow = BorrowState::Unborrowed;
-                }
-                _ => {
-                    let expected = match self.kind {
-                        BorrowKind::Shared => BorrowState::Shared(1),
-                        BorrowKind::Exclusive => BorrowState::Exclusive,
-                    };
-                    debug_assert_eq!(
-                        ctx.borrow, expected,
-                        "script world borrow state changed outside its guard"
-                    );
-                    ctx.borrow = BorrowState::Unborrowed;
-                }
-            }
+fn push_frame(world: NonNull<World>, managed: bool) -> (usize, u64) {
+    let serial = NEXT_SERIAL.with(|next| {
+        let serial = next.get();
+        next.set(serial + 1);
+        serial
+    });
+    FRAMES.with(|frames| {
+        let mut frames = frames.borrow_mut();
+        frames.push(WorldFrame {
+            world,
+            serial,
+            managed,
+            borrow: BorrowState::Unborrowed,
         });
-        release_world_borrow(self.ptr, self.kind);
+        (frames.len() - 1, serial)
+    })
+}
+
+/// Pops the frame it pushed, also while unwinding.
+struct FrameGuard {
+    depth: usize,
+    serial: u64,
+}
+
+impl FrameGuard {
+    fn push(world: NonNull<World>, managed: bool) -> Self {
+        let (depth, serial) = push_frame(world, managed);
+        Self { depth, serial }
     }
 }
 
-/// RAII guard for a scripting dispatch window.
-///
-/// Dropping this guard clears the thread-local World pointer, including during
-/// unwinding. Use this for callback dispatch paths instead of manually pairing
-/// `set_world_ptr` and `clear_world_ptr`.
-pub struct ScriptWorldContextGuard {
-    ptr: *mut World,
-    active: bool,
-    _not_send: PhantomData<*mut ()>,
-}
-
-pub struct ClaimedWorldPtr {
-    ptr: *mut World,
-    context_installed: bool,
-    _not_send: PhantomData<*mut ()>,
-}
-
-impl ClaimedWorldPtr {
-    pub fn try_clear_context(&mut self) -> bool {
-        if !self.context_installed {
-            return true;
-        }
-        let _claims = claimed_worlds_read();
-        let cleared = WORLD_CONTEXT.try_with(|ctx| {
-            let mut ctx = ctx.borrow_mut();
-            if ctx.world != self.ptr || !ctx.can_clear() {
-                return false;
-            }
-            if world_borrows()
-                .get(&world_key(self.ptr))
-                .is_some_and(|state| !matches!(state, BorrowState::Unborrowed))
-            {
-                return false;
-            }
-            ctx.world = std::ptr::null_mut();
-            true
-        });
-        let cleared = cleared.unwrap_or(true);
-        if cleared {
-            self.context_installed = false;
-        }
-        cleared
-    }
-}
-
-impl Drop for ClaimedWorldPtr {
+impl Drop for FrameGuard {
     fn drop(&mut self) {
-        let mut claims = claimed_worlds_write();
-        if self.context_installed {
-            let _ = WORLD_CONTEXT.try_with(|ctx| {
-                let mut ctx = ctx.borrow_mut();
-                debug_assert_eq!(
-                    ctx.world, self.ptr,
-                    "claimed world pointer guard found a different world"
-                );
-                debug_assert!(
-                    ctx.can_clear(),
-                    "claimed world pointer dropped while a borrow is active"
-                );
-                if ctx.world == self.ptr && ctx.can_clear() {
-                    ctx.world = std::ptr::null_mut();
-                }
-            });
-        }
-        claims.remove(&world_key(self.ptr));
-        self.context_installed = false;
-    }
-}
-
-impl Drop for ScriptWorldContextGuard {
-    fn drop(&mut self) {
-        if !self.active {
-            return;
-        }
-
-        WORLD_CONTEXT.with(|ctx| {
-            let mut ctx = ctx.borrow_mut();
-            debug_assert_eq!(
-                ctx.world, self.ptr,
-                "script world context guard cleared a different world"
-            );
+        let _ = FRAMES.try_with(|frames| {
+            let mut frames = frames.borrow_mut();
             debug_assert!(
-                ctx.can_clear(),
-                "script world context dropped while a borrow is active"
+                frames.len() == self.depth + 1 && frames[self.depth].serial == self.serial,
+                "script world frame popped out of order"
             );
-            if ctx.world == self.ptr && ctx.can_clear() {
-                ctx.world = std::ptr::null_mut();
+            frames.truncate(self.depth);
+        });
+    }
+}
+
+/// One lend of the top frame's world; restores the frame when it ends, also
+/// while unwinding.
+struct Lend {
+    depth: usize,
+    serial: u64,
+    world: NonNull<World>,
+}
+
+impl Lend {
+    fn top(admit: impl FnOnce(&WorldFrame) -> Option<BorrowState>) -> Option<Self> {
+        FRAMES.with(|frames| {
+            let mut frames = frames.borrow_mut();
+            let depth = frames.len().checked_sub(1)?;
+            let frame = &mut frames[depth];
+            frame.borrow = admit(frame)?;
+            Some(Self {
+                depth,
+                serial: frame.serial,
+                world: frame.world,
+            })
+        })
+    }
+}
+
+impl Drop for Lend {
+    fn drop(&mut self) {
+        let _ = FRAMES.try_with(|frames| {
+            let mut frames = frames.borrow_mut();
+            let frame = frames
+                .get_mut(self.depth)
+                .filter(|frame| frame.serial == self.serial);
+            debug_assert!(frame.is_some(), "script world lend outlived its frame");
+            if let Some(frame) = frame {
+                frame.borrow = match frame.borrow {
+                    BorrowState::Shared(count) if count > 1 => BorrowState::Shared(count - 1),
+                    _ => BorrowState::Unborrowed,
+                };
             }
         });
-        self.active = false;
     }
 }
 
-/// Set the thread-local World pointer. Call before dispatching into FFI code
-/// that needs World access.
+/// Host access to a world bound by [`enter_world`].
 ///
-/// Returns `false` if another World pointer is already active or if a borrow is
-/// currently in progress. Existing callers may ignore the return value; failed
-/// sets leave the current context unchanged.
-pub fn set_world_ptr(world: *mut World) -> bool {
-    let claims = claimed_worlds_read();
-    if !world.is_null() && claims.contains(&world_key(world)) {
-        return false;
-    }
-    WORLD_CONTEXT.with(|ctx| {
-        let mut ctx = ctx.borrow_mut();
-        if world.is_null() && !ctx.world.is_null() && claims.contains(&world_key(ctx.world)) {
-            return false;
-        }
-        if !ctx.can_set(world) {
-            return false;
-        }
-        ctx.world = world;
-        true
-    })
+/// A scope exists only as the `&mut` its closure receives, so it can neither
+/// outlive its frame nor leave this thread.
+pub struct WorldScope {
+    depth: usize,
+    serial: u64,
+    _not_send: PhantomData<*mut ()>,
 }
 
-/// Clear the thread-local World pointer. Call after the dispatch window ends.
+impl WorldScope {
+    /// Lend the bound world to host code. Managed callbacks cannot borrow it
+    /// meanwhile, except through a crossing `f` makes with [`cross_world`].
+    pub fn with_mut<R>(&mut self, f: impl FnOnce(&mut World) -> R) -> R {
+        let (depth, serial) = (self.depth, self.serial);
+        let lend = Lend::top(|frame| {
+            assert!(
+                frame.serial == serial && frame.borrow == BorrowState::Unborrowed,
+                "world scope at depth {depth} is not the unborrowed top frame"
+            );
+            Some(BorrowState::Host)
+        })
+        .expect("world scope outlived its frame");
+        // SAFETY: the frame pointer derives from the exclusive borrow
+        // `enter_world` took for the frame's lifetime, and the frame is lent to
+        // this call alone until `lend` drops: no managed borrow is live, and a
+        // crossing made inside `f` derives its own frame from this reference.
+        f(unsafe { &mut *lend.world.as_ptr() })
+    }
+}
+
+/// Bind `world` as this thread's script world while `f` runs.
 ///
-/// Returns `false` if a borrow or an owning claim is currently active. Existing
-/// callers may ignore the return value; failed clears leave the context unchanged.
-pub fn clear_world_ptr() -> bool {
-    let claims = claimed_worlds_read();
-    WORLD_CONTEXT.with(|ctx| {
-        let mut ctx = ctx.borrow_mut();
-        if !ctx.world.is_null() && claims.contains(&world_key(ctx.world)) {
-            return false;
-        }
-        if !ctx.can_clear() {
-            return false;
-        }
-        ctx.world = std::ptr::null_mut();
-        true
-    })
+/// Returns `None` without running `f` when a world is already bound on this
+/// thread.
+pub fn enter_world<R>(world: &mut World, f: impl FnOnce(&mut WorldScope) -> R) -> Option<R> {
+    if !frames_empty() {
+        return None;
+    }
+    let frame = FrameGuard::push(NonNull::from(world), true);
+    let mut scope = WorldScope {
+        depth: frame.depth,
+        serial: frame.serial,
+        _not_send: PhantomData,
+    };
+    Some(f(&mut scope))
+}
+
+/// Run a managed crossing that host code makes while it holds `world`.
+///
+/// When `world` is the world the top frame lent to host code, the crossing
+/// gets a nested frame derived from `world` itself, so managed callbacks reach
+/// the world through the borrow that is live. A world held by a managed
+/// borrow gets a nested frame that refuses managed access, as the borrow it
+/// stands for does. Otherwise the frames stay as they are.
+pub fn cross_world<R>(world: &mut World, cross: impl FnOnce() -> R) -> R {
+    let world = NonNull::from(world);
+    let managed = FRAMES.with(|frames| {
+        frames
+            .borrow()
+            .last()
+            .filter(|top| top.world == world)
+            .map(|top| {
+                debug_assert_ne!(
+                    top.borrow,
+                    BorrowState::Unborrowed,
+                    "host code holds a world its frame did not lend"
+                );
+                top.managed && top.borrow == BorrowState::Host
+            })
+    });
+    let Some(managed) = managed else {
+        return cross();
+    };
+    let _frame = FrameGuard::push(world, managed);
+    cross()
 }
 
 pub fn current_world_address() -> Option<usize> {
-    WORLD_CONTEXT.with(|context| {
-        let world = context.borrow().world;
-        (!world.is_null()).then_some(world as usize)
-    })
-}
-
-/// Enter a dispatch window and clear the thread-local World pointer when the
-/// returned guard is dropped.
-pub fn enter_world_ptr(world: *mut World) -> Option<ScriptWorldContextGuard> {
-    if world.is_null() {
-        return None;
-    }
-
-    let claims = claimed_worlds_read();
-    if claims.contains(&world_key(world)) {
-        return None;
-    }
-    WORLD_CONTEXT.with(|ctx| {
-        let mut ctx = ctx.borrow_mut();
-        if !ctx.can_set(world) || !ctx.world.is_null() {
-            return None;
-        }
-        ctx.world = world;
-        Some(ScriptWorldContextGuard {
-            ptr: world,
-            active: true,
-            _not_send: PhantomData,
-        })
-    })
-}
-
-/// Exclusively claim a World address until the returned guard is dropped.
-///
-/// # Safety
-///
-/// `world` must remain valid and exclusively owned until `try_clear_context`
-/// succeeds. Keep the guard alive while destroying the World so the address
-/// stays reserved, then drop the guard. Never drop it during an active
-/// `with_world` or `with_world_mut` borrow.
-pub unsafe fn claim_world_ptr(world: *mut World) -> Option<ClaimedWorldPtr> {
-    if world.is_null() {
-        return None;
-    }
-    let mut claims = claimed_worlds_write();
-    if !claims.insert(world_key(world)) {
-        return None;
-    }
-    let installed = WORLD_CONTEXT.with(|ctx| {
-        let mut ctx = ctx.borrow_mut();
-        if !ctx.can_set(world) || !ctx.world.is_null() {
-            return false;
-        }
-        ctx.world = world;
-        true
-    });
-    if !installed {
-        claims.remove(&world_key(world));
-        return None;
-    }
-    Some(ClaimedWorldPtr {
-        ptr: world,
-        context_installed: true,
-        _not_send: PhantomData,
-    })
-}
-
-pub fn is_active_world_ptr(world: *const World) -> bool {
-    if world.is_null() {
-        return false;
-    }
-    WORLD_CONTEXT.with(|context| std::ptr::eq(context.borrow().world, world.cast_mut()))
-}
-
-pub fn has_active_world_ptr() -> bool {
-    WORLD_CONTEXT.with(|context| !context.borrow().world.is_null())
-}
-
-fn world_borrows() -> MutexGuard<'static, HashMap<usize, BorrowState>> {
-    WORLD_BORROWS
-        .get_or_init(|| Mutex::new(HashMap::new()))
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-fn claimed_worlds_read() -> RwLockReadGuard<'static, HashSet<usize>> {
-    CLAIMED_WORLDS
-        .get_or_init(|| RwLock::new(HashSet::new()))
-        .read()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-fn claimed_worlds_write() -> RwLockWriteGuard<'static, HashSet<usize>> {
-    CLAIMED_WORLDS
-        .get_or_init(|| RwLock::new(HashSet::new()))
-        .write()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-fn world_key(world: *mut World) -> usize {
-    world.cast::<()>() as usize
-}
-
-fn acquire_world_borrow(world: *mut World, kind: BorrowKind) -> bool {
-    let key = world_key(world);
-    let mut borrows = world_borrows();
-
-    match (kind, borrows.get(&key).copied()) {
-        (BorrowKind::Shared, None) => {
-            borrows.insert(key, BorrowState::Shared(1));
-            true
-        }
-        (BorrowKind::Shared, Some(BorrowState::Shared(count))) => {
-            borrows.insert(key, BorrowState::Shared(count + 1));
-            true
-        }
-        (BorrowKind::Shared, Some(BorrowState::Exclusive)) => false,
-        (BorrowKind::Shared, Some(BorrowState::Unborrowed)) => {
-            borrows.insert(key, BorrowState::Shared(1));
-            true
-        }
-        (BorrowKind::Exclusive, None | Some(BorrowState::Unborrowed)) => {
-            borrows.insert(key, BorrowState::Exclusive);
-            true
-        }
-        (BorrowKind::Exclusive, Some(BorrowState::Shared(_) | BorrowState::Exclusive)) => false,
-    }
-}
-
-fn release_world_borrow(world: *mut World, kind: BorrowKind) {
-    let key = world_key(world);
-    let mut borrows = world_borrows();
-
-    match (kind, borrows.get(&key).copied()) {
-        (BorrowKind::Shared, Some(BorrowState::Shared(1))) => {
-            borrows.remove(&key);
-        }
-        (BorrowKind::Shared, Some(BorrowState::Shared(count))) if count > 1 => {
-            borrows.insert(key, BorrowState::Shared(count - 1));
-        }
-        (BorrowKind::Exclusive, Some(BorrowState::Exclusive)) => {
-            borrows.remove(&key);
-        }
-        _ => {
-            debug_assert!(
-                matches!(
-                    (kind, borrows.get(&key).copied()),
-                    (BorrowKind::Shared, Some(BorrowState::Shared(_)))
-                        | (BorrowKind::Exclusive, Some(BorrowState::Exclusive))
-                ),
-                "script world global borrow state changed outside its guard"
-            );
-            borrows.remove(&key);
-        }
-    }
-}
-
-fn borrow_world() -> Option<WorldBorrowGuard> {
-    WORLD_CONTEXT.with(|ctx| {
-        let mut ctx = ctx.borrow_mut();
-        if ctx.world.is_null() {
-            return None;
-        }
-
-        let next_local_borrow = match ctx.borrow {
-            BorrowState::Unborrowed => BorrowState::Shared(1),
-            BorrowState::Shared(count) => BorrowState::Shared(count + 1),
-            BorrowState::Exclusive => return None,
-        };
-
-        if !acquire_world_borrow(ctx.world, BorrowKind::Shared) {
-            return None;
-        }
-
-        ctx.borrow = next_local_borrow;
-
-        Some(WorldBorrowGuard {
-            kind: BorrowKind::Shared,
-            ptr: ctx.world,
-            _not_send: PhantomData,
-        })
-    })
-}
-
-fn borrow_world_mut() -> Option<WorldBorrowGuard> {
-    WORLD_CONTEXT.with(|ctx| {
-        let mut ctx = ctx.borrow_mut();
-        if ctx.world.is_null() || !matches!(ctx.borrow, BorrowState::Unborrowed) {
-            return None;
-        }
-
-        if !acquire_world_borrow(ctx.world, BorrowKind::Exclusive) {
-            return None;
-        }
-
-        ctx.borrow = BorrowState::Exclusive;
-        Some(WorldBorrowGuard {
-            kind: BorrowKind::Exclusive,
-            ptr: ctx.world,
-            _not_send: PhantomData,
-        })
+    FRAMES.with(|frames| {
+        frames
+            .borrow()
+            .last()
+            .map(|frame| frame.world.as_ptr() as usize)
     })
 }
 
 /// Execute a closure with shared access to the World.
-/// Returns None if no World pointer is currently set or a mutable borrow is
-/// active.
+/// Returns None if no World is bound or it is not available to managed
+/// callbacks.
 pub fn with_world<R>(f: impl FnOnce(&World) -> R) -> Option<R> {
-    let guard = borrow_world()?;
-    Some(f(unsafe { &*guard.ptr }))
+    let lend = Lend::top(|frame| match frame.borrow {
+        _ if !frame.managed => None,
+        BorrowState::Unborrowed => Some(BorrowState::Shared(1)),
+        BorrowState::Shared(count) => Some(BorrowState::Shared(count + 1)),
+        _ => None,
+    })?;
+    // SAFETY: the frame pointer derives from an exclusive borrow lent for the
+    // frame's lifetime, and the frame admits shared lends only while no host
+    // or exclusive lend is live.
+    Some(f(unsafe { lend.world.as_ref() }))
 }
 
 /// Execute a closure with exclusive access to the World.
-/// Returns None if no World pointer is currently set or any borrow is active.
+/// Returns None if no World is bound, it is not available to managed
+/// callbacks, or any borrow of it is active.
 pub fn with_world_mut<R>(f: impl FnOnce(&mut World) -> R) -> Option<R> {
-    let guard = borrow_world_mut()?;
-    Some(f(unsafe { &mut *guard.ptr }))
+    let lend = Lend::top(|frame| {
+        (frame.managed && frame.borrow == BorrowState::Unborrowed).then_some(BorrowState::Exclusive)
+    })?;
+    // SAFETY: the frame pointer derives from an exclusive borrow lent for the
+    // frame's lifetime, and the frame admits no other lend until `lend` drops.
+    Some(f(unsafe { &mut *lend.world.as_ptr() }))
+}
+
+/// Lend the bound world to native code that a managed callback invoked and
+/// that may itself cross back into managed code. Unlike [`with_world_mut`],
+/// crossings inside `f` may re-enter the world.
+pub fn with_active_world<R>(f: impl FnOnce(&mut World) -> R) -> Option<R> {
+    let lend = Lend::top(|frame| {
+        (frame.managed && frame.borrow == BorrowState::Unborrowed).then_some(BorrowState::Host)
+    })?;
+    // SAFETY: as in `with_world_mut`; the host lend admits managed access only
+    // through nested frames that `cross_world` derives from this reference.
+    Some(f(unsafe { &mut *lend.world.as_ptr() }))
 }
 
 /// Execute a closure while temporarily denying all script FFI world access on
@@ -449,18 +266,205 @@ pub fn with_world_mut<R>(f: impl FnOnce(&mut World) -> R) -> Option<R> {
 ///
 /// Use this around managed callbacks that receive raw ECS storage pointers. If
 /// such callbacks reenter FFI and mutate the world, archetype moves can
-/// invalidate those raw pointers. When no script world context is active this
-/// simply runs the closure.
+/// invalidate those raw pointers. When no world is bound, or host code holds
+/// it, managed access is already refused and this simply runs the closure.
 pub fn with_world_access_blocked<R>(f: impl FnOnce() -> R) -> Option<R> {
-    let context_active = WORLD_CONTEXT.with(|ctx| !ctx.borrow().world.is_null());
-    if !context_active {
-        return Some(f());
+    let top = FRAMES.with(|frames| frames.borrow().last().map(|frame| frame.borrow));
+    match top {
+        None | Some(BorrowState::Host) => Some(f()),
+        Some(BorrowState::Unborrowed) => {
+            let _lend = Lend::top(|frame| {
+                (frame.borrow == BorrowState::Unborrowed).then_some(BorrowState::Blocked)
+            })?;
+            Some(f())
+        }
+        Some(_) => None,
+    }
+}
+
+/// A boxed owner whose world stays bound as this thread's script world
+/// between host calls, for a session that managed code drives through the
+/// FFI.
+pub struct InstalledWorld<T> {
+    owner: NonNull<T>,
+    world: fn(&mut T) -> &mut World,
+    serial: Option<u64>,
+    _owns: PhantomData<Box<T>>,
+    _not_send: PhantomData<*mut ()>,
+}
+
+impl<T> InstalledWorld<T> {
+    /// Bind the world that `world` projects out of `owner`. Gives the owner
+    /// back when a world is already bound on this thread.
+    pub fn install(owner: Box<T>, world: fn(&mut T) -> &mut World) -> Result<Self, Box<T>> {
+        if !frames_empty() {
+            return Err(owner);
+        }
+        let mut installed = Self {
+            owner: NonNull::from(Box::leak(owner)),
+            world,
+            serial: None,
+            _owns: PhantomData,
+            _not_send: PhantomData,
+        };
+        let (_, serial) = push_frame(installed.project(), true);
+        installed.serial = Some(serial);
+        Ok(installed)
     }
 
-    let guard = borrow_world_mut()?;
-    let result = f();
-    drop(guard);
-    Some(result)
+    fn project(&mut self) -> NonNull<World> {
+        project(self.owner, self.world)
+    }
+
+    pub fn is_installed(&self) -> bool {
+        self.serial.is_some()
+    }
+
+    /// Lend the owner to host code. While the world is bound this requires
+    /// its frame to be the unborrowed top frame, and managed callbacks cannot
+    /// borrow the world meanwhile, except through crossings `f` makes with
+    /// [`cross_world`].
+    pub fn with_owner<R>(&mut self, f: impl FnOnce(&mut T) -> R) -> Option<R> {
+        let Some(serial) = self.serial else {
+            // SAFETY: no frame points into the owner while it is not
+            // installed, so `&mut self` is its only access path.
+            return Some(f(unsafe { self.owner.as_mut() }));
+        };
+        let lend = Lend::top(|frame| {
+            (frame.serial == serial && frame.borrow == BorrowState::Unborrowed)
+                .then_some(BorrowState::Host)
+        })?;
+        let _rebind = Rebind {
+            lend,
+            owner: self.owner,
+            world: self.world,
+        };
+        // SAFETY: the frame is lent to this call, so no managed borrow of the
+        // world is live; `_rebind` derives the frame pointer again from a fresh
+        // borrow of the owner before the frame is lent to anyone else.
+        Some(f(unsafe { self.owner.as_mut() }))
+    }
+
+    /// Unbind the world. Fails while its frame is borrowed or covered by a
+    /// nested frame; succeeds at once when it is not installed.
+    pub fn try_uninstall(&mut self) -> bool {
+        let Some(serial) = self.serial else {
+            return true;
+        };
+        let removed = FRAMES
+            .try_with(|frames| {
+                let mut frames = frames.borrow_mut();
+                let removable = frames.last().is_some_and(|top| {
+                    top.serial == serial && top.borrow == BorrowState::Unborrowed
+                });
+                if removable {
+                    frames.pop();
+                }
+                removable
+            })
+            .unwrap_or(true);
+        if removed {
+            self.serial = None;
+        }
+        removed
+    }
+
+    /// Unbind the world and give the owner back. Returns `self` while its
+    /// frame is borrowed or covered by a nested frame.
+    pub fn into_owner(mut self) -> Result<Box<T>, Self> {
+        if !self.try_uninstall() {
+            return Err(self);
+        }
+        let owner = self.owner;
+        std::mem::forget(self);
+        // SAFETY: `owner` came from `Box::leak` in `install`, no frame points
+        // into it once it is uninstalled, and forgetting `self` leaves the
+        // returned box its only owner.
+        Ok(unsafe { Box::from_raw(owner.as_ptr()) })
+    }
+
+    /// The owner, once it is no longer installed.
+    pub fn owner(&self) -> Option<&T> {
+        if self.serial.is_some() {
+            return None;
+        }
+        // SAFETY: no frame points into the owner while it is not installed,
+        // so the borrow of `self` covers every access.
+        Some(unsafe { self.owner.as_ref() })
+    }
+}
+
+impl<T> Drop for InstalledWorld<T> {
+    fn drop(&mut self) {
+        if !self.try_uninstall() {
+            // A frame still lends this world. Leaking the owner keeps that
+            // frame's pointer valid instead of leaving it dangling.
+            return;
+        }
+        // SAFETY: `owner` came from `Box::leak` in `install`, is freed only
+        // here, and no frame points into it once it is uninstalled.
+        drop(unsafe { Box::from_raw(self.owner.as_ptr()) });
+    }
+}
+
+fn project<T>(owner: NonNull<T>, world: fn(&mut T) -> &mut World) -> NonNull<World> {
+    // SAFETY: `owner` is the live allocation an `InstalledWorld` owns, and no
+    // reference into it is live while a frame pointer is derived from it.
+    NonNull::from(world(unsafe { &mut *owner.as_ptr() }))
+}
+
+/// Ends a host lend of an installed world and rebinds its frame to a pointer
+/// derived from a fresh borrow of the owner, also while unwinding.
+struct Rebind<T> {
+    lend: Lend,
+    owner: NonNull<T>,
+    world: fn(&mut T) -> &mut World,
+}
+
+impl<T> Drop for Rebind<T> {
+    fn drop(&mut self) {
+        let world = project(self.owner, self.world);
+        let (depth, serial) = (self.lend.depth, self.lend.serial);
+        let _ = FRAMES.try_with(|frames| {
+            if let Some(frame) = frames
+                .borrow_mut()
+                .get_mut(depth)
+                .filter(|frame| frame.serial == serial)
+            {
+                frame.world = world;
+            }
+        });
+    }
+}
+
+/// Bind a boxed world as this thread's script world until
+/// [`uninstall_owned_world`] frees it, and return its handle. Returns `None`
+/// when a world is already bound on this thread.
+pub fn install_owned_world(world: Box<World>) -> Option<u64> {
+    let installed = InstalledWorld::install(world, |world| world).ok()?;
+    let handle = installed.owner.as_ptr() as usize as u64;
+    let replaced = OWNED_WORLD.with(|slot| slot.borrow_mut().replace(installed));
+    drop(replaced);
+    Some(handle)
+}
+
+/// Unbind and free the world [`install_owned_world`] returned `handle` for.
+/// Refuses any other handle, and a world that is still borrowed.
+pub fn uninstall_owned_world(handle: u64) -> bool {
+    let removed = OWNED_WORLD.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let installed = slot
+            .as_mut()
+            .filter(|installed| installed.owner.as_ptr() as usize as u64 == handle)?;
+        if installed.try_uninstall() {
+            slot.take()
+        } else {
+            None
+        }
+    });
+    let uninstalled = removed.is_some();
+    drop(removed);
+    uninstalled
 }
 
 #[cfg(test)]

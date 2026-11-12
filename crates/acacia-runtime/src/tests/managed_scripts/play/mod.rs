@@ -48,41 +48,12 @@ fn replace_before_dispatch_scope(
     true
 }
 
-unsafe extern "C" fn accept_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
-    use acacia_scripting_core::script_packet::{
-        PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
-    };
-
-    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
-    let request = PacketView::decode_request(packet)
-        .expect("valid managed dispatch request")
-        .header();
-    packet.fill(0);
-    PacketHeader {
-        opcode: request.opcode,
-        flags: PACKET_FLAG_RESPONSE,
-        status: PacketStatus::Ok,
-        used_bytes: PACKET_HEADER_BYTES as u32,
-        required_bytes: PACKET_HEADER_BYTES as u32,
-        record_count: 0,
-        records_offset: 0,
-        payload_offset: 0,
-        payload_length: 0,
-        request_id: request.request_id,
-        transaction_id: 0,
-        storage_epoch: request.storage_epoch,
-    }
-    .encode(packet)
-    .expect("encode managed dispatch response");
-    u32::from(PacketStatus::Ok)
-}
-
 fn install_test_dispatch(world: &mut acacia_ecs::World) {
     world.insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
         immediate_dispatch_scope,
     ));
     let mut dispatcher = acacia_scripting_core::ScriptDispatcher::new();
-    dispatcher.dispatch_packet = Some(accept_dispatch_packet);
+    dispatcher.dispatch_packet = Some(crate::managed_scripts::test_support::accept_dispatch_packet);
     world.insert_resource(dispatcher);
     world.insert_resource(acacia_scripting_core::script_packet::ScriptStorageEpoch::default());
     world.insert_resource(acacia_scripting_core::managed_dispatch::ManagedDispatchState::default());
@@ -100,4 +71,38 @@ fn rollback_test_reload(
 
 fn entity_bits(entity: acacia_core::Entity) -> u64 {
     (u64::from(entity.generation()) << 32) | u64::from(entity.index())
+}
+
+/// The play host reports the managed load failure the reload bridge handed it,
+/// once, and falls back to the status error when there is none.
+#[test]
+fn play_load_error_reports_the_managed_message_once() {
+    use acacia_script_cs::hosting::runtime::ScriptingError;
+    use acacia_script_cs::play_load_error;
+
+    play_load_error::take();
+    assert_eq!(
+        super::managed_load_error(ScriptingError::LoadFailed(-2)).to_string(),
+        ScriptingError::LoadFailed(-2).to_string()
+    );
+
+    let message = "System.BadImageFormatException: Moment.Gameplay.dll\n";
+    // SAFETY: `message` is a live UTF-8 buffer of its length.
+    unsafe {
+        play_load_error::acacia_managed_report_play_load_error(
+            message.as_ptr(),
+            message.len() as i32,
+        )
+    };
+    assert_eq!(
+        super::managed_load_error(ScriptingError::LoadFailed(-2)).to_string(),
+        ScriptingError::ManagedLoadFailed(
+            "System.BadImageFormatException: Moment.Gameplay.dll".to_owned()
+        )
+        .to_string()
+    );
+    assert_eq!(
+        super::managed_load_error(ScriptingError::LoadFailed(-2)).to_string(),
+        ScriptingError::LoadFailed(-2).to_string()
+    );
 }

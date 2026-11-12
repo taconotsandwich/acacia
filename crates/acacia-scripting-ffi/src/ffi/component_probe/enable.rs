@@ -1,9 +1,10 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
 use acacia_scripting_core::script_commands::{self, CoreCommand};
-use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode, report};
 
 fn resolve(world: &World, entity: Entity, kind: u32) -> Result<ComponentTypeId, StatusCode> {
     if !world.is_alive(entity) {
@@ -17,7 +18,7 @@ fn resolve(world: &World, entity: Entity, kind: u32) -> Result<ComponentTypeId, 
     }
 }
 
-fn report(status: StatusCode) -> StatusCode {
+fn report_status(status: StatusCode) -> StatusCode {
     match status {
         StatusCode::EntityDead => set_last_error("entity is not alive"),
         StatusCode::ComponentNotFound => set_last_error("entity does not have requested component"),
@@ -31,22 +32,18 @@ fn report(status: StatusCode) -> StatusCode {
 }
 
 /// Read the component's own enable bit, independently of node activity.
-///
-/// # Safety
-/// `out_enabled` must be null or point to writable `FfiBool` storage.
 #[unsafe(no_mangle)]
 #[expect(
     clippy::disallowed_methods,
     reason = "the component enable FFI reads the raw enable bit"
 )]
-pub unsafe extern "C" fn acacia_component_get_enabled(
+pub extern "C" fn acacia_component_get_enabled(
     entity: FfiEntity,
     kind: u32,
-    out_enabled: *mut FfiBool,
+    out_enabled: Out<'_, FfiBool>,
 ) -> StatusCode {
     if out_enabled.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_enabled", ArgError::Null { len: None });
     }
     let entity = Entity::from(entity);
     let result = access::read_world(|world| {
@@ -62,12 +59,10 @@ pub unsafe extern "C" fn acacia_component_get_enabled(
     .unwrap_or(Err(StatusCode::InternalError));
     match result {
         Ok(enabled) => {
-            unsafe {
-                *out_enabled = enabled.into();
-            }
+            out_enabled.write(enabled.into());
             StatusCode::Ok
         }
-        Err(status) => report(status),
+        Err(status) => report_status(status),
     }
 }
 
@@ -106,7 +101,7 @@ pub extern "C" fn acacia_component_set_enabled(
             Ok(())
         })
     };
-    report(
+    report_status(
         result
             .unwrap_or(Err(StatusCode::InternalError))
             .err()

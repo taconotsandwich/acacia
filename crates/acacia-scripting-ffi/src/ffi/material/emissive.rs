@@ -1,3 +1,5 @@
+use acacia_scripting_core::abi::{out_slice, slice};
+
 use super::pbr::{read_slot, slot_word_count, write_slot};
 use super::*;
 
@@ -16,7 +18,8 @@ fn finish(status: Option<Option<StatusCode>>) -> StatusCode {
 }
 
 /// # Safety
-/// `words` must point to `word_count` writable, aligned u32 values.
+///
+/// `words` points to `word_count` writable `u32` slots, or `word_count` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_pbr_slot(
     id_lo: u64,
@@ -25,7 +28,12 @@ pub unsafe extern "C" fn acacia_material_get_pbr_slot(
     words: *mut u32,
     word_count: usize,
 ) -> StatusCode {
-    if words.is_null() || slot_word_count(slot, false) != Some(word_count) {
+    // SAFETY: C# passes `words` as `word_count` writable u32 slots.
+    let out = match unsafe { out_slice(words, word_count) } {
+        Ok(out) => out,
+        Err(err) => return report("words", err),
+    };
+    if slot_word_count(slot, false) != Some(out.len()) {
         set_last_error("invalid PBR slot or output word count");
         return StatusCode::InvalidArgument;
     }
@@ -34,15 +42,16 @@ pub unsafe extern "C" fn acacia_material_get_pbr_slot(
             set_last_error("PBR material not found in store");
             return StatusCode::InternalError;
         };
-        read_slot(mat, slot, unsafe {
-            std::slice::from_raw_parts_mut(words, word_count)
-        });
+        let mut slot_words = vec![0; out.len()];
+        read_slot(mat, slot, &mut slot_words);
+        out.write_copy_of_slice(&slot_words);
         StatusCode::Ok
     }))
 }
 
 /// # Safety
-/// `words` must point to `word_count` readable, aligned u32 values.
+///
+/// `words` points to `word_count` readable `u32` values, or `word_count` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_set_pbr_slot(
     id_lo: u64,
@@ -51,7 +60,12 @@ pub unsafe extern "C" fn acacia_material_set_pbr_slot(
     words: *const u32,
     word_count: usize,
 ) -> StatusCode {
-    if words.is_null() || slot_word_count(slot, true) != Some(word_count) {
+    // SAFETY: C# passes `words` as `word_count` readable u32 values.
+    let words = match unsafe { slice(words, word_count) } {
+        Ok(words) => words,
+        Err(err) => return report("words", err),
+    };
+    if slot_word_count(slot, true) != Some(words.len()) {
         set_last_error("invalid or read-only PBR slot or input word count");
         return StatusCode::InvalidArgument;
     }
@@ -61,9 +75,7 @@ pub unsafe extern "C" fn acacia_material_set_pbr_slot(
             return StatusCode::InternalError;
         };
         let mut candidate = mat.clone();
-        if !write_slot(&mut candidate, slot, unsafe {
-            std::slice::from_raw_parts(words, word_count)
-        }) {
+        if !write_slot(&mut candidate, slot, words) {
             set_last_error("invalid PBR slot value");
             return StatusCode::InvalidArgument;
         }

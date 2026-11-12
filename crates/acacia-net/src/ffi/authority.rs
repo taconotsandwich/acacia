@@ -1,20 +1,22 @@
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
+use acacia_scripting_core::abi::Out;
+
 use super::FfiJoinTicketValidator;
-use super::common::{map_net_error, status_invalid, status_ok, with_net, write_out};
+use super::support::{map_net_error, status_invalid, status_ok, with_net};
 use super::validator::{
     ManagedValidatorLease, register_managed_validator_lease, remove_managed_validator_lease,
 };
 use crate::{AuthHandler, TransportConfig};
 
-// The caller validates the output pointer before invoking this helper. The
-// lease owns callback admission until stop has revoked all outstanding work.
-pub(super) unsafe fn start_authority(
+// Writes the validator lease id to `output` on success. The lease owns
+// callback admission until stop has revoked all outstanding work.
+pub(super) fn start_authority(
     address: SocketAddr,
     host: bool,
     validator: Option<FfiJoinTicketValidator>,
     context: usize,
-    output: *mut u64,
+    output: Out<'_, u64>,
     transport: impl FnOnce(Arc<dyn AuthHandler>) -> TransportConfig,
 ) -> u32 {
     let Some(validator) = validator else {
@@ -36,9 +38,7 @@ pub(super) unsafe fn start_authority(
     });
     match result {
         Ok(()) => {
-            // SAFETY: the entry point checked non-null; its caller promises an
-            // aligned, exclusively writable u64 output for this call.
-            unsafe { write_out(output, lease_id) };
+            output.write(lease_id);
             status_ok()
         }
         Err(code) => {

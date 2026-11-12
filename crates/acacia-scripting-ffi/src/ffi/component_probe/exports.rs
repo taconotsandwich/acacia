@@ -1,6 +1,7 @@
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::{
     managed_component_at, managed_component_category_exists, managed_component_count,
@@ -48,19 +49,14 @@ pub extern "C" fn acacia_component_exists(entity: FfiEntity, kind: u32) -> Statu
 ///
 /// Category IDs are generated from managed component metadata:
 /// 0 = Component, followed by generated base categories such as Renderer, Collider, and Joint.
-///
-/// # Safety
-///
-/// `out_kind` must be null or point to writable `u32` storage.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_component_first(
+pub extern "C" fn acacia_component_first(
     entity: FfiEntity,
     category: u32,
-    out_kind: *mut u32,
+    out_kind: Out<'_, u32>,
 ) -> StatusCode {
     if out_kind.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_kind", ArgError::Null { len: None });
     }
 
     if !managed_component_category_exists(category) {
@@ -80,9 +76,7 @@ pub unsafe extern "C" fn acacia_component_first(
             return StatusCode::ComponentNotFound;
         };
 
-        unsafe {
-            *out_kind = kind;
-        }
+        out_kind.write(kind);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -94,19 +88,14 @@ pub unsafe extern "C" fn acacia_component_first(
 }
 
 /// Count native managed-component wrapper kinds on an entity within a category.
-///
-/// # Safety
-///
-/// `out_count` must be null or point to writable `u32` storage.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_component_count(
+pub extern "C" fn acacia_component_count(
     entity: FfiEntity,
     category: u32,
-    out_count: *mut u32,
+    out_count: Out<'_, u32>,
 ) -> StatusCode {
     if out_count.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_count", ArgError::Null { len: None });
     }
 
     if !managed_component_category_exists(category) {
@@ -122,9 +111,7 @@ pub unsafe extern "C" fn acacia_component_count(
         }
 
         let count = managed_component_count(world, e, category).unwrap_or_default();
-        unsafe {
-            *out_count = count;
-        }
+        out_count.write(count);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -136,20 +123,15 @@ pub unsafe extern "C" fn acacia_component_count(
 }
 
 /// Return one native managed-component wrapper kind by category-local index.
-///
-/// # Safety
-///
-/// `out_kind` must be null or point to writable `u32` storage.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_component_at(
+pub extern "C" fn acacia_component_at(
     entity: FfiEntity,
     category: u32,
     index: u32,
-    out_kind: *mut u32,
+    out_kind: Out<'_, u32>,
 ) -> StatusCode {
     if out_kind.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_kind", ArgError::Null { len: None });
     }
 
     if !managed_component_category_exists(category) {
@@ -169,9 +151,7 @@ pub unsafe extern "C" fn acacia_component_at(
             return StatusCode::ComponentNotFound;
         };
 
-        unsafe {
-            *out_kind = kind;
-        }
+        out_kind.write(kind);
         StatusCode::Ok
     }) {
         Some(status) => status,

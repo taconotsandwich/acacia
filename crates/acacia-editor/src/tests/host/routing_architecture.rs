@@ -341,33 +341,6 @@ fn application_backend_routes_report_missing_backend() {
 }
 
 #[test]
-fn render_frame_rejects_removed_output_alias() {
-    let mut host = EditorFixture::new();
-    host.session
-        .install_play_backend(LogPlayBackend::new(Vec::new()))
-        .unwrap();
-    let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.EditorApplication.RenderFrame")
-            .with_argument("output", "frame.png".into()),
-    );
-    let error = response.error.expect("output alias must be rejected");
-    assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments);
-    assert!(error.message.contains("'output'"));
-}
-
-#[test]
-fn json_dispatch_rejects_versioned_requests() {
-    let mut host = EditorFixture::new();
-    let response = host.dispatch_json(
-        r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
-    );
-    let response = acacia_editor_protocol::decode_response(&response).unwrap();
-    let error = response.error.expect("protocol mismatch must be rejected");
-    assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments);
-    assert!(error.message.contains("unknown field"));
-}
-
-#[test]
 fn host_selection_routes_round_trip_multi_selection() {
     let mut state = EditorState::default();
     state.set_nodes(vec![

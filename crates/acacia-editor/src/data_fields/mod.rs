@@ -142,9 +142,7 @@ pub enum DataManifestError {
         message: String,
     },
 
-    #[error(
-        "unsupported data manifest schema version {found} in `{manifest}`; expected v{expected}"
-    )]
+    #[error("data manifest `{manifest}`: unsupported version {found}; expected {expected}")]
     UnsupportedVersion {
         manifest: &'static str,
         found: u32,

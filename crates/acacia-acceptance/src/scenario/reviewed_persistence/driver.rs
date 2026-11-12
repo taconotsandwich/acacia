@@ -230,22 +230,22 @@ impl AcceptanceWorld {
                 if bytes.len() < 12 {
                     return Err("reviewed save is too short to hold its schema".to_owned());
                 }
-                bytes[8..12].copy_from_slice(&2_u32.to_le_bytes());
+                bytes[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
                 let inspected = inspect_save(&bytes)
-                    .map_err(|error| format!("inspect schema-2 save container: {error:?}"))?;
-                if inspected.format != REVIEWED_FORMAT || inspected.schema != 2 {
+                    .map_err(|error| format!("inspect maximum-schema save container: {error:?}"))?;
+                if inspected.format != REVIEWED_FORMAT || inspected.schema != u32::MAX {
                     return Err(format!(
-                        "reviewed schema-2 container is not structurally exact: {inspected:?}"
+                        "reviewed maximum-schema container is not structurally exact: {inspected:?}"
                     ));
                 }
                 if inspect_reviewed_save(&bytes)
                     != Err(ReviewedSaveError::UnsupportedSchema {
                         expected: REVIEWED_SCHEMA,
-                        actual: 2,
+                        actual: u32::MAX,
                     })
                 {
                     return Err(
-                        "independent inspector did not classify the reviewed schema-2 container"
+                        "independent inspector did not classify the reviewed maximum-schema container"
                             .to_owned(),
                     );
                 }

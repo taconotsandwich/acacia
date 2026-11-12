@@ -3,6 +3,8 @@ use crate::source_modules;
 
 #[path = "live_module_cfg.rs"]
 mod live_module_cfg;
+#[path = "live_module_predicate.rs"]
+mod live_module_predicate;
 #[path = "live_source_cfg.rs"]
 mod live_source_cfg;
 #[path = "test_layout.rs"]

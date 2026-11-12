@@ -1,6 +1,7 @@
 use acacia_ecs::World;
 use acacia_paths::AcaciaPaths;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
 
@@ -15,30 +16,26 @@ fn native_payload_lock() -> std::sync::MutexGuard<'static, ()> {
 fn quit_requests_first_exit_code() {
     let mut world = World::new();
     world.insert_resource(AppExit::default());
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(acacia_application_quit(23), StatusCode::Ok);
-    assert_eq!(acacia_application_quit(-17), StatusCode::Ok);
-    assert_eq!(world.resource::<AppExit>().exit_code(), Some(23));
-
-    clear_world_ptr();
+    enter_world(&mut world, |scope| {
+        assert_eq!(acacia_application_quit(23), StatusCode::Ok);
+        assert_eq!(acacia_application_quit(-17), StatusCode::Ok);
+        scope.with_mut(|world| assert_eq!(world.resource::<AppExit>().exit_code(), Some(23)));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn quit_without_world_returns_internal_error() {
-    clear_world_ptr();
-
     assert_eq!(acacia_application_quit(0), StatusCode::InternalError);
 }
 
 #[test]
 fn quit_without_exit_resource_returns_internal_error() {
     let mut world = World::new();
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(acacia_application_quit(0), StatusCode::InternalError);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_application_quit(0), StatusCode::InternalError);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -47,74 +44,71 @@ fn frame_modes_and_requests_share_typed_demand_state() {
     let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
     demand.take_work();
     world.insert_resource(demand.clone());
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_application_get_frame_update_mode(), 1);
+        assert_eq!(acacia_application_get_frame_render_mode(), 1);
+        assert_eq!(acacia_application_request_update(), StatusCode::Ok);
+        assert_eq!(
+            demand.take_work(),
+            acacia_app::FrameWork {
+                update: true,
+                render: false
+            }
+        );
+        assert_eq!(acacia_application_request_render(), StatusCode::Ok);
+        assert_eq!(
+            demand.take_work(),
+            acacia_app::FrameWork {
+                update: false,
+                render: true
+            }
+        );
+        assert_eq!(acacia_application_request_frame(), StatusCode::Ok);
+        assert_eq!(
+            demand.take_work(),
+            acacia_app::FrameWork {
+                update: true,
+                render: true
+            }
+        );
 
-    assert_eq!(acacia_application_get_frame_update_mode(), 1);
-    assert_eq!(acacia_application_get_frame_render_mode(), 1);
-    assert_eq!(acacia_application_request_update(), StatusCode::Ok);
-    assert_eq!(
-        demand.take_work(),
-        acacia_app::FrameWork {
-            update: true,
-            render: false
-        }
-    );
-    assert_eq!(acacia_application_request_render(), StatusCode::Ok);
-    assert_eq!(
-        demand.take_work(),
-        acacia_app::FrameWork {
-            update: false,
-            render: true
-        }
-    );
-    assert_eq!(acacia_application_request_frame(), StatusCode::Ok);
-    assert_eq!(
-        demand.take_work(),
-        acacia_app::FrameWork {
-            update: true,
-            render: true
-        }
-    );
-
-    assert_eq!(acacia_application_set_frame_update_mode(0), StatusCode::Ok);
-    assert_eq!(acacia_application_set_frame_render_mode(0), StatusCode::Ok);
-    assert_eq!(demand.update_mode(), FrameUpdateMode::Continuous);
-    assert_eq!(demand.render_mode(), FrameRenderMode::Continuous);
-
-    clear_world_ptr();
+        assert_eq!(acacia_application_set_frame_update_mode(0), StatusCode::Ok);
+        assert_eq!(acacia_application_set_frame_render_mode(0), StatusCode::Ok);
+        assert_eq!(demand.update_mode(), FrameUpdateMode::Continuous);
+        assert_eq!(demand.render_mode(), FrameRenderMode::Continuous);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn frame_mode_setters_reject_unknown_values() {
     let mut world = World::new();
     world.insert_resource(FrameDemand::default());
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(
-        acacia_application_set_frame_update_mode(2),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        acacia_application_set_frame_render_mode(u8::MAX),
-        StatusCode::InvalidArgument
-    );
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_application_set_frame_update_mode(2),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_application_set_frame_render_mode(u8::MAX),
+            StatusCode::InvalidArgument
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn frame_requests_report_missing_demand() {
     let mut world = World::new();
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(acacia_application_get_frame_update_mode(), u8::MAX);
-    assert_eq!(acacia_application_get_frame_render_mode(), u8::MAX);
-    assert_eq!(
-        acacia_application_request_frame(),
-        StatusCode::InternalError
-    );
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_application_get_frame_update_mode(), u8::MAX);
+        assert_eq!(acacia_application_get_frame_render_mode(), u8::MAX);
+        assert_eq!(
+            acacia_application_request_frame(),
+            StatusCode::InternalError
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -150,7 +144,7 @@ fn packaged_macos_paths_refuse_a_nested_helper_app() {
         ),
         None
     );
-    assert_eq!(unsafe { write_path(None, std::ptr::null_mut(), 0) }, 0);
+    assert_eq!(write_path(None, &mut []), 0);
 }
 
 #[test]
@@ -214,10 +208,39 @@ fn dropping_the_session_guard_clears_the_installed_paths() {
     assert_eq!(installed_native_payload_paths(), None);
 }
 
+/// A negative capacity is reported by name and still answers with the negated
+/// required length, as before.
+#[test]
+fn native_directories_name_a_negative_capacity() {
+    let _serialized = native_payload_lock();
+    let temp = tempfile::tempdir().unwrap();
+    let project_root = temp.path().join("Alias");
+    let user_paths = AcaciaPaths::from_root(temp.path().join("user"));
+    let installed =
+        install_editor_play_native_payload_paths(&project_root, Some(&user_paths)).unwrap();
+    let expected = editor_play_native_payload_dir(&user_paths, &project_root);
+    let required = -(expected.to_string_lossy().len() as i32);
+    let mut bytes = [0_u8; 4];
+
+    for reader in [
+        acacia_application_native_library_directory as unsafe extern "C" fn(*mut u8, i32) -> i32,
+        acacia_application_native_resource_directory,
+    ] {
+        // SAFETY: `bytes` is writable; the negative capacity is rejected before any write.
+        assert_eq!(unsafe { reader(bytes.as_mut_ptr(), -1) }, required);
+        assert_eq!(peek_last_error(), "out_buf: negative length -1");
+    }
+    assert_eq!(bytes, [0; 4]);
+
+    drop(installed);
+}
+
 fn read_native_path(reader: unsafe extern "C" fn(*mut u8, i32) -> i32) -> std::path::PathBuf {
+    // SAFETY: a null buffer with capacity zero is a length query.
     let required = unsafe { reader(std::ptr::null_mut(), 0) };
     assert!(required < 0);
     let mut bytes = vec![0_u8; (-required) as usize];
+    // SAFETY: `bytes` holds `bytes.len()` writable bytes.
     let written = unsafe { reader(bytes.as_mut_ptr(), bytes.len() as i32) };
     assert_eq!(written as usize, bytes.len());
     std::path::PathBuf::from(std::str::from_utf8(&bytes).unwrap())

@@ -10,11 +10,8 @@ coverage-rust package="":
     #!/bin/sh
     set -eu
     export CARGO_TARGET_DIR="$PWD/target/coverage"
-    # Coverage reads no debuginfo. Without it, and on Linux without the static
-    # symbol table, the acceptance tests that capture their own binary fit the
-    # executable cap, as the fixtures do.
+    # Coverage reads no debuginfo.
     export CARGO_PROFILE_DEV_DEBUG=0
-    case "$(uname -s)" in Linux) export CARGO_PROFILE_DEV_STRIP=symbols ;; esac
     mkdir -p coverage/rust
     cargo llvm-cov clean --workspace
     # The acacia-build tests run the import worker beside their own executable,

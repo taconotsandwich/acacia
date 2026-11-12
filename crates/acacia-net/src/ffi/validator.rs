@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use super::FfiJoinTicketValidator;
-use super::common::{call_join_ticket_validator, status_invalid, status_ok};
+use super::support::{status_invalid, status_ok};
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub(super) struct ManagedValidatorLease {
@@ -28,24 +28,31 @@ impl ManagedValidatorLease {
             .unwrap_or_else(|error| error.into_inner())
             .take();
     }
+
+    /// Runs the managed validator on `token` while this lease holds it, or
+    /// `None` once the lease is revoked.
+    fn validate(&self, token: &[u8]) -> Option<u8> {
+        let held = self
+            .callback
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let (callback, context) = (*held)?;
+        let len = i32::try_from(token.len()).unwrap_or(i32::MAX);
+        // SAFETY: C# keeps the callback and its managed `context` alive until
+        // it revokes this lease, and `revoke` waits for `held`, so both are
+        // live for the call; `token` spans at least `len` readable bytes until
+        // the callback returns.
+        Some(unsafe { callback(context, token.as_ptr(), len) })
+    }
 }
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 impl crate::AuthHandler for ManagedValidatorLease {
     fn authorize(&self, _addr: SocketAddr, token: &[u8]) -> crate::AuthResult {
-        let accepted = {
-            let callback = self
-                .callback
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
-            let Some((callback, context)) = *callback else {
-                return crate::AuthResult::Reject(crate::RejectReason::new(
-                    "join-ticket validator is no longer active",
-                ));
-            };
-            // SAFETY: The managed callback and context remain alive while this
-            // lease lock is held, and `token` spans the call.
-            unsafe { call_join_ticket_validator(callback, context, token) }
+        let Some(accepted) = self.validate(token) else {
+            return crate::AuthResult::Reject(crate::RejectReason::new(
+                "join-ticket validator is no longer active",
+            ));
         };
         if accepted == 1 {
             match crate::core::join_ticket::decode_validated_ticket_identity(token) {

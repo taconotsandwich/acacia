@@ -24,6 +24,11 @@ const TYPE_A: u64 = 0xa1;
 const TYPE_B: u64 = 0xb2;
 
 unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: this mock is only installed as `ScriptDispatcher::dispatch_packet`, which every
+    // native crossing (`managed_dispatch::response::invoke`, `ManagedPhasePacket`,
+    // `ManagedControlPacket`) calls with the non-null pointer and exact length of its own packet
+    // Vec, mutably borrowed for the call, so the bytes are initialized, writable, and exclusive to
+    // this callback; u8 needs no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketView::decode_request(packet).unwrap();
     assert_eq!(request.header().opcode, Opcode::DispatchControl);
@@ -285,43 +290,55 @@ fn one_off_fatal_cleans_native_ownership_without_a_second_managed_crossing() {
     let entity = world.spawn();
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     FAIL_AWAKE.store(true, Ordering::Release);
-    let world_ptr = &mut world as *mut acacia_ecs::World;
-    let _world_guard = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world_ptr).unwrap();
+    acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |scope| {
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            scope.with_mut(|world| {
+                super::super::acacia_script_attach_to_world(
+                    world,
+                    FfiEntity::from(entity),
+                    FfiScriptTypeId(TYPE_A),
+                    FfiGCHandle(501),
+                )
+            })
+        }));
 
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
-        super::super::acacia_script_attach_to_world(
-            world_ptr,
-            FfiEntity::from(entity),
-            FfiScriptTypeId(TYPE_A),
-            FfiGCHandle(501),
-        )
-    }));
-
-    assert!(result.is_err());
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, ScriptTypeId(TYPE_A))
-    );
-    assert_eq!(
-        world
-            .resource::<crate::systems::ScriptDispatchIndex>()
-            .len(),
-        0
-    );
-    assert!(!packet::script_owner_revision_exists_for_test(
-        &world,
-        entity_bits,
-        TYPE_A,
-    ));
-    let controls = CONTROLS.lock().unwrap().clone();
-    assert_eq!(
-        controls,
-        vec![
-            ScriptDispatchControl::BindAttachment,
-            ScriptDispatchControl::Awake,
-        ]
-    );
-    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
-    assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 2);
+        assert!(result.is_err());
+        scope.with_mut(|world| {
+            assert!(
+                !world
+                    .resource::<ManagedScriptStore>()
+                    .contains(entity, ScriptTypeId(TYPE_A))
+            );
+        });
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .resource::<crate::systems::ScriptDispatchIndex>()
+                    .len(),
+                0
+            );
+        });
+        scope.with_mut(|world| {
+            assert!(!packet::script_owner_revision_exists_for_test(
+                world,
+                entity_bits,
+                TYPE_A,
+            ));
+        });
+        let controls = CONTROLS.lock().unwrap().clone();
+        assert_eq!(
+            controls,
+            vec![
+                ScriptDispatchControl::BindAttachment,
+                ScriptDispatchControl::Awake,
+            ]
+        );
+        scope.with_mut(|world| {
+            assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world))
+        });
+        scope.with_mut(|world| {
+            assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 2)
+        });
+    })
+    .expect("no world is bound");
 }

@@ -58,6 +58,20 @@ fn codec_round_trips_canonical_abi() {
 }
 
 #[test]
+fn decoder_rejects_unsupported_version() {
+    let mut encoded = encode_metal_backend_abi(&fixture()).unwrap();
+    assert_eq!(&encoded[4..8], &VERSION.to_le_bytes());
+    encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert_eq!(
+        decode_metal_backend_abi(&encoded).unwrap_err().to_string(),
+        format!(
+            "Metal shader ABI: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
+}
+
+#[test]
 fn codec_round_trips_final_entry_with_only_a_binding_collection() {
     let mut expected = fixture();
     let entry = &mut expected.shader.entry_points[0];

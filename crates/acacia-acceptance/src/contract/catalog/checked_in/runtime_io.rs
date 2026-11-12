@@ -170,7 +170,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             observations: &[
                 text(
                     "load.error-class",
-                    "typed unsupported-schema error with actual schema version 2",
+                    "typed unsupported-schema error with actual schema version u32::MAX",
                 ),
                 text(
                     "live-state.projection-digest",
@@ -178,16 +178,16 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                 ),
                 text(
                     "save-slot.digest",
-                    "equals recorded schema-2 container digest D",
+                    "equals recorded maximum-schema container digest D",
                 ),
             ],
             controls: &[
                 ControlSpec {
-                    id: "control.persistence-unsupported-schema-rollback.accepts-schema-two",
-                    mutation_id: "mutation.persistence-unsupported-schema-rollback.accepts-schema-two",
+                    id: "control.persistence-unsupported-schema-rollback.accepts-maximum-schema",
+                    mutation_id: "mutation.persistence-unsupported-schema-rollback.accepts-maximum-schema",
                     observation_id: "load.error-class",
-                    mutation: "replace the typed schema-2 rejection with an accepted load outcome",
-                    expected_detection: "the shared rollback qualifier rejects the accepted schema-2 outcome",
+                    mutation: "replace the typed maximum-schema rejection with an accepted load outcome",
+                    expected_detection: "the shared rollback qualifier rejects the accepted maximum-schema outcome",
                 },
                 ControlSpec {
                     id: "control.persistence-unsupported-schema-rollback.commits-live-state",

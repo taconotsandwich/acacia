@@ -190,11 +190,14 @@ impl EditorNdjsonProcessAdapter {
             .map_err(|error| format!("copy independent editor NDJSON fixture: {error}"))?;
         let filesystem_root = workspace.working_root().to_owned();
         let scenario_root = workspace.scenario_root().to_owned();
-        let retained_cli = RequiredExecutableArtifact::from_environment(ExecutableRole::AcaciaCli)
+        let retained_cli = resources
+            .executables()
+            .capture(ExecutableRole::AcaciaCli)
             .map_err(|error| format!("capture exact Acacia CLI: {error}"))?;
-        let retained_import_worker =
-            RequiredExecutableArtifact::from_environment(ExecutableRole::ImportWorker)
-                .map_err(|error| format!("capture exact editor import worker: {error}"))?;
+        let retained_import_worker = resources
+            .executables()
+            .capture(ExecutableRole::ImportWorker)
+            .map_err(|error| format!("capture exact editor import worker: {error}"))?;
         let hosted_cli = retained_cli
             .copy_into(&scenario_root)
             .map_err(|error| format!("host exact Acacia CLI: {error}"))?;

@@ -11,7 +11,7 @@ use acacia_asset::{
 use acacia_import_protocol::{
     CoordinatorFrame, ImporterInvocation, ImporterInvocationOutcome, SessionToken, WorkerFrame,
     WorkerInitialization, read_worker_frame, read_worker_hello, validate_failure_match,
-    validate_operation_match, write_coordinator_frame,
+    validate_operation_match, write_coordinator_frame, write_session_token,
 };
 
 use super::super::process_error::{InvocationError, WorkerStartupError, WorkerTransportError};
@@ -205,6 +205,12 @@ fn startup_handshake(
     initialization: &WorkerInitialization,
     expected_build_identity: String,
 ) -> Result<ImporterCatalog, WorkerStartupError> {
+    write_shared_session_token(stdin, token).map_err(|source| {
+        WorkerStartupError::WriteSessionToken {
+            path: executable.to_path_buf(),
+            source,
+        }
+    })?;
     let hello = read_worker_hello(stdout).map_err(|source| WorkerStartupError::ReadHello {
         path: executable.to_path_buf(),
         source,
@@ -215,12 +221,14 @@ fn startup_handshake(
             path: executable.to_path_buf(),
             source,
         })?;
-    write_shared_frame(stdin, &CoordinatorFrame::Initialize(initialization.clone())).map_err(
-        |source| WorkerStartupError::WriteInitialization {
-            path: executable.to_path_buf(),
-            source,
-        },
-    )?;
+    write_shared_frame(
+        stdin,
+        &CoordinatorFrame::Initialize(Box::new(initialization.clone())),
+    )
+    .map_err(|source| WorkerStartupError::WriteInitialization {
+        path: executable.to_path_buf(),
+        source,
+    })?;
     let ready = match read_worker_frame(stdout).map_err(|source| WorkerStartupError::ReadReady {
         path: executable.to_path_buf(),
         source,
@@ -259,6 +267,16 @@ fn startup_handshake(
             source,
         })?;
     Ok(ready.catalog().clone())
+}
+
+fn write_shared_session_token(
+    stdin: &Mutex<impl Write>,
+    token: &SessionToken,
+) -> Result<(), acacia_import_protocol::FrameError> {
+    let mut stdin = stdin.lock().map_err(|_| {
+        std::io::Error::other("import worker stdin lock was poisoned before the session token")
+    })?;
+    write_session_token(&mut *stdin, token)
 }
 
 fn write_shared_frame(

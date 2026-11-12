@@ -14,6 +14,8 @@
 //! `Zone3D`. The core assumes no renderer and no audio, and a zone is not a
 //! physics trigger: it is evaluated on demand, never by contact events.
 
+#![forbid(unsafe_code)]
+
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod evaluate;
 mod loader;

@@ -135,11 +135,23 @@ impl fmt::Display for ParseArgsError {
     }
 }
 
-pub fn parse_args(argc: c_int, argv: *const *const c_char) -> Result<ShellArgs, ParseArgsError> {
-    if argc < 1 || argv.is_null() {
-        return Err(ParseArgsError::InvalidArgv);
-    }
+/// Parses the process arguments into the shell options.
+///
+/// # Safety
+///
+/// `argv` must be the C runtime's argument vector for `argc`: null, or `argc`
+/// readable pointers that are each null or point at a NUL-terminated string,
+/// all valid and unmodified for the call.
+pub unsafe fn parse_args(
+    argc: c_int,
+    argv: *const *const c_char,
+) -> Result<ShellArgs, ParseArgsError> {
+    // SAFETY: parse_args has the same argc/argv contract as Argv::new.
+    let argv = unsafe { Argv::new(argc, argv) }?;
+    parse_argv(&argv)
+}
 
+fn parse_argv(argv: &Argv<'_>) -> Result<ShellArgs, ParseArgsError> {
     let mut parsed = ShellArgs {
         ticks: None,
         delta_ns: DEFAULT_DELTA_NS,
@@ -147,12 +159,12 @@ pub fn parse_args(argc: c_int, argv: *const *const c_char) -> Result<ShellArgs, 
         seed: seed_from_env_or_clock(),
     };
     let mut index = 1usize;
-    while index < argc as usize {
-        let option = argv_string(argv, index)?;
+    while index < argv.len() {
+        let option = argv.string(index)?;
         index += 1;
         match option.as_str() {
             "--ticks" => {
-                let value = next_value(argc, argv, &mut index, "--ticks")?;
+                let value = next_value(argv, &mut index, "--ticks")?;
                 parsed.ticks = Some(
                     value
                         .parse()
@@ -160,16 +172,16 @@ pub fn parse_args(argc: c_int, argv: *const *const c_char) -> Result<ShellArgs, 
                 );
             }
             "--delta-ns" => {
-                let value = next_value(argc, argv, &mut index, "--delta-ns")?;
+                let value = next_value(argv, &mut index, "--delta-ns")?;
                 parsed.delta_ns = value
                     .parse()
                     .map_err(|_| ParseArgsError::InvalidValue("--delta-ns"))?;
             }
             "--data-dir" => {
-                parsed.data_dir = Some(next_value(argc, argv, &mut index, "--data-dir")?);
+                parsed.data_dir = Some(next_value(argv, &mut index, "--data-dir")?);
             }
             "--seed" => {
-                let value = next_value(argc, argv, &mut index, "--seed")?;
+                let value = next_value(argv, &mut index, "--seed")?;
                 parsed.seed = parse_seed(&value).ok_or(ParseArgsError::InvalidValue("--seed"))?;
             }
             _ => return Err(ParseArgsError::UnknownArgument(option)),
@@ -230,8 +242,10 @@ pub fn seed_from_env_or_clock() -> [u8; 16] {
         return seed;
     }
 
-    // SAFETY: zero is a valid initial bit pattern for timespec before clock_gettime fills it.
-    let mut now: libc::timespec = unsafe { core::mem::zeroed() };
+    let mut now = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
     // SAFETY: now points to writable timespec storage.
     let _ = unsafe { libc::clock_gettime(libc::CLOCK_REALTIME, &mut now) };
     // SAFETY: getpid has no preconditions.
@@ -247,16 +261,20 @@ pub fn seed_from_env_or_clock() -> [u8; 16] {
     seed
 }
 
-pub fn run(argc: c_int, argv: *const *const c_char) -> c_int {
-    let args = match parse_args(argc, argv) {
-        Ok(args) => args,
-        Err(error) => {
-            report("acacia-boot: ", &error);
-            return EX_USAGE;
-        }
-    };
-    let argv0 = match argv_cstr(argc, argv, 0) {
-        Ok(argv0) => argv0,
+/// Runs the desktop shell: parses the arguments, loads the content image and
+/// boots it, returning the process exit code.
+///
+/// # Safety
+///
+/// `argv` must be the C runtime's argument vector for `argc`: null, or `argc`
+/// readable pointers that are each null or point at a NUL-terminated string,
+/// all valid and unmodified for the call.
+pub unsafe fn run(argc: c_int, argv: *const *const c_char) -> c_int {
+    // SAFETY: run has the same argc/argv contract as Argv::new.
+    let parsed =
+        unsafe { Argv::new(argc, argv) }.and_then(|argv| Ok((parse_argv(&argv)?, argv.cstr(0)?)));
+    let (args, argv0) = match parsed {
+        Ok(parsed) => parsed,
         Err(error) => {
             report("acacia-boot: ", &error);
             return EX_USAGE;
@@ -341,41 +359,63 @@ fn report(prefix: &str, error: &impl fmt::Display) {
 }
 
 fn next_value(
-    argc: c_int,
-    argv: *const *const c_char,
+    argv: &Argv<'_>,
     index: &mut usize,
     option: &'static str,
 ) -> Result<String, ParseArgsError> {
-    if *index >= argc as usize {
+    if *index >= argv.len() {
         return Err(ParseArgsError::MissingValue(option));
     }
-    let value = argv_string(argv, *index)?;
+    let value = argv.string(*index)?;
     *index += 1;
     Ok(value)
 }
 
-fn argv_string(argv: *const *const c_char, index: usize) -> Result<String, ParseArgsError> {
-    argv_cstr(c_int::MAX, argv, index)?
-        .to_str()
-        .map(str::to_string)
-        .map_err(|_| ParseArgsError::InvalidUtf8)
+/// The C runtime's argument vector, cut to its first `argc` entries.
+///
+/// Every read goes through the slice, so none can pass `argc`, and every
+/// string it hands out borrows for `'a`, the lifetime `Argv::new` was given.
+struct Argv<'a> {
+    entries: &'a [*const c_char],
 }
 
-fn argv_cstr(
-    argc: c_int,
-    argv: *const *const c_char,
-    index: usize,
-) -> Result<&'static CStr, ParseArgsError> {
-    if argv.is_null() || index >= argc as usize {
-        return Err(ParseArgsError::InvalidArgv);
+impl<'a> Argv<'a> {
+    /// # Safety
+    ///
+    /// A non-null `argv` must name `argc` readable pointers, each null or
+    /// pointing at a NUL-terminated string, and the pointers and strings must
+    /// stay valid and unmodified for `'a`.
+    unsafe fn new(argc: c_int, argv: *const *const c_char) -> Result<Self, ParseArgsError> {
+        let len = usize::try_from(argc).map_err(|_| ParseArgsError::InvalidArgv)?;
+        if len == 0 || argv.is_null() {
+            return Err(ParseArgsError::InvalidArgv);
+        }
+        // SAFETY: the caller promises argc readable, unmodified pointers at the
+        // non-null argv for 'a.
+        let entries = unsafe { core::slice::from_raw_parts(argv, len) };
+        Ok(Self { entries })
     }
-    // SAFETY: the process entrypoint supplies argc readable pointers in argv.
-    let argument = unsafe { *argv.add(index) };
-    if argument.is_null() {
-        return Err(ParseArgsError::InvalidArgv);
+
+    fn len(&self) -> usize {
+        self.entries.len()
     }
-    // SAFETY: process argument pointers name NUL-terminated strings for the process lifetime.
-    Ok(unsafe { CStr::from_ptr(argument) })
+
+    fn cstr(&self, index: usize) -> Result<&'a CStr, ParseArgsError> {
+        let argument = *self.entries.get(index).ok_or(ParseArgsError::InvalidArgv)?;
+        if argument.is_null() {
+            return Err(ParseArgsError::InvalidArgv);
+        }
+        // SAFETY: Argv::new's caller promised every non-null entry points at a
+        // NUL-terminated string that stays valid and unmodified for 'a.
+        Ok(unsafe { CStr::from_ptr(argument) })
+    }
+
+    fn string(&self, index: usize) -> Result<String, ParseArgsError> {
+        self.cstr(index)?
+            .to_str()
+            .map(str::to_string)
+            .map_err(|_| ParseArgsError::InvalidUtf8)
+    }
 }
 
 fn parse_seed(value: &str) -> Option<[u8; 16]> {

@@ -7,6 +7,8 @@
 //! versioning, and whole-set validation -- and must never be reachable from a
 //! shipped-runtime dependency path.
 
+#![forbid(unsafe_code)]
+
 use std::collections::HashMap;
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorError, DescriptorId, DescriptorKey};
@@ -14,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
-    #[error("descriptor manifest version {actual} is not supported; expected {expected}")]
+    #[error("descriptor manifest: unsupported version {actual}; expected {expected}")]
     UnsupportedVersion { expected: u32, actual: u32 },
 
     #[error("descriptor conflict for key '{key}'")]

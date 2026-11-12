@@ -112,12 +112,14 @@ impl EditorUiAdapter {
         containment
             .validate_complete_descendant_containment()
             .map_err(|error| format!("validate process-containment lease: {error}"))?;
-        let retained_driver =
-            RequiredExecutableArtifact::from_environment(ExecutableRole::EditorUiDriver)
-                .map_err(|error| format!("capture exact editor UI driver: {error}"))?;
-        let retained_import_worker =
-            RequiredExecutableArtifact::from_environment(ExecutableRole::ImportWorker)
-                .map_err(|error| format!("capture exact editor import worker: {error}"))?;
+        let retained_driver = resources
+            .executables()
+            .capture(ExecutableRole::EditorUiDriver)
+            .map_err(|error| format!("capture exact editor UI driver: {error}"))?;
+        let retained_import_worker = resources
+            .executables()
+            .capture(ExecutableRole::ImportWorker)
+            .map_err(|error| format!("capture exact editor import worker: {error}"))?;
         let hosted_driver = retained_driver
             .copy_into(scenario_root)
             .map_err(|error| format!("host exact editor UI driver: {error}"))?;

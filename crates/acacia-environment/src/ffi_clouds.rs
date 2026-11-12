@@ -58,32 +58,24 @@ impl From<FfiVolumetricClouds> for VolumetricClouds {
 }
 
 /// Read the entity's cloud layer.
-///
-/// # Safety
-/// `out_data` must be null or valid for a write of one cloud struct.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_clouds_get(
+pub extern "C" fn acacia_environment_clouds_get(
     entity: FfiEntity,
-    out_data: *mut FfiVolumetricClouds,
+    out_data: Out<'_, FfiVolumetricClouds>,
 ) -> StatusCode {
-    // SAFETY: forwarded from the caller's contract.
-    unsafe { get_component::<VolumetricClouds, _>(entity, out_data) }
+    get_component::<VolumetricClouds, _>(entity, out_data)
 }
 
 /// Validate and replace the entity's cloud layer atomically.
-///
-/// # Safety
-/// `data` must be null or valid for a read of one cloud struct.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_clouds_set(
+pub extern "C" fn acacia_environment_clouds_set(
     entity: FfiEntity,
-    data: *const FfiVolumetricClouds,
+    data: In<'_, FfiVolumetricClouds>,
 ) -> StatusCode {
-    // SAFETY: a non-null pointer is readable under the caller's contract.
-    if !data.is_null() && unsafe { (*data).cast_shadows } > 1 {
-        set_last_error("VolumetricClouds cast_shadows must be zero or one");
-        return StatusCode::InvalidArgument;
-    }
-    // SAFETY: forwarded from the caller's contract.
-    unsafe { set_component(entity, data, VolumetricClouds::validate) }
+    set_component(entity, data, |data: FfiVolumetricClouds| {
+        if data.cast_shadows > 1 {
+            return Err("VolumetricClouds cast_shadows must be zero or one".to_string());
+        }
+        checked(data, VolumetricClouds::validate).map_err(|invalid| invalid.to_string())
+    })
 }

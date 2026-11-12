@@ -73,6 +73,9 @@ fn borrowed_get_points_into_the_original_payload() {
     let element = array_get_element_slice(&payload, DYNAMIC_TAG_I32, 1).unwrap();
 
     assert_eq!(element, 20i32.to_le_bytes());
+    // SAFETY: `payload` is the live 16-byte buffer `i32_array(&[10, 20, 30])` built (a 4-byte count
+    // plus three 4-byte elements), so offset 8, where element 1 starts, stays inside that one
+    // allocation; the pointer is only compared, never read.
     assert_eq!(element.as_ptr(), unsafe { payload.as_ptr().add(8) });
 }
 

@@ -7,7 +7,13 @@ publish = false
 [dependencies]
 acacia-video = { path = "../acacia-video", default-features = false }
 
+[target.'cfg(all(target_vendor = "apple", target_arch = "aarch64", not(any(target_os = "watchos", target_os = "tvos"))))'.dependencies]
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["CFArray", "CFData", "CFDictionary", "CFNumber", "CFString", "std"] }
+
 [dev-dependencies]
 # The conformance suite, the committed fixtures, and the rav1d references
 # this backend is judged against. Every backend uses the same ones.
 acacia-video-fixtures = { path = "../acacia-video-fixtures", default-features = false }
+
+[lints]
+workspace = true

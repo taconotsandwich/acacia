@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{MANIFEST_FILE, sha256};
+use super::{MANIFEST_FILE, MANIFEST_SCHEMA, sha256};
 use crate::author::GeneratedAuthorMedia;
 use crate::generate::GeneratedFixtures;
 
@@ -42,6 +42,7 @@ impl PreservedEntries {
                 path.display()
             )
         })?;
+        check_schema(&manifest)?;
         Ok(Self {
             fixtures: preserve_absent_entries(
                 output,
@@ -76,6 +77,16 @@ pub(super) fn write_entry(json: &mut String, entry: &Value, comma: bool) -> Resu
         .expect("write to String");
     }
     Ok(())
+}
+
+fn check_schema(manifest: &Value) -> Result<(), String> {
+    match manifest.get("schema") {
+        None => Err("fixture manifest: version is missing".to_owned()),
+        Some(found) if found.as_u64() == Some(MANIFEST_SCHEMA) => Ok(()),
+        Some(found) => Err(format!(
+            "fixture manifest: unsupported version {found}; expected {MANIFEST_SCHEMA}"
+        )),
+    }
 }
 
 fn preserve_absent_entries<'a>(

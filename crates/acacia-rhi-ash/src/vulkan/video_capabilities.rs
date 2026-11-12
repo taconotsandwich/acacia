@@ -5,7 +5,7 @@ use super::{
     device::VulkanDevice,
     features::has_extension,
     instance::VulkanError,
-    video_decode_queue::{VideoQueueFamily, video_queue_families},
+    video_decode_queue::{AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_families},
 };
 
 impl VulkanDevice {
@@ -71,16 +71,14 @@ fn av1_video_decode_support(
         return Ok(Fact::exact(false));
     }
 
-    let result = query_av1_video_capabilities(entry, instance, physical_device);
-    if result == vk::Result::SUCCESS {
-        Ok(Fact::exact(true))
-    } else if is_unsupported_video_profile_result(result) {
-        Ok(Fact::exact(false))
-    } else {
-        Err(
-            VulkanError::from_vk("query Vulkan AV1 video decode capabilities", result)
-                .to_rhi_error(),
+    match query_av1_video_capabilities(entry, instance, physical_device) {
+        Ok(_) => Ok(Fact::exact(true)),
+        Err(result) if is_unsupported_video_profile_result(result) => Ok(Fact::exact(false)),
+        Err(result) => Err(VulkanError::from_vk(
+            "query Vulkan AV1 video decode capabilities",
+            result,
         )
+        .to_rhi_error()),
     }
 }
 
@@ -97,11 +95,50 @@ fn has_av1_video_decode_queue(
         .any(VideoQueueFamily::decodes_av1)
 }
 
-fn query_av1_video_capabilities(
+/// What a physical device reports for AV1 Main 8-bit 4:2:0 decode, copied out
+/// of the capability query's output chain.
+#[derive(Clone, Copy)]
+pub struct Av1DecodeCapabilities {
+    /// `VkVideoCapabilitiesKHR::flags`.
+    pub flags: vk::VideoCapabilityFlagsKHR,
+    /// `VkVideoCapabilitiesKHR::minBitstreamBufferSizeAlignment`.
+    pub min_bitstream_buffer_size_alignment: vk::DeviceSize,
+    /// `VkVideoCapabilitiesKHR::minCodedExtent`.
+    pub min_coded_extent: vk::Extent2D,
+    /// `VkVideoCapabilitiesKHR::maxCodedExtent`.
+    pub max_coded_extent: vk::Extent2D,
+    /// `VkVideoCapabilitiesKHR::maxDpbSlots`.
+    pub max_dpb_slots: u32,
+    /// `VkVideoCapabilitiesKHR::maxActiveReferencePictures`.
+    pub max_active_reference_pictures: u32,
+    /// `VkVideoCapabilitiesKHR::stdHeaderVersion`.
+    pub std_header_version: vk::ExtensionProperties,
+    /// `VkVideoDecodeCapabilitiesKHR::flags`.
+    pub decode_flags: vk::VideoDecodeCapabilityFlagsKHR,
+    /// `VkVideoDecodeAV1CapabilitiesKHR::maxLevel`.
+    pub max_level: vk::native::StdVideoAV1Level,
+}
+
+/// Runs `vkGetPhysicalDeviceVideoCapabilitiesKHR` for AV1 Main 8-bit 4:2:0
+/// on a physical device of the live `instance`.
+///
+/// A device that lacks one of the AV1 video decode extensions is answered
+/// with `VK_ERROR_EXTENSION_NOT_PRESENT` before the query runs; any other
+/// result that is not `VK_SUCCESS` is returned unchanged.
+pub(super) fn query_av1_video_capabilities(
     entry: &ash::Entry,
     instance: &ash::Instance,
     physical_device: vk::PhysicalDevice,
-) -> vk::Result {
+) -> Result<Av1DecodeCapabilities, vk::Result> {
+    // SAFETY: the physical device belongs to this live instance and ash owns
+    // the temporary extension-property storage.
+    let extensions = unsafe { instance.enumerate_device_extension_properties(physical_device) }?;
+    if AV1_DECODE_EXTENSIONS
+        .iter()
+        .any(|extension| !has_extension(&extensions, extension))
+    {
+        return Err(vk::Result::ERROR_EXTENSION_NOT_PRESENT);
+    }
     let mut av1_profile = vk::VideoDecodeAV1ProfileInfoKHR::default()
         .std_profile(vk::native::StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN)
         .film_grain_support(false);
@@ -117,15 +154,31 @@ fn query_av1_video_capabilities(
         .push_next(&mut decode_capabilities)
         .push_next(&mut av1_capabilities);
     let video_queue = ash::khr::video_queue::Instance::new(entry, instance);
-    // SAFETY: the selected physical device and every initialized input/output
-    // chain node remain alive for this synchronous query.
-    unsafe {
+    // SAFETY: the physical device of this live instance reports every AV1
+    // video decode extension, so each node of both chains is a valid structure
+    // for the query, and the nodes stay alive until it returns.
+    let result = unsafe {
         (video_queue.fp().get_physical_device_video_capabilities_khr)(
             physical_device,
             &profile,
             &mut capabilities,
         )
+    };
+    if result != vk::Result::SUCCESS {
+        return Err(result);
     }
+    // The chain nodes are read after the root's last field, once its borrows end.
+    Ok(Av1DecodeCapabilities {
+        flags: capabilities.flags,
+        min_bitstream_buffer_size_alignment: capabilities.min_bitstream_buffer_size_alignment,
+        min_coded_extent: capabilities.min_coded_extent,
+        max_coded_extent: capabilities.max_coded_extent,
+        max_dpb_slots: capabilities.max_dpb_slots,
+        max_active_reference_pictures: capabilities.max_active_reference_pictures,
+        std_header_version: capabilities.std_header_version,
+        decode_flags: decode_capabilities.flags,
+        max_level: av1_capabilities.max_level,
+    })
 }
 
 fn is_unsupported_video_profile_result(result: vk::Result) -> bool {

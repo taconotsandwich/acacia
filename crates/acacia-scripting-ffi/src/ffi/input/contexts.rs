@@ -1,12 +1,17 @@
-use super::helpers::decode_str;
 use super::user_access::{read_user, write_user};
 use acacia_input::{InputBlocking, InputContextDescriptor, InputResource};
+use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource;
-use acacia_scripting_core::{FfiBool, StatusCode};
+use acacia_scripting_core::{FfiBool, StatusCode, report};
 
 /// # Safety
-/// `name_ptr` and `map_ptr` must point to valid UTF-8 bytes of their respective lengths.
+/// `name_ptr` and `map_ptr` point to `name_len` and `map_len` readable bytes,
+/// or their length is 0.
+///
+/// A negative `name_len` or `map_len`, a null `name_ptr` with a nonzero
+/// `name_len`, or a null `map_ptr` with a nonzero `map_len`, is refused with
+/// the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_push_context(
     user_index: i32,
@@ -18,13 +23,21 @@ pub unsafe extern "C" fn acacia_input_push_context(
     blocking: u8,
     session: u64,
 ) -> u32 {
-    let Some(name) = (unsafe { decode_str(name_ptr, name_len) }) else {
-        set_last_error("invalid input context name");
-        return u32::MAX;
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => {
+            report("name_ptr", err);
+            return u32::MAX;
+        }
     };
-    let Some(map) = (unsafe { decode_str(map_ptr, map_len) }) else {
-        set_last_error("invalid input context map");
-        return u32::MAX;
+    // SAFETY: C# passes `map_ptr` as `map_len` readable UTF-8 bytes.
+    let map = match unsafe { utf8(map_ptr, map_len) } {
+        Ok(map) => map,
+        Err(err) => {
+            report("map_ptr", err);
+            return u32::MAX;
+        }
     };
     if map.is_empty() {
         set_last_error("input context requires one map");

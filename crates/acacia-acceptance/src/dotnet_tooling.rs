@@ -1,10 +1,11 @@
 //! Locating the dotnet tooling the acceptance gate runs against.
 //!
 //! `acacia-script-cs` refuses to guess a runtime root on purpose: its
-//! `discover_hostfxr` reads `DOTNET_ROOT` and nothing else, and a test pins
-//! that there is no implicit system fallback. The gate still has to work on a
-//! machine whose only dotnet is an SDK on `PATH`, so it derives the root from
-//! `dotnet --list-sdks` and hands that root to the hosting layer explicitly.
+//! `discover_hostfxr` looks only beside an application's runtime config, and a
+//! test pins that there is no implicit system fallback. The gate still has to
+//! work on a machine whose only dotnet is an SDK on `PATH`, so it derives the
+//! root from `dotnet --list-sdks` and hands that root to the hosting layer
+//! explicitly.
 //!
 //! The muxer's own directory is not the root on every layout — Homebrew ships
 //! `bin/dotnet` with the runtime under `libexec` — so the listing is the only

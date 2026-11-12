@@ -36,8 +36,8 @@ pub(super) fn retain_exports() {
             as unsafe extern "C" fn(
                 *const u8,
                 i32,
-                *mut *mut u8,
-                *mut i32,
+                acacia_scripting_core::abi::Out<'_, *mut u8>,
+                acacia_scripting_core::abi::Out<'_, i32>,
             ) -> acacia_script_cs::StatusCode,
     );
     std::hint::black_box(
@@ -193,26 +193,32 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
 fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
-    let pointer = shared_host()
-        .runtime()
-        .get_function_pointer(
+    // SAFETY: `Step` is an `[UnmanagedCallersOnly]` method with exactly this
+    // signature and the shared runtime stays loaded.
+    let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe {
+        shared_host().runtime().get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.UiPresentationProbe, ScriptTestAssembly",
             "Step",
         )
-        .expect("managed presentation callback resolves in the existing host");
-    let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe { std::mem::transmute(pointer) };
+    }
+    .expect("managed presentation callback resolves in the existing host");
     let (mut app, canvases) = app_with_two_mounts();
     let bits = canvases.map(|entity| ((entity.generation() as u64) << 32) | entity.index() as u64);
     for stage in 0..4 {
         {
-            let _world = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut app.world)
-                .expect("managed callback owns the FFI dispatch window");
-            assert_eq!(
-                unsafe { step(stage, bits[0], bits[1]) },
-                0,
-                "managed stage {stage}"
-            );
+            acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |_| {
+                assert_eq!(
+                    // SAFETY: `step` is `UiPresentationProbe.Step`, resolved above with its exact
+                    // native signature from the static shared runtime. All three arguments are
+                    // plain values (the stage and the two canvas entity bit patterns), and
+                    // `enter_world` binds `app.world` for the managed presentation edits.
+                    unsafe { step(stage, bits[0], bits[1]) },
+                    0,
+                    "managed stage {stage}"
+                );
+            })
+            .expect("no world is bound");
         }
         app.update();
         assert_native_state(&app, canvases, stage);
@@ -265,15 +271,16 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     };
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
-    let pointer = shared_host()
-        .runtime()
-        .get_function_pointer(
+    // SAFETY: `Step` is an `[UnmanagedCallersOnly]` method with exactly this
+    // signature and the shared runtime stays loaded.
+    let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe {
+        shared_host().runtime().get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.UiPresentationProxyProbe, ScriptTestAssembly",
             "Step",
         )
-        .expect("managed proxy callback resolves in the existing host");
-    let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe { std::mem::transmute(pointer) };
+    }
+    .expect("managed proxy callback resolves in the existing host");
     let (mut app, canvases) = app_with_two_mounts();
     let bits = canvases.map(|entity| ((entity.generation() as u64) << 32) | entity.index() as u64);
 
@@ -286,6 +293,10 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
         let _bound = proxy.bind();
         for (stage, forward) in deliveries {
             proxy.receive(forward);
+            // SAFETY: `step` is `UiPresentationProxyProbe.Step`, resolved above with its exact
+            // native signature from the static shared runtime, which accepts calls from any native
+            // thread. It takes only plain values (stage and canvas bits); this thread binds no
+            // world, so the probe reaches presentation state only through the bound `proxy`.
             let status = unsafe { step(stage, bits[0], bits[1]) };
             answer.send((status, proxy.take_recorded())).unwrap();
         }

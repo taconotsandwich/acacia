@@ -2,25 +2,32 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::IdOut;
 
-use super::support::WorldPtrTestGuard;
+use super::support::with_bound_world;
 use crate::ffi::asset::{
-    acacia_asset_add_catalog, acacia_asset_resident_count, acacia_asset_type_compatible_ref,
-    acacia_asset_type_name_ref, acacia_asset_unload_label,
+    acacia_asset_add_catalog, acacia_asset_resident_count, acacia_asset_resolve_key,
+    acacia_asset_type_compatible_ref, acacia_asset_type_name_ref, acacia_asset_unload_label,
 };
+use acacia_scripting_core::abi::Out;
 
 /// Call the resident-count entry point for a catalog type name (lives outside
 /// any world borrow so a body can mutate the server between counts).
 fn resident_count(type_name: &str) -> i32 {
+    // SAFETY: `type_name` is a live UTF-8 string of `type_name.len()` bytes.
     unsafe { acacia_asset_resident_count(type_name.as_ptr(), type_name.len() as i32) }
+}
+
+fn resolve_key(key: &str, out: IdOut<'_>) -> StatusCode {
+    // SAFETY: `key` is a live UTF-8 string of `key.len()` bytes.
+    unsafe { acacia_asset_resolve_key(key.as_ptr(), key.len() as i32, out) }
 }
 
 #[test]
 fn asset_type_name_ref_null_id_returns_negative() {
     let mut buffer = [0u8; 16];
-    let len = unsafe {
-        acacia_asset_type_name_ref(std::ptr::null(), buffer.as_mut_ptr(), buffer.len() as i32)
-    };
+    // SAFETY: `buffer` is `buffer.len()` writable bytes.
+    let len = unsafe { acacia_asset_type_name_ref(None, buffer.as_mut_ptr(), buffer.len() as i32) };
     assert_eq!(len, i32::MIN);
 }
 
@@ -28,8 +35,9 @@ fn asset_type_name_ref_null_id_returns_negative() {
 fn asset_type_name_ref_no_world_returns_negative() {
     let bytes = [0u8; 16];
     let mut buffer = [0u8; 16];
+    // SAFETY: `buffer` is `buffer.len()` writable bytes.
     let len = unsafe {
-        acacia_asset_type_name_ref(bytes.as_ptr(), buffer.as_mut_ptr(), buffer.len() as i32)
+        acacia_asset_type_name_ref(Some(&bytes), buffer.as_mut_ptr(), buffer.len() as i32)
     };
     assert_eq!(len, i32::MIN);
 }
@@ -38,9 +46,10 @@ fn asset_type_name_ref_no_world_returns_negative() {
 fn asset_type_compatible_rejects_blank_requested_type() {
     let id = AssetId::new();
     let type_name = " ";
+    // SAFETY: `type_name` is a live UTF-8 string of `type_name.len()` bytes.
     let result = unsafe {
         acacia_asset_type_compatible_ref(
-            id.uuid().as_bytes().as_ptr(),
+            Some(id.uuid().as_bytes()),
             type_name.as_ptr(),
             type_name.len() as i32,
         )
@@ -59,17 +68,21 @@ fn asset_resident_count_rejects_null_and_empty() {
     let mut world = World::new();
     let server = AssetServer::new();
     world.insert_resource(server);
-    let _guard = WorldPtrTestGuard::new(&mut world);
-
-    assert_eq!(
-        unsafe { acacia_asset_resident_count(std::ptr::null(), 0) },
-        -1
-    );
-    assert_eq!(resident_count("   "), -1);
+    with_bound_world(&mut world, || {
+        assert_eq!(
+            // SAFETY: null with a zero `type_name_len` is the case `acacia_asset_resident_count`
+            // allows (`type_name_len` is 0), so `utf8` reads nothing and the export refuses the
+            // empty name.
+            unsafe { acacia_asset_resident_count(std::ptr::null(), 0) },
+            -1
+        );
+        assert_eq!(resident_count("   "), -1);
+    });
 }
 
 #[test]
 fn add_catalog_null_data_returns_invalid() {
+    // SAFETY: a null pointer with length 0 is the empty buffer.
     let status = unsafe { acacia_asset_add_catalog(std::ptr::null(), 0) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
@@ -77,6 +90,7 @@ fn add_catalog_null_data_returns_invalid() {
 #[test]
 fn add_catalog_negative_len_returns_invalid() {
     let data = [0u8; 4];
+    // SAFETY: the export rejects the negative length before reading `data`.
     let status = unsafe { acacia_asset_add_catalog(data.as_ptr(), -1) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
@@ -84,12 +98,14 @@ fn add_catalog_negative_len_returns_invalid() {
 #[test]
 fn add_catalog_empty_data_returns_invalid() {
     let data = [0u8; 1];
+    // SAFETY: `data` is live and the export reads 0 bytes of it.
     let status = unsafe { acacia_asset_add_catalog(data.as_ptr(), 0) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn unload_label_null_returns_negative() {
+    // SAFETY: a null pointer with length 0 is the empty buffer.
     let count = unsafe { acacia_asset_unload_label(std::ptr::null(), 0) };
     assert_eq!(count, -1);
 }
@@ -97,6 +113,7 @@ fn unload_label_null_returns_negative() {
 #[test]
 fn unload_label_negative_len_returns_negative() {
     let label = "level_1";
+    // SAFETY: the export rejects the negative length before reading `label`.
     let count = unsafe { acacia_asset_unload_label(label.as_ptr(), -1) };
     assert_eq!(count, -1);
 }
@@ -104,6 +121,7 @@ fn unload_label_negative_len_returns_negative() {
 #[test]
 fn unload_label_blank_returns_negative() {
     let label = " ";
+    // SAFETY: `label` is a live UTF-8 string of `label.len()` bytes.
     let count = unsafe { acacia_asset_unload_label(label.as_ptr(), label.len() as i32) };
     assert_eq!(count, -1);
 }
@@ -111,13 +129,13 @@ fn unload_label_blank_returns_negative() {
 #[test]
 fn unload_label_no_world_returns_negative() {
     let label = "level_1";
+    // SAFETY: `label` is a live UTF-8 string of `label.len()` bytes.
     let count = unsafe { acacia_asset_unload_label(label.as_ptr(), label.len() as i32) };
     assert_eq!(count, -1);
 }
 
 #[test]
 fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure() {
-    use crate::ffi::asset::acacia_asset_resolve_key;
     use acacia_loader::binary_catalog::BinaryCatalog;
     use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
     let id = AssetId::new();
@@ -144,32 +162,28 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
     let mut server = AssetServer::new();
     server.add_catalog(catalog);
     world.insert_resource(server);
-    let _guard = WorldPtrTestGuard::new(&mut world);
-    let mut output = [0xA5; 18];
-    let status = unsafe {
-        acacia_asset_resolve_key(key.as_ptr(), key.len() as i32, output[1..].as_mut_ptr())
-    };
-    assert_eq!(status, StatusCode::Ok);
-    assert_eq!(&output[1..17], id.uuid().as_bytes());
-    assert_eq!((output[0], output[17]), (0xA5, 0xA5));
-    assert_eq!(resident_count("acacia.render2d.sprite"), 0);
-    let before = output;
-    let missing = "project://assets/missing.png";
-    let status = unsafe {
-        acacia_asset_resolve_key(missing.as_ptr(), missing.len() as i32, output.as_mut_ptr())
-    };
-    assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(output, before);
-    assert_eq!(
-        unsafe { acacia_asset_resolve_key(std::ptr::null(), 0, output.as_mut_ptr()) },
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        unsafe { acacia_asset_resolve_key(key.as_ptr(), -1, output.as_mut_ptr()) },
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        unsafe { acacia_asset_resolve_key(key.as_ptr(), key.len() as i32, std::ptr::null_mut()) },
-        StatusCode::InvalidArgument
-    );
+    with_bound_world(&mut world, || {
+        let mut output = [0xA5; 16];
+        assert_eq!(resolve_key(key, Out::from(&mut output)), StatusCode::Ok);
+        assert_eq!(output, *id.uuid().as_bytes());
+        assert_eq!(resident_count("acacia.render2d.sprite"), 0);
+
+        let mut untouched = [0xA5; 16];
+        let missing = "project://assets/missing.png";
+        assert_eq!(
+            resolve_key(missing, Out::from(&mut untouched)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(untouched, [0xA5; 16]);
+        // SAFETY: a null pointer with length 0 is the empty buffer.
+        let status =
+            unsafe { acacia_asset_resolve_key(std::ptr::null(), 0, Out::from(&mut untouched)) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        // SAFETY: the export rejects the negative length before reading `key`.
+        let status =
+            unsafe { acacia_asset_resolve_key(key.as_ptr(), -1, Out::from(&mut untouched)) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(resolve_key(key, Out::null()), StatusCode::InvalidArgument);
+        assert_eq!(untouched, [0xA5; 16]);
+    });
 }

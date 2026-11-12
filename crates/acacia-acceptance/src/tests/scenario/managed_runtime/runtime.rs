@@ -1,5 +1,5 @@
 use std::{
-    fs,
+    env, fs,
     path::{Path, PathBuf},
 };
 
@@ -10,9 +10,10 @@ use acacia_scripting_core::{
     script_host::ScriptTypeId,
 };
 
-use super::fixture::{BuiltManagedFixture, ScopedEnvironment};
+use super::fixture::BuiltManagedFixture;
 use crate::scenario::reviewed_managed::{
-    ManagedClockArtifact, ManagedProducerArtifact, ManagedTeardownArtifact,
+    EVIDENCE_FILE, ManagedClockArtifact, ManagedProducerArtifact, ManagedTeardownArtifact,
+    worker_clr_environment,
 };
 
 pub(super) const FIELD_SCRIPT_NAME: &str = "AcaciaAcceptance.ManagedRuntime.FieldBoundaryProbe";
@@ -20,31 +21,29 @@ pub(super) const FIELD_SCRIPT_TYPE_ID: u64 = 0xff9c_537a_cb73_adec;
 pub(super) const LIFECYCLE_SCRIPT_NAME: &str = "AcaciaAcceptance.ManagedRuntime.LifecycleProbe";
 pub(super) const LIFECYCLE_SCRIPT_TYPE_ID: u64 = 0x3837_a537_ba14_0b48;
 
-const EVIDENCE_ENV: &str = "ACACIA_ACCEPTANCE_MANAGED_EVIDENCE_PATH";
-
 pub(super) struct ManagedRuntimeHarness {
     pub(super) fixture: BuiltManagedFixture,
     pub(super) app: App,
     clock: ManagedClockArtifact,
     evidence_path: PathBuf,
     finished: bool,
-    _field_map_environment: ScopedEnvironment,
-    _evidence_environment: ScopedEnvironment,
 }
 
 impl ManagedRuntimeHarness {
     pub(super) fn open(root: &Path, clock: ManagedClockArtifact) -> Self {
         acacia_runtime::retain_managed_pinvoke_exports();
         let fixture = BuiltManagedFixture::build(root);
-        let evidence_path = root.join("managed-runtime-observation.bin");
+        let evidence_path = root.join(EVIDENCE_FILE);
         if evidence_path.exists() {
             fs::remove_file(&evidence_path).expect("remove stale managed observation");
         }
-        let field_map_environment = ScopedEnvironment::set(
-            "ACACIA_MANAGED_FIELD_MAP_PATH",
-            fixture.field_map().as_os_str(),
-        );
-        let evidence_environment = ScopedEnvironment::set(EVIDENCE_ENV, evidence_path.as_os_str());
+        for (name, expected) in worker_clr_environment(root) {
+            assert_eq!(
+                env::var_os(name).map(PathBuf::from),
+                Some(expected),
+                "the managed worker parent must set {name} before the CLR starts"
+            );
+        }
 
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
@@ -63,8 +62,6 @@ impl ManagedRuntimeHarness {
             clock,
             evidence_path,
             finished: false,
-            _field_map_environment: field_map_environment,
-            _evidence_environment: evidence_environment,
         }
     }
 

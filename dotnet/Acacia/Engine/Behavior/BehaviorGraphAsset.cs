@@ -256,7 +256,7 @@ internal static class BehaviorGraphBinary
             var version = reader.ReadUInt16();
             if (version != BinaryV1)
             {
-                throw new InvalidDataException($"Unsupported behavior graph blob version '{version}'.");
+                throw new InvalidDataException($"Behavior graph blob: unsupported version {version}; expected {BinaryV1}.");
             }
 
             _ = reader.ReadUInt16(); // reserved/padding

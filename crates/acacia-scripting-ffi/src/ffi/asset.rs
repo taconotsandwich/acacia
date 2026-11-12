@@ -1,10 +1,11 @@
 use acacia_core::AssetId;
 use acacia_ecs::World;
 
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{IdIn, required};
 use acacia_scripting_core::assets::AssetOpError;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::{StatusCode, report};
 
 /// A catalog read that found no such asset id.
 const FFI_CATALOG_NOT_FOUND: i32 = -1;
@@ -87,40 +88,32 @@ pub(super) fn asset_op_mut<T>(
     }
 }
 
-pub(super) unsafe fn copy_utf8(text: &str, out_ptr: *mut u8, out_len: i32) -> i32 {
-    if out_len < 0 {
-        set_last_error("invalid output buffer length");
-        return -1;
-    }
-
-    let bytes = text.as_bytes();
-    if out_ptr.is_null() || out_len == 0 {
-        return bytes.len() as i32;
-    }
-
-    let copy_len = bytes.len().min(out_len as usize);
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, copy_len);
-    }
-    bytes.len() as i32
-}
-
-/// Decode a UTF-8 string argument that must not be blank.
-///
-/// # Safety
-///
-/// When `len` is positive, `ptr` must point to `len` readable bytes.
-pub(super) unsafe fn required_str<'a>(ptr: *const u8, len: i32, subject: &str) -> Option<&'a str> {
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
-    let Ok(text) = std::str::from_utf8(bytes) else {
-        set_last_error(&format!("{subject} is not valid UTF-8"));
-        return None;
-    };
+/// Refuse a text argument that is empty or only whitespace.
+pub(super) fn non_blank<'a>(text: &'a str, subject: &str) -> Option<&'a str> {
     if text.trim().is_empty() {
         set_last_error(&format!("{subject} cannot be empty"));
         return None;
     }
     Some(text)
+}
+
+/// Read a required 16-byte asset id argument, refusing null and the nil id.
+///
+/// `arg` is the export's parameter name, used in the null-pointer report.
+pub(super) fn required_asset_id(asset_id: IdIn<'_>, arg: &'static str) -> Option<AssetId> {
+    let bytes = match required(asset_id) {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            report(arg, err);
+            return None;
+        }
+    };
+    let uuid = uuid::Uuid::from_bytes(*bytes);
+    if uuid.is_nil() {
+        set_last_error("asset id cannot be empty");
+        return None;
+    }
+    Some(AssetId::from_uuid(uuid))
 }
 
 mod catalog;
@@ -130,21 +123,6 @@ pub use catalog::{
     acacia_asset_resident_count, acacia_asset_resolve_key, acacia_asset_type_compatible_ref,
     acacia_asset_type_name_ref, acacia_asset_unload_label,
 };
-pub(super) unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
-    if asset_id_ptr.is_null() {
-        set_last_error("null asset id pointer");
-        return None;
-    }
-
-    let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
-    let uuid = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
-    if uuid.is_nil() {
-        set_last_error("asset id cannot be empty");
-        return None;
-    }
-
-    Some(AssetId::from_uuid(uuid))
-}
 
 mod loading;
 pub use loading::{acacia_asset_load, acacia_asset_load_ref, acacia_asset_reload_ref};

@@ -142,7 +142,6 @@ fn managed_script_removal_prunes_live_entity_from_dispatch_index() {
 
 #[test]
 fn batched_callbacks_can_borrow_world_mut_through_ffi() {
-    clear_world_ptr();
     reset_counts();
     WORLD_MUT_COUNT.with(|c| c.set(0));
 
@@ -176,7 +175,6 @@ fn batched_callbacks_can_borrow_world_mut_through_ffi() {
 
 #[test]
 fn fixed_and_late_reuse_dispatch_scratch() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();

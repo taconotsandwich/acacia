@@ -1,4 +1,3 @@
-use std::ffi::c_void;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -8,7 +7,7 @@ use super::producer::{DeclarationProducer, default_declaration_producer};
 use super::{ManagedEditorLoadError, required_file, shared_managed_editor_host};
 
 pub(super) type LoadStartupDeclarationsFn = StartupStringResultFn;
-pub(super) type FreeStartupDeclarationsFn = unsafe extern "C" fn();
+pub(super) type FreeStartupDeclarationsFn = extern "C" fn();
 type CommitStartupDeclarationsFn = StartupResultFn;
 /// A call that writes a pinned UTF-8 result the managed side keeps until the
 /// next call of its kind.
@@ -18,7 +17,7 @@ pub(super) type StartupStringFn = unsafe extern "C" fn(*const u8, i32) -> i32;
 /// [`StartupResultFn`] does.
 pub(super) type StartupStringResultFn =
     unsafe extern "C" fn(*const u8, i32, *mut *mut u8, *mut i32) -> i32;
-pub(super) type StartupShutdownFn = unsafe extern "C" fn();
+pub(super) type StartupShutdownFn = extern "C" fn();
 
 pub(super) const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
 pub(super) static STARTUP_LOAD_GATE: Mutex<()> = Mutex::new(());
@@ -76,41 +75,45 @@ pub(super) fn coreclr_declarations(
 
     let host = shared_managed_editor_host(&runtime_config)?;
     super::live_host::bind(host.runtime(), &editor_dll)?;
-    let load = resolve_callback::<LoadStartupDeclarationsFn>(
-        host.runtime(),
-        &editor_dll,
-        "LoadStartupDeclarations",
-    )?;
-    let free = resolve_callback::<FreeStartupDeclarationsFn>(
-        host.runtime(),
-        &editor_dll,
-        "FreeStartupDeclarations",
-    )?;
-    let commit = resolve_callback::<CommitStartupDeclarationsFn>(
-        host.runtime(),
-        &editor_dll,
-        "CommitStartupDeclarations",
-    )?;
+    let runtime = host.runtime();
+    // SAFETY: `EditorPluginBootstrap` declares these `UnmanagedCallersOnly`
+    // entries with the signatures of the bindings they fill.
+    let load: LoadStartupDeclarationsFn = unsafe {
+        runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "LoadStartupDeclarations")
+    }?;
+    // SAFETY: as above.
+    let free: FreeStartupDeclarationsFn = unsafe {
+        runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "FreeStartupDeclarations")
+    }?;
+    // SAFETY: as above.
+    let commit: CommitStartupDeclarationsFn = unsafe {
+        runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "CommitStartupDeclarations")
+    }?;
 
     let mut result_ptr: *mut u8 = std::ptr::null_mut();
     let mut result_len: i32 = 0;
     let bytes = plugin_paths_json.as_bytes();
     let bytes_len =
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
+    // SAFETY: `bytes` is live for `bytes_len` bytes and both out-parameters
+    // point to live locals.
     let rc = unsafe { load(bytes.as_ptr(), bytes_len, &mut result_ptr, &mut result_len) };
     if rc != 0 {
         let detail = read_error(host.runtime(), &editor_dll);
-        unsafe { free() };
+        free();
         return Err(ManagedEditorLoadError::BootstrapFailed { code: rc, detail });
     }
 
     let declarations = (|| {
         // The candidate holds only what the new assemblies' tables declare:
         // none of their code has run, and the running session is untouched.
+        // SAFETY: the load succeeded, and its buffer stays pinned until the
+        // commit or free below.
         let candidate = parse_declarations(unsafe { result_json(result_ptr, result_len) }?)?;
         validate(&candidate)?;
         let mut committed_ptr: *mut u8 = std::ptr::null_mut();
         let mut committed_len: i32 = 0;
+        // SAFETY: both out-parameters point to live locals.
         let code = unsafe { commit(&mut committed_ptr, &mut committed_len) };
         if code != 0 {
             return Err(ManagedEditorLoadError::BootstrapFailed {
@@ -121,12 +124,14 @@ pub(super) fn coreclr_declarations(
         // The committed document adds what the new session's hooks
         // registered. The new session is already running, so a conflict here
         // is reported but cannot bring the old one back.
+        // SAFETY: the commit succeeded, and its buffer stays pinned until the
+        // free below.
         let declarations =
             parse_declarations(unsafe { result_json(committed_ptr, committed_len) }?)?;
         validate(&declarations)?;
         Ok(declarations)
     })();
-    unsafe { free() };
+    free();
     declarations
 }
 
@@ -141,41 +146,32 @@ unsafe fn result_json<'a>(ptr: *const u8, len: i32) -> Result<&'a str, ManagedEd
         return Err(ManagedEditorLoadError::InvalidBuffer);
     }
     let len = usize::try_from(len).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
+    // SAFETY: the caller guarantees `ptr` is a pinned buffer of `len` bytes,
+    // and both were checked for null and sign above.
     Ok(std::str::from_utf8(unsafe {
         std::slice::from_raw_parts(ptr, len)
     })?)
-}
-
-pub(super) fn resolve_callback<T>(
-    runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
-    editor_dll: &Path,
-    method: &str,
-) -> Result<T, acacia_script_cs::hosting::runtime::ScriptingError> {
-    assert!(
-        std::mem::size_of::<T>() == std::mem::size_of::<*mut c_void>(),
-        "managed editor callback type size must match pointer size"
-    );
-    let ptr = runtime.get_function_pointer(editor_dll, BOOTSTRAP_TYPE, method)?;
-    Ok(unsafe { std::mem::transmute_copy::<*mut c_void, T>(&ptr) })
 }
 
 pub(super) fn read_error(
     runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
     assembly: &Path,
 ) -> String {
-    let read = match resolve_callback::<unsafe extern "C" fn(*mut u8, i32) -> i32>(
-        runtime,
-        assembly,
-        "ReadStartupError",
-    ) {
-        Ok(read) => read,
-        Err(error) => return format!("Could not read managed error: {error}"),
-    };
+    // SAFETY: `EditorPluginBootstrap.ReadStartupError` takes a byte buffer and
+    // its capacity and returns the error's size.
+    let read: unsafe extern "C" fn(*mut u8, i32) -> i32 =
+        match unsafe { runtime.get_function_pointer(assembly, BOOTSTRAP_TYPE, "ReadStartupError") }
+        {
+            Ok(read) => read,
+            Err(error) => return format!("Could not read managed error: {error}"),
+        };
+    // SAFETY: with a null buffer and no capacity the reader writes nothing.
     let size = unsafe { read(std::ptr::null_mut(), 0) };
     if !(1..=16 * 1024 * 1024).contains(&size) {
         return "No valid managed error buffer was provided".into();
     }
     let mut bytes = vec![0; size as usize];
+    // SAFETY: `bytes` holds `size` writable bytes, the capacity passed.
     if unsafe { read(bytes.as_mut_ptr(), size) } != size {
         return "Managed error changed during transfer".into();
     }

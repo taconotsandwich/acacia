@@ -9,12 +9,13 @@ use acacia_asset::{
 };
 use acacia_import_protocol::{
     CoordinatorFrame, ImporterInvocation, SessionToken, WorkerFrame, WorkerInitialization,
-    read_worker_frame, read_worker_hello, write_coordinator_frame, write_worker_frame,
+    read_worker_frame, read_worker_hello, write_coordinator_frame, write_session_token,
+    write_worker_frame,
 };
 
 use super::{
-    InvocationError, InvocationEvent, ProcessRetirement, WORKER_SESSION_TOKEN_ENV, WorkerProcess,
-    WorkerStartupError, WorkerTransportError, invoke_protocol,
+    InvocationError, InvocationEvent, ProcessRetirement, WorkerProcess, WorkerStartupError,
+    WorkerTransportError, invoke_protocol,
 };
 use crate::test_support::fixture_worker_path;
 
@@ -147,10 +148,42 @@ fn a_cancel_after_completion_is_ignored_and_the_completion_is_unchanged() {
     assert!(child.wait().unwrap().success());
 }
 
+#[test]
+fn worker_reads_its_session_token_from_stdin_before_the_hello() {
+    let mut child = Command::new(fixture_worker_path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    // No token frame: the worker must not say hello, and must fail.
+    drop(child.stdin.take());
+    let mut stdout = child.stdout.take().unwrap();
+    assert!(read_worker_hello(&mut stdout).is_err());
+    assert!(!child.wait().unwrap().success());
+
+    let token = SessionToken::new([23; 32]);
+    let mut child = Command::new(fixture_worker_path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .unwrap();
+    let child_id = child.id();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = child.stdout.take().unwrap();
+    write_session_token(&mut stdin, &token).unwrap();
+    read_worker_hello(&mut stdout)
+        .unwrap()
+        .validate(&token, child_id)
+        .unwrap();
+    drop(stdin);
+    assert!(!child.wait().unwrap().success());
+}
+
 fn ready_worker(initialization: &WorkerInitialization) -> (Child, ChildStdin, ChildStdout) {
     let token = SessionToken::new([11; 32]);
     let mut child = Command::new(fixture_worker_path())
-        .env(WORKER_SESSION_TOKEN_ENV, token.to_hex())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
@@ -160,11 +193,13 @@ fn ready_worker(initialization: &WorkerInitialization) -> (Child, ChildStdin, Ch
     let mut stdin = child.stdin.take().unwrap();
     let mut stdout = child.stdout.take().unwrap();
 
+    write_session_token(&mut stdin, &token).unwrap();
+
     let hello = read_worker_hello(&mut stdout).unwrap();
     hello.validate(&token, child_id).unwrap();
     write_coordinator_frame(
         &mut stdin,
-        &CoordinatorFrame::Initialize(initialization.clone()),
+        &CoordinatorFrame::Initialize(Box::new(initialization.clone())),
     )
     .unwrap();
     let ready = match read_worker_frame(&mut stdout).unwrap() {

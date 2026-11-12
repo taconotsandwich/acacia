@@ -5,7 +5,7 @@ use acacia_input::{
     types::{ActionValue, custom_value_type_id},
 };
 
-use super::contained::{require_contained_helper_passes, require_helper_marker};
+use super::super::super::contained::{require_contained_helper_passes, require_helper_marker};
 use crate::scenario::reviewed_input::{CUSTOM_CONFIG, InputProjection, action_id};
 
 const HELPER_ENV: &str = "ACACIA_ACCEPTANCE_MALFORMED_INPUT_HELPER";

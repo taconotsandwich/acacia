@@ -29,8 +29,6 @@ use crate::video_limits::VideoLimits;
 const DEFAULT_MAX_IMPORT_SECONDS: f64 = 1200.0;
 
 /// The first persisted video-import settings contract.
-///
-/// No v0 settings shipped, so there is no older shape to migrate.
 pub const VIDEO_IMPORT_SETTINGS_V1: i64 = 1;
 
 /// Whether an import preserves source bytes or writes the engine's profile.

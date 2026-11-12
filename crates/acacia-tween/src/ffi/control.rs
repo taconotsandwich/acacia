@@ -1,7 +1,8 @@
 use crate::pool::{TweenId, TweenPool, TweenState};
 use acacia_core::Entity;
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::with_tween_mut;
 
@@ -43,29 +44,21 @@ pub extern "C" fn acacia_tween_kill(index: u32, generation: u32) -> StatusCode {
 
 /// Return whether a slot is currently allocated, regardless of paused or
 /// delayed state. A `0` write means the slot is free or the handle is stale.
-///
-/// # Safety
-///
-/// `out_active` must be null or point to writable `u8` storage.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_is_active(
+pub extern "C" fn acacia_tween_is_active(
     index: u32,
     generation: u32,
-    out_active: *mut u8,
+    out_active: Out<'_, u8>,
 ) -> StatusCode {
     if out_active.is_null() {
-        return StatusCode::InvalidArgument;
+        return report("out_active", ArgError::Null { len: None });
     }
     let result = with_world_mut(|world| {
         let Some(pool) = world.get_resource_mut::<TweenPool>() else {
             return StatusCode::InternalError;
         };
         let active = pool.get_mut(TweenId { index, generation }).is_some();
-        // SAFETY: out_active was null-checked above; the caller is required
-        // by the FFI contract to provide writable u8 storage.
-        unsafe {
-            core::ptr::write(out_active, if active { 1 } else { 0 });
-        }
+        out_active.write(u8::from(active));
         StatusCode::Ok
     });
     result.unwrap_or(StatusCode::InternalError)
@@ -93,24 +86,17 @@ pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusC
 }
 
 /// Write the number of currently-live tweens into `out_count`.
-///
-/// # Safety
-///
-/// `out_count` must be null or point to writable `u32` storage.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_active_count(out_count: *mut u32) -> StatusCode {
+pub extern "C" fn acacia_tween_active_count(out_count: Out<'_, u32>) -> StatusCode {
     if out_count.is_null() {
-        return StatusCode::InvalidArgument;
+        return report("out_count", ArgError::Null { len: None });
     }
     let result = with_world_mut(|world| {
         let count = world
             .get_resource::<TweenPool>()
             .map(|pool| pool.live_count())
             .unwrap_or(0);
-        // SAFETY: out_count is null-checked above.
-        unsafe {
-            core::ptr::write(out_count, count);
-        }
+        out_count.write(count);
         StatusCode::Ok
     });
     result.unwrap_or(StatusCode::InternalError)

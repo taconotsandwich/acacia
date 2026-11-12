@@ -1,8 +1,9 @@
 use super::RenderProducer;
 use cpal::traits::{DeviceTrait, StreamTrait};
+use crossbeam_utils::atomic::AtomicCell;
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -30,8 +31,33 @@ unsafe extern "C" {
         module: JsValue,
         memory: JsValue,
         exports: JsValue,
-        address: usize,
+        slot: usize,
     ) -> Result<AudioProducer, JsValue>;
+}
+
+/// Render workers that may still enter WASM, at most one per slot.
+const PRODUCER_SLOTS: usize = 4;
+
+/// A producer lent to its render worker. The browser main thread may not
+/// wait, so neither the worker nor the owner ever locks the slot.
+struct ProducerSlot {
+    claimed: AtomicBool,
+    producer: AtomicCell<Option<Box<RenderProducer>>>,
+}
+
+const _: () = assert!(AtomicCell::<Option<Box<RenderProducer>>>::is_lock_free());
+
+static PRODUCERS: [ProducerSlot; PRODUCER_SLOTS] = [const {
+    ProducerSlot {
+        claimed: AtomicBool::new(false),
+        producer: AtomicCell::new(None),
+    }
+}; PRODUCER_SLOTS];
+
+/// Drop the slot's producer and free the slot for the next worker.
+fn release(slot: usize) {
+    drop(PRODUCERS[slot].producer.take());
+    PRODUCERS[slot].claimed.store(false, Ordering::Release);
 }
 
 pub(crate) struct RenderWorker {
@@ -40,21 +66,31 @@ pub(crate) struct RenderWorker {
 
 impl RenderWorker {
     pub(in crate::output) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
-        fn require_send<T: Send>(_: &T) {}
-        require_send(&producer);
         producer.pump();
-        let address = Box::into_raw(Box::new(producer)) as usize;
+        let Some(slot) = PRODUCERS.iter().position(|slot| {
+            slot.claimed
+                .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+                .is_ok()
+        }) else {
+            return Err(cpal::Error::with_message(
+                cpal::ErrorKind::Other,
+                format!(
+                    "audio producer: {PRODUCER_SLOTS} earlier render workers have not stopped yet"
+                ),
+            ));
+        };
+        PRODUCERS[slot].producer.store(Some(Box::new(producer)));
         let worker = match run_audio_producer(
             &IMPORT_META.with(ImportMeta::url),
             wasm_bindgen::module(),
             wasm_bindgen::memory(),
             wasm_bindgen::exports(),
-            address,
+            slot,
         ) {
             Ok(worker) => worker,
             Err(error) => {
-                // SAFETY: a synchronous exception means no worker was started.
-                drop(unsafe { Box::from_raw(address as *mut RenderProducer) });
+                // A synchronous exception means no worker was started.
+                release(slot);
                 return Err(cpal::Error::with_message(
                     cpal::ErrorKind::Other,
                     format!("audio producer: {error:?}"),
@@ -64,11 +100,9 @@ impl RenderWorker {
         let done = worker.done();
         wasm_bindgen_futures::spawn_local(async move {
             // JS settles this promise only once the worker can no longer enter
-            // WASM. Keep the allocation alive until then.
+            // WASM. Keep the slot claimed until then.
             let result = wasm_bindgen_futures::JsFuture::from(done).await;
-            // SAFETY: the bridge has stopped the sole borrower. Reclaim the
-            // allocation exactly once, including startup failure and shutdown.
-            drop(unsafe { Box::from_raw(address as *mut RenderProducer) });
+            release(slot);
             if let Err(error) = result {
                 crate::output::AUDIO_ERROR_FLAG.store(true, Ordering::Release);
                 web_sys::console::error_1(&format!("audio producer stopped: {error:?}").into());
@@ -185,12 +219,15 @@ impl Drop for DeferredStream {
 
 /// Drive prepared PCM from the dedicated browser worker.
 ///
-/// # Safety
-/// `address` must be the live allocation passed to `run_audio_producer`, used
-/// exclusively by that worker until its completion promise settles.
+/// The worker holds the producer only while it pumps, so the owner finds it
+/// back in the slot once the worker can no longer enter WASM.
 #[wasm_bindgen]
-pub unsafe fn pump_audio_producer(address: usize) {
-    // SAFETY: the JS bridge calls serially; the owner retains this allocation
-    // until the worker has stopped and never accesses it in the meantime.
-    unsafe { &mut *(address as *mut RenderProducer) }.pump();
+pub fn pump_audio_producer(slot: usize) {
+    let Some(slot) = PRODUCERS.get(slot) else {
+        return;
+    };
+    if let Some(mut producer) = slot.producer.take() {
+        producer.pump();
+        slot.producer.store(Some(producer));
+    }
 }

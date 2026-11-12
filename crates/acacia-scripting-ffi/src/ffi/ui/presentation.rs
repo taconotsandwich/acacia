@@ -15,8 +15,10 @@ use super::*;
 ///
 /// # Safety
 ///
-/// `out_message` must point to `out_capacity` writable bytes when the capacity
-/// is greater than zero.
+/// `out_message` points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity`, or a null `out_message` with a nonzero
+/// `out_capacity`, is refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
     canvas_entity: FfiEntity,
@@ -24,10 +26,14 @@ pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
     out_message: *mut u8,
     out_capacity: i32,
 ) -> i32 {
-    if out_capacity < 0 || (out_capacity > 0 && out_message.is_null()) {
-        set_last_error("invalid UI action message output buffer");
-        return -1;
-    }
+    // SAFETY: C# passes `out_message` as `out_capacity` writable bytes.
+    let out = match unsafe { out_slice(out_message, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_message", err);
+            return -1;
+        }
+    };
     let canvas = acacia_core::Entity::from(canvas_entity);
     let cursor = acacia_ui::UiActionCursor::new(cursor);
     // Deliberately not gated on the canvas still being mounted: the last
@@ -63,11 +69,8 @@ pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
         set_last_error("UI action batch is larger than the FFI can report");
         return -1;
     };
-    if len > out_capacity {
+    if !copy_exact(out, &message).is_complete() {
         return -len;
-    }
-    unsafe {
-        core::ptr::copy_nonoverlapping(message.as_ptr(), out_message, message.len());
     }
     len
 }

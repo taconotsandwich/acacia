@@ -30,9 +30,11 @@ pub(super) fn bind_draw_state(
         let Some(binding) = vertex_buffers.get(logical_slot).and_then(Option::as_ref) else {
             continue;
         };
+        // SAFETY: submission validation keeps the offset inside the vertex buffer, and the native
+        // slot is one make_vertex_descriptor drew from Metal's 31 buffer slots.
         unsafe {
             encoder.setVertexBuffer_offset_atIndex(
-                Some(&binding.buffer.value),
+                Some(binding.buffer.value.argument()),
                 binding.offset as usize,
                 *native_slot as usize,
             );
@@ -79,7 +81,7 @@ pub(super) fn configure_depth_attachment(
 ) {
     if let Some(ops) = attachment.depth_ops {
         let native = descriptor.depthAttachment();
-        native.setTexture(Some(&view.value));
+        native.setTexture(Some(view.value.argument()));
         native.setLoadAction(load_action(ops.load));
         native.setStoreAction(store_action(ops.store));
         if let LoadOp::Clear(value) = ops.load {
@@ -88,7 +90,7 @@ pub(super) fn configure_depth_attachment(
     }
     if let Some(ops) = attachment.stencil_ops {
         let native = descriptor.stencilAttachment();
-        native.setTexture(Some(&view.value));
+        native.setTexture(Some(view.value.argument()));
         native.setLoadAction(load_action(ops.load));
         native.setStoreAction(store_action(ops.store));
         if let LoadOp::Clear(value) = ops.load {

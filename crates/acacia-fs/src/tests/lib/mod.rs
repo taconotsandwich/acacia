@@ -208,6 +208,27 @@ fn skip_dirs_does_not_match_files() -> io::Result<()> {
 }
 
 #[test]
+fn walk_files_pruned_never_reads_a_pruned_directory() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let root = root.path();
+    write_file(&root.join("scripts/rust.json"), b"keep")?;
+    write_file(&root.join("scripts/rust/target/debug/out.json"), b"build")?;
+    write_file(&root.join("ui/main.html"), b"keep")?;
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(
+        root.join("scripts/rust/target/debug"),
+        root.join("scripts/rust/target/linked"),
+    )?;
+
+    let options = WalkOptions::default().symlinks(SymlinkPolicy::Reject);
+    assert_eq!(
+        walk_files_pruned(root, options, |below| below == Path::new("scripts/rust"))?,
+        vec![root.join("scripts/rust.json"), root.join("ui/main.html")],
+    );
+    Ok(())
+}
+
+#[test]
 fn copy_dir_recursive_reproduces_a_nested_tree() -> io::Result<()> {
     let temp = tempfile::tempdir()?;
     let src = temp.path().join("src");

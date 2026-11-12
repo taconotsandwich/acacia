@@ -39,16 +39,19 @@ impl StreamingVoiceSource {
         let missing_frames = requested_frames.saturating_sub(self.decoded_frames);
         let frames_to_pull = if self.input_ended { 0 } else { missing_frames };
         let channels = usize::from(self.ring.channels);
-        let start_sample = self.decoded_frames.saturating_mul(channels);
-        let stored_samples = frames_to_pull.saturating_mul(channels);
-        let decoded_pointer = self.ring.decoded_slots.as_ptr().cast::<f32>().cast_mut();
-        // SAFETY: The claimed consumer exclusively owns decoded_slots, the
-        // retained prefix and writable suffix do not overlap, and both counts
-        // are capped by the ring's fixed allocation.
-        let decoded = unsafe {
-            std::slice::from_raw_parts_mut(decoded_pointer.add(start_sample), stored_samples)
-        };
-        let read = self.read_interleaved_inner(decoded, frames_to_pull, true, false, || {});
+        let start_sample = self.decoded_frames * channels;
+        let stored_samples = frames_to_pull * channels;
+        // Taking the buffer splits its borrow from `self`; an empty boxed
+        // slice neither allocates nor frees.
+        let mut decoded = std::mem::take(&mut self.decoded);
+        let read = self.read_interleaved_inner(
+            &mut decoded[start_sample..start_sample + stored_samples],
+            frames_to_pull,
+            true,
+            false,
+            || {},
+        );
+        self.decoded = decoded;
         if read.status == StreamingReadStatus::Flushed || read.generation_changed {
             self.decoded_frames = 0;
             self.input_ended = false;
@@ -70,32 +73,18 @@ impl StreamingVoiceSource {
     }
 
     pub(crate) fn resample_input(&self) -> &[f32] {
-        let samples = self
-            .decoded_frames
-            .saturating_mul(usize::from(self.ring.channels));
-        let decoded_pointer = self.ring.decoded_slots.as_ptr().cast::<f32>();
-        // SAFETY: The claimed consumer exclusively owns decoded_slots and the
-        // retained prefix was initialized by pull_resample_input.
-        unsafe { std::slice::from_raw_parts(decoded_pointer, samples) }
+        let samples = self.decoded_frames * usize::from(self.ring.channels);
+        &self.decoded[..samples]
     }
 
     pub(crate) fn discard_resample_input(&mut self, frames: usize) {
         let frames = frames.min(self.decoded_frames);
         let channels = usize::from(self.ring.channels);
-        let discarded_samples = frames.saturating_mul(channels);
-        let remaining_frames = self.decoded_frames - frames;
-        let remaining_samples = remaining_frames.saturating_mul(channels);
-        let decoded_pointer = self.ring.decoded_slots.as_ptr().cast::<f32>().cast_mut();
-        // SAFETY: Both regions are inside decoded_slots. ptr::copy permits the
-        // overlap created when the retained suffix moves to the front.
-        unsafe {
-            std::ptr::copy(
-                decoded_pointer.add(discarded_samples),
-                decoded_pointer,
-                remaining_samples,
-            );
-        }
-        self.decoded_frames = remaining_frames;
+        let discarded_samples = frames * channels;
+        let retained_samples = self.decoded_frames * channels;
+        self.decoded
+            .copy_within(discarded_samples..retained_samples, 0);
+        self.decoded_frames -= frames;
         self.commit_consumed_frames(frames);
     }
 
@@ -189,28 +178,29 @@ impl StreamingVoiceSource {
         }
 
         let published_write = self.ring.write_position.load(Ordering::Acquire);
-        let available_frames = published_write
-            .wrapping_sub(self.read_position)
-            .min(self.ring.capacity_frames)
+        let available_frames = self
+            .ring
+            .queued_frames(self.read_position, published_write)
             .min(stored_frames);
 
         let mut after_first_frame = Some(after_first_frame);
         for frame in 0..available_frames {
-            let ring_frame = self.read_position.wrapping_add(frame) % self.ring.capacity_frames;
-            let ring_start = ring_frame * channels;
+            let ring_start = self
+                .ring
+                .slot_start(self.read_position.wrapping_add(frame as u64));
             let output_start = frame * channels;
             for channel in 0..channels {
-                // SAFETY: The Acquire load published this frame and the active
-                // control bit prevents a flush from reclaiming it during copy.
+                // The Acquire load published this frame and the active control
+                // bit keeps a flush from reclaiming it during the copy.
                 output[output_start + channel] =
-                    unsafe { *self.ring.slots[ring_start + channel].get() };
+                    f32::from_bits(self.ring.slots[ring_start + channel].load(Ordering::Relaxed));
             }
             if let Some(after_first_frame) = after_first_frame.take() {
                 after_first_frame();
             }
         }
 
-        let new_read_position = self.read_position.wrapping_add(available_frames);
+        let new_read_position = self.read_position.wrapping_add(available_frames as u64);
         self.ring
             .read_position
             .store(new_read_position, Ordering::Release);

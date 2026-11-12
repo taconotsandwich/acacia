@@ -49,3 +49,6 @@ toml = { workspace = true, features = ["parse", "display"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 same-file = "=1.0.6"
+
+[lints]
+workspace = true

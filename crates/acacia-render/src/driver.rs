@@ -582,8 +582,7 @@ fn resolve_output_target(
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     let mut render_textures = world.remove_resource::<RenderTextureRegistry>().unwrap();
-    let handle: acacia_gpu::Handle<RenderTexture> =
-        unsafe { acacia_gpu::Handle::from_bits(handle_bits) };
+    let handle: acacia_gpu::Handle<RenderTexture> = acacia_gpu::Handle::from_bits(handle_bits);
     let target = render_textures.ensure_gpu_target(handle, &gpu, &mut textures);
     if target.is_none() {
         tracing::error!("camera render target handle {handle_bits} is invalid");

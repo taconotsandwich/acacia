@@ -50,7 +50,7 @@ public class CollectionsBvhTreeTests
     [Fact]
     public void Raycast_RejectsInvalidInputsBeforeNativeCall()
     {
-        var tree = BvhTree<int>.WrapBorrowed((IntPtr)123);
+        var tree = BvhTree<int>.WrapBorrowed(123UL);
         var results = new RayHit<int>[1];
 
         Assert.Throws<ArgumentOutOfRangeException>(

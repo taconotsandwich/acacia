@@ -1,4 +1,5 @@
-use crate::error_buffer::set_last_error;
+use crate::abi::{ArgError, copy_exact, query_out_slice, utf8};
+use crate::error_buffer::{report, set_last_error};
 use crate::ffi::{access, world_ptr::with_world};
 use crate::status::StatusCode;
 use crate::types::FfiEntity;
@@ -8,6 +9,7 @@ use crate::types::FfiEntity;
 /// Returns the number of UTF-8 bytes written on success. If `out_buf` is null
 /// or `buf_len` is too small, returns the negated required size (e.g. -5 means
 /// 5 bytes needed). Returns 0 if the entity has no `Name` component or is dead.
+/// A negative `buf_len` sets the last error and is treated as no buffer.
 ///
 /// # Safety
 ///
@@ -18,6 +20,14 @@ pub unsafe extern "C" fn acacia_entity_get_name(
     out_buf: *mut u8,
     buf_len: i32,
 ) -> i32 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            Default::default()
+        }
+    };
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -28,15 +38,13 @@ pub unsafe extern "C" fn acacia_entity_get_name(
         } else {
             None
         };
-        let write_name = |name: &str| {
-            let bytes = name.as_bytes();
-            if out_buf.is_null() || (buf_len as usize) < bytes.len() {
-                return -(bytes.len() as i32);
+        let mut write_name = |name: &str| {
+            let copied = copy_exact(out, name.as_bytes());
+            if copied.is_complete() {
+                copied.written as i32
+            } else {
+                -(copied.required as i32)
             }
-            unsafe {
-                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-            }
-            bytes.len() as i32
         };
         match pending.as_deref() {
             Some(name) => write_name(name),
@@ -60,18 +68,13 @@ pub unsafe extern "C" fn acacia_entity_set_name(
     name_ptr: *const u8,
     name_len: i32,
 ) -> StatusCode {
-    if name_ptr.is_null() || name_len < 0 {
-        set_last_error("invalid name pointer or length");
-        return StatusCode::InvalidArgument;
-    }
-    let name_str = match std::str::from_utf8(unsafe {
-        std::slice::from_raw_parts(name_ptr, name_len as usize)
-    }) {
-        Ok(s) => s.to_owned(),
-        Err(_) => {
-            set_last_error("name is not valid UTF-8");
-            return StatusCode::InvalidArgument;
-        }
+    // SAFETY: C# passes `name_ptr` as `name_len` bytes of UTF-8, unchanged for
+    // the call.
+    let name_str = match unsafe { utf8(name_ptr, name_len) } {
+        // A null name is rejected, even when empty.
+        Ok(_) if name_ptr.is_null() => return report("name", ArgError::Null { len: Some(0) }),
+        Ok(name) => name.to_owned(),
+        Err(err) => return report("name", err),
     };
 
     if crate::script_commands::is_deferred() {

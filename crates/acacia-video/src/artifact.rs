@@ -5,9 +5,7 @@ use acacia_loader::AssetError;
 /// Content marker for an imported canonical video artifact.
 pub const CANONICAL_VIDEO_ARTIFACT_MAGIC: &[u8; 4] = b"AVTR";
 
-/// The first canonical transcode profile understood by the runtime.
-///
-/// There is no earlier profile to migrate: zero was never an artifact version.
+/// The canonical transcode profile understood by the runtime.
 pub const CANONICAL_VIDEO_ARTIFACT_V1: u32 = 1;
 
 const HEADER_LEN: usize = 16;
@@ -48,14 +46,9 @@ fn parse_inner(bytes: &[u8]) -> Result<&[u8], AssetError> {
     }
 
     let version = u32::from_le_bytes(bytes[4..8].try_into().expect("four version bytes"));
-    if version > CANONICAL_VIDEO_ARTIFACT_V1 {
+    if version != CANONICAL_VIDEO_ARTIFACT_V1 {
         return Err(format_error(format!(
-            "canonical video artifact version {version} is newer than supported version {CANONICAL_VIDEO_ARTIFACT_V1}"
-        )));
-    }
-    if version < CANONICAL_VIDEO_ARTIFACT_V1 {
-        return Err(format_error(format!(
-            "canonical video artifact version {version} is unsupported; expected version {CANONICAL_VIDEO_ARTIFACT_V1}; v1 is the first version and has no predecessor to migrate"
+            "canonical video artifact: unsupported version {version}; expected {CANONICAL_VIDEO_ARTIFACT_V1}"
         )));
     }
 

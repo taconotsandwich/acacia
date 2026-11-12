@@ -45,8 +45,10 @@ pub(crate) fn begin_managed_play_session() -> Result<u64, String> {
     Ok(owner)
 }
 
-pub(crate) fn activate_managed_play_generation(world: &acacia_ecs::World) -> Result<(), String> {
-    invoke_managed_play_begin_generation(world)?;
+pub(crate) fn activate_managed_play_generation(
+    scope: &mut acacia_script_cs::ffi::world_ptr::WorldScope,
+) -> Result<(), String> {
+    invoke_managed_play_begin_generation(scope)?;
     acacia_scripting_core::dispatch::allow_managed_play_service_starts();
     Ok(())
 }
@@ -158,22 +160,23 @@ fn invoke_managed_play_begin_exit(world: &mut acacia_ecs::World) -> Result<(), S
 
 pub(super) fn invoke_managed_play_administration(
     world: &mut acacia_ecs::World,
-    callback: unsafe extern "C" fn() -> i32,
+    callback: extern "C" fn() -> i32,
 ) -> Result<i32, String> {
-    let world_ptr = world as *mut acacia_ecs::World;
-    let _world_guard =
-        acacia_script_cs::ffi::world_ptr::enter_world_ptr(world_ptr).ok_or_else(|| {
-            "managed play administration could not enter the world context".to_string()
-        })?;
-    Ok(unsafe { callback() })
+    acacia_script_cs::ffi::world_ptr::enter_world(world, |_| callback())
+        .ok_or_else(|| "managed play administration could not enter the world context".to_string())
 }
 
-fn invoke_managed_play_begin_generation(world: &acacia_ecs::World) -> Result<(), String> {
-    let begin_generation = world
-        .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
-        .map(|play| play.begin_generation)
+fn invoke_managed_play_begin_generation(
+    scope: &mut acacia_script_cs::ffi::world_ptr::WorldScope,
+) -> Result<(), String> {
+    let begin_generation = scope
+        .with_mut(|world| {
+            world
+                .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
+                .map(|play| play.begin_generation)
+        })
         .ok_or_else(|| "managed play session has no administrative dispatcher".to_string())?;
-    let status = unsafe { begin_generation() };
+    let status = begin_generation();
     if status == 0 {
         Ok(())
     } else {

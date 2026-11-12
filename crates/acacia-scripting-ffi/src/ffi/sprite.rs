@@ -8,33 +8,11 @@
 
 use acacia_render2d::sprite_asset::{Sprite, TextureAtlas};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{ArgError, IdOut, copy_truncating, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::report;
 
 use acacia_scripting_core::assets::loaded_asset;
-
-unsafe fn copy_utf8(text: &str, out_ptr: *mut u8, out_len: i32) -> i32 {
-    if out_len < 0 {
-        set_last_error("invalid output buffer length");
-        return -1;
-    }
-
-    let bytes = text.as_bytes();
-    if out_ptr.is_null() || out_len == 0 {
-        return bytes.len() as i32;
-    }
-
-    let copy_len = bytes.len().min(out_len as usize);
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, copy_len);
-    }
-    bytes.len() as i32
-}
-
-unsafe fn copy_uuid_bytes(uuid_bytes: &[u8; 16], out_ptr: *mut u8) {
-    unsafe {
-        std::ptr::copy_nonoverlapping(uuid_bytes.as_ptr(), out_ptr, 16);
-    }
-}
 
 // ---------------------------------------------------------------------------
 // TextureAtlas
@@ -57,13 +35,12 @@ pub extern "C" fn acacia_texture_atlas_sprite_count(handle: u64) -> i32 {
 /// Copy the name of the sprite at `index` into the UTF-8 output buffer.
 ///
 /// Returns the required byte length, or `-1` on error (invalid handle, out of
-/// range index, etc.). Following the existing copy_utf8 convention, callers
-/// should call once with a null `out_ptr` to size the buffer and then again
-/// with a writable buffer.
+/// range index, etc.). Callers should call once with a null `out_ptr` to size
+/// the buffer and then again with a writable buffer.
 ///
 /// # Safety
 ///
-/// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
+/// `out_ptr` points to `out_len` writable bytes, or is null for a sizing request.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture_atlas_sprite_name_at(
     handle: u64,
@@ -83,23 +60,25 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_name_at(
         set_last_error("sprite index is out of range");
         return -1;
     };
-    unsafe { copy_utf8(&entry.name, out_ptr, out_len) }
+    // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
+    match unsafe { query_out_slice(out_ptr, out_len) } {
+        Ok(out) => copy_truncating(out, entry.name.as_bytes()).required as i32,
+        Err(err) => {
+            report("out_ptr", err);
+            -1
+        }
+    }
 }
 
 /// Copy the `sprite_id` of the entry at `index` as a 16-byte big-endian UUID.
-///
-/// # Safety
-///
-/// `out_asset_id_ptr` must point to at least 16 writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_at(
+pub extern "C" fn acacia_texture_atlas_sprite_id_at(
     handle: u64,
     index: i32,
-    out_asset_id_ptr: *mut u8,
+    out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
     if out_asset_id_ptr.is_null() {
-        set_last_error("null sprite id output");
-        return StatusCode::InvalidArgument;
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
     }
     let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
         set_last_error("handle is not a loaded TextureAtlas");
@@ -113,7 +92,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_at(
         set_last_error("sprite index is out of range");
         return StatusCode::InvalidArgument;
     };
-    unsafe { copy_uuid_bytes(entry.sprite_id.uuid().as_bytes(), out_asset_id_ptr) };
+    out_asset_id_ptr.write(*entry.sprite_id.uuid().as_bytes());
     StatusCode::Ok
 }
 
@@ -123,32 +102,27 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_at(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to valid UTF-8 bytes of length `name_len`.
-/// `out_asset_id_ptr` must point to at least 16 writable bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
     handle: u64,
     name_ptr: *const u8,
     name_len: i32,
-    out_asset_id_ptr: *mut u8,
+    out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    if name_ptr.is_null() || name_len < 0 || out_asset_id_ptr.is_null() {
-        set_last_error("invalid arguments");
-        return StatusCode::InvalidArgument;
+    // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
+    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
     }
     let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
         set_last_error("handle is not a loaded TextureAtlas");
         return StatusCode::InvalidArgument;
     };
 
-    let name_bytes = unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) };
-    let name = match std::str::from_utf8(name_bytes) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("sprite name is not valid UTF-8");
-            return StatusCode::InvalidArgument;
-        }
-    };
     if name.trim().is_empty() {
         set_last_error("sprite name cannot be empty");
         return StatusCode::InvalidArgument;
@@ -158,7 +132,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
         set_last_error("no sprite with that name in the atlas");
         return StatusCode::InvalidArgument;
     };
-    unsafe { copy_uuid_bytes(entry.sprite_id.uuid().as_bytes(), out_asset_id_ptr) };
+    out_asset_id_ptr.write(*entry.sprite_id.uuid().as_bytes());
     StatusCode::Ok
 }
 
@@ -166,18 +140,13 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
 /// 16-byte big-endian UUID buffer. Returns [`StatusCode::InvalidArgument`]
 /// when the atlas has no `texture` (e.g. a renderer test that uploaded
 /// directly).
-///
-/// # Safety
-///
-/// `out_asset_id_ptr` must point to at least 16 writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture_atlas_image_id(
+pub extern "C" fn acacia_texture_atlas_image_id(
     handle: u64,
-    out_asset_id_ptr: *mut u8,
+    out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
     if out_asset_id_ptr.is_null() {
-        set_last_error("null image id output");
-        return StatusCode::InvalidArgument;
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
     }
     let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
         set_last_error("handle is not a loaded TextureAtlas");
@@ -187,7 +156,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_image_id(
         set_last_error("texture atlas has no image handle");
         return StatusCode::ComponentNotFound;
     };
-    unsafe { copy_uuid_bytes(image.id().uuid().as_bytes(), out_asset_id_ptr) };
+    out_asset_id_ptr.write(*image.id().uuid().as_bytes());
     StatusCode::Ok
 }
 
@@ -197,24 +166,16 @@ pub unsafe extern "C" fn acacia_texture_atlas_image_id(
 
 /// Copy the parent atlas asset id of a loaded `Sprite` into a 16-byte
 /// big-endian UUID buffer.
-///
-/// # Safety
-///
-/// `out_asset_id_ptr` must point to at least 16 writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_render2d_atlas_id(
-    handle: u64,
-    out_asset_id_ptr: *mut u8,
-) -> StatusCode {
+pub extern "C" fn acacia_render2d_atlas_id(handle: u64, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
     if out_asset_id_ptr.is_null() {
-        set_last_error("null atlas id output");
-        return StatusCode::InvalidArgument;
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
     }
     let Some(sprite) = loaded_asset::<Sprite>(handle) else {
         set_last_error("handle is not a loaded Sprite");
         return StatusCode::InvalidArgument;
     };
-    unsafe { copy_uuid_bytes(sprite.atlas.id().uuid().as_bytes(), out_asset_id_ptr) };
+    out_asset_id_ptr.write(*sprite.atlas.id().uuid().as_bytes());
     StatusCode::Ok
 }
 

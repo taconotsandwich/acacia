@@ -1,10 +1,9 @@
 //! FFI-surface tests for the line and trail renderer components.
 //!
-//! Each test sets the thread-local World pointer, exercises the `extern "C"`
-//! entry points exposed by `acacia_line::ffi`, and clears the pointer on the
-//! way out so other tests start clean. One further test holds the domain FFI
-//! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
-//! declares.
+//! Each test binds a World only while it calls the `extern "C"` entry points
+//! exposed by `acacia_line::ffi`, so other tests start clean. One further test
+//! holds the domain FFI contract: the export table names every
+//! `#[unsafe(no_mangle)]` item this crate declares.
 
 use std::path::Path;
 

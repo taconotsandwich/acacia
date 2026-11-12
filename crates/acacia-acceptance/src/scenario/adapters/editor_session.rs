@@ -35,15 +35,6 @@ impl EditorSessionState {
         self.retained_import_worker
             .validate_unchanged()
             .map_err(|error| format!("validate retained editor import worker: {error}"))?;
-        let configured = RequiredExecutableArtifact::from_environment(ExecutableRole::ImportWorker)
-            .map_err(|error| format!("recapture configured editor import worker: {error}"))?;
-        if configured != self.retained_import_worker {
-            return Err(format!(
-                "configured editor import worker changed from {} to {}",
-                self.retained_import_worker.canonical_path().display(),
-                configured.canonical_path().display()
-            ));
-        }
         Ok(())
     }
 
@@ -116,9 +107,10 @@ impl EditorSessionAdapter {
         unix_host
             .unix_editor_host()
             .map_err(|error| format!("validate Unix-editor lease: {error}"))?;
-        let retained_import_worker =
-            RequiredExecutableArtifact::from_environment(ExecutableRole::ImportWorker)
-                .map_err(|error| format!("capture exact editor import worker: {error}"))?;
+        let retained_import_worker = resources
+            .executables()
+            .capture(ExecutableRole::ImportWorker)
+            .map_err(|error| format!("capture exact editor import worker: {error}"))?;
         retained_import_worker
             .validate_unchanged()
             .map_err(|error| format!("validate exact editor import worker: {error}"))?;

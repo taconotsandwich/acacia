@@ -122,7 +122,7 @@ fn corrupt_generation_member_and_dangling_head_fail_closed() {
         .join("generations")
         .join(generation.as_str())
         .join("registry.toml");
-    std::fs::write(&registry, b"schema = 2\nassets = []\n\n").expect("corrupt registry bytes");
+    std::fs::write(&registry, b"schema = 1\nassets = []\n\n").expect("corrupt registry bytes");
     assert!(ProjectImportStore::open(project.path()).is_err());
 
     let dangling = tempfile::tempdir().expect("dangling project");

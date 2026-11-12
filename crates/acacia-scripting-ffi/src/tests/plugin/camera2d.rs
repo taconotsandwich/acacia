@@ -45,8 +45,9 @@ fn fitting_and_projection_observe_pending_camera_settings_without_changing_live_
 
 #[test]
 fn fitting_ffi_rejects_null_invalid_and_dead_entities() {
+    use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::camera_2d::acacia_camera2d_fit_zoom;
-    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::types::FfiEntity;
     install_projection_adapters();
     let mut world = World::new();
@@ -59,21 +60,21 @@ fn fitting_ffi_rejects_null_invalid_and_dead_entities() {
         width: 800,
         height: 600,
     });
-    set_world_ptr(&mut world);
-    let ffi_entity = FfiEntity::from(entity);
-    let invalid = FfiVec2 { x: -1.0, y: 1.0 };
-    let valid = FfiVec2 { x: 8.0, y: 6.0 };
-    let mut zoom = -1.0;
-    let statuses = unsafe {
-        [
-            acacia_camera2d_fit_zoom(ffi_entity, std::ptr::null(), &mut zoom),
-            acacia_camera2d_fit_zoom(ffi_entity, &valid, std::ptr::null_mut()),
-            acacia_camera2d_fit_zoom(ffi_entity, &invalid, &mut zoom),
-            acacia_camera2d_fit_zoom(dead.into(), &valid, &mut zoom),
-            acacia_camera2d_fit_zoom(ffi_entity, &valid, &mut zoom),
-        ]
-    };
-    clear_world_ptr();
+    let (statuses, zoom) = enter_world(&mut world, |_| {
+        let ffi_entity = FfiEntity::from(entity);
+        let invalid = FfiVec2 { x: -1.0, y: 1.0 };
+        let valid = FfiVec2 { x: 8.0, y: 6.0 };
+        let mut zoom = -1.0_f32;
+        let statuses = [
+            acacia_camera2d_fit_zoom(ffi_entity, None, Out::from(&mut zoom)),
+            acacia_camera2d_fit_zoom(ffi_entity, Some(&valid), Out::null()),
+            acacia_camera2d_fit_zoom(ffi_entity, Some(&invalid), Out::from(&mut zoom)),
+            acacia_camera2d_fit_zoom(dead.into(), Some(&valid), Out::from(&mut zoom)),
+            acacia_camera2d_fit_zoom(ffi_entity, Some(&valid), Out::from(&mut zoom)),
+        ];
+        (statuses, zoom)
+    })
+    .expect("no world is bound");
     assert_eq!(
         statuses,
         [

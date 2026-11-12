@@ -35,7 +35,7 @@ fn spawn_terrain(app: &mut App, grid: UVec2, tile_world_size: f32) {
                 load_distance: 1_000.0,
                 hysteresis_margin: 100.0,
                 memory_budget_mb: 512,
-                max_concurrent_loads: 0,
+                max_concurrent_loads: u32::MAX,
                 mip_streaming: true,
                 auto_save: false,
             },

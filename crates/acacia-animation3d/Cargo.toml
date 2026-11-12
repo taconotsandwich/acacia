@@ -52,7 +52,6 @@ acacia-reflect = { path = "../acacia-reflect", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 glam = { workspace = true }
 serde = { workspace = true }
-bytemuck = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true, optional = true }
 uuid = { workspace = true }
@@ -64,3 +63,6 @@ acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 proptest = { workspace = true }
 toml = { workspace = true }
+
+[lints]
+workspace = true

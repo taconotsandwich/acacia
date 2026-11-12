@@ -17,6 +17,8 @@
 //!
 //! Games that want 2D lighting must add [`LightPlugin2D`] explicitly.
 
+#![forbid(unsafe_code)]
+
 mod components;
 pub mod frame_prep;
 pub mod light_buffer;

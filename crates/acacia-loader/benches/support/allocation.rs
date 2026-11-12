@@ -33,10 +33,16 @@ fn record(allocated: Option<usize>, freed: Option<usize>) {
 
 pub struct CountingAllocator;
 
-// Each request is forwarded unchanged to System. Counting touches only constant-
-// initialized thread-local Cells and never allocates or inspects the allocation.
+// SAFETY: Each request is forwarded unchanged to `System` and its result returned as is, so
+// every block meets the `GlobalAlloc` contract and every pointer freed or resized came from
+// `System`. Counting touches only a constant-initialized thread-local `Cell` through `try_with`,
+// so it never allocates, re-enters the allocator, or inspects the allocation, and its `u64`
+// sums cannot realistically overflow and unwind out of the allocator.
 unsafe impl GlobalAlloc for CountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        // SAFETY: `layout` goes to `System.alloc` exactly as received, so the non-zero-size
+        // `GlobalAlloc::alloc` contract this method was called under is the one `System` needs; the
+        // result is returned unchanged.
         let pointer = unsafe { System.alloc(layout) };
         if !pointer.is_null() {
             record(Some(layout.size()), None);
@@ -45,6 +51,8 @@ unsafe impl GlobalAlloc for CountingAllocator {
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        // SAFETY: The caller's `layout` is forwarded unchanged under the same non-zero-size
+        // contract this method was called with, which is all `System.alloc_zeroed` requires.
         let pointer = unsafe { System.alloc_zeroed(layout) };
         if !pointer.is_null() {
             record(Some(layout.size()), None);
@@ -53,11 +61,17 @@ unsafe impl GlobalAlloc for CountingAllocator {
     }
 
     unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
+        // SAFETY: Every block this allocator hands out comes from `System`, so `pointer` and
+        // `layout` describe a live `System` allocation; `record` runs only after the free and never
+        // touches `pointer`.
         unsafe { System.dealloc(pointer, layout) };
         record(None, Some(layout.size()));
     }
 
     unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        // SAFETY: `pointer` is a live `System` block allocated with `layout`, and the caller's
+        // `GlobalAlloc::realloc` contract makes `new_size` non-zero and valid for `layout.align()`;
+        // on a null result the old block stays live and is not recounted.
         let replacement = unsafe { System.realloc(pointer, layout, new_size) };
         if !replacement.is_null() {
             record(Some(new_size), Some(layout.size()));

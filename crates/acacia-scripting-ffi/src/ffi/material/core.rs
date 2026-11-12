@@ -1,30 +1,36 @@
 use acacia_material::{AlphaMode, MaterialStore};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_resource, read_resource_optional, write_resource_optional,
 };
+use acacia_scripting_core::{StatusCode, report};
 
 use super::helpers::{
     material_base_color, material_id_from_halves, pipeline_kind_to_u8, set_material_alpha_mode,
     set_material_base_color,
 };
 
-/// # Safety
-///
-/// All output pointers must be valid and writable. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_color(
+pub extern "C" fn acacia_material_get_color(
     id_lo: u64,
     id_hi: u64,
-    out_r: *mut f32,
-    out_g: *mut f32,
-    out_b: *mut f32,
-    out_a: *mut f32,
+    out_r: Out<'_, f32>,
+    out_g: Out<'_, f32>,
+    out_b: Out<'_, f32>,
+    out_a: Out<'_, f32>,
 ) -> StatusCode {
-    if out_r.is_null() || out_g.is_null() || out_b.is_null() || out_a.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+    if out_r.is_null() {
+        return report("out_r", ArgError::Null { len: None });
+    }
+    if out_g.is_null() {
+        return report("out_g", ArgError::Null { len: None });
+    }
+    if out_b.is_null() {
+        return report("out_b", ArgError::Null { len: None });
+    }
+    if out_a.is_null() {
+        return report("out_a", ArgError::Null { len: None });
     }
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
@@ -32,12 +38,10 @@ pub unsafe extern "C" fn acacia_material_get_color(
             set_last_error("material not found in store");
             return StatusCode::InternalError;
         };
-        unsafe {
-            *out_r = base_color[0];
-            *out_g = base_color[1];
-            *out_b = base_color[2];
-            *out_a = base_color[3];
-        }
+        out_r.write(base_color[0]);
+        out_g.write(base_color[1]);
+        out_b.write(base_color[2]);
+        out_a.write(base_color[3]);
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -52,11 +56,8 @@ pub unsafe extern "C" fn acacia_material_get_color(
     }
 }
 
-/// # Safety
-///
-/// World pointer must be set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_set_color(
+pub extern "C" fn acacia_material_set_color(
     id_lo: u64,
     id_hi: u64,
     r: f32,
@@ -84,19 +85,18 @@ pub unsafe extern "C" fn acacia_material_set_color(
     }
 }
 
-/// # Safety
-///
-/// `out_mode` and `out_cutoff` must be valid writable pointers. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_alpha_mode(
+pub extern "C" fn acacia_material_get_alpha_mode(
     id_lo: u64,
     id_hi: u64,
-    out_mode: *mut u8,
-    out_cutoff: *mut f32,
+    out_mode: Out<'_, u8>,
+    out_cutoff: Out<'_, f32>,
 ) -> StatusCode {
-    if out_mode.is_null() || out_cutoff.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+    if out_mode.is_null() {
+        return report("out_mode", ArgError::Null { len: None });
+    }
+    if out_cutoff.is_null() {
+        return report("out_cutoff", ArgError::Null { len: None });
     }
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
@@ -104,22 +104,13 @@ pub unsafe extern "C" fn acacia_material_get_alpha_mode(
             set_last_error("material not found in store");
             return StatusCode::InternalError;
         };
-        unsafe {
-            match info.alpha_mode {
-                AlphaMode::Opaque => {
-                    *out_mode = 0;
-                    *out_cutoff = 0.0;
-                }
-                AlphaMode::Cutoff(c) => {
-                    *out_mode = 1;
-                    *out_cutoff = c;
-                }
-                AlphaMode::Blend => {
-                    *out_mode = 2;
-                    *out_cutoff = 0.0;
-                }
-            }
-        }
+        let (mode, cutoff) = match info.alpha_mode {
+            AlphaMode::Opaque => (0, 0.0),
+            AlphaMode::Cutoff(c) => (1, c),
+            AlphaMode::Blend => (2, 0.0),
+        };
+        out_mode.write(mode);
+        out_cutoff.write(cutoff);
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -134,11 +125,8 @@ pub unsafe extern "C" fn acacia_material_get_alpha_mode(
     }
 }
 
-/// # Safety
-///
-/// World pointer must be set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_set_alpha_mode(
+pub extern "C" fn acacia_material_set_alpha_mode(
     id_lo: u64,
     id_hi: u64,
     mode: u8,
@@ -180,18 +168,14 @@ pub extern "C" fn acacia_material_exists(id_lo: u64, id_hi: u64) -> u8 {
         .unwrap_or_default()
 }
 
-/// # Safety
-///
-/// `out_kind` must be a valid writable pointer. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_pipeline_kind(
+pub extern "C" fn acacia_material_get_pipeline_kind(
     id_lo: u64,
     id_hi: u64,
-    out_kind: *mut u8,
+    out_kind: Out<'_, u8>,
 ) -> StatusCode {
     if out_kind.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_kind", ArgError::Null { len: None });
     }
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
@@ -200,9 +184,7 @@ pub unsafe extern "C" fn acacia_material_get_pipeline_kind(
             set_last_error("material not found in store");
             return StatusCode::InternalError;
         };
-        unsafe {
-            *out_kind = pipeline_kind_to_u8(info.pipeline);
-        }
+        out_kind.write(pipeline_kind_to_u8(info.pipeline));
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -217,11 +199,8 @@ pub unsafe extern "C" fn acacia_material_get_pipeline_kind(
     }
 }
 
-/// # Safety
-///
-/// World pointer must be set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_destroy(id_lo: u64, id_hi: u64) -> StatusCode {
+pub extern "C" fn acacia_material_destroy(id_lo: u64, id_hi: u64) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match write_resource_optional::<MaterialStore, _>(|store| {
         if store.remove(mat_id) {

@@ -310,8 +310,10 @@ impl ManagedDispatchTransactionCleanup {
 
 impl Resource for ManagedDispatchTransactionCleanup {}
 
+/// Marks one managed dispatch active on its world. Ended by [`Self::exit`]
+/// once the crossing returns, whether or not it panicked.
+#[must_use]
 struct ActiveDispatchScope {
-    world: *mut World,
     serial: u64,
     cleanup: Option<fn(&mut World, u64)>,
 }
@@ -329,17 +331,10 @@ impl ActiveDispatchScope {
             .get_resource::<ManagedDispatchTransactionCleanup>()
             .map(|hook| hook.callback);
         world.insert_resource(ActiveManagedDispatchSerial(serial));
-        Self {
-            world,
-            serial,
-            cleanup,
-        }
+        Self { serial, cleanup }
     }
-}
 
-impl Drop for ActiveDispatchScope {
-    fn drop(&mut self) {
-        let world = unsafe { &mut *self.world };
+    fn exit(self, world: &mut World) {
         if let Some(cleanup) = self.cleanup {
             cleanup(world, self.serial);
         }

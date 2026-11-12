@@ -10,9 +10,18 @@ fn reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing() {
     const KEEP_LOCAL_POSE: i32 = 0;
     const KEEP_WORLD_POSE: i32 = 1;
 
-    with_pending_spawn_fixture("ReparentUnderPendingSpawn", |world, fixture| {
-        let reparent: unsafe extern "C" fn(u64, *const u8, u64, i32, *mut u64) -> i32 =
-            unsafe { std::mem::transmute(fixture.entry_point) };
+    with_pending_spawn_fixture(|world, fixture| {
+        // SAFETY: `TestHelper.ReparentUnderPendingSpawn` is an
+        // `[UnmanagedCallersOnly]` method with exactly this signature, and the
+        // shared runtime stays loaded.
+        let reparent: unsafe extern "C" fn(u64, *const u8, u64, i32, *mut u64) -> i32 = unsafe {
+            shared_host().runtime().get_function_pointer(
+                &fixture.assembly_dll,
+                "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
+                "ReparentUnderPendingSpawn",
+            )
+        }
+        .expect("ReparentUnderPendingSpawn must be resolvable");
 
         // Live nodes, created outside any deferred scope.
         let keeps_world = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
@@ -20,6 +29,12 @@ fn reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing() {
 
         // Spawns the asset and reparents `live` under the still-pending root.
         let reparent_in_callback = |world: &mut World, live: acacia_core::Entity, mode: i32| {
+            // SAFETY: `reparent` was resolved above as `TestHelper.ReparentUnderPendingSpawn` with
+            // its exact native signature from the static shared runtime. Its two pointers are the
+            // 16 big-endian UUID bytes of `fixture.asset_id`, a temporary that outlives the call,
+            // and `spawned`, the exclusive `&mut u64` local of `spawn_in_committed_callback` that
+            // the helper writes once; the other arguments are plain values, and `cross_world` lends
+            // the world for the managed spawn.
             spawn_in_committed_callback(world, |spawned| unsafe {
                 reparent(
                     fixture.gc_handle,
@@ -77,14 +92,28 @@ fn clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone() {
             .count()
     }
 
-    with_pending_spawn_fixture("CloneUnderPendingSpawn", |world, fixture| {
-        let clone_under: unsafe extern "C" fn(u64, *const u8, u64, *mut u64) -> i32 =
-            unsafe { std::mem::transmute(fixture.entry_point) };
+    with_pending_spawn_fixture(|world, fixture| {
+        // SAFETY: `TestHelper.CloneUnderPendingSpawn` is an
+        // `[UnmanagedCallersOnly]` method with exactly this signature, and the
+        // shared runtime stays loaded.
+        let clone_under: unsafe extern "C" fn(u64, *const u8, u64, *mut u64) -> i32 = unsafe {
+            shared_host().runtime().get_function_pointer(
+                &fixture.assembly_dll,
+                "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
+                "CloneUnderPendingSpawn",
+            )
+        }
+        .expect("CloneUnderPendingSpawn must be resolvable");
 
         // A live source, created outside any deferred scope.
         let source = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
         let nodes_before = node_count(world);
 
+        // SAFETY: `clone_under` was resolved above as `TestHelper.CloneUnderPendingSpawn` with its
+        // exact native signature from the static shared runtime. It reads the 16 big-endian UUID
+        // bytes of `fixture.asset_id`, a temporary that outlives the call, and writes once through
+        // `spawned`, the exclusive `&mut u64` local of `spawn_in_committed_callback`; `cross_world`
+        // lends the world for the managed spawn and clone.
         let (status, root) = spawn_in_committed_callback(world, |spawned| unsafe {
             clone_under(
                 fixture.gc_handle,
@@ -112,8 +141,8 @@ fn clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone() {
 
 /// The attached spawner and loaded asset a pending-node test drives.
 struct PendingSpawnFixture {
-    /// The resolved `TestHelper` entry point the test calls.
-    entry_point: *mut std::ffi::c_void,
+    /// The built test assembly, whose `TestHelper` entry point the test calls.
+    assembly_dll: std::path::PathBuf,
     /// The attached `SerializedNodeSpawner` the entry point spawns through.
     gc_handle: u64,
     /// The loaded one-node 3D asset the entry point spawns.
@@ -121,14 +150,11 @@ struct PendingSpawnFixture {
 }
 
 /// Runs `body` over a world holding the loaded asset and an attached
-/// `SerializedNodeSpawner`, with the world pointer entered. The world lives
-/// here, so it cannot move while the pointer guard is alive.
-fn with_pending_spawn_fixture(
-    entry_point: &str,
-    body: impl FnOnce(&mut World, &PendingSpawnFixture),
-) {
+/// `SerializedNodeSpawner`. `body` borrows the bound world, so its managed
+/// calls cross back into it through `cross_world`.
+fn with_pending_spawn_fixture(body: impl FnOnce(&mut World, &PendingSpawnFixture)) {
     use acacia_loader::{AssetServer, HandleState};
-    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::enter_world;
     use acacia_script_cs::types::FfiEntity;
 
     let (assembly_dll, _) = build_and_get_paths();
@@ -138,13 +164,13 @@ fn with_pending_spawn_fixture(
     initialize_test_serialization(runtime, &assembly_dll);
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-    let entry_point_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, entry_point)
-        .unwrap_or_else(|error| panic!("{entry_point} must be resolvable: {error:?}"));
-    let create_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
-        .expect("CreateSerializedNodeSpawner must be resolvable");
-    let create: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    // SAFETY: `CreateSerializedNodeSpawner` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
+    let create: extern "C" fn() -> u64 = unsafe {
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
+    }
+    .expect("CreateSerializedNodeSpawner must be resolvable");
 
     let asset_id = acacia_core::AssetId::new();
     let toml = format!(
@@ -187,43 +213,51 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(handle.state(), HandleState::Loaded);
     world.insert_resource(server);
 
-    let _world_guard =
-        enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
-    let type_name = "ScriptTestAssembly.SerializedNodeSpawner";
-    let type_id = managed_script_type_id(type_name);
-    let register_status = unsafe {
-        acacia_script_cs::ffi::script::acacia_script_register_type(
+    enter_world(&mut world, |scope| {
+        let type_name = "ScriptTestAssembly.SerializedNodeSpawner";
+        let type_id = managed_script_type_id(type_name);
+        let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is a `'static` UTF-8 literal, so `name_ptr` and `name_len` (its byte
+        // length, positive and far below `i32::MAX`) describe exactly its bytes, which is all the
+        // `# Safety` section of `acacia_script_register_type` asks; the registry copies the name
+        // before returning.
+        let register_status = unsafe {
+            acacia_script_cs::ffi::script::acacia_script_register_type(
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                fingerprint,
+                type_name.as_ptr(),
+                type_name.len() as i32,
+                CallbackMask::NONE.0,
+            )
+        };
+        assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+        let spawner = scope.with_mut(|world| FfiEntity::from(world.spawn()));
+        let gc_handle = create();
+        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+            spawner,
             acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-            script_layout_fingerprint(&world, type_id),
-            type_name.as_ptr(),
-            type_name.len() as i32,
-            CallbackMask::NONE.0,
-        )
-    };
-    assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
-    let spawner = FfiEntity::from(world.spawn());
-    let gc_handle = create();
-    let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
-        spawner,
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-        acacia_script_cs::types::FfiGCHandle(gc_handle),
-    );
-    assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
+            acacia_script_cs::types::FfiGCHandle(gc_handle),
+        );
+        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
 
-    body(
-        &mut world,
-        &PendingSpawnFixture {
-            entry_point: entry_point_ptr,
-            gc_handle,
-            asset_id,
-        },
-    );
+        scope.with_mut(|world| {
+            body(
+                world,
+                &PendingSpawnFixture {
+                    assembly_dll,
+                    gc_handle,
+                    asset_id,
+                },
+            );
+        });
 
-    let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
-        spawner,
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-    );
-    assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+        let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+            spawner,
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+        );
+        assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+    })
+    .expect("no world is bound");
 }
 
 /// Runs `call` as one committed script callback, then the flush, and returns
@@ -233,15 +267,16 @@ fn spawn_in_committed_callback(
     world: &mut World,
     call: impl FnOnce(&mut u64) -> i32,
 ) -> (i32, acacia_core::Entity) {
+    use acacia_script_cs::ffi::world_ptr::cross_world;
     use acacia_script_cs::types::FfiEntity;
     use acacia_scripting_core::script_commands::{
-        begin_script_overlay, end_script_overlay, flush_core_commands, DeferredWorldScope,
+        DeferredWorldScope, begin_script_overlay, end_script_overlay, flush_core_commands,
     };
 
     let mut spawned = 0u64;
     begin_script_overlay();
-    let scope = DeferredWorldScope::enter(world);
-    let status = call(&mut spawned);
+    let mut scope = DeferredWorldScope::enter(world);
+    let status = cross_world(scope.world(), || call(&mut spawned));
     scope.commit();
     end_script_overlay();
     assert_eq!(flush_core_commands(world), acacia_script_cs::StatusCode::Ok);

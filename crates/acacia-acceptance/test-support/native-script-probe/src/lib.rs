@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use std::sync::Mutex;
 
 use acacia_script_rs::{Awake, OnDestroy, ScriptCtx, Update, script};

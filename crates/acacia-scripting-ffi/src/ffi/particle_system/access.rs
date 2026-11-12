@@ -128,12 +128,6 @@ pub(crate) fn unsupported_system(kind: u8) -> StatusCode {
     }
 }
 
-/// Report a null pointer argument.
-pub(super) fn null_pointer() -> StatusCode {
-    set_last_error("null pointer argument");
-    StatusCode::InvalidArgument
-}
-
 /// A particle-system vector, as it crosses the boundary (a `Vec3`, of
 /// which a 2D system uses `x` and `y`).
 pub(super) trait FfiVector: Copy {
@@ -159,23 +153,4 @@ impl FfiVector for glam::Vec2 {
     fn to_ffi(self) -> glam::Vec3 {
         self.extend(0.0)
     }
-}
-
-/// Read a UTF-8 name argument.
-///
-/// # Safety
-///
-/// `name` must point to `len` readable bytes when `len > 0`.
-pub(super) unsafe fn name_arg<'a>(name: *const u8, len: i32) -> Result<&'a str, StatusCode> {
-    if len < 0 || (name.is_null() && len > 0) {
-        return Err(null_pointer());
-    }
-    if len == 0 {
-        return Ok("");
-    }
-    let bytes = unsafe { std::slice::from_raw_parts(name, len as usize) };
-    std::str::from_utf8(bytes).map_err(|_| {
-        set_last_error("parameter name is not valid UTF-8");
-        StatusCode::InvalidArgument
-    })
 }

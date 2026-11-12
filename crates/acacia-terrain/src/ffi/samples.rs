@@ -3,9 +3,10 @@ use crate::{
     Terrain3D, TileSampleData, TileSplatSample, is_hole_at_world_xz, try_sample_normal_world_xz,
     try_sample_splat_world_xz, try_sample_terrain_height_world_xz,
 };
+use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 /// Try to sample the terrain height at a world-space `(x, z)`
 /// position, writing the result to `out_height` on success.
@@ -18,20 +19,15 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 /// - `EntityDead` when the entity is dead.
 /// - `ComponentNotFound` when the entity has no `Terrain3D` component.
 /// - `InternalError` when no world pointer is installed.
-///
-/// # Safety
-///
-/// `out_height` must point to one writable `f32`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain_try_sample_height(
+pub extern "C" fn acacia_terrain_try_sample_height(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
-    out_height: *mut f32,
+    out_height: Out<'_, f32>,
 ) -> StatusCode {
     if out_height.is_null() {
-        set_last_error("null out_height pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_height", ArgError::Null { len: None });
     }
     if !world_x.is_finite() || !world_z.is_finite() {
         set_last_error("terrain sample position must be finite");
@@ -76,9 +72,7 @@ pub unsafe extern "C" fn acacia_terrain_try_sample_height(
             set_last_error("terrain height is unavailable at the requested position");
             return StatusCode::InvalidArgument;
         };
-        unsafe {
-            *out_height = height;
-        }
+        out_height.write(height);
         StatusCode::Ok
     })
     .unwrap_or_else(|| {
@@ -137,22 +131,23 @@ pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_
 /// position, writing the three components into the provided out-
 /// pointers. Returns [`StatusCode::Ok`] on success and a non-`Ok`
 /// status when there is no terrain height at the requested position.
-///
-/// # Safety
-///
-/// `out_nx`, `out_ny`, `out_nz` must each point to one writable `f32`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain_sample_normal(
+pub extern "C" fn acacia_terrain_sample_normal(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
-    out_nx: *mut f32,
-    out_ny: *mut f32,
-    out_nz: *mut f32,
+    out_nx: Out<'_, f32>,
+    out_ny: Out<'_, f32>,
+    out_nz: Out<'_, f32>,
 ) -> StatusCode {
-    if out_nx.is_null() || out_ny.is_null() || out_nz.is_null() {
-        set_last_error("null out_nx/ny/nz pointer");
-        return StatusCode::InvalidArgument;
+    if out_nx.is_null() {
+        return report("out_nx", ArgError::Null { len: None });
+    }
+    if out_ny.is_null() {
+        return report("out_ny", ArgError::Null { len: None });
+    }
+    if out_nz.is_null() {
+        return report("out_nz", ArgError::Null { len: None });
     }
     if !world_x.is_finite() || !world_z.is_finite() {
         set_last_error("terrain normal position must be finite");
@@ -216,11 +211,9 @@ pub unsafe extern "C" fn acacia_terrain_sample_normal(
             set_last_error("terrain normal is unavailable at the requested position");
             return StatusCode::InvalidArgument;
         };
-        unsafe {
-            *out_nx = normal.x;
-            *out_ny = normal.y;
-            *out_nz = normal.z;
-        }
+        out_nx.write(normal.x);
+        out_ny.write(normal.y);
+        out_nz.write(normal.z);
         StatusCode::Ok
     })
     .unwrap_or_else(|| {
@@ -249,15 +242,20 @@ pub unsafe extern "C" fn acacia_terrain_sample_splat(
     out_weights: *mut f32,
     max_weights: i32,
 ) -> i32 {
-    if max_weights < 0 || (max_weights > 0 && out_weights.is_null()) {
-        set_last_error("null out_weights buffer or negative max_weights");
-        return -1;
-    }
+    // SAFETY: C# passes `out_weights` writable for `max_weights` floats, or
+    // null with a zero `max_weights` to probe the layer count.
+    let out_weights = match unsafe { out_slice(out_weights, max_weights) } {
+        Ok(out_weights) => out_weights,
+        Err(err) => {
+            report("out_weights", err);
+            return -1;
+        }
+    };
     if !world_x.is_finite() || !world_z.is_finite() {
         set_last_error("terrain splat position must be finite");
         return -1;
     }
-    let result = with_world(|world| -> Result<([f32; 16], i32), i32> {
+    let result = with_world(|world| -> Result<([f32; 16], usize), i32> {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("terrain entity is dead");
@@ -274,7 +272,7 @@ pub unsafe extern "C" fn acacia_terrain_sample_splat(
             set_last_error("Terrain3D.terrain_data handle is not loaded");
             return Err(-1);
         };
-        let layer_count = terrain_data.layers.len().min(16) as i32;
+        let layer_count = terrain_data.layers.len().min(16);
         let height_tiles = collect_active_tile_data(world, e);
         let active_tiles = collect_active_tile_data_with_splat(world, e);
         let local_x = world_x - terrain.world_origin_xz.x;
@@ -323,14 +321,8 @@ pub unsafe extern "C" fn acacia_terrain_sample_splat(
     let Ok((weights, layer_count)) = result else {
         return -1;
     };
-    if max_weights == 0 {
-        return layer_count;
+    if out_weights.is_empty() {
+        return layer_count as i32;
     }
-    let n = (max_weights as usize).min(layer_count as usize);
-    if n > 0 {
-        unsafe {
-            std::ptr::copy_nonoverlapping(weights.as_ptr(), out_weights, n);
-        }
-    }
-    n as i32
+    copy_truncating(out_weights, &weights[..layer_count]).written as i32
 }

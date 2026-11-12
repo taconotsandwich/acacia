@@ -1,4 +1,7 @@
-use crate::error_buffer::set_last_error;
+use acacia_core::ComponentTypeId;
+
+use crate::abi::{ArgError, Out, out_slice, slice};
+use crate::error_buffer::{report, set_last_error};
 use crate::ffi::{access, world_ptr::with_world};
 use crate::script_commands::{CoreCommand, DeferredComponentValue, is_deferred};
 use crate::status::StatusCode;
@@ -20,7 +23,7 @@ pub extern "C" fn acacia_entity_has_component(
     );
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
-        let cid = acacia_core::ComponentTypeId::from(type_id);
+        let cid = ComponentTypeId::from(type_id);
         FfiBool::from(world.has_component_by_id(e, cid))
     }) {
         Some(b) => b,
@@ -55,32 +58,46 @@ pub unsafe extern "C" fn acacia_entity_add_component(
         data_len
     );
     if data.is_null() {
-        set_last_error("data pointer is null");
-        return StatusCode::InvalidArgument;
+        return report(
+            "data",
+            ArgError::Null {
+                len: Some(data_len),
+            },
+        );
     }
+    // SAFETY: C# passes `data` as `data_len` bytes of one component value,
+    // unchanged for the call.
+    let bytes = match unsafe { slice(data, data_len) } {
+        Ok(bytes) => bytes,
+        Err(err) => return report("data", err),
+    };
+    add_component(
+        acacia_core::Entity::from(entity),
+        ComponentTypeId::from(type_id),
+        bytes,
+    )
+}
 
-    let e = acacia_core::Entity::from(entity);
-    let cid = acacia_core::ComponentTypeId::from(type_id);
+fn add_component(e: acacia_core::Entity, cid: ComponentTypeId, bytes: &[u8]) -> StatusCode {
     if is_deferred() {
-        match access::is_alive(e) {
+        return match access::is_alive(e) {
             Ok(true) => {
-                let bytes = unsafe { std::slice::from_raw_parts(data, data_len) }.to_vec();
-                let value = DeferredComponentValue::new(cid, bytes);
+                let value = DeferredComponentValue::new(cid, bytes.to_vec());
                 access::enqueue(CoreCommand::InsertComponentById { entity: e, value });
-                return StatusCode::Ok;
+                StatusCode::Ok
             }
             Ok(false) => {
                 set_last_error("entity is dead");
-                return StatusCode::EntityDead;
+                StatusCode::EntityDead
             }
             Err(_) => {
                 set_last_error("no world pointer set");
-                return StatusCode::InternalError;
+                StatusCode::InternalError
             }
-        }
+        };
     }
 
-    match unsafe { access::insert_dynamic_component(e, cid, data, data_len) } {
+    match access::insert_dynamic_component(e, cid, bytes) {
         StatusCode::Ok => StatusCode::Ok,
         StatusCode::EntityDead => {
             set_last_error("entity is dead");
@@ -132,13 +149,22 @@ pub unsafe extern "C" fn acacia_entity_get_component(
         buf_len
     );
     if out_buf.is_null() {
-        set_last_error("out_buf is null");
-        return StatusCode::InvalidArgument;
+        return report(
+            "out_buf",
+            ArgError::Null {
+                len: Some(buf_len as usize),
+            },
+        );
     }
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_buf", err),
+    };
 
     let e = acacia_core::Entity::from(entity);
-    let cid = acacia_core::ComponentTypeId::from(type_id);
-    match unsafe { access::read_dynamic_component(e, cid, out_buf, buf_len as usize) } {
+    let cid = ComponentTypeId::from(type_id);
+    match access::read_dynamic_component(e, cid, out) {
         StatusCode::Ok => StatusCode::Ok,
         StatusCode::EntityDead => {
             set_last_error("entity is not alive");
@@ -176,7 +202,7 @@ pub extern "C" fn acacia_entity_remove_component(
         type_id
     );
     let e = acacia_core::Entity::from(entity);
-    let cid = acacia_core::ComponentTypeId::from(type_id);
+    let cid = ComponentTypeId::from(type_id);
     if is_deferred() {
         match access::is_alive(e) {
             Ok(true) => {
@@ -215,7 +241,7 @@ pub extern "C" fn acacia_entity_remove_component(
 
 /// Add another instance of a component to an entity. If the entity has no
 /// base component yet, this behaves like `add_component`. The instance index
-/// is written to `out_index` on success.
+/// is written to `out_index` on success, or -1 when the add is deferred.
 ///
 /// # Safety
 ///
@@ -224,64 +250,84 @@ pub extern "C" fn acacia_entity_remove_component(
 /// [`std::mem::ManuallyDrop`] or have otherwise had its ownership relinquished,
 /// and it must not alias another owned value. The caller may reclaim ownership
 /// after a non-`Ok` return, but not after success or unwind.
-/// `out_index` must be a valid, writable pointer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_add_instance(
     entity: FfiEntity,
     type_id: FfiComponentTypeId,
     data: *const u8,
     data_len: usize,
-    out_index: *mut i32,
+    out_index: Out<'_, i32>,
 ) -> StatusCode {
-    if data.is_null() || out_index.is_null() {
-        set_last_error("null pointer argument");
-        return StatusCode::InvalidArgument;
+    if data.is_null() {
+        return report(
+            "data",
+            ArgError::Null {
+                len: Some(data_len),
+            },
+        );
     }
-
+    if out_index.is_null() {
+        return report("out_index", ArgError::Null { len: None });
+    }
+    // SAFETY: C# passes `data` as `data_len` bytes of one component value,
+    // unchanged for the call.
+    let bytes = match unsafe { slice(data, data_len) } {
+        Ok(bytes) => bytes,
+        Err(err) => return report("data", err),
+    };
     let e = acacia_core::Entity::from(entity);
-    let cid = acacia_core::ComponentTypeId::from(type_id);
+    let cid = ComponentTypeId::from(type_id);
+    match add_instance(e, cid, bytes) {
+        Ok(index) => {
+            out_index.write(index);
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+fn add_instance(
+    e: acacia_core::Entity,
+    cid: ComponentTypeId,
+    bytes: &[u8],
+) -> Result<i32, StatusCode> {
     if is_deferred() {
-        match access::is_alive(e) {
+        return match access::is_alive(e) {
             Ok(true) => {
-                let bytes = unsafe { std::slice::from_raw_parts(data, data_len) }.to_vec();
-                let value = DeferredComponentValue::new(cid, bytes);
+                let value = DeferredComponentValue::new(cid, bytes.to_vec());
                 access::enqueue(CoreCommand::AddInstanceById { entity: e, value });
-                unsafe { *out_index = -1 };
-                return StatusCode::Ok;
+                Ok(-1)
             }
             Ok(false) => {
                 set_last_error("entity is dead");
-                return StatusCode::EntityDead;
+                Err(StatusCode::EntityDead)
             }
             Err(_) => {
                 set_last_error("no world pointer set");
-                return StatusCode::InternalError;
+                Err(StatusCode::InternalError)
             }
-        }
+        };
     }
 
-    match unsafe { access::add_dynamic_instance(e, cid, data, data_len) } {
-        Ok(idx) => {
-            unsafe { *out_index = idx as i32 };
-            StatusCode::Ok
-        }
+    match access::add_dynamic_instance(e, cid, bytes) {
+        Ok(idx) => Ok(idx as i32),
         Err(StatusCode::EntityDead) => {
             set_last_error("entity is dead");
-            StatusCode::EntityDead
+            Err(StatusCode::EntityDead)
         }
         Err(StatusCode::ComponentNotFound) => {
             set_last_error("component type not registered");
-            StatusCode::ComponentNotFound
+            Err(StatusCode::ComponentNotFound)
         }
         Err(StatusCode::InvalidArgument) => {
             set_last_error("data size mismatch");
-            StatusCode::InvalidArgument
+            Err(StatusCode::InvalidArgument)
         }
         Err(StatusCode::InternalError) => {
             set_last_error("no world pointer set");
-            StatusCode::InternalError
+            Err(StatusCode::InternalError)
         }
-        Err(status) => status,
+        Err(status) => Err(status),
     }
 }
 
@@ -293,7 +339,7 @@ pub extern "C" fn acacia_entity_get_instance_count(
     type_id: FfiComponentTypeId,
 ) -> i32 {
     let e = acacia_core::Entity::from(entity);
-    let cid = acacia_core::ComponentTypeId::from(type_id);
+    let cid = ComponentTypeId::from(type_id);
     access::dynamic_instance_count(e, cid)
         .map(|count| count as i32)
         .unwrap_or(0)
@@ -314,19 +360,26 @@ pub unsafe extern "C" fn acacia_entity_get_instance(
     buf_len: u32,
 ) -> StatusCode {
     if out_buf.is_null() {
-        set_last_error("out_buf is null");
-        return StatusCode::InvalidArgument;
+        return report(
+            "out_buf",
+            ArgError::Null {
+                len: Some(buf_len as usize),
+            },
+        );
     }
     if instance_index < 0 {
         set_last_error("negative instance index");
         return StatusCode::InvalidArgument;
     }
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_buf", err),
+    };
 
     let e = acacia_core::Entity::from(entity);
-    let cid = acacia_core::ComponentTypeId::from(type_id);
-    match unsafe {
-        access::read_dynamic_instance(e, cid, instance_index as usize, out_buf, buf_len as usize)
-    } {
+    let cid = ComponentTypeId::from(type_id);
+    match access::read_dynamic_instance(e, cid, instance_index as usize, out) {
         StatusCode::Ok => StatusCode::Ok,
         StatusCode::EntityDead => {
             set_last_error("entity is not alive");
@@ -362,7 +415,7 @@ pub extern "C" fn acacia_entity_remove_instance(
     }
 
     let e = acacia_core::Entity::from(entity);
-    let cid = acacia_core::ComponentTypeId::from(type_id);
+    let cid = ComponentTypeId::from(type_id);
     if is_deferred() {
         match access::is_alive(e) {
             Ok(true) => {

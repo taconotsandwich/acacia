@@ -144,7 +144,7 @@ impl BinaryCatalog {
         let version = read_u32(bytes, &mut pos)?;
         if version != BINARY_CATALOG_V1 {
             return Err(AssetError::Deserialize(format!(
-                "binary catalog: unsupported version {version}; expected v1"
+                "binary catalog: unsupported version {version}; expected {BINARY_CATALOG_V1}"
             )));
         }
 

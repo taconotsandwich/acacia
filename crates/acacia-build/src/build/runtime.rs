@@ -24,12 +24,13 @@ use super::{
 };
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
-pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 2;
+pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 1;
 
 #[derive(Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RuntimeBuildReceipt {
     pub(super) engine_identity: acacia_engine_identity::EngineBuildIdentity,
+    #[serde(deserialize_with = "receipt_version")]
     pub(super) version: u32,
     pub(super) package: String,
     pub(super) subcommand: String,
@@ -37,6 +38,16 @@ pub(super) struct RuntimeBuildReceipt {
     pub(super) default_features: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) cargo_features: Option<String>,
+}
+
+fn receipt_version<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    let version = <u32 as serde::Deserialize>::deserialize(deserializer)?;
+    if version != RUNTIME_BUILD_RECEIPT_VERSION {
+        return Err(serde::de::Error::custom(format!(
+            "runtime build receipt: unsupported version {version}; expected {RUNTIME_BUILD_RECEIPT_VERSION}"
+        )));
+    }
+    Ok(version)
 }
 
 pub(super) fn step_compile_runtime(

@@ -1,19 +1,21 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 #[test]
 fn unsupported_custom_cursor_does_not_create_pending_state() {
     let mut world = World::new();
     world.insert_resource(PointerCapabilities::default());
-    set_world_ptr(&mut world);
-    assert_eq!(
-        acacia_cursor_set_custom(42, 0.0, 0.0, 0),
-        StatusCode::Unsupported
-    );
-    assert!(world.get_resource::<acacia_input::CursorState>().is_none());
-    assert_eq!(acacia_cursor_set_custom(0, 0.0, 0.0, 0), StatusCode::Ok);
-    clear_world_ptr();
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            acacia_cursor_set_custom(42, 0.0, 0.0, 0),
+            StatusCode::Unsupported
+        );
+        scope
+            .with_mut(|world| assert!(world.get_resource::<acacia_input::CursorState>().is_none()));
+        assert_eq!(acacia_cursor_set_custom(0, 0.0, 0.0, 0), StatusCode::Ok);
+    })
+    .expect("no world is bound");
 }
 
 #[test]

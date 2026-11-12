@@ -43,7 +43,6 @@ const SCENARIO_TAG: &str = "scenario:";
 const AUTOMATION_TAG: &str = "automation:";
 const ENVIRONMENT_TAG: &str = "environment:";
 const TARGET_TAG: &str = "target:";
-const LEGACY_EXECUTION_TAGS: [&str; 4] = ["deterministic", "gpu", "wallclock", "manual"];
 
 pub const GPU_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_GPU";
 pub const UNIX_EDITOR_HOST_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_UNIX_EDITOR_HOST";
@@ -243,10 +242,7 @@ impl ExecutionPartition {
 
     #[must_use]
     pub fn matches_tags(&self, tags: &[String]) -> bool {
-        if tags
-            .iter()
-            .any(|tag| LEGACY_EXECUTION_TAGS.contains(&tag.as_str()))
-        {
+        if !tags.iter().all(|tag| super::is_known_tag(tag)) {
             return false;
         }
         let scenario_ids = tags
@@ -372,35 +368,5 @@ pub(super) fn validate_automation_oracle(
             "{location}: automated execution cannot claim a human-review oracle or independent \
              human judgment"
         ));
-    }
-}
-
-pub(super) fn validate_retry_tags(location: &str, tags: &[String], violations: &mut Vec<String>) {
-    for tag in tags {
-        let normalized = tag.to_ascii_lowercase().replace(['-', '_'], ".");
-        if normalized == "retry"
-            || normalized.starts_with("retry(")
-            || normalized.starts_with("retry.")
-        {
-            violations.push(format!(
-                "{location}: forbidden `@{tag}` retry policy; every scenario has exactly one \
-                 evidence-bearing attempt"
-            ));
-        }
-    }
-}
-
-pub(super) fn validate_allow_skipped(
-    location: &str,
-    tags: &[String],
-    violations: &mut Vec<String>,
-) {
-    for tag in tags {
-        let normalized = tag.to_ascii_lowercase().replace(['-', '_'], ".");
-        if normalized.starts_with("allow.skipped") {
-            violations.push(format!(
-                "{location}: forbidden `@{tag}` escape; skipped scenarios must fail"
-            ));
-        }
     }
 }

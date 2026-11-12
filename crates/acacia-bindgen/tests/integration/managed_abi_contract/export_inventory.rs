@@ -42,36 +42,6 @@ const NON_RUNTIME_IMPORTS: &[ExcludedManagedImport] = &[
         library: "PluginName",
         symbol: "trigger_error",
     },
-    ExcludedManagedImport {
-        path: "dotnet/Acacia/Engine/NativeProcessEnvironment.cs",
-        library: "\"libSystem\"",
-        symbol: "setenv",
-    },
-    ExcludedManagedImport {
-        path: "dotnet/Acacia/Engine/NativeProcessEnvironment.cs",
-        library: "\"libSystem\"",
-        symbol: "unsetenv",
-    },
-    ExcludedManagedImport {
-        path: "dotnet/Acacia/Engine/NativeProcessEnvironment.cs",
-        library: "\"libc\"",
-        symbol: "setenv",
-    },
-    ExcludedManagedImport {
-        path: "dotnet/Acacia/Engine/NativeProcessEnvironment.cs",
-        library: "\"libc\"",
-        symbol: "unsetenv",
-    },
-    ExcludedManagedImport {
-        path: "dotnet/Acacia/Engine/Tests/NativeProcessEnvironmentTests.cs",
-        library: "\"libSystem\"",
-        symbol: "getenv",
-    },
-    ExcludedManagedImport {
-        path: "dotnet/Acacia/Engine/Tests/NativeProcessEnvironmentTests.cs",
-        library: "\"libc\"",
-        symbol: "getenv",
-    },
 ];
 
 const RUNTIME_LIBRARY_EXPRESSIONS: &[&str] = &[

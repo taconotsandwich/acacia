@@ -10,20 +10,16 @@ fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
     )));
     let runtime = shared_host().runtime();
     let helper = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-    let create: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly, helper, "CreateTeleportProbe")
-                .unwrap(),
-        )
-    };
-    let read: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly, helper, "ReadTeleportProbe")
-                .unwrap(),
-        )
-    };
+    // SAFETY: `CreateTeleportProbe` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly, helper, "CreateTeleportProbe") }.unwrap();
+    // SAFETY: `ReadTeleportProbe` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let read: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly, helper, "ReadTeleportProbe") }.unwrap();
     let handle = create();
     assert_ne!(handle, 0);
     world.register_component::<LocalTransform3D>("LocalTransform3D");

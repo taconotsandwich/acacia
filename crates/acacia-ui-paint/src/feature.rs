@@ -195,9 +195,7 @@ fn camera_target_format(world: &World) -> Option<acacia_gpu::api::TextureFormat>
     let bits = world
         .get_resource::<acacia_render::CurrentRenderCamera>()?
         .target_texture?;
-    // SAFETY: the output names a render texture slot; the registry checks its generation.
-    let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> =
-        unsafe { acacia_gpu::Handle::from_bits(bits) };
+    let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> = acacia_gpu::Handle::from_bits(bits);
     let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
     targets
         .get(handle)

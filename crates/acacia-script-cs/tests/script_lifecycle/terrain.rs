@@ -7,6 +7,8 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::Handle;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
+
+use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::{
     FfiBool, FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode,
 };
@@ -16,7 +18,6 @@ use acacia_terrain::{
     TileState,
 };
 use glam::{UVec2, Vec2};
-use std::ffi::c_void;
 
 const RESOLUTION: u32 = 4;
 const PROBE_X: f32 = 2.0;
@@ -35,11 +36,11 @@ mod streaming_source;
 
 pub(super) fn retain_exports() {
     use acacia_terrain::ffi as terrain;
-    type HeightFn = unsafe extern "C" fn(FfiEntity, f32, f32, *mut f32) -> StatusCode;
+    type HeightFn = extern "C" fn(FfiEntity, f32, f32, Out<'_, f32>) -> StatusCode;
     type NormalFn =
-        unsafe extern "C" fn(FfiEntity, f32, f32, *mut f32, *mut f32, *mut f32) -> StatusCode;
-    type PairF32Fn = unsafe extern "C" fn(FfiEntity, *mut f32, *mut f32) -> StatusCode;
-    type PairU32Fn = unsafe extern "C" fn(FfiEntity, *mut u32, *mut u32) -> StatusCode;
+        extern "C" fn(FfiEntity, f32, f32, Out<'_, f32>, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
+    type PairF32Fn = extern "C" fn(FfiEntity, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
+    type PairU32Fn = extern "C" fn(FfiEntity, Out<'_, u32>, Out<'_, u32>) -> StatusCode;
     std::hint::black_box(terrain::acacia_terrain_try_sample_height as HeightFn);
     std::hint::black_box(terrain::acacia_terrain_sample_normal as NormalFn);
     std::hint::black_box(terrain::acacia_terrain_get_height_range as PairF32Fn);
@@ -53,21 +54,25 @@ pub(super) fn retain_exports() {
     );
     std::hint::black_box(
         terrain::acacia_terrain_get_physics
-            as unsafe extern "C" fn(FfiEntity, *mut FfiTerrainPhysics) -> StatusCode,
+            as extern "C" fn(FfiEntity, Out<'_, FfiTerrainPhysics>) -> StatusCode,
     );
     std::hint::black_box(
         terrain::acacia_terrain_get_settings
-            as unsafe extern "C" fn(FfiEntity, *mut FfiTerrainSettings) -> StatusCode,
+            as extern "C" fn(FfiEntity, Out<'_, FfiTerrainSettings>) -> StatusCode,
     );
     std::hint::black_box(
         terrain::acacia_terrain_set_settings
-            as unsafe extern "C" fn(FfiEntity, *const FfiTerrainSettings) -> StatusCode,
+            as extern "C" fn(FfiEntity, In<'_, FfiTerrainSettings>) -> StatusCode,
     );
     // `TerrainStreamingSource.Enabled`, which the streaming-source probe
     // reads and writes.
     std::hint::black_box(
         acacia_script_cs::ffi::component_probe::acacia_component_get_enabled
-            as unsafe extern "C" fn(FfiEntity, u32, *mut FfiBool) -> StatusCode,
+            as extern "C" fn(
+                FfiEntity,
+                u32,
+                acacia_scripting_core::abi::Out<'_, FfiBool>,
+            ) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::component_probe::acacia_component_set_enabled
@@ -167,24 +172,29 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
 
 /// The height and normal the Rust FFI reports at the probe position.
 fn native_samples(world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
-    let _scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut World)
-        .expect("the terrain world must install");
-    let entity = FfiEntity::from(terrain);
-    let mut height = f32::NAN;
-    let mut normal = [f32::NAN; 3];
-    // SAFETY: every out pointer names one writable f32 on this stack frame.
-    unsafe {
+    acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
+        let entity = FfiEntity::from(terrain);
+        let mut height = 0.0_f32;
+        let mut normal = [0.0_f32; 3];
         assert_eq!(
-            acacia_terrain_try_sample_height(entity, PROBE_X, PROBE_Z, &mut height),
+            acacia_terrain_try_sample_height(entity, PROBE_X, PROBE_Z, Out::from(&mut height)),
             StatusCode::Ok
         );
         let [nx, ny, nz] = &mut normal;
         assert_eq!(
-            acacia_terrain_sample_normal(entity, PROBE_X, PROBE_Z, nx, ny, nz),
+            acacia_terrain_sample_normal(
+                entity,
+                PROBE_X,
+                PROBE_Z,
+                Out::from(nx),
+                Out::from(ny),
+                Out::from(nz),
+            ),
             StatusCode::Ok
         );
-    }
-    (height, normal)
+        (height, normal)
+    })
+    .expect("no world is bound")
 }
 
 type CreateProbeFn = extern "C" fn() -> u64;
@@ -202,24 +212,23 @@ struct ProbeExports {
 impl ProbeExports {
     fn resolve(runtime: &CoreClrRuntime, assembly_dll: &Path, probe: &str) -> Self {
         let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-        let pointer = |name: String| {
-            runtime
-                .get_function_pointer(assembly_dll, helper_type, &name)
-                .unwrap_or_else(|error| panic!("{name} must be resolvable: {error:?}"))
-        };
-        // SAFETY: each pointer is the `UnmanagedCallersOnly` export of the
-        // same name, whose signature the field's type matches.
+        let create = format!("Create{probe}");
+        let result = format!("Get{probe}Result");
+        let error = format!("Get{probe}Error");
+        // SAFETY: each field names the `UnmanagedCallersOnly` export of the
+        // same name, whose signature the field's type matches. `create` takes
+        // no arguments, and the shared runtime stays loaded.
         unsafe {
             Self {
-                create: std::mem::transmute::<*mut c_void, CreateProbeFn>(pointer(format!(
-                    "Create{probe}"
-                ))),
-                result: std::mem::transmute::<*mut c_void, ProbeResultFn>(pointer(format!(
-                    "Get{probe}Result"
-                ))),
-                error: std::mem::transmute::<*mut c_void, ProbeErrorFn>(pointer(format!(
-                    "Get{probe}Error"
-                ))),
+                create: runtime
+                    .get_function_pointer(assembly_dll, helper_type, &create)
+                    .unwrap_or_else(|e| panic!("{create} must be resolvable: {e:?}")),
+                result: runtime
+                    .get_function_pointer(assembly_dll, helper_type, &result)
+                    .unwrap_or_else(|e| panic!("{result} must be resolvable: {e:?}")),
+                error: runtime
+                    .get_function_pointer(assembly_dll, helper_type, &error)
+                    .unwrap_or_else(|e| panic!("{error} must be resolvable: {e:?}")),
             }
         }
     }

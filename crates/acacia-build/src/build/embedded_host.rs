@@ -233,18 +233,6 @@ fn generate_embedded_host_crate(
 ) -> Result<(), CliError> {
     let src_dir = host_dir.join("src");
     std::fs::create_dir_all(&src_dir)?;
-    let obsolete_source = src_dir.join(if entry::is_library(target) {
-        "main.rs"
-    } else {
-        "lib.rs"
-    });
-    if obsolete_source.is_file() {
-        std::fs::remove_file(obsolete_source)?;
-    }
-    let obsolete_bins = src_dir.join("bin");
-    if obsolete_bins.is_dir() {
-        std::fs::remove_dir_all(obsolete_bins)?;
-    }
     let cargo_config_dir = host_dir.join(".cargo");
     std::fs::create_dir_all(&cargo_config_dir)?;
 
@@ -401,7 +389,9 @@ fn render_host_main_rs(
 }
 
 const WINDOWED_MAIN: &str = "fn main() {\n\
-     \x20   match acacia_runtime::run_native(acacia_runtime::AppBoot::default()) {\n\
+     \x20   let boot = acacia_runtime::AppBoot::default()\n\
+     \x20       .overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)));\n\
+     \x20   match acacia_runtime::run_native(boot) {\n\
      \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
      \x20       Ok(_) => {}\n\
      \x20       Err(err) => {\n\
@@ -412,8 +402,10 @@ const WINDOWED_MAIN: &str = "fn main() {\n\
      }\n";
 
 const HEADLESS_MAIN: &str = "fn main() {\n\
+     \x20   let boot = acacia_runtime::AppBoot::default()\n\
+     \x20       .overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)));\n\
      \x20   acacia_runtime::init_logging();\n\
-     \x20   match acacia_runtime::run_headless_once() {\n\
+     \x20   match acacia_runtime::run_headless_once(boot) {\n\
      \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
      \x20       Ok(_) => {}\n\
      \x20       Err(error) => {\n\
@@ -424,7 +416,9 @@ const HEADLESS_MAIN: &str = "fn main() {\n\
      }\n";
 
 const SERVER_MAIN: &str = "fn main() {\n\
-     \x20   match acacia_runtime::run_server() {\n\
+     \x20   let boot = acacia_runtime::AppBoot::default()\n\
+     \x20       .overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)));\n\
+     \x20   match acacia_runtime::run_server(boot) {\n\
      \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
      \x20       Ok(_) => {}\n\
      \x20       Err(error) => {\n\

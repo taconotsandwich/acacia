@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text;
 
 namespace Acacia.Engine;
@@ -7,6 +8,7 @@ public static partial class ScriptRuntime
     private const string FieldMapPathEnvironmentVariable = "ACACIA_MANAGED_FIELD_MAP_PATH";
     private static bool _fieldMapLoaded;
     private static readonly List<string> s_explicitFieldMapPaths = new();
+    private static string? s_hostFieldMapPath;
 
     internal static void ResetFieldMapLoadState()
     {
@@ -18,6 +20,20 @@ public static partial class ScriptRuntime
     {
         s_explicitFieldMapPaths.Clear();
         Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, null);
+    }
+
+    /// <summary>
+    /// Record the field map the native host staged next to the scripts, as the
+    /// UTF-8 bytes it passed to the NativeAOT init: NativeAOT has no
+    /// <c>Assembly.Location</c>, and the host knows the staged directory exactly.
+    /// A null pointer or an empty path records none. Never throws.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static unsafe void SetHostFieldMapPath(nint path, int length)
+    {
+        s_hostFieldMapPath = path == 0 || length <= 0
+            ? null
+            : Encoding.UTF8.GetString((byte*)path, length);
     }
 
     internal static void AddFieldMapCandidatePath(string path)
@@ -136,25 +152,13 @@ public static partial class ScriptRuntime
         var editorPlayFieldMap = Environment.GetEnvironmentVariable(FieldMapPathEnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(editorPlayFieldMap))
             paths.Add(editorPlayFieldMap);
+        // The NativeAOT host passes the staged path at init. It is the only way
+        // to find the field map when the managed library is not co-located with
+        // it: the Android `.so` loads from the read-only nativeLibraryDir, and a
+        // macOS .app stages scripts away from AppContext.BaseDirectory.
+        if (!string.IsNullOrWhiteSpace(s_hostFieldMapPath))
+            paths.Add(s_hostFieldMapPath);
         paths.AddRange(s_explicitFieldMapPaths);
-
-        // When the managed library is not co-located with its data files -- on
-        // Android the `.so` loads from the read-only nativeLibraryDir while
-        // assets are extracted to internal storage -- neither AppContext nor the
-        // current directory points at the field map. The runtime exports
-        // ACACIA_DATA_DIR at the extracted "data" directory; field_map.bin sits
-        // under its sibling "scripts" directory. Probe these first.
-        var dataDir = Environment.GetEnvironmentVariable("ACACIA_DATA_DIR");
-        if (!string.IsNullOrWhiteSpace(dataDir))
-        {
-            var trimmed = dataDir.TrimEnd(
-                Path.DirectorySeparatorChar,
-                Path.AltDirectorySeparatorChar);
-            paths.Add(Path.Combine(trimmed, "field_map.bin"));
-            var root = Path.GetDirectoryName(trimmed);
-            if (!string.IsNullOrWhiteSpace(root))
-                paths.Add(Path.Combine(root, "scripts", "field_map.bin"));
-        }
 
         if (!string.IsNullOrWhiteSpace(AppContext.BaseDirectory))
         {

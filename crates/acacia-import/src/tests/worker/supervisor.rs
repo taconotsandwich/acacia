@@ -482,6 +482,9 @@ fn wait_for_process_exit(pid: u32) {
     let pid = i32::try_from(pid).unwrap();
     let started = Instant::now();
     loop {
+        // SAFETY: Signal `0` sends nothing and only reports whether the worker `pid` still exists;
+        // `pid` came from `i32::try_from`, so it is the worker's real PID rather than a truncated
+        // value, and `kill` reads no memory.
         let result = unsafe { libc::kill(pid, 0) };
         if result == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) {
             return;

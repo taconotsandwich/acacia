@@ -2,32 +2,28 @@ use acacia_core::AssetId;
 use acacia_loader::AssetServer;
 use acacia_loader::handle::UntypedHandle;
 
+use acacia_scripting_core::abi::{ArgError, IdIn, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::{
     DeferredWorldScope, flush_core_commands, is_deferred,
 };
 use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
-use acacia_scripting_core::{FfiEntity, FfiNodeSpawnOptions, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiNodeSpawnOptions, StatusCode, report};
 
 use acacia_node::script_spawn::{enqueue_node_asset, loaded_node_asset};
 /// Load a node asset by stable asset id. Returns a non-zero node asset handle
 /// on success, or 0 on error.
-///
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: *const u8) -> u64 {
-    if asset_id_ptr.is_null() {
-        set_last_error("null node asset id pointer");
-        return 0;
-    }
-
-    // SAFETY: the caller guarantees `asset_id_ptr` points to 16 UUID bytes;
-    // null returned above.
-    let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
-    let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
+pub extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: IdIn<'_>) -> u64 {
+    let bytes = match required(asset_id_ptr) {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            report("asset_id_ptr", err);
+            return 0;
+        }
+    };
+    let id = AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes));
 
     match read_resource_optional::<AssetServer, _>(|server| {
         let handle = server.load::<acacia_node::NodeAsset>(id);
@@ -63,18 +59,13 @@ pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
 /// Get the single reusable-node-asset root dimension.
 ///
 /// Writes the native `NodeDimension` wire code to `out_dimension`.
-///
-/// # Safety
-///
-/// `out_dimension` must be null or point to writable `u8` storage.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_asset_root_dimension(
+pub extern "C" fn acacia_node_asset_root_dimension(
     handle: u64,
-    out_dimension: *mut u8,
+    out_dimension: Out<'_, u8>,
 ) -> StatusCode {
     if out_dimension.is_null() {
-        set_last_error("null node asset root dimension output");
-        return StatusCode::InvalidArgument;
+        return report("out_dimension", ArgError::Null { len: None });
     }
 
     let (_, tree_file) = match loaded_node_asset(handle) {
@@ -90,9 +81,7 @@ pub unsafe extern "C" fn acacia_node_asset_root_dimension(
         }
     };
 
-    unsafe {
-        *out_dimension = dimension.as_u8();
-    }
+    out_dimension.write(dimension.as_u8());
     StatusCode::Ok
 }
 

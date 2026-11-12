@@ -69,8 +69,8 @@ pub(crate) fn billboard_color_format(
         let camera_format = world.get_resource::<acacia_render::CurrentRenderCamera>()
             .and_then(|camera| camera.target_texture)
             .and_then(|bits| {
-                // SAFETY: the camera names a slot; the registry checks its generation.
-                let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> = unsafe { acacia_gpu::Handle::from_bits(bits) };
+                let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> =
+                    acacia_gpu::Handle::from_bits(bits);
                 world.get_resource::<acacia_gpu::RenderTextureRegistry>()?
                     .get(handle).map(|target| target.format.color_format())
             });

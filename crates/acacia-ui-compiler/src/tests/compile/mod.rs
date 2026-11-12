@@ -28,7 +28,7 @@ fn manifest_with_package() -> UiAuthoringManifest {
     let owner = DescriptorKey::new(PACKAGE_OWNER).expect("the package key is valid");
     let extension =
         DescriptorKey::new("acacia-test-package.ui").expect("the extension key is valid");
-    let fragment = UiAuthoringFragment::new(owner, 3)
+    let fragment = UiAuthoringFragment::new(owner, u32::MAX)
         .with_runtime_extension(extension)
         .package_entry(UiAuthoringEntryKind::Element, "gizmo", "test_package_ui")
         .expect("gizmo is a descriptor name");
@@ -126,7 +126,7 @@ fn a_selected_package_declares_its_element_and_its_runtime_extension() {
 
     let requirement = &document.packages()[0];
     assert_eq!(document.string(requirement.owner), PACKAGE_OWNER);
-    assert_eq!(requirement.schema_version, 3);
+    assert_eq!(requirement.schema_version, u32::MAX);
     assert_eq!(
         document.string(requirement.runtime_extension.unwrap()),
         "acacia-test-package.ui"

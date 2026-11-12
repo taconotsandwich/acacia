@@ -1,23 +1,8 @@
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiRootMotionDelta, FfiRootMotionMode};
-
-// ---------------------------------------------------------------------------
-// Helper: read a UTF-8 string from raw pointer + length
-// ---------------------------------------------------------------------------
-
-pub(super) unsafe fn str_from_raw(ptr: *const u8, len: i32) -> Result<&'static str, StatusCode> {
-    if ptr.is_null() || len < 0 {
-        set_last_error("null or negative-length string pointer");
-        return Err(StatusCode::InvalidArgument);
-    }
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
-    std::str::from_utf8(bytes).map_err(|_| {
-        set_last_error("invalid UTF-8 in parameter name");
-        StatusCode::InvalidArgument
-    })
-}
+use acacia_scripting_core::{StatusCode, report};
 
 // ---------------------------------------------------------------------------
 // Helper: get Animator3D component (read-only)
@@ -78,32 +63,20 @@ pub use graph::{acacia_animator3d_graph, acacia_animator3d_set_graph};
 // ===========================================================================
 
 /// Get the playback speed multiplier of the Animator3D.
-///
-/// # Safety
-///
-/// `out` must be a valid writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_speed(
-    entity: FfiEntity,
-    out: *mut f32,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_get_speed(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     with_animator!(entity, |animator| {
-        unsafe { *out = animator.speed };
+        out.write(animator.speed);
         StatusCode::Ok
     })
 }
 
 /// Set the playback speed multiplier of the Animator3D.
-///
-/// # Safety
-///
-/// Caller must ensure a valid world pointer is set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
+pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
             crate::domain_commands::AnimationCommand::SetAnimator3DSpeed {
@@ -121,32 +94,23 @@ pub unsafe extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f
 }
 
 /// Get the root motion mode as a RootMotionMode enum value.
-///
-/// # Safety
-///
-/// `out` must be a valid writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_root_motion_mode(
+pub extern "C" fn acacia_animator3d_get_root_motion_mode(
     entity: FfiEntity,
-    out: *mut u8,
+    out: Out<'_, u8>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     with_animator!(entity, |animator| {
-        unsafe { *out = crate::conversions::root_motion_mode_to_ffi(animator.root_motion_mode).0 };
+        out.write(crate::conversions::root_motion_mode_to_ffi(animator.root_motion_mode).0);
         StatusCode::Ok
     })
 }
 
 /// Set the root motion mode from a RootMotionMode enum value.
-///
-/// # Safety
-///
-/// Caller must ensure a valid world pointer is set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_set_root_motion_mode(
+pub extern "C" fn acacia_animator3d_set_root_motion_mode(
     entity: FfiEntity,
     mode: u8,
 ) -> StatusCode {
@@ -169,18 +133,13 @@ pub unsafe extern "C" fn acacia_animator3d_set_root_motion_mode(
 }
 
 /// Read the root motion delta (translation + rotation) from the current frame.
-///
-/// # Safety
-///
-/// `out` must be a valid writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_root_motion_delta(
+pub extern "C" fn acacia_animator3d_get_root_motion_delta(
     entity: FfiEntity,
-    out: *mut FfiRootMotionDelta,
+    out: Out<'_, FfiRootMotionDelta>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     match with_world(|world| {
@@ -191,19 +150,15 @@ pub unsafe extern "C" fn acacia_animator3d_get_root_motion_delta(
         }
         match world.get_component::<acacia_animation3d::root_motion::RootMotionDelta>(e) {
             Some(delta) => {
-                unsafe {
-                    *out = crate::conversions::root_motion_delta_to_ffi(*delta);
-                };
+                out.write(crate::conversions::root_motion_delta_to_ffi(*delta));
                 StatusCode::Ok
             }
             None => {
                 // No RootMotionDelta component — write zero delta.
-                unsafe {
-                    *out = FfiRootMotionDelta {
-                        translation: glam::Vec3::ZERO,
-                        rotation: glam::Quat::IDENTITY,
-                    };
-                };
+                out.write(FfiRootMotionDelta {
+                    translation: glam::Vec3::ZERO,
+                    rotation: glam::Quat::IDENTITY,
+                });
                 StatusCode::Ok
             }
         }
@@ -224,26 +179,26 @@ pub unsafe extern "C" fn acacia_animator3d_get_root_motion_delta(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
-/// valid writable pointer. Writes 0 or 1.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0. Writes
+/// 0 or 1 to `out`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_is_tag_active(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
-    out: *mut u8,
+    out: Out<'_, u8>,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     with_animator!(entity, |animator| {
-        unsafe { *out = animator.is_tag_active(name) as u8 };
+        out.write(animator.is_tag_active(name) as u8);
         StatusCode::Ok
     })
 }

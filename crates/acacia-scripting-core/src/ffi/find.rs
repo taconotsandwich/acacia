@@ -1,3 +1,5 @@
+use crate::abi::{ArgError, utf8};
+use crate::error_buffer::report;
 use crate::ffi::world_ptr::with_world;
 use crate::types::FfiEntity;
 
@@ -7,8 +9,8 @@ fn entity_to_ffi(e: acacia_core::Entity) -> FfiEntity {
 
 /// Find the first entity whose `Name` component matches `name_ptr`/`name_len`.
 ///
-/// Returns `FfiEntity(0)` if no match is found, the name is invalid, or no
-/// World is set. This performs a linear scan over all live entities.
+/// Returns `FfiEntity(0)` if no match is found, or no World is set, and also
+/// when the name is null or not UTF-8, which sets the last error. This performs a linear scan over all live entities.
 ///
 /// # Safety
 ///
@@ -18,14 +20,19 @@ pub unsafe extern "C" fn acacia_find_entity_by_name(
     name_ptr: *const u8,
     name_len: i32,
 ) -> FfiEntity {
-    if name_ptr.is_null() || name_len < 0 {
-        return FfiEntity(0);
-    }
-    let name = match std::str::from_utf8(unsafe {
-        std::slice::from_raw_parts(name_ptr, name_len as usize)
-    }) {
-        Ok(s) => s,
-        Err(_) => return FfiEntity(0),
+    // SAFETY: C# passes `name_ptr` as `name_len` bytes of UTF-8, unchanged for
+    // the call.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        // A null name matches nothing, even when empty.
+        Ok(_) if name_ptr.is_null() => {
+            report("name", ArgError::Null { len: Some(0) });
+            return FfiEntity(0);
+        }
+        Ok(name) => name,
+        Err(err) => {
+            report("name", err);
+            return FfiEntity(0);
+        }
     };
 
     with_world(|world| {

@@ -10,10 +10,11 @@ use crate::{
     MAX_BASE_RESOLUTION, MAX_CLIPMAP_LEVELS, MAX_RESOLUTION, MIN_BASE_RESOLUTION, StreamingConfig,
     Terrain3D,
 };
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, FfiTerrainSettings, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiTerrainSettings, StatusCode, report};
 
 const SETTINGS_KEY: &str = "acacia.terrain3d.settings";
 
@@ -83,22 +84,20 @@ fn validate(terrain: &Terrain3D, settings: &FfiTerrainSettings) -> Result<(), St
     if !(load + margin).is_finite() {
         return Err("load_distance + hysteresis_margin must be finite".into());
     }
+    if settings.max_concurrent_loads == 0 {
+        return Err("max_concurrent_loads must be at least 1".into());
+    }
     Ok(())
 }
 
 /// Reads the entity's `Terrain3D` settings into `out`.
-///
-/// # Safety
-///
-/// `out` must point to one writable `FfiTerrainSettings`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain_get_settings(
+pub extern "C" fn acacia_terrain_get_settings(
     entity: FfiEntity,
-    out: *mut FfiTerrainSettings,
+    out: Out<'_, FfiTerrainSettings>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null out");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -116,7 +115,7 @@ pub unsafe extern "C" fn acacia_terrain_get_settings(
                 }
             },
         };
-        unsafe { *out = settings };
+        out.write(settings);
         StatusCode::Ok
     })
     .unwrap_or_else(|| {
@@ -127,20 +126,15 @@ pub unsafe extern "C" fn acacia_terrain_get_settings(
 
 /// Writes `settings` onto the entity's `Terrain3D`. Out-of-range values
 /// return [`StatusCode::InvalidArgument`] and change nothing.
-///
-/// # Safety
-///
-/// `settings` must point to one readable `FfiTerrainSettings`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain_set_settings(
+pub extern "C" fn acacia_terrain_set_settings(
     entity: FfiEntity,
-    settings: *const FfiTerrainSettings,
+    settings: In<'_, FfiTerrainSettings>,
 ) -> StatusCode {
-    if settings.is_null() {
-        set_last_error("null settings");
-        return StatusCode::InvalidArgument;
-    }
-    let settings = unsafe { *settings };
+    let settings = match required(settings) {
+        Ok(settings) => *settings,
+        Err(err) => return report("settings", err),
+    };
     let e = acacia_core::Entity::from(entity);
     let check = |world: &acacia_ecs::world::World| {
         if !world.is_alive(e) {

@@ -1,26 +1,17 @@
+use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_component_or_report;
-use acacia_scripting_core::{FfiEntity, StatusCode};
-
-use super::str_from_raw;
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 // ===========================================================================
 // Skeleton queries
 // ===========================================================================
 
 /// Get the number of bones in the entity's skeleton.
-///
-/// # Safety
-///
-/// `out` must be a valid writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_skeleton_bone_count(
-    entity: FfiEntity,
-    out: *mut u32,
-) -> StatusCode {
+pub extern "C" fn acacia_skeleton_bone_count(entity: FfiEntity, out: Out<'_, u32>) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     let e = acacia_core::Entity::from(entity);
@@ -29,7 +20,7 @@ pub unsafe extern "C" fn acacia_skeleton_bone_count(
         "entity has no SkeletonRef",
         |skel_ref| {
             if let Some(skel_arc) = skel_ref.skeleton.get() {
-                unsafe { *out = skel_arc.bone_count as u32 };
+                out.write(skel_arc.bone_count as u32);
                 StatusCode::Ok
             } else {
                 set_last_error("skeleton asset not loaded");
@@ -44,22 +35,21 @@ pub unsafe extern "C" fn acacia_skeleton_bone_count(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
-/// valid writable pointer.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skeleton_get_bone_index(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
-    out: *mut i32,
+    out: Out<'_, i32>,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     let e = acacia_core::Entity::from(entity);
@@ -69,7 +59,7 @@ pub unsafe extern "C" fn acacia_skeleton_get_bone_index(
         |skel_ref| {
             if let Some(skel_arc) = skel_ref.skeleton.get() {
                 let idx = skel_arc.bone_index(name).map(|i| i as i32).unwrap_or(-1);
-                unsafe { *out = idx };
+                out.write(idx);
                 StatusCode::Ok
             } else {
                 set_last_error("skeleton asset not loaded");

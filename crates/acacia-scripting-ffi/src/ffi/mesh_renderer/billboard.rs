@@ -1,9 +1,10 @@
 use acacia_core::AssetId;
 use acacia_render3d::{BillboardRenderer, MaterialId};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::PendingBillboardRenderer;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 /// FFI-safe billboard renderer component.
 #[repr(C)]
@@ -79,17 +80,13 @@ fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> Ff
     }
 }
 
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiBillboardRenderer`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_billboard_renderer_get(
+pub extern "C" fn acacia_billboard_renderer_get(
     entity: FfiEntity,
-    out: *mut FfiBillboardRenderer,
+    out: Out<'_, FfiBillboardRenderer>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     match with_world(|world| {
@@ -102,12 +99,12 @@ pub unsafe extern "C" fn acacia_billboard_renderer_get(
             && let Some(pending) =
                 acacia_scripting_core::script_commands::overlay_get_billboard_renderer(e)
         {
-            unsafe { *out = ffi_from_pending_billboard_renderer(&pending) };
+            out.write(ffi_from_pending_billboard_renderer(&pending));
             return StatusCode::Ok;
         }
         match world.get_component::<BillboardRenderer>(e) {
             Some(renderer) => {
-                unsafe { *out = FfiBillboardRenderer::from(renderer.clone()) };
+                out.write(FfiBillboardRenderer::from(renderer.clone()));
                 StatusCode::Ok
             }
             None => {
@@ -124,20 +121,15 @@ pub unsafe extern "C" fn acacia_billboard_renderer_get(
     }
 }
 
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiBillboardRenderer`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_billboard_renderer_set(
+pub extern "C" fn acacia_billboard_renderer_set(
     entity: FfiEntity,
-    data: *const FfiBillboardRenderer,
+    data: In<'_, FfiBillboardRenderer>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let ffi_renderer = unsafe { *data };
+    let ffi_renderer = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     if let Err(status) = validate_billboard_renderer(&ffi_renderer) {
         return status;
     }

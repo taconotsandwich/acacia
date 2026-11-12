@@ -1,6 +1,7 @@
 use super::query_tiles::collect_active_tile_data;
 use crate::{Terrain3D, TileSampleData, raycast_terrain};
 use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 
@@ -18,13 +19,10 @@ type TerrainRaycastResult = Option<Result<Option<TerrainRaycastHit>, i32>>;
 /// `step_size` controls the stepped-intersection granularity; pass
 /// `tile_world_size / heightmap_resolution` for the spec default.
 ///
-/// # Safety
-///
-/// All `out_*` pointers must each point to one writable `f32` when
-/// non-null. Pass null for outputs you don't need.
+/// Every `out_*` is optional: pass null for outputs you don't need.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_terrain_raycast(
+pub extern "C" fn acacia_terrain_raycast(
     entity: FfiEntity,
     origin_x: f32,
     origin_y: f32,
@@ -34,13 +32,13 @@ pub unsafe extern "C" fn acacia_terrain_raycast(
     direction_z: f32,
     max_distance: f32,
     step_size: f32,
-    out_hit_x: *mut f32,
-    out_hit_y: *mut f32,
-    out_hit_z: *mut f32,
-    out_normal_x: *mut f32,
-    out_normal_y: *mut f32,
-    out_normal_z: *mut f32,
-    out_distance: *mut f32,
+    out_hit_x: Out<'_, f32>,
+    out_hit_y: Out<'_, f32>,
+    out_hit_z: Out<'_, f32>,
+    out_normal_x: Out<'_, f32>,
+    out_normal_y: Out<'_, f32>,
+    out_normal_z: Out<'_, f32>,
+    out_distance: Out<'_, f32>,
 ) -> i32 {
     let result: TerrainRaycastResult = with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -103,28 +101,17 @@ pub unsafe extern "C" fn acacia_terrain_raycast(
     match result {
         Err(code) => code,
         Ok(Some((pos, normal, dist))) => {
-            unsafe {
-                if !out_hit_x.is_null() {
-                    *out_hit_x = pos.x;
-                }
-                if !out_hit_y.is_null() {
-                    *out_hit_y = pos.y;
-                }
-                if !out_hit_z.is_null() {
-                    *out_hit_z = pos.z;
-                }
-                if !out_normal_x.is_null() {
-                    *out_normal_x = normal.x;
-                }
-                if !out_normal_y.is_null() {
-                    *out_normal_y = normal.y;
-                }
-                if !out_normal_z.is_null() {
-                    *out_normal_z = normal.z;
-                }
-                if !out_distance.is_null() {
-                    *out_distance = dist;
-                }
+            let outputs = [
+                (out_hit_x, pos.x),
+                (out_hit_y, pos.y),
+                (out_hit_z, pos.z),
+                (out_normal_x, normal.x),
+                (out_normal_y, normal.y),
+                (out_normal_z, normal.z),
+                (out_distance, dist),
+            ];
+            for (out, value) in outputs {
+                out.write(value);
             }
             1
         }

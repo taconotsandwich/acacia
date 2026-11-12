@@ -35,6 +35,23 @@ public sealed class HttpNativeWireTests
     }
 
     [Fact]
+    public void RequestFrame_OfAnotherVersionIsRefused()
+    {
+        byte[] frame = CreateRequestFrame();
+        frame[4] = 0xFF;
+        frame[5] = 0xFF;
+
+        var error = Assert.Throws<InvalidDataException>(() => HttpNativeWire.DecodeRequest(
+            frame,
+            expectedGeneration: 9,
+            expectedRequestId: 17,
+            new HttpServerOptions()));
+        Assert.Equal(
+            $"Native HTTP request frame: unsupported version {ushort.MaxValue}; expected 1.",
+            error.Message);
+    }
+
+    [Fact]
     public void ResponseHeaderFrame_HasLockedLittleEndianLayout()
     {
         byte[] frame = HttpNativeWire.EncodeResponseHeaders(

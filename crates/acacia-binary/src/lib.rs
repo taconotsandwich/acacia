@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 //! Cycle-free leaf crate holding Acacia's runtime value tree and the hand-rolled

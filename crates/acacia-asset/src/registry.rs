@@ -92,7 +92,7 @@ struct RegistryFile {
     assets: Vec<RegistryEntry>,
 }
 
-pub const REGISTRY_SCHEMA: u32 = 2;
+pub const REGISTRY_SCHEMA: u32 = 1;
 
 #[derive(Clone)]
 pub struct AssetRegistry {

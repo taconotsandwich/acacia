@@ -1,15 +1,17 @@
 use std::cell::RefCell;
 
+use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::status::StatusCode;
 use acacia_scripting_core::{
     FfiVideoBackend, FfiVideoErrorCategory, FfiVideoFit, FfiVideoPlaybackState, FfiVideoReadiness,
-    FfiVideoSnapshot,
+    FfiVideoSnapshot, report,
 };
 use acacia_video::{PlaybackError, VideoFit, VideoState, VideoSurface, VideoSurfaceToken};
 
 use super::video_abi::{VIDEO_ABI_V1, require_video_abi};
+use super::video_events::copy_terminated;
 
 const _: () = {
     assert!(std::mem::size_of::<FfiVideoSnapshot>() == 88);
@@ -105,24 +107,19 @@ fn with_surface(surface: u64, f: impl FnOnce(VideoSurface<'_>)) -> StatusCode {
 /// Each call replaces the message [`acacia_video_snapshot_message`] reads, so a
 /// caller wanting the text of a failure must fetch it before reading another
 /// surface.
-///
-/// # Safety
-///
-/// `out_snapshot` must point to one writable snapshot.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_video_read_snapshot(
+pub extern "C" fn acacia_video_read_snapshot(
     abi_version: u32,
     surface: u64,
-    out_snapshot: *mut FfiVideoSnapshot,
+    out_snapshot: Out<'_, FfiVideoSnapshot>,
 ) -> StatusCode {
     if let Err(status) = require_video_abi(abi_version) {
         park_message(String::new());
         return status;
     }
     if out_snapshot.is_null() {
-        set_last_error("invalid video snapshot output pointer");
         park_message(String::new());
-        return StatusCode::InvalidArgument;
+        return report("out_snapshot", ArgError::Null { len: None });
     }
     let token = VideoSurfaceToken::from_raw(surface);
     if token == VideoSurfaceToken::NONE {
@@ -195,7 +192,7 @@ pub unsafe extern "C" fn acacia_video_read_snapshot(
     };
 
     park_message(message);
-    unsafe { out_snapshot.write(ffi) };
+    out_snapshot.write(ffi);
     StatusCode::Ok
 }
 
@@ -214,22 +211,24 @@ fn park_message(message: String) {
 ///
 /// # Safety
 ///
-/// `buf` must point to a writable buffer of at least `buf_len` bytes, or be
-/// null, in which case only the required size is returned.
+/// `buf` is null, in which case only the required size is returned, or points
+/// to `buf_len` writable bytes.
+///
+/// A negative `buf_len` is refused with the last error set; a null `buf` is a
+/// size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_snapshot_message(buf: *mut u8, buf_len: i32) -> i32 {
+    // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
+    let buf = unsafe { query_out_slice(buf, buf_len) };
     SNAPSHOT_MESSAGE.with(|parked| {
         let message = parked.borrow();
-        let required = message.len() as i32 + 1;
-        if buf.is_null() || buf_len < required {
-            return required;
+        match buf {
+            Ok(buf) => copy_terminated(buf, &message),
+            Err(err) => {
+                report("buf", err);
+                message.len() as i32 + 1
+            }
         }
-
-        unsafe {
-            std::ptr::copy_nonoverlapping(message.as_ptr(), buf, message.len());
-            *buf.add(message.len()) = 0;
-        }
-        required
     })
 }
 
@@ -352,14 +351,18 @@ pub extern "C" fn acacia_video_set_poster_when_stopped(
 ///
 /// # Safety
 ///
-/// `path` must point to `path_len` readable bytes.
+/// `path` is null, naming no still, or points to `path_len` readable bytes.
+///
+/// A negative `path_len` is refused with the last error set, and so is text
+/// that is not UTF-8; a null `path` names no still whatever its length.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_poster(
     surface: u64,
     path: *const u8,
     path_len: i32,
 ) -> StatusCode {
-    let poster = match unsafe { poster_path(path, path_len) } {
+    // SAFETY: C# passes `path` as `path_len` readable bytes, or null for no still.
+    let poster = match poster_path(unsafe { utf8(path, path_len) }) {
         Ok(poster) => poster,
         Err(status) => return status,
     };
@@ -371,42 +374,37 @@ pub unsafe extern "C" fn acacia_video_set_poster(
 ///
 /// # Safety
 ///
-/// `path` must point to `path_len` readable bytes.
+/// `path` is null, naming no still, or points to `path_len` readable bytes.
+///
+/// A negative `path_len` is refused with the last error set, and so is text
+/// that is not UTF-8; a null `path` names no still whatever its length.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_error_poster(
     surface: u64,
     path: *const u8,
     path_len: i32,
 ) -> StatusCode {
-    let poster = match unsafe { poster_path(path, path_len) } {
+    // SAFETY: C# passes `path` as `path_len` readable bytes, or null for no still.
+    let poster = match poster_path(unsafe { utf8(path, path_len) }) {
         Ok(poster) => poster,
         Err(status) => return status,
     };
     with_surface(surface, |mut surface| surface.set_error_poster(poster))
 }
 
-/// A poster path from the caller, or `None` where it named no still.
+/// A poster path from the caller's `path` read, or `None` where it named no
+/// still.
 ///
 /// A null pointer and an empty string both mean none, so a caller with nothing
-/// to point at need not invent a pointer to point with.
-///
-/// # Safety
-///
-/// `path` must point to `path_len` readable bytes.
-unsafe fn poster_path(path: *const u8, path_len: i32) -> Result<Option<String>, StatusCode> {
-    let Ok(len) = usize::try_from(path_len) else {
-        set_last_error("video poster length is negative");
-        return Err(StatusCode::InvalidArgument);
-    };
-    if path.is_null() || len == 0 {
-        return Ok(None);
+/// to point at need not invent a pointer to point with. A null pointer means
+/// none whatever length came with it; a negative length or text that is not
+/// UTF-8 is refused.
+fn poster_path(read: Result<&str, ArgError>) -> Result<Option<String>, StatusCode> {
+    match read {
+        Ok("") | Err(ArgError::Null { .. }) => Ok(None),
+        Ok(path) => Ok(Some(path.to_owned())),
+        Err(err) => Err(report("path", err)),
     }
-    let bytes = unsafe { std::slice::from_raw_parts(path, len) };
-    let Ok(path) = std::str::from_utf8(bytes) else {
-        set_last_error("video poster path is not UTF-8");
-        return Err(StatusCode::InvalidArgument);
-    };
-    Ok(Some(path.to_string()))
 }
 
 /// Play `src` on the surface instead of the source its markup names.
@@ -417,27 +415,25 @@ unsafe fn poster_path(path: *const u8, path_len: i32) -> Result<Option<String>, 
 ///
 /// # Safety
 ///
-/// `src` must point to `src_len` readable bytes.
+/// `src` points to `src_len` readable bytes, or is null with a zero length.
+///
+/// A negative `src_len`, or a null `src` with a nonzero `src_len`, is refused
+/// with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_source(
     surface: u64,
     src: *const u8,
     src_len: i32,
 ) -> StatusCode {
-    let Ok(len) = usize::try_from(src_len) else {
-        set_last_error("video source length is negative");
-        return StatusCode::InvalidArgument;
+    // SAFETY: C# passes `src` as `src_len` readable bytes.
+    let src = match unsafe { utf8(src, src_len) } {
+        Ok(src) => src,
+        Err(err) => return report("src", err),
     };
-    if src.is_null() || len == 0 {
+    if src.is_empty() {
         set_last_error("video source is empty");
         return StatusCode::InvalidArgument;
     }
-
-    let bytes = unsafe { std::slice::from_raw_parts(src, len) };
-    let Ok(src) = std::str::from_utf8(bytes) else {
-        set_last_error("video source is not UTF-8");
-        return StatusCode::InvalidArgument;
-    };
     with_surface(surface, |mut surface| surface.set_source(src))
 }
 

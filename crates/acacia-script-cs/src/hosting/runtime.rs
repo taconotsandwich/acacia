@@ -2,6 +2,7 @@ use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 
 use super::hostfxr::{Hostfxr, HostfxrError, LoadAssemblyAndGetFunctionPointerFn};
+use super::managed_fn::{ManagedFn, resolve};
 use super::strings::{HostChar, HostString};
 
 /// Sentinel value from coreclr_delegates.h indicating the target method uses
@@ -49,7 +50,8 @@ impl CoreClrRuntime {
         Ok(Self { load_fn })
     }
 
-    /// Load an assembly and get a raw function pointer to a managed static method.
+    /// Load an assembly and resolve a managed static method as the native
+    /// function `F`.
     ///
     /// The target method must be `static` and decorated with `[UnmanagedCallersOnly]`
     /// in C#. Passing the `UNMANAGEDCALLERSONLY_METHOD` sentinel selects the
@@ -57,15 +59,15 @@ impl CoreClrRuntime {
     ///
     /// # Safety
     ///
-    /// The returned pointer is valid as long as the `CoreClrRuntime` (and the
-    /// `Hostfxr` that produced it) remain alive. Callers must cast the pointer
-    /// to the correct function signature and call it accordingly.
-    pub fn get_function_pointer(
+    /// `F` must be exactly the native signature of `type_name.method_name`, as
+    /// [`resolve`] requires. The returned function is valid while this runtime
+    /// stays loaded.
+    pub unsafe fn get_function_pointer<F: ManagedFn>(
         &self,
         assembly_path: &Path,
         type_name: &str,
         method_name: &str,
-    ) -> Result<*mut c_void, ScriptingError> {
+    ) -> Result<F, ScriptingError> {
         if !assembly_path.exists() {
             return Err(ScriptingError::AssemblyNotFound(
                 assembly_path.display().to_string(),
@@ -78,7 +80,7 @@ impl CoreClrRuntime {
 
         let mut fn_ptr: *mut c_void = std::ptr::null_mut();
 
-        // Safety: All HostString arguments are valid null-terminated platform
+        // SAFETY: All HostString arguments are valid null-terminated platform
         // strings for the duration of the call. UNMANAGEDCALLERSONLY_METHOD is the sentinel value
         // `(char_t*)-1` from coreclr_delegates.h that tells the .NET runtime the
         // target method carries [UnmanagedCallersOnly]. The reserved parameter
@@ -97,14 +99,12 @@ impl CoreClrRuntime {
         if rc < 0 {
             return Err(ScriptingError::LoadFailed(rc));
         }
-        if fn_ptr.is_null() {
-            return Err(ScriptingError::FunctionNotFound {
-                type_name: type_name.to_owned(),
-                method_name: method_name.to_owned(),
-            });
-        }
-
-        Ok(fn_ptr)
+        // SAFETY: the runtime wrote the entry point of `type_name.method_name`,
+        // whose signature the caller guarantees is `F`.
+        unsafe { resolve(fn_ptr) }.ok_or_else(|| ScriptingError::FunctionNotFound {
+            type_name: type_name.to_owned(),
+            method_name: method_name.to_owned(),
+        })
     }
 }
 

@@ -12,7 +12,7 @@ pub(crate) use crate::ffi::node::{acacia_node_destroy, acacia_node_destroy_defer
 pub(crate) use crate::ffi::script::*;
 pub(crate) use acacia_scripting_core::dispatch::ScriptDispatcher;
 pub(crate) use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
-pub(crate) use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+pub(crate) use acacia_scripting_core::ffi::world_ptr::{WorldScope, cross_world, enter_world};
 pub(crate) use acacia_scripting_core::field_map::{
     AggregateLeaf, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldDefault,
     DynamicFieldEntry, DynamicFieldKind, FIELD_MAP_V1, FieldBlobEntry, FieldEntry,
@@ -116,6 +116,9 @@ pub(crate) fn register_type_with_metadata(
     name: &str,
     layout_fingerprint: u64,
 ) -> StatusCode {
+    // SAFETY: `name` is a borrowed `&str` that outlives the call, so `name_ptr` points to
+    // `name_len` valid UTF-8 bytes as `acacia_script_register_type` requires; callers pass short
+    // script type names whose length fits in i32.
     unsafe {
         acacia_script_register_type(
             type_id,
@@ -131,6 +134,9 @@ pub(crate) fn register_default_type_with_callback_mask(
     type_id: FfiScriptTypeId,
     callback_mask: u16,
 ) -> StatusCode {
+    // SAFETY: `FIELD_MAP_SCRIPT_NAME` is a static `&str`, so its pointer addresses `len()` valid
+    // UTF-8 bytes for the whole call as `acacia_script_register_type` requires, and that short
+    // length fits in i32.
     unsafe {
         acacia_script_register_type(
             type_id,

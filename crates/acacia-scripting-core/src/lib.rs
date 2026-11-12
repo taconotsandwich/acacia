@@ -24,6 +24,8 @@ pub mod authored_fields;
 
 pub const DOTNET_HOSTFXR_MARKER_FILE: &str = ".acacia-hostfxr-path";
 #[cfg(feature = "managed")]
+pub mod bootstrap_error;
+#[cfg(feature = "managed")]
 pub mod conversions;
 #[cfg(feature = "managed")]
 pub mod data_dispatch;
@@ -65,9 +67,13 @@ pub mod native_script_claims;
 pub mod native_script_fields;
 pub mod node_guard;
 pub mod pending_script_fields;
+#[cfg(feature = "managed")]
+pub mod play_load_error;
 #[cfg(feature = "managed-data")]
 pub mod reference_table;
 mod replication_policy;
+#[cfg(feature = "managed")]
+mod report_slot;
 pub mod schedule_sets;
 pub mod script_commands;
 #[cfg(feature = "managed")]
@@ -91,6 +97,8 @@ pub mod script_slot;
 pub mod script_teardown;
 #[cfg(feature = "managed-data")]
 pub mod script_type_map;
+#[cfg(feature = "managed")]
+pub mod scripted_component;
 pub mod status;
 pub mod time;
 #[cfg(feature = "managed")]
@@ -113,6 +121,10 @@ pub use field_tlv::{AuthoredValue, TlvError, decode_fields, encode_fields};
 // same type its own `glam` dependency names.
 #[cfg(feature = "managed-data")]
 pub use dynamic_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
+// Re-exported so FFI crates that already link this crate read their pointer
+// arguments through `acacia_scripting_core::abi` without a second dependency.
+pub use acacia_ffi_abi as abi;
+pub use error_buffer::report;
 #[cfg(feature = "managed")]
 pub use error_buffer::{acacia_clear_error, acacia_get_last_error};
 #[cfg(feature = "managed-data")]

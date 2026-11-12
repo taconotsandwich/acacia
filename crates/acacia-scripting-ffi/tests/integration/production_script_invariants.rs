@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
-use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::managed_dispatch::ManagedDispatchState;
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::{
@@ -19,6 +19,11 @@ const SCRIPT_TYPE_ID: FfiScriptTypeId = FfiScriptTypeId(0x7072_6f64_7563_7469);
 const LAYOUT_FINGERPRINT: u64 = 0xb6f0_2ce1_8325_0b1d;
 
 unsafe extern "C" fn complete_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: this mock is only installed as `ScriptDispatcher::dispatch_packet`, and
+    // `script_update` reaches it through the native phase crossing, which passes the non-null
+    // pointer and exact length of its own packet Vec, mutably borrowed for the call; the slice
+    // therefore covers initialized, writable bytes exclusive to this callback, and u8 needs no
+    // alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketHeader::decode(packet).expect("production invariant request header");
     packet.fill(0);
@@ -56,18 +61,22 @@ fn production_ffi_attachment_adds_one_component_per_instance_and_phase_dispatch_
 
     let type_name = "ProductionInvariantScript";
     {
-        let _world = enter_world_ptr(&mut world as *mut World)
-            .expect("script registration must enter the production FFI context");
-        let status = unsafe {
-            acacia_script_register_type(
-                SCRIPT_TYPE_ID,
-                LAYOUT_FINGERPRINT,
-                type_name.as_ptr(),
-                type_name.len() as i32,
-                CallbackMask::CB_START | CallbackMask::CB_UPDATE,
-            )
-        };
-        assert_eq!(status, StatusCode::Ok);
+        enter_world(&mut world, |_| {
+            // SAFETY: `type_name` is a 25-byte `&str` literal that outlives the call, so `name_ptr`
+            // points to `name_len` valid UTF-8 bytes as `acacia_script_register_type` requires, and
+            // that length is non-negative and fits in i32.
+            let status = unsafe {
+                acacia_script_register_type(
+                    SCRIPT_TYPE_ID,
+                    LAYOUT_FINGERPRINT,
+                    type_name.as_ptr(),
+                    type_name.len() as i32,
+                    CallbackMask::CB_START | CallbackMask::CB_UPDATE,
+                )
+            };
+            assert_eq!(status, StatusCode::Ok);
+        })
+        .expect("no world is bound");
     }
 
     script_update(&mut world, 1.0 / 60.0);
@@ -78,18 +87,19 @@ fn production_ffi_attachment_adds_one_component_per_instance_and_phase_dispatch_
     let initial_crossings = crossing_count(&world);
 
     {
-        let _world = enter_world_ptr(&mut world as *mut World)
-            .expect("script attachment must enter the production FFI context");
-        for (index, entity) in entities.iter().copied().enumerate() {
-            assert_eq!(
-                acacia_script_attach(
-                    FfiEntity::from(entity),
-                    SCRIPT_TYPE_ID,
-                    FfiGCHandle(index as u64 + 1),
-                ),
-                StatusCode::Ok
-            );
-        }
+        enter_world(&mut world, |_| {
+            for (index, entity) in entities.iter().copied().enumerate() {
+                assert_eq!(
+                    acacia_script_attach(
+                        FfiEntity::from(entity),
+                        SCRIPT_TYPE_ID,
+                        FfiGCHandle(index as u64 + 1),
+                    ),
+                    StatusCode::Ok
+                );
+            }
+        })
+        .expect("no world is bound");
     }
 
     assert_eq!(
@@ -129,14 +139,15 @@ fn production_ffi_attachment_adds_one_component_per_instance_and_phase_dispatch_
     );
 
     {
-        let _world = enter_world_ptr(&mut world as *mut World)
-            .expect("script detachment must enter the production FFI context");
-        for entity in entities {
-            assert_eq!(
-                acacia_script_detach(FfiEntity::from(entity), SCRIPT_TYPE_ID),
-                StatusCode::Ok
-            );
-        }
+        enter_world(&mut world, |_| {
+            for entity in entities {
+                assert_eq!(
+                    acacia_script_detach(FfiEntity::from(entity), SCRIPT_TYPE_ID),
+                    StatusCode::Ok
+                );
+            }
+        })
+        .expect("no world is bound");
     }
 
     assert_eq!(

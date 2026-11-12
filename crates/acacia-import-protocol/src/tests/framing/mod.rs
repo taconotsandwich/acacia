@@ -17,6 +17,27 @@ fn hello_has_the_same_strict_length_prefixed_framing() {
 }
 
 #[test]
+fn session_token_is_one_length_prefixed_frame() {
+    let token = SessionToken::new([0xab; 32]);
+    let mut encoded = Vec::new();
+    write_session_token(&mut encoded, &token).unwrap();
+    let length = u32::from_be_bytes(encoded[..4].try_into().unwrap()) as usize;
+    assert_eq!(length, encoded.len() - 4);
+    let mut reader = encoded.as_slice();
+    assert_eq!(read_session_token(&mut reader).unwrap(), token);
+    assert!(reader.is_empty(), "the token frame is read exactly");
+}
+
+#[test]
+fn a_short_session_token_frame_is_rejected() {
+    let short = framed(b"[1,2,3]");
+    assert!(matches!(
+        read_session_token(&mut short.as_slice()),
+        Err(FrameError::Decode(_))
+    ));
+}
+
+#[test]
 fn empty_and_oversized_frames_are_rejected_before_json_decode() {
     assert!(matches!(
         read_worker_frame(&mut 0_u32.to_be_bytes().as_slice()),

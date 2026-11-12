@@ -111,12 +111,13 @@ pub(super) fn find_portal_sequence(
             }
         };
 
-        for portal in navmesh.portals_from(current_cluster) {
+        for portal_index in navmesh.portal_indices_from(current_cluster) {
+            let portal = &portals[portal_index];
             if !portal_passable(portal) {
                 continue;
             }
-            let portal_index = portal_index(navmesh, portal);
-            let neighbor = AbstractNode::Portal(portal_index);
+            // Portal indices come from the navmesh's u32 offset table.
+            let neighbor = AbstractNode::Portal(portal_index as u32);
             let portal_from_pos = polygon_anchor(
                 navmesh,
                 portal.from_polygon,
@@ -239,16 +240,6 @@ fn improves(g_score: &HashMap<AbstractNode, f32>, node: AbstractNode, tentative:
         Some(&existing) => tentative < existing,
         None => true,
     }
-}
-
-/// Compute the index of `portal` inside `navmesh.cluster_portals()`.
-fn portal_index(navmesh: &NavMesh3D, portal: &ClusterPortal) -> u32 {
-    let base = navmesh.cluster_portals().as_ptr();
-    let here = portal as *const ClusterPortal;
-    // SAFETY: `portal` was obtained from `navmesh.cluster_portals()`.
-    let offset = unsafe { here.offset_from(base) };
-    debug_assert!(offset >= 0);
-    offset as u32
 }
 
 fn reconstruct(came_from: &HashMap<AbstractNode, AbstractNode>, goal: AbstractNode) -> Vec<u32> {

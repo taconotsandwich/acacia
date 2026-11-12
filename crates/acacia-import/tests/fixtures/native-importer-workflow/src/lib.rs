@@ -25,7 +25,7 @@ const WORKFLOW_DECLARATION: &[u8] = br#"{
     "settings_schema":{}
 }"#;
 
-static IMPORTERS: [NativeImporterDeclaration; 1] = [NativeImporterDeclaration {
+const IMPORTERS: &[NativeImporterDeclaration] = &[NativeImporterDeclaration {
     declaration: NativeBytes::from_static(WORKFLOW_DECLARATION),
     invoke: Some(invoke),
 }];
@@ -91,7 +91,10 @@ impl Importer for WorkflowImporter {
 }
 
 unsafe extern "C-unwind" fn invoke(request: NativeBytes) -> NativeImporterResponse {
-    let request_bytes = match copy_request_bytes(request) {
+    // SAFETY: the host calls `invoke` with request bytes it owns and keeps
+    // alive and unmodified until the callback returns, as `NativeBytes`
+    // documents for requests; the copy is taken before this returns.
+    let request_bytes = match unsafe { copy_request_bytes(request) } {
         Ok(bytes) => bytes,
         Err(error) => return NativeImporterResponse::failure(error),
     };
@@ -109,7 +112,14 @@ unsafe extern "C-unwind" fn invoke(request: NativeBytes) -> NativeImporterRespon
     }
 }
 
-fn copy_request_bytes(request: NativeBytes) -> Result<Vec<u8>, String> {
+/// Copies a request out of host memory.
+///
+/// # Safety
+///
+/// When `request.len` is nonzero and `request.data` is non-null, `request.data`
+/// must point to `request.len` initialized bytes that stay valid and unmodified
+/// for the duration of this call.
+unsafe fn copy_request_bytes(request: NativeBytes) -> Result<Vec<u8>, String> {
     if request.len == 0 {
         return Ok(Vec::new());
     }
@@ -119,6 +129,9 @@ fn copy_request_bytes(request: NativeBytes) -> Result<Vec<u8>, String> {
     if request.len > isize::MAX as usize {
         return Err("request length exceeds isize::MAX".to_owned());
     }
+    // SAFETY: data is non-null and len is nonzero and at most isize::MAX, both
+    // checked above; the caller guarantees data points to len initialized
+    // bytes that stay valid for this call, and u8 has alignment 1.
     Ok(unsafe { std::slice::from_raw_parts(request.data, request.len) }.to_vec())
 }
 

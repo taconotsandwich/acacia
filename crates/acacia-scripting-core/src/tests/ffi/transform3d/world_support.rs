@@ -1,5 +1,6 @@
     use super::*;
-    use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use crate::abi::Out;
+    use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
     };
@@ -9,7 +10,6 @@
 
     /// Build a world with the transform + hierarchy components registered.
     fn fresh_world() -> World {
-        clear_world_ptr();
         exit_deferred();
         let _ = take_commands();
         end_script_overlay();
@@ -40,58 +40,36 @@
 
     fn set_position(entity: FfiEntity, x: f32, y: f32, z: f32) {
         let pos = FfiVec3 { x, y, z };
-        let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
+        let status = acacia_entity_set_position_3d(entity, Some(&pos));
         assert_eq!(status, StatusCode::Ok);
     }
 
     fn set_transform(entity: FfiEntity, t: FfiTransform3D) {
-        let status = unsafe { acacia_entity_set_transform_3d(entity, &t) };
+        let status = acacia_entity_set_transform_3d(entity, Some(&t));
         assert_eq!(status, StatusCode::Ok);
     }
 
     fn get_global_position(entity: FfiEntity) -> Vec3 {
-        let mut out = FfiVec3 {
-            x: f32::NAN,
-            y: f32::NAN,
-            z: f32::NAN,
-        };
-        let status = unsafe { acacia_entity_get_global_position_3d(entity, &mut out) };
+        let mut out = FfiVec3::from(Vec3::NAN);
+        let status = acacia_entity_get_global_position_3d(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         Vec3::new(out.x, out.y, out.z)
     }
 
     fn get_global_rotation(entity: FfiEntity) -> Quat {
-        let mut out = FfiQuat {
-            x: f32::NAN,
-            y: f32::NAN,
-            z: f32::NAN,
-            w: f32::NAN,
-        };
-        let status = unsafe { acacia_entity_get_global_rotation_3d(entity, &mut out) };
+        let mut out = FfiQuat::from(Quat::NAN);
+        let status = acacia_entity_get_global_rotation_3d(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         Quat::from_xyzw(out.x, out.y, out.z, out.w)
     }
 
     fn get_global_transform(entity: FfiEntity) -> (Vec3, Quat, Vec3) {
         let mut out = FfiTransform3D {
-            position: FfiVec3 {
-                x: f32::NAN,
-                y: f32::NAN,
-                z: f32::NAN,
-            },
-            rotation: FfiQuat {
-                x: f32::NAN,
-                y: f32::NAN,
-                z: f32::NAN,
-                w: f32::NAN,
-            },
-            scale: FfiVec3 {
-                x: f32::NAN,
-                y: f32::NAN,
-                z: f32::NAN,
-            },
+            position: Vec3::NAN.into(),
+            rotation: Quat::NAN.into(),
+            scale: Vec3::NAN.into(),
         };
-        let status = unsafe { acacia_entity_get_global_transform_3d(entity, &mut out) };
+        let status = acacia_entity_get_global_transform_3d(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         (
             Vec3::new(out.position.x, out.position.y, out.position.z),

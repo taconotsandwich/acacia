@@ -160,9 +160,10 @@ public class BinaryValueReaderTests
     {
         byte[] binary = Aval.Document(a => a.Table(("type", v => v.Str("T"))));
         // The u16 version sits directly after the 4-byte magic.
-        binary[4] = 2;
-        binary[5] = 0;
-        Assert.Throws<FormatException>(() => BinaryValueReader.Parse(binary));
+        binary[4] = 0xFF;
+        binary[5] = 0xFF;
+        var error = Assert.Throws<FormatException>(() => BinaryValueReader.Parse(binary));
+        Assert.Equal($"Binary value: unsupported version {ushort.MaxValue}; expected 1.", error.Message);
     }
 
     [Fact]

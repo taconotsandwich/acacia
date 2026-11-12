@@ -122,7 +122,7 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
 
     // One deferred window for the whole pass: structural commands the callbacks
     // issue are buffered and applied at the flush after it closes.
-    let owns_deferred_scope = !script_commands::is_deferred_for(world as *mut World);
+    let owns_deferred_scope = !script_commands::is_deferred_for(world);
     // The scope owns `world` for the pass; every use below reborrows it back.
     let mut scope = script_commands::DeferredWorldScope::enter(world);
 
@@ -260,7 +260,7 @@ fn run_tick_stage(
     let plan = collect_tick_plan(world, registry, cb);
     report.columns_scanned = plan.len();
 
-    let owns_deferred_scope = !script_commands::is_deferred_for(world as *mut World);
+    let owns_deferred_scope = !script_commands::is_deferred_for(world);
     // The scope owns `world` for the pass; every use below reborrows it back.
     let mut scope = script_commands::DeferredWorldScope::enter(world);
     for tp in &plan {

@@ -372,8 +372,21 @@ fn malformed_current_manifest_and_unknown_schema_are_rejected() {
         &format!("schema = {IMPORT_MANIFEST_SCHEMA}\nunknown = true"),
     );
     assert!(ImportManifest::from_toml(&with_unknown).is_err());
+    let error = ImportManifest::from_toml(&format!("schema = {}", u32::MAX))
+        .expect_err("only import manifest schema 1 is supported");
     assert!(matches!(
-        ImportManifest::from_toml("schema = 99"),
-        Err(AssetRegistryError::UnsupportedSchema { .. })
+        error,
+        AssetRegistryError::UnsupportedSchema {
+            version: u32::MAX,
+            expected: IMPORT_MANIFEST_SCHEMA,
+            ..
+        }
     ));
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "import manifest: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
 }

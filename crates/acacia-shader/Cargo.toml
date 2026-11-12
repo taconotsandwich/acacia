@@ -28,3 +28,6 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["ed
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 serde_json.workspace = true
+
+[lints]
+workspace = true

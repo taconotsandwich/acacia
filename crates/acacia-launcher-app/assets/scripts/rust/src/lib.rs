@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui::script::{
     UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot, arena_slice,

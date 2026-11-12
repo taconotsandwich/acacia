@@ -1,20 +1,17 @@
 use super::common::{FfiMeshFilter, write_mesh_filter};
 use acacia_render3d::MeshFilter3D;
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiMeshFilter`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_mesh_filter_get(
+pub extern "C" fn acacia_mesh_filter_get(
     entity: FfiEntity,
-    out: *mut FfiMeshFilter,
+    out: Out<'_, FfiMeshFilter>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     match with_world(|world| {
@@ -26,12 +23,12 @@ pub unsafe extern "C" fn acacia_mesh_filter_get(
         if acacia_scripting_core::script_commands::is_deferred()
             && let Some(mesh) = acacia_scripting_core::script_commands::overlay_get_mesh_filter(e)
         {
-            unsafe { *out = FfiMeshFilter { mesh } };
+            out.write(FfiMeshFilter { mesh });
             return StatusCode::Ok;
         }
         match world.get_component::<MeshFilter3D>(e) {
             Some(filter) => {
-                unsafe { *out = FfiMeshFilter::from(filter.clone()) };
+                out.write(FfiMeshFilter::from(filter.clone()));
                 StatusCode::Ok
             }
             None => {
@@ -48,20 +45,15 @@ pub unsafe extern "C" fn acacia_mesh_filter_get(
     }
 }
 
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiMeshFilter`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_mesh_filter_set(
+pub extern "C" fn acacia_mesh_filter_set(
     entity: FfiEntity,
-    data: *const FfiMeshFilter,
+    data: In<'_, FfiMeshFilter>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let ffi_filter = unsafe { *data };
+    let ffi_filter = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
 
     if acacia_scripting_core::script_commands::is_deferred() {
         return match with_world(|world| {

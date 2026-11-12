@@ -202,3 +202,6 @@ proptest.workspace = true
 insta.workspace = true
 uuid.workspace = true
 tempfile.workspace = true
+
+[lints]
+workspace = true

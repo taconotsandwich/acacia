@@ -197,8 +197,8 @@ pub struct TextureAtlas {
     /// rendering checks this each frame. Omitted from data-only builds.
     #[cfg(feature = "render")]
     pub gpu_texture: Option<TextureHandle>,
-    /// Authored source texture identity retained by metadata-only builds.
-    #[cfg(not(feature = "render"))]
+    /// The stored `AssetId` of the packed atlas image, kept in every feature
+    /// set so metadata-only builds still know which texture the atlas names.
     pub source_texture: AssetId,
     /// Per-sprite rects in pixel coordinates (atlas-relative).
     pub sprites: Vec<AtlasSpriteEntry>,

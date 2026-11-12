@@ -273,8 +273,10 @@ fn drain_runtime_commands(
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 fn web_callback_time_millis() -> f64 {
-    // Worklets have no Window. Older worklet hosts expose only the coarser
-    // Date clock, so their overrun diagnostic has millisecond resolution.
+    // Worklets have no Window, and the AudioWorkletGlobalScope of the pinned
+    // Chrome for Testing 157 has no performance.now(). There the callback reads
+    // the coarser Date clock, so the overrun diagnostic has millisecond
+    // resolution.
     audio_callback_now()
 }
 

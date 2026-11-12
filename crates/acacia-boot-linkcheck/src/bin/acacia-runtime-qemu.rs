@@ -77,11 +77,16 @@ _start:
 extern "C" fn qemu_main() -> ! {
     // SAFETY: the harness writes one aligned u64 at this fixed guest address before reset.
     let content_len = unsafe { core::ptr::read_volatile(CONTENT_LENGTH_ADDRESS as *const u64) };
-    let init = acacia_host_init(
-        CONTENT_ADDRESS as *const u8,
-        content_len as usize,
-        core::ptr::null(),
-    );
+    // SAFETY: the harness loads content_len bytes of image at CONTENT_ADDRESS
+    // before reset and nothing writes them while the host boots; a null seed
+    // needs no bytes.
+    let init = unsafe {
+        acacia_host_init(
+            CONTENT_ADDRESS as *const u8,
+            content_len as usize,
+            core::ptr::null(),
+        )
+    };
     if init != ACACIA_HOST_OK {
         uart_write(INIT_FAILURE_LINE);
         semihost_exit(EXIT_INIT_FAILURE);
@@ -148,24 +153,46 @@ fn uart_write(bytes: &[u8]) {
     }
 }
 
-fn uart_write_raw(bytes: *const u8, len: usize) {
+/// Writes the `len` bytes at `bytes` to the UART and nothing past them.
+///
+/// A null `bytes` or a zero `len` writes nothing.
+///
+/// # Safety
+///
+/// A non-null `bytes` must name `len` readable bytes that stay unmodified for
+/// the call.
+unsafe fn uart_write_raw(bytes: *const u8, len: usize) {
     if len == 0 || bytes.is_null() {
         return;
     }
-    // SAFETY: host hooks receive a readable byte span for the duration of the call.
+    // SAFETY: the caller promises len readable bytes at the non-null bytes.
     let bytes = unsafe { core::slice::from_raw_parts(bytes, len) };
     uart_write(bytes);
 }
 
+/// The firmware panic hook named by `acacia_host.h`.
+///
+/// # Safety
+///
+/// A non-null `msg_ptr` must name `msg_len` readable bytes for the call.
 #[unsafe(no_mangle)]
-extern "C" fn acacia_host_on_panic(msg_ptr: *const u8, msg_len: usize) {
-    uart_write_raw(msg_ptr, msg_len);
+unsafe extern "C" fn acacia_host_on_panic(msg_ptr: *const u8, msg_len: usize) {
+    // SAFETY: acacia-boot passes its own message slice, which this hook's
+    // contract forwards unchanged.
+    unsafe { uart_write_raw(msg_ptr, msg_len) };
     uart_write(b"\n");
 }
 
+/// The firmware log hook named by `acacia_host.h`.
+///
+/// # Safety
+///
+/// A non-null `msg_ptr` must name `msg_len` readable bytes for the call.
 #[unsafe(no_mangle)]
-extern "C" fn acacia_host_log(_level: u8, msg_ptr: *const u8, msg_len: usize) {
-    uart_write_raw(msg_ptr, msg_len);
+unsafe extern "C" fn acacia_host_log(_level: u8, msg_ptr: *const u8, msg_len: usize) {
+    // SAFETY: acacia-boot passes its own message slice, which this hook's
+    // contract forwards unchanged.
+    unsafe { uart_write_raw(msg_ptr, msg_len) };
     uart_write(b"\n");
 }
 

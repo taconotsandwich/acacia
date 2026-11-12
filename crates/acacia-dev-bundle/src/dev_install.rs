@@ -63,7 +63,10 @@ fn holds_owner_marker(payload: &Path) -> Result<bool, String> {
     Ok(false)
 }
 
-pub(crate) fn cmd_dev_bundle(mut args: Vec<String>) -> Result<(), String> {
+pub(crate) fn cmd_dev_bundle(
+    mut args: Vec<String>,
+    overrides: acacia_build::EnvOverrides,
+) -> Result<(), String> {
     while args.first().is_some_and(|arg| arg == "--") {
         args.remove(0);
     }
@@ -73,7 +76,7 @@ pub(crate) fn cmd_dev_bundle(mut args: Vec<String>) -> Result<(), String> {
     };
     args.remove(0);
     match command.as_str() {
-        "install" => cmd_bundle_install(args),
+        "install" => cmd_bundle_install(args, overrides),
         "list" => cmd_bundle_list(args),
         "uninstall" => cmd_bundle_uninstall(args),
         "use" => cmd_bundle_use(args),
@@ -85,7 +88,10 @@ pub(crate) fn cmd_dev_bundle(mut args: Vec<String>) -> Result<(), String> {
     }
 }
 
-fn cmd_bundle_install(args: Vec<String>) -> Result<(), String> {
+fn cmd_bundle_install(
+    args: Vec<String>,
+    overrides: acacia_build::EnvOverrides,
+) -> Result<(), String> {
     let options = BundleInstallOptions::parse(args)?;
     if options.help {
         named_options::print_bundle_install_help();
@@ -95,7 +101,7 @@ fn cmd_bundle_install(args: Vec<String>) -> Result<(), String> {
     options.validate_host_target(host)?;
     let initial_layout = current_layout(options.prefix.as_deref())?;
     initial_layout.validate_paths()?;
-    let output = build_bundle(options.build_args)?;
+    let output = build_bundle(options.build_args, overrides)?;
     let layout = current_layout(options.prefix.as_deref())?;
     if layout.prefix != initial_layout.prefix {
         return Err(format!(

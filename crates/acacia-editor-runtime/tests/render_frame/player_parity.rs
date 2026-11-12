@@ -342,7 +342,7 @@ fn publish(project: &Path, assets: &[ImportedAsset]) {
         registry
     };
     *write.registry_mut() =
-        acacia_asset::AssetRegistry::from_toml(&format!("schema = 2\n\n{registry}"))
+        acacia_asset::AssetRegistry::from_toml(&format!("schema = 1\n\n{registry}"))
             .expect("parse registry");
     let savepoint = write.begin_savepoint().expect("begin savepoint");
     let staged = assets

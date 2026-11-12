@@ -346,6 +346,7 @@ fn classify_gpu_error(error: GpuError) -> ConcreteProbeResult<GpuDevice> {
 fn native_ffi_probe() -> ConcreteProbeResult<NativeFfiMarker> {
     let retained_marker = acacia_script_cs::acacia_ffi_main_program_marker as NativeFfiMarker;
     let _ = std::hint::black_box(retained_marker);
+    // SAFETY: acacia_ffi_main_program_marker is `extern "C" fn() -> u32`, exactly NativeFfiMarker.
     let lookup = unsafe {
         acacia_dylib::main_program_symbol_value::<NativeFfiMarker>(NATIVE_FFI_SYMBOL_BYTES)
     };

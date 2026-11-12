@@ -1,6 +1,7 @@
 use super::{mixer, value};
 use crate::{AudioError, BusId, DspEffectConfig, DspEffectKind, EffectSlot};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{self, Out};
 
 fn handle(bus: u32, slot: u32) -> EffectSlot {
     EffectSlot {
@@ -15,24 +16,19 @@ fn missing_effect() -> AudioError {
     }
 }
 
-/// # Safety
-/// `out` must be null or point to a writable effect slot.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_bus_add_effect(
-    bus: u32,
-    kind: u8,
-    out: *mut u32,
-) -> StatusCode {
-    if out.is_null() {
-        return value::invalid("effect output pointer is null");
-    }
+pub extern "C" fn acacia_audio_bus_add_effect(bus: u32, kind: u8, out: Out<'_, u32>) -> StatusCode {
+    let out = match value::output(out) {
+        Ok(out) => out,
+        Err(status) => return status,
+    };
     let result = mixer::change(|mixer| {
         let config = DspEffectConfig::for_kind(DspEffectKind::try_from(kind)?)?;
         mixer
             .add_effect(BusId(bus), &config)
             .map(|handle| handle.slot as u32)
     });
-    unsafe { value::write(out, result) }
+    value::write(out, result)
 }
 
 #[unsafe(no_mangle)]
@@ -141,7 +137,10 @@ pub unsafe extern "C" fn acacia_audio_bus_get_effect_error(
             crate::mixer::control::EffectLoadState::Failed(message) => message.as_str(),
             _ => "",
         };
-        Ok(unsafe { value::copy_text(message, out, capacity) })
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        Ok(value::copy_text(message, out))
     })
     .unwrap_or(-1)
 }

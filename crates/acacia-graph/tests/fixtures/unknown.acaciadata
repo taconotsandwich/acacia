@@ -4,7 +4,7 @@ schema = "acacia.graph.v1"
 format_version = 1
 graph_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 domain = "vendor.missing"
-domain_version = 17
+domain_version = 4294967295
 
 [extensions]
 future_header = { mode = "sparkly", generation = 9 }
@@ -12,7 +12,7 @@ future_header = { mode = "sparkly", generation = 9 }
 [[nodes]]
 id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 kind = "vendor.missing.node"
-kind_version = 42
+kind_version = 4294967295
 position = [12.5, 31.25] # retain this decoration
 
 [nodes.properties."vendor.missing.payload"]

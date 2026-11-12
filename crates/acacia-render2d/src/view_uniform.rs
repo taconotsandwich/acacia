@@ -39,12 +39,6 @@ pub struct SpriteViewBuffer {
 
 impl Resource for SpriteViewBuffer {}
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for SpriteViewBuffer {}
-
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for SpriteViewBuffer {}
-
 impl SpriteViewBuffer {
     fn new(
         gpu: &GpuDevice,

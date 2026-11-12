@@ -108,12 +108,6 @@ pub struct SceneColorTarget {
 
 impl Resource for SceneColorTarget {}
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for SceneColorTarget {}
-
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for SceneColorTarget {}
-
 impl SceneColorTarget {
     /// Create the pyramid texture, build pipelines, and downsample bind groups.
     pub fn new(

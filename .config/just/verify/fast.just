@@ -16,6 +16,12 @@ fast-line-cap:
 fast-unsafe-budget:
     just unsafe-budget
 
+# taffy calc feature ban while LayoutTree is Send
+[group("fast"), group("any")]
+[metadata("id=fast.taffy-calc-off", "timeout=300", "host=any")]
+fast-taffy-calc-off:
+    just taffy-calc-off
+
 # source cyclomatic complexity check
 [group("fast"), group("dev-only-host")]
 [metadata("id=fast.complexity", "timeout=900", "host=dev-only-host")]

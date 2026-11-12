@@ -2,8 +2,10 @@ use std::sync::OnceLock;
 
 use acacia_core::Entity;
 
-use crate::error_buffer::set_last_error;
-use crate::ffi::world_ptr::with_world;
+use crate::abi::{ArgError, In, Out, required};
+use crate::error_buffer::{report, set_last_error};
+use crate::ffi::access;
+use crate::ffi::batch::write_result;
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiVec2};
 
@@ -44,61 +46,54 @@ pub fn install_camera2d_projection_adapters(
 
 fn project_camera2d_point(
     entity: FfiEntity,
-    input: *const FfiVec2,
-    out: *mut FfiVec2,
+    input_name: &'static str,
+    input: In<'_, FfiVec2>,
+    out: Out<'_, FfiVec2>,
     adapter: Option<CameraProjectionFn2D>,
     missing_adapter_message: &'static str,
 ) -> StatusCode {
-    if input.is_null() || out.is_null() {
-        set_last_error("null pointer passed to Camera2D projection");
-        return StatusCode::InvalidArgument;
+    let point = match required(input) {
+        Ok(&point) => point,
+        Err(err) => return report(input_name, err),
+    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
     let Some(project) = adapter else {
         set_last_error(missing_adapter_message);
         return StatusCode::InternalError;
     };
-    let point = unsafe { *input };
+    write_result(out, adapt(entity, |world, e| project(world, e, point)))
+}
 
-    match with_world(|world| {
+/// Run `adapter` on the live entity, reporting its refusal.
+fn adapt<T>(
+    entity: FfiEntity,
+    adapter: impl FnOnce(&acacia_ecs::World, Entity) -> Result<T, CameraProjectionError2D>,
+) -> Result<T, StatusCode> {
+    access::with_world_status(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+            return Err(StatusCode::EntityDead);
         }
-        match project(world, e, point) {
-            Ok(result) => {
-                unsafe {
-                    *out = result;
-                }
-                StatusCode::Ok
-            }
-            Err(err) => {
-                set_last_error(err.message);
-                err.status
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+        adapter(world, e).map_err(|err| {
+            set_last_error(err.message);
+            err.status
+        })
+    })
 }
 
 /// Convert a screen-space pixel point into world-space.
-///
-/// # Safety
-///
-/// `screen_point` and `out` must be valid non-null pointers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera2d_screen_to_world(
+pub extern "C" fn acacia_camera2d_screen_to_world(
     entity: FfiEntity,
-    screen_point: *const FfiVec2,
-    out: *mut FfiVec2,
+    screen_point: In<'_, FfiVec2>,
+    out: Out<'_, FfiVec2>,
 ) -> StatusCode {
     project_camera2d_point(
         entity,
+        "screen_point",
         screen_point,
         out,
         CAMERA2D_SCREEN_TO_WORLD.get().copied(),
@@ -107,18 +102,15 @@ pub unsafe extern "C" fn acacia_camera2d_screen_to_world(
 }
 
 /// Convert a world-space point into screen-space pixels.
-///
-/// # Safety
-///
-/// `world_point` and `out` must be valid non-null pointers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera2d_world_to_screen(
+pub extern "C" fn acacia_camera2d_world_to_screen(
     entity: FfiEntity,
-    world_point: *const FfiVec2,
-    out: *mut FfiVec2,
+    world_point: In<'_, FfiVec2>,
+    out: Out<'_, FfiVec2>,
 ) -> StatusCode {
     project_camera2d_point(
         entity,
+        "world_point",
         world_point,
         out,
         CAMERA2D_WORLD_TO_SCREEN.get().copied(),
@@ -127,43 +119,22 @@ pub unsafe extern "C" fn acacia_camera2d_world_to_screen(
 }
 
 /// Calculate a zoom that fits a positive world-space extent into the camera viewport.
-///
-/// # Safety
-/// `world_size` and `out` must be valid non-null pointers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera2d_fit_zoom(
+pub extern "C" fn acacia_camera2d_fit_zoom(
     entity: FfiEntity,
-    world_size: *const FfiVec2,
-    out: *mut f32,
+    world_size: In<'_, FfiVec2>,
+    out: Out<'_, f32>,
 ) -> StatusCode {
-    if world_size.is_null() || out.is_null() {
-        set_last_error("null pointer passed to Camera2D fitting");
-        return StatusCode::InvalidArgument;
+    let size = match required(world_size) {
+        Ok(&size) => size,
+        Err(err) => return report("world_size", err),
+    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
     let Some(fit) = CAMERA2D_FIT_ZOOM.get() else {
         set_last_error("Camera2D.FitViewport adapter is not installed (add SpritePlugin)");
         return StatusCode::InternalError;
     };
-    let size = unsafe { *world_size };
-    with_world(|world| {
-        let entity = Entity::from(entity);
-        if !world.is_alive(entity) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match fit(world, entity, size) {
-            Ok(zoom) => {
-                unsafe { *out = zoom };
-                StatusCode::Ok
-            }
-            Err(error) => {
-                set_last_error(error.message);
-                error.status
-            }
-        }
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
-    })
+    write_result(out, adapt(entity, |world, e| fit(world, e, size)))
 }

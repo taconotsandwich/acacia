@@ -1,8 +1,9 @@
 use acacia_core::Entity;
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::Vec2;
 
 use crate::components::{Joint2D, JointMotor2D, JointType2D};
@@ -213,18 +214,10 @@ fn ffi_to_joint(ffi: FfiJoint2D) -> Result<Joint2D, StatusCode> {
 }
 
 /// Read the entity's `Joint2D` into `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiJoint2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_joint_2d_get(
-    entity: FfiEntity,
-    out: *mut FfiJoint2D,
-) -> StatusCode {
+pub extern "C" fn acacia_joint_2d_get(entity: FfiEntity, out: Out<'_, FfiJoint2D>) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     match with_world(|world| {
         let e = Entity::from(entity);
@@ -233,12 +226,12 @@ pub unsafe extern "C" fn acacia_joint_2d_get(
             return StatusCode::EntityDead;
         }
         if let Some(joint) = script_commands::overlay_get_value(e, JOINT_2D_KEY) {
-            unsafe { *out = joint };
+            out.write(joint);
             return StatusCode::Ok;
         }
         match world.get_component::<Joint2D>(e) {
             Some(joint) => {
-                unsafe { *out = joint_to_ffi(&joint) };
+                out.write(joint_to_ffi(&joint));
                 StatusCode::Ok
             }
             None => {
@@ -259,20 +252,13 @@ pub unsafe extern "C" fn acacia_joint_2d_get(
 /// `body_a` field is preserved from any pre-existing `Joint2D` on the entity
 /// (the FFI struct does not carry it — the script-side model is that
 /// `body_a` is the joint-owning entity itself).
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiJoint2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_joint_2d_set(
-    entity: FfiEntity,
-    data: *const FfiJoint2D,
-) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let ffi = unsafe { *data };
+pub extern "C" fn acacia_joint_2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D>) -> StatusCode {
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
+    let ffi = *data;
     let joint_template = match ffi_to_joint(ffi) {
         Ok(joint) => joint,
         Err(status) => return status,
@@ -329,12 +315,8 @@ pub unsafe extern "C" fn acacia_joint_2d_set(
 }
 
 /// Remove the `Joint2D` component from an entity.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_joint_2d_remove(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_joint_2d_remove(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {

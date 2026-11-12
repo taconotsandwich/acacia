@@ -7,7 +7,7 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     use acacia_ecs::hierarchy::Parent;
     use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
     use acacia_node::NodeDimension;
-    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::enter_world;
     use acacia_script_cs::types::FfiEntity;
     use acacia_scripting_core::glam::Vec2;
 
@@ -15,16 +15,19 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     let _serial = serial();
     let runtime = shared_host().runtime();
     initialize_test_serialization(runtime, &assembly_dll);
-    let pointer = runtime
-        .get_function_pointer(
+    // SAFETY: `ReparentKeepingWorldPose` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
+    let reparent: extern "C" fn(u64, u64) -> i32 = unsafe {
+        runtime.get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
             "ReparentKeepingWorldPose",
         )
-        .expect("ReparentKeepingWorldPose must be resolvable");
+    }
+    .expect("ReparentKeepingWorldPose must be resolvable");
     // SAFETY: the pointer is the `UnmanagedCallersOnly` export of that name,
     // whose signature this type matches.
-    let reparent: extern "C" fn(u64, u64) -> i32 = unsafe { std::mem::transmute(pointer) };
 
     let mut world = World::new();
     // Installs the dimension guard, so the edge check does not depend on which
@@ -54,9 +57,10 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     let general = acacia_node::create_node(&mut world, NodeDimension::General);
 
     let status = {
-        let _world_guard =
-            enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
-        reparent(FfiEntity::from(node).0, FfiEntity::from(general).0)
+        enter_world(&mut world, |_| {
+            reparent(FfiEntity::from(node).0, FfiEntity::from(general).0)
+        })
+        .expect("no world is bound")
     };
     assert_eq!(status, 0, "the reparent must succeed");
     assert_eq!(

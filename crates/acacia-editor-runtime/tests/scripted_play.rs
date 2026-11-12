@@ -70,13 +70,11 @@ fn skip_or_fail(message: String) {
 #[test]
 #[ignore = "requires dotnet + built Acacia.Engine; CoreCLR is process-global (run with --ignored --test-threads=1)"]
 fn coreclr_script_executes_and_mutates_transform() {
-    let Some(_engine) = engine_dir() else {
+    // The build finds the engine where engine_dir does: ACACIA_ENGINE_DIR first,
+    // then the workspace's Debug output.
+    if engine_dir().is_none() {
         skip_or_fail("Acacia.Engine not built and ACACIA_ENGINE_DIR unset".to_string());
         return;
-    };
-    if std::env::var_os("ACACIA_ENGINE_DIR").is_some() {
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::remove_var("ACACIA_ENGINE_DIR") };
     }
 
     // Stage a buildable project, add a deterministic mover script, and point a

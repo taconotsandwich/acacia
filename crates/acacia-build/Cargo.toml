@@ -95,3 +95,6 @@ acacia-import = { path = "../acacia-import", features = ["import-worker-fixtures
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-shader = { path = "../acacia-shader", default-features = false }
+
+[lints]
+workspace = true

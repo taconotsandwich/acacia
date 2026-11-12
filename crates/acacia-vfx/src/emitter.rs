@@ -52,8 +52,13 @@ use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit};
 use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
 use crate::effect::ParticleEffect;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
+#[cfg(all(
+    any(feature = "particles2d", feature = "particles3d"),
+    not(target_arch = "wasm32")
+))]
+use crate::gpu::AliveSample;
 #[cfg(any(feature = "particles2d", feature = "particles3d"))]
-use crate::gpu::{AliveSample, GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};
+use crate::gpu::{GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};
 use crate::parameters::{
     ParameterDecl, ParameterId, ParameterOverrides, ParameterValue, resolve_parameters,
 };

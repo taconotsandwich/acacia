@@ -4,6 +4,8 @@
 //! surface, filesystem writer, or editor shell dependency. Domain compilers
 //! consume [`GraphDocument`] values and emit immutable runtime-specific bytes.
 
+#![forbid(unsafe_code)]
+
 mod change;
 mod clipboard;
 mod command;

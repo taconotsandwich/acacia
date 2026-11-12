@@ -1,6 +1,13 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-pub(super) use acacia_editor::project::resolve_editor_dotnet_dir as resolve_dotnet_dir;
+/// The managed editor build this process loads. A test build first installs
+/// the overrides the test harness staged, as an editor entry point installs
+/// the user's, so every test in the process loads the same build.
+pub(super) fn resolve_dotnet_dir() -> Option<PathBuf> {
+    #[cfg(any(test, feature = "test-support"))]
+    super::fixture::install_harness_overrides();
+    acacia_editor::project::resolve_editor_dotnet_dir()
+}
 
 /// The plugin assemblies the managed editor session loads, by level: the
 /// `ACACIA_EDITOR_PLUGIN_ASSEMBLIES` packages, in order, and the open

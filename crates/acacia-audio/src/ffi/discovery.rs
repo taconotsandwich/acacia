@@ -1,5 +1,6 @@
 use super::{mixer, value};
 use crate::{AudioError, BusId, VcaId};
+use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::{FfiAudioBusInfo, FfiAudioBusMeter, StatusCode};
 
 fn missing_bus() -> AudioError {
@@ -17,45 +18,37 @@ pub extern "C" fn acacia_audio_mixer_get_bus_count() -> i32 {
     mixer::read(|mixer| Ok(mixer.buses().len() as i32)).unwrap_or(-1)
 }
 
-/// # Safety
-/// `out` must be null or point to a writable bus identifier.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_mixer_get_bus_at(index: u32, out: *mut u32) -> StatusCode {
-    unsafe {
-        value::write(
-            out,
-            mixer::read(|mixer| {
-                mixer
-                    .buses()
-                    .get(index as usize)
-                    .map(|bus| bus.id.0)
-                    .ok_or_else(missing_bus)
-            }),
-        )
-    }
+pub extern "C" fn acacia_audio_mixer_get_bus_at(index: u32, out: Out<'_, u32>) -> StatusCode {
+    value::write(
+        out,
+        mixer::read(|mixer| {
+            mixer
+                .buses()
+                .get(index as usize)
+                .map(|bus| bus.id.0)
+                .ok_or_else(missing_bus)
+        }),
+    )
 }
 
-/// # Safety
-/// `out` must be null or point to writable bus metadata.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_mixer_get_bus_info(
+pub extern "C" fn acacia_audio_mixer_get_bus_info(
     bus_id: u32,
-    out: *mut FfiAudioBusInfo,
+    out: Out<'_, FfiAudioBusInfo>,
 ) -> StatusCode {
-    unsafe {
-        value::write(
-            out,
-            mixer::read(|mixer| {
-                let bus = mixer.bus(BusId(bus_id)).ok_or_else(missing_bus)?;
-                Ok(FfiAudioBusInfo {
-                    id: bus.id.0,
-                    parent: bus.parent.map_or(0, |id| id.0),
-                    vca: bus.vca.map_or(0, |id| id.0),
-                    flags: u8::from(bus.parent.is_some()) | (u8::from(bus.vca.is_some()) << 1),
-                })
-            }),
-        )
-    }
+    value::write(
+        out,
+        mixer::read(|mixer| {
+            let bus = mixer.bus(BusId(bus_id)).ok_or_else(missing_bus)?;
+            Ok(FfiAudioBusInfo {
+                id: bus.id.0,
+                parent: bus.parent.map_or(0, |id| id.0),
+                vca: bus.vca.map_or(0, |id| id.0),
+                flags: u8::from(bus.parent.is_some()) | (u8::from(bus.vca.is_some()) << 1),
+            })
+        }),
+    )
 }
 
 /// Returns the required UTF-8 byte count, or -1 on failure; writes only when capacity suffices.
@@ -69,45 +62,47 @@ pub unsafe extern "C" fn acacia_audio_mixer_get_bus_path(
 ) -> i32 {
     mixer::read(|mixer| {
         let bus = mixer.bus(BusId(bus_id)).ok_or_else(missing_bus)?;
-        Ok(unsafe { value::copy_text(&bus.path, out, capacity) })
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        Ok(value::copy_text(&bus.path, out))
     })
     .unwrap_or(-1)
 }
 
 /// # Safety
-/// `path` must point to `len` readable bytes, and `out` to a writable identifier, or be null.
+/// `path` must be null or point to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_find_bus(
     path: *const u8,
     len: i32,
-    out: *mut u32,
+    out: Out<'_, u32>,
 ) -> StatusCode {
-    let result = unsafe { value::name(path, len) }.and_then(|path| {
+    // SAFETY: the caller passes `path` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let path = value::name("path", unsafe { abi::utf8(path, len) });
+    let result = path.and_then(|path| {
         mixer::read(|mixer| mixer.find_bus(path).map(|id| id.0).ok_or_else(missing_bus))
     });
-    unsafe { value::write(out, result) }
+    value::write(out, result)
 }
 
-/// # Safety
-/// `out` must be null or point to a writable meter snapshot.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_mixer_get_bus_meter(
+pub extern "C" fn acacia_audio_mixer_get_bus_meter(
     bus_id: u32,
-    out: *mut FfiAudioBusMeter,
+    out: Out<'_, FfiAudioBusMeter>,
 ) -> StatusCode {
-    unsafe {
-        value::write(
-            out,
-            mixer::read(|mixer| {
-                let meter = mixer.bus_meter(BusId(bus_id)).ok_or_else(missing_bus)?;
-                Ok(FfiAudioBusMeter {
-                    channels: meter.channels,
-                    peak: meter.peak,
-                    rms: meter.rms,
-                })
-            }),
-        )
-    }
+    value::write(
+        out,
+        mixer::read(|mixer| {
+            let meter = mixer.bus_meter(BusId(bus_id)).ok_or_else(missing_bus)?;
+            Ok(FfiAudioBusMeter {
+                channels: meter.channels,
+                peak: meter.peak,
+                rms: meter.rms,
+            })
+        }),
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -116,17 +111,20 @@ pub extern "C" fn acacia_audio_vca_count() -> i32 {
 }
 
 /// # Safety
-/// `name` must point to `len` readable bytes, and `out` to a writable identifier, or be null.
+/// `name` must be null or point to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_vca_find(
     name: *const u8,
     len: i32,
-    out: *mut u32,
+    out: Out<'_, u32>,
 ) -> StatusCode {
-    let result = unsafe { value::name(name, len) }.and_then(|name| {
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = value::name("name", unsafe { abi::utf8(name, len) });
+    let result = name.and_then(|name| {
         mixer::read(|mixer| mixer.find_vca(name).map(|id| id.0).ok_or_else(missing_vca))
     });
-    unsafe { value::write(out, result) }
+    value::write(out, result)
 }
 
 /// Returns the required UTF-8 byte count, or -1 on failure; writes only when capacity suffices.
@@ -136,7 +134,10 @@ pub unsafe extern "C" fn acacia_audio_vca_find(
 pub unsafe extern "C" fn acacia_audio_vca_get_name(vca: u32, out: *mut u8, capacity: i32) -> i32 {
     mixer::read(|mixer| {
         let vca = mixer.vca(VcaId(vca)).ok_or_else(missing_vca)?;
-        Ok(unsafe { value::copy_text(&vca.name, out, capacity) })
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        Ok(value::copy_text(&vca.name, out))
     })
     .unwrap_or(-1)
 }

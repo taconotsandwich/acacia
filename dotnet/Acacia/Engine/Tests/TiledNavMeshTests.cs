@@ -235,7 +235,7 @@ public class TiledNavMeshTests
         // navigation world. The fixture lives only for the duration of this
         // test; pairing install/uninstall in a try/finally keeps the script
         // world pointer clean for the rest of the suite.
-        ulong worldHandle = NativeMethods.acacia_test_world_install();
+        ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, worldHandle);
         try
         {
@@ -253,7 +253,7 @@ public class TiledNavMeshTests
         }
         finally
         {
-            byte ok = NativeMethods.acacia_test_world_uninstall(worldHandle);
+            byte ok = NativeTestFixtures.acacia_test_world_uninstall(worldHandle);
             Assert.NotEqual((byte)0, ok);
         }
     }
@@ -477,7 +477,7 @@ internal static class TiledNavMeshFfiAvailability
         try
         {
             Marshal.WriteInt32(lenStorage, 0);
-            IntPtr ptr = NativeMethods.acacia_tiled_nav_bake_test_grid_tile(
+            IntPtr ptr = NativeTestFixtures.acacia_tiled_nav_bake_test_grid_tile(
                 tileX,
                 tileZ,
                 lenStorage);
@@ -487,7 +487,7 @@ internal static class TiledNavMeshFfiAvailability
                     $"acacia_tiled_nav_bake_test_grid_tile failed at ({tileX},{tileZ})");
             var buffer = new byte[length];
             Marshal.Copy(ptr, buffer, 0, (int)length);
-            NativeMethods.acacia_tiled_nav_free_test_bytes(ptr, length);
+            NativeTestFixtures.acacia_tiled_nav_free_test_bytes(ptr, length);
             return buffer;
         }
         finally

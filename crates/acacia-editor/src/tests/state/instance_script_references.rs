@@ -63,13 +63,7 @@ fn instance_script_reference_picker_and_collection_mutations_support_members() {
             .unwrap();
     }
     let saved = state.to_node_file().unwrap();
-    state.set_nodes(
-        saved
-            .nodes
-            .into_iter()
-            .map(|node| Node::from_node_data(node, 1))
-            .collect(),
-    );
+    state.set_nodes(saved.nodes.into_iter().map(Node::from_node_data).collect());
     let node = state
         .expanded_nodes()
         .iter()

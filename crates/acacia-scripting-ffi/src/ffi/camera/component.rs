@@ -1,8 +1,9 @@
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component, read_world as with_world, write_world as with_world_mut,
 };
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::FfiCamera3D;
 
@@ -107,17 +108,10 @@ fn ffi_from_pending_camera(
     }
 }
 
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiCamera3D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_get(
-    entity: FfiEntity,
-    out: *mut FfiCamera3D,
-) -> StatusCode {
+pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3D>) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     match with_world(|world| {
@@ -135,7 +129,7 @@ pub unsafe extern "C" fn acacia_camera3d_get(
                 } else {
                     FfiCamera3D::from(cam.clone())
                 };
-                unsafe { *out = ffi_cam };
+                out.write(ffi_cam);
                 StatusCode::Ok
             }
             None => {
@@ -152,20 +146,12 @@ pub unsafe extern "C" fn acacia_camera3d_get(
     }
 }
 
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiCamera3D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_set(
-    entity: FfiEntity,
-    data: *const FfiCamera3D,
-) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let ffi_cam = unsafe { *data };
+pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3D>) -> StatusCode {
+    let ffi_cam = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     let cam = match super::camera_from_ffi(ffi_cam) {
         Ok(cam) => cam,
         Err(status) => return status,
@@ -203,19 +189,15 @@ pub unsafe extern "C" fn acacia_camera3d_set(
     }
 }
 
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiEntity`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_get_main(out: *mut FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     match with_world(|world| match acacia_render3d::main_camera3d(world) {
         Some((entity, _, _)) => {
-            unsafe { *out = FfiEntity::from(entity) };
+            out.write(FfiEntity::from(entity));
             StatusCode::Ok
         }
         None => {
@@ -234,18 +216,13 @@ pub unsafe extern "C" fn acacia_camera3d_get_main(out: *mut FfiEntity) -> Status
 /// Read the EV100 the camera renders at this frame: in its own exposure mode,
 /// else in the project's default one, with the zones it is in blended in, as
 /// rendering resolves it.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `f32`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_get_exposure_ev100(
+pub extern "C" fn acacia_camera3d_get_exposure_ev100(
     entity: FfiEntity,
-    out: *mut f32,
+    out: Out<'_, f32>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     match with_world(|world| {
@@ -257,7 +234,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_exposure_ev100(
         match world.get_component::<acacia_render3d::Camera3D>(e) {
             Some(camera) => {
                 let exposure = acacia_render3d::camera3d_exposure(world, e, &camera);
-                unsafe { *out = exposure.ev100 };
+                out.write(exposure.ev100);
                 StatusCode::Ok
             }
             None => {
@@ -278,27 +255,16 @@ pub unsafe extern "C" fn acacia_camera3d_get_exposure_ev100(
 ///
 /// Returns `u32::MAX` (all layers visible) as default if no Camera3D component
 /// is found or no world is set.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
+pub extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
     let e = acacia_core::Entity::from(entity);
     read_component::<acacia_render3d::Camera3D, _>(e, |camera| camera.culling_mask)
         .unwrap_or(u32::MAX)
 }
 
 /// Set the camera's culling mask bitmask.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_set_culling_mask(
-    entity: FfiEntity,
-    mask: u32,
-) -> StatusCode {
+pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);

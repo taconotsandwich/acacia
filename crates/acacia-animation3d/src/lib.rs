@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod asset_codec;
 pub mod curve;
 pub mod math;

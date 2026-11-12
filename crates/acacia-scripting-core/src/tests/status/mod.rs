@@ -27,3 +27,19 @@ fn status_code_discriminants() {
     assert_eq!(StatusCode::NotReady as u32, 16);
     assert_eq!(StatusCode::Unsupported as u32, 17);
 }
+
+#[test]
+fn every_argument_error_is_an_invalid_argument() {
+    use acacia_ffi_abi::ArgError;
+
+    let errors = [
+        ArgError::Null { len: Some(3) },
+        ArgError::NegativeLength { len: -1 },
+        ArgError::TooLarge { len: u64::MAX },
+        ArgError::Misaligned { align: 4 },
+        ArgError::InvalidUtf8 { valid_up_to: 0 },
+    ];
+    for err in errors {
+        assert_eq!(StatusCode::from(err), StatusCode::InvalidArgument);
+    }
+}

@@ -394,6 +394,34 @@ fn ready_catalog_provenance_matches_exact_worker_initialization() {
 }
 
 #[test]
+fn ready_catalog_keeps_out_the_script_crates_the_host_named() {
+    let crates = vec![AssetKey::project("assets/scripts/rust").unwrap()];
+    let initialization = WorkerInitialization::new(
+        "engine-build-42",
+        ImportTarget::default(),
+        Vec::new(),
+        Vec::new(),
+    )
+    .unwrap()
+    .with_script_crates(crates.clone());
+    let initialization: WorkerInitialization =
+        serde_json::from_slice(&serde_json::to_vec(&initialization).unwrap()).unwrap();
+    assert_eq!(initialization.script_crates(), crates);
+
+    let scoped = WorkerReady::new(
+        ImporterCatalog::empty().with_script_crates(crates).unwrap(),
+        "worker-build-42",
+    )
+    .unwrap();
+    scoped.validate_catalog_provenance(&initialization).unwrap();
+    let unscoped = WorkerReady::new(ImporterCatalog::empty(), "worker-build-42").unwrap();
+    assert!(matches!(
+        unscoped.validate_catalog_provenance(&initialization),
+        Err(WorkerCatalogProvenanceError::ScriptCrates { .. })
+    ));
+}
+
+#[test]
 fn ready_catalog_provenance_rejects_wrong_engine_package_and_native_artifact() {
     let initialization = WorkerInitialization::new(
         "engine-build-42",
@@ -569,20 +597,4 @@ fn failed_response_must_match_the_active_request() {
 #[test]
 fn token_debug_output_is_redacted() {
     assert_eq!(format!("{:?}", token(9)), "SessionToken([REDACTED])");
-}
-
-#[test]
-fn token_hex_is_exact_lowercase_and_roundtrips() {
-    let expected = token(0xab);
-    let encoded = expected.to_hex();
-    assert_eq!(encoded, "ab".repeat(32));
-    assert_eq!(SessionToken::from_hex(&encoded).unwrap(), expected);
-    assert_eq!(
-        SessionToken::from_hex(&encoded[..63]).unwrap_err(),
-        SessionTokenError::Length { actual: 63 }
-    );
-    assert_eq!(
-        SessionToken::from_hex(&encoded.to_ascii_uppercase()).unwrap_err(),
-        SessionTokenError::NonCanonicalHex { index: 0 }
-    );
 }

@@ -68,8 +68,6 @@ fn project_action_cache_requires_the_named_bearer_token() {
             .replace('-', "_")
             .to_ascii_uppercase()
     );
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::remove_var(&environment) };
     write_action_cache_manifest(
         &project_root,
         &format!(

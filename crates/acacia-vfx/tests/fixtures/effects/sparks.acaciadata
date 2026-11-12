@@ -1,7 +1,7 @@
 # A one-shot burst of sparks thrown out of a cone, falling and fading.
 # targets: cpu-3d gpu-3d
 type = "acacia.vfx.particleeffect"
-schema = 2
+schema = 1
 
 [lifecycle]
 duration = 1.0

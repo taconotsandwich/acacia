@@ -9,7 +9,7 @@ use std::{
 use acacia_pkg::lockfile::Lockfile;
 
 use super::super::executable_artifacts::{
-    ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact,
+    ExecutableLocations, ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact,
 };
 use super::{
     artifact::PlatformFileArtifact,
@@ -174,7 +174,6 @@ fn exact_cli_registry_cycle_reports_closed_path_without_project_publication() {
 }
 
 fn execute(case: PackageCliCase) -> Result<PackageCliObservation, String> {
-    let _environment = crate::executable_artifact::lock_test_environment();
     let mut scenario = PackageCliScenario::new(case)?;
     let run = scenario.run(case);
     let finish = scenario.finish();
@@ -216,7 +215,8 @@ impl PackageCliScenario {
         .map_err(|error| format!("capture package CLI fixture identity: {error}"))?;
         let workspace = FixtureWorkspace::copy_from_identity(&identity)
             .map_err(|error| format!("copy package CLI fixture: {error}"))?;
-        let executable = RequiredExecutableArtifact::from_environment(ExecutableRole::AcaciaCli)
+        let executable = ExecutableLocations::read(|name| std::env::var_os(name))
+            .capture(ExecutableRole::AcaciaCli)
             .map_err(|error| format!("bind exact acacia package CLI: {error}"))?;
         let hosted_executable = executable
             .copy_into(workspace.scenario_root())

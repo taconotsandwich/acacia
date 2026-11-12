@@ -2,18 +2,13 @@ use super::*;
 
 /// Copy the entity's `Collider3D::Cone` data into `out`.
 /// Returns `ComponentNotFound` if the collider is a different variant.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiConeCollider`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cone_collider_get(
+pub extern "C" fn acacia_cone_collider_get(
     entity: FfiEntity,
-    out: *mut FfiConeCollider,
+    out: Out<'_, FfiConeCollider>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     match with_world(|world| {
@@ -26,7 +21,7 @@ pub unsafe extern "C" fn acacia_cone_collider_get(
             if kind == COLLIDER_TYPE_CONE
                 && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_CONE_KEY)
             {
-                unsafe { *out = data };
+                out.write(data);
                 return StatusCode::Ok;
             }
             set_last_error("collider is not a Cone");
@@ -37,12 +32,10 @@ pub unsafe extern "C" fn acacia_cone_collider_get(
                 half_height,
                 radius,
             }) => {
-                unsafe {
-                    *out = FfiConeCollider {
-                        half_height: *half_height,
-                        radius: *radius,
-                    }
-                };
+                out.write(FfiConeCollider {
+                    half_height: *half_height,
+                    radius: *radius,
+                });
                 StatusCode::Ok
             }
             Some(_) => {
@@ -64,21 +57,17 @@ pub unsafe extern "C" fn acacia_cone_collider_get(
 }
 
 /// Replace the entity's `Collider3D` with `Collider3D::Cone`.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiConeCollider`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cone_collider_set(
+pub extern "C" fn acacia_cone_collider_set(
     entity: FfiEntity,
-    data: *const FfiConeCollider,
+    data: In<'_, FfiConeCollider>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
 
-    let ffi = unsafe { *data };
+    let ffi = *data;
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);

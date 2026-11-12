@@ -27,8 +27,8 @@ pub enum AssetError {
     Provider(String),
 
     #[error(
-        "runtime manifest version {found} is not supported; this engine reads version \
-         {expected}, so rebuild the project with it"
+        "runtime manifest: unsupported version {found}; expected {expected}; rebuild the \
+         project with this engine"
     )]
     UnsupportedManifestVersion { found: u32, expected: u32 },
 }

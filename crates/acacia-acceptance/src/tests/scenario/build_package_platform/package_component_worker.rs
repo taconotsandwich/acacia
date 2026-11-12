@@ -20,7 +20,7 @@ use super::{
 };
 use crate::{
     FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
-    executable_artifact::ExecutableFileIdentity,
+    executable_artifact::{ExecutableFileIdentity, acceptance_test_worker},
     identify_fixture_source,
     scenario::{prepare_command_environment, set_controlled_command_path},
 };
@@ -118,11 +118,10 @@ impl ComponentWorkerScenario {
         .map_err(|error| format!("capture component-package fixture identity: {error}"))?;
         let workspace = FixtureWorkspace::copy_from_identity(&identity)
             .map_err(|error| format!("copy component-package fixture: {error}"))?;
-        let source_worker = ExecutableFileIdentity::capture(
-            std::env::current_exe()
-                .map_err(|error| format!("resolve component-package test executable: {error}"))?,
-        )
-        .map_err(|error| format!("capture component-package test executable: {error}"))?;
+        let source_worker =
+            ExecutableFileIdentity::capture(acceptance_test_worker()).map_err(|error| {
+                format!("capture component-package acceptance-test worker: {error}")
+            })?;
         let host_root = workspace
             .scenario_root()
             .join("component-package-worker-host");
@@ -134,7 +133,7 @@ impl ComponentWorkerScenario {
         ));
         let hosted_worker = source_worker
             .copy_into(&hosted_path)
-            .map_err(|error| format!("host component-package test executable: {error}"))?;
+            .map_err(|error| format!("host component-package acceptance-test worker: {error}"))?;
         let result_path = workspace
             .scenario_root()
             .join("component-package-result.json");

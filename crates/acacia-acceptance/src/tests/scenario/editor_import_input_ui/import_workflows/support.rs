@@ -10,7 +10,7 @@ use acacia_import::{HostPluginRole, ProjectImportService};
 
 pub(super) use crate::scenario::reviewed_imports::PublicationProjection;
 use crate::{
-    executable_artifact::{ExecutableRole, RequiredExecutableArtifact, lock_test_environment},
+    executable_artifact::{ExecutableLocations, ExecutableRole, RequiredExecutableArtifact},
     scenario::reviewed_imports::fixture_text,
 };
 
@@ -106,11 +106,9 @@ impl Drop for ReviewedWorkerService {
 }
 
 pub(super) fn worker_service(project: &Path) -> ReviewedWorkerService {
-    let executable = {
-        let _environment = lock_test_environment();
-        RequiredExecutableArtifact::from_environment(ExecutableRole::ImportWorker)
-    }
-    .expect("bind the exact reviewed import worker executable");
+    let executable = ExecutableLocations::read(|name| std::env::var_os(name))
+        .capture(ExecutableRole::ImportWorker)
+        .expect("bind the exact reviewed import worker executable");
     let service = ProjectImportService::open_with_worker(
         project,
         HostPluginRole::Client,

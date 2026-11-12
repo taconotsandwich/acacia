@@ -1,5 +1,6 @@
 use acacia_scripting_core::{
     FfiEntity, StatusCode,
+    abi::{ArgError, Out},
     error_buffer::set_last_error,
     ffi::access::{ffi_entity, read_world, write_world},
     script_commands::is_deferred,
@@ -11,8 +12,8 @@ use crate::replication::{
     network_entity, network_identity, set_network_owner,
 };
 
-use super::common::{status_invalid, status_ok, write_out};
 use super::net_status;
+use super::support::{bad_arg, status_invalid, status_ok};
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -40,13 +41,10 @@ pub extern "C" fn acacia_net_peer_ready(peer: u64) -> u8 {
 }
 
 /// Resolve a live replicated entity; a zero result means no unambiguous active mapping exists.
-///
-/// # Safety
-/// `out_entity` must be aligned and writable for one entity. It is not retained.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_entity_find(id: u64, out_entity: *mut FfiEntity) -> u32 {
+pub extern "C" fn acacia_net_entity_find(id: u64, out_entity: Out<'_, FfiEntity>) -> u32 {
     if out_entity.is_null() {
-        return status_invalid("out_entity is null");
+        return bad_arg("out_entity", ArgError::Null { len: None });
     }
     let Some(id) = NetworkEntityId::new(id) else {
         return status_invalid("network entity id is zero");
@@ -55,22 +53,18 @@ pub unsafe extern "C" fn acacia_net_entity_find(id: u64, out_entity: *mut FfiEnt
         set_last_error("world is unavailable");
         return net_status::WorldUnavailable;
     };
-    // SAFETY: The caller provides one writable entity; null was rejected above.
-    unsafe { write_out(out_entity, entity.map_or(FfiEntity(0), ffi_entity)) };
+    out_entity.write(entity.map_or(FfiEntity(0), ffi_entity));
     status_ok()
 }
 
 /// Read the current world identity. A zero network id means the live entity is not replicated.
-///
-/// # Safety
-/// `out_identity` must be aligned and writable for one record. It is out-only and is not retained.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_entity_identity(
+pub extern "C" fn acacia_net_entity_identity(
     entity: FfiEntity,
-    out_identity: *mut FfiNetworkIdentity,
+    out_identity: Out<'_, FfiNetworkIdentity>,
 ) -> u32 {
     if out_identity.is_null() {
-        return status_invalid("out_identity is null");
+        return bad_arg("out_identity", ArgError::Null { len: None });
     }
     let result = read_world(|world| {
         let entity = entity.into();
@@ -93,10 +87,7 @@ pub unsafe extern "C" fn acacia_net_entity_identity(
     });
     match result {
         Ok(identity) => {
-            // SAFETY: The caller provides an aligned, writable record; null was rejected above.
-            unsafe {
-                write_out(out_identity, identity);
-            }
+            out_identity.write(identity);
             status_ok()
         }
         Err(code) => code,

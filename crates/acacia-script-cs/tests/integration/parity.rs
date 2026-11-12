@@ -83,6 +83,11 @@ fn mock_dispatcher_parity() {
     static UPDATE: AtomicU32 = AtomicU32::new(0);
 
     unsafe extern "C" fn dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+        // SAFETY: This mock is the world's `ScriptDispatcher::dispatch_packet`, and every host
+        // path that calls it (`managed_dispatch::invoke`, `ManagedPhasePacket`,
+        // `ManagedControlPacket`) passes its own packet `Vec` and full length, borrowed
+        // exclusively for the call: `packet_len` initialized, writable bytes, per the
+        // `ManagedScriptDispatchPacketFn` contract.
         let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
         let request = {
             let view = PacketView::decode_request(packet).unwrap();

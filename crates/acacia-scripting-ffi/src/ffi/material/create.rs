@@ -5,11 +5,8 @@ use acacia_scripting_core::ffi::access::write_resource_optional;
 
 use super::helpers::material_id_from_halves;
 
-/// # Safety
-///
-/// World pointer must be set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_create_unlit(
+pub extern "C" fn acacia_material_create_unlit(
     id_lo: u64,
     id_hi: u64,
     r: f32,
@@ -44,11 +41,8 @@ pub unsafe extern "C" fn acacia_material_create_unlit(
     }
 }
 
-/// # Safety
-///
-/// World pointer must be set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_create_lit(
+pub extern "C" fn acacia_material_create_lit(
     id_lo: u64,
     id_hi: u64,
     r: f32,
@@ -85,11 +79,8 @@ pub unsafe extern "C" fn acacia_material_create_lit(
     }
 }
 
-/// # Safety
-///
-/// World pointer must be set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_create_stylized(
+pub extern "C" fn acacia_material_create_stylized(
     id_lo: u64,
     id_hi: u64,
     r: f32,

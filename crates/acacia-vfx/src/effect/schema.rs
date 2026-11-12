@@ -1,13 +1,10 @@
-//! Reading and writing effect documents across schema versions.
+//! Reading and writing effect documents.
 //!
-//! A document with `schema = 2` is read strictly: an unknown key anywhere is
-//! an error, so a typo cannot silently fall back to a default. A document with
-//! no `schema` key is a version-1 effect (the original flat layout); it is
-//! upgraded on load with [`migrate_v1`](super::migrate_v1), tolerantly, and
-//! every lossy or behavior-changing step is reported as a warning. A newer
-//! schema than this build understands is refused.
+//! A document must carry `schema = 1` and is read strictly: an unknown key
+//! anywhere is an error, so a typo cannot silently fall back to a default. A
+//! document without `schema`, or with any other version, is refused.
 //!
-//! Every effect is written back as the current schema.
+//! Every effect is written with the current schema.
 
 use std::fmt;
 
@@ -23,8 +20,8 @@ use crate::events::{CollisionConfig, EventConfig};
 use crate::lod::LodConfig;
 use crate::parameters::ParameterDecl;
 
-/// The schema version this build reads strictly and always writes.
-pub const CURRENT_SCHEMA: u32 = 2;
+/// The schema version this build reads and writes.
+pub const CURRENT_SCHEMA: u32 = 1;
 
 /// Why an effect document could not be read.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,7 +31,7 @@ pub enum EffectDecodeError {
     NotATable,
     /// The `schema` key is not a whole number.
     InvalidSchema(String),
-    /// The document is from a newer schema than this build understands.
+    /// The document declares a schema this build does not read.
     UnsupportedSchema {
         /// The version the document declares.
         found: i64,
@@ -60,7 +57,7 @@ impl fmt::Display for EffectDecodeError {
             }
             Self::UnsupportedSchema { found } => write!(
                 f,
-                "particle effect schema {found} is newer than this engine understands (up to {CURRENT_SCHEMA})"
+                "particle effect: unsupported version {found}; expected {CURRENT_SCHEMA}"
             ),
             Self::Malformed { schema, message } => {
                 write!(f, "particle effect (schema {schema}): {message}")
@@ -71,68 +68,50 @@ impl fmt::Display for EffectDecodeError {
 
 impl std::error::Error for EffectDecodeError {}
 
-/// An effect read from a document, plus what reading it reported.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct DecodedEffect {
-    /// The effect, in the current schema.
-    pub effect: ParticleEffect,
-    /// The schema the document was written in.
-    pub source_schema: u32,
-    /// Lossy or behavior-changing steps taken while upgrading an older
-    /// document; empty for a current one.
-    pub warnings: Vec<String>,
-}
-
-/// Read an effect document of any supported schema.
-pub fn decode_effect(value: Value) -> Result<DecodedEffect, EffectDecodeError> {
+/// Read an effect document.
+pub fn decode_effect(value: Value) -> Result<ParticleEffect, EffectDecodeError> {
     let Some(table) = value.as_table() else {
         return Err(EffectDecodeError::NotATable);
     };
     match table.get("schema") {
-        None => super::migrate_v1::migrate(value),
-        Some(Value::Integer(2)) => {
-            let doc: EffectDocV2 =
-                acacia_binary::from_value(value).map_err(|error| EffectDecodeError::Malformed {
-                    schema: CURRENT_SCHEMA,
-                    message: error.to_string(),
-                })?;
-            Ok(DecodedEffect {
-                effect: doc.into(),
-                source_schema: CURRENT_SCHEMA,
-                warnings: Vec::new(),
-            })
+        Some(Value::Integer(found)) if *found == i64::from(CURRENT_SCHEMA) => {}
+        Some(Value::Integer(found)) => {
+            return Err(EffectDecodeError::UnsupportedSchema { found: *found });
         }
-        Some(Value::Integer(found)) if *found > i64::from(CURRENT_SCHEMA) => {
-            Err(EffectDecodeError::UnsupportedSchema { found: *found })
+        Some(other) => return Err(EffectDecodeError::InvalidSchema(other.to_string())),
+        None => {
+            return Err(EffectDecodeError::Malformed {
+                schema: CURRENT_SCHEMA,
+                message: "missing field `schema`".to_owned(),
+            });
         }
-        Some(Value::Integer(found)) => Err(EffectDecodeError::Malformed {
-            schema: CURRENT_SCHEMA,
-            message: format!(
-                "`schema = {found}` is not a schema; omit the key for a version-1 document"
-            ),
-        }),
-        Some(other) => Err(EffectDecodeError::InvalidSchema(other.to_string())),
     }
+    let doc: EffectDoc =
+        acacia_binary::from_value(value).map_err(|error| EffectDecodeError::Malformed {
+            schema: CURRENT_SCHEMA,
+            message: error.to_string(),
+        })?;
+    Ok(doc.into())
 }
 
 impl TryFrom<Value> for ParticleEffect {
     type Error = EffectDecodeError;
 
     fn try_from(value: Value) -> Result<Self, Self::Error> {
-        decode_effect(value).map(|decoded| decoded.effect)
+        decode_effect(value)
     }
 }
 
-/// The strict schema-2 document.
+/// The strict effect document.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct EffectDocV2 {
+struct EffectDoc {
     /// The `.acaciadata` envelope's asset type; read and dropped.
     #[serde(rename = "type", default)]
     _envelope: Option<String>,
-    #[allow(dead_code)]
-    schema: u32,
+    /// Checked by [`decode_effect`] before the document is read.
+    #[serde(rename = "schema")]
+    _schema: u32,
     #[serde(default)]
     parameters: Vec<ParameterDecl>,
     #[serde(default)]
@@ -161,8 +140,8 @@ struct EffectDocV2 {
     sub_emitters: Vec<SubEmitterDesc>,
 }
 
-impl From<EffectDocV2> for ParticleEffect {
-    fn from(doc: EffectDocV2) -> Self {
+impl From<EffectDoc> for ParticleEffect {
+    fn from(doc: EffectDoc) -> Self {
         Self {
             parameters: doc.parameters,
             lifecycle: doc.lifecycle,

@@ -1,24 +1,27 @@
 //! FFI for `Camera2D`.
 //!
-//! The component get/set bridge lives in `acacia-scripting-core` because core
-//! can operate through layout-compatible reads/writes against the registered
-//! "Camera2D" component. Screen/world projection needs `acacia-render2d`
-//! resources, so the domain FFI crate installs projection adapters at plugin
-//! build time. This keeps the public C ABI stable without adding an
-//! `acacia-render2d` dependency cycle to core.
+//! Core cannot name `acacia_render2d::Camera2D` without a dependency cycle, so
+//! the domain FFI crate installs typed adapters at plugin build time: one pair
+//! reads and writes the registered "Camera2D" component, the others project
+//! between screen and world space. This keeps the public C ABI stable without
+//! adding an `acacia-render2d` dependency to core.
 
-use crate::error_buffer::set_last_error;
-use crate::ffi::world_ptr::with_world;
+use std::sync::OnceLock;
+
+use acacia_core::Entity;
+use acacia_ecs::World;
+
+use crate::abi::{ArgError, In, Out, required};
+use crate::error_buffer::{report, set_last_error};
+use crate::ffi::access;
+use crate::ffi::batch::write_result;
 use crate::script_commands::PendingCamera2D;
 use crate::status::StatusCode;
 use crate::types::{FfiCamera2D, FfiEntity};
 
 #[path = "camera_2d/layout.rs"]
 mod layout;
-use layout::{
-    CameraLayout2D, camera2d_type_id, ffi_from_layout, ffi_from_pending, layout_from_ffi,
-    pending_from_ffi, validate_camera_2d,
-};
+use layout::{camera2d_type_id, ffi_from_pending, pending_from_ffi, validate_camera_2d};
 
 #[path = "camera_2d/projection.rs"]
 mod projection;
@@ -28,182 +31,138 @@ pub use projection::{
     install_camera2d_fit_zoom_adapter, install_camera2d_projection_adapters,
 };
 
+/// Read the entity's `Camera2D` component, or `None` when it has none.
+pub type Camera2DReadFn = fn(&World, Entity) -> Option<FfiCamera2D>;
+
+/// Overwrite the entity's `Camera2D` component in place. Returns `false`
+/// when the entity has none; the write never inserts the component.
+pub type Camera2DWriteFn = fn(&World, Entity, FfiCamera2D) -> bool;
+
+static CAMERA2D_READ: OnceLock<Camera2DReadFn> = OnceLock::new();
+static CAMERA2D_WRITE: OnceLock<Camera2DWriteFn> = OnceLock::new();
+
+pub fn install_camera2d_access_adapter(read: Camera2DReadFn, write: Camera2DWriteFn) {
+    let _ = CAMERA2D_READ.set(read);
+    let _ = CAMERA2D_WRITE.set(write);
+}
+
+/// The installed `adapter`, once the "Camera2D" component is registered and
+/// `entity` owns one. A missing adapter reads as an unregistered component.
+fn require_camera_2d<A: Copy>(
+    world: &World,
+    entity: Entity,
+    adapter: &OnceLock<A>,
+    missing: &str,
+) -> Result<A, StatusCode> {
+    let (Some(tid), Some(&adapter)) = (camera2d_type_id(world), adapter.get()) else {
+        set_last_error("Camera2D component not registered (add SpritePlugin)");
+        return Err(StatusCode::ComponentNotFound);
+    };
+    if !world.has_component_by_id(entity, tid) {
+        set_last_error(missing);
+        return Err(StatusCode::ComponentNotFound);
+    }
+    Ok(adapter)
+}
+
+fn require_alive(world: &World, entity: Entity) -> Result<(), StatusCode> {
+    if world.is_alive(entity) {
+        Ok(())
+    } else {
+        set_last_error("entity is not alive");
+        Err(StatusCode::EntityDead)
+    }
+}
+
+fn missing_camera_2d() -> StatusCode {
+    set_last_error("entity has no Camera2D");
+    StatusCode::ComponentNotFound
+}
+
 /// Overwrite the entity's registered `Camera2D` component in place.
 ///
-/// Shared by the immediate (editor) setter path and the deferred
-/// `CoreCommand::SetCamera2D` flush arm so both write the live component
-/// identically. The entity is assumed alive (the caller checks first). No-op if
-/// `Camera2D` is not registered or the entity lacks it, mirroring the setter's
+/// Used by the deferred `CoreCommand::SetCamera2D` flush arm, so the flush
+/// writes the live component exactly as the immediate setter does. The entity
+/// is assumed alive (the caller checks first). No-op if no adapter is
+/// installed or the entity lacks the component, mirroring the setter's
 /// component-presence requirement (`set` does not insert).
-pub(crate) fn write_camera_2d(
-    world: &mut acacia_ecs::World,
-    entity: acacia_core::Entity,
-    camera: PendingCamera2D,
-) {
-    let layout = layout_from_ffi(ffi_from_pending(camera));
-    let Some(tid) = camera2d_type_id(world) else {
-        return;
-    };
-    let Some(ptr) = world.component_ptr_mut_by_id(entity, tid) else {
-        return;
-    };
-    // Safety: CameraLayout2D's layout matches the registered Camera2D component
-    // (verified by `bindings/output/layout_assertions.rs`).
-    unsafe { *(ptr as *mut CameraLayout2D) = layout };
+pub(crate) fn write_camera_2d(world: &mut World, entity: Entity, camera: PendingCamera2D) {
+    if let Some(write) = CAMERA2D_WRITE.get() {
+        write(world, entity, ffi_from_pending(camera));
+    }
+}
+
+/// The entity's camera. During deferred dispatch this script's own pending
+/// whole-camera write replaces the live read, so it observes its own writes
+/// within the same callback. Mirrors the 3D `acacia_camera3d_get`.
+fn camera_2d(entity: FfiEntity) -> Result<FfiCamera2D, StatusCode> {
+    access::with_world_status(|world| {
+        let e = Entity::from(entity);
+        require_alive(world, e)?;
+        let read = require_camera_2d(world, e, &CAMERA2D_READ, "entity has no Camera2D")?;
+        let live = read(world, e).ok_or_else(missing_camera_2d)?;
+        if crate::script_commands::is_deferred()
+            && let Some(pending) = crate::script_commands::overlay_get_camera_2d(e)
+        {
+            return Ok(ffi_from_pending(pending));
+        }
+        Ok(live)
+    })
 }
 
 /// Read the entity's Camera2D component.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiCamera2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera2d_get(
-    entity: FfiEntity,
-    out: *mut FfiCamera2D,
-) -> StatusCode {
+pub extern "C" fn acacia_camera2d_get(entity: FfiEntity, out: Out<'_, FfiCamera2D>) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(tid) = camera2d_type_id(world) else {
-            set_last_error("Camera2D component not registered (add SpritePlugin)");
-            return StatusCode::ComponentNotFound;
-        };
-        if !world.has_component_by_id(e, tid) {
-            set_last_error("entity has no Camera2D");
-            return StatusCode::ComponentNotFound;
-        }
-        let Some(ptr) = world.get_component_ptr_by_id(e, tid) else {
-            set_last_error("entity has no Camera2D");
-            return StatusCode::ComponentNotFound;
-        };
-        // Safety: CameraLayout2D's layout matches the registered Camera2D
-        // component (verified by `bindings/output/layout_assertions.rs`).
-        let layout = unsafe { *(ptr as *const CameraLayout2D) };
-        // Read-through overlay: during deferred dispatch, return this script's
-        // own pending whole-camera write so it observes its own writes within
-        // the same callback. The setter records a whole-component write, so the
-        // overlay (when present) fully replaces the live read. Mirrors the 3D
-        // `acacia_camera3d_get`.
-        let ffi_cam = if crate::script_commands::is_deferred() {
-            crate::script_commands::overlay_get_camera_2d(e)
-                .map(ffi_from_pending)
-                .unwrap_or_else(|| ffi_from_layout(layout))
-        } else {
-            ffi_from_layout(layout)
-        };
-        unsafe { *out = ffi_cam };
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    write_result(out, camera_2d(entity))
 }
 
 /// Write the entity's Camera2D component.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiCamera2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera2d_set(
-    entity: FfiEntity,
-    data: *const FfiCamera2D,
-) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
+pub extern "C" fn acacia_camera2d_set(entity: FfiEntity, data: In<'_, FfiCamera2D>) -> StatusCode {
+    match required(data) {
+        Ok(&camera) => set_camera_2d(entity, camera),
+        Err(err) => report("data", err),
     }
-    let ffi_cam = unsafe { *data };
-    if let Err(status) = validate_camera_2d(&ffi_cam) {
+}
+
+fn set_camera_2d(entity: FfiEntity, camera: FfiCamera2D) -> StatusCode {
+    if let Err(status) = validate_camera_2d(&camera) {
         return status;
     }
-    let layout = layout_from_ffi(ffi_cam);
-
-    // Deferred dispatch: validate against the live world, record the whole-
-    // component write into this script's overlay (read-your-writes), and enqueue
-    // a CoreCommand applied at the phase boundary. The live component is left
-    // untouched until flush so other scripts see the start-of-phase snapshot.
-    // Mirrors the 3D `acacia_camera3d_set` deferral.
-    if crate::script_commands::is_deferred() {
-        return match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            let Some(tid) = camera2d_type_id(world) else {
-                set_last_error("Camera2D component not registered (add SpritePlugin)");
-                return StatusCode::ComponentNotFound;
-            };
-            if !world.has_component_by_id(e, tid) {
-                set_last_error("entity has no Camera2D (set requires existing component)");
-                return StatusCode::ComponentNotFound;
-            }
-            let pending = pending_from_ffi(ffi_cam);
+    let deferred = crate::script_commands::is_deferred();
+    let result = access::with_world_status(|world| {
+        let e = Entity::from(entity);
+        require_alive(world, e)?;
+        let write = require_camera_2d(
+            world,
+            e,
+            &CAMERA2D_WRITE,
+            "entity has no Camera2D (set requires existing component)",
+        )?;
+        // Deferred dispatch records the whole-component write into this
+        // script's overlay (read-your-writes) and enqueues a CoreCommand
+        // applied at the phase boundary. The live component is left untouched
+        // until flush so other scripts see the start-of-phase snapshot.
+        // Mirrors the 3D `acacia_camera3d_set` deferral.
+        if deferred {
+            let pending = pending_from_ffi(camera);
             crate::script_commands::overlay_record_camera_2d(e, pending);
-            crate::ffi::access::enqueue(crate::script_commands::CoreCommand::SetCamera2D {
+            access::enqueue(crate::script_commands::CoreCommand::SetCamera2D {
                 entity: e,
                 camera: pending,
             });
-            StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        };
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+            return Ok(());
         }
-        let Some(tid) = camera2d_type_id(world) else {
-            set_last_error("Camera2D component not registered (add SpritePlugin)");
-            return StatusCode::ComponentNotFound;
-        };
-        if !world.has_component_by_id(e, tid) {
-            set_last_error("entity has no Camera2D (set requires existing component)");
-            return StatusCode::ComponentNotFound;
+        if write(world, e, camera) {
+            Ok(())
+        } else {
+            Err(missing_camera_2d())
         }
-        let written = acacia_ecs::WorldAccess::from_shared(world).with_component_mut_by_id(
-            e,
-            tid,
-            |mut slot| {
-                let ptr = slot.as_mut_ptr();
-                // Safety: CameraLayout2D's layout matches the registered Camera2D
-                // component (verified by `bindings/output/layout_assertions.rs`),
-                // and `ptr` is backed by the column guard `slot` holds for this
-                // closure.
-                unsafe { *(ptr as *mut CameraLayout2D) = layout };
-            },
-        );
-        if written.is_none() {
-            set_last_error("entity has no Camera2D");
-            return StatusCode::ComponentNotFound;
-        }
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    });
+    result.err().unwrap_or(StatusCode::Ok)
 }
 
 #[cfg(test)]

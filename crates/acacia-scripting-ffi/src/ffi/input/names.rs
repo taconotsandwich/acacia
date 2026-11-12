@@ -1,21 +1,30 @@
-use super::helpers::{decode_str, write_str_to_buffer};
 use acacia_input::InputResource;
+use acacia_scripting_core::abi::{copy_truncating, query_out_slice, utf8};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
+use acacia_scripting_core::report;
 
 pub(super) fn name(input: &InputResource, id: u32) -> Option<&str> {
     input.interner.resolve(id.checked_sub(1)?)
 }
 
 /// # Safety
-/// `text_ptr` points to `text_len` UTF-8 bytes.
+/// `text_ptr` points to `text_len` readable bytes, or `text_len` is 0.
+///
+/// A negative `text_len`, or a null `text_ptr` with a nonzero `text_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_intern_name(
     kind: u8,
     text_ptr: *const u8,
     text_len: i32,
 ) -> u32 {
-    let Some(text) = (unsafe { decode_str(text_ptr, text_len) }) else {
-        return 0;
+    // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
+    let text = match unsafe { utf8(text_ptr, text_len) } {
+        Ok(text) => text,
+        Err(err) => {
+            report("text_ptr", err);
+            return 0;
+        }
     };
     write_resource::<InputResource, _>(|input| {
         let valid = match kind {
@@ -38,6 +47,9 @@ pub unsafe extern "C" fn acacia_input_intern_name(
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_interned_name(
     id: u32,
@@ -45,9 +57,14 @@ pub unsafe extern "C" fn acacia_input_interned_name(
     out_ptr: *mut u8,
     out_capacity: i32,
 ) -> i32 {
-    if out_capacity < 0 {
-        return 0;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     read_resource::<InputResource, _>(|input| {
         let text = name(input, id).unwrap_or_default();
         let text = match part {
@@ -56,7 +73,7 @@ pub unsafe extern "C" fn acacia_input_interned_name(
             2 => text.split_once('/').map_or("", |(_, control)| control),
             _ => "",
         };
-        unsafe { write_str_to_buffer(text, out_ptr, out_capacity) }
+        copy_truncating(out, text.as_bytes()).required as i32
     })
     .unwrap_or(0)
 }

@@ -1,4 +1,6 @@
-use crate::error_buffer::set_last_error;
+use crate::abi::{out_slice, query_out_slice, slice};
+use crate::error_buffer::{report, set_last_error};
+use crate::ffi::batch::{each_status, fill_in_world};
 use crate::ffi::{access, world_ptr::with_world};
 use crate::script_commands::{CoreCommand, is_deferred};
 use crate::status::StatusCode;
@@ -48,32 +50,17 @@ pub unsafe extern "C" fn acacia_entity_get_active_batch(
     out_values: *mut FfiBool,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out_values.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let out_values = unsafe { std::slice::from_raw_parts_mut(out_values, count) };
-
-    match with_world(|world| {
-        for (&entity, out_value) in entities.iter().zip(out_values.iter_mut()) {
-            *out_value = get_active_from_world(world, entity);
-        }
-    }) {
-        Some(()) => StatusCode::Ok,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `out_values` as `count` writable bools.
+    let out_values = match unsafe { out_slice(out_values, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out_values", err),
+    };
+    fill_in_world(entities.iter().copied(), out_values, get_active_from_world)
 }
 
 /// Set the entity's active state. Uses `World::set_active` which propagates
@@ -83,6 +70,10 @@ pub unsafe extern "C" fn acacia_entity_get_active_batch(
 /// applies when the spawn does at the flush.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_active(entity: FfiEntity, active: FfiBool) -> StatusCode {
+    set_active(entity, active)
+}
+
+fn set_active(entity: FfiEntity, active: FfiBool) -> StatusCode {
     let e = acacia_core::Entity::from(entity);
     let active = bool::from(active);
     if is_deferred() {
@@ -146,35 +137,25 @@ pub unsafe extern "C" fn acacia_entity_set_active_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if active_values.is_null() {
-        set_last_error("null active-values pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let active_values = unsafe { std::slice::from_raw_parts(active_values, count) };
-    let mut first_failure = StatusCode::Ok;
-
-    for (index, (&entity, &active)) in entities.iter().zip(active_values.iter()).enumerate() {
-        let status = acacia_entity_set_active(entity, active);
-        if !statuses.is_null() {
-            unsafe {
-                *statuses.add(index) = status;
-            }
-        }
-        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
-            first_failure = status;
-        }
-    }
-
-    first_failure
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `active_values` as `count` readable bools.
+    let active_values = match unsafe { slice(active_values, count) } {
+        Ok(values) => values,
+        Err(err) => return report("active_values", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
+    };
+    let items = entities.iter().copied().zip(active_values.iter().copied());
+    each_status(items, statuses, |(entity, active)| {
+        set_active(entity, active)
+    })
 }
 
 /// Return whether the entity is active in the full hierarchy: neither it nor
@@ -199,32 +180,21 @@ pub unsafe extern "C" fn acacia_entity_get_active_in_hierarchy_batch(
     out_values: *mut FfiBool,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out_values.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let out_values = unsafe { std::slice::from_raw_parts_mut(out_values, count) };
-
-    match with_world(|world| {
-        for (&entity, out_value) in entities.iter().zip(out_values.iter_mut()) {
-            *out_value = get_active_in_hierarchy_from_world(world, entity);
-        }
-    }) {
-        Some(()) => StatusCode::Ok,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `out_values` as `count` writable bools.
+    let out_values = match unsafe { out_slice(out_values, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out_values", err),
+    };
+    fill_in_world(
+        entities.iter().copied(),
+        out_values,
+        get_active_in_hierarchy_from_world,
+    )
 }
 
 #[cfg(test)]

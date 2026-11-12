@@ -1,6 +1,7 @@
-use super::helpers::write_str_to_buffer;
 use acacia_input::{DeviceId, InputProvider, InputResource};
+use acacia_scripting_core::abi::{copy_truncating, query_out_slice};
 use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::report;
 
 // ---------------------------------------------------------------------------
 // System queries
@@ -33,16 +34,24 @@ pub extern "C" fn acacia_input_device_id(index: i32) -> u32 {
 }
 
 /// # Safety
-/// `out_ptr` must point to a writable buffer of at least `out_capacity` bytes, or be null.
+/// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_type(
     device_id: u32,
     out_ptr: *mut u8,
     out_capacity: i32,
 ) -> i32 {
-    if out_capacity < 0 {
-        return 0;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     with_world(|world| {
         let input = world.resource::<InputResource>();
         let Some(device) = input
@@ -53,22 +62,30 @@ pub unsafe extern "C" fn acacia_input_device_type(
         else {
             return 0;
         };
-        unsafe { write_str_to_buffer(&device.layout, out_ptr, out_capacity) }
+        copy_truncating(out, device.layout.as_bytes()).required as i32
     })
     .unwrap_or(0)
 }
 
 /// # Safety
-/// `out_ptr` must point to a writable buffer of at least `out_capacity` bytes, or be null.
+/// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_name(
     device_id: u32,
     out_ptr: *mut u8,
     out_capacity: i32,
 ) -> i32 {
-    if out_capacity < 0 {
-        return 0;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     with_world(|world| {
         let input = world.resource::<InputResource>();
         let Some(device) = input
@@ -79,7 +96,7 @@ pub unsafe extern "C" fn acacia_input_device_name(
         else {
             return 0;
         };
-        unsafe { write_str_to_buffer(&device.name, out_ptr, out_capacity) }
+        copy_truncating(out, device.name.as_bytes()).required as i32
     })
     .unwrap_or(0)
 }
@@ -100,7 +117,10 @@ pub extern "C" fn acacia_input_device_control_count(device_id: u32) -> i32 {
 }
 
 /// # Safety
-/// `out_ptr` must point to a writable buffer of at least `out_capacity` bytes, or be null.
+/// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_control_name(
     device_id: u32,
@@ -108,9 +128,17 @@ pub unsafe extern "C" fn acacia_input_device_control_name(
     out_ptr: *mut u8,
     out_capacity: i32,
 ) -> i32 {
-    if control_index < 0 || out_capacity < 0 {
+    if control_index < 0 {
         return 0;
     }
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     with_world(|world| {
         let input = world.resource::<InputResource>();
         let Some(device) = input
@@ -124,7 +152,7 @@ pub unsafe extern "C" fn acacia_input_device_control_name(
         let Some(control) = device.controls.get(control_index as usize) else {
             return 0;
         };
-        unsafe { write_str_to_buffer(&control.name, out_ptr, out_capacity) }
+        copy_truncating(out, control.name.as_bytes()).required as i32
     })
     .unwrap_or(0)
 }

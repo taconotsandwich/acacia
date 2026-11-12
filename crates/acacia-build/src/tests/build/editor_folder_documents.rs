@@ -94,7 +94,7 @@ fn player_without_ui_still_rejects_a_game_document_binding() {
     write_project_registry(
         root,
         &format!(
-            r#"schema = 2
+            r#"schema = 1
 [[assets]]
 id = "{id}"
 path = "assets/ui/hud.html"

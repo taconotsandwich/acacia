@@ -426,7 +426,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"], optional = true }
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
-acacia-script-cs = { path = "../acacia-script-cs" }
+acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-shader = { path = "../acacia-shader", optional = true }
@@ -515,3 +515,6 @@ test = false
 [[test]]
 name = "native_live_fields"
 required-features = ["native-play"]
+
+[lints]
+workspace = true

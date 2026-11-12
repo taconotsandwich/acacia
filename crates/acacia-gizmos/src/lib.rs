@@ -1,5 +1,7 @@
 //! Editor gizmos: translate, rotate, scale handles.
 
+#![forbid(unsafe_code)]
+
 pub mod math;
 
 pub use math::{

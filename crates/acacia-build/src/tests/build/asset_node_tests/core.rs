@@ -12,7 +12,7 @@ fn import_preserves_preassigned_asset_ids() {
         project_dir,
         &format!(
             r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "{fixed_id}"

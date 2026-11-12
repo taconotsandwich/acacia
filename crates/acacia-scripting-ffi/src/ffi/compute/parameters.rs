@@ -1,14 +1,15 @@
 use acacia_gpu::compute_shader::{ComputeShaderEntry, ComputeShaderRegistry};
 use acacia_gpu::handle::Handle;
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::{StatusCode, report};
 
 /// Set a scalar float parameter by name.
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to at least `name_len` readable bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_float(
     handle: u64,
@@ -16,21 +17,10 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
     name_len: i32,
     value: f32,
 ) -> StatusCode {
-    if name_ptr.is_null() {
-        set_last_error("null pointer argument");
-        return StatusCode::InvalidArgument;
-    }
-    if name_len < 0 {
-        set_last_error("negative name length");
-        return StatusCode::InvalidArgument;
-    }
-    let name = unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) };
-    let name = match std::str::from_utf8(name) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("invalid UTF-8 in parameter name");
-            return StatusCode::InvalidArgument;
-        }
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
     if !value.is_finite() {
         set_last_error("float parameter value must be finite");
@@ -39,7 +29,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         if reg.set_float(h, name, value) {
             StatusCode::Ok
         } else {
@@ -59,7 +49,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to at least `name_len` readable bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_int(
     handle: u64,
@@ -67,25 +57,14 @@ pub unsafe extern "C" fn acacia_compute_shader_set_int(
     name_len: i32,
     value: i32,
 ) -> StatusCode {
-    if name_ptr.is_null() {
-        set_last_error("null pointer argument");
-        return StatusCode::InvalidArgument;
-    }
-    if name_len < 0 {
-        set_last_error("negative name length");
-        return StatusCode::InvalidArgument;
-    }
-    let name = unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) };
-    let name = match std::str::from_utf8(name) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("invalid UTF-8 in parameter name");
-            return StatusCode::InvalidArgument;
-        }
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         if reg.set_int(h, name, value) {
             StatusCode::Ok
         } else {
@@ -105,7 +84,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_int(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to at least `name_len` readable bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_vector(
     handle: u64,
@@ -116,21 +95,10 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
     z: f32,
     w: f32,
 ) -> StatusCode {
-    if name_ptr.is_null() {
-        set_last_error("null pointer argument");
-        return StatusCode::InvalidArgument;
-    }
-    if name_len < 0 {
-        set_last_error("negative name length");
-        return StatusCode::InvalidArgument;
-    }
-    let name = unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) };
-    let name = match std::str::from_utf8(name) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("invalid UTF-8 in parameter name");
-            return StatusCode::InvalidArgument;
-        }
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
     if !x.is_finite() || !y.is_finite() || !z.is_finite() || !w.is_finite() {
         set_last_error("vector parameter value must be finite");
@@ -139,7 +107,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         if reg.set_vector(h, name, [x, y, z, w]) {
             StatusCode::Ok
         } else {
@@ -159,7 +127,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to at least `name_len` readable bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
     handle: u64,
@@ -167,26 +135,15 @@ pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
     name_len: i32,
     buffer_handle: u64,
 ) -> StatusCode {
-    if name_ptr.is_null() {
-        set_last_error("null pointer argument");
-        return StatusCode::InvalidArgument;
-    }
-    if name_len < 0 {
-        set_last_error("negative name length");
-        return StatusCode::InvalidArgument;
-    }
-    let name = unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) };
-    let name = match std::str::from_utf8(name) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("invalid UTF-8 in binding name");
-            return StatusCode::InvalidArgument;
-        }
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         if reg.set_buffer_binding(h, name, buffer_handle) {
             StatusCode::Ok
         } else {
@@ -206,7 +163,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to at least `name_len` readable bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_texture(
     handle: u64,
@@ -214,26 +171,15 @@ pub unsafe extern "C" fn acacia_compute_shader_set_texture(
     name_len: i32,
     texture_handle: u64,
 ) -> StatusCode {
-    if name_ptr.is_null() {
-        set_last_error("null pointer argument");
-        return StatusCode::InvalidArgument;
-    }
-    if name_len < 0 {
-        set_last_error("negative name length");
-        return StatusCode::InvalidArgument;
-    }
-    let name = unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) };
-    let name = match std::str::from_utf8(name) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("invalid UTF-8 in binding name");
-            return StatusCode::InvalidArgument;
-        }
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         if reg.set_texture_binding(h, name, texture_handle) {
             StatusCode::Ok
         } else {

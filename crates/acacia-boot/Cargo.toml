@@ -51,6 +51,7 @@ acacia-app = { path = "../acacia-app", default-features = false }
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, features = [
     "scripting",
@@ -78,3 +79,6 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 tempfile.workspace = true
+
+[lints]
+workspace = true

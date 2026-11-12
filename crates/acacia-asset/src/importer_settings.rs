@@ -193,7 +193,7 @@ impl ImporterSettingsSchema {
     /// Create the first version of a persisted importer-settings contract.
     ///
     /// The reserved version is stored in every settings value but omitted from
-    /// editor controls. No unversioned or v0 settings contract is implied.
+    /// editor controls.
     pub fn new_versioned_v1<I, K>(fields: I) -> Result<Self, ImporterSettingsError>
     where
         I: IntoIterator<Item = (K, ImporterSettingField)>,
@@ -318,16 +318,8 @@ pub enum ImporterSettingsError {
     InvalidSchema { path: String, reason: String },
     #[error("missing importer setting {path}")]
     MissingField { path: String },
-    #[error(
-        "importer settings are unversioned; expected version 1; v1 is the first version and has no predecessor to migrate"
-    )]
-    MissingInitialVersion,
-    #[error("importer settings version {actual} is newer than supported version {expected}")]
-    NewerVersion { actual: i64, expected: i64 },
-    #[error(
-        "importer settings version {actual} is unsupported; expected version {expected}; v1 is the first version and has no predecessor to migrate"
-    )]
-    UnsupportedInitialVersion { actual: i64, expected: i64 },
+    #[error("importer settings: unsupported version {actual}; expected {expected}")]
+    UnsupportedVersion { actual: i64, expected: i64 },
     #[error("unknown importer setting {path}")]
     UnknownField { path: String },
     #[error("importer setting {path} must be {expected}, got {actual}")]

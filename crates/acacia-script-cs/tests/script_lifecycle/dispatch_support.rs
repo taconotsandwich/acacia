@@ -10,6 +10,7 @@ fn retain_managed_pinvoke_exports() {
     type FfiTransform3D = acacia_script_cs::types::FfiTransform3D;
     type FfiVec3 = acacia_script_cs::types::FfiVec3;
     type StatusCode = acacia_script_cs::StatusCode;
+    use acacia_scripting_core::abi::{In, Out};
 
     // Sentinel probed by the managed NativeLibraryResolver to confirm this
     // process image carries the live FFI surface (the one whose
@@ -34,27 +35,30 @@ fn retain_managed_pinvoke_exports() {
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node::acacia_node_get_dimension
-            as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
+            as extern "C" fn(FfiEntity, acacia_scripting_core::abi::Out<'_, u8>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node::acacia_node_get_id
-            as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
+            as extern "C" fn(FfiEntity, acacia_scripting_core::abi::IdOut<'_>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node::acacia_node_find_by_id
-            as unsafe extern "C" fn(*const u8, *mut FfiEntity) -> StatusCode,
+            as extern "C" fn(
+                acacia_scripting_core::abi::IdIn<'_>,
+                acacia_scripting_core::abi::Out<'_, FfiEntity>,
+            ) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::transform3d::acacia_entity_get_transform_3d
-            as unsafe extern "C" fn(FfiEntity, *mut FfiTransform3D) -> StatusCode,
+            as extern "C" fn(FfiEntity, Out<'_, FfiTransform3D>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::transform3d::acacia_entity_set_transform_3d
-            as unsafe extern "C" fn(FfiEntity, *const FfiTransform3D) -> StatusCode,
+            as extern "C" fn(FfiEntity, In<'_, FfiTransform3D>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::transform3d::acacia_entity_teleport_transform_3d
-            as unsafe extern "C" fn(FfiEntity, *const FfiTransform3D) -> StatusCode,
+            as extern "C" fn(FfiEntity, In<'_, FfiTransform3D>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::transform3d::acacia_entity_set_transform_3d_batch
@@ -67,16 +71,16 @@ fn retain_managed_pinvoke_exports() {
     );
     std::hint::black_box(
         acacia_script_cs::ffi::transform3d::acacia_entity_get_position_3d
-            as unsafe extern "C" fn(FfiEntity, *mut FfiVec3) -> StatusCode,
+            as extern "C" fn(FfiEntity, Out<'_, FfiVec3>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::transform3d::acacia_entity_set_position_3d
-            as unsafe extern "C" fn(FfiEntity, *const FfiVec3) -> StatusCode,
+            as extern "C" fn(FfiEntity, In<'_, FfiVec3>) -> StatusCode,
     );
     // `Node.Reparent` reads world poses and wires the parent edge through these.
     std::hint::black_box(
         acacia_script_cs::ffi::transform3d::acacia_entity_get_global_transform_3d
-            as unsafe extern "C" fn(FfiEntity, *mut FfiTransform3D) -> StatusCode,
+            as extern "C" fn(FfiEntity, Out<'_, FfiTransform3D>) -> StatusCode,
     );
     // A 2D node's reparent keeps its world pose by writing it back as a local pose.
     #[cfg(feature = "dimension-2d")]
@@ -84,11 +88,11 @@ fn retain_managed_pinvoke_exports() {
         type FfiTransform2D = acacia_script_cs::types::FfiTransform2D;
         std::hint::black_box(
             acacia_script_cs::ffi::transform_2d::acacia_entity_get_global_transform_2d
-                as unsafe extern "C" fn(FfiEntity, *mut FfiTransform2D) -> StatusCode,
+                as extern "C" fn(FfiEntity, Out<'_, FfiTransform2D>) -> StatusCode,
         );
         std::hint::black_box(
             acacia_script_cs::ffi::transform_2d::acacia_entity_set_transform_2d
-                as unsafe extern "C" fn(FfiEntity, *const FfiTransform2D) -> StatusCode,
+                as extern "C" fn(FfiEntity, In<'_, FfiTransform2D>) -> StatusCode,
         );
     }
     std::hint::black_box(
@@ -107,7 +111,7 @@ fn retain_managed_pinvoke_exports() {
     // `Node.Clone` copies the subtree through this one.
     std::hint::black_box(
         acacia_script_cs::ffi::node::acacia_node_clone
-            as unsafe extern "C" fn(
+            as extern "C" fn(
                 FfiEntity,
                 FfiEntity,
                 u8,
@@ -119,16 +123,16 @@ fn retain_managed_pinvoke_exports() {
                 f32,
                 f32,
                 u8,
-                *mut FfiEntity,
+                acacia_scripting_core::abi::Out<'_, FfiEntity>,
             ) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::data_asset::acacia_data_load_ref
-            as unsafe extern "C" fn(*const u8) -> StatusCode,
+            as extern "C" fn(acacia_scripting_core::abi::IdIn<'_>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_load_ref
-            as unsafe extern "C" fn(*const u8) -> u64,
+            as extern "C" fn(acacia_scripting_core::abi::IdIn<'_>) -> u64,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_unload
@@ -136,7 +140,7 @@ fn retain_managed_pinvoke_exports() {
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_root_dimension
-            as unsafe extern "C" fn(u64, *mut u8) -> StatusCode,
+            as extern "C" fn(u64, acacia_scripting_core::abi::Out<'_, u8>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_instantiate
@@ -356,19 +360,22 @@ fn bind_script_attachments(
     if entries.is_empty() {
         return;
     }
-    let _world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut World)
-        .expect("managed attachment binding must enter the world pointer");
-    assert!(
-        acacia_scripting_core::managed_dispatch::dispatch_controls(
-            world,
-            &[
-                acacia_scripting_core::managed_dispatch::DispatchControlBatch::Attachments {
-                    entries,
-                }
-            ],
-        ),
-        "managed attachment binding must dispatch"
-    );
+    acacia_script_cs::ffi::world_ptr::enter_world(world, |scope| {
+        scope.with_mut(|world| {
+            assert!(
+                acacia_scripting_core::managed_dispatch::dispatch_controls(
+                    world,
+                    &[
+                        acacia_scripting_core::managed_dispatch::DispatchControlBatch::Attachments {
+                            entries,
+                        }
+                    ],
+                ),
+                "managed attachment binding must dispatch"
+            );
+        });
+    })
+    .expect("no world is bound");
 }
 
 /// Allocate a live managed StartCounter and return its GCHandle value.
@@ -380,15 +387,17 @@ fn bind_script_attachments(
 /// object as a foreign type and no-ops every callback, which is exactly what
 /// these Rust-side bookkeeping tests need.
 fn create_start_counter_handle(assembly_dll: &Path) -> u64 {
-    let create_ptr = shared_host()
-        .runtime()
-        .get_function_pointer(
+    // SAFETY: `CreateStartCounter` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create_fn: extern "C" fn() -> u64 = unsafe {
+        shared_host().runtime().get_function_pointer(
             assembly_dll,
             "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
             "CreateStartCounter",
         )
-        .expect("CreateStartCounter must be resolvable");
-    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    }
+    .expect("CreateStartCounter must be resolvable");
     let handle = create_fn();
     assert_ne!(
         handle, 0,

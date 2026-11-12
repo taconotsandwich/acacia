@@ -17,37 +17,25 @@ use crate::{
     lifecycle::remains_deferred,
 };
 
-pub(crate) struct OwnedSurface {
-    pub(crate) surface: wgpu::Surface<'static>,
-    _target: SharedSurfaceTarget,
-}
-
-impl OwnedSurface {
-    pub(crate) fn new(instance: &wgpu::Instance, target: SharedSurfaceTarget) -> RhiResult<Self> {
-        let display = target
-            .get()
-            .display_handle()
-            .map_err(|error| surface_backend_error("display_handle", error))?
-            .as_raw();
-        let window = target
-            .get()
-            .window_handle()
-            .map_err(|error| surface_backend_error("window_handle", error))?
-            .as_raw();
-        // The target is retained in `OwnedSurface` for at least as long as the
-        // native surface, satisfying wgpu's raw-handle lifetime requirement.
-        let surface = unsafe {
-            instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
-                raw_display_handle: Some(display),
-                raw_window_handle: window,
-            })
-        }
-        .map_err(|error| surface_backend_error("create_surface", error))?;
-        Ok(Self {
-            surface,
-            _target: target,
-        })
-    }
+/// Creates a native surface that owns `target`, so the window target is freed
+/// only when the surface drops.
+pub(crate) fn create_surface(
+    instance: &wgpu::Instance,
+    target: SharedSurfaceTarget,
+) -> RhiResult<wgpu::Surface<'static>> {
+    // wgpu reports a handle failure only as a surface creation error, so the
+    // handles are read first to keep their own error codes.
+    target
+        .get()
+        .display_handle()
+        .map_err(|error| surface_backend_error("display_handle", error))?;
+    target
+        .get()
+        .window_handle()
+        .map_err(|error| surface_backend_error("window_handle", error))?;
+    instance
+        .create_surface(target)
+        .map_err(|error| surface_backend_error("create_surface", error))
 }
 
 impl WgpuDevice {
@@ -56,15 +44,15 @@ impl WgpuDevice {
         descriptor: SurfaceDescriptor,
     ) -> RhiResult<SurfaceHandle> {
         self.check_lost()?;
-        let owned = OwnedSurface::new(&self.instance, descriptor.target)?;
-        if !self.adapter.is_surface_supported(&owned.surface) {
+        let surface = create_surface(&self.instance, descriptor.target)?;
+        if !self.adapter.is_surface_supported(&surface) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
                 reason: "the selected adapter cannot present to this target".into(),
             });
         }
         Ok(self.surfaces.lock().insert(Arc::new(NativeSurface {
-            owned,
+            surface,
             configuration: Mutex::new(None),
         })))
     }
@@ -75,7 +63,7 @@ impl WgpuDevice {
     ) -> RhiResult<SurfaceCapabilities> {
         self.check_lost()?;
         let surface = self.surfaces.lock().get_cloned(surface)?;
-        let capabilities = surface.owned.surface.get_capabilities(&self.adapter);
+        let capabilities = surface.surface.get_capabilities(&self.adapter);
         Ok(SurfaceCapabilities {
             formats: capabilities
                 .formats
@@ -126,7 +114,7 @@ impl WgpuDevice {
             });
         }
         let surface = self.surfaces.lock().get_cloned(handle)?;
-        let capabilities = surface.owned.surface.get_capabilities(&self.adapter);
+        let capabilities = surface.surface.get_capabilities(&self.adapter);
         let format = texture_format(configuration.format);
         let present_mode = present_mode(configuration.present_mode);
         let alpha_mode = alpha_mode(configuration.alpha_mode);
@@ -168,7 +156,7 @@ impl WgpuDevice {
                 .map(texture_format)
                 .collect(),
         };
-        surface.owned.surface.configure(&self.device, &native);
+        surface.surface.configure(&self.device, &native);
         *surface.configuration.lock() = Some(configuration.clone());
         Ok(())
     }
@@ -199,7 +187,7 @@ impl WgpuDevice {
                     reason: "surface must be configured before frame acquisition".into(),
                 })?;
         let (native_frame, suboptimal) =
-            current_surface_texture(surface.owned.surface.get_current_texture())?;
+            current_surface_texture(surface.surface.get_current_texture())?;
         let texture = self.textures.lock().insert(NativeTexture {
             value: native_frame.texture.clone(),
             descriptor: Arc::new(TextureDescriptor {

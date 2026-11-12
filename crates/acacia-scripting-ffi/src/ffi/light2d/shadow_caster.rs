@@ -1,8 +1,26 @@
+use std::mem::MaybeUninit;
+
 use acacia_light2d::ShadowCaster2D;
+use acacia_scripting_core::abi::{query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::Vec2;
+
+/// Write what fits of `shape` into `out` and return the count written. An
+/// empty `out` is a size query and returns the vertex count.
+fn write_shape(shape: &[Vec2], out: &mut [MaybeUninit<FfiVec2>]) -> usize {
+    if out.is_empty() {
+        return shape.len();
+    }
+    for (slot, vertex) in out.iter_mut().zip(shape) {
+        slot.write(FfiVec2 {
+            x: vertex.x,
+            y: vertex.y,
+        });
+    }
+    shape.len().min(out.len())
+}
 
 /// Read the vertices of a `ShadowCaster2D` component into a caller-provided
 /// buffer of `FfiVec2`.
@@ -15,15 +33,21 @@ use glam::Vec2;
 ///
 /// # Safety
 ///
-/// `buf` must point to at least `cap` writable `FfiVec2` slots, or be null
-/// when `cap == 0` (query-only: caller inspects the return value to size the
-/// buffer before a real call).
+/// `buf` is null for a size query, or points to `cap` writable `FfiVec2` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster2d_get(
     entity: FfiEntity,
     buf: *mut FfiVec2,
     cap: usize,
 ) -> usize {
+    // SAFETY: C# passes `buf` as `cap` writable vertices, or null to query the count.
+    let out = match unsafe { query_out_slice(buf, cap) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("buf", err);
+            return usize::MAX;
+        }
+    };
     let result = with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -34,40 +58,13 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(
             && let Some(shape) =
                 acacia_scripting_core::script_commands::overlay_get_shadow_caster2d(e)
         {
-            let count = shape.len();
-            if buf.is_null() || cap == 0 {
-                return count;
-            }
-            let to_write = count.min(cap);
-            for (i, vertex) in shape.iter().take(to_write).enumerate() {
-                unsafe {
-                    *buf.add(i) = FfiVec2 {
-                        x: vertex.x,
-                        y: vertex.y,
-                    };
-                }
-            }
-            return to_write;
+            return write_shape(&shape, out);
         }
         let Some(sc) = world.get_component::<ShadowCaster2D>(e) else {
             set_last_error("entity has no ShadowCaster2D component");
             return usize::MAX;
         };
-        let verts = &sc.shape;
-        let count = verts.len();
-        if buf.is_null() || cap == 0 {
-            return count;
-        }
-        let to_write = count.min(cap);
-        for (i, vertex) in verts.iter().take(to_write).enumerate() {
-            unsafe {
-                *buf.add(i) = FfiVec2 {
-                    x: vertex.x,
-                    y: vertex.y,
-                };
-            }
-        }
-        to_write
+        write_shape(&sc.shape, out)
     });
 
     match result {
@@ -86,29 +83,19 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(
 ///
 /// # Safety
 ///
-/// `verts` must point to at least `len` readable `FfiVec2` values, or be null
-/// when `len == 0`.
+/// `verts` points to `len` readable `FfiVec2` values, or `len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster2d_set(
     entity: FfiEntity,
     verts: *const FfiVec2,
     len: usize,
 ) -> StatusCode {
-    if len > 0 && verts.is_null() {
-        set_last_error("null vertex pointer with non-zero length");
-        return StatusCode::InvalidArgument;
-    }
-
-    let new_shape: Vec<Vec2> = if len == 0 {
-        Vec::new()
-    } else {
-        (0..len)
-            .map(|i| {
-                let v = unsafe { *verts.add(i) };
-                Vec2::new(v.x, v.y)
-            })
-            .collect()
+    // SAFETY: C# passes `verts` as `len` readable vertices.
+    let verts = match unsafe { slice(verts, len) } {
+        Ok(verts) => verts,
+        Err(err) => return report("verts", err),
     };
+    let new_shape: Vec<Vec2> = verts.iter().map(|v| Vec2::new(v.x, v.y)).collect();
 
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
@@ -152,12 +139,8 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
 
 /// Clear (empty) the polygon of a `ShadowCaster2D` component without removing
 /// the component from the entity. An empty shape disables shadow casting.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_shadow_caster2d(e, Vec::new());

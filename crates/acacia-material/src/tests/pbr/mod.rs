@@ -149,8 +149,8 @@ fn lighting_depth_test_keeps_to_drawn_surfaces() {
 fn render_flags_invalidate_the_uniform_signature() {
     use crate::material::{MATERIAL_FLAG_CLEARCOAT, PbrTextureBindings, ResolvedTextureBinding};
     let binding = ResolvedTextureBinding {
-        texture: unsafe { TextureHandle::from_bits(1) },
-        sampler: unsafe { SamplerHandle::from_bits(1) },
+        texture: TextureHandle::from_bits(1),
+        sampler: SamplerHandle::from_bits(1),
         ready: false,
     };
     let textures = MaterialTextureBindings::Pbr(PbrTextureBindings {

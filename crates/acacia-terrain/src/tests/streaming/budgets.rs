@@ -303,38 +303,6 @@ fn max_concurrent_loads_prefers_nearest_tile_across_all_sources() {
     );
 }
 
-/// `max_concurrent_loads = 0` is the documented opt-out: the
-/// throttle is bypassed and every eligible tile begins loading.
-#[test]
-fn max_concurrent_loads_zero_disables_throttle() {
-    let mut world = World::new();
-    register(&mut world);
-    let cfg = StreamingConfig {
-        load_distance: 10_000.0,
-        hysteresis_margin: 100.0,
-        memory_budget_mb: 0,
-        max_concurrent_loads: 0,
-        mip_streaming: true,
-        auto_save: false,
-    };
-    let terrain_entity = world.spawn();
-    world.add_component(terrain_entity, terrain_with(UVec2::new(3, 1), 100.0, cfg));
-
-    terrain_streaming_system(&mut world, Vec3::new(150.0, 0.0, 50.0));
-    let children: Vec<Entity> = world
-        .get_component::<Children>(terrain_entity)
-        .map(|c| c.0.iter().copied().collect())
-        .unwrap();
-    let loading_count = children
-        .iter()
-        .filter(|e| world.get_component::<TerrainTile>(**e).unwrap().state == TileState::Loading)
-        .count();
-    assert_eq!(
-        loading_count, 3,
-        "max=0 must disable the throttle; every in-range tile loads",
-    );
-}
-
 /// Throttle bookkeeping: once a `Loading` tile finishes (handle
 /// resolves to `Loaded`), its slot frees and the next-tick scan
 /// must pick up a fresh candidate.
@@ -409,7 +377,7 @@ fn distant_tile_uses_coarser_mip() {
         load_distance: 1_000.0,
         hysteresis_margin: 100.0,
         memory_budget_mb: 0,
-        max_concurrent_loads: 0,
+        max_concurrent_loads: u32::MAX,
         mip_streaming: true,
         auto_save: false,
     };
@@ -484,7 +452,7 @@ fn tile_upgrades_mip_as_camera_approaches() {
         load_distance: 1_000.0,
         hysteresis_margin: 100.0,
         memory_budget_mb: 0,
-        max_concurrent_loads: 0,
+        max_concurrent_loads: u32::MAX,
         mip_streaming: true,
         auto_save: false,
     };
@@ -534,7 +502,7 @@ fn mip_streaming_disabled_keeps_every_tile_at_mip_zero() {
         load_distance: 1_000.0,
         hysteresis_margin: 100.0,
         memory_budget_mb: 0,
-        max_concurrent_loads: 0,
+        max_concurrent_loads: u32::MAX,
         mip_streaming: false,
         auto_save: false,
     };

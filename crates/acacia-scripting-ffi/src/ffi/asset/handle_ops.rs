@@ -1,10 +1,10 @@
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{copy_truncating, query_out_slice};
 use acacia_scripting_core::assets::{
     add_asset_ref, handle_error_message, handle_progress, handle_state, release_asset_handle,
 };
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, report};
 
-use super::{asset_failed, asset_status, copy_utf8};
+use super::{asset_failed, asset_status};
 
 /// Get the loading state of an asset handle.
 #[unsafe(no_mangle)]
@@ -38,17 +38,21 @@ pub extern "C" fn acacia_handle_progress(handle: u64) -> f32 {
 ///
 /// # Safety
 ///
-/// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
+/// `out_ptr` is null or points to `out_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_handle_error(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
-    if out_len < 0 {
-        set_last_error("invalid output buffer length");
-        return -1;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return -1;
+        }
+    };
 
     match handle_error_message(handle) {
         Ok(None) => 0,
-        Ok(Some(message)) => unsafe { copy_utf8(&message, out_ptr, out_len) },
+        Ok(Some(message)) => copy_truncating(out, message.as_bytes()).required as i32,
         Err(error) => {
             asset_failed(error.into());
             -1

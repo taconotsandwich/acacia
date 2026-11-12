@@ -178,6 +178,13 @@ pub(crate) fn register_project_source_asset(
     relative_path: &str,
     type_name: impl Into<String>,
 ) -> Result<AssetId, EditorProjectError> {
+    // A script crate's files belong to the crate, never to the registry: the
+    // asset scan prunes them and no importer claims them.
+    if super::in_script_crate(service, relative_path)? {
+        return Err(EditorProjectError::SourceInScriptCrate(
+            relative_path.to_owned(),
+        ));
+    }
     let type_name = type_name.into();
     let source_path = Path::new(relative_path);
     if service.has_importer_for_file(source_path)? {

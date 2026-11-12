@@ -1,25 +1,21 @@
 use acacia_core::Entity;
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 
 use super::{defer_body_write, entity_world_id, finite_scalar, vec2_from_ffi_checked};
 use crate::ffi::types::vec2_to_ffi;
 use crate::resources::PhysicsWorlds2D;
 
 /// Read the linear velocity from the live rapier body.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiVec2`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody2d_get_linear_velocity(
+pub extern "C" fn acacia_rigidbody2d_get_linear_velocity(
     entity: FfiEntity,
-    out: *mut FfiVec2,
+    out: Out<'_, FfiVec2>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     match with_world(|world| {
         let e = Entity::from(entity);
@@ -38,7 +34,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_get_linear_velocity(
         };
         match pw.linear_velocity(e) {
             Some(v) => {
-                unsafe { *out = vec2_to_ffi(v) };
+                out.write(vec2_to_ffi(v));
                 StatusCode::Ok
             }
             None => {
@@ -56,20 +52,16 @@ pub unsafe extern "C" fn acacia_rigidbody2d_get_linear_velocity(
 }
 
 /// Set the linear velocity on the live rapier body.
-///
-/// # Safety
-///
-/// `velocity` must point to a valid, readable `FfiVec2`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
+pub extern "C" fn acacia_rigidbody2d_set_linear_velocity(
     entity: FfiEntity,
-    velocity: *const FfiVec2,
+    velocity: In<'_, FfiVec2>,
 ) -> StatusCode {
-    if velocity.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let v = unsafe { *velocity };
+    let velocity = match required(velocity) {
+        Ok(velocity) => velocity,
+        Err(err) => return report("velocity", err),
+    };
+    let v = *velocity;
     let v_vec = match vec2_from_ffi_checked(v, "linear velocity") {
         Ok(value) => value,
         Err(status) => return status,
@@ -110,18 +102,13 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
 }
 
 /// Read the angular velocity (scalar in 2D) from the live rapier body.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `f32`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody2d_get_angular_velocity(
+pub extern "C" fn acacia_rigidbody2d_get_angular_velocity(
     entity: FfiEntity,
-    out: *mut f32,
+    out: Out<'_, f32>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     match with_world(|world| {
         let e = Entity::from(entity);
@@ -140,7 +127,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_get_angular_velocity(
         };
         match pw.angular_velocity(e) {
             Some(av) => {
-                unsafe { *out = av };
+                out.write(av);
                 StatusCode::Ok
             }
             None => {

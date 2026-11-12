@@ -3,9 +3,13 @@ use std::sync::OnceLock;
 use dashmap::DashMap;
 
 use acacia_node::{LoadedNodeOwner, NodeLoadOperation};
+use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, Out, out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::report;
 use acacia_scripting_core::{FfiEntity, StatusCode};
+
+use super::{parse_node_id, require_non_blank};
 
 static NODE_LOAD_OPS: OnceLock<DashMap<u64, NodeLoadOperation>> = OnceLock::new();
 
@@ -20,36 +24,29 @@ fn node_load_ops() -> &'static DashMap<u64, NodeLoadOperation> {
 ///
 /// # Safety
 ///
-/// `path_ptr` must point to valid UTF-8 bytes of length `path_len`.
-/// `path_len` must be non-negative.
-/// `out_root_entity` must point to valid storage for one `FfiEntity`.
-/// `out_node_id` must point to a 16-byte buffer.
+/// `path_ptr` points to `path_len` readable bytes, or `path_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load(
     path_ptr: *const u8,
     path_len: i32,
-    out_root_entity: *mut FfiEntity,
-    out_node_id: *mut u8,
+    out_root_entity: Out<'_, FfiEntity>,
+    out_node_id: IdOut<'_>,
 ) -> StatusCode {
-    if path_ptr.is_null() || path_len < 0 || out_root_entity.is_null() || out_node_id.is_null() {
-        set_last_error("invalid path, out_root_entity, or out_node_id");
-        return StatusCode::InvalidArgument;
-    }
-
-    // SAFETY: the caller guarantees `path_ptr` points to `path_len` bytes; null
-    // and negative lengths returned above.
-    let path_slice = unsafe { std::slice::from_raw_parts(path_ptr, path_len as usize) };
-    let path_str = match std::str::from_utf8(path_slice) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("path is not valid UTF-8");
-            return StatusCode::InvalidArgument;
-        }
+    // SAFETY: C# passes `path_ptr` as `path_len` readable bytes.
+    let path_str = match unsafe { utf8(path_ptr, path_len) } {
+        Ok(path) => path,
+        Err(err) => return report("path_ptr", err),
     };
-    if path_str.trim().is_empty() {
-        set_last_error("path cannot be empty");
-        return StatusCode::InvalidArgument;
+    if out_root_entity.is_null() {
+        return report("out_root_entity", ArgError::Null { len: None });
     }
+    if out_node_id.is_null() {
+        return report("out_node_id", ArgError::Null { len: None });
+    }
+    let path_str = match require_non_blank(path_str, "path") {
+        Ok(path) => path,
+        Err(status) => return status,
+    };
 
     let node_file = match std::fs::read(path_str)
         .map_err(acacia_node::NodeError::from)
@@ -125,13 +122,8 @@ pub unsafe extern "C" fn acacia_node_load(
                 });
                 world.insert_resource(manager);
 
-                // SAFETY: the caller guarantees `out_root_entity` is valid storage
-                // for one `FfiEntity`; null returned above.
-                unsafe { *out_root_entity = FfiEntity::from(root) };
-                let uuid_bytes = load_result.node_id.as_bytes();
-                // SAFETY: the caller guarantees `out_node_id` points to a 16-byte
-                // buffer; null returned above.
-                unsafe { std::ptr::copy_nonoverlapping(uuid_bytes.as_ptr(), out_node_id, 16) };
+                out_root_entity.write(FfiEntity::from(root));
+                out_node_id.write(*load_result.node_id.as_bytes());
 
                 StatusCode::Ok
             }
@@ -155,29 +147,20 @@ pub unsafe extern "C" fn acacia_node_load(
 ///
 /// # Safety
 ///
-/// `path_ptr` must point to valid UTF-8 bytes of length `path_len`.
-/// `path_len` must be non-negative.
+/// `path_ptr` points to `path_len` readable bytes, or `path_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i32) -> u64 {
-    if path_ptr.is_null() || path_len < 0 {
-        set_last_error("invalid path pointer or length");
-        return 0;
-    }
-
-    // SAFETY: the caller guarantees `path_ptr` points to `path_len` bytes; null
-    // and negative lengths returned above.
-    let path_slice = unsafe { std::slice::from_raw_parts(path_ptr, path_len as usize) };
-    let path_str = match std::str::from_utf8(path_slice) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("path is not valid UTF-8");
+    // SAFETY: C# passes `path_ptr` as `path_len` readable bytes.
+    let path_str = match unsafe { utf8(path_ptr, path_len) } {
+        Ok(path) => path,
+        Err(err) => {
+            report("path_ptr", err);
             return 0;
         }
     };
-    if path_str.trim().is_empty() {
-        set_last_error("path cannot be empty");
+    let Ok(path_str) = require_non_blank(path_str, "path") else {
         return 0;
-    }
+    };
 
     let op = match with_world_mut(|world| acacia_node::load_node_async(world, path_str)) {
         Some(op) => op,
@@ -190,25 +173,16 @@ pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i
 }
 
 /// Unload a loaded node by its 16-byte UUID.
-///
-/// # Safety
-///
-/// `node_id_ptr` must point to 16 valid bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_unload(node_id_ptr: *const u8) -> StatusCode {
-    if node_id_ptr.is_null() {
-        set_last_error("null node_id pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    // SAFETY: the caller guarantees `node_id_ptr` points to 16 bytes; null
-    // returned above.
-    let bytes = unsafe { std::slice::from_raw_parts(node_id_ptr, 16) };
-    let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
-    if node_id.is_nil() {
-        set_last_error("node id cannot be empty");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_node_unload(node_id_ptr: IdIn<'_>) -> StatusCode {
+    let node_id_ptr = match required(node_id_ptr) {
+        Ok(bytes) => bytes,
+        Err(err) => return report("node_id_ptr", err),
+    };
+    let node_id = match parse_node_id(node_id_ptr) {
+        Ok(node_id) => node_id,
+        Err(status) => return status,
+    };
 
     match with_world_mut(|world| {
         if acacia_node::unload_node(world, node_id) {
@@ -242,32 +216,31 @@ pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a buffer of at least `buf_capacity` bytes.
+/// `out_buf` points to `buf_capacity` writable bytes, or `buf_capacity` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capacity: i32) -> i32 {
-    if out_buf.is_null() || buf_capacity < 0 {
-        return -1;
-    }
+    // SAFETY: C# passes `out_buf` as `buf_capacity` writable bytes.
+    let out = match unsafe { out_slice(out_buf, buf_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return -1;
+        }
+    };
 
     with_world_mut(|world| {
         let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
-        let nodes = manager.loaded_nodes();
-        let max_ids = buf_capacity as usize / 16;
         let mut written = 0;
-
-        for node in nodes.values() {
-            if written >= max_ids {
-                break;
-            }
-            let uuid_bytes = node.node_id.as_bytes();
-            let offset = written * 16;
-            // SAFETY: the caller guarantees `out_buf` holds `buf_capacity` bytes,
-            // and `written < buf_capacity / 16` keeps `offset + 16` within it.
-            unsafe { std::ptr::copy_nonoverlapping(uuid_bytes.as_ptr(), out_buf.add(offset), 16) };
+        for (slot, node) in out
+            .as_chunks_mut::<16>()
+            .0
+            .iter_mut()
+            .zip(manager.loaded_nodes().values())
+        {
+            slot.write_copy_of_slice(node.node_id.as_bytes());
             written += 1;
         }
-
-        written as i32
+        written
     })
     .unwrap_or(-1)
 }
@@ -275,24 +248,16 @@ pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capaci
 /// Get the node ID of a node load operation.
 /// Writes 16 bytes to `out` if the node ID is available.
 /// Returns `StatusCode::Ok` if written, `StatusCode::NotFound` if not yet available.
-///
-/// # Safety
-///
-/// `out` must point to a 16-byte buffer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_load_get_node_id(handle: u64, out: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_node_load_get_node_id(handle: u64, out: IdOut<'_>) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     match node_load_ops().get(&handle) {
         Some(op) => match op.node_id() {
             Some(id) => {
-                let bytes = id.as_bytes();
-                // SAFETY: the caller guarantees `out` points to a 16-byte buffer;
-                // null returned above.
-                unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, 16) };
+                out.write(*id.as_bytes());
                 StatusCode::Ok
             }
             None => {
@@ -308,29 +273,22 @@ pub unsafe extern "C" fn acacia_node_load_get_node_id(handle: u64, out: *mut u8)
 }
 
 /// Get the root entity for a loaded node.
-///
-/// # Safety
-///
-/// `node_id_ptr` must point to 16 valid bytes.
-/// `out_root_entity` must point to valid storage for one `FfiEntity`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_load_get_root(
-    node_id_ptr: *const u8,
-    out_root_entity: *mut FfiEntity,
+pub extern "C" fn acacia_node_load_get_root(
+    node_id_ptr: IdIn<'_>,
+    out_root_entity: Out<'_, FfiEntity>,
 ) -> StatusCode {
-    if node_id_ptr.is_null() || out_root_entity.is_null() {
-        set_last_error("null node_id or out_root_entity pointer");
-        return StatusCode::InvalidArgument;
+    let node_id_ptr = match required(node_id_ptr) {
+        Ok(bytes) => bytes,
+        Err(err) => return report("node_id_ptr", err),
+    };
+    if out_root_entity.is_null() {
+        return report("out_root_entity", ArgError::Null { len: None });
     }
-
-    // SAFETY: the caller guarantees `node_id_ptr` points to 16 bytes; null
-    // returned above.
-    let bytes = unsafe { std::slice::from_raw_parts(node_id_ptr, 16) };
-    let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
-    if node_id.is_nil() {
-        set_last_error("node id cannot be empty");
-        return StatusCode::InvalidArgument;
-    }
+    let node_id = match parse_node_id(node_id_ptr) {
+        Ok(node_id) => node_id,
+        Err(status) => return status,
+    };
 
     match with_world_mut(|world| {
         let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
@@ -342,9 +300,7 @@ pub unsafe extern "C" fn acacia_node_load_get_root(
             set_last_error("loaded node has no root");
             return StatusCode::ComponentNotFound;
         };
-        // SAFETY: the caller guarantees `out_root_entity` is valid storage for
-        // one `FfiEntity`; null returned above.
-        unsafe { *out_root_entity = FfiEntity::from(root) };
+        out_root_entity.write(FfiEntity::from(root));
         StatusCode::Ok
     }) {
         Some(status) => status,

@@ -3,6 +3,7 @@ use std::path::{Component, Path, PathBuf};
 use acacia_app::{SettingsProvider, SettingsScope};
 use acacia_audio::AudioConfig;
 use acacia_engine_packages::{EnginePackageDomain, package_spec};
+use acacia_input::InputSettings;
 use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
 use acacia_navigation_core::NavigationConfig;
 use acacia_physics2d::PhysicsConfig2D;
@@ -141,11 +142,12 @@ struct ProviderOwnedSettings {
 const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // InputPlugin registers InputSettings and is `not(feature = "server")`
     // gated, so only client builds carry the provider
-    // (crates/acacia-runtime/src/plugins/base/domain.rs). acacia-build does not
-    // link acacia-input, so the key is a literal; the source of truth for its
-    // value is `acacia_input::InputSettings::KEY`.
+    // (crates/acacia-runtime/src/plugins/base/domain.rs). A player built
+    // without action maps (`input_maps = false`) still decodes the file and
+    // parses its `[input]` table with the same strict struct as the build's
+    // input validation.
     ProviderOwnedSettings {
-        key: "input",
+        key: <InputSettings as SettingsProvider>::KEY,
         client_packages: &["acacia-input"],
         server_packages: &[],
     },

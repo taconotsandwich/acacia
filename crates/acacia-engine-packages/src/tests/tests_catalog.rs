@@ -444,10 +444,10 @@ fn editor_package_build_manifest_parser_accepts_only_v1() {
     );
 
     let mut unsupported = serde_json::to_value(&manifest).unwrap();
-    unsupported["schema"] = serde_json::json!(99);
+    unsupported["schema"] = serde_json::json!(u32::MAX);
     assert!(matches!(
         parse_editor_package_build_manifest_v1(&unsupported.to_string()),
-        Err(EditorPackageBuildManifestV1ParseError::UnsupportedSchema { actual: 99 })
+        Err(EditorPackageBuildManifestV1ParseError::UnsupportedSchema { actual: u32::MAX })
     ));
 
     let mut missing = serde_json::to_value(&manifest).unwrap();

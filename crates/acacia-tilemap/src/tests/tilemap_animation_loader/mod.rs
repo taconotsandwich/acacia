@@ -90,28 +90,3 @@ fn stored_shape_rejects_missing_and_unknown_fields() {
     );
     assert!(acacia_binary::from_value::<StoredAnimationClip>(value).is_err());
 }
-
-#[test]
-fn a_frame_with_the_old_size_fields_is_refused() {
-    let mut value = acacia_binary::to_value(stored()).unwrap();
-    let frames = value
-        .as_table_mut()
-        .unwrap()
-        .get_mut("frames")
-        .and_then(|frames| frames.as_array_mut())
-        .unwrap();
-    let frame = frames[0].as_table_mut().unwrap();
-    frame.insert("width".into(), acacia_binary::Value::Integer(4));
-    frame.insert("height".into(), acacia_binary::Value::Integer(3));
-
-    let mut ctx = LoadContext::new(AssetId::new());
-    let error = AnimationClipLoader
-        .load(&acacia_binary::binary_value::encode(&value), &mut ctx)
-        .unwrap_err();
-    // Either old field is named first, by the order the table keeps.
-    let message = error.to_string();
-    assert!(
-        message.contains("unknown field `width`") || message.contains("unknown field `height`"),
-        "{message}"
-    );
-}

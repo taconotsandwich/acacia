@@ -6,10 +6,24 @@ use crate::mixer::reclaim::reclaim_channel;
 use crate::state::AudioRuntimeControl;
 use crate::{AudioConfig, AudioState, DspClock};
 use acacia_ecs::world::World;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioDiagnostics, StatusCode};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+
+const SENTINEL: FfiAudioDiagnostics = FfiAudioDiagnostics {
+    voices_rejected: 17,
+    scheduled_rejected: 17,
+    commands_dropped: 17,
+    callback_deadline_misses: 17,
+    output_starvations: 17,
+    output_underrun_frames: 17,
+    stream_starvations: 17,
+    stream_underrun_frames: 17,
+    reclaim_overflow: 17,
+};
 
 #[test]
 fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() {
@@ -30,60 +44,56 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
     );
     let mut world = World::new();
     world.insert_resource(state);
-    set_world_ptr(&mut world);
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_audio_get_web_autoplay_resumed(), 0);
+        control.autoplay_resumed.store(true, Ordering::Release);
+        assert_eq!(acacia_audio_get_web_autoplay_resumed(), 1);
+        control.autoplay_resumed.store(false, Ordering::Release);
+        assert_eq!(acacia_audio_get_web_autoplay_resumed(), 0);
 
-    assert_eq!(acacia_audio_get_web_autoplay_resumed(), 0);
-    control.autoplay_resumed.store(true, Ordering::Release);
-    assert_eq!(acacia_audio_get_web_autoplay_resumed(), 1);
-    control.autoplay_resumed.store(false, Ordering::Release);
-    assert_eq!(acacia_audio_get_web_autoplay_resumed(), 0);
-
-    diagnostics.reject_voice();
-    diagnostics.reject_scheduled();
-    diagnostics.drop_command();
-    diagnostics.record_callback_deadline_miss();
-    let underrun = u64::from(u32::MAX) + 37;
-    diagnostics.record_output_underrun(underrun + 5);
-    diagnostics.record_stream_underrun(underrun);
-    diagnostics.record_reclaim_overflow();
-    let mut out = std::mem::MaybeUninit::<FfiAudioDiagnostics>::uninit();
-    assert_eq!(
-        unsafe { acacia_audio_get_diagnostics(out.as_mut_ptr()) },
-        StatusCode::Ok
-    );
-    let out = unsafe { out.assume_init() };
-    assert_eq!(out.voices_rejected, 1);
-    assert_eq!(out.scheduled_rejected, 1);
-    assert_eq!(out.commands_dropped, 1);
-    assert_eq!(out.callback_deadline_misses, 1);
-    assert_eq!(out.output_starvations, 1);
-    assert_eq!(out.output_underrun_frames, underrun + 5);
-    assert_eq!(out.stream_starvations, 1);
-    assert_eq!(out.stream_underrun_frames, underrun);
-    assert_eq!(out.reclaim_overflow, 1);
-    clear_world_ptr();
+        diagnostics.reject_voice();
+        diagnostics.reject_scheduled();
+        diagnostics.drop_command();
+        diagnostics.record_callback_deadline_miss();
+        let underrun = u64::from(u32::MAX) + 37;
+        diagnostics.record_output_underrun(underrun + 5);
+        diagnostics.record_stream_underrun(underrun);
+        diagnostics.record_reclaim_overflow();
+        let mut out = SENTINEL;
+        assert_eq!(
+            acacia_audio_get_diagnostics(Out::from(&mut out)),
+            StatusCode::Ok
+        );
+        assert_eq!(out.voices_rejected, 1);
+        assert_eq!(out.scheduled_rejected, 1);
+        assert_eq!(out.commands_dropped, 1);
+        assert_eq!(out.callback_deadline_misses, 1);
+        assert_eq!(out.output_starvations, 1);
+        assert_eq!(out.output_underrun_frames, underrun + 5);
+        assert_eq!(out.stream_starvations, 1);
+        assert_eq!(out.stream_underrun_frames, underrun);
+        assert_eq!(out.reclaim_overflow, 1);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn unavailable_status_and_invalid_storage_report_failure_without_writing() {
-    clear_world_ptr();
     assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);
     assert_eq!(
-        unsafe { acacia_audio_get_diagnostics(std::ptr::null_mut()) },
+        acacia_audio_get_diagnostics(Out::null()),
         StatusCode::InvalidArgument
     );
-    let mut storage = [17u64; 9];
+    assert_eq!(peek_last_error(), "out: null pointer");
+    let mut storage = SENTINEL;
     assert_eq!(
-        std::mem::size_of::<FfiAudioDiagnostics>(),
-        std::mem::size_of_val(&storage)
-    );
-    assert_eq!(
-        unsafe { acacia_audio_get_diagnostics(storage.as_mut_ptr().cast()) },
+        acacia_audio_get_diagnostics(Out::from(&mut storage)),
         StatusCode::InternalError
     );
-    assert_eq!(storage, [17; 9]);
+    assert_eq!(storage, SENTINEL);
     let mut world = World::new();
-    set_world_ptr(&mut world);
-    assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);
+    })
+    .expect("no world is bound");
 }

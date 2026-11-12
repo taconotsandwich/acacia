@@ -43,14 +43,6 @@ pub struct TypeDef {
     pub csharp_name: String,
     #[serde(default)]
     pub skip_csharp: bool,
-    #[serde(default)]
-    pub web_byte_slices: Vec<WebByteSlice>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WebByteSlice {
-    pub pointer: String,
-    pub length: String,
 }
 
 pub(crate) fn default_repr() -> String {
@@ -157,6 +149,23 @@ pub fn parse_asset_ref(ty: &str) -> Option<&str> {
     let inner = ty.strip_prefix("AssetRef<")?;
     let inner = inner.strip_suffix('>')?;
     if inner.is_empty() { None } else { Some(inner) }
+}
+
+/// The parameter and return types of a C function pointer type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FnPointer<'a> {
+    pub params: Vec<&'a str>,
+    pub returns: &'a str,
+}
+
+/// If `ty` is `"fn(u64, i32) -> u8"`, returns its parameter types `["u64", "i32"]`
+/// and its return type `"u8"`. Otherwise `None`.
+pub fn parse_fn_pointer(ty: &str) -> Option<FnPointer<'_>> {
+    let (params, returns) = ty.strip_prefix("fn(")?.split_once(") -> ")?;
+    Some(FnPointer {
+        params: params.split(',').map(str::trim).collect(),
+        returns: returns.trim(),
+    })
 }
 
 #[cfg(test)]

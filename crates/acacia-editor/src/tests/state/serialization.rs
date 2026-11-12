@@ -181,31 +181,33 @@ fn editor_world_round_trip_preserves_serialized_reference_tables() {
     .unwrap();
 
     let mut state = EditorState::default();
-    state.load_world_document(
-        "Assets/Worlds/references.acacia",
-        NodeFile {
-            header: NodeHeader {
-                id: Uuid::new_v4(),
-                name: "References".to_string(),
-                format_version: NODE_FILE_FORMAT,
-                settings: NodeSettings::default(),
+    state
+        .load_world_document(
+            "Assets/Worlds/references.acacia",
+            NodeFile {
+                header: NodeHeader {
+                    id: Uuid::new_v4(),
+                    name: "References".to_string(),
+                    format_version: NODE_FILE_FORMAT,
+                    settings: NodeSettings::default(),
+                },
+                nodes: vec![NodeData {
+                    id: node_id,
+                    name: "Root".into(),
+                    order: 0,
+                    parent: None,
+                    dimension: Some("general".into()),
+                    transform_3d: None,
+                    transform_2d: None,
+                    components: acacia_binary::Table::new(),
+                    scripts: acacia_binary::Table::new(),
+                    refs: refs.clone(),
+                    instance: None,
+                    overrides: None,
+                }],
             },
-            nodes: vec![NodeData {
-                id: node_id,
-                name: "Root".into(),
-                order: 0,
-                parent: None,
-                dimension: Some("general".into()),
-                transform_3d: None,
-                transform_2d: None,
-                components: acacia_binary::Table::new(),
-                scripts: acacia_binary::Table::new(),
-                refs: refs.clone(),
-                instance: None,
-                overrides: None,
-            }],
-        },
-    );
+        )
+        .unwrap();
 
     state.select_node(&node_id.to_string());
     state.rename_selected_node("Edited Root").unwrap();
@@ -213,4 +215,50 @@ fn editor_world_round_trip_preserves_serialized_reference_tables() {
 
     assert_eq!(saved.nodes[0].name, "Edited Root".into());
     assert_eq!(saved.nodes[0].refs, refs);
+}
+
+/// A node file of another version is refused with an error, not a panic, and
+/// the open world stays as it was.
+#[test]
+fn load_world_document_refuses_an_unsupported_node_file_version() {
+    let mut state = EditorState::default();
+    state.new_world("assets/worlds/kept.acacia");
+    let kept_ids = state
+        .nodes
+        .iter()
+        .map(|node| node.id.clone())
+        .collect::<Vec<_>>();
+
+    let error = state
+        .load_world_document(
+            "assets/worlds/other.acacia",
+            NodeFile {
+                header: NodeHeader {
+                    id: Uuid::new_v4(),
+                    name: "Other".to_string(),
+                    format_version: u32::MAX,
+                    settings: NodeSettings::default(),
+                },
+                nodes: Vec::new(),
+            },
+        )
+        .unwrap_err();
+
+    assert!(matches!(error, NodeError::UnknownFormatVersion(u32::MAX)));
+    assert_eq!(
+        error.to_string(),
+        format!("node file: unsupported version {}; expected 1", u32::MAX)
+    );
+    assert_eq!(
+        state.world_document_path(),
+        Some("assets/worlds/kept.acacia")
+    );
+    assert_eq!(
+        state
+            .nodes
+            .iter()
+            .map(|node| node.id.clone())
+            .collect::<Vec<_>>(),
+        kept_ids
+    );
 }

@@ -26,33 +26,20 @@ static PANIC_MESSAGES: spin::Mutex<Vec<String>> = spin::Mutex::new(Vec::new());
 #[cfg(test)]
 static LOG_MESSAGES: spin::Mutex<Vec<String>> = spin::Mutex::new(Vec::new());
 
-#[cfg(test)]
-fn message(msg_ptr: *const u8, msg_len: usize) -> String {
-    // SAFETY: test callers provide a readable byte range for the duration of the call.
-    let bytes = unsafe { core::slice::from_raw_parts(msg_ptr, msg_len) };
-    String::from_utf8_lossy(bytes).into_owned()
-}
-
-#[cfg(test)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_host_on_panic(msg_ptr: *const u8, msg_len: usize) {
-    PANIC_MESSAGES.lock().push(message(msg_ptr, msg_len));
-}
-
-#[cfg(test)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_host_log(_level: u8, msg_ptr: *const u8, msg_len: usize) {
-    LOG_MESSAGES.lock().push(message(msg_ptr, msg_len));
-}
-
+// The test build records the hook calls itself instead of linking firmware
+// hooks, so the messages stay slices and never cross a raw pointer.
 #[cfg(test)]
 pub(super) fn on_panic(message: &[u8]) {
-    acacia_host_on_panic(message.as_ptr(), message.len());
+    PANIC_MESSAGES
+        .lock()
+        .push(String::from_utf8_lossy(message).into_owned());
 }
 
 #[cfg(test)]
-pub(super) fn log(level: u8, message: &[u8]) {
-    acacia_host_log(level, message.as_ptr(), message.len());
+pub(super) fn log(_level: u8, message: &[u8]) {
+    LOG_MESSAGES
+        .lock()
+        .push(String::from_utf8_lossy(message).into_owned());
 }
 
 #[cfg(test)]

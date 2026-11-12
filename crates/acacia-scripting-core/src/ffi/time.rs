@@ -43,6 +43,12 @@ pub extern "C" fn acacia_time_get_fixed_elapsed() -> f64 {
 /// or no fixed iteration has begun.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_time_get_fixed_tick_count() -> u64 {
+    fixed_tick_count()
+}
+
+/// The current fixed iteration count, as [`acacia_time_get_fixed_tick_count`]
+/// reports it.
+pub fn fixed_tick_count() -> u64 {
     if let Some(time) = crate::time::script_time_snapshot() {
         return time.fixed_tick_count;
     }

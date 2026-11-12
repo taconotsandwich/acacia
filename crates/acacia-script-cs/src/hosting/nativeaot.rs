@@ -14,9 +14,10 @@ mod dlopen;
 #[path = "nativeaot/static_link.rs"]
 mod static_link;
 
-/// Function pointer type for the NativeAOT managed init entry point.
-pub type ManagedInitFn = unsafe extern "C" fn() -> i32;
-pub type ManagedVersionFn = unsafe extern "C" fn() -> i32;
+/// Function pointer type for the NativeAOT managed init entry point. It takes
+/// the UTF-8 path of the staged field map, with a length of zero for none.
+pub type ManagedInitFn = unsafe extern "C" fn(*const u8, i32) -> i32;
+pub type ManagedVersionFn = extern "C" fn() -> i32;
 pub type ManagedTestDispatchFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
 
 /// Function pointer types for the managed native-plugin library registration
@@ -24,17 +25,11 @@ pub type ManagedTestDispatchFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i
 pub type RegisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32);
 pub type UnregisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32);
 
+/// The failure the managed init reported before it returned `rc`, or the bare
+/// code when it reported none.
 fn managed_bootstrap_error(rc: i32) -> ScriptingError {
-    let detail = std::env::var("ACACIA_MANAGED_BOOTSTRAP_ERROR")
-        .ok()
-        .map(|detail| detail.trim().to_owned())
-        .filter(|detail| !detail.is_empty());
-    match detail {
-        Some(detail) => {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR") };
-            ScriptingError::ManagedLoadFailed(detail)
-        }
+    match acacia_scripting_core::bootstrap_error::take() {
+        Some(detail) => ScriptingError::ManagedLoadFailed(detail),
         None => ScriptingError::LoadFailed(rc),
     }
 }
@@ -65,7 +60,7 @@ pub struct NativeAotRuntime {
 
 impl NativeAotRuntime {
     pub fn validate_abi(&self, host: ManagedHostKind) -> Result<(), ScriptingError> {
-        let actual = unsafe { (self.version)() };
+        let actual = (self.version)();
         validate_managed_abi(actual, host)
     }
 
@@ -92,13 +87,36 @@ impl NativeAotRuntime {
 
     /// Call the managed init function and return a populated ScriptDispatcher.
     /// Returns Err if init returns non-zero.
+    ///
+    /// `field_map` is the ECS field map the host staged with the scripts. The
+    /// managed side cannot find it on its own when the library is not
+    /// co-located with it: NativeAOT has no `Assembly.Location`, the Android
+    /// `.so` loads from the read-only library directory, and a macOS .app
+    /// stages scripts in `Contents/Resources`, away from the executable.
     pub fn initialize(
         &self,
         host: ManagedHostKind,
+        field_map: Option<&std::path::Path>,
     ) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
         self.validate_abi(host)?;
-        // Safety: The function pointer was resolved from a valid NativeAOT build.
-        let rc = unsafe { (self.init)() };
+        let field_map = match field_map {
+            Some(path) => path.to_str().map(str::as_bytes).ok_or_else(|| {
+                ScriptingError::ManagedLoadFailed(format!(
+                    "the field map path is not UTF-8: {}",
+                    path.display()
+                ))
+            })?,
+            None => &[],
+        };
+        let field_map_len = i32::try_from(field_map.len()).map_err(|_| {
+            ScriptingError::ManagedLoadFailed("the field map path is too long".to_string())
+        })?;
+        // A message left by an earlier init belongs to that failure, not this one.
+        acacia_scripting_core::bootstrap_error::take();
+        // SAFETY: the function pointer was resolved from a NativeAOT build whose
+        // init has this signature, and `field_map` is a live buffer of
+        // `field_map_len` bytes for the whole call.
+        let rc = unsafe { (self.init)(field_map.as_ptr(), field_map_len) };
         if rc != 0 {
             return Err(managed_bootstrap_error(rc));
         }

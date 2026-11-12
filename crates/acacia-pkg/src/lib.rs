@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod asset_merge;
 pub mod checkout;
 pub mod control;

@@ -1,21 +1,27 @@
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::{StatusCode, report};
 use acacia_storage::{decode_fields, encode_fields};
 
-use super::{ensure_manager, map_error, read_data, write_output};
+use super::{ensure_manager, map_error, write_output};
 
 /// # Safety
 ///
-/// `out_written` must point to a writable `u32`. When non-null, `out_buf` must
-/// point to at least `buf_len` writable bytes.
+/// `out_buf` is null or points to `buf_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_load(
     type_id: u32,
     out_buf: *mut u8,
     buf_len: u32,
-    out_written: *mut u32,
+    out_written: Out<'_, u32>,
 ) -> StatusCode {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
+    // query the size.
+    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_buf", err),
+    };
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
             Ok(manager) => manager,
@@ -33,7 +39,7 @@ pub unsafe extern "C" fn acacia_options_load(
             Ok(encoded) => encoded,
             Err(error) => return map_error(error),
         };
-        unsafe { write_output(&encoded, out_buf, buf_len, out_written) }
+        write_output(&encoded, out, out_written)
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
@@ -43,17 +49,17 @@ pub unsafe extern "C" fn acacia_options_load(
 
 /// # Safety
 ///
-/// `data` must point to `data_len` readable bytes, or be null when `data_len`
-/// is zero.
+/// `data` is null or points to `data_len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_save(
     type_id: u32,
     data: *const u8,
     data_len: u32,
 ) -> StatusCode {
-    let data = match unsafe { read_data(data, data_len) } {
+    // SAFETY: C# passes `data` as `data_len` readable bytes.
+    let data = match unsafe { slice(data, data_len) } {
         Ok(data) => data,
-        Err(status) => return status,
+        Err(err) => return report("data", err),
     };
     let fields = match decode_fields(data) {
         Ok(fields) => fields,
@@ -76,11 +82,8 @@ pub unsafe extern "C" fn acacia_options_save(
     })
 }
 
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_options_reset(type_id: u32) -> StatusCode {
+pub extern "C" fn acacia_options_reset(type_id: u32) -> StatusCode {
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
             Ok(manager) => manager,

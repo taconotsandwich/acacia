@@ -1,7 +1,8 @@
 use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer3D};
+use acacia_scripting_core::abi::{ArgError, Out, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 #[cfg(feature = "acacia-animation3d")]
 pub(super) const FFI_ERROR_I32: i32 = i32::MIN;
@@ -31,34 +32,20 @@ impl From<FfiSkinInfluence> for SkinInfluence {
 
 /// # Safety
 ///
-/// `matrices` must point to `matrix_count * 16` readable `f32` values in column-major order,
-/// or be null when `matrix_count` is zero.
+/// `matrices` points to `matrix_count * 16` readable `f32` values in column-major order, or
+/// `matrix_count` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
     entity: FfiEntity,
     matrices: *const f32,
     matrix_count: u32,
 ) -> StatusCode {
-    if matrix_count > 0 && matrices.is_null() {
-        set_last_error("null skin matrix pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let Some(float_count) = (matrix_count as usize).checked_mul(16) else {
-        set_last_error("skin matrix count overflow");
-        return StatusCode::InvalidArgument;
+    // SAFETY: C# passes `matrices` as `matrix_count` readable column-major 4x4 matrices.
+    let values = match unsafe { slice(matrices.cast::<[f32; 16]>(), matrix_count) } {
+        Ok(values) => values,
+        Err(err) => return report("matrices", err),
     };
-
-    let values = if float_count == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(matrices, float_count) }
-    };
-    let mut skin_matrices = Vec::with_capacity(matrix_count as usize);
-    for chunk in values.as_chunks::<16>().0 {
-        let mut cols = [0.0f32; 16];
-        cols.copy_from_slice(chunk);
-        skin_matrices.push(glam::Mat4::from_cols_array(&cols));
-    }
+    let skin_matrices: Vec<glam::Mat4> = values.iter().map(glam::Mat4::from_cols_array).collect();
 
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -84,17 +71,13 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
     }
 }
 
-/// # Safety
-///
-/// `out_count` must point to a valid, writable `u32`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
+pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
     entity: FfiEntity,
-    out_count: *mut u32,
+    out_count: Out<'_, u32>,
 ) -> StatusCode {
     if out_count.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_count", ArgError::Null { len: None });
     }
 
     let e = acacia_core::Entity::from(entity);
@@ -102,7 +85,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
         e,
         "entity has no SkinnedMeshRenderer",
         |renderer| {
-            unsafe { *out_count = renderer.skin_matrices().len() as u32 };
+            out_count.write(renderer.skin_matrices().len() as u32);
             StatusCode::Ok
         },
     )
@@ -111,22 +94,18 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
 
 /// # Safety
 ///
-/// `influences` must point to `influence_count` readable `FfiSkinInfluence` values,
-/// or be null when `influence_count` is zero.
+/// `influences` points to `influence_count` readable `FfiSkinInfluence` values, or
+/// `influence_count` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
     entity: FfiEntity,
     influences: *const FfiSkinInfluence,
     influence_count: u32,
 ) -> StatusCode {
-    if influence_count > 0 && influences.is_null() {
-        set_last_error("null skin influence pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let values = if influence_count == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(influences, influence_count as usize) }
+    // SAFETY: C# passes `influences` as `influence_count` readable `FfiSkinInfluence` values.
+    let values = match unsafe { slice(influences, influence_count) } {
+        Ok(values) => values,
+        Err(err) => return report("influences", err),
     };
     let skin_influences = values.iter().copied().map(SkinInfluence::from).collect();
 
@@ -154,17 +133,13 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
     }
 }
 
-/// # Safety
-///
-/// `out_count` must point to a valid, writable `u32`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
+pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
     entity: FfiEntity,
-    out_count: *mut u32,
+    out_count: Out<'_, u32>,
 ) -> StatusCode {
     if out_count.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_count", ArgError::Null { len: None });
     }
 
     let e = acacia_core::Entity::from(entity);
@@ -172,7 +147,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
         e,
         "entity has no SkinnedMeshRenderer",
         |renderer| {
-            unsafe { *out_count = renderer.influences().len() as u32 };
+            out_count.write(renderer.influences().len() as u32);
             StatusCode::Ok
         },
     )

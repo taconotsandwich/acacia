@@ -11,7 +11,7 @@ use super::{
 };
 
 const SCRIPT_SNAPSHOT_MAGIC: [u8; 4] = *b"ACSR";
-const SCRIPT_SNAPSHOT_V1: u16 = 1;
+pub(super) const SCRIPT_SNAPSHOT_V1: u16 = 1;
 const SCRIPT_SNAPSHOT_FLAG_REFERENCE_ATTACHMENT: u16 = 1;
 const SCRIPT_SNAPSHOT_HEADER_BYTES: usize = 48;
 const SCRIPT_FIELD_HEADER_BYTES: usize = 12;

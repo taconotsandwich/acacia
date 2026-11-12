@@ -43,3 +43,6 @@ toml = { workspace = true, features = ["parse"] }
 [[test]]
 name = "integration"
 required-features = ["ffi"]
+
+[lints]
+workspace = true

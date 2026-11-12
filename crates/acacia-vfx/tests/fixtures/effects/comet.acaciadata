@@ -1,7 +1,7 @@
 # A short-lived comet whose particles leave tapering trails; works in 2D and 3D.
 # targets: cpu-3d gpu-3d cpu-2d gpu-2d
 type = "acacia.vfx.particleeffect"
-schema = 2
+schema = 1
 
 [lifecycle]
 looping = true

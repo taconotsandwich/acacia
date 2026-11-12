@@ -13,3 +13,6 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 serde = { workspace = true }
 thiserror.workspace = true
 uuid.workspace = true
+
+[lints]
+workspace = true

@@ -37,6 +37,7 @@ mod adapter_installation;
 mod asset;
 #[cfg(not(target_arch = "wasm32"))]
 mod build_package_platform;
+mod contained;
 mod containment;
 mod editor_import_input_ui;
 mod evidence_lifecycle;

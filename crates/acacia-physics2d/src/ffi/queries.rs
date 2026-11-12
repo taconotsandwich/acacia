@@ -1,8 +1,10 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode, report};
+use std::mem::MaybeUninit;
 
 use crate::components::WorldId2D;
 use crate::queries::{
@@ -49,46 +51,27 @@ fn query_from_ffi(_world: &World, query: FfiPhysicsQuery2D) -> Result<PhysicsQue
     })
 }
 
-fn write_hit(out_hit: *mut FfiRaycastHit2D, hit: PhysicsHit2D) {
-    unsafe {
-        *out_hit = FfiRaycastHit2D {
-            point: vec2_to_ffi(hit.point),
-            normal: vec2_to_ffi(hit.normal),
-            distance: hit.distance,
-            _padding: 0,
-            entity: FfiEntity::from(hit.entity).0,
-        };
+fn hit_to_ffi(hit: PhysicsHit2D) -> FfiRaycastHit2D {
+    FfiRaycastHit2D {
+        point: vec2_to_ffi(hit.point),
+        normal: vec2_to_ffi(hit.normal),
+        distance: hit.distance,
+        _padding: 0,
+        entity: FfiEntity::from(hit.entity).0,
     }
 }
 
-fn copy_hits_to_buf(hits: Vec<PhysicsHit2D>, out_buf: *mut FfiRaycastHit2D, buf_len: i32) -> i32 {
-    let count = hits.len().min(buf_len.max(0) as usize);
-    for (i, hit) in hits.into_iter().take(count).enumerate() {
-        unsafe {
-            *out_buf.add(i) = FfiRaycastHit2D {
-                point: vec2_to_ffi(hit.point),
-                normal: vec2_to_ffi(hit.normal),
-                distance: hit.distance,
-                _padding: 0,
-                entity: FfiEntity::from(hit.entity).0,
-            };
-        }
-    }
-    count as i32
+fn overlap_to_ffi(hit: OverlapHit2D) -> FfiEntity {
+    FfiEntity::from(hit.entity)
 }
 
-fn copy_overlap_entities_to_buf(
-    hits: Vec<OverlapHit2D>,
-    out_buf: *mut FfiEntity,
-    buf_len: i32,
-) -> i32 {
-    let count = hits.len().min(buf_len.max(0) as usize);
-    for (i, hit) in hits.into_iter().take(count).enumerate() {
-        unsafe {
-            *out_buf.add(i) = FfiEntity::from(hit.entity);
-        }
-    }
-    count as i32
+/// Writes as many `values` as fit into `out` and returns how many it wrote.
+fn write_prefix<T>(out: &mut [MaybeUninit<T>], values: impl IntoIterator<Item = T>) -> i32 {
+    // `out` came from an `i32` length, so the count fits.
+    out.iter_mut()
+        .zip(values)
+        .map(|(slot, value)| slot.write(value))
+        .count() as i32
 }
 
 // ---------------------------------------------------------------------------
@@ -104,22 +87,19 @@ fn with_physics_world<R>(world_id: u32, f: impl FnOnce(&World, &PhysicsWorld2D) 
     .flatten()
 }
 
-/// Cast a 2D ray in `world_id` and return the closest hit.
-///
-/// # Safety
-///
-/// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null
-/// (in which case `FALSE` is always returned).
+/// Cast a 2D ray in `world_id` and return the closest hit. A null `out_hit`
+/// is reported and answers `FALSE`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_2d_raycast(
+pub extern "C" fn acacia_physics_2d_raycast(
     world_id: u32,
     origin: FfiVec2,
     direction: FfiVec2,
     max_dist: f32,
     query: FfiPhysicsQuery2D,
-    out_hit: *mut FfiRaycastHit2D,
+    out_hit: Out<'_, FfiRaycastHit2D>,
 ) -> FfiBool {
     if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
         return FfiBool::FALSE;
     }
     let origin = match vec2_from_ffi_checked(origin, "ray origin") {
@@ -145,7 +125,7 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast(
         pw.raycast(origin, direction, max_dist, q)
     });
     if let Some(Some(hit)) = result {
-        write_hit(out_hit, hit);
+        out_hit.write(hit_to_ffi(hit));
         FfiBool::TRUE
     } else {
         FfiBool::FALSE
@@ -156,7 +136,8 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of `buf_len` `FfiRaycastHit2D`.
+/// Unless `buf_len` is zero, `out_buf` must point to `buf_len` writable
+/// `FfiRaycastHit2D` values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
     world_id: u32,
@@ -182,7 +163,15 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
     if validate_query_2d(query).is_err() {
         return 0;
     }
-    if out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable hits.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
     let hits = with_physics_world(world_id, |world, pw| {
@@ -193,18 +182,14 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
         pw.raycast_all(origin, direction, max_dist, q)
     });
     match hits {
-        Some(hits) => copy_hits_to_buf(hits, out_buf, buf_len),
+        Some(hits) => write_prefix(out, hits.into_iter().map(hit_to_ffi)),
         None => 0,
     }
 }
 
 /// Cast a 2D circle along a direction.
-///
-/// # Safety
-///
-/// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_2d_shapecast_circle(
+pub extern "C" fn acacia_physics_2d_shapecast_circle(
     world_id: u32,
     origin: FfiVec2,
     angle: f32,
@@ -212,9 +197,10 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_circle(
     direction: FfiVec2,
     max_dist: f32,
     query: FfiPhysicsQuery2D,
-    out_hit: *mut FfiRaycastHit2D,
+    out_hit: Out<'_, FfiRaycastHit2D>,
 ) -> FfiBool {
     if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
         return FfiBool::FALSE;
     }
     let origin = match vec2_from_ffi_checked(origin, "circlecast origin") {
@@ -255,7 +241,7 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_circle(
         )
     });
     if let Some(Some(hit)) = result {
-        write_hit(out_hit, hit);
+        out_hit.write(hit_to_ffi(hit));
         FfiBool::TRUE
     } else {
         FfiBool::FALSE
@@ -263,12 +249,8 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_circle(
 }
 
 /// Cast a 2D (rotated) box along a direction.
-///
-/// # Safety
-///
-/// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_2d_shapecast_box(
+pub extern "C" fn acacia_physics_2d_shapecast_box(
     world_id: u32,
     origin: FfiVec2,
     angle: f32,
@@ -276,9 +258,10 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_box(
     direction: FfiVec2,
     max_dist: f32,
     query: FfiPhysicsQuery2D,
-    out_hit: *mut FfiRaycastHit2D,
+    out_hit: Out<'_, FfiRaycastHit2D>,
 ) -> FfiBool {
     if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
         return FfiBool::FALSE;
     }
     let origin = match vec2_from_ffi_checked(origin, "boxcast origin") {
@@ -319,7 +302,7 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_box(
         )
     });
     if let Some(Some(hit)) = result {
-        write_hit(out_hit, hit);
+        out_hit.write(hit_to_ffi(hit));
         FfiBool::TRUE
     } else {
         FfiBool::FALSE
@@ -330,7 +313,8 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_box(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
+/// Unless `buf_len` is zero, `out_buf` must point to `buf_len` writable
+/// `FfiEntity` values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
     world_id: u32,
@@ -351,7 +335,15 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
     if validate_query_2d(query).is_err() {
         return 0;
     }
-    if out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
     let hits = with_physics_world(world_id, |world, pw| {
@@ -362,7 +354,7 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
         pw.overlap_circle(center, radius, q)
     });
     match hits {
-        Some(hits) => copy_overlap_entities_to_buf(hits, out_buf, buf_len),
+        Some(hits) => write_prefix(out, hits.into_iter().map(overlap_to_ffi)),
         None => 0,
     }
 }
@@ -371,7 +363,8 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
+/// Unless `buf_len` is zero, `out_buf` must point to `buf_len` writable
+/// `FfiEntity` values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
     world_id: u32,
@@ -397,7 +390,15 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
     if validate_query_2d(query).is_err() {
         return 0;
     }
-    if out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
     let hits = with_physics_world(world_id, |world, pw| {
@@ -408,7 +409,7 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
         pw.overlap_box(center, half_extents, angle, q)
     });
     match hits {
-        Some(hits) => copy_overlap_entities_to_buf(hits, out_buf, buf_len),
+        Some(hits) => write_prefix(out, hits.into_iter().map(overlap_to_ffi)),
         None => 0,
     }
 }
@@ -417,7 +418,8 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
+/// Unless `buf_len` is zero, `out_buf` must point to `buf_len` writable
+/// `FfiEntity` values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_point_inside(
     world_id: u32,
@@ -433,7 +435,15 @@ pub unsafe extern "C" fn acacia_physics_2d_point_inside(
     if validate_query_2d(query).is_err() {
         return 0;
     }
-    if out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
     let hits = with_physics_world(world_id, |world, pw| {
@@ -444,7 +454,7 @@ pub unsafe extern "C" fn acacia_physics_2d_point_inside(
         pw.point_inside(point, q)
     });
     match hits {
-        Some(hits) => copy_overlap_entities_to_buf(hits, out_buf, buf_len),
+        Some(hits) => write_prefix(out, hits.into_iter().map(overlap_to_ffi)),
         None => 0,
     }
 }

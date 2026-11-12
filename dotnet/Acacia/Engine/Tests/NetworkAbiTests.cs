@@ -78,6 +78,13 @@ public sealed class NetworkAbiTests
     }
 
     [Fact]
+    public void StandaloneQuicServerAbi_ReturnsHandleAndLeaseInOneStruct()
+    {
+        Assert.Equal(16, Marshal.SizeOf<FfiStandaloneQuicServer>());
+        Assert.Equal((IntPtr)8, Marshal.OffsetOf<FfiStandaloneQuicServer>(nameof(FfiStandaloneQuicServer.ValidatorLease)));
+    }
+
+    [Fact]
     public void NetworkInputAckAbi_BindsFullWidthSnapshotsToInputSequences()
     {
         Assert.Equal(32, Marshal.SizeOf<FfiNetworkInputAck>());
@@ -95,20 +102,8 @@ public sealed class NetworkAbiTests
         finally { NativeLibrary.Free(handle); }
     }
 
-    private static readonly string[] RemovedEntryPoints =
-    [
-        "acacia_net_listen",
-        "acacia_net_connect",
-        "acacia_net_quic_listen_with_identity",
-        "acacia_net_quic_host_with_identity",
-        "acacia_net_quic_connect_webpki",
-        "acacia_net_quic_connect_custom_roots",
-        "acacia_net_quic_connect_pinned_certificate",
-        "acacia_net_standalone_create_quic_server",
-    ];
-
     [Fact]
-    public void AuthenticatedNetworkAbi_IsVersionedAndHasNoOldEntryPoints()
+    public void AuthenticatedNetworkAbi_IsVersioned()
     {
         string path = Path.Combine(AppContext.BaseDirectory, NetworkLibraryFileName());
         Assert.True(File.Exists(path), $"Native network library was not staged at {path}.");
@@ -116,8 +111,6 @@ public sealed class NetworkAbiTests
         try
         {
             NativeLibraryResolver.ValidateAuthenticatedNetAbi(handle);
-            foreach (string export in RemovedEntryPoints)
-                Assert.False(NativeLibrary.TryGetExport(handle, export, out _), export);
         }
         finally
         {

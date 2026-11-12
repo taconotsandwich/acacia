@@ -69,7 +69,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     let target = acacia_asset::ImportTarget::default();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-        "schema = 2\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"acacia.uicore.compileduidocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
+        "schema = 1\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"acacia.uicore.compileduidocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();
@@ -446,7 +446,7 @@ fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &Nod
     let target = ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
-        "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"{model_path}\"\nkey = \"project://{model_path}\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{model_path}#node.acacia\"\nkey = \"project://{model_path}#node.acacia\"\ntype_name = \"acacia.node.nodeasset\"\n"
+        "schema = 1\n\n[[assets]]\nid = \"{source_id}\"\npath = \"{model_path}\"\nkey = \"project://{model_path}\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{model_path}#node.acacia\"\nkey = \"project://{model_path}#node.acacia\"\ntype_name = \"acacia.node.nodeasset\"\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();

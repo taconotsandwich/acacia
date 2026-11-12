@@ -55,12 +55,13 @@ doc = "Read the alpha multiplier applied to the polygon fill in the navigation o
 
 [[functions]]
 name = "acacia_nav_debug_loaded_agent_types"
-returns = "i32"
+returns = "StatusCode"
 params = [
     { name = "out_ids", type = "*mut u32" },
     { name = "out_capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32" },
 ]
-doc = "Copy the loaded navmesh agent type ids into the caller buffer. Returns the number of ids written, or the required count when capacity is too small (negative)."
+doc = "Copy the loaded navmesh agent type ids into the caller buffer and write the total count to `out_required`. Grow and retry while the total exceeds the capacity; a null buffer asks only for the count."
 
 [[functions]]
 name = "acacia_nav_debug_get_stats"

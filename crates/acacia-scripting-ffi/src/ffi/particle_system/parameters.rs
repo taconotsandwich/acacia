@@ -1,9 +1,10 @@
+use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiBool, FfiEntity, FfiParticleParameterValue, StatusCode};
+use acacia_scripting_core::{FfiBool, FfiEntity, FfiParticleParameterValue, StatusCode, report};
 use acacia_vfx::ParameterValue;
 use glam::{Vec2, Vec3, Vec4};
 
-use super::access::{name_arg, null_pointer, with_particle_system};
+use super::access::with_particle_system;
 
 /// `FfiParticleParameterValue::kind` codes.
 const KIND_FLOAT: u8 = 0;
@@ -79,24 +80,25 @@ fn encode(value: ParameterValue) -> FfiParticleParameterValue {
 ///
 /// # Safety
 ///
-/// `name` must point to `len` readable bytes and `value` to a readable
-/// `FfiParticleParameterValue`.
+/// `name` points to `len` readable bytes, or `len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_set_parameter(
     entity: FfiEntity,
     system_kind: u8,
     name: *const u8,
     len: i32,
-    value: *const FfiParticleParameterValue,
+    value: In<'_, FfiParticleParameterValue>,
 ) -> StatusCode {
-    if value.is_null() {
-        return null_pointer();
-    }
-    let name = match unsafe { name_arg(name, len) } {
-        Ok(name) => name,
-        Err(status) => return status,
+    let value = match required(value) {
+        Ok(value) => value,
+        Err(err) => return report("value", err),
     };
-    let value = match decode(unsafe { &*value }) {
+    // SAFETY: C# passes `name` as `len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name, len) } {
+        Ok(name) => name,
+        Err(err) => return report("name", err),
+    };
+    let value = match decode(value) {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -112,27 +114,27 @@ pub unsafe extern "C" fn acacia_particle_system_set_parameter(
 ///
 /// # Safety
 ///
-/// `name` must point to `len` readable bytes and `out` to a writable
-/// `FfiParticleParameterValue`.
+/// `name` points to `len` readable bytes, or `len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_get_parameter(
     entity: FfiEntity,
     system_kind: u8,
     name: *const u8,
     len: i32,
-    out: *mut FfiParticleParameterValue,
+    out: Out<'_, FfiParticleParameterValue>,
 ) -> StatusCode {
     if out.is_null() {
-        return null_pointer();
+        return report("out", ArgError::Null { len: None });
     }
-    let name = match unsafe { name_arg(name, len) } {
+    // SAFETY: C# passes `name` as `len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name, len) } {
         Ok(name) => name,
-        Err(status) => return status,
+        Err(err) => return report("name", err),
     };
     with_particle_system!(read_component_or_report, entity, system_kind, |system| {
         match system.parameter(name) {
             Some(value) => {
-                unsafe { *out = encode(value) };
+                out.write(encode(value));
                 StatusCode::Ok
             }
             None => {
@@ -147,25 +149,25 @@ pub unsafe extern "C" fn acacia_particle_system_get_parameter(
 ///
 /// # Safety
 ///
-/// `name` must point to `len` readable bytes and `out_has` to a writable
-/// `FfiBool`.
+/// `name` points to `len` readable bytes, or `len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_has_parameter(
     entity: FfiEntity,
     system_kind: u8,
     name: *const u8,
     len: i32,
-    out_has: *mut FfiBool,
+    out_has: Out<'_, FfiBool>,
 ) -> StatusCode {
     if out_has.is_null() {
-        return null_pointer();
+        return report("out_has", ArgError::Null { len: None });
     }
-    let name = match unsafe { name_arg(name, len) } {
+    // SAFETY: C# passes `name` as `len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name, len) } {
         Ok(name) => name,
-        Err(status) => return status,
+        Err(err) => return report("name", err),
     };
     with_particle_system!(read_component_or_report, entity, system_kind, |system| {
-        unsafe { *out_has = FfiBool::from(system.has_parameter(name)) };
+        out_has.write(FfiBool::from(system.has_parameter(name)));
         StatusCode::Ok
     })
 }
@@ -175,25 +177,25 @@ pub unsafe extern "C" fn acacia_particle_system_has_parameter(
 ///
 /// # Safety
 ///
-/// `name` must point to `len` readable bytes and `out_removed` to a
-/// writable `FfiBool`.
+/// `name` points to `len` readable bytes, or `len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_reset_parameter(
     entity: FfiEntity,
     system_kind: u8,
     name: *const u8,
     len: i32,
-    out_removed: *mut FfiBool,
+    out_removed: Out<'_, FfiBool>,
 ) -> StatusCode {
     if out_removed.is_null() {
-        return null_pointer();
+        return report("out_removed", ArgError::Null { len: None });
     }
-    let name = match unsafe { name_arg(name, len) } {
+    // SAFETY: C# passes `name` as `len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name, len) } {
         Ok(name) => name,
-        Err(status) => return status,
+        Err(err) => return report("name", err),
     };
     with_particle_system!(write_component_or_report, entity, system_kind, |system| {
-        unsafe { *out_removed = FfiBool::from(system.reset_parameter(name)) };
+        out_removed.write(FfiBool::from(system.reset_parameter(name)));
         StatusCode::Ok
     })
 }

@@ -1,6 +1,7 @@
 use std::ffi::{c_int, c_void};
 use std::path::{Path, PathBuf};
 
+use super::managed_fn::resolve;
 use super::strings::{HostChar, HostString};
 
 /// Errors from hostfxr operations.
@@ -95,6 +96,13 @@ impl Hostfxr {
                 })?
         };
 
+        // SAFETY: `Library::get` requires the requested type to be the symbol's real type.
+        // hostfxr.h declares `hostfxr_initialize_for_dotnet_command_line` as `int32_t
+        // HOSTFXR_CALLTYPE (int argc, const char_t **argv, const hostfxr_initialize_parameters *,
+        // hostfxr_handle *)`, which is `HostfxrInitializeCommandLineFn` (cdecl is `extern "C"`).
+        // The `*` copies the pointer out of the borrowed `Symbol`, and `library` moves into
+        // `_library` of the returned `Hostfxr`, so the code stays mapped while this copy is
+        // reachable.
         let initialize_command_line: HostfxrInitializeCommandLineFn = unsafe {
             *library
                 .get(b"hostfxr_initialize_for_dotnet_command_line\0")
@@ -104,6 +112,11 @@ impl Hostfxr {
                 })?
         };
 
+        // SAFETY: hostfxr.h declares `hostfxr_get_runtime_delegate` as `int32_t HOSTFXR_CALLTYPE
+        // (const hostfxr_handle, enum hostfxr_delegate_type, void **)`; the handle is a `void *`,
+        // the C enum is `int`-sized, so `HostfxrGetRuntimeDelegateFn` is its exact type as
+        // `Library::get` requires. The copied pointer is only reachable through the returned
+        // `Hostfxr`, whose `_library` keeps the image loaded.
         let get_runtime_delegate: HostfxrGetRuntimeDelegateFn = unsafe {
             *library
                 .get(b"hostfxr_get_runtime_delegate\0")
@@ -113,6 +126,10 @@ impl Hostfxr {
                 })?
         };
 
+        // SAFETY: `hostfxr_close` is `int32_t HOSTFXR_CALLTYPE (const hostfxr_handle)` in
+        // hostfxr.h, which is exactly `HostfxrCloseFn`, so the type passed to `Library::get`
+        // matches the export. The pointer copied out of the `Symbol` lives in the same `Hostfxr` as
+        // `_library`, which keeps the library mapped for as long as the pointer exists.
         let close: HostfxrCloseFn = unsafe {
             *library
                 .get(b"hostfxr_close\0")
@@ -218,65 +235,44 @@ impl Hostfxr {
         unsafe { (self.close)(handle) };
 
         // Same convention: negative rc is a failure.
-        if rc < 0 || delegate.is_null() {
+        if rc < 0 {
             return Err(HostfxrError::DelegateFailed(rc));
         }
 
-        assert!(
-            std::mem::size_of::<LoadAssemblyAndGetFunctionPointerFn>()
-                == std::mem::size_of::<*mut c_void>(),
-            "LoadAssemblyAndGetFunctionPointerFn size must match pointer size"
-        );
-
-        // Safety: The runtime guarantees that the pointer returned for delegate
-        // type 5 points to a function with the LoadAssemblyAndGetFunctionPointerFn
-        // signature as documented in the .NET hosting spec.
-        let load_fn: LoadAssemblyAndGetFunctionPointerFn = unsafe { std::mem::transmute(delegate) };
-
-        Ok(load_fn)
+        // SAFETY: the .NET hosting spec documents delegate type 5 as a
+        // function with the `LoadAssemblyAndGetFunctionPointerFn` signature.
+        // It lives in the initialized runtime, which is never unloaded.
+        unsafe { resolve(delegate) }.ok_or(HostfxrError::DelegateFailed(rc))
     }
 }
 
-/// Discover the hostfxr library on the current platform.
+/// Discover the hostfxr library a managed application in `app_dir` hosts
+/// through. `app_dir` is the directory holding the application's
+/// `*.runtimeconfig.json`.
 ///
 /// Resolution order:
 /// 1. A `libhostfxr` bundled in `app_dir` (self-contained publish). A
 ///    self-contained game ships its own CoreCLR — host, runtime, and framework
 ///    assemblies — next to its runtime config, and must host through that
-///    bundled runtime, never a host-installed one. `app_dir` is the directory
-///    holding the game's `*.runtimeconfig.json`.
+///    bundled runtime, never a host-installed one.
 /// 2. The exact Acacia-owned hostfxr path recorded beside a framework-dependent
 ///    runtime config when its managed project was built.
 ///
-/// Tooling probes that have no application directory may pass `None`; only in
-/// that mode, an explicit `DOTNET_ROOT` is consulted. Runtime callers always
-/// pass the runtime-config directory, so they never fall back to process or
-/// machine-wide SDK discovery.
-pub fn discover_hostfxr(app_dir: Option<&Path>) -> Result<PathBuf, HostfxrError> {
-    if let Some(dir) = app_dir {
-        let bundled = dir.join(hostfxr_lib_name());
-        if bundled.is_file() {
-            return Ok(bundled);
-        }
-        let marker = dir.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE);
-        if marker.is_file() {
-            return read_hostfxr_marker(&marker);
-        }
-        return Err(HostfxrError::NotFound(
-            "no bundled hostfxr or Acacia hostfxr marker was found beside the runtime config"
-                .to_owned(),
-        ));
+/// It never falls back to process or machine-wide SDK discovery. A tooling
+/// probe that has a .NET installation but no application resolves through
+/// [`discover_hostfxr_in`] with that installation's root.
+pub fn discover_hostfxr(app_dir: &Path) -> Result<PathBuf, HostfxrError> {
+    let bundled = app_dir.join(hostfxr_lib_name());
+    if bundled.is_file() {
+        return Ok(bundled);
     }
-
-    if let Some(root) = std::env::var_os("DOTNET_ROOT") {
-        let dotnet_root = PathBuf::from(root);
-        if let Ok(hostfxr) = discover_hostfxr_in(&dotnet_root) {
-            return Ok(hostfxr);
-        }
+    let marker = app_dir.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE);
+    if marker.is_file() {
+        return read_hostfxr_marker(&marker);
     }
-
     Err(HostfxrError::NotFound(
-        "no hostfxr was found under the explicit DOTNET_ROOT tooling capability".to_owned(),
+        "no bundled hostfxr or Acacia hostfxr marker was found beside the runtime config"
+            .to_owned(),
     ))
 }
 

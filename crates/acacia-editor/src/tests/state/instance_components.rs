@@ -61,13 +61,7 @@ fn instance_nodes() -> [(String, Option<String>); 2] {
 
 fn reloaded(state: &EditorState) -> EditorState {
     let saved = state.to_node_file().unwrap();
-    let mut reloaded = instance_world(
-        saved
-            .nodes
-            .into_iter()
-            .map(|node| Node::from_node_data(node, 1))
-            .collect(),
-    );
+    let mut reloaded = instance_world(saved.nodes.into_iter().map(Node::from_node_data).collect());
     reloaded.set_script_behavior_manifest(vec![script_behavior("Game.Mover")], None);
     reloaded
 }

@@ -199,9 +199,9 @@ fn enter_protects_saves_as_the_player_does() {
         PersistenceManager, PersistenceProtection, PersistenceValue, ProtectedBackend,
     };
 
-    const KEY_ENV: &str = "ACACIA_TEST_PLAY_SAVE_KEY";
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::set_var(KEY_ENV, "play-secret") };
+    // Cargo sets CARGO_PKG_NAME for every test process, so its value is the
+    // secret and the test leaves the environment alone.
+    const KEY_ENV: &str = "CARGO_PKG_NAME";
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-persistence"], "");
     write_test_setting(
@@ -239,8 +239,6 @@ fn enter_protects_saves_as_the_player_does() {
         Some(KEY_ENV),
     )
     .unwrap();
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::remove_var(KEY_ENV) };
     let protected = PersistenceManager::new(
         ProtectedBackend::new(FilesystemBackend::new(&save_root), protection),
         10,

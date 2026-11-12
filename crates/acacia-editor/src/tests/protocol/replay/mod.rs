@@ -116,7 +116,10 @@ fn session_replay_rejects_format_mismatches() {
             &SessionReplayOptions::default()
         )
         .unwrap_err()
-        .contains("unsupported session replay log format")
+        .contains(&format!(
+            "session replay log: unsupported version {}; expected 1",
+            u64::MAX
+        ))
     );
 }
 

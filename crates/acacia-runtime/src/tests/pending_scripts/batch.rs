@@ -3,9 +3,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use acacia_scripting_core::managed_dispatch::ManagedDispatchState;
 use acacia_scripting_core::script_packet::{
-    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode,
-    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchControl,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketStatus,
+    PacketView, ScriptDispatchControl,
 };
 use acacia_scripting_core::{
     CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot,
@@ -25,7 +24,7 @@ static RESPONSE_LEN: AtomicUsize = AtomicUsize::new(0);
 const TYPE_A: &str = "Game.A";
 const TYPE_B: &str = "Game.B";
 
-unsafe extern "C" fn noop_managed_play_transition() -> i32 {
+extern "C" fn noop_managed_play_transition() -> i32 {
     0
 }
 
@@ -35,6 +34,9 @@ unsafe extern "C" fn create_two_scripts(
     out_buf_ptr: *mut *mut u8,
     out_buf_len: *mut i32,
 ) -> i32 {
+    // SAFETY: The host attach path passes the pointer and length of its live encoded request
+    // `Vec<u8>`, which stays alive and unchanged for the call, so the slice covers exactly
+    // `buf_len` initialized bytes.
     let request = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
     let mut response = Vec::new();
     let mut offset = 0usize;
@@ -63,6 +65,8 @@ unsafe extern "C" fn create_two_scripts(
     let len = response.len();
     RESPONSE_LEN.store(len, Ordering::Release);
     let ptr = Box::into_raw(response.into_boxed_slice()).cast::<u8>();
+    // SAFETY: The host passes `&mut out_ptr` and `&mut out_len`, live locals aligned for `*mut u8`
+    // and `i32`; the pointer written owns the boxed slice of exactly `len` bytes.
     unsafe {
         *out_buf_ptr = ptr;
         *out_buf_len = len as i32;
@@ -75,6 +79,10 @@ unsafe extern "C" fn free_two_script_response(ptr: *mut u8) {
         return;
     }
     let len = RESPONSE_LEN.load(Ordering::Acquire);
+    // SAFETY: `ptr` is the `Box<[u8]>` pointer `create_two_scripts` leaked with `into_boxed_slice`,
+    // and `RESPONSE_LEN` holds that slice's length. The host frees each response once before the
+    // next enter, and `TEST_LOCK` keeps other tests from overwriting `RESPONSE_LEN` meanwhile, so
+    // the rebuilt box has the original layout.
     let response = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) };
     let handles = response
         .as_chunks::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>()
@@ -85,7 +93,12 @@ unsafe extern "C" fn free_two_script_response(ptr: *mut u8) {
     *FREED_HANDLES.lock().unwrap() = handles;
 }
 
+/// # Safety
+///
+/// `packet_ptr` must point to `packet_len` writable bytes that hold a valid
+/// request packet.
 unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: the caller passes `packet_len` writable bytes at `packet_ptr`.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketView::decode_request(packet).unwrap();
     assert_eq!(request.header().opcode, Opcode::DispatchControl);
@@ -135,32 +148,18 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
     }
     drop(observed);
 
-    packet.fill(0);
-    PacketHeader {
-        opcode: request_header.opcode,
-        flags: PACKET_FLAG_RESPONSE,
-        status: if fail {
-            PacketStatus::FatalManaged
-        } else {
-            PacketStatus::Ok
-        },
-        used_bytes: PACKET_HEADER_BYTES as u32,
-        required_bytes: PACKET_HEADER_BYTES as u32,
-        record_count: 0,
-        records_offset: 0,
-        payload_offset: 0,
-        payload_length: 0,
-        request_id: request_header.request_id,
-        transaction_id: 0,
-        storage_epoch: request_header.storage_epoch,
-    }
-    .encode(packet)
-    .unwrap();
-    u32::from(if fail {
+    let status = if fail {
         PacketStatus::FatalManaged
     } else {
         PacketStatus::Ok
-    })
+    };
+    crate::managed_scripts::test_support::write_test_dispatch_response(
+        packet,
+        request_header,
+        status,
+        false,
+        "",
+    )
 }
 
 fn test_world() -> acacia_ecs::World {

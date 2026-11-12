@@ -59,15 +59,17 @@ public sealed class EditorWindowStateStoreTests
         switch (mutation)
         {
             case "magic": bytes[0] ^= 1; break;
-            case "version": bytes[4] = 0xff; break;
-            case "codec": bytes[6] = 2; break;
+            case "version": BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), ushort.MaxValue); break;
+            case "codec": BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), ushort.MaxValue); break;
             case "length": BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(8), 0); break;
             case "checksum": bytes[^1] ^= 1; break;
             case "truncated": bytes = bytes[..^1]; break;
             case "trailing": bytes = bytes.Concat(new byte[] { 0 }).ToArray(); break;
         }
         File.WriteAllBytes(location.File, bytes);
-        Assert.Throws<InvalidDataException>(() => store.Read());
+        var error = Assert.Throws<InvalidDataException>(() => store.Read());
+        if (mutation is "version" or "codec")
+            Assert.EndsWith($"unsupported version {ushort.MaxValue}; expected 1.", error.Message);
     }
 
     [Fact]

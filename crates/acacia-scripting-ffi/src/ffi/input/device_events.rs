@@ -1,6 +1,7 @@
 use acacia_input::{InputProvider, InputResource};
-use acacia_scripting_core::FfiInputDeviceEvent;
+use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice};
 use acacia_scripting_core::ffi::access::write_resource;
+use acacia_scripting_core::{FfiInputDeviceEvent, report};
 
 struct DeviceEvent {
     device: u32,
@@ -55,72 +56,69 @@ fn events(input: &InputResource) -> Vec<DeviceEvent> {
 
 /// Copies the current poll's device events and consumes them only on a successful copy.
 /// # Safety
-/// Output pointers are null or writable for their capacities. `out_utf8_required`
-/// is null or points to a writable i32.
+/// `out_ptr` is null or points to `out_capacity` writable events, and
+/// `utf8_ptr` is null or points to `utf8_capacity` writable bytes.
+///
+/// A negative `out_capacity` or `utf8_capacity`, or a misaligned `out_ptr` with
+/// a nonzero `out_capacity`, is refused with the last error set; a null
+/// `out_ptr` or `utf8_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_device_events(
     out_ptr: *mut FfiInputDeviceEvent,
     out_capacity: i32,
     utf8_ptr: *mut u8,
     utf8_capacity: i32,
-    out_utf8_required: *mut i32,
+    mut out_utf8_required: Out<'_, i32>,
 ) -> i32 {
-    if !out_utf8_required.is_null() {
-        unsafe { *out_utf8_required = 0 };
-    }
-    if out_capacity < 0 || utf8_capacity < 0 {
-        return 0;
-    }
+    out_utf8_required.reborrow().write(0);
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable events, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
+    // SAFETY: C# passes `utf8_ptr` as `utf8_capacity` writable bytes, or null to query the size.
+    let utf8 = match unsafe { query_out_slice(utf8_ptr, utf8_capacity) } {
+        Ok(utf8) => utf8,
+        Err(err) => {
+            report("utf8_ptr", err);
+            return 0;
+        }
+    };
     write_resource::<InputResource, _>(|input| {
         let events = events(input);
         let Ok(count) = i32::try_from(events.len()) else {
             return 0;
         };
-        let Some(required) = events
-            .iter()
-            .try_fold(0usize, |sum, event| sum.checked_add(event.name.len()))
-            .and_then(|size| i32::try_from(size).ok())
-        else {
+        let names: String = events.iter().map(|event| event.name.as_str()).collect();
+        let Ok(required) = i32::try_from(names.len()) else {
             return 0;
         };
-        if !out_utf8_required.is_null() {
-            unsafe { *out_utf8_required = required };
-        }
+        out_utf8_required.write(required);
         if count == 0
-            || out_ptr.is_null()
-            || out_capacity < count
-            || utf8_capacity < required
-            || (required > 0 && utf8_ptr.is_null())
+            || out.len() < events.len()
+            || !copy_exact(utf8, names.as_bytes()).is_complete()
         {
             return count;
         }
         let mut offset = 0usize;
-        for (index, event) in events.iter().enumerate() {
+        for (slot, event) in out.iter_mut().zip(&events) {
             let layout_id = if input.layouts().get(&event.layout).is_some() {
                 input.interner.intern(&event.layout) + 1
             } else {
                 0
             };
-            if !event.name.is_empty() {
-                unsafe {
-                    std::ptr::copy_nonoverlapping(
-                        event.name.as_ptr(),
-                        utf8_ptr.add(offset),
-                        event.name.len(),
-                    )
-                };
-            }
-            unsafe {
-                *out_ptr.add(index) = FfiInputDeviceEvent {
-                    device_id: event.device,
-                    layout_id,
-                    platform_user: event.platform_user,
-                    control_id: event.control,
-                    kind: event.kind,
-                    name_offset: offset as i32,
-                    name_len: event.name.len() as i32,
-                };
-            }
+            slot.write(FfiInputDeviceEvent {
+                device_id: event.device,
+                layout_id,
+                platform_user: event.platform_user,
+                control_id: event.control,
+                kind: event.kind,
+                name_offset: offset as i32,
+                name_len: event.name.len() as i32,
+            });
             offset += event.name.len();
         }
         input.pending_device_connected.clear();

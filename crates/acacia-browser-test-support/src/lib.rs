@@ -6,6 +6,8 @@
 //! with what failed. Dropping the [`Browser`] closes the browser, kills it if
 //! it does not exit, and removes its profile, so no Chrome outlives a test.
 
+#![forbid(unsafe_code)]
+
 // The pinned browser's location and version, so a test needs only this crate.
 pub use acacia_chrome_for_testing::*;
 

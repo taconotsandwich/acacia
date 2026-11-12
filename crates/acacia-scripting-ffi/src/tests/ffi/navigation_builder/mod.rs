@@ -1,5 +1,6 @@
 use super::*;
 use acacia_scripting_core::FfiVec3;
+use acacia_scripting_core::error_buffer::peek_last_error;
 
 use crate::ffi::navigation::FfiNavMeshBakeSettings;
 
@@ -25,6 +26,7 @@ fn clear_invalid_handle_returns_false() {
 #[test]
 fn add_surface_rejects_zero_counts() {
     let h = acacia_nav_builder_create();
+    // SAFETY: null buffers with zero counts are empty buffers.
     unsafe {
         assert!(!acacia_nav_builder_add_surface(
             h,
@@ -46,6 +48,7 @@ fn add_surface_rejects_invalid_handle() {
         z: 0.0,
     }; 3];
     let indices = [0u32, 1, 2];
+    // SAFETY: `verts` and `indices` are readable for their lengths.
     unsafe {
         assert!(!acacia_nav_builder_add_surface(
             0,
@@ -56,6 +59,29 @@ fn add_surface_rejects_invalid_handle() {
             u8::MAX,
         ));
     }
+}
+
+#[test]
+fn add_surface_null_vertices_with_count_reports_the_argument() {
+    let h = acacia_nav_builder_create();
+    let indices = [0u32, 1, 2];
+    // SAFETY: the null vertex buffer is rejected before any read; `indices` is readable.
+    let added = unsafe {
+        acacia_nav_builder_add_surface(
+            h,
+            std::ptr::null(),
+            3,
+            indices.as_ptr(),
+            indices.len() as u32,
+            u8::MAX,
+        )
+    };
+    assert!(!added);
+    assert_eq!(
+        peek_last_error(),
+        "vertices_ptr: null pointer with length 3"
+    );
+    assert!(acacia_nav_builder_destroy(h));
 }
 
 #[test]
@@ -199,6 +225,7 @@ fn bake_tiled_round_trip() {
         },
     ];
     let indices: [u32; 6] = [0, 2, 1, 0, 3, 2];
+    // SAFETY: `verts` and `indices` are readable for their lengths.
     unsafe {
         assert!(acacia_nav_builder_add_surface(
             h,

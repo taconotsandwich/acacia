@@ -97,7 +97,7 @@ pub fn load(
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             format!(
-                "dock layout schema {} is unsupported; expected v1",
+                "dock layout: unsupported version {}; expected {DOCK_LAYOUT_SCHEMA_V1}",
                 file.schema
             ),
         ));

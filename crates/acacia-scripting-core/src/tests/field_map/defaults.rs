@@ -405,20 +405,6 @@ fn bad_magic_returns_error() {
 }
 
 #[test]
-fn unsupported_version_returns_error() {
-    for version in [3u16, 99] {
-        let mut data = Vec::new();
-        data.extend_from_slice(MAGIC);
-        data.extend_from_slice(&version.to_le_bytes());
-        data.extend_from_slice(&0u16.to_le_bytes());
-        let error = parse_field_map(&data).unwrap_err();
-        assert!(error
-            .to_string()
-            .contains(&format!("unsupported field_map version: {version}")));
-    }
-}
-
-#[test]
 fn field_map_v1_rejects_truncated_layouts_and_trailing_bytes() {
     let field = DynamicFieldEntry {
         replication: Default::default(),

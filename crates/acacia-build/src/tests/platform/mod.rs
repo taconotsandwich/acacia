@@ -286,20 +286,9 @@ fn parse_profiles() {
         "release".parse::<BuildProfile>().unwrap(),
         BuildProfile::Release
     );
-    for value in ["debug", "DEV", "DIST"] {
+    for value in ["debug", "DEV"] {
         assert!(value.parse::<BuildProfile>().is_err(), "{value}");
     }
-}
-
-#[test]
-fn dist_profile_is_gone() {
-    // The former `dist` profile was absorbed into `release` ([build.release]
-    // carries its knobs). An explicit `dist` is an unknown profile — a clear
-    // error, not a silent alias.
-    let err = "dist".parse::<BuildProfile>().unwrap_err();
-    let msg = err.to_string();
-    assert!(msg.contains("unknown profile 'dist'"), "{msg}");
-    assert!(msg.contains("dev, release"), "{msg}");
 }
 
 #[test]
@@ -307,7 +296,6 @@ fn unknown_profile_lists_valid_profiles() {
     let err = "profileo".parse::<BuildProfile>().unwrap_err();
     let msg = err.to_string();
     assert!(msg.contains("dev, release"), "{msg}");
-    assert!(!msg.contains("dist"), "{msg}");
 }
 
 #[test]

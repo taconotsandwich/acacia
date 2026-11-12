@@ -43,8 +43,8 @@ Feature: Runtime persistence
   @environment:headless @adapter:persistence-store
   Scenario: A structurally valid unsupported save schema rolls back atomically
     Given live state has a recorded typed projection
-    And the save slot contains a structurally valid schema-2 container with recorded digest D
+    And the save slot contains a structurally valid maximum-schema container with recorded digest D
     When I load the unsupported-schema save slot
-    Then a typed unsupported-schema error identifies schema version 2
+    Then a typed unsupported-schema error identifies the maximum schema version
     And the live state exactly matches its recorded projection
     And the save slot digest remains D

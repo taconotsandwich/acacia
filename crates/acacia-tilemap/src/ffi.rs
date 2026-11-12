@@ -7,7 +7,7 @@
 //! cells through the same projection math the renderer and the collider
 //! generator use. Tile ids cross the boundary as `i32` with `-1`
 //! meaning "empty cell". The managed `TileData` codec decodes, edits and
-//! encodes `TileData` asset bytes through opaque handles.
+//! encodes `TileData` asset bytes through generational `u64` handles.
 //!
 //! This crate owns the tilemap domain's `#[unsafe(no_mangle)] extern "C"` exports. The
 //! descriptors they are generated from live beside them in `api/tilemap.toml`,
@@ -17,6 +17,9 @@
 //! declares.
 
 mod common;
+
+mod tile_data_table;
+pub(crate) use tile_data_table::TileDataTable;
 
 mod codec;
 pub use codec::{

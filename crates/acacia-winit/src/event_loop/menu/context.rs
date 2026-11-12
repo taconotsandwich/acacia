@@ -61,8 +61,9 @@ impl AcaciaApp {
             .height;
         let [x, y] = appkit_context_menu_position(request.position, view_height);
         let position = muda::dpi::LogicalPosition::new(x, y);
-        // The Arc keeps this winit window and its NSView alive throughout
-        // AppKit's synchronous menu tracking loop on the event-loop thread.
+        // SAFETY: `handle.ns_view` is this winit window's live NSView, and the
+        // Arc keeps the window and its view alive throughout AppKit's
+        // synchronous menu tracking loop on the event-loop thread.
         unsafe {
             menu.show_context_menu_for_nsview(handle.ns_view.as_ptr(), Some(position.into()));
         }

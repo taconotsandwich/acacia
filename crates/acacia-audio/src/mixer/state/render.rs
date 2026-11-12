@@ -258,7 +258,8 @@ fn render_voice_to_scratch(
     };
     let pitch = (voice.pitch * doppler).clamp(1.0 / 16.0, shape.max_pitch);
     let effective_src_rate = effective_source_rate(voice.clip_sample_rate, pitch);
-    let progress_start = (voice.playback_position / clip_channels) as f64 + voice.resample_phase;
+    let frame_channels = u64::from(voice.clip_channels);
+    let progress_start = (voice.playback_position / frame_channels) as f64 + voice.resample_phase;
     let progress_loop = voice.loop_region.clone().or_else(|| {
         if let VoiceSampleSource::Buffer(data) = &voice.sample_source {
             voice
@@ -273,16 +274,13 @@ fn render_voice_to_scratch(
 
     let (source_finished, underrun_frames) = match &mut voice.sample_source {
         VoiceSampleSource::Buffer(clip_data) => {
-            let total_frames = clip_data.len() / clip_channels;
-            let mut start_frame = voice.playback_position / clip_channels;
-            let loop_start = voice
-                .loop_region
-                .as_ref()
-                .map_or(0, |region| region.start as usize);
+            let total_frames = (clip_data.len() / clip_channels) as u64;
+            let mut start_frame = voice.playback_position / frame_channels;
+            let loop_start = voice.loop_region.as_ref().map_or(0, |region| region.start);
             let loop_end = voice
                 .loop_region
                 .as_ref()
-                .map_or(total_frames, |region| region.end as usize);
+                .map_or(total_frames, |region| region.end);
             if voice.looping {
                 if start_frame >= loop_end {
                     start_frame = loop_start + (start_frame - loop_start) % (loop_end - loop_start);
@@ -332,16 +330,16 @@ fn render_voice_to_scratch(
                 .resample_history
                 .advance(&scratch.decoded, consumed_frames, clip_channels);
             voice.resample_phase = next_source_position - consumed_frames as f64;
-            let next_frame = start_frame.saturating_add(consumed_frames);
+            let next_frame = start_frame.saturating_add(consumed_frames as u64);
             voice.playback_position = if voice.looping {
                 if next_frame >= loop_end {
                     (loop_start + (next_frame - loop_start) % (loop_end - loop_start))
-                        * clip_channels
+                        * frame_channels
                 } else {
-                    next_frame * clip_channels
+                    next_frame * frame_channels
                 }
             } else {
-                next_frame.min(total_frames) * clip_channels
+                next_frame.min(total_frames) * frame_channels
             };
             (!voice.looping && next_frame >= total_frames, 0)
         }
@@ -373,7 +371,7 @@ fn render_voice_to_scratch(
         monitor.record_progress(
             crate::voice::monitor::RenderProgress {
                 start: progress_start / rate,
-                end: ((voice.playback_position / clip_channels) as f64 + voice.resample_phase)
+                end: ((voice.playback_position / frame_channels) as f64 + voice.resample_phase)
                     / rate,
                 step: f64::from(effective_src_rate) / f64::from(shape.sample_rate) / rate,
                 frames: scratch.channel_matched.len() / shape.channels,
@@ -427,12 +425,12 @@ fn render_voice_to_scratch(
 fn copy_buffer_frames(
     clip_data: &[f32],
     channels: usize,
-    start_frame: usize,
+    start_frame: u64,
     requested_frames: usize,
-    loop_region: Option<std::ops::Range<usize>>,
+    loop_region: Option<std::ops::Range<u64>>,
     output: &mut Vec<f32>,
 ) {
-    let total_frames = clip_data.len() / channels;
+    let total_frames = (clip_data.len() / channels) as u64;
     let mut frame = start_frame;
     let mut copied = 0;
     while copied < requested_frames {
@@ -447,11 +445,14 @@ fn copy_buffer_frames(
             }
             break;
         }
-        let count = available.min(requested_frames - copied);
-        let sample_start = frame * channels;
+        // The cap is a `usize`, so the capped count fits one.
+        let count = available.min((requested_frames - copied) as u64) as usize;
+        // `frame` is below the loop end or the clip length, both inside the
+        // in-memory clip, so it fits a `usize`.
+        let sample_start = frame as usize * channels;
         let sample_end = sample_start + count * channels;
         output.extend_from_slice(&clip_data[sample_start..sample_end]);
-        frame += count;
+        frame += count as u64;
         copied += count;
     }
 }

@@ -1,8 +1,9 @@
+use acacia_scripting_core::abi::{In, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiBool, FfiEntity, FfiParticleEmitParams, StatusCode};
+use acacia_scripting_core::{FfiBool, FfiEntity, FfiParticleEmitParams, StatusCode, report};
 use acacia_vfx::{EmitParams, StopBehavior};
 
-use super::access::{FfiVector, null_pointer, with_particle_system};
+use super::access::{FfiVector, with_particle_system};
 
 /// `FfiParticleEmitParams::flags` bits.
 const EMIT_POSITION: u32 = 1;
@@ -132,21 +133,17 @@ fn emit_params<V: FfiVector>(params: &FfiParticleEmitParams) -> EmitParams<V> {
 
 /// Emit `count` particles on the next step with the overrides `params`
 /// selects.
-///
-/// # Safety
-///
-/// `params` must point to a valid, readable `FfiParticleEmitParams`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_system_emit_with(
+pub extern "C" fn acacia_particle_system_emit_with(
     entity: FfiEntity,
     system_kind: u8,
     count: u32,
-    params: *const FfiParticleEmitParams,
+    params: In<'_, FfiParticleEmitParams>,
 ) -> StatusCode {
-    if params.is_null() {
-        return null_pointer();
-    }
-    let params = unsafe { *params };
+    let params = match required(params) {
+        Ok(params) => *params,
+        Err(err) => return report("params", err),
+    };
     if params.flags & !EMIT_KNOWN != 0 {
         set_last_error("params.flags has unknown bits");
         return StatusCode::InvalidArgument;

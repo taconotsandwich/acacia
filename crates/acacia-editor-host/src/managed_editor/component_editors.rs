@@ -234,11 +234,15 @@ fn invoke(request: &str) -> Result<String, ManagedEditorInvokeError> {
     let request_len =
         i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let host = shared_managed_editor_host(&runtime_config)?;
-    let invoke = bootstrap::resolve_callback::<InvokeComponentEditorFn>(
-        host.runtime(),
-        &editor_dll,
-        "InvokeComponentEditor",
-    )?;
+    // SAFETY: `EditorPluginBootstrap.InvokeComponentEditor` takes a request
+    // and a reply buffer with their lengths and returns `int`.
+    let invoke: InvokeComponentEditorFn = unsafe {
+        host.runtime().get_function_pointer(
+            &editor_dll,
+            bootstrap::BOOTSTRAP_TYPE,
+            "InvokeComponentEditor",
+        )
+    }?;
     let failed = |code| ManagedEditorInvokeError::BootstrapFailed {
         code,
         detail: if code == -2 {
@@ -251,11 +255,14 @@ fn invoke(request: &str) -> Result<String, ManagedEditorInvokeError> {
     let _detached = DetachedHostScope::enter();
     let mut output = vec![0_u8; REPLY_CAPACITY];
     let capacity = i32::try_from(output.len()).expect("the reply buffer fits an i32");
+    // SAFETY: `request` is live for `request_len` bytes and `output` holds
+    // `capacity` writable bytes.
     let length = unsafe { invoke(request.as_ptr(), request_len, output.as_mut_ptr(), capacity) };
     let length = usize::try_from(length).map_err(|_| failed(length))?;
     if length > output.len() {
         output.resize(length, 0);
         let capacity = i32::try_from(length).expect("the managed reply length fits an i32");
+        // SAFETY: `output` now holds `capacity` writable bytes.
         let copied = unsafe { invoke(std::ptr::null(), 0, output.as_mut_ptr(), capacity) };
         if usize::try_from(copied) != Ok(length) {
             return Err(failed(copied));

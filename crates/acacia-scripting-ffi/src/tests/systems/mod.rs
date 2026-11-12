@@ -19,7 +19,7 @@ use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 use super::slots::ScriptDispatchScratch;
 use super::*;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
-use acacia_scripting_core::ffi::world_ptr::{self, clear_world_ptr};
+use acacia_scripting_core::ffi::world_ptr;
 
 // ---------------------------------------------------------------------------
 // Mock managed batch loop.
@@ -57,6 +57,10 @@ unsafe extern "C" fn mock_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) 
     if packet_ptr.is_null() || packet_len < PACKET_HEADER_BYTES as u32 {
         return u32::from(PacketStatus::InvalidPacket);
     }
+    // SAFETY: the systems tests install this mock only as `ScriptDispatcher::dispatch_packet`,
+    // which the native crossings call with the pointer and exact length of their own mutably
+    // borrowed packet Vec. With the null check above, the slice covers initialized, writable bytes
+    // exclusive to this callback; u8 needs no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request_header = match PacketHeader::decode(packet) {
         Ok(header) => header,

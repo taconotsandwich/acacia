@@ -1,25 +1,21 @@
 use crate::ColliderProps3D;
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::helpers::{COLLIDER_PROPS_KEY, collider_props_from_ffi};
 use super::types::FfiColliderProps;
 
 /// Copy the entity's `ColliderProps3D` into `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiColliderProps`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collider_props_get(
+pub extern "C" fn acacia_collider_props_get(
     entity: FfiEntity,
-    out: *mut FfiColliderProps,
+    out: Out<'_, FfiColliderProps>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
 
     match with_world(|world| {
@@ -29,12 +25,12 @@ pub unsafe extern "C" fn acacia_collider_props_get(
             return StatusCode::EntityDead;
         }
         if let Some(props) = script_commands::overlay_get_value(e, COLLIDER_PROPS_KEY) {
-            unsafe { *out = props };
+            out.write(props);
             return StatusCode::Ok;
         }
         match world.get_component::<ColliderProps3D>(e) {
             Some(props) => {
-                unsafe { *out = FfiColliderProps::from(props.clone()) };
+                out.write(FfiColliderProps::from(props.clone()));
                 StatusCode::Ok
             }
             None => {
@@ -53,21 +49,17 @@ pub unsafe extern "C" fn acacia_collider_props_get(
 
 /// Overwrite the entity's `ColliderProps3D` with the value at `data`.
 /// If the entity does not have `ColliderProps3D`, one is added.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiColliderProps`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collider_props_set(
+pub extern "C" fn acacia_collider_props_set(
     entity: FfiEntity,
-    data: *const FfiColliderProps,
+    data: In<'_, FfiColliderProps>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
 
-    let ffi_props = unsafe { *data };
+    let ffi_props = *data;
     let props = match collider_props_from_ffi(ffi_props) {
         Ok(props) => props,
         Err(status) => return status,

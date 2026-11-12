@@ -34,21 +34,14 @@ impl Default for InputSettings {
     }
 }
 
+/// The keys an input settings file defines, besides the table-order metadata.
 #[derive(Deserialize)]
-#[cfg_attr(
-    any(feature = "authoring", all(test, feature = "action-maps")),
-    derive(Serialize)
-)]
-#[serde(default)]
+#[serde(deny_unknown_fields)]
 struct InputSettingsFields {
-    log_capacity: usize,
-}
-impl Default for InputSettingsFields {
-    fn default() -> Self {
-        Self {
-            log_capacity: InputSettings::default().log_capacity,
-        }
-    }
+    #[serde(rename = "type")]
+    _type_name: Option<String>,
+    log_capacity: Option<usize>,
+    input: Option<Value>,
 }
 impl Resource for InputSettings {}
 
@@ -99,55 +92,30 @@ impl SettingsProvider for InputSettings {
         Self::from_settings_table(table)
     }
     fn from_settings_table(table: &Table) -> Result<Self, SettingsError> {
-        if table.contains_key("default_scheme") {
-            return Err(SettingsError::InvalidValue {
-                field: "default_scheme".into(),
-                message: "default_scheme was removed; mark one project scheme default = true"
-                    .into(),
-            });
-        }
-        let fields: InputSettingsFields = acacia_binary::from_value(Value::Table(table.clone()))?;
-        let input = match table.get("input") {
-            None => Some(Table::new()),
-            Some(value) => Some(
-                value
-                    .as_table()
-                    .ok_or_else(|| SettingsError::InvalidValue {
-                        field: "input".into(),
-                        message: "expected a table".into(),
-                    })?
-                    .clone(),
-            ),
+        let mut fields = table.clone();
+        let table_order = fields.remove(acacia_app::settings::SETTINGS_TABLE_ORDER_KEY);
+        let fields: InputSettingsFields = acacia_binary::from_value(Value::Table(fields))?;
+        let input = match fields.input {
+            None => Table::new(),
+            Some(Value::Table(input)) => input,
+            Some(_) => {
+                return Err(SettingsError::InvalidValue {
+                    field: "input".into(),
+                    message: "expected a table".into(),
+                });
+            }
         };
-        if input
-            .as_ref()
-            .is_some_and(|input| input.contains_key("maps"))
-        {
-            return Err(SettingsError::InvalidValue {
-                field: "input.maps".into(),
-                message: "action maps belong in input assets; remove maps from project settings"
-                    .into(),
-            });
-        }
-        if input
-            .as_ref()
-            .is_some_and(|input| input.contains_key("default_scheme"))
-        {
-            return Err(SettingsError::InvalidValue {
-                field: "default_scheme".into(),
-                message: "default_scheme was removed; mark one project scheme default = true"
-                    .into(),
-            });
-        }
         #[cfg(not(feature = "action-maps"))]
-        drop(input);
+        acacia_binary::from_value::<crate::project_input::ProjectInput>(Value::Table(input))
+            .map_err(|error| SettingsError::InvalidValue {
+                field: "input".into(),
+                message: error.to_string(),
+            })?;
         let settings = Self {
-            log_capacity: fields.log_capacity,
+            log_capacity: fields.log_capacity.unwrap_or(Self::default().log_capacity),
             #[cfg(feature = "action-maps")]
-            action_map: input,
-            table_order: table
-                .get(acacia_app::settings::SETTINGS_TABLE_ORDER_KEY)
-                .cloned(),
+            action_map: Some(input),
+            table_order,
         };
         settings.validate()?;
         #[cfg(feature = "action-maps")]

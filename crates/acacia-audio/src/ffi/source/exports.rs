@@ -1,4 +1,6 @@
 use crate::AudioState;
+use acacia_scripting_core::abi::{self, In, Out};
+use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode};
 
 use crate::ffi::FfiAudioPlayOptions;
@@ -21,17 +23,31 @@ pub extern "C" fn acacia_audio_source3d_add(entity: FfiEntity) -> StatusCode {
 
 /// # Safety
 ///
-/// `options` must be null or point to a readable `FfiAudioPlayOptions`.
-/// `out_voice_id` must point to a writable `u32`.
+/// `spatializer_ptr` points to `spatializer_len` readable bytes, or
+/// `spatializer_len` is 0.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source3d_play(
     entity: FfiEntity,
     asset_handle: u64,
-    options: *const FfiAudioPlayOptions,
-    out_voice_id: *mut u32,
+    options: In<'_, FfiAudioPlayOptions>,
+    spatializer_ptr: *const u8,
+    spatializer_len: u32,
+    out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    unsafe { audio_source_play::<AudioSource3DDomain>(entity, asset_handle, options, out_voice_id) }
+    // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
+    // or a zero length.
+    let spatializer = match unsafe { abi::slice(spatializer_ptr, spatializer_len) } {
+        Ok(bytes) => bytes,
+        Err(err) => return report("spatializer_ptr", err),
+    };
+    audio_source_play::<AudioSource3DDomain>(
+        entity,
+        asset_handle,
+        options,
+        spatializer,
+        out_voice_id,
+    )
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -80,26 +96,20 @@ pub extern "C" fn acacia_audio_source3d_resume_all(entity: FfiEntity) -> StatusC
     )
 }
 
-/// # Safety
-///
-/// `out` must point to a writable `FfiAudioSource`.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_source3d_get(
+pub extern "C" fn acacia_audio_source3d_get(
     entity: FfiEntity,
-    out: *mut FfiAudioSource,
+    out: Out<'_, FfiAudioSource>,
 ) -> StatusCode {
     audio_source_get::<AudioSource3DDomain>(entity, out)
 }
 
-/// # Safety
-///
-/// `data` must point to a readable `FfiAudioSource`.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_source3d_set(
+pub extern "C" fn acacia_audio_source3d_set(
     entity: FfiEntity,
-    data: *const FfiAudioSource,
+    data: In<'_, FfiAudioSource>,
 ) -> StatusCode {
     audio_source_set::<AudioSource3DDomain>(entity, data)
 }
@@ -118,17 +128,31 @@ pub extern "C" fn acacia_audio_source2d_add(entity: FfiEntity) -> StatusCode {
 
 /// # Safety
 ///
-/// `options` must be null or point to a readable `FfiAudioPlayOptions`.
-/// `out_voice_id` must point to a writable `u32`.
+/// `spatializer_ptr` points to `spatializer_len` readable bytes, or
+/// `spatializer_len` is 0.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source2d_play(
     entity: FfiEntity,
     asset_handle: u64,
-    options: *const FfiAudioPlayOptions,
-    out_voice_id: *mut u32,
+    options: In<'_, FfiAudioPlayOptions>,
+    spatializer_ptr: *const u8,
+    spatializer_len: u32,
+    out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    unsafe { audio_source_play::<AudioSource2DDomain>(entity, asset_handle, options, out_voice_id) }
+    // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
+    // or a zero length.
+    let spatializer = match unsafe { abi::slice(spatializer_ptr, spatializer_len) } {
+        Ok(bytes) => bytes,
+        Err(err) => return report("spatializer_ptr", err),
+    };
+    audio_source_play::<AudioSource2DDomain>(
+        entity,
+        asset_handle,
+        options,
+        spatializer,
+        out_voice_id,
+    )
 }
 
 #[cfg(feature = "dimension-2d")]
@@ -177,26 +201,20 @@ pub extern "C" fn acacia_audio_source2d_resume_all(entity: FfiEntity) -> StatusC
     )
 }
 
-/// # Safety
-///
-/// `out` must point to a writable `FfiAudioSource`.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_source2d_get(
+pub extern "C" fn acacia_audio_source2d_get(
     entity: FfiEntity,
-    out: *mut FfiAudioSource,
+    out: Out<'_, FfiAudioSource>,
 ) -> StatusCode {
     audio_source_get::<AudioSource2DDomain>(entity, out)
 }
 
-/// # Safety
-///
-/// `data` must point to a readable `FfiAudioSource`.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_source2d_set(
+pub extern "C" fn acacia_audio_source2d_set(
     entity: FfiEntity,
-    data: *const FfiAudioSource,
+    data: In<'_, FfiAudioSource>,
 ) -> StatusCode {
     audio_source_set::<AudioSource2DDomain>(entity, data)
 }

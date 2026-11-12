@@ -160,15 +160,14 @@ dimension = "invalid"
     assert_load_rejected_without_spawning(toml);
 }
 
-/// An unknown `format_version` (above the maximum this build understands) is
-/// rejected with a clear error.
+/// An unsupported `format_version` is rejected with a clear error.
 #[test]
 fn unknown_format_version_rejected() {
     let toml = r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000c3"
-name = "V99"
-format_version = 99
+name = "UnsupportedVersion"
+format_version = 4294967295
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d3"
@@ -177,9 +176,13 @@ dimension = "3d"
 "#;
     let result = parse_node_file(toml);
     assert!(
-        matches!(result, Err(NodeError::UnknownFormatVersion(99))),
-        "expected UnknownFormatVersion(99), got {:?}",
+        matches!(result, Err(NodeError::UnknownFormatVersion(u32::MAX))),
+        "expected UnknownFormatVersion(u32::MAX), got {:?}",
         result
+    );
+    assert_eq!(
+        result.unwrap_err().to_string(),
+        format!("node file: unsupported version {}; expected 1", u32::MAX)
     );
     assert_load_rejected_without_spawning(toml);
 }

@@ -1,0 +1,43 @@
+schema = 1
+
+[target]
+platform = "web"
+architecture = "wasm32"
+role = "client"
+texture_format = "original"
+max_texture_size = 4096
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "5e75c5c2-0bf6-4217-a84d-6bc1f5b95434"
+source_key = "project://assets/worlds/main.acacia"
+content_sha256 = "c2a98820e759a58a71b3d54eee6024b052a5e54312d61a5ab6125ce482b1e9da"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "web"
+architecture = "wasm32"
+role = "client"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "node"
+algorithm_version = "binary-node-magic-record-mask"
+action_variant = "binary-node-magic-record-mask"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "5e75c5c2-0bf6-4217-a84d-6bc1f5b95434"
+type_name = "acacia.node.nodeasset"
+object_sha256 = "efd471aee9ebfd4f310a5fb94298ac084d0630e7a0f76a97565bca96657e4f2a"

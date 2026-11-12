@@ -1,5 +1,7 @@
 use acacia_input::{ActionId, ActionValue, ActionValueType, InputResource};
 use acacia_scripting_core::FfiControlValue;
+use acacia_scripting_core::abi::copy_exact;
+use std::mem::MaybeUninit;
 
 pub(super) fn lookup_action(input: &InputResource, name: &str) -> Option<ActionId> {
     input.action_maps.action_id(name)
@@ -130,10 +132,11 @@ pub(super) fn validated_action_value(
     }
 }
 
-pub(super) unsafe fn write_custom_payload(
+/// Copies a custom value's bytes into `payload` at the cursor and advances it.
+/// Returns `(offset, len)`, or `(-1, len)` when the bytes do not fit.
+pub(super) fn write_custom_payload(
     value: &ActionValue,
-    payload_ptr: *mut u8,
-    payload_capacity: i32,
+    payload: &mut [MaybeUninit<u8>],
     payload_cursor: &mut i32,
 ) -> (i32, i32) {
     let ActionValue::Custom { bytes, .. } = value else {
@@ -147,16 +150,14 @@ pub(super) unsafe fn write_custom_payload(
     }
     let offset = *payload_cursor;
     *payload_cursor = (*payload_cursor).saturating_add(len);
-    let end = offset.saturating_add(len);
-    if offset < 0 || payload_ptr.is_null() || payload_capacity < end {
+    let Some(dst) = usize::try_from(offset)
+        .ok()
+        .and_then(|offset| payload.get_mut(offset..))
+    else {
         return (-1, len);
-    }
-    unsafe {
-        std::ptr::copy_nonoverlapping(
-            bytes.as_ptr(),
-            payload_ptr.add(offset as usize),
-            len as usize,
-        );
+    };
+    if !copy_exact(dst, bytes).is_complete() {
+        return (-1, len);
     }
     (offset, len)
 }

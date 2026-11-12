@@ -83,7 +83,7 @@ fn trigger_event_kind_2d_encoding() {
     );
 }
 
-unsafe extern "C" fn unexpected_dispatch(_packet: *mut u8, _packet_len: u32) -> u32 {
+extern "C" fn unexpected_dispatch(_packet: *mut u8, _packet_len: u32) -> u32 {
     u32::MAX
 }
 

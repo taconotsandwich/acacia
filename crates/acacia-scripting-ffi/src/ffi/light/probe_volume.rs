@@ -1,8 +1,9 @@
 use acacia_light3d::{ProbeVolume, ProbeVolumeMode};
+use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, FfiProbeVolume, FfiProbeVolumeMode, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiProbeVolume, FfiProbeVolumeMode, StatusCode, report};
 
 const KEY: &str = "acacia.render3d.ProbeVolume";
 
@@ -35,15 +36,13 @@ fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
     }
 }
 
-/// # Safety
-/// `out` must be writable for one `FfiProbeVolume`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_probe_volume_get(
+pub extern "C" fn acacia_probe_volume_get(
     entity: FfiEntity,
-    out: *mut FfiProbeVolume,
+    out: Out<'_, FfiProbeVolume>,
 ) -> StatusCode {
     if out.is_null() {
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     read_world(|world| {
         let entity = entity.into();
@@ -59,9 +58,7 @@ pub unsafe extern "C" fn acacia_probe_volume_get(
                 .map(|volume| encode(&volume))
         });
         if let Some(value) = value {
-            unsafe {
-                *out = value;
-            }
+            out.write(value);
             StatusCode::Ok
         } else {
             StatusCode::ComponentNotFound
@@ -70,17 +67,15 @@ pub unsafe extern "C" fn acacia_probe_volume_get(
     .unwrap_or(StatusCode::InternalError)
 }
 
-/// # Safety
-/// `data` must be readable for one `FfiProbeVolume`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_probe_volume_set(
+pub extern "C" fn acacia_probe_volume_set(
     entity: FfiEntity,
-    data: *const FfiProbeVolume,
+    data: In<'_, FfiProbeVolume>,
 ) -> StatusCode {
-    if data.is_null() {
-        return StatusCode::InvalidArgument;
-    }
-    let value = unsafe { *data };
+    let value = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     let Some(volume) = decode(value) else {
         set_last_error("invalid probe volume mode, size, spacing or blend distance");
         return StatusCode::InvalidArgument;
@@ -112,19 +107,22 @@ pub unsafe extern "C" fn acacia_probe_volume_set(
 }
 
 /// # Safety
-/// `out_dimensions`, when non-null, holds 3 u32 values. `out_ptr`, when
-/// non-null with positive `out_len`, holds that many non-overlapping u16 values.
+/// `out_ptr` is null for a size query, or points to `out_len` writable u16 slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_probe_volume_data_values(
     handle: u64,
-    out_dimensions: *mut u32,
+    out_dimensions: Out<'_, [u32; 3]>,
     out_ptr: *mut u16,
     out_len: i32,
 ) -> i32 {
-    if out_len < 0 {
-        set_last_error("invalid lighting data output length");
-        return -1;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return -1;
+        }
+    };
     let Some(data) =
         acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ProbeVolumeData>(handle)
     else {
@@ -132,22 +130,12 @@ pub unsafe extern "C" fn acacia_probe_volume_data_values(
         return -1;
     };
     let channels = data.rgba16_float();
-    if !out_ptr.is_null() && out_len > 0 && (out_len as usize) < channels.len() {
+    if !out.is_empty() && out.len() < channels.len() {
         set_last_error("lighting data output is too small");
         return -1;
     }
-    let dimensions = data.counts();
-    if !out_dimensions.is_null() {
-        unsafe {
-            std::ptr::copy_nonoverlapping(dimensions.as_ptr(), out_dimensions, dimensions.len());
-        }
-    }
-    if !out_ptr.is_null() && out_len > 0 {
-        unsafe {
-            std::ptr::copy_nonoverlapping(channels.as_ptr(), out_ptr, channels.len());
-        }
-    }
-    channels.len() as i32
+    out_dimensions.write(data.counts());
+    copy_exact(out, channels).required as i32
 }
 
 #[cfg(test)]

@@ -81,8 +81,10 @@ internal static class HttpNativeWire
         var reader = new HttpNativeFrameReader(frame);
         if (!reader.ReadBytes(4).SequenceEqual(HttpRequestV1Magic))
             throw new InvalidDataException("Invalid native HTTP request frame magic.");
-        if (reader.ReadUInt16() != HttpNativeWireV1)
-            throw new InvalidDataException("Unsupported native HTTP request frame version.");
+        ushort version = reader.ReadUInt16();
+        if (version != HttpNativeWireV1)
+            throw new InvalidDataException(
+                $"Native HTTP request frame: unsupported version {version}; expected {HttpNativeWireV1}.");
         byte execution = reader.ReadByte();
         if (execution > 1 || reader.ReadByte() != 0)
             throw new InvalidDataException("Invalid native HTTP request frame flags.");

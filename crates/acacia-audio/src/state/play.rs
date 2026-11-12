@@ -134,7 +134,7 @@ impl AudioState {
         if let Some(region) = &loop_region {
             if region.start >= region.end
                 || region.end > total_frames
-                || region.end > (usize::MAX / usize::from(clip.channels)) as u64
+                || region.end > u64::MAX / u64::from(clip.channels)
             {
                 return Err(AudioError::InvalidParameter {
                     name: "loop region",

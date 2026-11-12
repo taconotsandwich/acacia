@@ -93,7 +93,7 @@ fn pipeline_validation_mode_controls_unbound_importer_bindings() {
         .expect("write disabled importer source");
     let mut write = ProjectImportStore::begin_write(&project_root).expect("begin import store");
     *write.registry_mut() = AssetRegistry::from_toml(
-        r#"schema = 2
+        r#"schema = 1
 
 [[assets]]
 id = "11111111-2222-4333-8444-555555555555"

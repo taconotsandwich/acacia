@@ -131,7 +131,7 @@ fn inspect_output(result: &ImportResult) -> SourceInspection {
 fn metadata_claims_compressed_video_containers() {
     assert_eq!(
         VideoImporter.metadata().algorithm_version,
-        "v6-profile-1-settings-1-artifact-1"
+        "v1-profile-1-settings-1-artifact-1"
     );
     assert_eq!(
         VideoImporter.metadata().extensions,

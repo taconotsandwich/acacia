@@ -45,9 +45,6 @@ pub struct TilemapGpuPreparedFrame {
 
 impl Resource for TilemapGpuPreparedFrame {}
 
-unsafe impl Send for TilemapGpuPreparedFrame {}
-unsafe impl Sync for TilemapGpuPreparedFrame {}
-
 impl TilemapGpuPreparedFrame {
     pub fn new() -> Self {
         Self {

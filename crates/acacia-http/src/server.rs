@@ -18,8 +18,11 @@ mod transport;
 
 pub use self::lifecycle::HttpServer;
 
+/// The per-frame managed HTTP pump. It cannot unwind: a panic in a Rust pump
+/// aborts the process, and a C# `UnmanagedCallersOnly` pump already ends the
+/// process on an unhandled exception.
 #[cfg(feature = "ffi")]
-pub type HttpPumpCallback = unsafe extern "C-unwind" fn() -> u32;
+pub type HttpPumpCallback = extern "C" fn() -> u32;
 
 #[derive(Clone, Debug)]
 pub struct HttpRequest {
@@ -189,8 +192,8 @@ fn pump_managed_http(world: &mut World) {
     };
     let mut callback_status = None;
     let scope_result = {
-        let mut pump = |_world: &mut World| {
-            let status = unsafe { callback() };
+        let mut pump = |world: &mut World| {
+            let status = acacia_scripting_core::ffi::world_ptr::cross_world(world, || callback());
             callback_status = Some(status);
             if status != 0 {
                 acacia_scripting_core::script_fatal::report(

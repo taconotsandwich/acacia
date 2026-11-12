@@ -85,7 +85,7 @@ fn stored_optional_defaults_upgrade_only_through_a_committed_transaction() {
     let mut seed = acacia_asset::ProjectImportStore::begin_write(&project_dir)
         .expect("begin legacy generation");
     *seed.registry_mut() = acacia_asset::AssetRegistry::from_toml(
-        r#"schema = 2
+        r#"schema = 1
 
 [[assets]]
 id = "11111111-2222-4333-8444-555555555555"

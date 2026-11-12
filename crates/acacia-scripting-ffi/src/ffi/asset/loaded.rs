@@ -10,6 +10,9 @@ use acacia_material::{DiffusionProfile, LitMaterial, PbrMaterial, UnlitMaterial}
 use acacia_mesh::Mesh;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_scripting_core::StatusCode;
+#[cfg(feature = "acacia-rendering3d")]
+use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_scripting_core::abi::{copy_truncating, query_out_slice};
 #[cfg(any(
     feature = "acacia-animation3d",
     feature = "acacia-audio",
@@ -18,9 +21,16 @@ use acacia_scripting_core::StatusCode;
 ))]
 use acacia_scripting_core::assets::loaded_asset;
 use acacia_scripting_core::assets::{binary_asset, binary_asset_len, text_asset};
+#[cfg(any(
+    feature = "acacia-animation3d",
+    feature = "acacia-audio",
+    feature = "acacia-rendering",
+    feature = "acacia-rendering3d",
+))]
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::report;
 
-use super::{asset_failed, copy_utf8};
+use super::asset_failed;
 
 /// Get the byte length of a loaded `BinaryAsset`.
 #[unsafe(no_mangle)]
@@ -41,17 +51,21 @@ pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
 ///
 /// # Safety
 ///
-/// `out_ptr` must point to at least `out_len` writable bytes when non-null.
+/// `out_ptr` is null or points to `out_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_binary_asset_bytes(
     handle: u64,
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
-    if out_len < 0 {
-        set_last_error("invalid output buffer length");
-        return -1;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return -1;
+        }
+    };
 
     let asset = match binary_asset(handle) {
         Ok(asset) => asset,
@@ -61,22 +75,14 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(
         }
     };
 
-    if out_ptr.is_null() || out_len == 0 {
-        return asset.bytes.len() as i32;
-    }
-
-    let copy_len = asset.bytes.len().min(out_len as usize);
-    unsafe {
-        std::ptr::copy_nonoverlapping(asset.bytes.as_ptr(), out_ptr, copy_len);
-    }
-    asset.bytes.len() as i32
+    copy_truncating(out, asset.bytes.as_slice()).required as i32
 }
 
 /// Copy loaded `TextAsset` UTF-8 text.
 ///
 /// # Safety
 ///
-/// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
+/// `out_ptr` is null or points to `out_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_text_asset_text(
     handle: u64,
@@ -91,7 +97,15 @@ pub unsafe extern "C" fn acacia_text_asset_text(
         }
     };
 
-    unsafe { copy_utf8(&asset.text, out_ptr, out_len) }
+    // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return -1;
+        }
+    };
+    copy_truncating(out, asset.text.as_bytes()).required as i32
 }
 
 /// Width of a loaded `TextureAsset`.
@@ -172,16 +186,11 @@ pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
 }
 
 /// Copy loaded `MeshAsset` bounds as min xyz followed by max xyz.
-///
-/// # Safety
-///
-/// `out_ptr` must point to at least six writable f32 values.
 #[cfg(feature = "acacia-rendering3d")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: *mut f32) -> StatusCode {
+pub extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: Out<'_, [f32; 6]>) -> StatusCode {
     if out_ptr.is_null() {
-        set_last_error("null mesh bounds output");
-        return StatusCode::InvalidArgument;
+        return report("out_ptr", ArgError::Null { len: None });
     }
     let Some(asset) = loaded_asset::<Mesh>(handle) else {
         set_last_error("handle is not a loaded MeshAsset");
@@ -196,9 +205,7 @@ pub unsafe extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: *mut f32
         asset.bounds.max[1],
         asset.bounds.max[2],
     ];
-    unsafe {
-        std::ptr::copy_nonoverlapping(values.as_ptr(), out_ptr, values.len());
-    }
+    out_ptr.write(values);
     StatusCode::Ok
 }
 
@@ -250,19 +257,14 @@ pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
 }
 
 /// Copy loaded material base color as rgba floats.
-///
-/// # Safety
-///
-/// `out_ptr` must point to at least four writable f32 values.
 #[cfg(feature = "acacia-rendering3d")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_asset_base_color(
+pub extern "C" fn acacia_material_asset_base_color(
     handle: u64,
-    out_ptr: *mut f32,
+    out_ptr: Out<'_, [f32; 4]>,
 ) -> StatusCode {
     if out_ptr.is_null() {
-        set_last_error("null material color output");
-        return StatusCode::InvalidArgument;
+        return report("out_ptr", ArgError::Null { len: None });
     }
 
     let color = match loaded_asset::<UnlitMaterial>(handle) {
@@ -279,9 +281,7 @@ pub unsafe extern "C" fn acacia_material_asset_base_color(
         },
     };
 
-    unsafe {
-        std::ptr::copy_nonoverlapping(color.as_ptr(), out_ptr, color.len());
-    }
+    out_ptr.write(color);
     StatusCode::Ok
 }
 
@@ -325,19 +325,14 @@ pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
 /// color's red, green and blue, the scatter distance, the transmission
 /// tint's red, green and blue, the index of refraction, then the thickness
 /// range's min and max.
-///
-/// # Safety
-///
-/// `out_ptr` must point to at least ten writable f32 values.
 #[cfg(feature = "acacia-rendering3d")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_diffusion_profile_values(
+pub extern "C" fn acacia_material_diffusion_profile_values(
     handle: u64,
-    out_ptr: *mut f32,
+    out_ptr: Out<'_, [f32; 10]>,
 ) -> StatusCode {
     if out_ptr.is_null() {
-        set_last_error("null diffusion profile output");
-        return StatusCode::InvalidArgument;
+        return report("out_ptr", ArgError::Null { len: None });
     }
     let Some(profile) = loaded_asset::<DiffusionProfile>(handle) else {
         set_last_error("handle is not a loaded DiffusionProfileAsset");
@@ -356,9 +351,7 @@ pub unsafe extern "C" fn acacia_material_diffusion_profile_values(
         profile.thickness_range.x,
         profile.thickness_range.y,
     ];
-    unsafe {
-        std::ptr::copy_nonoverlapping(values.as_ptr(), out_ptr, values.len());
-    }
+    out_ptr.write(values);
     StatusCode::Ok
 }
 

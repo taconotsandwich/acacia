@@ -5,7 +5,9 @@ use std::{collections::BTreeSet, io::Write, path::Path};
 
 const MAX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_WINDOWS: usize = 4096;
-const VERSION: u16 = 2;
+const VERSION: u16 = 1;
+const ENTRY_VERSION: u16 = 1;
+const CODEC_VERSION: u16 = 1;
 
 #[derive(Clone, Debug, PartialEq)]
 struct Entry {
@@ -29,8 +31,14 @@ pub(crate) fn read(
     {
         let result: Result<Value, String> = (|| {
             let mut reader = Reader(&entry.payload);
-            if reader.take(4)? != b"ARWS" || reader.u16()? != 1 {
-                return Err("Unsupported Rust window entry version".into());
+            if reader.take(4)? != b"ARWS" {
+                return Err("Unsupported Rust window entry format".into());
+            }
+            let version = reader.u16()?;
+            if version != ENTRY_VERSION {
+                return Err(format!(
+                    "Rust window entry: unsupported version {version}; expected {ENTRY_VERSION}"
+                ));
             }
             let fields = reader.blob()?.to_vec();
             let mut metadata: Value =
@@ -89,7 +97,7 @@ pub(crate) fn write(
             .remove("fields");
         let metadata = serde_json::to_vec(&metadata).map_err(|error| error.to_string())?;
         let mut payload = b"ARWS".to_vec();
-        payload.extend(1u16.to_le_bytes());
+        payload.extend(ENTRY_VERSION.to_le_bytes());
         blob(&mut payload, &fields)?;
         blob(&mut payload, &metadata)?;
         entries.push(Entry {
@@ -120,8 +128,20 @@ fn decode_entries(
         return Err("Invalid window state file size".into());
     }
     let mut reader = Reader(bytes);
-    if reader.take(4)? != b"AEWS" || reader.u16()? != VERSION || reader.u16()? != 1 {
+    if reader.take(4)? != b"AEWS" {
         return Err("Unsupported window state format".into());
+    }
+    let version = reader.u16()?;
+    if version != VERSION {
+        return Err(format!(
+            "Window state: unsupported version {version}; expected {VERSION}"
+        ));
+    }
+    let codec = reader.u16()?;
+    if codec != CODEC_VERSION {
+        return Err(format!(
+            "Window state codec: unsupported version {codec}; expected {CODEC_VERSION}"
+        ));
     }
     let body = reader.blob()?;
     let checksum = reader.take(32)?;
@@ -190,7 +210,7 @@ fn write_entries(location: &EditorWindowStateLocation, entries: &[Entry]) -> Res
     let mut output = std::fs::File::create(&pending).map_err(|error| error.to_string())?;
     let mut bytes = b"AEWS".to_vec();
     bytes.extend(VERSION.to_le_bytes());
-    bytes.extend(1u16.to_le_bytes());
+    bytes.extend(CODEC_VERSION.to_le_bytes());
     blob(&mut bytes, &body)?;
     bytes.extend(Sha256::digest(&body));
     output

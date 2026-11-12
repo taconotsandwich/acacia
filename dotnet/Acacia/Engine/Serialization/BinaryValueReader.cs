@@ -82,7 +82,7 @@ public static class BinaryValueReader
 
         ushort version = ReadU16(bytes, ref pos);
         if (version != Format)
-            throw new FormatException($"Binary value: unsupported version {version}.");
+            throw new FormatException($"Binary value: unsupported version {version}; expected {Format}.");
     }
 
     private static object ReadValue(ReadOnlySpan<byte> bytes, ref int pos)

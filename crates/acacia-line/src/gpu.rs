@@ -124,11 +124,6 @@ pub struct LineGpuResources {
     sample_count: u32,
 }
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for LineGpuResources {}
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for LineGpuResources {}
-
 impl Resource for LineGpuResources {}
 
 impl LineGpuResources {

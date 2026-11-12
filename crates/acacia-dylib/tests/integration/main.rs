@@ -32,7 +32,8 @@ fn test_load_and_validate() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    let library = registry.load(&dylib_path).expect("load should succeed");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let library = unsafe { registry.load(&dylib_path) }.expect("load should succeed");
     let meta = library.metadata();
 
     assert_eq!(meta.name, "test_plugin");
@@ -51,6 +52,10 @@ fn test_call_export() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
 
+    // SAFETY: `dylib_path` is the `test-plugin` fixture cdylib built from this workspace, whose
+    // load runs only the Rust runtime's own setup; it exports `add` as
+    // `extern "C" fn(a: i32, b: i32) -> i32`, matching the requested type, and the `Symbol`
+    // borrows `lib`, so the call happens while the image is mapped.
     unsafe {
         let lib = libloading::Library::new(&dylib_path).expect("library should load");
         let add: libloading::Symbol<unsafe extern "C" fn(i32, i32) -> i32> =
@@ -71,8 +76,8 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
     let library_sha256 = hash_file(&dylib_path).expect("hash fixture plugin");
 
     let mut registry = FunctionRegistry::new();
-    let library = registry
-        .load_verified(&dylib_path, &library_sha256)
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let library = unsafe { registry.load_verified(&dylib_path, &library_sha256) }
         .expect("load verified fixture plugin");
     let importers = library
         .native_importers("engine-2026.07", "fixture-package")
@@ -213,8 +218,8 @@ fn test_native_importer_capability_rejects_abi_mismatch() {
     let dylib_path = build_fixture("renamed-plugin");
     let library_sha256 = hash_file(&dylib_path).expect("hash fixture plugin");
     let mut registry = FunctionRegistry::new();
-    let library = registry
-        .load_verified(&dylib_path, &library_sha256)
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let library = unsafe { registry.load_verified(&dylib_path, &library_sha256) }
         .expect("base plugin manifest is valid");
 
     let error = library
@@ -226,7 +231,7 @@ fn test_native_importer_capability_rejects_abi_mismatch() {
             DylibError::NativeImporterAbiMismatch {
                 ref library,
                 expected: ABI_V1,
-                got: 999,
+                got: u64::MAX,
             } if library == "renamed_plugin"
         ),
         "expected native importer ABI mismatch, got {error:?}"
@@ -238,16 +243,15 @@ fn test_abi_mismatch() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("bad-abi-plugin");
     let mut registry = FunctionRegistry::new();
-    let err = registry
-        .load(&dylib_path)
-        .expect_err("should fail with ABI mismatch");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let err = unsafe { registry.load(&dylib_path) }.expect_err("should fail with ABI mismatch");
 
     assert!(
         matches!(
             err,
             DylibError::AbiMismatch {
                 expected: acacia_dylib::ABI_V1,
-                got: 999
+                got: u64::MAX
             }
         ),
         "expected AbiMismatch, got: {:?}",
@@ -260,9 +264,8 @@ fn test_missing_export() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("missing-export-plugin");
     let mut registry = FunctionRegistry::new();
-    let err = registry
-        .load(&dylib_path)
-        .expect_err("should fail with SymbolNotFound");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let err = unsafe { registry.load(&dylib_path) }.expect_err("should fail with SymbolNotFound");
 
     assert!(
         matches!(err, DylibError::SymbolNotFound { .. }),
@@ -276,9 +279,8 @@ fn test_empty_manifest() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("empty-manifest-plugin");
     let mut registry = FunctionRegistry::new();
-    let err = registry
-        .load(&dylib_path)
-        .expect_err("should fail with EmptyManifest");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let err = unsafe { registry.load(&dylib_path) }.expect_err("should fail with EmptyManifest");
 
     assert!(
         matches!(err, DylibError::EmptyManifest { .. }),
@@ -292,9 +294,8 @@ fn test_panicking_manifest() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("panicking-manifest-plugin");
     let mut registry = FunctionRegistry::new();
-    let err = registry
-        .load(&dylib_path)
-        .expect_err("should fail with ManifestPanic");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let err = unsafe { registry.load(&dylib_path) }.expect_err("should fail with ManifestPanic");
 
     assert!(
         matches!(err, DylibError::ManifestPanic { .. }),
@@ -308,12 +309,11 @@ fn test_duplicate_name() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    registry
-        .load(&dylib_path)
-        .expect("first load should succeed");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    unsafe { registry.load(&dylib_path) }.expect("first load should succeed");
 
-    let err = registry
-        .load(&dylib_path)
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let err = unsafe { registry.load(&dylib_path) }
         .expect_err("second load should fail with DuplicateName");
 
     assert!(
@@ -328,7 +328,8 @@ fn test_unload() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    registry.load(&dylib_path).expect("load should succeed");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    unsafe { registry.load(&dylib_path) }.expect("load should succeed");
 
     registry
         .unload("test_plugin")
@@ -351,7 +352,8 @@ fn test_leak_library_keeps_code_resident_after_registry_drop() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    registry.load(&dylib_path).expect("load should succeed");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    unsafe { registry.load(&dylib_path) }.expect("load should succeed");
 
     // Grab a raw function pointer into the library while it is loaded - this
     // stands in for the raw script thunk pointers a script host holds.
@@ -405,13 +407,12 @@ fn test_reload() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    registry
-        .load(&dylib_path)
-        .expect("initial load should succeed");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    unsafe { registry.load(&dylib_path) }.expect("initial load should succeed");
 
-    let meta = registry
-        .reload("test_plugin", &dylib_path)
-        .expect("reload should succeed");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let meta =
+        unsafe { registry.reload("test_plugin", &dylib_path) }.expect("reload should succeed");
 
     assert_eq!(meta.metadata().name, "test_plugin");
     assert_eq!(meta.metadata().version, "0.1.0");
@@ -425,9 +426,12 @@ fn test_reload_failure_keeps_old_library() {
     let dylib_path = build_fixture("test-plugin");
     let bad_path = build_fixture("missing-export-plugin");
     let mut registry = FunctionRegistry::new();
-    registry
-        .load(&dylib_path)
-        .expect("initial load should succeed");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    unsafe { registry.load(&dylib_path) }.expect("initial load should succeed");
+    // SAFETY: The fixture exports `add` as `extern "C" fn(i32, i32) -> i32`, the exact `T`
+    // requested. The copied pointer stays valid for the later calls because a rejected `reload`
+    // returns its error before replacing the registry entry (the `expect_err` below panics
+    // otherwise), so `test_plugin` stays loaded.
     let add_before_rejection = unsafe {
         registry
             .symbol_value::<extern "C" fn(i32, i32) -> i32>("test_plugin", b"add\0")
@@ -440,8 +444,8 @@ fn test_reload_failure_keeps_old_library() {
         "the original export must be callable before candidate validation"
     );
 
-    let err = registry
-        .reload("test_plugin", &bad_path)
+    // SAFETY: `bad_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let err = unsafe { registry.reload("test_plugin", &bad_path) }
         .expect_err("reload should reject invalid candidate");
     assert!(
         matches!(err, DylibError::SymbolNotFound { .. }),
@@ -456,6 +460,9 @@ fn test_reload_failure_keeps_old_library() {
         .expect("old library should remain loaded");
     assert_eq!(meta.version, "0.1.0");
     assert!(registry.exports("test_plugin").is_ok());
+    // SAFETY: `T` again matches the fixture's `add` export exactly, and `registry` still holds the
+    // original `test_plugin` image after the rejected reload (asserted just above), so the returned
+    // pointer refers to mapped code.
     let add_after_rejection = unsafe {
         registry
             .symbol_value::<extern "C" fn(i32, i32) -> i32>("test_plugin", b"add\0")
@@ -485,12 +492,11 @@ fn test_reload_rejects_manifest_name_change() {
     let dylib_path = build_fixture("test-plugin");
     let other_path = build_fixture("renamed-plugin");
     let mut registry = FunctionRegistry::new();
-    registry
-        .load(&dylib_path)
-        .expect("initial load should succeed");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    unsafe { registry.load(&dylib_path) }.expect("initial load should succeed");
 
-    let err = registry
-        .reload("test_plugin", &other_path)
+    // SAFETY: `other_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let err = unsafe { registry.reload("test_plugin", &other_path) }
         .expect_err("reload should reject manifest name changes");
 
     assert!(
@@ -532,10 +538,17 @@ fn test_plugin_last_error_across_dylib_boundary() {
     // The macro-emitted getter is not a declared export, so loading still
     // validates cleanly against the manifest's `exports` list.
     let mut registry = FunctionRegistry::new();
-    let library = registry.load(&dylib_path).expect("load should succeed");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let library = unsafe { registry.load(&dylib_path) }.expect("load should succeed");
     let meta = library.metadata();
     assert_eq!(meta.name, "error_plugin");
 
+    // SAFETY: The registry already mapped `dylib_path`, so this `Library::new` reopens the same
+    // image without rerunning initializers and holds its own reference for the block.
+    // `trigger_error` and the `export_lib!` getter are exported as `extern "C" fn() -> i32` and
+    // `extern "C" fn() -> *const u8`, the exact types requested. The getter returns the NUL-
+    // terminated thread-local message `trigger()` just stored, and nothing on this thread replaces
+    // it before `CStr::from_ptr` reads it.
     unsafe {
         let lib = libloading::Library::new(&dylib_path).expect("library should load");
 
@@ -559,7 +572,8 @@ fn test_symbol_value_present_absent_and_unknown() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    let library = registry.load(&dylib_path).expect("load should succeed");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let library = unsafe { registry.load(&dylib_path) }.expect("load should succeed");
     let meta = library.metadata();
     assert_eq!(meta.name, "test_plugin");
 
@@ -578,6 +592,9 @@ fn test_symbol_value_present_absent_and_unknown() {
         .expect_err("an unknown plugin name must error");
     assert!(matches!(err, DylibError::NotLoaded { .. }), "got: {err:?}");
 
+    // SAFETY: `b"bad\0symbol"` has an interior NUL, so libloading rejects the name while building
+    // the C string, before any `dlsym` call; no `extern "C" fn()` value is ever produced, so the
+    // type claim is never relied on.
     let err = unsafe { registry.symbol_value::<extern "C" fn()>("test_plugin", b"bad\0symbol") }
         .expect_err("a malformed symbol name must not be reported as absent");
     assert!(

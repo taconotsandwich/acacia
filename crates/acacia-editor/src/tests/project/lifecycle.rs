@@ -431,10 +431,11 @@ fn opening_a_project_whose_registry_names_a_disabled_package_importer_reports_it
     .unwrap();
     std::fs::write(project_dir.join("assets/hero.png"), b"hero").unwrap();
 
-    // Stand in for a template like `sample-nostd-minimal`: the registry binds an
-    // importer only an engine package this project does not enable provides,
-    // so nothing in the project's catalog owns `.png`. `acacia new` copies a
-    // sample tree verbatim, so a user can be handed exactly this.
+    // The registry binds an importer that only an engine package this project
+    // does not enable provides, so nothing in the project's catalog owns
+    // `.png`. A project gets here by disabling a package its assets still use,
+    // and `acacia new` copies a template's registry verbatim, so a template in
+    // that state would hand a user exactly this.
     let mut registry = AssetRegistry::new();
     test_importer_catalog("image", "png", ImportStage::Source)
         .register_imported_source(&mut registry, "assets/hero.png", "acacia.image.texture")

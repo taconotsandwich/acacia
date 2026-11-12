@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/acacia-engine-identity",
     "crates/acacia-core",
+    "crates/acacia-ffi-abi",
     "crates/acacia-reflect",
     "crates/acacia-derive",
     "crates/acacia-ecs",
@@ -231,7 +232,7 @@ tokio = { version = "=1.54.1", default-features = false }
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring"] }
 flume = "=0.12.0"
-wgpu = { version = "=30.0.1", default-features = false, features = ["wgsl"] }
+wgpu = { version = "=30.0.1", default-features = false, features = ["wgsl", "fragile-send-sync-non-atomic-wasm"] }
 pollster = "=1.0.1"
 rapier3d = "=0.36.1"
 rapier2d = "=0.36.1"
@@ -247,6 +248,7 @@ ogg = "=0.9.2"
 ropus = "=0.12.18"
 rtrb = "=0.4.1"
 crossbeam-channel = "=0.5.17"
+crossbeam-utils = "=0.8.23"
 ctrlc = { version = "=3.5.2", features = ["termination"] }
 rayon = "=1.12.0"
 libloading = "=0.9.0"
@@ -320,6 +322,16 @@ cucumber = "=0.23.0"
 futures = "=0.3.34"
 chromiumoxide = "=0.9.1"
 
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_unsafe = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)", "cfg(kani)"] }
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+not_unsafe_ptr_arg_deref = "deny"
+
 [profile.dev]
 debug = 1
 opt-level = 1
@@ -357,11 +369,11 @@ opt-level = 3
 [profile.dev.package.acacia-animation2d]
 opt-level = 3
 
-# Release: the single size-tuned shipping profile (the former `dist` profile,
-# absorbed). `opt-level = "s"` + fat LTO + a single codegen unit + stripped
-# symbols squeeze the shipped executable; game builds can override the knobs
-# through `[build.release]` in the project's acacia.toml (acacia-build injects
-# cargo profile overrides for non-default values).
+# Release: the single size-tuned shipping profile. `opt-level = "s"`, fat LTO,
+# a single codegen unit and stripped symbols squeeze the shipped executable;
+# game builds can override the knobs through `[build.release]` in the
+# project's acacia.toml (acacia-build injects cargo profile overrides for
+# non-default values).
 #
 # We use "s" rather than "z": "z" additionally disables loop vectorization,
 # which regresses the hot render/physics/ECS paths for only a marginal extra

@@ -38,12 +38,17 @@ pub(super) fn render_stream(
         source_rate,
         shape.sample_rate,
     );
-    let start_frame = voice.playback_position / channels;
+    let frame_channels = u64::from(voice.clip_channels);
+    let start_frame = voice.playback_position / frame_channels;
+    // Frames left before the release point. A span past `usize::MAX` is more
+    // than one callback reads, so it saturates there.
     let until_release = voice
         .loop_region
         .as_ref()
         .filter(|_| !voice.looping)
-        .map(|region| (region.end as usize).saturating_sub(start_frame));
+        .map(|region| {
+            usize::try_from(region.end.saturating_sub(start_frame)).unwrap_or(usize::MAX)
+        });
     let body_frames = input_frames.min(until_release.unwrap_or(usize::MAX));
     let read = stream.pull_resample_input(body_frames);
     if read.status == StreamingReadStatus::Flushed || read.generation_changed {
@@ -173,18 +178,16 @@ pub(super) fn render_stream(
         stream.discard_resample_input(consumed);
         finished = stream.resample_input_drained();
     }
-    let mut next_frame = start_frame.saturating_add(consumed);
+    let mut next_frame = start_frame.saturating_add(consumed as u64);
     if voice.looping
         && let Some(region) = &voice.loop_region
     {
-        let start = region.start as usize;
-        let end = region.end as usize;
-        if next_frame >= end {
-            next_frame = start + (next_frame - start) % (end - start);
+        if next_frame >= region.end {
+            next_frame = region.start + (next_frame - region.start) % (region.end - region.start);
         }
         finished = false;
     }
-    voice.playback_position = next_frame.saturating_mul(channels);
+    voice.playback_position = next_frame.saturating_mul(frame_channels);
     StreamRenderResult::Rendered {
         finished,
         underrun_frames,

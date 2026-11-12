@@ -102,14 +102,9 @@ pub(super) fn validate_runtime_tags(
         &metadata.capabilities,
         ScenarioCapability::parse,
     )?;
-    if tags.iter().any(|tag| {
-        matches!(
-            tag.as_str(),
-            "deterministic" | "gpu" | "wallclock" | "manual"
-        )
-    }) {
+    if let Some(tag) = tags.iter().find(|tag| !crate::contract::is_known_tag(tag)) {
         return Err(format!(
-            "runtime metadata for `{scenario_id}` contains a forbidden legacy execution tag"
+            "runtime metadata for `{scenario_id}` contains unknown tag `@{tag}`"
         ));
     }
     Ok(())

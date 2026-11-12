@@ -112,11 +112,11 @@ pub type ManagedPlayEnterFn = unsafe extern "C" fn(
 ) -> i32;
 
 /// Callback invoked when the runtime exits play mode.
-pub type ManagedPlayExitFn = unsafe extern "C" fn() -> i32;
+pub type ManagedPlayExitFn = extern "C" fn() -> i32;
 
-pub type ManagedPlayBeginExitFn = unsafe extern "C" fn() -> i32;
+pub type ManagedPlayBeginExitFn = extern "C" fn() -> i32;
 
-pub type ManagedPlayBeginGenerationFn = unsafe extern "C" fn() -> i32;
+pub type ManagedPlayBeginGenerationFn = extern "C" fn() -> i32;
 
 /// Callback invoked by native code to free buffers allocated by play mode enter.
 pub type ManagedPlayFreeFn = unsafe extern "C" fn(ptr: *mut u8);

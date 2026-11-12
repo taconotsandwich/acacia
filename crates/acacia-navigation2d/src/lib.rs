@@ -1,5 +1,7 @@
 //! 2D navigation components, descriptors, and runtime system helpers.
 
+#![forbid(unsafe_code)]
+
 pub mod components;
 pub mod node_descriptors;
 pub mod path;

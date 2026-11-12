@@ -118,6 +118,7 @@ files = [
   "RenderLayerSettings.cs",
   "CollisionSettings.cs",
   "ManagedAbi.cs",
+  "ManagedBootstrapError.cs",
   "ManagedComponentKinds.g.cs",
   "ManagedSha256.cs",
   "MarshalHelper.cs",
@@ -138,7 +139,6 @@ files = [
   "NativeLibraryResolver.cs",
   "NativeMethods.cs",
   "NativeMethods.g.cs",
-  "NativeProcessEnvironment.cs",
   "Node.Hierarchy.cs",
   "Node.cs",
   "NodeAsset.cs",
@@ -526,7 +526,6 @@ files = [
   "Enablement/NavMeshSurface3D.g.cs",
   "Navigation3D/NavPath3D.cs",
   "OffMeshLinkData.cs",
-  "TiledNavMeshTestHelpers.cs",
 ]
 
 [[projects.groups]]

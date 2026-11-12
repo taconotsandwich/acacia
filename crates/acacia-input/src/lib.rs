@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // `#[controls]` expands to `::acacia_input::` paths, which this crate's own
 // tests use too.
 extern crate self as acacia_input;
@@ -86,6 +88,7 @@ mod provider_tests;
 #[path = "tests/raw_only/mod.rs"]
 mod raw_only_tests;
 
+pub mod project_input;
 mod settings;
 pub use settings::InputSettings;
 

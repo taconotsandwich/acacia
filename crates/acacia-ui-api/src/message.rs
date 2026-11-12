@@ -118,8 +118,8 @@ impl UiAbiMessageHeader {
     /// Check the header against the externally supplied message length.
     pub fn validate(&self, message_byte_len: usize) -> Result<(), AbiError> {
         if self.schema_version != UI_ABI_SCHEMA_VERSION {
-            return Err(AbiError::MalformedHeader {
-                reason: "schema version is not the one this build speaks",
+            return Err(AbiError::UnsupportedVersion {
+                actual: self.schema_version,
             });
         }
         if message_byte_len < Self::BYTE_LEN as usize {

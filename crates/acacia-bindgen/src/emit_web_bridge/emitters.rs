@@ -194,7 +194,10 @@ fn c_function_signature(model: &ApiModel, func: &FunctionDesc) -> String {
             if index > 0 {
                 signature.push_str(", ");
             }
-            let _ = write!(signature, "{} {}", c_type(model, &param.ty), param.name);
+            signature.push_str(&crate::emit_c_header::c_declaration(
+                &c_type(model, &param.ty),
+                &param.name,
+            ));
         }
     }
     signature.push(')');
@@ -222,6 +225,7 @@ fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String
                     js_string(ty)
                 );
             }
+            JsParamSpec::FnPointer => out.push_str("      { kind: \"fnPointer\" },\n"),
             JsParamSpec::ValuePtr { size, align } => {
                 let _ = writeln!(
                     out,
@@ -246,17 +250,6 @@ fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String
                 }
                 if let Some(index) = spec.length_multiplier {
                     parts.push(format!("lengthMultiplier: {index}"));
-                }
-                if !spec.byte_slices.is_empty() {
-                    let slices = spec
-                        .byte_slices
-                        .iter()
-                        .map(|(pointer, length)| {
-                            format!("{{ pointerOffset: {pointer}, lengthOffset: {length} }}")
-                        })
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    parts.push(format!("byteSlices: [{slices}]"));
                 }
                 if spec.c_string_array {
                     parts.push("cStringArray: true".to_string());

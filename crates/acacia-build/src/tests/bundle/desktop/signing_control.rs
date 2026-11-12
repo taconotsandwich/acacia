@@ -16,6 +16,7 @@ fn macos_bundle_cancellation_stops_before_reading_inputs() {
         &directory.path().join("absent"),
         None,
         None,
+        None,
         &|| true,
     )
     .unwrap_err();
@@ -28,16 +29,36 @@ fn macos_bundle_cancellation_stops_before_reading_inputs() {
 }
 
 #[test]
+fn a_configured_signing_identity_is_used_without_a_keychain_lookup() {
+    // The lookup is canceled, so only a configured identity can succeed.
+    let identity = |configured| {
+        crate::bundle::desktop::macos::macos_signing_identity(configured, None, &|| true)
+    };
+    assert_eq!(identity(Some(" Developer ID ")).unwrap(), "Developer ID");
+    for unset in [None, Some(""), Some("  ")] {
+        let Err(crate::BuildError::Process(error)) = identity(unset) else {
+            panic!("{unset:?} skipped the keychain lookup");
+        };
+        assert_eq!(error.kind, ProcessRunErrorKind::Canceled);
+    }
+}
+
+#[test]
 fn stalled_signing_tools_preserve_the_previous_bundle_and_leave_no_descendants() {
     let helper = format!(
         "{}::signing_control_child",
         module_path!().strip_prefix("acacia_build::").unwrap()
     );
     for tool in ["security", "codesign"] {
+        let directory = tempfile::tempdir().unwrap();
+        let mut paths = vec![directory.path().join("tools")];
+        paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
         let mut command = Command::new(std::env::current_exe().unwrap());
         command
             .args(["--ignored", "--exact", &helper, "--nocapture"])
-            .env("ACACIA_SIGNING_CONTROL_TOOL", tool);
+            .env("ACACIA_SIGNING_CONTROL_TOOL", tool)
+            .env("ACACIA_SIGNING_CONTROL_DIR", directory.path())
+            .env("PATH", std::env::join_paths(paths).unwrap());
         let output = acacia_process_supervisor::run_captured(
             &mut command,
             "qualify contained signing tool",
@@ -60,15 +81,17 @@ fn signing_control_child() {
     let Ok(tool) = std::env::var("ACACIA_SIGNING_CONTROL_TOOL") else {
         return;
     };
-    let directory = tempfile::tempdir().unwrap();
-    write_bundle_manifest(directory.path(), "");
-    let executable = fake_linked_executable(directory.path(), "aarch64-apple-darwin", "TestGame");
+    // The parent owns this directory and put its tools folder first on PATH.
+    let directory =
+        std::path::PathBuf::from(std::env::var_os("ACACIA_SIGNING_CONTROL_DIR").unwrap());
+    write_bundle_manifest(&directory, "");
+    let executable = fake_linked_executable(&directory, "aarch64-apple-darwin", "TestGame");
     // Enough to enter the signing path; the isolated fake signer never parses it.
     std::fs::write(&executable, [0xCF, 0xFA, 0xED, 0xFE]).unwrap();
-    let tools = directory.path().join("tools");
+    let tools = directory.join("tools");
     std::fs::create_dir(&tools).unwrap();
     let binary = tools.join(&tool);
-    let running = directory.path().join("tool-running");
+    let running = directory.join("tool-running");
     std::fs::write(
         &binary,
         format!(
@@ -78,19 +101,7 @@ fn signing_control_child() {
     )
     .unwrap();
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let mut paths = vec![tools];
-    paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-    // SAFETY: this test runs alone in a child process started with --exact, so
-    // no other thread reads the environment while it changes.
-    unsafe {
-        std::env::set_var("PATH", std::env::join_paths(paths).unwrap());
-        if tool == "codesign" {
-            std::env::set_var("ACACIA_CODESIGN_IDENTITY", "-");
-        } else {
-            std::env::remove_var("ACACIA_CODESIGN_IDENTITY");
-        }
-    }
-    let output = directory.path().join("bundle");
+    let output = directory.join("bundle");
     let previous = output.join("TestGame.app/previous.txt");
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last good bundle").unwrap();
@@ -100,6 +111,8 @@ fn signing_control_child() {
         "TestGame",
         &executable,
         None,
+        // An identity skips the keychain lookup, so the stalled tool is codesign.
+        (tool == "codesign").then_some("-"),
         Some(deadline),
         &|| {
             // The first exec of a new script can stall past the deadline under

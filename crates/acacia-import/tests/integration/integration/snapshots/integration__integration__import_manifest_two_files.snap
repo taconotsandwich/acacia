@@ -2,7 +2,7 @@
 source: crates/acacia-import/tests/integration/integration/lifecycle.rs
 expression: sorted_manifest
 ---
-schema = 6
+schema = 1
 
 [target]
 platform = "linux"

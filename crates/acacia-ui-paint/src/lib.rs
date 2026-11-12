@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod authored_features;
 pub mod batch;
 pub mod batcher;

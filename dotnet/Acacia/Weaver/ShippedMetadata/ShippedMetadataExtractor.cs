@@ -40,8 +40,8 @@ public static partial class ShippedMetadataCompiler
         if (version != Weaver.V1)
         {
             throw new WeaverException(
-                $"shipped assembly '{assembly.Name.FullName}' carries weave version {version}, " +
-                $"but metadata emission requires v1 ({Weaver.V1}).");
+                $"shipped assembly '{assembly.Name.FullName}' carries " +
+                $"{MarkerPass.MarkerFullName}: unsupported version {version}; expected {Weaver.V1}.");
         }
 
         string manifestJson = ReadLiteral(

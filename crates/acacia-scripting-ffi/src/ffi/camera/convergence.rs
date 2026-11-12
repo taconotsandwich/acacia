@@ -1,19 +1,16 @@
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 /// Read whether this camera's rendered outputs need further temporal frames.
-///
-/// # Safety
-/// `out` must point to one writable byte.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_get_convergence(
+pub extern "C" fn acacia_camera3d_get_convergence(
     entity: FfiEntity,
-    out: *mut u8,
+    out: Out<'_, u8>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     read_world(|world| {
         let entity = acacia_core::Entity::from(entity);
@@ -28,7 +25,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_convergence(
             set_last_error("component has no Camera3D");
             return StatusCode::ComponentNotFound;
         }
-        unsafe { *out = u8::from(acacia_render::camera_is_converged(world, entity)) };
+        out.write(u8::from(acacia_render::camera_is_converged(world, entity)));
         StatusCode::Ok
     })
     .unwrap_or_else(|| {

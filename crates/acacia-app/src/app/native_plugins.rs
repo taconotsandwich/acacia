@@ -78,6 +78,10 @@ impl App {
     ///
     /// The shared library must export an `_acacia_manifest` symbol.
     /// Returns the library name on success.
+    ///
+    /// Loading runs the library's initializers in this process. This is the
+    /// engine's entry point for the project's own native plugins, which it
+    /// trusts as it trusts the project's scripts; pass no other library.
     #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
     pub fn load_dylib_plugin(
         &mut self,
@@ -112,16 +116,22 @@ impl App {
             .world
             .get_resource::<PluginLibraryNotifier>()
             .is_some_and(|notifier| notifier.register.is_some());
+        let registry = self.world.resource_mut::<DylibRegistry>();
+        // SAFETY: `path` is one of the project's native plugins, which this
+        // entry point loads as trusted code by contract (see the doc above), so
+        // its initializers and manifest function are the project's to vouch
+        // for.
         #[cfg(feature = "hot-reload")]
-        let image = if published {
-            self.world
-                .resource_mut::<DylibRegistry>()
-                .load_generation(path)?
-        } else {
-            self.world.resource_mut::<DylibRegistry>().load(path)?
-        };
+        let image = unsafe {
+            if published {
+                registry.load_generation(path)
+            } else {
+                registry.load(path)
+            }
+        }?;
+        // SAFETY: as above, `path` is a trusted project plugin.
         #[cfg(not(feature = "hot-reload"))]
-        let image = self.world.resource_mut::<DylibRegistry>().load(path)?;
+        let image = unsafe { registry.load(path) }?;
         let name = image.metadata().name.clone();
         self.world
             .resource_mut::<PluginLibraries>()
@@ -241,11 +251,14 @@ impl App {
         name: &str,
         path: &Path,
     ) -> Result<(), acacia_dylib::DylibError> {
-        let image = self
+        let registry = self
             .world
             .get_resource_mut::<DylibRegistry>()
-            .ok_or_else(|| acacia_dylib::DylibError::NotLoaded { name: name.into() })?
-            .reload(name, path)?;
+            .ok_or_else(|| acacia_dylib::DylibError::NotLoaded { name: name.into() })?;
+        // SAFETY: `path` is the rebuilt image of the project plugin `name`,
+        // which `load_dylib_plugin` already loaded as trusted project code; the
+        // new build carries the same trust.
+        let image = unsafe { registry.reload(name, path) }?;
         tracing::info!(
             "Hot-reloaded native plugin '{}' v{}",
             image.metadata().name,

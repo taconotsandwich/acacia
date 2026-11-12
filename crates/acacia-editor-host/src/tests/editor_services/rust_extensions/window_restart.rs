@@ -102,7 +102,7 @@ fn restart(placement: bool) {
 }
 
 #[test]
-fn corrupt_or_old_rust_window_state_is_ignored_with_one_console_report() {
+fn corrupt_or_unsupported_rust_window_state_is_dropped_once_with_one_console_report() {
     let fixture = Fixture::new();
     windows::source(&fixture, "first");
     fixture.build();
@@ -114,12 +114,21 @@ fn corrupt_or_old_rust_window_state_is_ignored_with_one_console_report() {
     )
     .unwrap();
     let file = std::path::Path::new(&location.file);
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    for bytes in [
-        b"corrupt".as_slice(),
-        b"AEWS\x00\x00\x01\x00obsolete".as_slice(),
-    ] {
-        std::fs::write(file, bytes).unwrap();
+    crate::managed_editor::write_rust_window_state(
+        &location,
+        "Rust",
+        &serde_json::json!({"windows": []}),
+    )
+    .unwrap();
+    let mut unsupported_version = std::fs::read(file).unwrap();
+    unsupported_version[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
+    // The last pass keeps the file the previous session saved over the
+    // unsupported one, so a dropped layout is reported only once.
+    for bytes in [Some(b"corrupt".to_vec()), Some(unsupported_version), None] {
+        let expected_reports = usize::from(bytes.is_some());
+        if let Some(bytes) = bytes {
+            std::fs::write(file, bytes).unwrap();
+        }
         let session = services(&fixture, &paths);
         fixture.install(&session);
         let snapshot = session.session().borrow().snapshot();
@@ -128,7 +137,7 @@ fn corrupt_or_old_rust_window_state_is_ignored_with_one_console_report() {
             .iter()
             .filter(|entry| entry.message.contains("window state could not be loaded"))
             .collect();
-        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert_eq!(reports.len(), expected_reports, "{reports:?}");
         assert!(
             session
                 .call_rust_editor(

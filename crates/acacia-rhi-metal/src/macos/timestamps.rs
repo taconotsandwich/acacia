@@ -7,15 +7,17 @@ use acacia_rhi::{
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::{NSObjectProtocol, NSRange, NSString};
 use objc2_metal::{
-    MTLBuffer, MTLCommonCounterSetTimestamp, MTLCounterSampleBuffer,
-    MTLCounterSampleBufferDescriptor, MTLCounterSamplingPoint, MTLCounterSet, MTLDevice,
-    MTLResourceOptions, MTLStorageMode,
+    MTLCommonCounterSetTimestamp, MTLCounterSampleBuffer, MTLCounterSampleBufferDescriptor,
+    MTLCounterSamplingPoint, MTLCounterSet, MTLDevice, MTLResourceOptions, MTLStorageMode,
 };
 use parking_lot::Mutex;
 
 use super::{
     device::MetalDevice,
-    resources::{NativeQuerySet, NativeQueryStorage, NativeTimestampQueries},
+    resources::{
+        MetalBuffer, MetalCounterSampleBuffer, NativeQuerySet, NativeQueryStorage,
+        NativeTimestampQueries,
+    },
 };
 
 mod calibration;
@@ -73,7 +75,7 @@ pub(crate) struct TimestampSupport {
     counter_set: Retained<ProtocolObject<dyn MTLCounterSet>>,
     pub(crate) mode: SamplingMode,
     pub(crate) calibration: calibration::Calibration,
-    scratch: Option<Retained<ProtocolObject<dyn MTLBuffer>>>,
+    scratch: Option<MetalBuffer>,
 }
 
 fn supported_mode(
@@ -115,9 +117,11 @@ fn timestamp_counter_set(
         .ok_or(TimestampRejection::TimestampCounterSetUnavailable)?
         .iter()
         .find(|set| {
-            // SAFETY: Metal exports this immutable NSString for the process lifetime.
-            set.name()
-                .isEqualToString(unsafe { MTLCommonCounterSetTimestamp })
+            set.name().isEqualToString(
+                // SAFETY: reading the extern static Metal exports; it holds an
+                // immutable NSString that lives for the process lifetime.
+                unsafe { MTLCommonCounterSetTimestamp },
+            )
         })
         .ok_or(TimestampRejection::TimestampCounterSetUnavailable)
 }
@@ -135,11 +139,10 @@ impl TimestampSupport {
         }
         let calibration = calibration::measure(device)?;
         let scratch = if mode == SamplingMode::Stage {
-            Some(
-                device
-                    .newBufferWithLength_options(4, MTLResourceOptions::StorageModePrivate)
-                    .ok_or(TimestampRejection::ScratchAllocationFailed)?,
-            )
+            let value = device
+                .newBufferWithLength_options(4, MTLResourceOptions::StorageModePrivate)
+                .ok_or(TimestampRejection::ScratchAllocationFailed)?;
+            Some(MetalBuffer::new(value, None))
         } else {
             None
         };
@@ -182,7 +185,7 @@ impl TimestampSupport {
             .map_err(|error| backend_error("timestamp_allocation", error.to_string()))?;
         Ok(NativeQuerySet {
             storage: NativeQueryStorage::Timestamp(NativeTimestampQueries {
-                buffer: value,
+                buffer: MetalCounterSampleBuffer::new(value),
                 last_writes: Arc::new(Mutex::new(vec![None; descriptor.count as usize])),
             }),
             descriptor: Arc::new(descriptor.clone()),

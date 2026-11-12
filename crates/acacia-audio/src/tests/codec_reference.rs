@@ -203,8 +203,8 @@ fn measure_flac_seek(rate: u32, channels: u16) {
             144_137,
         )
         .unwrap();
-    let monitor = steady.clone();
-    let mut reader = steady.claim().unwrap();
+    let monitor = steady.monitor();
+    let mut reader = steady.claim();
     let deadline = Instant::now() + Duration::from_secs(10);
     while monitor.buffered_frames() < 36_000 {
         assert!(Instant::now() < deadline, "steady stream did not fill");
@@ -225,13 +225,14 @@ fn measure_flac_seek(rate: u32, channels: u16) {
             180 * u64::from(rate),
         )
         .unwrap();
+    let seek_monitor = seeked.monitor();
     let quantum = Duration::from_secs_f64(512.0 / 48_000.0);
     let mut next_callback = started;
     let mut output = [0.0; 1_024];
     let mut missing = 0;
     let mut max_gap = Duration::ZERO;
     let mut last_callback = started;
-    while seeked.buffered_frames() < 18_000 {
+    while seek_monitor.buffered_frames() < 18_000 {
         assert!(
             started.elapsed() < Duration::from_secs(45),
             "seek did not finish"
@@ -256,6 +257,7 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     assert_eq!(diagnostics.snapshot().voices_rejected, 0);
     drop(reader);
     drop(monitor);
+    drop(seek_monitor);
     drop(seeked);
     drop(driver);
 }

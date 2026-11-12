@@ -26,7 +26,7 @@ use crate::manifest::assemble_authoring_manifest;
 /// project selects.
 const PACKAGE_OWNER: &str = "acacia-test-package";
 const PACKAGE_EXTENSION: &str = "acacia-test-package.ui";
-const PACKAGE_SCHEMA_VERSION: u32 = 3;
+const PACKAGE_SCHEMA_VERSION: u32 = u32::MAX;
 
 /// What the import calls a document: the file it read.
 const DOCUMENT_PATH: &str = "assets/ui/panel.html";
@@ -360,24 +360,25 @@ fn stale_or_authored_bytes_are_refused_rather_than_reparsed() {
     let mut bytes = compiled(&manifest).to_bytes();
 
     // The envelope is the magic, the format version, and the type name; the
-    // payload behind it opens with the schema version, which is one byte while
-    // it is under 128. Bytes from another version of the compiler are rebuilt,
-    // never interpreted.
+    // payload behind it opens with the schema version as a postcard varint,
+    // which is one byte while it is under 128. Bytes from another version of
+    // the compiler are rebuilt, never interpreted.
     const ENVELOPE_HEADER: usize = 4 + 2 + 4;
+    const MAX_SCHEMA_VERSION_VARINT: [u8; 5] = [0xFF, 0xFF, 0xFF, 0xFF, 0x0F];
     let schema_version = ENVELOPE_HEADER + CompiledUiDocument::TYPE_NAME.len();
     assert_eq!(
         u32::from(bytes[schema_version]),
         COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
         "the payload opens with the schema version it was written under"
     );
-    bytes[schema_version] += 1;
+    bytes.splice(schema_version..=schema_version, MAX_SCHEMA_VERSION_VARINT);
 
     let Err(CompiledUiDocumentError::UnsupportedSchemaVersion { found, expected }) =
         CompiledUiDocument::from_bytes(&bytes)
     else {
         panic!("a document from another schema version is refused");
     };
-    assert_eq!(found, COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1);
+    assert_eq!(found, u32::MAX);
     assert_eq!(expected, COMPILED_UI_DOCUMENT_SCHEMA_VERSION);
 
     // And there is no falling back to the source. This crate holds the only

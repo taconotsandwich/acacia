@@ -1,5 +1,10 @@
 use acacia_audio::testing::MixerEngine;
-use std::{env, ffi::OsString, fs, path::Path, time::Duration};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::Duration,
+};
 
 use acacia_app::App;
 use acacia_audio::{AudioClock, AudioCommand, AudioConfig, AudioState, VoiceState};
@@ -24,16 +29,71 @@ const ELEMENT_ID: &str = "packed-video";
 const AUDIO_FRAMES_PER_PUMP: usize = 240;
 const AUDIO_CHANNELS: usize = 2;
 const SIGNAL_TIMEOUT: Duration = Duration::from_secs(10);
+const CHILD_DATA_DIR_ENV: &str = "ACACIA_VIDEO_PACKED_DATA_DIR";
+const CHILD_TEMP_DIR_ENV: &str = "ACACIA_VIDEO_PLAYBACK_TEMP_DIR";
 
 #[test]
 #[ignore = "builds a native package and drives packed video through its complete lifecycle"]
 fn packed_catalog_drives_full_player_lifecycle() {
     let package = build::build_current_package();
-    let catalog = packed_catalog(&package.data_dir);
-    let playback_temp = DedicatedPlaybackTemp::override_process_temp();
-    let process_baseline = process_state::ProcessBaseline::capture(&package.data_dir);
-    let mut player = PlayerHarness::new(&package.data_dir, catalog);
-    let idle_baseline = process_state::ProcessBaseline::capture(&package.data_dir);
+    let playback_temp = tempfile::Builder::new()
+        .prefix("acacia-video-playback-temp-")
+        .tempdir()
+        .expect("create dedicated video playback temp directory");
+    let child = format!(
+        "{}::packed_catalog_player_lifecycle_child",
+        module_path!().strip_prefix("acacia_video::").unwrap()
+    );
+    // The child gets the dedicated directory as its standard temp location, so
+    // any temporary file playback creates lands where the child can see it.
+    let mut command = Command::new(env::current_exe().expect("locate the test binary"));
+    command
+        .args(["--ignored", "--exact", &child, "--nocapture"])
+        .env(CHILD_DATA_DIR_ENV, &package.data_dir)
+        .env(CHILD_TEMP_DIR_ENV, playback_temp.path());
+    for key in ["TMPDIR", "TMP", "TEMP"] {
+        command.env(key, playback_temp.path());
+    }
+    let output = command
+        .output()
+        .expect("run the packed video lifecycle child");
+    assert!(
+        output.status.success(),
+        "packed video lifecycle child failed\n{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_playback_temp_empty(playback_temp.path());
+    playback_temp
+        .close()
+        .expect("remove empty dedicated video playback temp directory");
+    package
+        .close()
+        .expect("remove packed video staging directory without open handles");
+}
+
+#[test]
+#[ignore = "runs inside packed_catalog_drives_full_player_lifecycle with a dedicated temp directory"]
+fn packed_catalog_player_lifecycle_child() {
+    let Some(data_dir) = env::var_os(CHILD_DATA_DIR_ENV).map(PathBuf::from) else {
+        return;
+    };
+    let playback_temp = PathBuf::from(
+        env::var_os(CHILD_TEMP_DIR_ENV).expect("the parent names the playback temp directory"),
+    );
+    assert_eq!(
+        env::temp_dir()
+            .canonicalize()
+            .expect("canonicalize the child's process temp directory"),
+        playback_temp
+            .canonicalize()
+            .expect("canonicalize dedicated playback temp directory"),
+        "standard temporary paths did not resolve to the dedicated playback directory"
+    );
+    let catalog = packed_catalog(&data_dir);
+    let process_baseline = process_state::ProcessBaseline::capture(&data_dir);
+    let mut player = PlayerHarness::new(&data_dir, catalog);
+    let idle_baseline = process_state::ProcessBaseline::capture(&data_dir);
 
     player.wait_until(
         "a decoded first frame with 64x64 dimensions",
@@ -184,13 +244,10 @@ fn packed_catalog_drives_full_player_lifecycle() {
         },
     );
     player.shutdown_app();
-    idle_baseline.assert_restored(&package.data_dir, "App::shutdown");
+    idle_baseline.assert_restored(&data_dir, "App::shutdown");
     drop(player);
-    process_baseline.assert_restored(&package.data_dir, "dropping the player App");
-    playback_temp.assert_empty_and_close();
-    package
-        .close()
-        .expect("remove packed video staging directory without open handles");
+    process_baseline.assert_restored(&data_dir, "dropping the player App");
+    assert_playback_temp_empty(&playback_temp);
 }
 
 fn packed_catalog(data_dir: &Path) -> BinaryCatalog {
@@ -365,7 +422,7 @@ impl PlayerHarness {
             .count()
     }
 
-    fn mixer_voice(&self) -> Option<(usize, VoiceState)> {
+    fn mixer_voice(&self) -> Option<(u64, VoiceState)> {
         let voice = self.mixer.active_voices.iter().next()?;
         Some((voice.playback_position, voice.state))
     }
@@ -426,87 +483,18 @@ impl PlayerHarness {
     }
 }
 
-struct DedicatedPlaybackTemp {
-    directory: Option<tempfile::TempDir>,
-    previous: Vec<(&'static str, Option<OsString>)>,
-    restored: bool,
-}
-
-impl DedicatedPlaybackTemp {
-    fn override_process_temp() -> Self {
-        let directory = tempfile::Builder::new()
-            .prefix("acacia-video-playback-temp-")
-            .tempdir()
-            .expect("create dedicated video playback temp directory");
-        let previous = ["TMPDIR", "TMP", "TEMP"]
-            .into_iter()
-            .map(|key| (key, env::var_os(key)))
-            .collect::<Vec<_>>();
-        for (key, _) in &previous {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { env::set_var(key, directory.path()) };
-        }
-        assert_eq!(
-            env::temp_dir()
-                .canonicalize()
-                .expect("canonicalize overridden process temp directory"),
-            directory
-                .path()
-                .canonicalize()
-                .expect("canonicalize dedicated playback temp directory"),
-            "standard temporary paths did not resolve to the dedicated playback directory"
-        );
-        Self {
-            directory: Some(directory),
-            previous,
-            restored: false,
-        }
-    }
-
-    fn assert_empty_and_close(mut self) {
-        let directory = self
-            .directory
-            .as_ref()
-            .expect("dedicated playback temp directory remains owned");
-        let mut entries = fs::read_dir(directory.path()).unwrap_or_else(|error| {
-            panic!(
-                "read dedicated playback temp directory {}: {error}",
-                directory.path().display()
-            )
-        });
-        assert!(
-            entries.next().is_none(),
-            "video playback left a temporary file in {}",
-            directory.path().display()
-        );
-        self.restore_environment();
-        self.directory
-            .take()
-            .expect("dedicated playback temp directory remains owned")
-            .close()
-            .expect("remove empty dedicated video playback temp directory");
-    }
-
-    fn restore_environment(&mut self) {
-        if self.restored {
-            return;
-        }
-        for (key, value) in &self.previous {
-            match value {
-                // FIXME: Audit that the environment access only happens in single-threaded code.
-                Some(value) => unsafe { env::set_var(key, value) },
-                // FIXME: Audit that the environment access only happens in single-threaded code.
-                None => unsafe { env::remove_var(key) },
-            }
-        }
-        self.restored = true;
-    }
-}
-
-impl Drop for DedicatedPlaybackTemp {
-    fn drop(&mut self) {
-        self.restore_environment();
-    }
+fn assert_playback_temp_empty(directory: &Path) {
+    let mut entries = fs::read_dir(directory).unwrap_or_else(|error| {
+        panic!(
+            "read dedicated playback temp directory {}: {error}",
+            directory.display()
+        )
+    });
+    assert!(
+        entries.next().is_none(),
+        "video playback left a temporary file in {}",
+        directory.display()
+    );
 }
 
 fn build_canvas(markup: &str) -> acacia_ui::MountedUiInstance {

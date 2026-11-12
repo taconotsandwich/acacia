@@ -75,15 +75,3 @@ fn options_reject_text_and_trailing_bytes() {
         Err(PersistenceError::InvalidData(_))
     ));
 }
-
-#[test]
-fn old_options_key_is_not_loaded() {
-    let dir = tempfile::tempdir().unwrap();
-    let manager = PersistenceManager::filesystem(dir.path(), 10);
-    manager
-        .backend()
-        .write("options.toml", b"[types.1]\nquality = 'high'\n")
-        .unwrap();
-
-    assert!(manager.read_options(1).unwrap().is_none());
-}

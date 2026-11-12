@@ -5,6 +5,8 @@
 //! `acacia_editor_rs::package_asset!("<path>")`. Its windows then load it as
 //! `package://<package>/<path>`, in every editor that links the crate.
 
+#![forbid(unsafe_code)]
+
 use std::path::{Path, PathBuf};
 
 /// The folder under `OUT_DIR` that `acacia_editor_rs::package_asset!` embeds

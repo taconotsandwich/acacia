@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use acacia_ecs::World;
-use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+use acacia_script_cs::ffi::world_ptr::enter_world;
 use acacia_script_cs::hosting::abi::{MANAGED_ABI_V1, ManagedHostKind};
 use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
 
@@ -104,32 +104,6 @@ fn emit_engine_metadata() -> EngineMetadata {
     }
 }
 
-struct ScopedEnvironmentVariable {
-    name: &'static str,
-    previous: Option<std::ffi::OsString>,
-}
-
-impl ScopedEnvironmentVariable {
-    fn set(name: &'static str, value: &std::ffi::OsStr) -> Self {
-        let previous = std::env::var_os(name);
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(name, value) };
-        Self { name, previous }
-    }
-}
-
-impl Drop for ScopedEnvironmentVariable {
-    fn drop(&mut self) {
-        if let Some(previous) = &self.previous {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::set_var(self.name, previous) };
-        } else {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var(self.name) };
-        }
-    }
-}
-
 #[test]
 #[ignore = "publishes an engine NativeAOT library end-to-end (dotnet + ILC); run through the \
             acacia-script-cs NativeAOT breadth step"]
@@ -205,19 +179,16 @@ fn retain_native_registration_exports() {
 fn nativeaot_load_and_init() {
     retain_native_registration_exports();
     let metadata = emit_engine_metadata();
-    let _field_map_path = ScopedEnvironmentVariable::set(
-        "ACACIA_MANAGED_FIELD_MAP_PATH",
-        metadata.field_map.as_os_str(),
-    );
     let build = build_nativeaot();
     let runtime = NativeAotRuntime::load(&build.library).expect("should load NativeAOT library");
     let mut world = World::new();
-    let world_guard =
-        enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
-    let (dispatcher, data_dispatcher) = runtime
-        .initialize(ManagedHostKind::Player)
-        .expect("managed init should succeed");
-    drop(world_guard);
+    let (data_dispatcher, dispatcher) = enter_world(&mut world, |_| {
+        let (dispatcher, data_dispatcher) = runtime
+            .initialize(ManagedHostKind::Player, Some(&metadata.field_map))
+            .expect("managed init should succeed");
+        (data_dispatcher, dispatcher)
+    })
+    .expect("no world is bound");
     assert!(
         world
             .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
@@ -236,7 +207,7 @@ fn nativeaot_load_and_init() {
 fn nativeaot_version() {
     let build = build_nativeaot();
     let runtime = NativeAotRuntime::load(&build.library).unwrap();
-    let version = unsafe { (runtime.version)() };
+    let version = (runtime.version)();
     assert_eq!(version, MANAGED_ABI_V1);
 }
 

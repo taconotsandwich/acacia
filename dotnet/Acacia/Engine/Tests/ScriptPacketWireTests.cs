@@ -71,6 +71,17 @@ public sealed class ScriptPacketWireTests
         Assert.Throws<InvalidDataException>(() => ScriptPacketWire.ReadHeader(packet));
     }
 
+    [Fact]
+    public void HeaderOfAnotherAbiVersionIsRefused()
+    {
+        byte[] packet = BuildErrorResponse(68, 64, 4);
+        packet[4] = 0xFF;
+        packet[5] = 0xFF;
+
+        var error = Assert.Throws<InvalidDataException>(() => ScriptPacketWire.ReadHeader(packet));
+        Assert.Equal($"Script packet ABI: unsupported version {ushort.MaxValue}; expected 1.", error.Message);
+    }
+
     private static byte[] BuildErrorResponse(
         int usedBytes,
         int payloadOffset,

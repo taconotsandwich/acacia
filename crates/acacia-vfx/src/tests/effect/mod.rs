@@ -9,15 +9,12 @@ use crate::parameters::ParameterValue;
 use crate::sub_emitter::SubEmitterEvent;
 use crate::value::{ParticleColor, ParticleValue, RandomMode};
 
-fn decode(text: &str) -> Result<DecodedEffect, EffectDecodeError> {
+fn decode(text: &str) -> Result<ParticleEffect, EffectDecodeError> {
     decode_effect(toml::from_str::<acacia_binary::Value>(text).expect("document parses"))
 }
 
-fn decode_v2(text: &str) -> ParticleEffect {
-    let decoded = decode(text).unwrap_or_else(|error| panic!("{error}"));
-    assert_eq!(decoded.source_schema, CURRENT_SCHEMA);
-    assert!(decoded.warnings.is_empty(), "{:?}", decoded.warnings);
-    decoded.effect
+fn decode_ok(text: &str) -> ParticleEffect {
+    decode(text).unwrap_or_else(|error| panic!("{error}"))
 }
 
 fn sample_effect() -> ParticleEffect {
@@ -150,7 +147,7 @@ fn a_full_effect_round_trips_through_toml_json_and_binary() {
     let effect = sample_effect();
 
     let text = toml::to_string(&effect).expect("serialize to TOML");
-    assert_eq!(decode_v2(&text), effect, "TOML:\n{text}");
+    assert_eq!(decode_ok(&text), effect, "TOML:\n{text}");
 
     let json = serde_json::to_string(&effect).expect("serialize to JSON");
     let parsed: ParticleEffect = serde_json::from_str(&json).expect("deserialize from JSON");
@@ -169,16 +166,16 @@ fn a_full_effect_round_trips_through_toml_json_and_binary() {
 #[test]
 fn written_documents_lead_with_the_current_schema() {
     let text = toml::to_string(&ParticleEffect::default()).expect("serialize");
-    assert!(text.starts_with("schema = 2\n"), "{text}");
-    assert_eq!(decode_v2(&text), ParticleEffect::default());
+    assert!(text.starts_with("schema = 1\n"), "{text}");
+    assert_eq!(decode_ok(&text), ParticleEffect::default());
 }
 
 #[test]
 fn values_read_bare_numbers_and_tagged_tables() {
-    let effect = decode_v2(
+    let effect = decode_ok(
         r#"
 type = "acacia.vfx.particleeffect"
-schema = 2
+schema = 1
 
 [[parameters]]
 name = "power"
@@ -233,18 +230,18 @@ size = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 0.2 }, { t = 1.0, 
 }
 
 #[test]
-fn schema_2_rejects_unknown_keys_at_every_level() {
+fn documents_reject_unknown_keys_at_every_level() {
     let cases = [
-        "schema = 2\nspawn_rate = 1.0\n",
-        "schema = 2\n[lifecycle]\nloop = true\n",
-        "schema = 2\n[[modifiers]]\ntype = \"Gravity\"\nstrength = 1.0\n",
-        "schema = 2\n[initial]\nspeed = { mode = \"Range\", min = 1.0, max = 2.0, seed = 3 }\n",
-        "schema = 2\n[collision]\nmode = \"World\"\nbounciness = 1.0\n",
-        "schema = 2\n[render.trail]\nlength = 1.0\n",
+        "schema = 1\nspawn_rate = 1.0\n",
+        "schema = 1\n[lifecycle]\nloop = true\n",
+        "schema = 1\n[[modifiers]]\ntype = \"Gravity\"\nstrength = 1.0\n",
+        "schema = 1\n[initial]\nspeed = { mode = \"Range\", min = 1.0, max = 2.0, seed = 3 }\n",
+        "schema = 1\n[collision]\nmode = \"World\"\nbounciness = 1.0\n",
+        "schema = 1\n[render.trail]\nlength = 1.0\n",
     ];
     for case in cases {
         match decode(case) {
-            Err(EffectDecodeError::Malformed { schema: 2, .. }) => {}
+            Err(EffectDecodeError::Malformed { schema: 1, .. }) => {}
             other => panic!("{case:?} must be refused, got {other:?}"),
         }
     }
@@ -253,108 +250,27 @@ fn schema_2_rejects_unknown_keys_at_every_level() {
 #[test]
 fn unsupported_schemas_are_refused() {
     assert_eq!(
-        decode("schema = 3\n"),
-        Err(EffectDecodeError::UnsupportedSchema { found: 3 })
+        decode(&format!("schema = {}\n", u32::MAX)),
+        Err(EffectDecodeError::UnsupportedSchema {
+            found: i64::from(u32::MAX)
+        })
     );
     assert!(matches!(
-        decode("schema = 1\n"),
-        Err(EffectDecodeError::Malformed { .. })
-    ));
-    assert!(matches!(
-        decode("schema = \"2\"\n"),
+        decode("schema = \"1\"\n"),
         Err(EffectDecodeError::InvalidSchema(_))
     ));
     assert_eq!(
-        decode_effect(acacia_binary::Value::Integer(2)),
+        decode_effect(acacia_binary::Value::Integer(1)),
         Err(EffectDecodeError::NotATable)
     );
 }
 
-/// The upgraded effect as a current-schema JSON document, preceded by every
-/// warning the upgrade reported.
-fn migration_report(text: &str) -> String {
-    let decoded = decode(text).unwrap_or_else(|error| panic!("{error}"));
-    assert_eq!(decoded.source_schema, 1);
-    let mut report = String::new();
-    for warning in &decoded.warnings {
-        report.push_str("warning: ");
-        report.push_str(warning);
-        report.push('\n');
-    }
-    report.push('\n');
-    report.push_str(&serde_json::to_string_pretty(&decoded.effect).expect("serialize"));
-    report.push('\n');
-    // Whatever the upgrade produced reads back as the same current document.
-    let text = toml::to_string(&decoded.effect).expect("serialize");
-    assert_eq!(decode_v2(&text), decoded.effect);
-    report
-}
-
 #[test]
-fn v1_sparks_upgrade() {
-    insta::assert_snapshot!(migration_report(include_str!("v1/sparks.toml")));
-}
-
-#[test]
-fn v1_minimal_upgrade() {
-    insta::assert_snapshot!(migration_report(include_str!("v1/minimal.toml")));
-}
-
-#[test]
-fn v1_repeating_bursts_count_every_fire() {
-    let effect = decode(include_str!("v1/sparks.toml")).unwrap().effect;
-    let bursts = &effect.emission.bursts;
-    // `cycles = 2` meant two *extra* fires.
-    assert_eq!(bursts[0].cycles, 3);
-    assert_eq!(bursts[0].interval, 0.5);
-    // Without a positive interval every repeat landed on the first fire.
-    assert_eq!(bursts[1].cycles, 1);
-}
-
-#[test]
-fn v1_collision_turns_world_queries_on_only_when_something_reads_them() {
-    let sparks = decode(include_str!("v1/sparks.toml")).unwrap().effect;
-    assert_eq!(
-        sparks.collision.mode,
-        CollisionMode::World,
-        "collision events"
+fn a_document_without_a_schema_is_refused_naming_the_key() {
+    let error = decode("[lifecycle]\nmax_particles = 8\n").expect_err("schema is required");
+    assert!(
+        matches!(error, EffectDecodeError::Malformed { schema: 1, .. }),
+        "{error:?}"
     );
-    let minimal = decode(include_str!("v1/minimal.toml")).unwrap().effect;
-    assert_eq!(minimal.collision.mode, CollisionMode::None);
-    assert!(!minimal.collision.response);
-    assert_eq!(minimal.collision.layers, u32::MAX);
-
-    let responds = decode(
-        "spawn_rate = 1.0\nspeed_range = [1.0, 1.0]\nlifetime_range = [1.0, 1.0]\nmax_particles = 8\n[collision]\nresponse = true\n",
-    )
-    .unwrap()
-    .effect;
-    assert_eq!(responds.collision.mode, CollisionMode::World);
-    assert!(responds.collision.response);
-}
-
-#[test]
-fn v1_trails_keep_their_taper() {
-    let base = "spawn_rate = 1.0\nspeed_range = [1.0, 1.0]\nlifetime_range = [1.0, 1.0]\nmax_particles = 8\n";
-    let trail = decode(&format!("{base}render_mode = \"Trail\"\n"))
-        .unwrap()
-        .effect;
-    let width = &trail.render.trail.width;
-    assert_ne!(width, &TrailConfig::default().width, "{width:?}");
-    let ParticleValue::Curve { curve, .. } = width else {
-        panic!("a v1 trail tapers along a curve: {width:?}");
-    };
-    assert_eq!(curve.sample(0.0), 1.0);
-    assert_eq!(curve.sample(1.0), 0.0);
-    // Every other v1 render mode keeps the default trail settings.
-    let plain = decode(base).unwrap().effect;
-    assert_eq!(plain.render.trail, TrailConfig::default());
-}
-
-#[test]
-fn v1_documents_missing_a_required_key_are_malformed() {
-    assert!(matches!(
-        decode("spawn_rate = 1.0\n"),
-        Err(EffectDecodeError::Malformed { schema: 1, .. })
-    ));
+    assert!(error.to_string().contains("`schema`"), "{error}");
 }

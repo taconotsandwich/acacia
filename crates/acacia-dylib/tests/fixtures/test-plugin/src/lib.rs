@@ -32,7 +32,7 @@ const FIXTURE_DECLARATION: &[u8] = br#"{
     "settings_schema":{}
 }"#;
 
-static IMPORTERS: [NativeImporterDeclaration; 1] = [NativeImporterDeclaration {
+const IMPORTERS: &[NativeImporterDeclaration] = &[NativeImporterDeclaration {
     declaration: NativeBytes::from_static(FIXTURE_DECLARATION),
     invoke: Some(invoke_fixture),
 }];
@@ -89,6 +89,10 @@ impl Importer for FixtureImporter {
     }
 }
 
+/// # Safety
+///
+/// A non-empty `request` must name `len` readable bytes for the call, as
+/// `NativeBytes` requires of host requests.
 unsafe extern "C-unwind" fn invoke_fixture(request: NativeBytes) -> NativeImporterResponse {
     let request_bytes = match copy_request_bytes(request) {
         Ok(bytes) => bytes,
@@ -118,6 +122,8 @@ fn copy_request_bytes(request: NativeBytes) -> Result<Vec<u8>, String> {
     if request.len > isize::MAX as usize {
         return Err("request length exceeds isize::MAX".to_owned());
     }
+    // SAFETY: the pointer is non-null and the length is at most isize::MAX
+    // (checked above), and the host keeps request bytes valid for the callback.
     Ok(unsafe { std::slice::from_raw_parts(request.data, request.len) }.to_vec())
 }
 

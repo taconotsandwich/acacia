@@ -296,3 +296,6 @@ libc.workspace = true
 [build-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
+
+[lints]
+workspace = true

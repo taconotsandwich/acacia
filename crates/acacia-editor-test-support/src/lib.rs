@@ -4,6 +4,8 @@
 //! formats. Each editor surface adapts these operations to its current API, so
 //! protocol refactors change an adapter rather than preserving an old contract.
 
+#![forbid(unsafe_code)]
+
 use std::path::Path;
 
 pub const CREATED_NODE_NAME: &str = "Parity Node";

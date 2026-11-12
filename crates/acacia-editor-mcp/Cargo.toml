@@ -24,3 +24,6 @@ acacia-editor-test-support = { path = "../acacia-editor-test-support" }
 rmcp = { workspace = true, features = ["client", "transport-streamable-http-client-reqwest"] }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["process", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

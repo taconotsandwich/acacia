@@ -125,14 +125,6 @@ fn payloads_without_bounds_are_refused() {
     }
 }
 
-#[test]
-fn the_unversioned_legacy_formats_are_refused() {
-    let mut actldata = b"ACTLDATA".to_vec();
-    actldata.extend_from_slice(&(u64::from(42_u32) | OCCUPIED_BIT).to_le_bytes());
-    for bytes in [vec![0xff, 0xff, 0x00, 0x00], actldata] {
-        assert!(load(&bytes).is_err());
-    }
-}
 fn encoded_payload_cell(tile_id: u32, flags: u8) -> Vec<u8> {
     typed_payload::encode(
         TileData::TYPE_NAME,

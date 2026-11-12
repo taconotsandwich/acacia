@@ -33,14 +33,14 @@ fn every_runtime_execution_dimension_must_match_exactly() {
 }
 
 #[test]
-fn duplicate_unknown_and_legacy_runtime_tags_are_rejected() {
+fn duplicate_and_unknown_runtime_tags_are_rejected() {
     let metadata = metadata("runtime-evidence-001");
     for extra in [
         "randomness:none",
         "timestep:1/60",
         "adapter:future",
         "capability:future",
-        "deterministic",
+        "smoke",
     ] {
         let mut runtime_tags = tags(metadata.scenario_id.as_str());
         runtime_tags.push(extra.to_owned());
@@ -49,6 +49,10 @@ fn duplicate_unknown_and_legacy_runtime_tags_are_rejected() {
             "runtime tag `{extra}` was not rejected"
         );
     }
+    let mut runtime_tags = tags(metadata.scenario_id.as_str());
+    runtime_tags.push("smoke".to_owned());
+    let error = validate(&metadata, &runtime_tags).unwrap_err();
+    assert!(error.contains("unknown tag `@smoke`"), "{error}");
 }
 
 #[test]

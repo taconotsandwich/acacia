@@ -104,17 +104,11 @@ pub(crate) struct GpuParticleState {
     #[cfg(feature = "particles3d")]
     draw_meshes: HashMap<AssetId, DrawMesh>,
     trail_indices: acacia_gpu::api::Buffer,
+    #[cfg(not(target_arch = "wasm32"))]
     readback: AliveReadback,
-    /// Frames executed, for the readback cadence.
-    frame: u64,
     /// Emitters already warned about not fitting the memory budget.
     rejected: HashSet<GpuEmitterId>,
 }
-
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for GpuParticleState {}
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for GpuParticleState {}
 
 impl Resource for GpuParticleState {}
 
@@ -156,8 +150,8 @@ impl GpuParticleState {
             #[cfg(feature = "particles3d")]
             draw_meshes: HashMap::new(),
             trail_indices,
+            #[cfg(not(target_arch = "wasm32"))]
             readback: AliveReadback::default(),
-            frame: 0,
             rejected: HashSet::new(),
         })
     }

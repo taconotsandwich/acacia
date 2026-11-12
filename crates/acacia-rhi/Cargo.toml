@@ -9,3 +9,6 @@ bitflags.workspace = true
 raw-window-handle.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+
+[lints]
+workspace = true

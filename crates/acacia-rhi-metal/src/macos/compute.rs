@@ -115,9 +115,12 @@ impl MetalDevice {
                         &groups,
                         &immediates[..pipeline.descriptor.immediate_data_size as usize],
                     )?;
+                    // SAFETY: core validation proved the indirect buffer's usage and that its 12
+                    // argument bytes lie inside it at this offset, and the workgroup size comes
+                    // from the validated compute ABI.
                     unsafe {
                         encoder.dispatchThreadgroupsWithIndirectBuffer_indirectBufferOffset_threadsPerThreadgroup(
-                            &buffer.value,
+                            buffer.value.argument(),
                             *offset as usize,
                             mtl_size(
                                 pipeline

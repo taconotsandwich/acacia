@@ -2,6 +2,8 @@
 //! the BVH spatial index. Immutable after construction. The runtime shares it
 //! via [`std::sync::Arc`] for thread-safe queries.
 
+use std::ops::Range;
+
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -198,16 +200,24 @@ impl NavMesh3D {
     /// Slice of portals whose `from_cluster` matches `cluster`. Empty when the
     /// cluster has no outgoing portals or the navmesh has no cluster index.
     pub fn portals_from(&self, cluster: ClusterId) -> &[ClusterPortal] {
+        &self.cluster_portals[self.portal_indices_from(cluster)]
+    }
+
+    /// Indices into [`Self::cluster_portals`] of the portals whose
+    /// `from_cluster` matches `cluster`, the range [`Self::portals_from`]
+    /// slices. Empty when the cluster has no outgoing portals or the navmesh
+    /// has no cluster index.
+    pub fn portal_indices_from(&self, cluster: ClusterId) -> Range<usize> {
         let idx = cluster as usize;
         if idx + 1 >= self.cluster_portal_offsets.len() {
-            return &[];
+            return 0..0;
         }
         let start = self.cluster_portal_offsets[idx] as usize;
         let end = self.cluster_portal_offsets[idx + 1] as usize;
         if end > self.cluster_portals.len() || start > end {
-            return &[];
+            return 0..0;
         }
-        &self.cluster_portals[start..end]
+        start..end
     }
 
     /// Replace the mesh's geometry with hand-authored data and a freshly

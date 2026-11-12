@@ -13,7 +13,7 @@ use super::{
     worker_host::{PreparedWorkerHost, prepare_worker_host},
 };
 use crate::{
-    executable_artifact::{ExecutableRole, RequiredExecutableArtifact},
+    executable_artifact::{ExecutableLocations, ExecutableRole, RequiredExecutableArtifact},
     scenario::{
         ScenarioScope,
         adapters::PlatformBuildAdapter,
@@ -38,21 +38,22 @@ impl PlatformBuildWorkerOwnership {
     fn prepare(
         workspace_root: &Path,
         scenario_root: &Path,
+        executables: &ExecutableLocations,
         case: PlatformBuildCase,
     ) -> Result<Self, String> {
-        let retained_test_executable =
-            RequiredExecutableArtifact::from_environment(ExecutableRole::AcceptanceTest)
-                .map_err(|error| format!("capture platform-build acceptance worker: {error}"))?;
-        let retained_import_worker =
-            RequiredExecutableArtifact::from_environment(ExecutableRole::ImportWorker)
-                .map_err(|error| format!("capture platform-build import worker: {error}"))?;
+        let retained_test_executable = executables
+            .capture(ExecutableRole::AcceptanceTest)
+            .map_err(|error| format!("capture platform-build acceptance worker: {error}"))?;
+        let retained_import_worker = executables
+            .capture(ExecutableRole::ImportWorker)
+            .map_err(|error| format!("capture platform-build import worker: {error}"))?;
         let retained_wasm_bindgen = if case == PlatformBuildCase::WebRelease {
             Some(
-                RequiredExecutableArtifact::from_environment(ExecutableRole::WasmBindgen).map_err(
-                    |error| {
+                executables
+                    .capture(ExecutableRole::WasmBindgen)
+                    .map_err(|error| {
                         format!("capture exact platform-build wasm-bindgen executable: {error}")
-                    },
-                )?,
+                    })?,
             )
         } else {
             None
@@ -163,7 +164,12 @@ pub(in crate::scenario) fn execute(
         ));
     }
 
-    let ownership = PlatformBuildWorkerOwnership::prepare(&workspace_root, &scenario_root, case)?;
+    let ownership = PlatformBuildWorkerOwnership::prepare(
+        &workspace_root,
+        &scenario_root,
+        scope.cleanup_resources.executables(),
+        case,
+    )?;
     let worker_paths = ownership.execution_paths();
     let expected_probe_id = scope.platform_build()?.probe_id()?;
     let expected_android_sdk_root = scope.platform_build()?.android_sdk_root()?;

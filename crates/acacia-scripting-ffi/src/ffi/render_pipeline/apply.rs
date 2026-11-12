@@ -1,8 +1,9 @@
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{PipelineConfig, RenderPipeline};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::{StatusCode, report};
 
 use super::builder::build_pipeline_from_config;
 use super::replacement::apply_built_pipeline;
@@ -11,18 +12,17 @@ use super::replacement::apply_built_pipeline;
 ///
 /// # Safety
 ///
-/// `config_ptr` must point to `config_len` bytes of binary-value data.
+/// `config_ptr` points to `config_len` readable bytes, or `config_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_apply_config(
     config_ptr: *const u8,
     config_len: i32,
 ) -> StatusCode {
-    if config_ptr.is_null() || config_len < 0 {
-        set_last_error("invalid render pipeline config pointer or length");
-        return StatusCode::InvalidArgument;
-    }
-
-    let config_bytes = unsafe { std::slice::from_raw_parts(config_ptr, config_len as usize) };
+    // SAFETY: C# passes `config_ptr` as `config_len` readable bytes.
+    let config_bytes = match unsafe { slice(config_ptr, config_len) } {
+        Ok(bytes) => bytes,
+        Err(err) => return report("config_ptr", err),
+    };
     let config = match PipelineConfig::from_binary(config_bytes) {
         Ok(config) => config,
         Err(err) => {

@@ -1,46 +1,64 @@
-use acacia_scripting_core::{StatusCode, error_buffer::set_last_error};
+use core::mem::MaybeUninit;
+
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_scripting_core::error_buffer::{report, set_last_error};
 
 pub(super) fn invalid(message: &str) -> StatusCode {
     set_last_error(message);
     StatusCode::InvalidArgument
 }
 
-pub(super) unsafe fn name<'a>(data: *const u8, len: i32) -> Result<&'a str, StatusCode> {
-    if data.is_null() || len <= 0 {
-        return Err(invalid("audio name must be nonempty UTF-8"));
+/// The audio name a script passed as `arg`: it must be nonempty.
+pub(super) fn name<'a>(
+    arg: &'static str,
+    text: Result<&'a str, ArgError>,
+) -> Result<&'a str, StatusCode> {
+    match text {
+        Ok("") => Err(invalid("audio name must be nonempty UTF-8")),
+        Ok(text) => Ok(text),
+        Err(err) => Err(report(arg, err)),
     }
-    let bytes = unsafe { std::slice::from_raw_parts(data, len as usize) };
-    std::str::from_utf8(bytes).map_err(|_| invalid("audio name is not valid UTF-8"))
 }
 
-pub(super) unsafe fn write<T>(out: *mut T, result: Result<T, StatusCode>) -> StatusCode {
+/// The output slot a script passed as `out`, refused when null.
+pub(super) fn output<T>(out: Out<'_, T>) -> Result<Out<'_, T>, StatusCode> {
     if out.is_null() {
-        return invalid("audio output pointer is null");
+        return Err(report("out", ArgError::Null { len: None }));
     }
+    Ok(out)
+}
+
+/// Writes the successful `result` to `out`.
+pub(super) fn write<T>(out: Out<'_, T>, result: Result<T, StatusCode>) -> StatusCode {
+    let out = match output(out) {
+        Ok(out) => out,
+        Err(status) => return status,
+    };
     match result {
         Ok(value) => {
-            unsafe {
-                out.write(value);
-            }
+            out.write(value);
             StatusCode::Ok
         }
         Err(status) => status,
     }
 }
 
-pub(super) unsafe fn copy_text(value: &str, out: *mut u8, capacity: i32) -> i32 {
-    if capacity < 0 {
-        invalid("audio text capacity must be non-negative");
-        return -1;
-    }
-    let Ok(len) = i32::try_from(value.len()) else {
-        invalid("audio text exceeds the ABI length limit");
-        return -1;
+/// Copies `value` into `out` when it fits, and returns its UTF-8 byte count,
+/// or -1 when `out` is not a usable buffer.
+pub(super) fn copy_text(value: &str, out: Result<&mut [MaybeUninit<u8>], ArgError>) -> i32 {
+    let out = match out {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return -1;
+        }
     };
-    if !out.is_null() && capacity >= len {
-        unsafe {
-            std::ptr::copy_nonoverlapping(value.as_ptr(), out, value.len());
+    match i32::try_from(abi::copy_exact(out, value.as_bytes()).required) {
+        Ok(len) => len,
+        Err(_) => {
+            invalid("audio text exceeds the ABI length limit");
+            -1
         }
     }
-    len
 }

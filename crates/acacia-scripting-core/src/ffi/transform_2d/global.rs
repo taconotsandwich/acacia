@@ -1,46 +1,47 @@
-/// Read the entity's computed world-space 2D transform.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiTransform2D`. Must not be null.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_global_transform_2d(
-    entity: FfiEntity,
-    out: *mut FfiTransform2D,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    match with_world(|world| {
+/// The entity's computed world-space 2D transform. Same-frame read-through
+/// reflects this script's own and any ancestor's pending writes, composed
+/// exactly as propagation will at flush.
+fn global_transform_2d(entity: FfiEntity) -> Result<GlobalTransform2D, StatusCode> {
+    access::with_world_status(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+            return Err(StatusCode::EntityDead);
         }
-        // Same-frame read-through: reflect this script's own and any ancestor's
-        // pending writes, composed exactly as propagation will at flush.
         if let Some(gt) = overlaid_global_transform_2d(world, e) {
-            unsafe { *out = ffi_transform_2d_from_global(gt) };
-            return StatusCode::Ok;
+            return Ok(gt);
         }
         match world.get_component::<GlobalTransform2D>(e) {
-            Some(gt) => {
-                unsafe { *out = ffi_transform_2d_from_global(*gt) };
-                StatusCode::Ok
-            }
+            Some(gt) => Ok(*gt),
             None => {
                 set_last_error("entity has no GlobalTransform2D");
-                StatusCode::ComponentNotFound
+                Err(StatusCode::ComponentNotFound)
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+    })
+}
+
+fn global_position_2d(entity: FfiEntity) -> Result<FfiVec2, StatusCode> {
+    global_transform_2d(entity).map(|gt| ffi_vec2(gt.position))
+}
+
+fn global_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
+    global_transform_2d(entity).map(|gt| gt.rotation)
+}
+
+/// Read the entity's computed world-space 2D transform.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_entity_get_global_transform_2d(
+    entity: FfiEntity,
+    out: Out<'_, FfiTransform2D>,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(
+        out,
+        global_transform_2d(entity).map(ffi_transform_2d_from_global),
+    )
 }
 
 /// Copy a batch of entities' `GlobalTransform2D` values.
@@ -64,125 +65,52 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_2d_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
-    let mut first_failure = StatusCode::Ok;
-
-    for (index, (&entity, out_transform)) in entities.iter().zip(out.iter_mut()).enumerate() {
-        let status = unsafe { acacia_entity_get_global_transform_2d(entity, out_transform) };
-        if !statuses.is_null() {
-            unsafe {
-                *statuses.add(index) = status;
-            }
-        }
-        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
-            first_failure = status;
-        }
-    }
-
-    first_failure
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `out` as `count` writable transforms.
+    let out = match unsafe { out_slice(out, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
+    };
+    let items = entities.iter().copied().zip(out);
+    each_status(items, statuses, |(entity, slot)| {
+        write_result(
+            Out::from(slot),
+            global_transform_2d(entity).map(ffi_transform_2d_from_global),
+        )
+    })
 }
 
 /// Read the entity's world-space 2D position.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiVec2`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_global_position_2d(
+pub extern "C" fn acacia_entity_get_global_position_2d(
     entity: FfiEntity,
-    out: *mut FfiVec2,
+    out: Out<'_, FfiVec2>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        // Same-frame read-through: reflect this script's own and any ancestor's
-        // pending writes, composed exactly as propagation will at flush.
-        if let Some(gt) = overlaid_global_transform_2d(world, e) {
-            unsafe { *out = ffi_vec2(gt.position) };
-            return StatusCode::Ok;
-        }
-        match world.get_component::<GlobalTransform2D>(e) {
-            Some(gt) => {
-                unsafe { *out = ffi_vec2(gt.position) };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no GlobalTransform2D");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    write_result(out, global_position_2d(entity))
 }
 
 /// Read the entity's world-space 2D rotation (radians).
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `f32`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_global_rotation_2d(
+pub extern "C" fn acacia_entity_get_global_rotation_2d(
     entity: FfiEntity,
-    out: *mut f32,
+    out: Out<'_, f32>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        // Same-frame read-through: reflect this script's own and any ancestor's
-        // pending writes, composed exactly as propagation will at flush.
-        if let Some(gt) = overlaid_global_transform_2d(world, e) {
-            unsafe { *out = gt.rotation };
-            return StatusCode::Ok;
-        }
-        match world.get_component::<GlobalTransform2D>(e) {
-            Some(gt) => {
-                unsafe { *out = gt.rotation };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no GlobalTransform2D");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    write_result(out, global_rotation_2d(entity))
 }
 
 /// Read world-space 2D positions for a batch of entities.
@@ -206,35 +134,25 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_2d_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
-    let mut first_failure = StatusCode::Ok;
-
-    for (index, (&entity, out_position)) in entities.iter().zip(out.iter_mut()).enumerate() {
-        let status = unsafe { acacia_entity_get_global_position_2d(entity, out_position) };
-        if !statuses.is_null() {
-            unsafe {
-                *statuses.add(index) = status;
-            }
-        }
-        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
-            first_failure = status;
-        }
-    }
-
-    first_failure
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `out` as `count` writable positions.
+    let out = match unsafe { out_slice(out, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
+    };
+    let items = entities.iter().copied().zip(out);
+    each_status(items, statuses, |(entity, slot)| {
+        write_result(Out::from(slot), global_position_2d(entity))
+    })
 }
 
 /// Read world-space 2D rotations for a batch of entities.
@@ -258,33 +176,23 @@ pub unsafe extern "C" fn acacia_entity_get_global_rotation_2d_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
-    let mut first_failure = StatusCode::Ok;
-
-    for (index, (&entity, out_rotation)) in entities.iter().zip(out.iter_mut()).enumerate() {
-        let status = unsafe { acacia_entity_get_global_rotation_2d(entity, out_rotation) };
-        if !statuses.is_null() {
-            unsafe {
-                *statuses.add(index) = status;
-            }
-        }
-        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
-            first_failure = status;
-        }
-    }
-
-    first_failure
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `out` as `count` writable rotations.
+    let out = match unsafe { out_slice(out, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
+    };
+    let items = entities.iter().copied().zip(out);
+    each_status(items, statuses, |(entity, slot)| {
+        write_result(Out::from(slot), global_rotation_2d(entity))
+    })
 }

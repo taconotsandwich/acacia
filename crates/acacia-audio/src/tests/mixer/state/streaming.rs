@@ -46,7 +46,10 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let voice_id = VoiceId(51);
     let (mut producer, stream) = streaming_voice(SAMPLE_RATE, 2).expect("valid stream");
-    assert_eq!(producer.allocated_sample_bytes(), 92_160);
+    assert_eq!(
+        producer.allocated_sample_bytes() + stream.allocated_sample_bytes(),
+        92_160
+    );
     assert_eq!(producer.write_interleaved(&[0.5, 0.5, -0.25, -0.25]), 2);
     mixer.prepare_render(RenderLimits::new(5, 1), SAMPLE_RATE);
     let mut play = Some(AudioCommand::PlayStream {
@@ -76,64 +79,60 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
 fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_handle() {
     const SAMPLE_RATE: u32 = 1_000;
     let (mut producer, consumer) = streaming_voice(SAMPLE_RATE, 1).expect("valid stream");
+    let monitor = consumer.monitor();
     assert_eq!(
-        consumer.cursor(),
+        monitor.cursor(),
         Some(crate::voice::stream::StreamingVoiceCursor {
             generation: producer.generation(),
             consumed_frames: 0,
         })
     );
 
-    assert!(!consumer.is_claimed());
-    assert!(!consumer.is_active());
-    let mut source = consumer
-        .clone()
-        .claim()
-        .expect("consumer can be claimed once");
-    assert!(consumer.is_claimed());
-    assert!(consumer.is_active());
-    assert!(consumer.clone().claim().is_none());
-    assert!(consumer.is_active());
+    assert!(!monitor.is_claimed());
+    assert!(!monitor.is_active());
+    let mut source = consumer.claim();
+    assert!(monitor.is_claimed());
+    assert!(monitor.is_active());
 
     let capacity_frames = producer.capacity_frames();
     assert_eq!(producer.buffered_frames(), 0);
     assert_eq!(producer.writable_frames(), capacity_frames);
-    assert_eq!(consumer.buffered_frames(), 0);
+    assert_eq!(monitor.buffered_frames(), 0);
     assert_eq!(producer.write_interleaved(&[1.0, 2.0, 3.0, 4.0]), 4);
     assert_eq!(producer.buffered_frames(), 4);
     assert_eq!(producer.writable_frames(), capacity_frames - 4);
-    assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
+    assert_eq!(monitor.buffered_frames(), producer.buffered_frames());
 
     let mut first_output = [0.0; 2];
     let first_read = source.read_interleaved(&mut first_output, 2);
     assert_eq!(first_read.status, StreamingReadStatus::Running);
     assert_eq!(first_output, [1.0, 2.0]);
-    assert_eq!(consumer.cursor().expect("stable cursor").consumed_frames, 2);
+    assert_eq!(monitor.cursor().expect("stable cursor").consumed_frames, 2);
     assert_eq!(producer.buffered_frames(), 2);
     assert_eq!(producer.writable_frames(), capacity_frames - 2);
-    assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
+    assert_eq!(monitor.buffered_frames(), producer.buffered_frames());
 
     let mut starved_output = [0.0; 4];
     let starved_read = source.read_interleaved(&mut starved_output, 4);
     assert_eq!(starved_read.status, StreamingReadStatus::Running);
     assert_eq!(starved_output, [3.0, 4.0, 0.0, 0.0]);
-    assert_eq!(consumer.buffered_frames(), 0);
+    assert_eq!(monitor.buffered_frames(), 0);
     assert_eq!(producer.writable_frames(), capacity_frames);
-    assert_eq!(consumer.underrun_frames(), 2);
-    assert_eq!(consumer.underrun_frames(), producer.underrun_frames());
-    assert_eq!(consumer.cursor().expect("stable cursor").consumed_frames, 4);
+    assert_eq!(monitor.underrun_frames(), 2);
+    assert_eq!(monitor.underrun_frames(), producer.underrun_frames());
+    assert_eq!(monitor.cursor().expect("stable cursor").consumed_frames, 4);
 
     assert_eq!(producer.write_interleaved(&[5.0, 6.0, 7.0]), 3);
-    assert_eq!(consumer.buffered_frames(), 3);
+    assert_eq!(monitor.buffered_frames(), 3);
     assert_eq!(producer.writable_frames(), capacity_frames - 3);
     let generation = producer.flush();
     assert_eq!(producer.buffered_frames(), 0);
     assert_eq!(producer.writable_frames(), capacity_frames);
-    assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
-    assert_eq!(consumer.underrun_frames(), 2);
-    assert_eq!(consumer.ended_generation(), None);
+    assert_eq!(monitor.buffered_frames(), producer.buffered_frames());
+    assert_eq!(monitor.underrun_frames(), 2);
+    assert_eq!(monitor.ended_generation(), None);
     assert_eq!(
-        consumer.cursor(),
+        monitor.cursor(),
         Some(crate::voice::stream::StreamingVoiceCursor {
             generation,
             consumed_frames: 0,
@@ -147,17 +146,45 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
     let ending_read = source.read_interleaved(&mut ending_output, 2);
     assert_eq!(ending_read.status, StreamingReadStatus::Ended);
     assert_eq!(ending_output, [8.0, 9.0]);
-    assert_eq!(consumer.ended_generation(), Some(ended_generation));
-    assert_eq!(consumer.cursor().expect("stable cursor").consumed_frames, 2);
+    assert_eq!(monitor.ended_generation(), Some(ended_generation));
+    assert_eq!(monitor.cursor().expect("stable cursor").consumed_frames, 2);
 
     drop(source);
-    assert!(consumer.is_claimed());
-    assert!(!consumer.is_active());
-    assert!(!consumer.is_released(), "the producer still owns the ring");
-    assert!(consumer.clone().claim().is_none());
-    assert!(!consumer.is_active());
+    assert!(monitor.is_claimed());
+    assert!(!monitor.is_active());
+    assert!(!monitor.is_released(), "the producer still owns the ring");
     drop(producer);
-    assert!(consumer.is_released());
+    assert!(monitor.is_released());
+}
+
+#[test]
+fn a_streaming_voice_monitor_shares_the_ring_without_its_own_sample_storage() {
+    use crate::test_allocation::measure_memory_operations;
+    use crate::voice::stream::StreamingVoiceMonitor;
+
+    let (producer, consumer) = streaming_voice(48_000, 2).expect("valid stream");
+    let sample_bytes = producer.allocated_sample_bytes() + consumer.allocated_sample_bytes();
+    let mut monitors = None;
+    let operations = measure_memory_operations(|| {
+        let monitor = consumer.monitor();
+        monitors = Some((monitor.clone(), monitor));
+    });
+
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(
+        std::mem::size_of::<StreamingVoiceMonitor>(),
+        std::mem::size_of::<usize>()
+    );
+    assert_eq!(
+        producer.allocated_sample_bytes() + consumer.allocated_sample_bytes(),
+        sample_bytes
+    );
+    let (first, second) = monitors.expect("monitors were created");
+    drop(consumer);
+    drop(producer);
+    assert!(!first.is_released(), "the second monitor still owns the ring");
+    drop(second);
+    assert!(first.is_released());
 }
 
 #[test]
@@ -188,7 +215,7 @@ fn a_flush_issued_while_the_consumer_is_mid_buffer_does_not_play_a_stale_sample(
     const SAMPLE_RATE: u32 = 48_000;
     let (mut producer, consumer) = streaming_voice(SAMPLE_RATE, 1).expect("valid stream");
     assert_eq!(producer.write_interleaved(&[1.0, 2.0, 3.0]), 3);
-    let mut source = consumer.claim().expect("consumer can be claimed once");
+    let mut source = consumer.claim();
     let start_flush = Arc::new(AtomicBool::new(false));
     let flush_published = Arc::new(AtomicBool::new(false));
     let producer_start_flush = Arc::clone(&start_flush);
@@ -379,4 +406,161 @@ fn a_paused_resampled_stream_does_not_advance_its_consumed_cursor() {
             .consumed_frames
             > before_pause
     );
+}
+
+#[test]
+fn ring_positions_past_two_to_the_thirty_second_play_the_same_samples_as_positions_from_zero() {
+    const SOURCE_RATE: u32 = 44_100;
+    const OUTPUT_RATE: u32 = 48_000;
+    const CALLBACK_FRAMES: usize = 512;
+    const CALLBACKS: usize = 32;
+    const FLUSH_CALLBACK: usize = 16;
+    // A 32-bit position seeded this far below 2^32 wraps inside the first
+    // fill, and the reads cross it before the flush.
+    const BEFORE_WRAP: u64 = 3_001;
+
+    let play = |seed: u64| {
+        let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+        mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 2), OUTPUT_RATE);
+        let (mut producer, stream) = streaming_voice(SOURCE_RATE, 2).expect("valid stream");
+        producer.seed_position(seed);
+        mixer
+            .apply_command(AudioCommand::PlayStream {
+                voice_id: VoiceId(59),
+                stream,
+                release: None,
+                start: VoiceStart::default(),
+            })
+            .unwrap();
+        let mut written = 0_usize;
+        let mut output = Vec::with_capacity(CALLBACKS * CALLBACK_FRAMES * 2);
+        let mut block = [0.0; CALLBACK_FRAMES * 2];
+        for callback in 0..CALLBACKS {
+            if callback == FLUSH_CALLBACK {
+                let consumed = producer.cursor().expect("stable cursor").consumed_frames;
+                assert!(consumed > BEFORE_WRAP, "reads cross 2^32 before the flush");
+                producer.flush();
+            }
+            let samples: Vec<f32> = (written..written + producer.writable_frames())
+                .flat_map(|frame| {
+                    let value = (frame % 1_000) as f32 / 1_000.0;
+                    [value, -value]
+                })
+                .collect();
+            written += producer.write_interleaved(&samples);
+            mixer.render(&mut block, CALLBACK_FRAMES, 2, OUTPUT_RATE);
+            output.extend_from_slice(&block);
+        }
+        (output, producer.underrun_frames(), producer.cursor())
+    };
+
+    let wrapped = play((1 << 32) - BEFORE_WRAP);
+    assert!(wrapped.0.iter().any(|sample| sample.abs() > 0.1));
+    assert_eq!(wrapped, play(0));
+}
+
+#[test]
+fn loop_regions_past_two_to_the_thirty_second_frames_loop_and_release_like_regions_near_zero() {
+    const SOURCE_RATE: u32 = 44_100;
+    const OUTPUT_RATE: u32 = 48_000;
+    const CALLBACK_FRAMES: usize = 512;
+    const CALLBACKS: usize = 24;
+    const KEY_OFF_CALLBACK: usize = 12;
+    const LEAD_IN: u64 = 300;
+    const LOOP_FRAMES: u64 = 1_000;
+    const OUTRO_FRAMES: usize = 2_000;
+    // Every frame and sample position of the voice is past 2^32, so a 32-bit
+    // position or loop bound would truncate it.
+    const PAST: u64 = (1 << 32) + 3_001;
+
+    // The source frame the decoder writes as the ring's `frame`: the lead-in,
+    // then the loop region over and over.
+    let source_frame = |frame: u64| {
+        if frame < LEAD_IN + LOOP_FRAMES {
+            frame
+        } else {
+            LEAD_IN + (frame - LEAD_IN) % LOOP_FRAMES
+        }
+    };
+    let play = |base: u64| {
+        let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+        mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 2), OUTPUT_RATE);
+        let (mut body, stream) = streaming_voice(SOURCE_RATE, 2).expect("valid stream");
+        let (mut outro, release) = streaming_voice(SOURCE_RATE, 2).expect("valid stream");
+        let outro_samples: Vec<f32> = (0..OUTRO_FRAMES)
+            .flat_map(|frame| {
+                let value = 0.5 + (frame % 500) as f32 / 1_000.0;
+                [value, -value]
+            })
+            .collect();
+        assert_eq!(outro.write_interleaved(&outro_samples), OUTRO_FRAMES);
+        outro.finish();
+        mixer
+            .apply_command(AudioCommand::PlayStream {
+                voice_id: VoiceId(60),
+                stream,
+                release: Some(release),
+                start: VoiceStart {
+                    start_frame: base,
+                    looping: true,
+                    loop_region: Some(base + LEAD_IN..base + LEAD_IN + LOOP_FRAMES),
+                    ..VoiceStart::default()
+                },
+            })
+            .unwrap();
+        let mut written = 0_u64;
+        let mut output = Vec::with_capacity(CALLBACKS * CALLBACK_FRAMES * 2);
+        let mut positions = Vec::with_capacity(CALLBACKS);
+        let mut block = [0.0; CALLBACK_FRAMES * 2];
+        for callback in 0..CALLBACKS {
+            if callback == KEY_OFF_CALLBACK {
+                mixer
+                    .apply_command(AudioCommand::KeyOffVoice {
+                        voice_id: VoiceId(60),
+                    })
+                    .unwrap();
+            }
+            let samples: Vec<f32> = (written..written + body.writable_frames() as u64)
+                .flat_map(|frame| {
+                    let value = source_frame(frame) as f32 / 4_000.0;
+                    [value, -value]
+                })
+                .collect();
+            written += body.write_interleaved(&samples) as u64;
+            mixer.render(&mut block, CALLBACK_FRAMES, 2, OUTPUT_RATE);
+            output.extend_from_slice(&block);
+            // Source frames relative to `base`, while the voice plays.
+            positions.push(
+                mixer
+                    .active_voices
+                    .get(&VoiceId(60))
+                    .map(|voice| (voice.playback_position / 2).wrapping_sub(base)),
+            );
+        }
+        (output, positions, body.underrun_frames())
+    };
+
+    let past = play(PAST);
+    let looped = &past.1[..KEY_OFF_CALLBACK];
+    assert!(
+        looped.windows(2).any(|pair| pair[1] < pair[0]),
+        "the body wraps to its loop start before key-off: {looped:?}"
+    );
+    assert!(
+        looped
+            .iter()
+            .flatten()
+            .all(|frame| *frame < LEAD_IN + LOOP_FRAMES),
+        "the body stays inside its loop region before key-off: {looped:?}"
+    );
+    assert!(
+        past.1
+            .iter()
+            .flatten()
+            .any(|frame| *frame > LEAD_IN + LOOP_FRAMES),
+        "key-off plays on past the loop end into the outro: {:?}",
+        past.1
+    );
+    assert_eq!(past.1.last(), Some(&None), "the voice ends with its outro");
+    assert_eq!(past, play(0));
 }

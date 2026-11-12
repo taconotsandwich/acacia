@@ -189,8 +189,9 @@ fn windowed_main_calls_run_native() {
         TargetPlatform::MacOS,
     );
     assert!(rs.contains("extern crate project_plugin_0;"));
-    assert!(rs.contains("run_native(acacia_runtime::AppBoot::default())"));
-    assert!(!rs.contains("run_headless_once()"));
+    assert!(rs.contains("run_native(boot)"));
+    assert!(rs.contains("EnvOverrides::read(|name| std::env::var_os(name))"));
+    assert!(!rs.contains("run_headless_once("));
     assert!(!rs.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
 }
 
@@ -202,7 +203,7 @@ fn headless_main_calls_run_headless_once() {
         false,
         TargetPlatform::MacOS,
     );
-    assert!(rs.contains("run_headless_once()"));
+    assert!(rs.contains("run_headless_once(boot)"));
     assert!(!rs.contains("run_native("));
 }
 
@@ -214,8 +215,8 @@ fn server_main_runs_the_dedicated_server_loop() {
         true,
         TargetPlatform::MacOS,
     );
-    assert!(rs.contains("run_server()"));
-    assert!(!rs.contains("run_headless_once()"));
+    assert!(rs.contains("run_server(boot)"));
+    assert!(!rs.contains("run_headless_once("));
     assert!(!rs.contains("run_native("));
 }
 
@@ -239,7 +240,6 @@ fn cargo_toml_pins_plugin_and_runtime_paths() {
     assert!(!toml.contains("acacia-script-rs ="));
     assert!(toml.contains("\"scripting-rs\""));
     assert!(toml.contains("[profile.release]"));
-    assert!(!toml.contains("[profile.dist]"));
 }
 
 /// The host graph's profile tables are the `release_profile` emission for

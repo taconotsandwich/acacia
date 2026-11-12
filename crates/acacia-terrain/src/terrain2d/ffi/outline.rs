@@ -1,8 +1,9 @@
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{ArgError, In, Out, query_out_slice, required, slice};
+use acacia_scripting_core::{StatusCode, report};
 use glam::Vec2;
 
 use super::super::outline;
-use super::types::{FfiShapePoint, copy_outline, invalid, read_points};
+use super::types::{FfiShapePoint, copy_outline, invalid, shape_points};
 
 /// Returns the required vector count, with output packed as (x, y) pairs.
 /// # Safety
@@ -21,9 +22,17 @@ pub unsafe extern "C" fn acacia_shape_outline_compute(
         invalid("open ended must be zero or one");
         return -1;
     }
-    let points = match unsafe { read_points(points, count) } {
+    // SAFETY: C# passes `points` readable for `count` points; an empty list
+    // may be null.
+    let points = match unsafe { slice(points, count) } {
         Ok(points) => points,
-        Err(_) => return -1,
+        Err(err) => {
+            report("points", err);
+            return -1;
+        }
+    };
+    let Ok(points) = shape_points(points) else {
+        return -1;
     };
     let mut results = Vec::new();
     outline::compute(
@@ -32,11 +41,20 @@ pub unsafe extern "C" fn acacia_shape_outline_compute(
         detail.clamp(1, 64) as u32,
         &mut results,
     );
-    unsafe { copy_outline(&results, out_xy, capacity) }
+    // SAFETY: C# passes `out_xy` writable for `capacity` (x, y) pairs, or null
+    // to ask for the count.
+    let out_xy = match unsafe { query_out_slice(out_xy.cast::<[f32; 2]>(), capacity) } {
+        Ok(out_xy) => out_xy,
+        Err(err) => {
+            report("out_xy", err);
+            return -1;
+        }
+    };
+    copy_outline(&results, out_xy)
 }
 
 /// # Safety
-/// `points` must hold `count` points and `out_xy` must hold two floats.
+/// `points` must hold `count` points; an empty list may be null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_evaluate(
     points: *const FfiShapePoint,
@@ -44,27 +62,33 @@ pub unsafe extern "C" fn acacia_shape_outline_evaluate(
     open_ended: u8,
     segment: i32,
     t: f32,
-    out_xy: *mut f32,
+    out_xy: Out<'_, [f32; 2]>,
 ) -> StatusCode {
-    if open_ended > 1 || segment < 0 || !t.is_finite() || out_xy.is_null() {
+    if open_ended > 1 || segment < 0 || !t.is_finite() {
         return invalid("invalid shape evaluation arguments");
     }
-    let points = match unsafe { read_points(points, count) } {
+    if out_xy.is_null() {
+        return report("out_xy", ArgError::Null { len: None });
+    }
+    // SAFETY: C# passes `points` readable for `count` points; an empty list
+    // may be null.
+    let points = match unsafe { slice(points, count) } {
+        Ok(points) => points,
+        Err(err) => return report("points", err),
+    };
+    let points = match shape_points(points) {
         Ok(points) => points,
         Err(status) => return status,
     };
     let Some(position) = outline::evaluate(&points, open_ended != 0, segment as usize, t) else {
         return invalid("shape segment index is out of range");
     };
-    unsafe {
-        out_xy.write(position.x);
-        out_xy.add(1).write(position.y);
-    }
+    out_xy.write(position.to_array());
     StatusCode::Ok
 }
 
 /// # Safety
-/// `points` must hold `count` points; each output must hold one value.
+/// `points` must hold `count` points; an empty list may be null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_find_nearest(
     points: *const FfiShapePoint,
@@ -73,22 +97,33 @@ pub unsafe extern "C" fn acacia_shape_outline_find_nearest(
     detail: i32,
     x: f32,
     y: f32,
-    out_found: *mut u8,
-    out_segment: *mut i32,
-    out_t: *mut f32,
-    out_distance: *mut f32,
+    out_found: Out<'_, u8>,
+    out_segment: Out<'_, i32>,
+    out_t: Out<'_, f32>,
+    out_distance: Out<'_, f32>,
 ) -> StatusCode {
-    if open_ended > 1
-        || !x.is_finite()
-        || !y.is_finite()
-        || out_found.is_null()
-        || out_segment.is_null()
-        || out_t.is_null()
-        || out_distance.is_null()
-    {
+    if open_ended > 1 || !x.is_finite() || !y.is_finite() {
         return invalid("invalid nearest-shape arguments");
     }
-    let points = match unsafe { read_points(points, count) } {
+    if out_found.is_null() {
+        return report("out_found", ArgError::Null { len: None });
+    }
+    if out_segment.is_null() {
+        return report("out_segment", ArgError::Null { len: None });
+    }
+    if out_t.is_null() {
+        return report("out_t", ArgError::Null { len: None });
+    }
+    if out_distance.is_null() {
+        return report("out_distance", ArgError::Null { len: None });
+    }
+    // SAFETY: C# passes `points` readable for `count` points; an empty list
+    // may be null.
+    let points = match unsafe { slice(points, count) } {
+        Ok(points) => points,
+        Err(err) => return report("points", err),
+    };
+    let points = match shape_points(points) {
         Ok(points) => points,
         Err(status) => return status,
     };
@@ -101,49 +136,54 @@ pub unsafe extern "C" fn acacia_shape_outline_find_nearest(
     let (found, segment, t, distance) = nearest.map_or((0, -1, 0.0, 0.0), |nearest| {
         (1, nearest.segment as i32, nearest.t, nearest.distance)
     });
-    unsafe {
-        out_found.write(found);
-        out_segment.write(segment);
-        out_t.write(t);
-        out_distance.write(distance);
-    }
+    out_found.write(found);
+    out_segment.write(segment);
+    out_t.write(t);
+    out_distance.write(distance);
     StatusCode::Ok
 }
 
-/// # Safety
-/// Inputs must each hold one point; outputs must each be writable for one point.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_shape_outline_split(
-    start: *const FfiShapePoint,
-    end: *const FfiShapePoint,
+pub extern "C" fn acacia_shape_outline_split(
+    start: In<'_, FfiShapePoint>,
+    end: In<'_, FfiShapePoint>,
     t: f32,
-    out_start: *mut FfiShapePoint,
-    out_inserted: *mut FfiShapePoint,
-    out_end: *mut FfiShapePoint,
+    out_start: Out<'_, FfiShapePoint>,
+    out_inserted: Out<'_, FfiShapePoint>,
+    out_end: Out<'_, FfiShapePoint>,
 ) -> StatusCode {
-    if start.is_null()
-        || end.is_null()
-        || !t.is_finite()
-        || out_start.is_null()
-        || out_inserted.is_null()
-        || out_end.is_null()
-    {
+    if !t.is_finite() {
         return invalid("invalid shape split arguments");
     }
-    let start = match unsafe { *start }.try_into() {
+    let start = match required(start) {
+        Ok(start) => *start,
+        Err(err) => return report("start", err),
+    };
+    let end = match required(end) {
+        Ok(end) => *end,
+        Err(err) => return report("end", err),
+    };
+    if out_start.is_null() {
+        return report("out_start", ArgError::Null { len: None });
+    }
+    if out_inserted.is_null() {
+        return report("out_inserted", ArgError::Null { len: None });
+    }
+    if out_end.is_null() {
+        return report("out_end", ArgError::Null { len: None });
+    }
+    let start = match start.try_into() {
         Ok(start) => start,
         Err(status) => return status,
     };
-    let end = match unsafe { *end }.try_into() {
+    let end = match end.try_into() {
         Ok(end) => end,
         Err(status) => return status,
     };
     let (start, inserted, end) = outline::split(start, end, t);
-    unsafe {
-        out_start.write(start.into());
-        out_inserted.write(inserted.into());
-        out_end.write(end.into());
-    }
+    out_start.write(start.into());
+    out_inserted.write(inserted.into());
+    out_end.write(end.into());
     StatusCode::Ok
 }
 
@@ -151,26 +191,19 @@ pub unsafe extern "C" fn acacia_shape_outline_split(
 /// `xy` must be readable for twice `count` floats, or null for an empty outline.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_is_clockwise(xy: *const f32, count: i32) -> u8 {
-    if count < 0
-        || (count > 0 && xy.is_null())
-        || count as usize > isize::MAX as usize / (2 * std::mem::size_of::<f32>())
-    {
-        invalid("invalid shape outline storage");
-        return 0;
-    }
-    if count == 0 {
-        return 0;
-    }
-    let values = unsafe { std::slice::from_raw_parts(xy, count as usize * 2) };
-    if values.iter().any(|value| !value.is_finite()) {
+    // SAFETY: C# passes `xy` readable for `count` (x, y) pairs; an empty
+    // outline may be null.
+    let pairs = match unsafe { slice(xy.cast::<[f32; 2]>(), count) } {
+        Ok(pairs) => pairs,
+        Err(err) => {
+            report("xy", err);
+            return 0;
+        }
+    };
+    if pairs.as_flattened().iter().any(|value| !value.is_finite()) {
         invalid("shape outline coordinates must be finite");
         return 0;
     }
-    let outline: Vec<_> = values
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|xy| Vec2::new(xy[0], xy[1]))
-        .collect();
+    let outline: Vec<_> = pairs.iter().copied().map(Vec2::from_array).collect();
     u8::from(outline::is_clockwise(&outline))
 }

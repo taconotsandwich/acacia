@@ -1,14 +1,10 @@
 use std::path::Path;
 
 use super::CoreClrHost;
-use super::callback::{require_managed_abi, resolve_callback};
+use super::callback::{callback_error, require_managed_abi};
 use super::managed_types;
-use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
-use crate::dispatch::{
-    ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayDispatcher,
-    ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn, ManagedScriptDispatchPacketFn,
-    ScriptDispatcher,
-};
+use crate::data_dispatch::DataDispatcher;
+use crate::dispatch::{ManagedPlayDispatcher, ScriptDispatcher};
 use crate::hosting::runtime::ScriptingError;
 
 impl CoreClrHost {
@@ -30,78 +26,57 @@ impl CoreClrHost {
             "NativeVersion",
         )?;
 
-        let dispatch_packet = resolve_callback::<ManagedScriptDispatchPacketFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeDispatchPacket",
-        )?;
-        let data_load = resolve_callback::<DataLoadFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeDataLoad",
-        )?;
-        let data_evict = resolve_callback::<DataEvictFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeDataEvict",
-        )?;
-        let data_reload = resolve_callback::<DataReloadFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeDataReload",
-        )?;
+        let runtime = &self.runtime;
+        let play_type = managed_types::PLAY_MODE_RUNTIME;
+        // SAFETY: each generated `Native*` bootstrap method and each
+        // `PlayModeRuntime` phase method is the `UnmanagedCallersOnly` entry
+        // whose native signature is the type of the dispatcher field it fills.
+        unsafe {
+            let dispatch_packet = runtime
+                .get_function_pointer(assembly, &bootstrap_type, "NativeDispatchPacket")
+                .map_err(callback_error(&bootstrap_type, "NativeDispatchPacket"))?;
+            let data_load = runtime
+                .get_function_pointer(assembly, &bootstrap_type, "NativeDataLoad")
+                .map_err(callback_error(&bootstrap_type, "NativeDataLoad"))?;
+            let data_evict = runtime
+                .get_function_pointer(assembly, &bootstrap_type, "NativeDataEvict")
+                .map_err(callback_error(&bootstrap_type, "NativeDataEvict"))?;
+            let data_reload = runtime
+                .get_function_pointer(assembly, &bootstrap_type, "NativeDataReload")
+                .map_err(callback_error(&bootstrap_type, "NativeDataReload"))?;
+            let play_enter = runtime
+                .get_function_pointer(assembly, &bootstrap_type, "NativePlayEnter")
+                .map_err(callback_error(&bootstrap_type, "NativePlayEnter"))?;
+            let play_exit = runtime
+                .get_function_pointer(assembly, &bootstrap_type, "NativePlayExit")
+                .map_err(callback_error(&bootstrap_type, "NativePlayExit"))?;
+            let play_begin_exit = runtime
+                .get_function_pointer(assembly, play_type, "BeginExit")
+                .map_err(callback_error(play_type, "BeginExit"))?;
+            let play_begin_generation = runtime
+                .get_function_pointer(assembly, play_type, "BeginGeneration")
+                .map_err(callback_error(play_type, "BeginGeneration"))?;
+            let play_free = runtime
+                .get_function_pointer(assembly, &bootstrap_type, "NativePlayFree")
+                .map_err(callback_error(&bootstrap_type, "NativePlayFree"))?;
 
-        let play_enter = resolve_callback::<ManagedPlayEnterFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativePlayEnter",
-        )?;
-        let play_exit = resolve_callback::<ManagedPlayExitFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativePlayExit",
-        )?;
-        let play_begin_exit = resolve_callback::<ManagedPlayBeginExitFn>(
-            &self.runtime,
-            assembly,
-            managed_types::PLAY_MODE_RUNTIME,
-            "BeginExit",
-        )?;
-        let play_begin_generation = resolve_callback::<ManagedPlayBeginGenerationFn>(
-            &self.runtime,
-            assembly,
-            managed_types::PLAY_MODE_RUNTIME,
-            "BeginGeneration",
-        )?;
-        let play_free = resolve_callback::<ManagedPlayFreeFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativePlayFree",
-        )?;
-
-        Ok((
-            ScriptDispatcher {
-                dispatch_packet: Some(dispatch_packet),
-            },
-            DataDispatcher {
-                load: Some(data_load),
-                evict: Some(data_evict),
-                reload: Some(data_reload),
-            },
-            ManagedPlayDispatcher {
-                enter: play_enter,
-                begin_generation: play_begin_generation,
-                begin_exit: play_begin_exit,
-                exit: play_exit,
-                free: play_free,
-            },
-        ))
+            Ok((
+                ScriptDispatcher {
+                    dispatch_packet: Some(dispatch_packet),
+                },
+                DataDispatcher {
+                    load: Some(data_load),
+                    evict: Some(data_evict),
+                    reload: Some(data_reload),
+                },
+                ManagedPlayDispatcher {
+                    enter: play_enter,
+                    begin_generation: play_begin_generation,
+                    begin_exit: play_begin_exit,
+                    exit: play_exit,
+                    free: play_free,
+                },
+            ))
+        }
     }
 }

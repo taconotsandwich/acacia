@@ -5,6 +5,8 @@
 //! It exits nonzero only on misuse. Once the request is accepted and the
 //! result path is claimed, every launch failure is reported in the result.
 
+#![forbid(unsafe_code)]
+
 use std::{
     ffi::OsString,
     fs::{File, OpenOptions},

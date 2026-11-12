@@ -4,6 +4,8 @@
 //! geometry, so both front-ends map pointers, edit text and format values
 //! through one implementation.
 
+#![forbid(unsafe_code)]
+
 pub mod choice;
 pub mod field;
 pub mod follow_scroll;

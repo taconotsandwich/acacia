@@ -371,7 +371,7 @@ fn wrong_graph_schema_never_falls_through_to_copy() {
     let context = graph_context(&temp);
     let invalid = String::from_utf8(MINIMAL_GRAPH.to_vec())
         .unwrap()
-        .replace("acacia.graph.v1", "acacia.graph.v999");
+        .replace("acacia.graph.v1", &format!("acacia.graph.v{}", u32::MAX));
     fs::write(context.source_path(), invalid).unwrap();
     let importer = AcaciaDataImporter::default();
 

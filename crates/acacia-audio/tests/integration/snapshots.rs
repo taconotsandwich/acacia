@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_loader::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{alloc_asset_handle, release_asset_handle};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 fn asset() -> u64 {
     let handle = Handle::new(AssetId::new());
@@ -24,29 +24,33 @@ fn asset() -> u64 {
 #[test]
 fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() {
     let (mut world, rx) = audio_world();
-    set_world_ptr(&mut world);
-    let handle = asset();
-    let name = "水中";
-    unsafe {
-        let mut bytes = [0; 6];
-        assert_eq!(
-            acacia_audio_snapshot_get_name(handle, bytes.as_mut_ptr(), 6),
-            6
-        );
-        assert_eq!(std::str::from_utf8(&bytes).unwrap(), name);
-        assert_eq!(acacia_audio_snapshot_get_fade_in(handle), 2.0);
-        assert_eq!(acacia_audio_snapshot_get_fade_out(handle), 3.0);
-        assert_eq!(acacia_audio_snapshot_register(handle), StatusCode::Ok);
-        release_asset_handle(handle).unwrap();
-        assert!(acacia_audio_snapshot_get_fade_in(handle).is_nan());
-        assert_eq!(acacia_audio_snapshot_is_active(name.as_ptr(), 6), 0);
-        assert_eq!(
-            acacia_audio_snapshot_activate(name.as_ptr(), 6, 500, 3),
-            StatusCode::Ok
-        );
-        assert_eq!(acacia_audio_snapshot_is_active(name.as_ptr(), 6), 1);
-    }
-    clear_world_ptr();
+    let name = enter_world(&mut world, |_| {
+        let handle = asset();
+        let name = "水中";
+        // SAFETY: `bytes` is writable and `name` readable for the lengths
+        // passed with them.
+        unsafe {
+            let mut bytes = [0; 6];
+            assert_eq!(
+                acacia_audio_snapshot_get_name(handle, bytes.as_mut_ptr(), 6),
+                6
+            );
+            assert_eq!(std::str::from_utf8(&bytes).unwrap(), name);
+            assert_eq!(acacia_audio_snapshot_get_fade_in(handle), 2.0);
+            assert_eq!(acacia_audio_snapshot_get_fade_out(handle), 3.0);
+            assert_eq!(acacia_audio_snapshot_register(handle), StatusCode::Ok);
+            release_asset_handle(handle).unwrap();
+            assert!(acacia_audio_snapshot_get_fade_in(handle).is_nan());
+            assert_eq!(acacia_audio_snapshot_is_active(name.as_ptr(), 6), 0);
+            assert_eq!(
+                acacia_audio_snapshot_activate(name.as_ptr(), 6, 500, 3),
+                StatusCode::Ok
+            );
+            assert_eq!(acacia_audio_snapshot_is_active(name.as_ptr(), 6), 1);
+        }
+        name
+    })
+    .expect("no world is bound");
     world
         .resource_mut::<AudioMixer>()
         .update_snapshots()
@@ -58,8 +62,9 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
     assert_eq!(ramp.end_sample - ramp.start_sample, 24_000);
     assert_eq!(ramp.shape, FadeShape::SCurve);
     assert_eq!(ramp.to_db, -12.0);
-    set_world_ptr(&mut world);
-    unsafe {
+    // SAFETY: each name points at its own bytes for the length passed with
+    // it, and the null name comes with length 0.
+    enter_world(&mut world, |_| unsafe {
         assert_eq!(
             acacia_audio_snapshot_deactivate(name.as_ptr(), 6, 0, 255),
             StatusCode::InvalidArgument
@@ -79,8 +84,8 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
             acacia_audio_snapshot_activate(std::ptr::null(), 0, 0, 0),
             StatusCode::InvalidArgument
         );
-    }
-    clear_world_ptr();
+    })
+    .expect("no world is bound");
     assert_eq!(
         world
             .resource::<AudioMixer>()
@@ -90,6 +95,7 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
         2.0
     );
     assert_eq!(
+        // SAFETY: `name` is a `&str` of 6 UTF-8 bytes, readable for the length 6 passed with it.
         unsafe { acacia_audio_snapshot_is_active(name.as_ptr(), 6) },
         255
     );
@@ -98,19 +104,22 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
 #[test]
 fn snapshot_registration_rejects_wrong_assets_without_mutating_the_registry() {
     let (mut world, _rx) = audio_world();
-    set_world_ptr(&mut world);
-    let wrong = make_audio_handle();
-    for handle in [0, wrong, u64::MAX] {
-        assert_eq!(
-            acacia_audio_snapshot_register(handle),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            unsafe { acacia_audio_snapshot_get_name(handle, std::ptr::null_mut(), 0) },
-            -1
-        );
-    }
-    release_asset_handle(wrong).unwrap();
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let wrong = make_audio_handle();
+        for handle in [0, wrong, u64::MAX] {
+            assert_eq!(
+                acacia_audio_snapshot_register(handle),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                // SAFETY: a null output with capacity 0 is an empty buffer, which the export
+                // never writes.
+                unsafe { acacia_audio_snapshot_get_name(handle, std::ptr::null_mut(), 0) },
+                -1
+            );
+        }
+        release_asset_handle(wrong).unwrap();
+    })
+    .expect("no world is bound");
     assert!(world.resource::<AudioMixer>().snapshot("水中").is_none());
 }

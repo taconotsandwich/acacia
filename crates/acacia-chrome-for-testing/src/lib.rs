@@ -6,6 +6,8 @@
 //! executable to the pin by asking it for its version, so a test never
 //! measures some other browser.
 
+#![forbid(unsafe_code)]
+
 use std::{
     env,
     ffi::OsString,

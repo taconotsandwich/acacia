@@ -5,7 +5,7 @@ pub(crate) use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 pub(crate) use acacia_core::Entity;
 pub(crate) use acacia_ecs::World;
 pub(crate) use acacia_scripting_core::dispatch::ScriptDispatcher;
-pub(crate) use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
+pub(crate) use acacia_scripting_core::ffi::world_ptr::enter_world;
 pub(crate) use acacia_scripting_core::field_map::{
     DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
     DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata,

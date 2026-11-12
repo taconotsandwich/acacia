@@ -101,6 +101,7 @@
     <Compile Include="RenderLayerSettings.cs" />
     <Compile Include="CollisionSettings.cs" />
     <Compile Include="ManagedAbi.cs" />
+    <Compile Include="ManagedBootstrapError.cs" />
     <Compile Include="ManagedComponentKinds.g.cs" />
     <Compile Include="ManagedSha256.cs" />
     <Compile Include="MarshalHelper.cs" />
@@ -121,7 +122,6 @@
     <Compile Include="NativeLibraryResolver.cs" />
     <Compile Include="NativeMethods.cs" />
     <Compile Include="NativeMethods.g.cs" />
-    <Compile Include="NativeProcessEnvironment.cs" />
     <Compile Include="Node.Hierarchy.cs" />
     <Compile Include="Node.cs" />
     <Compile Include="NodeAsset.cs" />
@@ -458,7 +458,6 @@
     <Compile Include="Enablement/NavMeshSurface3D.g.cs" />
     <Compile Include="Navigation3D/NavPath3D.cs" />
     <Compile Include="OffMeshLinkData.cs" />
-    <Compile Include="TiledNavMeshTestHelpers.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING'))))">
     <Compile Include="NativeMethodsNet.cs" />

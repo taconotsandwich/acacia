@@ -1,17 +1,17 @@
 use super::*;
 #[cfg(feature = "quic")]
 use crate::AuthHandler;
+use acacia_scripting_core::abi::Out;
 
 pub(super) static STANDALONE_TEST_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-fn reset_standalone_test_state() {
+pub(super) fn reset_standalone_test_state() {
     let registered = STANDALONE_SESSIONS.with(|sessions| sessions.borrow_mut().take());
     if let Some((handle, session)) = registered {
         let mut failures = Vec::new();
         standalone::shutdown_and_drop_standalone_session(handle, session, &mut failures);
         assert!(failures.is_empty(), "{}", failures.join("; "));
     }
-    let _ = clear_world_ptr();
     ACTIVE_STANDALONE_SESSION_COUNT.store(0, Ordering::SeqCst);
     STANDALONE_SESSION_INVARIANT_BROKEN.store(false, Ordering::SeqCst);
     acacia_scripting_core::dispatch::finish_managed_play();
@@ -19,8 +19,7 @@ fn reset_standalone_test_state() {
 }
 
 pub(super) fn call_standalone_create(handle: &mut u64) -> u32 {
-    // SAFETY: `handle` is a live, aligned, writable `u64` for the duration of the call.
-    unsafe { acacia_net_standalone_create(handle) }
+    acacia_net_standalone_create(Out::from(handle))
 }
 
 fn call_standalone_tick(handle: u64) -> u32 {
@@ -28,8 +27,7 @@ fn call_standalone_tick(handle: u64) -> u32 {
 }
 
 pub(super) fn call_standalone_destroy(handle: &mut u64) -> u32 {
-    // SAFETY: `handle` is a live, aligned, writable `u64` for the duration of the call.
-    unsafe { acacia_net_standalone_destroy(handle) }
+    acacia_net_standalone_destroy(Some(handle))
 }
 
 fn read_last_error(buffer: &mut [u8]) -> usize {
@@ -47,6 +45,11 @@ struct BlockingValidatorState {
     release: std::sync::atomic::AtomicBool,
 }
 
+/// Blocks until the test releases the validator.
+///
+/// # Safety
+///
+/// `context` is the address of a live `BlockingValidatorState`.
 #[cfg(feature = "quic")]
 unsafe extern "C" fn blocking_validator(
     context: usize,
@@ -83,8 +86,8 @@ fn call_quic_listen_authenticated(
         ptr: certificate.as_ptr(),
         len: certificate_len,
     };
-    // SAFETY: every pointer has its exact checked length, all buffers and outputs outlive the
-    // synchronous call, and `accept_validator` does not dereference its opaque context or ticket.
+    // SAFETY: every pointer has its exact checked length, all buffers outlive the synchronous
+    // call, and `accept_validator` does not dereference its opaque context or ticket.
     unsafe {
         acacia_net_quic_listen_authenticated_v1(
             address.as_ptr(),
@@ -95,7 +98,7 @@ fn call_quic_listen_authenticated(
             private_key_len,
             Some(accept_validator),
             1,
-            lease,
+            Out::from(lease),
         )
     }
 }
@@ -196,21 +199,24 @@ fn session_stats_exports_every_counter_and_rejects_null_output() {
         .resource::<crate::core::net::NetworkSession>()
         .runtime
         .record_stats(|stats| *stats = expected_stats);
-    assert!(set_world_ptr(&mut app.world));
-
-    let mut actual = FfiNetStats::default();
-    // SAFETY: `actual` is aligned, writable, and exclusively borrowed for the call.
-    let status = unsafe { acacia_net_session_stats(&mut actual) };
-    assert!(clear_world_ptr());
-    // SAFETY: The null pointer is intentionally rejected before any access.
-    let null_status = unsafe { acacia_net_session_stats(std::ptr::null_mut()) };
+    let actual = enter_world(&mut app.world, |_| {
+        let mut actual = FfiNetStats::default();
+        assert_eq!(
+            acacia_net_session_stats(Out::from(&mut actual)),
+            status_ok()
+        );
+        actual
+    })
+    .expect("no world is bound");
+    let null_status = acacia_net_session_stats(Out::null());
+    let null_error = peek_last_error();
     app.shutdown().expect("network test app shutdown");
     reset_standalone_test_state();
     acacia_scripting_core::error_buffer::acacia_clear_error();
 
-    assert_eq!(status, status_ok());
     assert_eq!(actual, expected_ffi);
     assert_eq!(null_status, StatusCode::InvalidArgument as u32);
+    assert_eq!(null_error, "out_stats: null pointer");
 }
 
 #[test]
@@ -368,7 +374,6 @@ fn accepted_callback_cannot_bypass_structural_join_ticket_validation() {
 #[test]
 #[cfg(feature = "quic")]
 fn failed_authority_start_returns_only_after_validator_revocation() {
-    let _ = clear_world_ptr();
     let development =
         QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let certificate = development.certificate_der();
@@ -428,18 +433,19 @@ fn standalone_create_world_pointer_conflict_cleans_up_before_returning() {
     reset_standalone_test_state();
 
     let mut occupied_world = acacia_ecs::World::new();
-    assert!(set_world_ptr(&mut occupied_world));
-    let mut handle = u64::MAX;
+    enter_world(&mut occupied_world, |_| {
+        let mut handle = u64::MAX;
 
-    let status = call_standalone_create(&mut handle);
+        let status = call_standalone_create(&mut handle);
 
-    assert_eq!(status, net_status::Conflict);
-    assert_eq!(handle, 0);
-    assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
-    assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
-    assert!(with_world(|world| std::ptr::eq(world, &occupied_world)).unwrap_or(false));
-    assert!(peek_last_error().contains("thread-local world pointer is already active"));
-    assert!(clear_world_ptr());
+        assert_eq!(status, net_status::Conflict);
+        assert_eq!(handle, 0);
+        assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
+        assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
+        assert!(with_world(|_| ()).is_some());
+        assert!(peek_last_error().contains("thread-local world pointer is already active"));
+    })
+    .expect("no world is bound");
     acacia_scripting_core::error_buffer::acacia_clear_error();
 }
 

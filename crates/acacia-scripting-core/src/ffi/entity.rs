@@ -1,5 +1,7 @@
-use crate::error_buffer::set_last_error;
+use crate::abi::{out_slice, query_out_slice, slice};
+use crate::error_buffer::{report, set_last_error};
 use crate::ffi::access;
+use crate::ffi::batch::{each_status, fill_in_world};
 use crate::script_commands::{CommandStatusScope, CoreCommand, is_deferred};
 use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiEntity};
@@ -34,18 +36,17 @@ pub unsafe extern "C" fn acacia_entity_create_batch(
     out_entities: *mut FfiEntity,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
+    // SAFETY: C# passes `out_entities` as `count` writable entities.
+    let out_entities = match unsafe { out_slice(out_entities, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out_entities", err),
+    };
+    if out_entities.is_empty() {
         return StatusCode::Ok;
     }
-    if out_entities.is_null() {
-        set_last_error("null entity create batch output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let out_entities = unsafe { std::slice::from_raw_parts_mut(out_entities, count) };
     match access::write_world(|world| {
         for out_entity in out_entities {
-            *out_entity = FfiEntity::from(world.spawn());
+            out_entity.write(FfiEntity::from(world.spawn()));
         }
     }) {
         Some(()) => StatusCode::Ok,
@@ -113,32 +114,27 @@ pub unsafe extern "C" fn acacia_entity_destroy_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
+    };
+    if entities.is_empty() {
         return StatusCode::Ok;
     }
-    if entities.is_null() {
-        set_last_error("null entity destroy batch pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let mut status_slice = if statuses.is_null() {
-        None
-    } else {
-        Some(unsafe { std::slice::from_raw_parts_mut(statuses, count) })
-    };
-
-    for i in 0..count {
-        if let Some(statuses) = status_slice.as_mut() {
-            statuses[i] = StatusCode::InvalidArgument;
-        }
+    for slot in statuses.iter_mut() {
+        slot.write(StatusCode::InvalidArgument);
     }
 
     let Some(status) = access::write_world(|world| {
-        let mut first_error = StatusCode::Ok;
-        for (i, entity) in entities.iter().copied().enumerate() {
+        each_status(entities.iter().copied(), statuses, |entity| {
             let entity = acacia_core::Entity::from(entity);
-            let status = CommandStatusScope::capture(|| {
+            CommandStatusScope::capture(|| {
                 if !world.is_alive(entity) {
                     set_last_error("entity is not alive");
                     StatusCode::EntityDead
@@ -154,16 +150,8 @@ pub unsafe extern "C" fn acacia_entity_destroy_batch(
                     set_last_error("entity is not alive");
                     StatusCode::EntityDead
                 }
-            });
-
-            if let Some(statuses) = status_slice.as_mut() {
-                statuses[i] = status;
-            }
-            if first_error == StatusCode::Ok && status != StatusCode::Ok {
-                first_error = status;
-            }
-        }
-        first_error
+            })
+        })
     }) else {
         set_last_error("no world pointer set");
         return StatusCode::InternalError;
@@ -196,31 +184,19 @@ pub unsafe extern "C" fn acacia_entity_is_alive_batch(
     out_values: *mut FfiBool,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entity is-alive batch pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out_values.is_null() {
-        set_last_error("null entity is-alive batch output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let out_values = unsafe { std::slice::from_raw_parts_mut(out_values, count) };
-
-    let Some(()) = access::read_world(|world| {
-        for (&entity, out_value) in entities.iter().zip(out_values.iter_mut()) {
-            *out_value = FfiBool::from(world.is_alive(acacia_core::Entity::from(entity)));
-        }
-    }) else {
-        set_last_error("no world pointer set");
-        return StatusCode::InternalError;
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
     };
-
-    StatusCode::Ok
+    // SAFETY: C# passes `out_values` as `count` writable bools.
+    let out_values = match unsafe { out_slice(out_values, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out_values", err),
+    };
+    fill_in_world(entities.iter().copied(), out_values, |world, entity| {
+        FfiBool::from(world.is_alive(acacia_core::Entity::from(entity)))
+    })
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportRole, ImportTarget};
+use acacia_asset::{AssetKey, ImportRole, ImportTarget};
 use acacia_import_protocol::{
     ImportFailure, ImportFailureKind, ImportFailurePhase, ManagedImporterRuntime,
     NativeImporterArtifact, NativeImporterHostRole, WorkerInitialization,
@@ -157,14 +157,39 @@ fn project_worker_initialization(
         })
         .collect::<Result<Vec<_>, _>>()?;
     native_importers.sort_by(|left, right| left.artifact_key().cmp(right.artifact_key()));
+    let script_crates = script_crates_below_assets(project_dir, &manifest);
     let initialization = WorkerInitialization::new(
         manifest.engine.version,
         target.clone(),
         engine_packages,
         native_importers,
     )
-    .map_err(ProjectImporterCatalogError::Initialization)?;
+    .map_err(ProjectImporterCatalogError::Initialization)?
+    .with_script_crates(script_crates);
     Ok(initialization)
+}
+
+/// The directory key of every native plugin crate inside the project's assets.
+///
+/// Each crate directory resolves as the plugin build resolves it. A crate
+/// elsewhere, such as an app crate at the project root that holds the assets,
+/// has no files among the assets to keep out of import.
+fn script_crates_below_assets(project_dir: &Path, manifest: &ProjectManifest) -> Vec<AssetKey> {
+    let Ok(assets) = project_dir.join("assets").canonicalize() else {
+        return Vec::new();
+    };
+    manifest
+        .native_plugins
+        .values()
+        .filter_map(|plugin| project_dir.join(&plugin.path).canonicalize().ok())
+        .filter_map(|crate_dir| {
+            let relative = crate_dir.strip_prefix(&assets).ok()?.to_str()?;
+            if relative.is_empty() {
+                return None;
+            }
+            AssetKey::project(format!("assets/{relative}")).ok()
+        })
+        .collect()
 }
 
 fn validate_host_role(

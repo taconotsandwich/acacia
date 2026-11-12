@@ -129,27 +129,25 @@ fn rejects_a_body_length_that_disagrees_with_the_payload() {
 }
 
 #[test]
-fn rejects_a_minor_version_it_does_not_know() {
+fn rejects_an_unsupported_version() {
     let library = ShaderLibrary::from_packages([(
         VariantKey::new("one", BTreeSet::new()),
         package(Arc::from(*b"shader")),
     )])
     .unwrap();
     let mut encoded = library.encode().unwrap();
-    encoded[6..8].copy_from_slice(&(MINOR - 1).to_le_bytes());
+    assert_eq!(&encoded[4..8], &VERSION.to_le_bytes());
+    encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
     let Err(error) = ShaderLibrary::decode(&encoded) else {
         panic!("the decoder accepted a container it must reject");
     };
     assert_eq!(
         error.to_string(),
         format!(
-            "invalid baked shader library: unsupported format version {MAJOR}.{}",
-            MINOR - 1
+            "invalid baked shader library: shader library: unsupported version {}; expected 1",
+            u32::MAX
         )
     );
-
-    encoded[6..8].copy_from_slice(&(MINOR + 1).to_le_bytes());
-    assert!(ShaderLibrary::decode(&encoded).is_err());
 }
 
 #[test]

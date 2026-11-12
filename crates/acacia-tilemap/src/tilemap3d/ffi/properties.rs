@@ -1,7 +1,7 @@
 //! Collision and property queries off the tilemap's loaded `Tileset3D`.
 
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, utf8};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::IVec3;
 
 use crate::ffi::property_key;
@@ -16,21 +16,16 @@ fn has_collision(tile: &TileDef3D) -> bool {
 /// Whether the cell holds a tile whose tileset definition carries a
 /// collision shape. Sees the calling script's pending writes during
 /// deferred dispatch.
-///
-/// # Safety
-///
-/// `out_has_collision` must be a valid, writable `u8` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_cell_has_collision(
+pub extern "C" fn acacia_tilemap3d_cell_has_collision(
     entity: FfiEntity,
     x: i32,
     y: i32,
     z: i32,
-    out_has_collision: *mut u8,
+    out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
     if out_has_collision.is_null() {
-        set_last_error("null collision output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_has_collision", ArgError::Null { len: None });
     }
     with_tilemap(entity, |world, e, tilemap| {
         let tileset = match loaded_tileset(world, tilemap) {
@@ -41,25 +36,20 @@ pub unsafe extern "C" fn acacia_tilemap3d_cell_has_collision(
             .tile_id()
             .and_then(|id| tileset.tile(id))
             .is_some_and(has_collision);
-        unsafe { *out_has_collision = u8::from(has) };
+        out_has_collision.write(u8::from(has));
         StatusCode::Ok
     })
 }
 
 /// Whether a tileset tile definition carries a collision shape.
-///
-/// # Safety
-///
-/// `out_has_collision` must be a valid, writable `u8` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_has_collision(
+pub extern "C" fn acacia_tilemap3d_tile_has_collision(
     entity: FfiEntity,
     tile_id: i32,
-    out_has_collision: *mut u8,
+    out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
     if out_has_collision.is_null() {
-        set_last_error("null collision output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_has_collision", ArgError::Null { len: None });
     }
     with_tilemap(entity, |world, _, tilemap| {
         let has = match loaded_tileset(world, tilemap)
@@ -68,7 +58,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_has_collision(
             Ok(has) => has,
             Err(status) => return status,
         };
-        unsafe { *out_has_collision = u8::from(has) };
+        out_has_collision.write(u8::from(has));
         StatusCode::Ok
     })
 }
@@ -79,8 +69,8 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_has_collision(
 fn tile_property(
     entity: FfiEntity,
     tile_id: i32,
-    key: String,
-    out_found: *mut u8,
+    key: &str,
+    out_found: Out<'_, u8>,
     extract: impl FnOnce(&acacia_binary::Value) -> bool,
 ) -> StatusCode {
     with_tilemap(entity, |world, _, tilemap| {
@@ -92,8 +82,8 @@ fn tile_property(
             Ok(tile) => tile,
             Err(status) => return status,
         };
-        let found = tile.properties.get(&key).is_some_and(extract);
-        unsafe { *out_found = u8::from(found) };
+        let found = tile.properties.get(key).is_some_and(extract);
+        out_found.write(u8::from(found));
         StatusCode::Ok
     })
 }
@@ -102,29 +92,35 @@ fn tile_property(
 ///
 /// # Safety
 ///
-/// `key_ptr` must point to `key_len` readable bytes; `out_value` and
-/// `out_found` must be valid, writable `u8` pointers.
+/// `key_ptr` must point to `key_len` readable bytes; it may be null only
+/// when `key_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_property_bool(
     entity: FfiEntity,
     tile_id: i32,
     key_ptr: *const u8,
     key_len: i32,
-    out_value: *mut u8,
-    out_found: *mut u8,
+    out_value: Out<'_, u8>,
+    out_found: Out<'_, u8>,
 ) -> StatusCode {
-    if out_value.is_null() || out_found.is_null() {
-        set_last_error("null property output pointer");
-        return StatusCode::InvalidArgument;
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
     }
-    let key = match unsafe { property_key(key_ptr, key_len) } {
+    if out_found.is_null() {
+        return report("out_found", ArgError::Null { len: None });
+    }
+    // SAFETY: C# passes `key_ptr` as `key_len` readable bytes, or null with a
+    // zero length.
+    let key = match property_key(unsafe { utf8(key_ptr, key_len) }) {
         Ok(key) => key,
         Err(status) => return status,
     };
     tile_property(entity, tile_id, key, out_found, |value| {
         value
             .as_bool()
-            .inspect(|&v| unsafe { *out_value = u8::from(v) })
+            .inspect(|&v| {
+                out_value.write(u8::from(v));
+            })
             .is_some()
     })
 }
@@ -133,29 +129,35 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_bool(
 ///
 /// # Safety
 ///
-/// `key_ptr` must point to `key_len` readable bytes; `out_value` must be a
-/// valid, writable `i64` pointer and `out_found` a writable `u8` pointer.
+/// `key_ptr` must point to `key_len` readable bytes; it may be null only
+/// when `key_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_property_i64(
     entity: FfiEntity,
     tile_id: i32,
     key_ptr: *const u8,
     key_len: i32,
-    out_value: *mut i64,
-    out_found: *mut u8,
+    out_value: Out<'_, i64>,
+    out_found: Out<'_, u8>,
 ) -> StatusCode {
-    if out_value.is_null() || out_found.is_null() {
-        set_last_error("null property output pointer");
-        return StatusCode::InvalidArgument;
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
     }
-    let key = match unsafe { property_key(key_ptr, key_len) } {
+    if out_found.is_null() {
+        return report("out_found", ArgError::Null { len: None });
+    }
+    // SAFETY: C# passes `key_ptr` as `key_len` readable bytes, or null with a
+    // zero length.
+    let key = match property_key(unsafe { utf8(key_ptr, key_len) }) {
         Ok(key) => key,
         Err(status) => return status,
     };
     tile_property(entity, tile_id, key, out_found, |value| {
         value
             .as_integer()
-            .inspect(|&v| unsafe { *out_value = v })
+            .inspect(|&v| {
+                out_value.write(v);
+            })
             .is_some()
     })
 }
@@ -164,29 +166,35 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_i64(
 ///
 /// # Safety
 ///
-/// `key_ptr` must point to `key_len` readable bytes; `out_value` must be a
-/// valid, writable `f64` pointer and `out_found` a writable `u8` pointer.
+/// `key_ptr` must point to `key_len` readable bytes; it may be null only
+/// when `key_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_property_f64(
     entity: FfiEntity,
     tile_id: i32,
     key_ptr: *const u8,
     key_len: i32,
-    out_value: *mut f64,
-    out_found: *mut u8,
+    out_value: Out<'_, f64>,
+    out_found: Out<'_, u8>,
 ) -> StatusCode {
-    if out_value.is_null() || out_found.is_null() {
-        set_last_error("null property output pointer");
-        return StatusCode::InvalidArgument;
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
     }
-    let key = match unsafe { property_key(key_ptr, key_len) } {
+    if out_found.is_null() {
+        return report("out_found", ArgError::Null { len: None });
+    }
+    // SAFETY: C# passes `key_ptr` as `key_len` readable bytes, or null with a
+    // zero length.
+    let key = match property_key(unsafe { utf8(key_ptr, key_len) }) {
         Ok(key) => key,
         Err(status) => return status,
     };
     tile_property(entity, tile_id, key, out_found, |value| {
         value
             .as_float()
-            .inspect(|&v| unsafe { *out_value = v })
+            .inspect(|&v| {
+                out_value.write(v);
+            })
             .is_some()
     })
 }
@@ -198,9 +206,9 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_f64(
 ///
 /// # Safety
 ///
-/// `key_ptr` must point to `key_len` readable bytes; `out_buf` must point
-/// to at least `buf_len` writable bytes (it may be null only when `buf_len`
-/// is 0); `out_len` and `out_found` must be valid, writable pointers.
+/// `key_ptr` must point to `key_len` readable bytes and `out_buf` to at
+/// least `buf_len` writable bytes; either may be null only when its length
+/// is 0.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_property_string(
@@ -210,22 +218,29 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_string(
     key_len: i32,
     out_buf: *mut u8,
     buf_len: i32,
-    out_len: *mut i32,
-    out_found: *mut u8,
+    out_len: Out<'_, i32>,
+    out_found: Out<'_, u8>,
 ) -> StatusCode {
-    if out_len.is_null() || out_found.is_null() {
-        set_last_error("null property output pointer");
-        return StatusCode::InvalidArgument;
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
     }
-    if buf_len < 0 || (out_buf.is_null() && buf_len != 0) {
-        set_last_error("invalid property output buffer");
-        return StatusCode::InvalidArgument;
+    if out_found.is_null() {
+        return report("out_found", ArgError::Null { len: None });
     }
-    let key = match unsafe { property_key(key_ptr, key_len) } {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null with a
+    // zero length.
+    let out_buf = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_buf", err),
+    };
+    // SAFETY: C# passes `key_ptr` as `key_len` readable bytes, or null with a
+    // zero length.
+    let key = match property_key(unsafe { utf8(key_ptr, key_len) }) {
         Ok(key) => key,
         Err(status) => return status,
     };
-    unsafe { *out_len = 0 };
+    let mut out_len = out_len;
+    out_len.reborrow().write(0);
     tile_property(entity, tile_id, key, out_found, |value| {
         let Some(bytes) = value.as_str().map(str::as_bytes) else {
             return false;
@@ -233,12 +248,8 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_string(
         let Ok(len) = i32::try_from(bytes.len()) else {
             return false;
         };
-        unsafe {
-            *out_len = len;
-            if buf_len >= len && len > 0 {
-                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-            }
-        }
+        out_len.write(len);
+        let _ = copy_exact(out_buf, bytes);
         true
     })
 }

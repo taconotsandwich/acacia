@@ -86,9 +86,7 @@ fn import_texture_creates_resource() {
 #[test]
 fn imported_texture_is_the_handle_imported_under_a_name() {
     let mut graph = RenderGraph::new(1920, 1080);
-    // SAFETY: the handle is only compared, never resolved through a
-    // TextureStore.
-    let handle = unsafe { TextureHandle::from_bits(0x0000_0001_0000_0007) };
+    let handle = TextureHandle::from_bits(0x0000_0001_0000_0007);
     graph.import_texture("swapchain", handle);
 
     assert_eq!(graph.imported_texture("swapchain"), Some(handle));

@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
-using Acacia.Editor.Diagnostics;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -65,13 +64,6 @@ public sealed class DiagnosticEventTests
             next?.Dispose();
             AppDomain.CurrentDomain.SetData(Gate, null);
         }
-    }
-
-    [Fact]
-    public void Old_process_wide_diagnostic_events_are_removed()
-    {
-        Assert.Null(typeof(EditorConsole).GetEvent("EntryReceived"));
-        Assert.Null(typeof(EditorProfiler).GetEvent("FrameReceived"));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

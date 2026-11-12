@@ -138,3 +138,48 @@ fn project_preparation_retains_cancellation_before_loading_the_manifest() {
         assert!(!project.path().join("caches").exists());
     }
 }
+
+#[test]
+fn worker_initialization_names_the_script_crates_below_the_assets() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    for directory in ["assets/scripts/rust", "assets/tools", "scripts"] {
+        std::fs::create_dir_all(project.path().join(directory)).unwrap();
+    }
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        r#"
+[project]
+name = "script-crates"
+
+[engine]
+version = "acacia-test-engine"
+
+[engine.packages]
+enabled = []
+
+[native_plugins]
+game = { path = ".", importers = false }
+ui = { path = "./assets/scripts/rust/", importers = false }
+tools = { path = "assets/tools", importers = false }
+shared = { path = "scripts", importers = false }
+missing = { path = "assets/missing", importers = false }
+"#,
+    )
+    .expect("write project manifest");
+
+    let initialization = project_worker_initialization(
+        project.path(),
+        HostPluginRole::Client,
+        &ImportTarget::default(),
+        &ImportPreparationControl::default(),
+    )
+    .unwrap();
+
+    assert_eq!(
+        initialization.script_crates(),
+        [
+            acacia_asset::AssetKey::project("assets/scripts/rust").unwrap(),
+            acacia_asset::AssetKey::project("assets/tools").unwrap(),
+        ]
+    );
+}

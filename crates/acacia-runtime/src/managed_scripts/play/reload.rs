@@ -64,7 +64,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
         runtime.validate_play_owner("reload managed play")?;
         let callbacks = ReloadCallbacks::resolve(runtime.host.runtime(), &runtime.engine_dll)
             .map_err(|error| format!("failed to resolve script reload callbacks: {error}"))?;
-        let raw_mode = unsafe { (callbacks.get_reload_mode)() };
+        let raw_mode = (callbacks.get_reload_mode)();
         let reload_mode = match raw_mode {
             0 => ReloadMode::Patch,
             1 => ReloadMode::Full,
@@ -111,7 +111,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
 
     let mut serialized_ptr: *mut u8 = std::ptr::null_mut();
     let mut serialized_len: i32 = 0;
-    let prepare = unsafe { (callbacks.prepare_for_reload)() };
+    let prepare = (callbacks.prepare_for_reload)();
     if prepare != 0 {
         return Err(fail_managed_reload(
             world,
@@ -120,6 +120,9 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             format!("reload prepare failed with code {prepare}"),
         ));
     }
+    // SAFETY: `serialize_all` is `ReloadBridge.SerializeAll(byte**, int*)`, resolved above from the
+    // `&'static` host runtime. Its two out-parameters are exclusive borrows of the live
+    // `serialized_ptr` (`*mut u8`) and `serialized_len` (`i32`) locals, which it only writes.
     let serialize = unsafe { (callbacks.serialize_all)(&mut serialized_ptr, &mut serialized_len) };
     if serialize != 0 {
         return Err(fail_managed_reload(
@@ -148,18 +151,12 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             reset_native_play_administrative_state()?;
             invoke_managed_play_exit(world)?;
 
-            let complete = {
-                let Some(world_guard) = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
-                    world as *mut acacia_ecs::World,
-                ) else {
-                    return Err(
-                        "failed to enter world pointer while completing script reload".to_string(),
-                    );
-                };
-                let status = unsafe { (callbacks.complete_reload)() };
-                drop(world_guard);
-                status
-            };
+            let complete = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
+                (callbacks.complete_reload)()
+            })
+            .ok_or_else(|| {
+                "failed to enter world pointer while completing script reload".to_string()
+            })?;
             if complete != 0 {
                 return Err(format!("reload complete failed with code {complete}"));
             }
@@ -187,16 +184,10 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             world.insert_resource(data_dispatcher);
             world.insert_resource(play_dispatcher);
 
-            let Some(world_guard) =
-                acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
-            else {
-                return Err(
-                    "failed to enter world pointer while activating script reload".to_string(),
-                );
-            };
-            let activation = activate_managed_play_generation(world);
-            drop(world_guard);
-            activation?;
+            acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation)
+                .ok_or_else(|| {
+                    "failed to enter world pointer while activating script reload".to_string()
+                })??;
 
             super::cache_play_data(world)?;
             let attach = attach_pending_managed_scripts_report(world);
@@ -208,6 +199,13 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             }
 
             let deserialize =
+                // SAFETY: `serialized_ptr` and `serialized_len` are what `SerializeAll` wrote
+                // above: either null and 0, which `DeserializeAll` returns on without reading, or
+                // the start and exact length of the byte array `ReloadBridge` keeps pinned through
+                // its static `GCHandle` in the engine assembly, which `CompleteReload` does not
+                // unload. Only `SerializeAll`, `DeserializeAll` and `ShutdownGameplayAssembly` free
+                // that handle; none ran since, and every failure path above clears the snapshot and
+                // returns before reaching this call.
                 unsafe { (callbacks.deserialize_all)(serialized_ptr, serialized_len) };
             if deserialize != 0 {
                 return Err(format!("reload deserialize failed with code {deserialize}"));

@@ -1,3 +1,4 @@
+use acacia_scripting_core::abi::IdIn;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::script_commands::{
@@ -6,25 +7,21 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use super::{asset_id_from_ptr, read_sprite_renderer, sprite_handle};
+use super::{read_sprite_renderer, sprite_handle, sprite_id};
 use crate::SpriteRenderer;
 
 /// Add a sprite renderer to a live entity. Deferred creation is immediately visible to this script.
 ///
-/// # Safety
-/// `asset_id_ptr` must point to 16 readable UUID bytes in RFC 4122 order.
+/// `asset_id_ptr` holds the UUID bytes in RFC 4122 order.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_render2d_sprite_renderer_add(
+pub extern "C" fn acacia_render2d_sprite_renderer_add(
     entity: FfiEntity,
-    asset_id_ptr: *const u8,
+    asset_id_ptr: IdIn<'_>,
 ) -> StatusCode {
-    let Some(sprite) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
-        return StatusCode::InvalidArgument;
+    let sprite = match sprite_id(asset_id_ptr) {
+        Ok(sprite) => sprite,
+        Err(status) => return status,
     };
-    if sprite.uuid().is_nil() {
-        set_last_error("sprite id must not be empty");
-        return StatusCode::InvalidArgument;
-    }
     match read_sprite_renderer(entity) {
         Ok(_) => {
             set_last_error("entity already has a SpriteRenderer");

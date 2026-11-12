@@ -2,6 +2,8 @@
 //! core: authored 3D components, their descriptors, and the GPU passes that
 //! only a 3D scene can drive.
 
+#![forbid(unsafe_code)]
+
 pub mod camera3d;
 pub mod camera_effects;
 pub mod camera_lens;

@@ -19,7 +19,7 @@ pub use node::{EcsIrNode, EcsIrNodeSource};
 pub const MAX_SCRIPT_SNAPSHOTS_PER_BATCH: usize = 16_384;
 
 const MAGIC: [u8; 4] = *b"ACIR";
-const ECS_IR_WIRE_VERSION: u8 = 7;
+const ECS_IR_WIRE_VERSION: u8 = 1;
 const HEADER_BYTES: usize = 8;
 const KIND_SCHEMA_OFFER: u8 = 1;
 const KIND_SCHEMA_ACCEPT: u8 = 2;
@@ -240,7 +240,7 @@ pub enum EcsIrWireError {
     PayloadLimit,
     #[error("ECS IR payload has an invalid header")]
     InvalidHeader,
-    #[error("ECS IR payload uses unsupported version {0}")]
+    #[error("ECS IR payload: unsupported version {0}; expected {ECS_IR_WIRE_VERSION}")]
     UnsupportedVersion(u8),
     #[error("ECS IR payload uses unknown message kind {0}")]
     UnknownKind(u8),

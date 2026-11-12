@@ -8,9 +8,12 @@ use acacia_app::App;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 #[cfg(feature = "ffi-quic")]
 use acacia_net::ffi::{
-    acacia_net_quic_host_authenticated_v1, acacia_net_quic_listen_authenticated_v1, net_status,
+    FfiByteSlice, FfiJoinTicketValidator, acacia_net_quic_host_authenticated_v1,
+    acacia_net_quic_listen_authenticated_v1, net_status,
 };
 use acacia_net::{NetError, NetPlugin, NetworkSession, SessionState, TransportConfig};
+#[cfg(feature = "ffi-quic")]
+use acacia_scripting_core::abi::Out;
 
 static TEST_GATE: Mutex<()> = Mutex::new(());
 
@@ -60,34 +63,37 @@ enum BlockedAuthority {
 }
 
 #[cfg(feature = "ffi-quic")]
+type QuicAuthorityStart = for<'a> unsafe extern "C" fn(
+    *const u8,
+    i32,
+    *const FfiByteSlice,
+    i32,
+    *const u8,
+    i32,
+    Option<FfiJoinTicketValidator>,
+    usize,
+    Out<'a, u64>,
+) -> u32;
+
+#[cfg(feature = "ffi-quic")]
 fn call_blocked_authority(authority: BlockedAuthority, validator_lease: &mut u64) -> u32 {
-    // SAFETY: every absent input buffer is represented as null plus zero, and
-    // `validator_lease` is a live, exclusively borrowed writable output.
+    let start: QuicAuthorityStart = match authority {
+        BlockedAuthority::Listen => acacia_net_quic_listen_authenticated_v1,
+        BlockedAuthority::Host => acacia_net_quic_host_authenticated_v1,
+    };
+    // SAFETY: every absent input buffer is represented as null plus zero.
     unsafe {
-        match authority {
-            BlockedAuthority::Listen => acacia_net_quic_listen_authenticated_v1(
-                std::ptr::null(),
-                0,
-                std::ptr::null(),
-                0,
-                std::ptr::null(),
-                0,
-                None,
-                0,
-                validator_lease,
-            ),
-            BlockedAuthority::Host => acacia_net_quic_host_authenticated_v1(
-                std::ptr::null(),
-                0,
-                std::ptr::null(),
-                0,
-                std::ptr::null(),
-                0,
-                None,
-                0,
-                validator_lease,
-            ),
-        }
+        start(
+            std::ptr::null(),
+            0,
+            std::ptr::null(),
+            0,
+            std::ptr::null(),
+            0,
+            None,
+            0,
+            Out::from(validator_lease),
+        )
     }
 }
 

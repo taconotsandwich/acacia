@@ -67,8 +67,9 @@ pub fn install_script_teardown_observer(world: &mut World) {
 ///   double-enter, so we deliberately do not.
 ///
 /// * **No ambient dispatch** (the ECS `tick_delayed_destroys` schedule step,
-///   which installs no guard): open a dispatch window -- set the world pointer
-///   and enter deferred-command mode -- so `OnDestroy` callbacks can re-enter FFI
+///   which installs no guard): open a dispatch window -- bind the world from
+///   this observer's own borrow and enter deferred-command mode -- so
+///   `OnDestroy` callbacks can re-enter FFI
 ///   normally. Structural mutations (e.g. `OnDestroy` despawning another entity)
 ///   are recorded as deferred commands instead of mutating the world mid-despawn,
 ///   which keeps the in-progress despawn's iteration sound. The window is closed
@@ -77,9 +78,9 @@ pub fn install_script_teardown_observer(world: &mut World) {
 fn run_despawn_teardown(world: &mut World, entity: Entity) {
     let entity_bits = ((entity.generation() as u64) << 32) | entity.index() as u64;
     with_script_entity_retiring(world, entity, |world| {
-        let ambient_deferred = script_commands::is_deferred_for(world as *mut World);
-        let different_world_is_active = world_ptr::has_active_world_ptr()
-            && !world_ptr::is_active_world_ptr(world as *const World);
+        let ambient_deferred = script_commands::is_deferred_for(world);
+        let different_world_is_active = world_ptr::current_world_address()
+            .is_some_and(|address| address != std::ptr::from_ref(world) as usize);
         if different_world_is_active
             && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world)
         {
@@ -92,16 +93,18 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             .map(|store| store.revisions())
             .unwrap_or_default();
         let mut failure = None;
-        match world_ptr::enter_world_ptr(world as *mut World) {
-            Some(guard) => {
-                {
-                    let _deferred = DeferredDispatchGuard::enter(world);
-                    run_entity_teardown_payload(world, entity, entity_bits, &mut failure);
-                    preserve_first_panic(&mut failure, || {
-                        super::index::remove_indexed_entity(world, entity, revisions_before);
-                    });
-                }
-                drop(guard);
+        let windowed = world_ptr::enter_world(world, |scope| {
+            scope.with_mut(|world| {
+                let mut deferred = DeferredDispatchGuard::enter(world);
+                let world = deferred.world();
+                run_entity_teardown_payload(world, entity, entity_bits, &mut failure);
+                preserve_first_panic(&mut failure, || {
+                    super::index::remove_indexed_entity(world, entity, revisions_before);
+                });
+            })
+        });
+        match windowed {
+            Some(()) => {
                 if failure.is_none() && !ambient_deferred {
                     preserve_first_panic(&mut failure, || {
                         super::sequential::flush_script_commands(world);

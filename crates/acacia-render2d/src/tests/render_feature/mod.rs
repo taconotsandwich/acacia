@@ -98,9 +98,7 @@ fn collect_is_empty_without_camera() {
 fn lit_batching_splits_same_atlas_by_normal_texture() {
     let atlas = AssetId::new();
     let normal_a = TextureHandle::PLACEHOLDER;
-    // SAFETY: This test only compares handle bits and never dereferences
-    // the synthetic handle through a TextureStore.
-    let normal_b = unsafe { TextureHandle::from_bits(0x0000_0001_0000_0007) };
+    let normal_b = TextureHandle::from_bits(0x0000_0001_0000_0007);
     let sprite = CollectedSprite {
         entity: acacia_core::Entity::new(0, 0),
         sort_key: 0,

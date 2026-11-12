@@ -1,20 +1,18 @@
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
+use acacia_scripting_core::{StatusCode, report};
 use acacia_window::{
     PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommands, WindowDescriptor, WindowId, Windows,
 };
 
 use super::{
     FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, fullscreen_from_u8,
-    read_string,
 };
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FfiWindowDescriptor {
-    pub title_ptr: *const u8,
-    pub title_len: i32,
     pub width: i32,
     pub height: i32,
     pub resizable: u8,
@@ -29,15 +27,10 @@ pub struct FfiWindowDescriptor {
     pub cursor_lock_mode: u8,
 }
 
-unsafe fn descriptor_from_ffi(
-    ptr: *const FfiWindowDescriptor,
+fn descriptor_from_ffi(
+    ffi: &FfiWindowDescriptor,
+    title: &str,
 ) -> Result<WindowDescriptor, StatusCode> {
-    if ptr.is_null() {
-        set_last_error("window descriptor pointer must not be null");
-        return Err(StatusCode::InvalidArgument);
-    }
-    let ffi = unsafe { *ptr };
-    let title = unsafe { read_string(ffi.title_ptr, ffi.title_len) }?;
     if title.trim().is_empty() {
         set_last_error("window title must not be empty");
         return Err(StatusCode::InvalidArgument);
@@ -64,7 +57,7 @@ unsafe fn descriptor_from_ffi(
     };
 
     Ok(WindowDescriptor {
-        title,
+        title: title.to_owned(),
         width: ffi.width as u32,
         height: ffi.height as u32,
         resizable,
@@ -118,10 +111,14 @@ pub extern "C" fn acacia_windows_count() -> i32 {
 /// values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32) -> i32 {
-    if out_len < 0 {
-        set_last_error("window id buffer length must be non-negative");
-        return i32::MIN;
-    }
+    // SAFETY: C# passes `out_ids` as `out_len` writable ids, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ids, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ids", err);
+            return i32::MIN;
+        }
+    };
 
     let ids = match read_resource_optional::<Windows, _>(|windows| {
         windows.ids().map(|id| id.0).collect::<Vec<_>>()
@@ -135,31 +132,36 @@ pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32)
     };
 
     let required = ids.len().min(i32::MAX as usize) as i32;
-    if out_ids.is_null() || out_len < required {
-        return -required;
+    if copy_exact(out, &ids).is_complete() {
+        required
+    } else {
+        -required
     }
-
-    unsafe {
-        std::ptr::copy_nonoverlapping(ids.as_ptr(), out_ids, ids.len());
-    }
-    required
 }
 
 /// # Safety
 ///
-/// `descriptor` must point to a readable `FfiWindowDescriptor` whose `title_ptr`
-/// spans `title_len` readable UTF-8 bytes. `out_window_id` must point to a
-/// writable `u64`.
+/// `title_ptr` points to `title_len` readable bytes, or `title_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_window_create(
-    descriptor: *const FfiWindowDescriptor,
-    out_window_id: *mut u64,
+    title_ptr: *const u8,
+    title_len: i32,
+    descriptor: In<'_, FfiWindowDescriptor>,
+    out_window_id: Out<'_, u64>,
 ) -> StatusCode {
     if out_window_id.is_null() {
-        set_last_error("out_window_id must not be null");
-        return StatusCode::InvalidArgument;
+        return report("out_window_id", ArgError::Null { len: None });
     }
-    let descriptor = match unsafe { descriptor_from_ffi(descriptor) } {
+    let descriptor = match required(descriptor) {
+        Ok(descriptor) => descriptor,
+        Err(err) => return report("descriptor", err),
+    };
+    // SAFETY: C# passes `title_ptr` as `title_len` readable UTF-8 bytes.
+    let title = match unsafe { utf8(title_ptr, title_len) } {
+        Ok(title) => title,
+        Err(err) => return report("title_ptr", err),
+    };
+    let descriptor = match descriptor_from_ffi(descriptor, title) {
         Ok(descriptor) => descriptor,
         Err(status) => return status,
     };
@@ -181,9 +183,7 @@ pub unsafe extern "C" fn acacia_window_create(
         world
             .resource_mut::<WindowCommands>()
             .create_for(id, descriptor);
-        unsafe {
-            *out_window_id = id.0;
-        }
+        out_window_id.write(id.0);
         StatusCode::Ok
     })
     .unwrap_or_else(|| {

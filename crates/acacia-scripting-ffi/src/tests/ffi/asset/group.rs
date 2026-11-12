@@ -1,4 +1,5 @@
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 
 use crate::ffi::asset::{
     acacia_asset_load_group, acacia_asset_load_label, acacia_asset_preload, acacia_group_dispose,
@@ -6,45 +7,59 @@ use crate::ffi::asset::{
     acacia_group_failed_count, acacia_group_has_failed, acacia_group_is_complete,
     acacia_group_loaded_count, acacia_group_total_count,
 };
+use acacia_scripting_core::abi::out_value;
+
+/// Call the by-label load entry point for `label`.
+fn load_label(label: &str, out: Out<'_, u64>) -> StatusCode {
+    // SAFETY: `label` is a live UTF-8 string of `label.len()` bytes.
+    unsafe { acacia_asset_load_label(label.as_ptr(), label.len() as i32, out) }
+}
+
+/// Call the preload entry point for `label`.
+fn preload(label: &str, out: Out<'_, u64>) -> StatusCode {
+    // SAFETY: `label` is a live UTF-8 string of `label.len()` bytes.
+    unsafe { acacia_asset_preload(label.as_ptr(), label.len() as i32, out) }
+}
 
 #[test]
 fn asset_load_label_null_returns_invalid() {
-    let mut out: u64 = 0;
-    let status = unsafe { acacia_asset_load_label(std::ptr::null(), 0, &mut out) };
+    // SAFETY: a null pointer with length 0 is the empty buffer.
+    let (status, _) = out_value(|out| unsafe { acacia_asset_load_label(std::ptr::null(), 0, out) });
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn asset_load_label_null_out_returns_invalid() {
-    let label = "level_1";
-    let status = unsafe {
-        acacia_asset_load_label(label.as_ptr(), label.len() as i32, std::ptr::null_mut())
-    };
-    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(
+        load_label("level_1", Out::null()),
+        StatusCode::InvalidArgument
+    );
 }
 
 #[test]
 fn asset_load_label_negative_len_returns_invalid() {
     let label = "level_1";
-    let mut out: u64 = 0;
-    let status = unsafe { acacia_asset_load_label(label.as_ptr(), -1, &mut out) };
+    // SAFETY: the export rejects the negative length before reading `label`.
+    let (status, _) = out_value(|out| unsafe { acacia_asset_load_label(label.as_ptr(), -1, out) });
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn asset_load_label_blank_returns_invalid() {
-    let label = " ";
-    let mut out: u64 = 0;
-    let status = unsafe { acacia_asset_load_label(label.as_ptr(), label.len() as i32, &mut out) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+    let mut out = 0_u64;
+    assert_eq!(
+        load_label(" ", Out::from(&mut out)),
+        StatusCode::InvalidArgument
+    );
 }
 
 #[test]
 fn asset_load_label_no_world_returns_error() {
-    let label = "level_1";
-    let mut out: u64 = 0;
-    let status = unsafe { acacia_asset_load_label(label.as_ptr(), label.len() as i32, &mut out) };
-    assert_eq!(status, StatusCode::InternalError);
+    let mut out = 0_u64;
+    assert_eq!(
+        load_label("level_1", Out::from(&mut out)),
+        StatusCode::InternalError
+    );
 }
 
 #[test]
@@ -69,24 +84,27 @@ fn group_counts_invalid_return_negative() {
 
 #[test]
 fn group_error_invalid_returns_error() {
-    let mut bytes = [0u8; 16];
-    let status = unsafe { acacia_group_error_id(99999, 0, bytes.as_mut_ptr()) };
+    let (status, _) = out_value(|out| acacia_group_error_id(99999, 0, out));
     assert_eq!(status, StatusCode::InvalidArgument);
 
+    let mut bytes = [0u8; 16];
+    // SAFETY: `bytes` is `bytes.len()` writable bytes.
     let len =
         unsafe { acacia_group_error_message(99999, 0, bytes.as_mut_ptr(), bytes.len() as i32) };
     assert_eq!(len, -1);
 
+    // SAFETY: the export rejects the negative length before writing `bytes`.
     let len = unsafe { acacia_group_error_message(99999, 0, bytes.as_mut_ptr(), -1) };
     assert_eq!(len, -1);
 }
 
 #[test]
 fn group_error_negative_index_returns_error() {
-    let mut bytes = [0u8; 16];
-    let status = unsafe { acacia_group_error_id(99999, -1, bytes.as_mut_ptr()) };
+    let (status, _) = out_value(|out| acacia_group_error_id(99999, -1, out));
     assert_eq!(status, StatusCode::InvalidArgument);
 
+    let mut bytes = [0u8; 16];
+    // SAFETY: `bytes` is `bytes.len()` writable bytes.
     let len =
         unsafe { acacia_group_error_message(99999, -1, bytes.as_mut_ptr(), bytes.len() as i32) };
     assert_eq!(len, -1);
@@ -100,52 +118,50 @@ fn group_dispose_invalid_returns_error() {
 
 #[test]
 fn preload_null_label_returns_invalid() {
-    let mut out: u64 = 0;
-    let status = unsafe { acacia_asset_preload(std::ptr::null(), 0, &mut out) };
+    // SAFETY: a null pointer with length 0 is the empty buffer.
+    let (status, _) = out_value(|out| unsafe { acacia_asset_preload(std::ptr::null(), 0, out) });
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn preload_null_out_returns_invalid() {
-    let label = "level_1";
-    let status =
-        unsafe { acacia_asset_preload(label.as_ptr(), label.len() as i32, std::ptr::null_mut()) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(preload("level_1", Out::null()), StatusCode::InvalidArgument);
 }
 
 #[test]
 fn preload_negative_len_returns_invalid() {
     let label = "level_1";
-    let mut out: u64 = 0;
-    let status = unsafe { acacia_asset_preload(label.as_ptr(), -1, &mut out) };
+    // SAFETY: the export rejects the negative length before reading `label`.
+    let (status, _) = out_value(|out| unsafe { acacia_asset_preload(label.as_ptr(), -1, out) });
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn preload_blank_label_returns_invalid() {
-    let label = " ";
-    let mut out: u64 = 0;
-    let status = unsafe { acacia_asset_preload(label.as_ptr(), label.len() as i32, &mut out) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+    let mut out = 0_u64;
+    assert_eq!(
+        preload(" ", Out::from(&mut out)),
+        StatusCode::InvalidArgument
+    );
 }
 
 #[test]
 fn preload_no_world_returns_error() {
-    let label = "level_1";
-    let mut out: u64 = 0;
-    let status = unsafe { acacia_asset_preload(label.as_ptr(), label.len() as i32, &mut out) };
-    assert_eq!(status, StatusCode::InternalError);
+    let mut out = 0_u64;
+    assert_eq!(
+        preload("level_1", Out::from(&mut out)),
+        StatusCode::InternalError
+    );
 }
 
 #[test]
 fn load_group_null_out_returns_invalid() {
-    let status = unsafe { acacia_asset_load_group(1, std::ptr::null_mut()) };
+    let status = acacia_asset_load_group(1, Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn load_group_no_world_returns_error() {
-    let mut out: u64 = 0;
-    let status = unsafe { acacia_asset_load_group(1, &mut out) };
+    let (status, _) = out_value(|out| acacia_asset_load_group(1, out));
     assert_eq!(status, StatusCode::InternalError);
 }

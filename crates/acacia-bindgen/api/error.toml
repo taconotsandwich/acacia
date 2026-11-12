@@ -12,3 +12,21 @@ name = "acacia_clear_error"
 returns = "void"
 params = []
 doc = "Clear the thread-local error message."
+
+[[functions]]
+name = "acacia_managed_report_bootstrap_error"
+returns = "void"
+params = [
+    { name = "message", type = "*const u8" },
+    { name = "message_len", type = "i32" },
+]
+doc = "Record why the managed bootstrap failed, for the host to report."
+
+[[functions]]
+name = "acacia_managed_report_play_load_error"
+returns = "void"
+params = [
+    { name = "message", type = "*const u8" },
+    { name = "message_len", type = "i32" },
+]
+doc = "Record why the editor's managed play assembly failed to load, for the host to report."

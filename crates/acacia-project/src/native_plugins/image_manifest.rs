@@ -86,6 +86,17 @@ pub(super) fn render(
                 ),
             ])),
         );
+        // The worker's main calls acacia-script-cs before any thread starts.
+        dependencies.insert(
+            "acacia-script-cs".into(),
+            toml::Value::Table(toml::Table::from_iter([
+                (
+                    "path".into(),
+                    crates.join("acacia-script-cs").display().to_string().into(),
+                ),
+                ("features".into(), toml::Value::Array(vec!["dotnet".into()])),
+            ])),
+        );
         manifest.insert(
             "bin".into(),
             toml::Value::Array(vec![toml::Value::Table(toml::Table::from_iter([
@@ -106,7 +117,12 @@ pub(super) fn render(
         main.push_str(&format!("extern crate project_script_{index};\n"));
     }
     manifest.insert("dependencies".into(), toml::Value::Table(dependencies));
-    main.push_str("fn main() -> std::process::ExitCode { acacia_play_child::main() }\n");
+    main.push_str(concat!(
+        "fn main() -> std::process::ExitCode {\n",
+        "    // SAFETY: this is the process's `main`, and no thread has started.\n",
+        "    unsafe { acacia_play_child::main() }\n",
+        "}\n",
+    ));
     Ok((
         toml::to_string(&manifest).map_err(|error| error.to_string())?,
         main,

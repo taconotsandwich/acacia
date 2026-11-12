@@ -96,6 +96,8 @@ impl MetalDevice {
         native.setFragmentFunction(fragment.as_ref().map(|(_, function)| function.as_ref()));
         native.setRasterSampleCount(descriptor.multisample.count as usize);
         native.setAlphaToCoverageEnabled(descriptor.multisample.alpha_to_coverage_enabled);
+        // SAFETY: the topology class is a defined Metal value, mapped from the validated primitive
+        // topology.
         unsafe {
             native
                 .setInputPrimitiveTopology(primitive_topology_class(descriptor.primitive.topology));
@@ -468,6 +470,8 @@ pub(super) fn set_function_constant(
         ($value:expr, $ty:expr) => {{
             let value = $value;
             let pointer = NonNull::from(&value).cast::<c_void>();
+            // SAFETY: the pointer covers a live local of the Rust type that `$ty` names, which
+            // Metal copies before the call returns.
             unsafe {
                 values.setConstantValue_type_atIndex(pointer, $ty, constant.id as usize);
             }

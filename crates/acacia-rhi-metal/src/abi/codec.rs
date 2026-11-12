@@ -17,8 +17,7 @@ use io::Reader;
 use io::Writer;
 
 const MAGIC: &[u8; 4] = b"MTLA";
-const MAJOR: u16 = 3;
-const MINOR: u16 = 0;
+const VERSION: u32 = 1;
 const NO_SLOT: u16 = u16::MAX;
 const ENTRY_MINIMUM_SIZE: usize = 68;
 const BINDING_SIZE: usize = 16;
@@ -34,8 +33,7 @@ pub fn encode_metal_backend_abi(abi: &MetalBackendAbi) -> Result<Vec<u8>, MetalA
     validate(abi)?;
     let mut writer = Writer::default();
     writer.bytes(MAGIC);
-    writer.u16(MAJOR);
-    writer.u16(MINOR);
+    writer.u32(VERSION);
     writer.u8(abi.target.platform as u8);
     writer.u8(abi.target.environment as u8);
     writer.u16(0);
@@ -56,11 +54,10 @@ pub fn decode_metal_backend_abi(bytes: &[u8]) -> Result<MetalBackendAbi, MetalAb
     if reader.array::<4>("magic")? != *MAGIC {
         return Err(MetalAbiError::new("Metal ABI magic is not MTLA"));
     }
-    let major = reader.u16("major version")?;
-    let minor = reader.u16("minor version")?;
-    if major != MAJOR || minor != MINOR {
+    let version = reader.u32("version")?;
+    if version != VERSION {
         return Err(MetalAbiError::new(format!(
-            "unsupported Metal ABI version {major}.{minor}"
+            "Metal shader ABI: unsupported version {version}; expected {VERSION}"
         )));
     }
     let platform = match reader.u8("target platform")? {

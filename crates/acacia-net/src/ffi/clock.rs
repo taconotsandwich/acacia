@@ -1,9 +1,10 @@
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::{error_buffer::set_last_error, ffi::access::read_world};
 
 use crate::core::net::ConnectionId;
 use crate::replication::network_time;
 
-use super::common::{status_invalid, status_ok, write_out};
+use super::support::{bad_arg, status_ok};
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -17,13 +18,10 @@ pub struct FfiNetworkTime {
 }
 
 /// Read the current authority clock; valid is zero until a fresh sample is available.
-///
-/// # Safety
-/// `out_time` must be aligned and writable for one record. It is not retained.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_time(peer: u64, out_time: *mut FfiNetworkTime) -> u32 {
+pub extern "C" fn acacia_net_time(peer: u64, out_time: Out<'_, FfiNetworkTime>) -> u32 {
     if out_time.is_null() {
-        return status_invalid("out_time is null");
+        return bad_arg("out_time", ArgError::Null { len: None });
     }
     let Some(sample) = read_world(|world| network_time(world, ConnectionId(peer))) else {
         set_last_error("world is unavailable");
@@ -37,8 +35,7 @@ pub unsafe extern "C" fn acacia_net_time(peer: u64, out_time: *mut FfiNetworkTim
         sample_age: time.sample_age,
         valid: 1,
     });
-    // SAFETY: The caller supplies one writable record; null was rejected above.
-    unsafe { write_out(out_time, value) };
+    out_time.write(value);
     status_ok()
 }
 

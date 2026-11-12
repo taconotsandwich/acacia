@@ -1,22 +1,19 @@
 use acacia_material::{LitMaterial, MaterialStore};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
+use acacia_scripting_core::{StatusCode, report};
 
 use super::helpers::material_id_from_halves;
 
-/// # Safety
-///
-/// `out_shininess` must be a valid writable pointer. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_shininess(
+pub extern "C" fn acacia_material_get_shininess(
     id_lo: u64,
     id_hi: u64,
-    out_shininess: *mut f32,
+    out_shininess: Out<'_, f32>,
 ) -> StatusCode {
     if out_shininess.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_shininess", ArgError::Null { len: None });
     }
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
@@ -24,9 +21,7 @@ pub unsafe extern "C" fn acacia_material_get_shininess(
             set_last_error("Lit material not found in store");
             return StatusCode::InternalError;
         };
-        unsafe {
-            *out_shininess = mat.shininess;
-        }
+        out_shininess.write(mat.shininess);
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -41,11 +36,8 @@ pub unsafe extern "C" fn acacia_material_get_shininess(
     }
 }
 
-/// # Safety
-///
-/// World pointer must be set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_set_shininess(
+pub extern "C" fn acacia_material_set_shininess(
     id_lo: u64,
     id_hi: u64,
     shininess: f32,

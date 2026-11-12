@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use std::{
     ffi::{OsStr, OsString},
     fs, io,
@@ -129,6 +131,20 @@ impl WalkOptions {
 /// entry's type cannot be inspected, or the walk encounters a symbolic link
 /// while using [`SymlinkPolicy::Reject`].
 pub fn walk_files(dir: &Path, options: WalkOptions) -> io::Result<Vec<PathBuf>> {
+    walk_files_pruned(dir, options, |_| false)
+}
+
+/// Like [`walk_files`], and also prunes every directory whose path below
+/// `dir` satisfies `prune`, so that subtree is never read.
+///
+/// # Errors
+///
+/// The same as [`walk_files`].
+pub fn walk_files_pruned(
+    dir: &Path,
+    options: WalkOptions,
+    prune: impl Fn(&Path) -> bool + Send + Sync + 'static,
+) -> io::Result<Vec<PathBuf>> {
     // Only this initial read may turn NotFound into an empty success. It also
     // preserves read_dir's errors for file roots and its handling of root links.
     match fs::read_dir(dir) {
@@ -149,6 +165,7 @@ pub fn walk_files(dir: &Path, options: WalkOptions) -> io::Result<Vec<PathBuf>> 
         dir.to_path_buf()
     };
     let (sender, results) = mpsc::channel();
+    let prune_root = walk_root.clone();
     WalkBuilder::new(&walk_root)
         .standard_filters(false)
         .follow_links(false)
@@ -159,10 +176,11 @@ pub fn walk_files(dir: &Path, options: WalkOptions) -> io::Result<Vec<PathBuf>> 
             let hidden =
                 options.skip_hidden && entry.file_name().as_encoded_bytes().starts_with(b".");
             let pruned = entry.file_type().is_some_and(|kind| kind.is_dir())
-                && options
+                && (options
                     .skip_dirs
                     .iter()
-                    .any(|name| entry.file_name() == *name);
+                    .any(|name| entry.file_name() == *name)
+                    || entry.path().strip_prefix(&prune_root).is_ok_and(&prune));
             !(hidden || pruned)
         })
         .build_parallel()

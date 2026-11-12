@@ -114,11 +114,15 @@ fn host_c_abi_dispatches_json_requests() {
     ))
     .unwrap();
 
+    // SAFETY: `host` is the live handle `acacia_editor_host_create` returned above, and `request`
+    // is a live `String` whose exact byte length is passed. The response JSON is never empty, so
+    // `buffer.ptr` is a non-null boxed slice of `buffer.len` initialized bytes; it is copied into
+    // `response` before being freed exactly once, and `host` is destroyed once, after its last use.
     let response_json = unsafe {
         let buffer = acacia_editor_host_dispatch_json(host, request.as_ptr(), request.len());
         let bytes = std::slice::from_raw_parts(buffer.ptr, buffer.len);
         let response = std::str::from_utf8(bytes).unwrap().to_string();
-        acacia_editor_host_free_buffer(buffer);
+        acacia_editor_host_free_buffer(buffer.id);
         acacia_editor_host_destroy(host);
         response
     };
@@ -130,11 +134,15 @@ fn host_c_abi_dispatches_json_requests() {
 #[test]
 fn host_c_abi_rejects_and_frees_a_null_empty_request() {
     let host = acacia_editor_host_create();
+    // SAFETY: `host` is live from `acacia_editor_host_create`, and a null request with length `0`
+    // meets `acacia_editor_host_dispatch_json`'s contract, which needs request bytes only when
+    // `request_len` is non-zero. The returned error JSON is a non-empty buffer of `buffer.len`
+    // bytes, copied out before its single free, and `host` is destroyed once afterwards.
     let response_json = unsafe {
         let buffer = acacia_editor_host_dispatch_json(host, std::ptr::null(), 0);
         let bytes = std::slice::from_raw_parts(buffer.ptr, buffer.len);
         let response = std::str::from_utf8(bytes).unwrap().to_string();
-        acacia_editor_host_free_buffer(buffer);
+        acacia_editor_host_free_buffer(buffer.id);
         acacia_editor_host_destroy(host);
         response
     };
@@ -143,6 +151,38 @@ fn host_c_abi_rejects_and_frees_a_null_empty_request() {
         response.error.unwrap().kind,
         EditorHostErrorKind::InvalidArguments
     );
+}
+
+#[test]
+fn host_c_abi_refuses_freed_and_forged_buffer_ids() {
+    let host = acacia_editor_host_create();
+    let request = serde_json::to_string(&EditorHostRequest::new(
+        "Acacia.Editor.EditorApplication.PlayModeState",
+    ))
+    .unwrap();
+
+    // SAFETY: `host` is the live handle `acacia_editor_host_create` returned above, and `request`
+    // is a live `String` whose exact byte length is passed. The second response may reuse the
+    // freed slot of the first; none of the frees before the copy names `second.id`, so its
+    // non-empty bytes are still live when copied. `host` is destroyed once, after its last use.
+    let (first, second, response_json) = unsafe {
+        let first = acacia_editor_host_dispatch_json(host, request.as_ptr(), request.len());
+        acacia_editor_host_free_buffer(first.id);
+        let second = acacia_editor_host_dispatch_json(host, request.as_ptr(), request.len());
+        acacia_editor_host_free_buffer(first.id);
+        acacia_editor_host_free_buffer(second.id ^ (1 << 32));
+        acacia_editor_host_free_buffer(0);
+        let bytes = std::slice::from_raw_parts(second.ptr, second.len);
+        let response = std::str::from_utf8(bytes).unwrap().to_string();
+        acacia_editor_host_free_buffer(second.id);
+        acacia_editor_host_free_buffer(second.id);
+        acacia_editor_host_destroy(host);
+        (first.id, second.id, response)
+    };
+    assert_ne!(first, 0);
+    assert_ne!(second, first, "a freed id is never issued again");
+    let response: EditorHostResponse = serde_json::from_str(&response_json).unwrap();
+    assert_eq!(response.value, Some("Edit".into()));
 }
 
 #[test]

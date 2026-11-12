@@ -266,7 +266,7 @@ public static partial class SaveSystem
     {
         if (storedSchemaVersion != SaveSchema)
             throw new InvalidOperationException(
-                $"Save schema version {storedSchemaVersion} is unsupported; expected {SaveSchema}.");
+                $"Save data: unsupported version {storedSchemaVersion}; expected {SaveSchema}.");
     }
 
     private static NativeSaveSlotInfo[] DecodeNativeSlotInfos(byte[] bytes)

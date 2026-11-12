@@ -1,12 +1,9 @@
 use std::path::Path;
 
 use super::CoreClrHost;
-use super::callback::{require_managed_abi, resolve_callback};
+use super::callback::{callback_error, require_managed_abi};
 use super::managed_types;
-use crate::dispatch::{
-    ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayDispatcher,
-    ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
-};
+use crate::dispatch::ManagedPlayDispatcher;
 use crate::hosting::runtime::ScriptingError;
 
 impl CoreClrHost {
@@ -22,30 +19,27 @@ impl CoreClrHost {
             "GetVersion",
         )?;
         let play_type = managed_types::PLAY_MODE_RUNTIME;
-        let enter =
-            resolve_callback::<ManagedPlayEnterFn>(&self.runtime, engine_dll, play_type, "Enter")?;
-        let begin_generation = resolve_callback::<ManagedPlayBeginGenerationFn>(
-            &self.runtime,
-            engine_dll,
-            play_type,
-            "BeginGeneration",
-        )?;
-        let begin_exit = resolve_callback::<ManagedPlayBeginExitFn>(
-            &self.runtime,
-            engine_dll,
-            play_type,
-            "BeginExit",
-        )?;
-        let exit =
-            resolve_callback::<ManagedPlayExitFn>(&self.runtime, engine_dll, play_type, "Exit")?;
-        let free =
-            resolve_callback::<ManagedPlayFreeFn>(&self.runtime, engine_dll, play_type, "Free")?;
-        Ok(ManagedPlayDispatcher {
-            enter,
-            begin_generation,
-            begin_exit,
-            exit,
-            free,
-        })
+        let runtime = &self.runtime;
+        // SAFETY: each `PlayModeRuntime` method is the `UnmanagedCallersOnly`
+        // entry whose native signature is the type of the field it fills.
+        unsafe {
+            Ok(ManagedPlayDispatcher {
+                enter: runtime
+                    .get_function_pointer(engine_dll, play_type, "Enter")
+                    .map_err(callback_error(play_type, "Enter"))?,
+                begin_generation: runtime
+                    .get_function_pointer(engine_dll, play_type, "BeginGeneration")
+                    .map_err(callback_error(play_type, "BeginGeneration"))?,
+                begin_exit: runtime
+                    .get_function_pointer(engine_dll, play_type, "BeginExit")
+                    .map_err(callback_error(play_type, "BeginExit"))?,
+                exit: runtime
+                    .get_function_pointer(engine_dll, play_type, "Exit")
+                    .map_err(callback_error(play_type, "Exit"))?,
+                free: runtime
+                    .get_function_pointer(engine_dll, play_type, "Free")
+                    .map_err(callback_error(play_type, "Free"))?,
+            })
+        }
     }
 }

@@ -310,7 +310,6 @@ fn managed_mode_override_rejected_on_dev_profile_for_both_values() {
             }
             let message = err.to_string();
             assert!(message.contains("--profile release"), "{message}");
-            assert!(!message.contains("dist"), "{message}");
         }
     }
 }

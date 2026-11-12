@@ -1,8 +1,9 @@
 use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use super::names::name;
 use acacia_input::{ActionValue, ControlId, DeviceId, InputProvider, InputResource};
+use acacia_scripting_core::abi::{ArgError, Out, query_out_slice};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
-use acacia_scripting_core::{FfiControlValue, StatusCode};
+use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
@@ -76,6 +77,10 @@ pub extern "C" fn acacia_input_device_control_path(device: u32, index: i32) -> u
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable ids.
+///
+/// A negative `out_capacity`, or a misaligned `out_ptr` with a nonzero
+/// `out_capacity`, is refused with the last error set; a null `out_ptr` is a
+/// size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_control_usages(
     device: u32,
@@ -83,9 +88,14 @@ pub unsafe extern "C" fn acacia_input_device_control_usages(
     out_ptr: *mut u32,
     out_capacity: i32,
 ) -> i32 {
-    if out_capacity < 0 {
-        return 0;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable ids, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     write_resource::<InputResource, _>(|input| {
         let Some(path) = name(input, control) else {
             return 0;
@@ -110,10 +120,8 @@ pub unsafe extern "C" fn acacia_input_device_control_usages(
                 matches.then(|| usage.to_owned())
             })
             .collect();
-        for (index, usage) in usages.iter().take(out_capacity as usize).enumerate() {
-            if !out_ptr.is_null() {
-                unsafe { *out_ptr.add(index) = input.interner.intern(usage) + 1 };
-            }
+        for (slot, usage) in out.iter_mut().zip(&usages) {
+            slot.write(input.interner.intern(usage) + 1);
         }
         usages.len() as i32
     })
@@ -134,16 +142,14 @@ pub extern "C" fn acacia_input_device_control_edge(device: u32, control: u32, st
     .unwrap_or(0)
 }
 
-/// # Safety
-/// `out_value` points to a writable control value.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_read_device_control(
+pub extern "C" fn acacia_input_read_device_control(
     device: u32,
     control: u32,
-    out_value: *mut FfiControlValue,
+    out_value: Out<'_, FfiControlValue>,
 ) -> StatusCode {
     if out_value.is_null() {
-        return StatusCode::InvalidArgument;
+        return report("out_value", ArgError::Null { len: None });
     }
     let value = read_resource::<InputResource, _>(|input| {
         let value = control.checked_sub(1).map_or(ActionValue::None, |id| {
@@ -152,6 +158,6 @@ pub unsafe extern "C" fn acacia_input_read_device_control(
         action_value_to_ffi_control_value(&validated_control_value(input, value))
     })
     .unwrap_or_else(|_| action_value_to_ffi_control_value(&ActionValue::None));
-    unsafe { *out_value = value };
+    out_value.write(value);
     StatusCode::Ok
 }

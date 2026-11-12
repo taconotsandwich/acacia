@@ -3,6 +3,8 @@ use std::sync::{Mutex, OnceLock};
 
 use acacia_navigation_core::TileCoord;
 use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
+use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
+use acacia_scripting_core::report;
 
 use super::{ERROR_INVALID_ARG, TRUNCATED};
 
@@ -135,19 +137,15 @@ pub extern "C" fn acacia_nav_bake_tiled_count(handle: u64) -> i32 {
 
 /// Fetch the tile coordinate and required byte-buffer length for the tile
 /// at iterator slot `index`. Returns `true` on success; `false` when the
-/// handle is invalid or `index` is out of range.
-///
-/// # Safety
-///
-/// Each out-pointer may be null (skipped) or point to a writable slot of
-/// the declared size.
+/// handle is invalid or `index` is out of range. Each out may be null, which
+/// skips that value.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_bake_tiled_get_tile(
+pub extern "C" fn acacia_nav_bake_tiled_get_tile(
     handle: u64,
     index: u32,
-    out_x: *mut i32,
-    out_z: *mut i32,
-    out_byte_len: *mut u32,
+    out_x: Out<'_, i32>,
+    out_z: Out<'_, i32>,
+    out_byte_len: Out<'_, u32>,
 ) -> bool {
     if handle == 0 {
         return false;
@@ -161,16 +159,9 @@ pub unsafe extern "C" fn acacia_nav_bake_tiled_get_tile(
         Some(s) => s,
         None => return false,
     };
-    if !out_x.is_null() {
-        // SAFETY: caller asserts writability.
-        unsafe { *out_x = slot.0.x };
-    }
-    if !out_z.is_null() {
-        unsafe { *out_z = slot.0.z };
-    }
-    if !out_byte_len.is_null() {
-        unsafe { *out_byte_len = slot.1.len() as u32 };
-    }
+    out_x.write(slot.0.x);
+    out_z.write(slot.0.z);
+    out_byte_len.write(slot.1.len() as u32);
     true
 }
 
@@ -181,8 +172,8 @@ pub unsafe extern "C" fn acacia_nav_bake_tiled_get_tile(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to `buf_cap` writable bytes (or be null when
-/// `buf_cap == 0`).
+/// `out_buf` points to `buf_cap` writable bytes, or is null to ask only for
+/// the byte count.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_bake_tiled_copy_bytes(
     handle: u64,
@@ -190,6 +181,14 @@ pub unsafe extern "C" fn acacia_nav_bake_tiled_copy_bytes(
     out_buf: *mut u8,
     buf_cap: u32,
 ) -> i32 {
+    // SAFETY: C# passes `out_buf` as `buf_cap` writable bytes, or null.
+    let out_buf = match unsafe { query_out_slice(out_buf, buf_cap) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return ERROR_INVALID_ARG;
+        }
+    };
     if handle == 0 {
         return ERROR_INVALID_ARG;
     }
@@ -202,19 +201,10 @@ pub unsafe extern "C" fn acacia_nav_bake_tiled_copy_bytes(
         Some(s) => s,
         None => return ERROR_INVALID_ARG,
     };
-    let bytes = &slot.1;
-    let total = bytes.len();
-    if total > buf_cap as usize {
+    if slot.1.len() > buf_cap as usize {
         return TRUNCATED;
     }
-    if !out_buf.is_null() && total > 0 {
-        // SAFETY: caller asserts the buffer is at least `buf_cap` bytes,
-        // and `total <= buf_cap` per the check above.
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, total);
-        }
-    }
-    total as i32
+    copy_truncating(out_buf, &slot.1).required as i32
 }
 
 /// Release the iterator slab entry identified by `handle`. Returns `true`

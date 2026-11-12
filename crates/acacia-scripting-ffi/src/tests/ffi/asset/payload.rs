@@ -21,10 +21,13 @@ use crate::ffi::asset::{
 };
 #[cfg(feature = "acacia-rendering")]
 use acacia_scripting_core::StatusCode;
+#[cfg(feature = "acacia-rendering3d")]
+use acacia_scripting_core::abi::{Out, out_value};
 
 #[test]
 fn binary_asset_bytes_negative_len_returns_negative() {
     let mut buffer = [0u8; 16];
+    // SAFETY: the export rejects the negative length before writing `buffer`.
     let len = unsafe { acacia_binary_asset_bytes(99999, buffer.as_mut_ptr(), -1) };
     assert_eq!(len, -1);
 }
@@ -36,10 +39,12 @@ fn binary_asset_bytes_negative_len_returns_negative() {
 fn text_asset_text_reports_length_before_it_copies() {
     let handle = make_loaded_text_handle("story");
 
+    // SAFETY: a null pointer with length 0 asks for the length only.
     let needed = unsafe { acacia_text_asset_text(handle, std::ptr::null_mut(), 0) };
     assert_eq!(needed, "story".len() as i32);
 
     let mut buffer = vec![0u8; needed as usize];
+    // SAFETY: `buffer` is `needed` writable bytes.
     let written = unsafe { acacia_text_asset_text(handle, buffer.as_mut_ptr(), needed) };
     assert_eq!(written, needed);
     assert_eq!(std::str::from_utf8(&buffer).unwrap(), "story");
@@ -47,6 +52,7 @@ fn text_asset_text_reports_length_before_it_copies() {
     // A buffer shorter than the text still reports the full length and copies
     // only what fits.
     let mut short = [0u8; 2];
+    // SAFETY: `short` is 2 writable bytes.
     let written = unsafe { acacia_text_asset_text(handle, short.as_mut_ptr(), 2) };
     assert_eq!(written, needed);
     assert_eq!(&short, b"st");
@@ -56,6 +62,7 @@ fn text_asset_text_reports_length_before_it_copies() {
 
 #[test]
 fn text_asset_text_on_a_non_text_handle_returns_negative() {
+    // SAFETY: a null pointer with length 0 asks for the length only.
     let len = unsafe { acacia_text_asset_text(99999, std::ptr::null_mut(), 0) };
     assert_eq!(len, -1);
 }
@@ -139,17 +146,13 @@ fn diffusion_profile_values_copy_every_field_in_order() {
     }));
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&typed));
 
-    let mut values = [f32::NAN; 12];
-    let status =
-        unsafe { acacia_material_diffusion_profile_values(handle, values.as_mut_ptr().add(1)) };
+    let (status, values) = out_value(|out| acacia_material_diffusion_profile_values(handle, out));
 
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
-        values[1..11],
+        values,
         [1.0, 0.4, 0.25, 0.004, 0.9, 0.3, 0.2, 1.33, 0.001, 0.01]
     );
-    assert!(values[0].is_nan(), "the leading canary stays intact");
-    assert!(values[11].is_nan(), "the trailing canary stays intact");
     assert_eq!(acacia_handle_release(handle), StatusCode::Ok);
 }
 
@@ -162,11 +165,10 @@ fn diffusion_profile_values_refuse_other_handles_and_a_null_output() {
     let mut values = [0.0f32; 10];
 
     for handle in [99999, text] {
-        let status =
-            unsafe { acacia_material_diffusion_profile_values(handle, values.as_mut_ptr()) };
+        let status = acacia_material_diffusion_profile_values(handle, Out::from(&mut values));
         assert_eq!(status, StatusCode::InvalidArgument);
     }
-    let status = unsafe { acacia_material_diffusion_profile_values(text, std::ptr::null_mut()) };
+    let status = acacia_material_diffusion_profile_values(text, Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(values, [0.0; 10], "a refused call writes nothing");
 
@@ -185,16 +187,16 @@ fn diffusion_profile_values_refuse_pending_and_released_profiles() {
     let typed = Handle::<DiffusionProfile>::new(AssetId::new());
     typed.set_loading();
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&typed));
-    let mut values = [42.0; 10];
+    let mut values = [42.0f32; 10];
     assert_eq!(
-        unsafe { acacia_material_diffusion_profile_values(handle, values.as_mut_ptr()) },
+        acacia_material_diffusion_profile_values(handle, Out::from(&mut values)),
         StatusCode::InvalidArgument
     );
     assert_eq!(values, [42.0; 10]);
     assert!(typed.set_loaded(DiffusionProfile::default()));
     assert_eq!(acacia_handle_release(handle), StatusCode::Ok);
     assert_eq!(
-        unsafe { acacia_material_diffusion_profile_values(handle, values.as_mut_ptr()) },
+        acacia_material_diffusion_profile_values(handle, Out::from(&mut values)),
         StatusCode::InvalidArgument
     );
     assert_eq!(values, [42.0; 10]);

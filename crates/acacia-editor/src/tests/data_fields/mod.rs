@@ -274,15 +274,23 @@ fn empty_manifest_default_is_empty() {
 
 #[test]
 fn unsupported_version_is_rejected() {
-    let error = DataAssetManifest::from_json(r#"{"schemaVersion": 99, "types": []}"#).unwrap_err();
+    let json = format!(r#"{{"schemaVersion": {}, "types": []}}"#, u32::MAX);
+    let error = DataAssetManifest::from_json(&json).unwrap_err();
     assert!(matches!(
         error,
         DataManifestError::UnsupportedVersion {
             manifest: DATA_MANIFEST_FILE,
-            found: 99,
+            found: u32::MAX,
             expected: 1,
         }
     ));
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "data manifest `{DATA_MANIFEST_FILE}`: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
 }
 
 #[test]

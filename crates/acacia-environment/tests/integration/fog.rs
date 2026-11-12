@@ -5,9 +5,12 @@ use acacia_environment::ffi::{
 use acacia_environment::{VolumetricFog, register_fog_descriptor};
 
 fn get_fog(entity: Entity) -> FfiVolumetricFog {
-    let mut value = FfiVolumetricFog::from(&VolumetricFog::default());
+    let mut value = FfiVolumetricFog {
+        anisotropy: 1.0,
+        ..FfiVolumetricFog::from(&VolumetricFog::default())
+    };
     assert_eq!(
-        unsafe { acacia_environment_fog_get(entity.into(), &mut value) },
+        acacia_environment_fog_get(entity.into(), Out::from(&mut value)),
         StatusCode::Ok
     );
     value
@@ -19,38 +22,42 @@ fn fog_ffi_round_trips_validates_atomically_and_defers_writes() {
     world.register_component::<VolumetricFog>("VolumetricFog");
     let entity = world.spawn();
     world.insert(entity, VolumetricFog::default());
-    set_world_ptr(&mut world);
-    let initial = get_fog(entity);
-    let authored = FfiVolumetricFog {
-        anisotropy: 0.6,
-        density: 0.15,
-        ..initial
-    };
-    enter_deferred();
-    begin_script_overlay();
-    assert_eq!(
-        unsafe { acacia_environment_fog_set(entity.into(), &authored) },
-        StatusCode::Ok
-    );
-    assert_eq!(get_fog(entity), authored);
-    assert_eq!(
-        *world.get_component::<VolumetricFog>(entity).unwrap(),
-        VolumetricFog::default()
-    );
-    let invalid = FfiVolumetricFog {
-        anisotropy: 1.0,
-        ..authored
-    };
-    assert_eq!(
-        unsafe { acacia_environment_fog_set(entity.into(), &invalid) },
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(get_fog(entity), authored);
-    end_script_overlay();
-    exit_deferred();
-    flush_core_commands(&mut world);
-    assert_eq!(get_fog(entity), authored);
-    clear_world_ptr();
+    let authored = enter_world(&mut world, |scope| {
+        let initial = get_fog(entity);
+        let authored = FfiVolumetricFog {
+            anisotropy: 0.6,
+            density: 0.15,
+            ..initial
+        };
+        enter_deferred();
+        begin_script_overlay();
+        assert_eq!(
+            acacia_environment_fog_set(entity.into(), Some(&authored)),
+            StatusCode::Ok
+        );
+        assert_eq!(get_fog(entity), authored);
+        scope.with_mut(|world| {
+            assert_eq!(
+                *world.get_component::<VolumetricFog>(entity).unwrap(),
+                VolumetricFog::default()
+            );
+        });
+        let invalid = FfiVolumetricFog {
+            anisotropy: 1.0,
+            ..authored
+        };
+        assert_eq!(
+            acacia_environment_fog_set(entity.into(), Some(&invalid)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(get_fog(entity), authored);
+        end_script_overlay();
+        exit_deferred();
+        scope.with_mut(flush_core_commands);
+        assert_eq!(get_fog(entity), authored);
+        authored
+    })
+    .expect("no world is bound");
     assert_eq!(
         *world.get_component::<VolumetricFog>(entity).unwrap(),
         VolumetricFog::from(authored)
@@ -89,16 +96,16 @@ fn fog_rejects_nonfinite_coefficients_and_invalid_pointer_calls() {
         .validate()
         .is_err()
     );
-    unsafe {
-        assert_eq!(
-            acacia_environment_fog_get(FfiEntity(1), std::ptr::null_mut()),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_environment_fog_set(FfiEntity(1), std::ptr::null()),
-            StatusCode::InvalidArgument
-        );
-    }
+    assert_eq!(
+        acacia_environment_fog_get(FfiEntity(1), Out::null()),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_data: null pointer");
+    assert_eq!(
+        acacia_environment_fog_set(FfiEntity(1), None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "data: null pointer");
 }
 
 #[test]

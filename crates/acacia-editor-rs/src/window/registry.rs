@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 
 pub(super) type Creator = Rc<dyn Fn(WindowHandle, Rc<GuiState>) -> Box<dyn WindowInstance>>;
 pub(super) struct Registration {
-    pub descriptor: EditorWindowDescriptor,
+    pub descriptor: EditorWindowDeclaration,
     pub type_id: std::any::TypeId,
     pub has_update: bool,
     pub create: Creator,
@@ -112,7 +112,7 @@ impl Windows {
     }
     pub(super) fn register(
         &self,
-        descriptor: EditorWindowDescriptor,
+        descriptor: EditorWindowDeclaration,
         type_id: std::any::TypeId,
         has_update: bool,
         create: Creator,
@@ -144,7 +144,7 @@ impl Windows {
         self.restore_registered();
         Ok(())
     }
-    pub(super) fn registered(&self) -> Vec<EditorWindowDescriptor> {
+    pub(super) fn registered(&self) -> Vec<EditorWindowDeclaration> {
         let mut result: Vec<_> = self
             .registrations
             .borrow()

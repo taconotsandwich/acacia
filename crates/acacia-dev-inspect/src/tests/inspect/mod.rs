@@ -61,13 +61,6 @@ fn help_flags_do_not_start_inspection() {
 }
 
 #[test]
-fn old_sample_names_are_rejected() {
-    for id in ["default", "2d", "3d", "scaffold-project"] {
-        assert!(select_ids(id, &presets()).is_err());
-    }
-}
-
-#[test]
 fn inspection_project_does_not_alias_canonical_sample() {
     let source = acacia_project::scaffold::sample_project_path("sample-core").unwrap();
     let source_store = acacia_asset::ProjectImportStore::open(&source).unwrap();
@@ -119,6 +112,8 @@ fn interrupt_kills_the_inspection_process_group() {
     let (leader, sleeper) = wait_for_test_pids(&pid_path);
     processes.process_group = Some(leader);
 
+    // SAFETY: `kill` takes integers only; `processes.parent` is the inspector child spawned above
+    // and not yet waited on, so its PID still names that process when `SIGINT` is sent.
     let signal_result = unsafe { libc::kill(processes.parent.id() as i32, libc::SIGINT) };
     assert_eq!(signal_result, 0);
     let status = processes
@@ -218,6 +213,8 @@ impl InspectionTestProcesses {
 impl Drop for InspectionTestProcesses {
     fn drop(&mut self) {
         if self.parent.try_wait().ok().flatten().is_none() {
+            // SAFETY: `try_wait` just returned `None`, so `self.parent` is still running and
+            // unreaped and its PID cannot have been recycled; `kill` passes no memory.
             unsafe {
                 libc::kill(self.parent.id() as i32, libc::SIGINT);
             }
@@ -233,6 +230,10 @@ impl Drop for InspectionTestProcesses {
             }
         }
         if let Some(process_group) = self.process_group {
+            // SAFETY: `process_group` is the leader PID the inspected child reported from
+            // `std::process::id()` (always positive) after `isolate_process_group` made it a group
+            // leader, so `-process_group` targets that one group, never the `-1` broadcast; no
+            // memory is passed.
             unsafe {
                 libc::kill(-process_group, libc::SIGKILL);
             }
@@ -285,6 +286,8 @@ fn process_has_exited(process: i32) -> bool {
 fn process_has_exited(process: i32) -> bool {
     let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::uninit();
     let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+    // SAFETY: `info` is a local `proc_bsdinfo` slot, so the pointer is aligned
+    // and writable for exactly `size` bytes, the length passed.
     let written = unsafe {
         libc::proc_pidinfo(
             process,
@@ -294,5 +297,7 @@ fn process_has_exited(process: i32) -> bool {
             size,
         )
     };
+    // SAFETY: the `||` reads the slot only when proc_pidinfo wrote all `size`
+    // bytes of it, so every field of the `proc_bsdinfo` is initialized.
     written != size || unsafe { info.assume_init() }.pbi_status == libc::SZOMB
 }

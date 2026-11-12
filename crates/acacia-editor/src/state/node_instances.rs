@@ -11,7 +11,7 @@ use acacia_node::{
 };
 use acacia_scripting_core::field_map::{FieldMapResource, load_named_field_map};
 
-use super::{EditorStateError, NODE_FILE_FORMAT, Node};
+use super::{EditorStateError, Node};
 
 /// Provenance for one expanded node_asset-instance node, keyed by the expanded
 /// node id. Used by the inspector to compute per-field override status and by
@@ -192,7 +192,7 @@ pub(super) fn canonicalized_authored_nodes(
             let mut data = node.to_node_data().map_err(|error| error.to_string())?;
             normalize_node_data_script_fields(&mut data, &field_map)
                 .map_err(|error| error.to_string())?;
-            Ok(Node::from_node_data(data, NODE_FILE_FORMAT))
+            Ok(Node::from_node_data(data))
         })
         .collect()
 }
@@ -377,7 +377,6 @@ pub(super) fn build_expansion(
                 }
             }
         };
-        let node_asset_version = node_asset.header.format_version;
         let mut subtree = {
             let mut resolver = EditorResolver {
                 source_resolver: source_resolver.as_ref(),
@@ -414,16 +413,15 @@ pub(super) fn build_expansion(
             if !provenance.is_empty() {
                 member_provenance.insert(expanded_node.id.to_string(), provenance);
             }
-            member_nodes.push(Node::from_node_data(expanded_node, node_asset_version));
+            member_nodes.push(Node::from_node_data(expanded_node));
         }
         for member in &subtree.meta {
             let baseline_node = cache.get(&member.source_path).and_then(|file| {
-                let version = file.header.format_version;
                 file.nodes
                     .iter()
                     .find(|n| n.id == member.source_node_id)
                     .cloned()
-                    .map(|node| Node::from_node_data(node, version))
+                    .map(Node::from_node_data)
             });
             let mut baseline_components = baseline_node
                 .as_ref()

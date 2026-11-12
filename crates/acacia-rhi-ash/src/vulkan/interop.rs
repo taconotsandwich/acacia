@@ -5,7 +5,11 @@ use std::{ffi::CStr, sync::Arc};
 use acacia_rhi::RhiDevice;
 use ash::vk;
 
-use super::{device::VulkanDevice, video_decode_queue::VideoDecodeQueue};
+use super::{
+    device::VulkanDevice,
+    video_capabilities::{Av1DecodeCapabilities, query_av1_video_capabilities},
+    video_decode_queue::VideoDecodeQueue,
+};
 
 /// Borrowed Vulkan handles backed by an owned reference to an ash RHI device.
 ///
@@ -84,6 +88,16 @@ impl VulkanInterop {
     /// Whether the logical device enabled `extension`.
     pub fn has_device_extension(&self, extension: &CStr) -> bool {
         self.enabled_extensions.contains(&extension)
+    }
+
+    /// What the physical device reports for AV1 Main 8-bit 4:2:0 decode.
+    ///
+    /// A physical device without the AV1 video decode extensions answers
+    /// `VK_ERROR_EXTENSION_NOT_PRESENT`; otherwise any result of
+    /// `vkGetPhysicalDeviceVideoCapabilitiesKHR` other than `VK_SUCCESS` is
+    /// returned as is.
+    pub fn av1_decode_capabilities(&self) -> Result<Av1DecodeCapabilities, vk::Result> {
+        query_av1_video_capabilities(&self.entry, &self.instance, self.physical_device)
     }
 
     /// Runs one externally synchronized operation against the video decode queue.

@@ -10,3 +10,6 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }
 tempfile = { workspace = true }
+
+[lints]
+workspace = true

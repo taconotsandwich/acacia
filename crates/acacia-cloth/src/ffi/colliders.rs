@@ -11,12 +11,8 @@ use super::common::{
 /// The shape is given in that entity's local space and is placed into the
 /// world from its transform before every solver tick, so the capsule follows
 /// the body it belongs to.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_add_capsule_collider(
+pub extern "C" fn acacia_cloth_add_capsule_collider(
     entity: FfiEntity,
     collider: FfiEntity,
     start_x: f32,
@@ -49,12 +45,8 @@ pub unsafe extern "C" fn acacia_cloth_add_capsule_collider(
 
 /// Skin the cloth against a sphere carried by another entity, the same way
 /// [`acacia_cloth_add_capsule_collider`] does for a capsule.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_add_sphere_collider(
+pub extern "C" fn acacia_cloth_add_sphere_collider(
     entity: FfiEntity,
     collider: FfiEntity,
     x: f32,
@@ -85,12 +77,8 @@ pub unsafe extern "C" fn acacia_cloth_add_sphere_collider(
 /// that leaves is removed by naming it once. A reference whose entity has
 /// already been despawned is removable too -- refusing to let a script tidy up
 /// after a despawn would leave the list growing with nothing to show for it.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_remove_collider(
+pub extern "C" fn acacia_cloth_remove_collider(
     entity: FfiEntity,
     collider: FfiEntity,
 ) -> StatusCode {
@@ -107,12 +95,8 @@ pub unsafe extern "C" fn acacia_cloth_remove_collider(
 }
 
 /// Stop skinning the cloth against anything at all.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_clear_colliders(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_cloth_clear_colliders(entity: FfiEntity) -> StatusCode {
     with_cloth_mut(entity, |cloth| {
         cloth.capsule_colliders.clear();
         cloth.sphere_colliders.clear();

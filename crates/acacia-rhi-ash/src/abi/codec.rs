@@ -16,8 +16,7 @@ use io::Reader;
 use io::Writer;
 
 const MAGIC: &[u8; 4] = b"ASHA";
-const MAJOR: u16 = 1;
-const MINOR: u16 = 1;
+const VERSION: u32 = 1;
 const ENTRY_MINIMUM_SIZE: usize = 56;
 const BINDING_SIZE: usize = 16;
 const SIZED_BINDING_SIZE: usize = 8;
@@ -30,8 +29,7 @@ pub fn encode_ash_backend_abi(abi: &AshBackendAbi) -> Result<Vec<u8>, AshAbiErro
     validate(abi)?;
     let mut writer = Writer::default();
     writer.bytes(MAGIC);
-    writer.u16(MAJOR);
-    writer.u16(MINOR);
+    writer.u32(VERSION);
     for component in abi.target.api_version {
         writer.u16(component);
     }
@@ -56,11 +54,10 @@ pub fn decode_ash_backend_abi(bytes: &[u8]) -> Result<AshBackendAbi, AshAbiError
     if reader.array::<4>("magic")? != *MAGIC {
         return Err(AshAbiError::new("Vulkan ABI magic is not ASHA"));
     }
-    let major = reader.u16("major version")?;
-    let minor = reader.u16("minor version")?;
-    if major != MAJOR || minor != MINOR {
+    let version = reader.u32("version")?;
+    if version != VERSION {
         return Err(AshAbiError::new(format!(
-            "unsupported Vulkan ABI version {major}.{minor}"
+            "Vulkan shader ABI: unsupported version {version}; expected {VERSION}"
         )));
     }
     let api_version = [

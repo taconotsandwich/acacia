@@ -1,12 +1,14 @@
-use super::support::{audio_world, make_audio_handle};
+use super::support::{audio_world, kept, make_audio_handle, written};
 use acacia_audio::event::{ParameterDefinition, ParameterFlags, ParameterKind, Timeline};
 use acacia_audio::ffi::*;
 use acacia_audio::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{Handle, UntypedHandle};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::{alloc_asset_handle, release_asset_handle};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 
 fn asset() -> u64 {
@@ -51,17 +53,12 @@ fn asset() -> u64 {
 }
 
 fn create(asset: u64) -> u32 {
-    let mut id = 0;
-    assert_eq!(
-        unsafe { acacia_audio_event_create(asset, &mut id) },
-        StatusCode::Ok
-    );
+    let id = written(|out| acacia_audio_event_create(asset, out)).unwrap();
     assert_ne!(id, 0);
     id
 }
 
 fn tick(world: &mut World) {
-    clear_world_ptr();
     let mut events = world.remove_resource::<AudioEvents>().unwrap();
     let mut audio = world.remove_resource::<AudioState>().unwrap();
     let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
@@ -72,78 +69,81 @@ fn tick(world: &mut World) {
     world.insert_resource(events);
     world.insert_resource(audio);
     world.insert_resource(mixer);
-    set_world_ptr(world);
 }
 
 #[test]
 fn event_creation_owns_definition_and_programmer_clip_until_released_playback_finishes() {
     let (mut world, rx) = audio_world();
     world.insert_resource(AudioEvents::new(2, 17));
-    set_world_ptr(&mut world);
-    let definition = asset();
-    assert_eq!(
-        unsafe { acacia_audio_event_create(definition, std::ptr::null_mut()) },
-        StatusCode::InvalidArgument
-    );
-    let id = create(definition);
-    release_asset_handle(definition).unwrap();
-    assert_eq!(acacia_audio_event_get_state(id), EventState::Created as u8);
-    assert_eq!(
-        acacia_audio_event_start(id, 255, 1),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(acacia_audio_event_get_state(id), EventState::Created as u8);
-    assert_eq!(acacia_audio_event_start(id, 1, 1), StatusCode::Ok);
-    assert_eq!(
-        acacia_audio_event_start(id, 0, 1),
-        StatusCode::InvalidArgument
-    );
-    tick(&mut world);
-    clear_world_ptr();
+    let id = enter_world(&mut world, |scope| {
+        let definition = asset();
+        assert_eq!(
+            acacia_audio_event_create(definition, Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out: null pointer");
+        let id = create(definition);
+        release_asset_handle(definition).unwrap();
+        assert_eq!(acacia_audio_event_get_state(id), EventState::Created as u8);
+        assert_eq!(
+            acacia_audio_event_start(id, 255, 1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_event_get_state(id), EventState::Created as u8);
+        assert_eq!(acacia_audio_event_start(id, 1, 1), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_event_start(id, 0, 1),
+            StatusCode::InvalidArgument
+        );
+        scope.with_mut(tick);
+        id
+    })
+    .expect("no world is bound");
     assert!(
         matches!(world.resource_mut::<AudioEvents>().poll_managed_notice(), Some(AudioNotice::ProgrammerRequest { event, .. }) if event == AudioEventId(id))
     );
-    set_world_ptr(&mut world);
-    assert!(rx.is_empty());
-    let clip = make_audio_handle();
-    assert_eq!(
-        acacia_audio_event_set_programmer_clip(id, clip),
-        StatusCode::Ok
-    );
-    release_asset_handle(clip).unwrap();
-    assert_eq!(acacia_audio_event_set_volume(id, 0.4), StatusCode::Ok);
-    assert_eq!(acacia_audio_event_set_pitch(id, 1.5), StatusCode::Ok);
-    assert_eq!(acacia_audio_event_pause(id), StatusCode::Ok);
-    assert_eq!(acacia_audio_event_get_paused(id), 1);
-    tick(&mut world);
-    assert!(rx.is_empty());
-    assert_eq!(acacia_audio_event_resume(id), StatusCode::Ok);
-    tick(&mut world);
-    let AudioCommand::PlayVoice {
-        start, clip_data, ..
-    } = rx.recv().unwrap()
-    else {
-        panic!("play voice");
-    };
-    assert_eq!(start.volume, 0.4);
-    assert_eq!(start.pitch, 1.5);
-    assert_eq!(start.start_at, Some(0));
-    assert_eq!(clip_data.len(), 4);
-    assert_eq!(acacia_audio_event_key_off(id), StatusCode::Ok);
-    tick(&mut world);
-    assert!(matches!(
-        rx.recv().unwrap(),
-        AudioCommand::KeyOffVoice { .. }
-    ));
-    assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);
-    assert_eq!(acacia_audio_event_is_released(id), 1);
-    assert_eq!(acacia_audio_event_release(id), StatusCode::InvalidArgument);
-    assert_eq!(
-        acacia_audio_event_set_volume(id, 1.0),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(acacia_audio_event_get_state(id), u8::MAX);
-    clear_world_ptr();
+    enter_world(&mut world, |scope| {
+        assert!(rx.is_empty());
+        let clip = make_audio_handle();
+        assert_eq!(
+            acacia_audio_event_set_programmer_clip(id, clip),
+            StatusCode::Ok
+        );
+        release_asset_handle(clip).unwrap();
+        assert_eq!(acacia_audio_event_set_volume(id, 0.4), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_set_pitch(id, 1.5), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_pause(id), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_get_paused(id), 1);
+        scope.with_mut(tick);
+        assert!(rx.is_empty());
+        assert_eq!(acacia_audio_event_resume(id), StatusCode::Ok);
+        scope.with_mut(tick);
+        let AudioCommand::PlayVoice {
+            start, clip_data, ..
+        } = rx.recv().unwrap()
+        else {
+            panic!("play voice");
+        };
+        assert_eq!(start.volume, 0.4);
+        assert_eq!(start.pitch, 1.5);
+        assert_eq!(start.start_at, Some(0));
+        assert_eq!(clip_data.len(), 4);
+        assert_eq!(acacia_audio_event_key_off(id), StatusCode::Ok);
+        scope.with_mut(tick);
+        assert!(matches!(
+            rx.recv().unwrap(),
+            AudioCommand::KeyOffVoice { .. }
+        ));
+        assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_is_released(id), 1);
+        assert_eq!(acacia_audio_event_release(id), StatusCode::InvalidArgument);
+        assert_eq!(
+            acacia_audio_event_set_volume(id, 1.0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_event_get_state(id), u8::MAX);
+    })
+    .expect("no world is bound");
     let events = world.resource::<AudioEvents>();
     let instance = events.instance(AudioEventId(id)).unwrap();
     assert!(instance.is_released());
@@ -155,83 +155,93 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
 fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_writes() {
     let (mut world, _rx) = audio_world();
     world.insert_resource(AudioEvents::default());
-    set_world_ptr(&mut world);
-    let definition = asset();
-    let first = create(definition);
-    let second = create(definition);
-    release_asset_handle(definition).unwrap();
-    unsafe {
+    let (first, second) = enter_world(&mut world, |scope| {
+        let definition = asset();
+        let first = create(definition);
+        let second = create(definition);
+        release_asset_handle(definition).unwrap();
+        // SAFETY: each name and label points at its own bytes for the length
+        // passed with it, and the null name comes with length 0.
+        unsafe {
+            assert_eq!(
+                acacia_audio_event_set_parameter_label(
+                    first,
+                    b"mood".as_ptr(),
+                    4,
+                    "激動".as_ptr(),
+                    6
+                ),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_audio_event_get_parameter(first, b"mood".as_ptr(), 4),
+                1.0
+            );
+            assert_eq!(
+                acacia_audio_event_get_parameter(second, b"mood".as_ptr(), 4),
+                0.0
+            );
+            assert_eq!(
+                acacia_audio_event_set_parameter(first, b"intensity".as_ptr(), 9, 0.75),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_audio_get_global_parameter(b"intensity".as_ptr(), 9),
+                0.75
+            );
+            assert_eq!(
+                acacia_audio_event_get_parameter(second, b"intensity".as_ptr(), 9),
+                0.75
+            );
+            assert_eq!(
+                acacia_audio_set_global_parameter(b"intensity".as_ptr(), 9, f32::NAN),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_audio_get_global_parameter(b"intensity".as_ptr(), 9),
+                0.75
+            );
+            assert_eq!(
+                acacia_audio_event_set_parameter_label(
+                    first,
+                    b"mood".as_ptr(),
+                    4,
+                    b"missing".as_ptr(),
+                    7
+                ),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_audio_event_get_parameter(first, b"mood".as_ptr(), 4),
+                1.0
+            );
+            assert!(acacia_audio_event_get_parameter(first, std::ptr::null(), 0).is_nan());
+            assert!(acacia_audio_get_global_parameter(b"missing".as_ptr(), 7).is_nan());
+        }
         assert_eq!(
-            acacia_audio_event_set_parameter_label(first, b"mood".as_ptr(), 4, "激動".as_ptr(), 6),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_event_get_parameter(first, b"mood".as_ptr(), 4),
-            1.0
-        );
-        assert_eq!(
-            acacia_audio_event_get_parameter(second, b"mood".as_ptr(), 4),
-            0.0
-        );
-        assert_eq!(
-            acacia_audio_event_set_parameter(first, b"intensity".as_ptr(), 9, 0.75),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_get_global_parameter(b"intensity".as_ptr(), 9),
-            0.75
-        );
-        assert_eq!(
-            acacia_audio_event_get_parameter(second, b"intensity".as_ptr(), 9),
-            0.75
-        );
-        assert_eq!(
-            acacia_audio_set_global_parameter(b"intensity".as_ptr(), 9, f32::NAN),
+            acacia_audio_event_set_pitch(first, f32::INFINITY),
             StatusCode::InvalidArgument
         );
+        assert_eq!(acacia_audio_event_get_pitch(first), 1.0);
         assert_eq!(
-            acacia_audio_get_global_parameter(b"intensity".as_ptr(), 9),
-            0.75
-        );
-        assert_eq!(
-            acacia_audio_event_set_parameter_label(
-                first,
-                b"mood".as_ptr(),
-                4,
-                b"missing".as_ptr(),
-                7
-            ),
+            acacia_audio_event_stop(first, 0, 255),
             StatusCode::InvalidArgument
         );
+        assert_eq!(acacia_audio_event_stop(first, 100, 3), StatusCode::Ok);
         assert_eq!(
-            acacia_audio_event_get_parameter(first, b"mood".as_ptr(), 4),
-            1.0
+            acacia_audio_event_get_state(first),
+            EventState::Stopping as u8
         );
-        assert!(acacia_audio_event_get_parameter(first, std::ptr::null(), 0).is_nan());
-        assert!(acacia_audio_get_global_parameter(b"missing".as_ptr(), 7).is_nan());
-    }
-    assert_eq!(
-        acacia_audio_event_set_pitch(first, f32::INFINITY),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(acacia_audio_event_get_pitch(first), 1.0);
-    assert_eq!(
-        acacia_audio_event_stop(first, 0, 255),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(acacia_audio_event_stop(first, 100, 3), StatusCode::Ok);
-    assert_eq!(
-        acacia_audio_event_get_state(first),
-        EventState::Stopping as u8
-    );
-    tick(&mut world);
-    assert_eq!(
-        acacia_audio_event_get_state(first),
-        EventState::Stopped as u8
-    );
-    assert_eq!(acacia_audio_event_release(first), StatusCode::Ok);
-    assert_eq!(acacia_audio_event_release(second), StatusCode::Ok);
-    clear_world_ptr();
+        scope.with_mut(tick);
+        assert_eq!(
+            acacia_audio_event_get_state(first),
+            EventState::Stopped as u8
+        );
+        assert_eq!(acacia_audio_event_release(first), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_release(second), StatusCode::Ok);
+        (first, second)
+    })
+    .expect("no world is bound");
     assert!(
         world
             .resource::<AudioEvents>()
@@ -259,94 +269,96 @@ fn event_position_and_attachment_validate_before_changing_playback() {
     let entity = world.spawn();
     world.add_component(entity, acacia_ecs::GlobalTransform2D::default());
     let raw = acacia_scripting_core::ffi::access::ffi_entity(entity);
-    set_world_ptr(&mut world);
-    let definition = asset();
-    let id = create(definition);
-    release_asset_handle(definition).unwrap();
-    assert_eq!(acacia_audio_event_attach(id, raw, 0), StatusCode::Ok);
-    assert_eq!(acacia_audio_event_attach(id, raw, 2), StatusCode::Ok);
-    assert_eq!(
-        acacia_audio_event_attach(id, raw, 3),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        acacia_audio_event_attach(id, raw, 255),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        acacia_audio_event_set_position2d(id, FfiVec2 { x: 2.0, y: 3.0 }),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_audio_event_set_position3d(
-            id,
-            FfiVec3 {
-                x: f32::NAN,
-                y: 0.0,
-                z: 0.0
-            }
-        ),
-        StatusCode::InvalidArgument
-    );
-    let clip = make_audio_handle();
-    assert_eq!(
-        acacia_audio_event_set_programmer_clip(id, clip),
-        StatusCode::Ok
-    );
-    release_asset_handle(clip).unwrap();
-    assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
-    tick(&mut world);
-    let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
-        panic!("play voice");
-    };
-    assert_eq!(
-        start.spatial.unwrap().position,
-        glam::Vec3::new(2.0, 3.0, 0.0)
-    );
-    assert_eq!(
-        acacia_audio_event_set_position3d(
-            id,
-            FfiVec3 {
-                x: 4.0,
-                y: 5.0,
-                z: 6.0
-            }
-        ),
-        StatusCode::Ok
-    );
-    tick(&mut world);
-    assert!(
-        matches!(rx.recv().unwrap(), AudioCommand::SetVoicePosition { position, .. } if position == glam::Vec3::new(4.0, 5.0, 6.0))
-    );
-    clear_world_ptr();
+    let id = enter_world(&mut world, |scope| {
+        let definition = asset();
+        let id = create(definition);
+        release_asset_handle(definition).unwrap();
+        assert_eq!(acacia_audio_event_attach(id, raw, 0), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_attach(id, raw, 2), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_event_attach(id, raw, 3),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_event_attach(id, raw, 255),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_event_set_position2d(id, FfiVec2 { x: 2.0, y: 3.0 }),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_event_set_position3d(
+                id,
+                FfiVec3 {
+                    x: f32::NAN,
+                    y: 0.0,
+                    z: 0.0
+                }
+            ),
+            StatusCode::InvalidArgument
+        );
+        let clip = make_audio_handle();
+        assert_eq!(
+            acacia_audio_event_set_programmer_clip(id, clip),
+            StatusCode::Ok
+        );
+        release_asset_handle(clip).unwrap();
+        assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
+        scope.with_mut(tick);
+        let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
+            panic!("play voice");
+        };
+        assert_eq!(
+            start.spatial.unwrap().position,
+            glam::Vec3::new(2.0, 3.0, 0.0)
+        );
+        assert_eq!(
+            acacia_audio_event_set_position3d(
+                id,
+                FfiVec3 {
+                    x: 4.0,
+                    y: 5.0,
+                    z: 6.0
+                }
+            ),
+            StatusCode::Ok
+        );
+        scope.with_mut(tick);
+        assert!(
+            matches!(rx.recv().unwrap(), AudioCommand::SetVoicePosition { position, .. } if position == glam::Vec3::new(4.0, 5.0, 6.0))
+        );
+        id
+    })
+    .expect("no world is bound");
     world.despawn(entity);
-    set_world_ptr(&mut world);
-    assert_eq!(
-        acacia_audio_event_attach(id, raw, 0),
-        StatusCode::EntityDead
-    );
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_audio_event_attach(id, raw, 0),
+            StatusCode::EntityDead
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn event_creation_rejects_wrong_unloaded_and_released_asset_handles() {
     let (mut world, _rx) = audio_world();
     world.insert_resource(AudioEvents::default());
-    set_world_ptr(&mut world);
-    let wrong = make_audio_handle();
-    let unloaded = Handle::<AudioEventDefinition>::new(AssetId::new());
-    let unloaded = alloc_asset_handle(UntypedHandle::from_typed(&unloaded));
-    let released = asset();
-    release_asset_handle(released).unwrap();
-    for handle in [0, wrong, unloaded, released, u64::MAX] {
-        let mut id = 123;
-        assert_eq!(
-            unsafe { acacia_audio_event_create(handle, &mut id) },
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(id, 123);
-    }
-    release_asset_handle(wrong).unwrap();
-    release_asset_handle(unloaded).unwrap();
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let wrong = make_audio_handle();
+        let unloaded = Handle::<AudioEventDefinition>::new(AssetId::new());
+        let unloaded = alloc_asset_handle(UntypedHandle::from_typed(&unloaded));
+        let released = asset();
+        release_asset_handle(released).unwrap();
+        for handle in [0, wrong, unloaded, released, u64::MAX] {
+            assert_eq!(
+                kept(123, |out| acacia_audio_event_create(handle, out)),
+                (StatusCode::InvalidArgument, 123)
+            );
+        }
+        release_asset_handle(wrong).unwrap();
+        release_asset_handle(unloaded).unwrap();
+    })
+    .expect("no world is bound");
 }

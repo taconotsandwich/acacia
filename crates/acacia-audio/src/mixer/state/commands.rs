@@ -58,23 +58,7 @@ impl MixerEngine {
                 release,
                 start,
             } => {
-                let stream = match stream.try_claim() {
-                    Ok(stream) => stream,
-                    Err(stream) => {
-                        self.diagnostics.reject_voice();
-                        if let Some(monitor) = &start.monitor {
-                            monitor.update(PlaybackState::Rejected, self.clock.current_samples());
-                        }
-                        self.reclaimer
-                            .defer(Reclaim::Command(AudioCommand::PlayStream {
-                                voice_id,
-                                stream,
-                                release,
-                                start,
-                            }));
-                        return Ok(());
-                    }
-                };
+                let stream = stream.claim();
                 let sample_rate = stream.sample_rate();
                 let channels = stream.channels();
                 let start_at = start.start_at;
@@ -85,18 +69,7 @@ impl MixerEngine {
                     channels,
                     start,
                 );
-                if let Some(release) = release {
-                    match release.try_claim() {
-                        Ok(release) => voice.release_source = Some(release),
-                        Err(release) => {
-                            self.diagnostics.reject_voice();
-                            voice.report(PlaybackState::Rejected, self.clock.current_samples());
-                            self.reclaimer.defer(Reclaim::StreamConsumer(release));
-                            self.reclaimer.defer(Reclaim::Voice(voice));
-                            return Ok(());
-                        }
-                    }
-                }
+                voice.release_source = release.map(|release| release.claim());
                 self.start_voice_at(voice, start_at);
             }
             AudioCommand::KeyOffVoice { voice_id } => {
@@ -392,7 +365,9 @@ impl MixerEngine {
             ..
         } = command
         {
-            if release.as_ref().is_some_and(|release| {
+            let stream = stream.monitor();
+            let release = release.as_ref().map(|release| release.monitor());
+            if release.is_some_and(|release| {
                 release.sample_rate() != stream.sample_rate()
                     || release.channels() != stream.channels()
                     || start.loop_region.is_none()
@@ -401,7 +376,7 @@ impl MixerEngine {
             }
             if start.loop_region.as_ref().is_some_and(|region| {
                 region.start >= region.end
-                    || region.end > (usize::MAX / usize::from(stream.channels().max(1))) as u64
+                    || region.end > u64::MAX / u64::from(stream.channels().max(1))
             }) {
                 return true;
             }
@@ -418,7 +393,10 @@ impl MixerEngine {
                 }
                 (*clip_sample_rate, *clip_channels)
             }
-            AudioCommand::PlayStream { stream, .. } => (stream.sample_rate(), stream.channels()),
+            AudioCommand::PlayStream { stream, .. } => {
+                let stream = stream.monitor();
+                (stream.sample_rate(), stream.channels())
+            }
             _ => return false,
         };
         if sample_rate == 0 || channels == 0 || channels > self.render_limits.max_source_channels {
@@ -450,9 +428,7 @@ impl MixerEngine {
             release_source: None,
             clip_sample_rate,
             clip_channels,
-            playback_position: usize::try_from(start.start_frame)
-                .unwrap_or(usize::MAX)
-                .saturating_mul(usize::from(clip_channels)),
+            playback_position: start.start_frame.saturating_mul(u64::from(clip_channels)),
             resample_phase: 0.0,
             resample_history: Default::default(),
             bus: start.bus,

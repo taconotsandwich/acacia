@@ -245,9 +245,7 @@ fn mock_provider_polled_events_match_declared_controls() {
 fn custom_provider_event_conformance_checks_schema_hash_and_size() {
     let config = InputConfig::from_toml(
         r#"
-[input]
-
-[valueTypes.HandJoint]
+[input.valueTypes.HandJoint]
 fields = [
   { name = "Tracked", type = "Button" },
   { name = "Pressure", type = "Axis" },
@@ -311,23 +309,21 @@ actuation = { field = "Tracked", equals = true }
 fn custom_provider_actuation_modes_are_conformance_checked() {
     let config = InputConfig::from_toml(
         r#"
-[input]
-
-[valueTypes.Marker]
+[input.valueTypes.Marker]
 actuation = "presence"
 
-[valueTypes.Disabled]
+[input.valueTypes.Disabled]
 actuation = "none"
 
-[valueTypes.Tracked]
+[input.valueTypes.Tracked]
 fields = [{ name = "Tracked", type = "Button" }]
 actuation = { field = "Tracked", equals = true }
 
-[valueTypes.Grip]
+[input.valueTypes.Grip]
 fields = [{ name = "Pressure", type = "Axis" }]
 actuation = { field = "Pressure", mode = "threshold", threshold = 0.5 }
 
-[valueTypes.Velocity]
+[input.valueTypes.Velocity]
 fields = [{ name = "Value", type = "Vector3" }]
 actuation = { field = "Value", mode = "non_default" }
 "#,

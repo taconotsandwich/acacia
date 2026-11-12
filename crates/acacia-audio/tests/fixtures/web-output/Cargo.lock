@@ -38,6 +38,7 @@ dependencies = [
  "bitflags",
  "cpal",
  "crossbeam-channel",
+ "crossbeam-utils",
  "glam",
  "js-sys",
  "libc",

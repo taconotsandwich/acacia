@@ -154,45 +154,6 @@ pub(super) fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
     }
 }
 
-pub(super) unsafe fn read_string(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
-    if len < 0 || (ptr.is_null() && len > 0) {
-        set_last_error("invalid string pointer");
-        return Err(StatusCode::InvalidArgument);
-    }
-    if len == 0 {
-        return Ok(String::new());
-    }
-
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
-    match std::str::from_utf8(bytes) {
-        Ok(value) => Ok(value.to_string()),
-        Err(_) => {
-            set_last_error("invalid UTF-8 string");
-            Err(StatusCode::InvalidArgument)
-        }
-    }
-}
-
-pub(super) unsafe fn write_string(value: &str, out_buf: *mut u8, buf_len: i32) -> i32 {
-    if buf_len < 0 {
-        return -(value.len() as i32);
-    }
-
-    let bytes = value.as_bytes();
-    let len = bytes.len().min(i32::MAX as usize) as i32;
-    if bytes.is_empty() {
-        return 0;
-    }
-    if out_buf.is_null() || buf_len < len {
-        return -len;
-    }
-
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-    }
-    len
-}
-
 mod lifecycle;
 pub use lifecycle::{
     FfiWindowDescriptor, acacia_window_create, acacia_window_exists, acacia_window_primary_id,

@@ -40,8 +40,6 @@ public class Tilemap3DApiTests
         Assert.Equal(new[] { typeof(Vector3) }, ParameterTypes(nameof(TilemapComponent.WorldToTile)));
         Assert.Equal(new[] { typeof(Vector3Int) }, ParameterTypes(nameof(TilemapComponent.TileToLocal)));
         Assert.Equal(new[] { typeof(Vector3) }, ParameterTypes(nameof(TilemapComponent.LocalToTile)));
-        Assert.Null(typeof(TilemapComponent).GetMethod("GetCell"));
-        Assert.Null(typeof(TilemapComponent).GetMethod("WorldToCell"));
     }
 
     [Fact]

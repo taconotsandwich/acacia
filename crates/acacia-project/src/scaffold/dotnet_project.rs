@@ -517,17 +517,13 @@ pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectE
 
 /// Pin the project's .NET SDK to the engine's in its `global.json`.
 ///
-/// A missing file is created. A file an older engine wrote (the same keys and
-/// policy, an older SDK) is moved up to the engine's pin, the way a newer
-/// engine takes over the project files it generated. A newer engine's pin is
-/// refused and left as it is, and so is any other content, which belongs to
-/// the user.
+/// A missing file is created. Any other pin is refused and left as it is: a
+/// newer engine's pin, and any other content, which belongs to the user.
 pub fn write_dotnet_global_json(project_dir: &Path) -> Result<(), ProjectError> {
     let path = project_dir.join("global.json");
-    let stale = match std::fs::read(&path) {
+    match std::fs::read(&path) {
         Ok(contents) => match classify_project_dotnet_sdk_pin(&contents) {
             ProjectDotnetSdkPin::Current => return Ok(()),
-            ProjectDotnetSdkPin::Stale { previous, pinned } => Some((previous, pinned)),
             ProjectDotnetSdkPin::Newer { project, pinned } => {
                 return Err(ProjectError::Other(format!(
                     "{} pins .NET SDK {project}, newer than this engine's {pinned}: \
@@ -544,17 +540,11 @@ pub fn write_dotnet_global_json(project_dir: &Path) -> Result<(), ProjectError> 
                 )));
             }
         },
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),
-    };
+    }
 
     replace_file_atomically(&path, PINNED_GLOBAL_JSON.as_bytes())?;
-    if let Some((previous, pinned)) = stale {
-        tracing::info!(
-            "moved the .NET SDK pin in {} from {previous} to {pinned}",
-            path.display()
-        );
-    }
     Ok(())
 }
 

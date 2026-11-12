@@ -77,9 +77,9 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
                 load_distance: 100_000.0,
                 hysteresis_margin: 10_000.0,
                 memory_budget_mb: 0,
-                // Disable the load throttle so every tile reaches
+                // A cap no grid here reaches, so every tile reaches
                 // Loading on the first streaming tick.
-                max_concurrent_loads: 0,
+                max_concurrent_loads: u32::MAX,
                 mip_streaming: true,
                 auto_save: false,
             },

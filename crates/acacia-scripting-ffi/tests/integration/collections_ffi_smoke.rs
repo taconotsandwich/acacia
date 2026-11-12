@@ -4,8 +4,7 @@
 //! method or two, and disposes — verifying that the extern wrappers move data
 //! correctly across the boundary and that ownership / disposal is sound.
 
-use std::ffi::c_void;
-
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{
     FfiAabb3D, FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle,
 };
@@ -39,13 +38,30 @@ fn sorted(mut v: Vec<u64>) -> Vec<u64> {
     v
 }
 
+fn blank_spatial_handle() -> FfiSpatialHandle {
+    FfiSpatialHandle {
+        index: 0,
+        generation: 0,
+    }
+}
+
+fn blank_nearest() -> FfiNearestResult {
+    FfiNearestResult {
+        value: 0,
+        position: Vec3::NAN,
+        distance_sq: f32::NAN,
+    }
+}
+
 // ----- SpatialMap ----------------------------------------------------------
 
 #[test]
 fn spatial_map_insert_query_remove_round_trip() {
+    // SAFETY: `map` is a live handle from `spatial_map_new`, disposed once at
+    // the end; every buffer is a live local of the stated length.
     unsafe {
         let map = acacia_collections_spatial_map_new(world_bounds(), 8, 4);
-        assert!(!map.is_null());
+        assert_ne!(map, 0);
 
         // Insert three elements clustered around the origin.
         let inputs: [(FfiAabb3D, u64); 3] = [
@@ -53,13 +69,11 @@ fn spatial_map_insert_query_remove_round_trip() {
             (unit_aabb_at(Vec3::new(1.0, 0.0, 0.0)), 200),
             (unit_aabb_at(Vec3::new(50.0, 50.0, 50.0)), 300),
         ];
-        let mut handles: Vec<FfiSpatialHandle> = Vec::new();
+        let mut handles = Vec::new();
         for (aabb, value) in inputs {
-            let mut handle = FfiSpatialHandle {
-                index: 0,
-                generation: 0,
-            };
-            let ok = acacia_collections_spatial_map_insert(map, aabb, value, &mut handle);
+            let mut handle = blank_spatial_handle();
+            let ok =
+                acacia_collections_spatial_map_insert(map, aabb, value, Out::from(&mut handle));
             assert!(ok, "insert should succeed");
             handles.push(handle);
         }
@@ -93,14 +107,16 @@ fn spatial_map_insert_query_remove_round_trip() {
         assert_eq!(sphere_hits, vec![300]);
 
         // Remove the middle element via FFI and verify the count drops.
-        let mut removed = 0u64;
-        let removed_ok = acacia_collections_spatial_map_remove(map, handles[1], &mut removed);
+        let mut removed = 0_u64;
+        let removed_ok =
+            acacia_collections_spatial_map_remove(map, handles[1], Out::from(&mut removed));
         assert!(removed_ok);
         assert_eq!(removed, 200);
         assert_eq!(acacia_collections_spatial_map_len(map), 2);
 
         // Second remove with the same handle must report failure (stale).
-        let stale_ok = acacia_collections_spatial_map_remove(map, handles[1], &mut removed);
+        let stale_ok =
+            acacia_collections_spatial_map_remove(map, handles[1], Out::from(&mut removed));
         assert!(!stale_ok);
 
         acacia_collections_spatial_map_dispose(map);
@@ -109,19 +125,18 @@ fn spatial_map_insert_query_remove_round_trip() {
 
 #[test]
 fn spatial_map_query_truncates_to_buffer_capacity() {
+    // SAFETY: `map` is a live handle from `spatial_map_new`, disposed once at
+    // the end; `buf` is a live local of the stated length.
     unsafe {
         let map = acacia_collections_spatial_map_new(world_bounds(), 4, 3);
         for i in 0..6u64 {
-            let mut handle = FfiSpatialHandle {
-                index: 0,
-                generation: 0,
-            };
+            let mut handle = blank_spatial_handle();
             let aabb = unit_aabb_at(Vec3::new(i as f32 * 0.25, 0.0, 0.0));
             assert!(acacia_collections_spatial_map_insert(
                 map,
                 aabb,
                 i,
-                &mut handle
+                Out::from(&mut handle)
             ));
         }
         // Buffer can only hold 3 results; the query should write at most 3.
@@ -151,19 +166,22 @@ fn kd_tree_build_nearest_k_nearest_round_trip() {
     ];
     let values: [u64; 5] = [10, 20, 30, 40, 50];
 
+    // SAFETY: `tree` is a live handle from `kd_tree_build`, disposed once at
+    // the end; the input and output buffers are live locals of the stated
+    // lengths.
     unsafe {
         let tree =
             acacia_collections_kd_tree_build(points.as_ptr(), values.as_ptr(), points.len() as i32);
-        assert!(!tree.is_null());
+        assert_ne!(tree, 0);
         assert_eq!(acacia_collections_kd_tree_len(tree), 5);
 
         // Nearest to (0.1, 0.0, 0.0) should be value 10 (the origin).
-        let mut single = FfiNearestResult {
-            value: 0,
-            position: Vec3::ZERO,
-            distance_sq: 0.0,
-        };
-        let ok = acacia_collections_kd_tree_nearest(tree, Vec3::new(0.1, 0.0, 0.0), &mut single);
+        let mut single = blank_nearest();
+        let ok = acacia_collections_kd_tree_nearest(
+            tree,
+            Vec3::new(0.1, 0.0, 0.0),
+            Out::from(&mut single),
+        );
         assert!(ok);
         assert_eq!(single.value, 10);
         assert_eq!(single.position, Vec3::ZERO);
@@ -195,15 +213,12 @@ fn kd_tree_build_nearest_k_nearest_round_trip() {
 
 #[test]
 fn kd_tree_nearest_on_empty_returns_false() {
+    // SAFETY: `tree` is a live handle from `kd_tree_build`, disposed once.
     unsafe {
         let tree = acacia_collections_kd_tree_build(std::ptr::null(), std::ptr::null(), 0);
-        assert!(!tree.is_null());
-        let mut single = FfiNearestResult {
-            value: 0,
-            position: Vec3::ZERO,
-            distance_sq: 0.0,
-        };
-        let ok = acacia_collections_kd_tree_nearest(tree, Vec3::ZERO, &mut single);
+        assert_ne!(tree, 0);
+        let mut single = blank_nearest();
+        let ok = acacia_collections_kd_tree_nearest(tree, Vec3::ZERO, Out::from(&mut single));
         assert!(!ok);
         acacia_collections_kd_tree_dispose(tree);
     }
@@ -220,10 +235,13 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
     ];
     let values: [u64; 2] = [1, 2];
 
+    // SAFETY: `tree` is a live handle from `bvh_tree_build`, disposed once at
+    // the end; the input and output buffers are live locals of the stated
+    // lengths.
     unsafe {
         let tree =
             acacia_collections_bvh_tree_build(aabbs.as_ptr(), values.as_ptr(), aabbs.len() as i32);
-        assert!(!tree.is_null());
+        assert_ne!(tree, 0);
         assert_eq!(acacia_collections_bvh_tree_len(tree), 2);
 
         // Insert a third box.
@@ -235,7 +253,7 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
             tree,
             ffi_aabb(Vec3::new(9.0, -1.0, 0.0), Vec3::new(11.0, 1.0, 1.0)),
             3,
-            &mut handle,
+            Out::from(&mut handle),
         );
         assert!(inserted);
         assert_eq!(acacia_collections_bvh_tree_len(tree), 3);
@@ -278,13 +296,10 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
 }
 
 #[test]
-fn double_dispose_is_safe_with_explicit_null() {
-    // Dispose then call dispose on null pointer to verify the no-op path.
-    unsafe {
-        let map: *mut c_void = acacia_collections_spatial_map_new(world_bounds(), 4, 3);
-        acacia_collections_spatial_map_dispose(map);
-        // After dispose, the caller should null its handle; we verify the
-        // dispose path on null is harmless.
-        acacia_collections_spatial_map_dispose(std::ptr::null_mut());
-    }
+fn a_second_dispose_is_a_no_op() {
+    let map = acacia_collections_spatial_map_new(world_bounds(), 4, 3);
+    acacia_collections_spatial_map_dispose(map);
+    acacia_collections_spatial_map_dispose(map);
+    acacia_collections_spatial_map_dispose(0);
+    assert_eq!(acacia_collections_spatial_map_len(map), 0);
 }

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod binary;
 mod clock;
 mod field_codec;
@@ -39,7 +41,7 @@ pub enum PersistenceError {
         slot_index: u32,
         max_save_slots: u32,
     },
-    #[error("unsupported persistence schema version {actual}; expected {expected}")]
+    #[error("save schema: unsupported version {actual}; expected {expected}")]
     UnsupportedSchema { expected: u32, actual: u32 },
     #[error("invalid persistence data: {0}")]
     InvalidData(String),

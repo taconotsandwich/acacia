@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "texture")]
 pub mod compression;
 #[cfg(feature = "sprite")]

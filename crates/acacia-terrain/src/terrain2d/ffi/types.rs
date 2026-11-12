@@ -1,4 +1,7 @@
+use std::mem::MaybeUninit;
+
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::copy_exact;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec2;
 
@@ -74,42 +77,18 @@ pub(super) fn invalid(message: impl AsRef<str>) -> StatusCode {
     StatusCode::InvalidArgument
 }
 
-pub(super) unsafe fn read_points(
-    pointer: *const FfiShapePoint,
-    count: i32,
-) -> Result<Vec<ShapePoint>, StatusCode> {
-    if count < 0
-        || (count > 0 && pointer.is_null())
-        || count as usize > isize::MAX as usize / std::mem::size_of::<FfiShapePoint>()
-    {
-        return Err(invalid(
-            "shape points require a nonnegative count and readable storage",
-        ));
-    }
-    if count == 0 {
-        return Ok(Vec::new());
-    }
-    unsafe { std::slice::from_raw_parts(pointer, count as usize) }
-        .iter()
-        .copied()
-        .map(ShapePoint::try_from)
-        .collect()
+/// Validates borrowed C# shape points into engine points.
+pub(super) fn shape_points(points: &[FfiShapePoint]) -> Result<Vec<ShapePoint>, StatusCode> {
+    points.iter().copied().map(ShapePoint::try_from).collect()
 }
 
-pub(super) unsafe fn copy_outline(outline: &[Vec2], output: *mut f32, capacity: i32) -> i32 {
-    if capacity < 0 {
-        return -1;
-    }
+/// Writes `outline` as packed (x, y) pairs when all of it fits in `output`,
+/// and returns the required vector count, or -1 when it exceeds `i32`.
+pub(super) fn copy_outline(outline: &[Vec2], output: &mut [MaybeUninit<[f32; 2]>]) -> i32 {
     let Ok(count) = i32::try_from(outline.len()) else {
         return -1;
     };
-    if !output.is_null() && capacity >= count {
-        for (index, point) in outline.iter().enumerate() {
-            unsafe {
-                *output.add(index * 2) = point.x;
-                *output.add(index * 2 + 1) = point.y;
-            }
-        }
-    }
+    let xy: Vec<[f32; 2]> = outline.iter().map(|point| point.to_array()).collect();
+    let _ = copy_exact(output, &xy);
     count
 }

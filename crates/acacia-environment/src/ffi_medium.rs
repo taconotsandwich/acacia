@@ -1,5 +1,6 @@
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiVec3, StatusCode};
+use acacia_scripting_core::{FfiVec3, StatusCode, report};
 
 use crate::ffi::{FfiAtmosphere, ffi_vec3, vec3};
 use crate::{Atmosphere, AtmosphereMedium, MediumSample, mie_phase, rayleigh_phase};
@@ -77,17 +78,19 @@ impl From<MediumSample> for FfiMediumSample {
     }
 }
 
-unsafe fn query<T>(
-    data: *const FfiAtmosphereMedium,
-    out: *mut T,
+fn query<T>(
+    data: In<'_, FfiAtmosphereMedium>,
+    out: Out<'_, T>,
     evaluate: impl FnOnce(AtmosphereMedium) -> T,
 ) -> StatusCode {
-    if data.is_null() || out.is_null() {
-        set_last_error("atmosphere query pointer is null");
-        return StatusCode::InvalidArgument;
+    let data = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
-    // SAFETY: each export requires valid non-null input and output pointers.
-    let medium = AtmosphereMedium::from(unsafe { data.read() });
+    let medium = AtmosphereMedium::from(data);
     if !medium.bottom_radius.is_finite()
         || !medium.top_radius.is_finite()
         || medium.bottom_radius <= 0.0
@@ -97,44 +100,37 @@ unsafe fn query<T>(
         set_last_error("medium radii must define finite, positive ray geometry");
         return StatusCode::InvalidArgument;
     }
-    unsafe { out.write(evaluate(medium)) };
+    out.write(evaluate(medium));
     StatusCode::Ok
 }
 
-/// # Safety
-/// `out` must be null or writable for one medium.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_earth(
-    out: *mut FfiAtmosphereMedium,
-) -> StatusCode {
+pub extern "C" fn acacia_environment_medium_earth(out: Out<'_, FfiAtmosphereMedium>) -> StatusCode {
     if out.is_null() {
-        set_last_error("medium output pointer is null");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
-    // SAFETY: the caller guarantees one writable medium.
-    unsafe { out.write(AtmosphereMedium::EARTH.into()) };
+    out.write(AtmosphereMedium::EARTH.into());
     StatusCode::Ok
 }
 
-/// # Safety
-/// Non-null `data` and `out` must be valid for one read and write respectively.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_atmosphere_medium(
-    data: *const FfiAtmosphere,
-    out: *mut FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_atmosphere_medium(
+    data: In<'_, FfiAtmosphere>,
+    out: Out<'_, FfiAtmosphereMedium>,
 ) -> StatusCode {
-    if data.is_null() || out.is_null() {
-        set_last_error("atmosphere query pointer is null");
-        return StatusCode::InvalidArgument;
+    let data = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
-    // SAFETY: the caller guarantees one readable atmosphere.
-    let atmosphere = Atmosphere::from(unsafe { data.read() });
+    let atmosphere = Atmosphere::from(data);
     if let Err(error) = atmosphere.validate() {
         set_last_error(&error.to_string());
         return StatusCode::InvalidArgument;
     }
-    // SAFETY: the caller guarantees one writable medium.
-    unsafe { out.write(atmosphere.medium().into()) };
+    out.write(atmosphere.medium().into());
     StatusCode::Ok
 }
 
@@ -148,157 +144,116 @@ pub extern "C" fn acacia_environment_mie_phase(cos_theta: f32, g: f32) -> f32 {
     mie_phase(cos_theta, g)
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_thickness(
-    data: *const FfiAtmosphereMedium,
-    out: *mut f32,
+pub extern "C" fn acacia_environment_medium_thickness(
+    data: In<'_, FfiAtmosphereMedium>,
+    out: Out<'_, f32>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe { query(data, out, |medium| medium.thickness()) }
+    query(data, out, |medium| medium.thickness())
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_rayleigh_density(
-    data: *const FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_medium_rayleigh_density(
+    data: In<'_, FfiAtmosphereMedium>,
     altitude: f32,
-    out: *mut f32,
+    out: Out<'_, f32>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe { query(data, out, |medium| medium.rayleigh_density(altitude)) }
+    query(data, out, |medium| medium.rayleigh_density(altitude))
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_mie_density(
-    data: *const FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_medium_mie_density(
+    data: In<'_, FfiAtmosphereMedium>,
     altitude: f32,
-    out: *mut f32,
+    out: Out<'_, f32>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe { query(data, out, |medium| medium.mie_density(altitude)) }
+    query(data, out, |medium| medium.mie_density(altitude))
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_ozone_density(
-    data: *const FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_medium_ozone_density(
+    data: In<'_, FfiAtmosphereMedium>,
     altitude: f32,
-    out: *mut f32,
+    out: Out<'_, f32>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe { query(data, out, |medium| medium.ozone_density(altitude)) }
+    query(data, out, |medium| medium.ozone_density(altitude))
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_sample(
-    data: *const FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_medium_sample(
+    data: In<'_, FfiAtmosphereMedium>,
     altitude: f32,
-    out: *mut FfiMediumSample,
+    out: Out<'_, FfiMediumSample>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe {
-        query(data, out, |medium| {
-            FfiMediumSample::from(medium.sample(altitude))
-        })
-    }
+    query(data, out, |medium| {
+        FfiMediumSample::from(medium.sample(altitude))
+    })
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_ray_hits_ground(
-    data: *const FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_medium_ray_hits_ground(
+    data: In<'_, FfiAtmosphereMedium>,
     r: f32,
     mu: f32,
-    out: *mut u8,
+    out: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe { query(data, out, |medium| u8::from(medium.ray_hits_ground(r, mu))) }
+    query(data, out, |medium| u8::from(medium.ray_hits_ground(r, mu)))
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_distance_to_top(
-    data: *const FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_medium_distance_to_top(
+    data: In<'_, FfiAtmosphereMedium>,
     r: f32,
     mu: f32,
-    out: *mut f32,
+    out: Out<'_, f32>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe { query(data, out, |medium| medium.distance_to_top(r, mu)) }
+    query(data, out, |medium| medium.distance_to_top(r, mu))
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_distance_to_ground(
-    data: *const FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_medium_distance_to_ground(
+    data: In<'_, FfiAtmosphereMedium>,
     r: f32,
     mu: f32,
-    out: *mut f32,
+    out: Out<'_, f32>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe { query(data, out, |medium| medium.distance_to_ground(r, mu)) }
+    query(data, out, |medium| medium.distance_to_ground(r, mu))
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_optical_depth(
-    data: *const FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_medium_optical_depth(
+    data: In<'_, FfiAtmosphereMedium>,
     r: f32,
     mu: f32,
     distance: f32,
-    out: *mut FfiVec3,
+    out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe {
-        query(data, out, |medium| {
-            ffi_vec3(medium.optical_depth(r, mu, distance))
-        })
-    }
+    query(data, out, |medium| {
+        ffi_vec3(medium.optical_depth(r, mu, distance))
+    })
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_transmittance(
-    data: *const FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_medium_transmittance(
+    data: In<'_, FfiAtmosphereMedium>,
     r: f32,
     mu: f32,
     distance: f32,
-    out: *mut FfiVec3,
+    out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe {
-        query(data, out, |medium| {
-            ffi_vec3(medium.transmittance(r, mu, distance))
-        })
-    }
+    query(data, out, |medium| {
+        ffi_vec3(medium.transmittance(r, mu, distance))
+    })
 }
 
-/// # Safety
-/// Non-null pointers must be valid for one input read and output write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_medium_transmittance_to_top(
-    data: *const FfiAtmosphereMedium,
+pub extern "C" fn acacia_environment_medium_transmittance_to_top(
+    data: In<'_, FfiAtmosphereMedium>,
     r: f32,
     mu: f32,
-    out: *mut FfiVec3,
+    out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    // SAFETY: the caller guarantees valid input and output pointers.
-    unsafe {
-        query(data, out, |medium| {
-            ffi_vec3(medium.transmittance_to_top(r, mu))
-        })
-    }
+    query(data, out, |medium| {
+        ffi_vec3(medium.transmittance_to_top(r, mu))
+    })
 }

@@ -47,26 +47,28 @@ fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
         })
         .expect("seal canonical v1 field-map fixture"),
     ]));
-    set_world_ptr(&mut world as *mut World);
-    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    enter_world(&mut world, |scope| {
+        assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
-    let entity = world.spawn();
-    let mut pending = PendingScriptFields::default();
-    pending.insert_existing_native(FIELD_MAP_SCRIPT_NAME.to_string());
-    PendingScriptFields::register(&mut world);
-    world.add_component(entity, pending);
+        let entity = scope.with_mut(|world| world.spawn());
+        let mut pending = PendingScriptFields::default();
+        pending.insert_existing_native(FIELD_MAP_SCRIPT_NAME.to_string());
+        scope.with_mut(PendingScriptFields::register);
+        scope.with_mut(|world| world.add_component(entity, pending));
 
-    assert_eq!(
-        acacia_script_attach(FfiEntity::from(entity), TYPE_ID, GC_HANDLE),
-        StatusCode::Ok
-    );
-    assert!(script_dynamic_fields(&world, entity).is_empty());
-    assert_eq!(
-        world
-            .get_component::<PendingScriptFields>(entity)
-            .and_then(|pending| pending.origin(FIELD_MAP_SCRIPT_NAME)),
-        Some(acacia_scripting_core::PendingScriptFieldOrigin::ExistingNativeStorage)
-    );
-
-    clear_world_ptr();
+        assert_eq!(
+            acacia_script_attach(FfiEntity::from(entity), TYPE_ID, GC_HANDLE),
+            StatusCode::Ok
+        );
+        scope.with_mut(|world| assert!(script_dynamic_fields(world, entity).is_empty()));
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .get_component::<PendingScriptFields>(entity)
+                    .and_then(|pending| pending.origin(FIELD_MAP_SCRIPT_NAME)),
+                Some(acacia_scripting_core::PendingScriptFieldOrigin::ExistingNativeStorage)
+            );
+        });
+    })
+    .expect("no world is bound");
 }

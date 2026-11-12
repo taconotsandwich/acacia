@@ -57,3 +57,6 @@ uuid.workspace = true
 [[bench]]
 name = "frame_preparation"
 harness = false
+
+[lints]
+workspace = true

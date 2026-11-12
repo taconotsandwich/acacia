@@ -5,7 +5,6 @@
 //! digest the coordinator sent and loads exactly those bytes, so the digest
 //! recorded in every import action names the code that produced it.
 
-use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -26,7 +25,7 @@ const MAX_ERROR_BYTES: i32 = 16 * 1024 * 1024;
 type LoadAssemblyFn =
     unsafe extern "C" fn(*const u8, i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
 type ImportFn = unsafe extern "C" fn(i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
-type FreeResultFn = unsafe extern "C" fn();
+type FreeResultFn = extern "C" fn();
 type ReadErrorFn = unsafe extern "C" fn(*mut u8, i32) -> i32;
 
 /// One importer a managed assembly declared, with that assembly's digest.
@@ -195,34 +194,24 @@ impl Bootstrap {
             ManagedHostKind::Editor,
         )
         .map_err(ManagedImporterLoadError::Host)?;
-        let resolve = |method: &str| -> Result<*mut c_void, ManagedImporterLoadError> {
-            let pointer = host
-                .runtime()
-                .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, method)
-                .map_err(ManagedImporterLoadError::Host)?;
-            if pointer.is_null() {
-                return Err(ManagedImporterLoadError::Host(
-                    ScriptingError::FunctionNotFound {
-                        type_name: BOOTSTRAP_TYPE.to_string(),
-                        method_name: method.to_string(),
-                    },
-                ));
-            }
-            Ok(pointer)
-        };
-        // SAFETY: each pointer is a non-null `[UnmanagedCallersOnly]` method
-        // of `AssetImportWorkerBootstrap` with exactly the signature it is
-        // cast to, and stays valid while `host` lives.
+        let clr = host.runtime();
+        // SAFETY: each field names an `[UnmanagedCallersOnly]` method of
+        // `AssetImportWorkerBootstrap` whose native signature is the field's
+        // type. The pointers stay valid while `_host`, dropped last, lives.
         unsafe {
             Ok(Self {
-                load_assembly: std::mem::transmute::<*mut c_void, LoadAssemblyFn>(resolve(
-                    "LoadAssembly",
-                )?),
-                import: std::mem::transmute::<*mut c_void, ImportFn>(resolve("Import")?),
-                free_result: std::mem::transmute::<*mut c_void, FreeResultFn>(resolve(
-                    "FreeResult",
-                )?),
-                read_error: std::mem::transmute::<*mut c_void, ReadErrorFn>(resolve("ReadError")?),
+                load_assembly: clr
+                    .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "LoadAssembly")
+                    .map_err(ManagedImporterLoadError::Host)?,
+                import: clr
+                    .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "Import")
+                    .map_err(ManagedImporterLoadError::Host)?,
+                free_result: clr
+                    .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "FreeResult")
+                    .map_err(ManagedImporterLoadError::Host)?,
+                read_error: clr
+                    .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "ReadError")
+                    .map_err(ManagedImporterLoadError::Host)?,
                 gate: Mutex::new(()),
                 _host: host,
             })
@@ -276,8 +265,7 @@ impl Bootstrap {
             // and keeps them until `free_result` below.
             Ok(unsafe { std::slice::from_raw_parts(result, result_len as usize) }.to_vec())
         };
-        // SAFETY: releases the pinned result, if any; the gate is still held.
-        unsafe { (self.free_result)() };
+        (self.free_result)();
         copied
     }
 

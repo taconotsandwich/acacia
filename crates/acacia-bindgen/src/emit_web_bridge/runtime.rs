@@ -55,6 +55,8 @@ class AcaciaWebBridge {
           const item = this.preparePointer(name, param, arg, args, prepared, dotHeap, dotMalloc);
           rustArgs.push(item.rustArg);
           prepared.push(item);
+        } else if (param.kind === "fnPointer") {
+          throw new Error(`Acacia web bridge cannot pass function pointer parameter ${i} of ${name}: managed code and Rust have separate function tables in the browser`);
         } else {
           throw new Error(`Acacia web bridge unsupported parameter kind '${param.kind}' for ${name}`);
         }
@@ -97,32 +99,6 @@ class AcaciaWebBridge {
     }
     const rustPtr = this.rustMalloc(byteLength, param.align);
     this.rustHeap().set(dotHeap.subarray(dotPtr, dotPtr + byteLength), rustPtr);
-    if (param.byteSlices) {
-      const item = { kind: "many", rustArg: rustPtr, allocations: [{ ptr: rustPtr, size: byteLength, align: param.align }] };
-      try {
-        const view = new DataView(dotHeap.buffer, dotHeap.byteOffset, dotHeap.byteLength);
-        for (let offset = 0; offset < byteLength; offset += param.size) {
-          for (const slice of param.byteSlices) {
-            const pointer = view.getUint32(dotPtr + offset + slice.pointerOffset, true);
-            const length = view.getUint32(dotPtr + offset + slice.lengthOffset, true);
-            let copied = 0;
-            if (length > 0) {
-              if (pointer === 0 || pointer > dotHeap.length || length > dotHeap.length - pointer) {
-                throw new Error(`Invalid borrowed byte slice in ${name}`);
-              }
-              copied = this.rustMalloc(length, 1);
-              item.allocations.push({ ptr: copied, size: length, align: 1 });
-              this.rustHeap().set(dotHeap.subarray(pointer, pointer + length), copied);
-            }
-            writeU32(this.rustMemoryView(), rustPtr + offset + slice.pointerOffset, copied);
-          }
-        }
-        return item;
-      } catch (error) {
-        this.releasePrepared(item);
-        throw error;
-      }
-    }
     return {
       kind: "ptr",
       rustArg: rustPtr,

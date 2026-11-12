@@ -85,6 +85,8 @@ fn resume_rejects_an_extra_suspension_without_running_user_code() {
     let job = Job::attach(&child.0).unwrap();
     let thread_id = super::prepared_thread_id(child.0.id()).unwrap();
     let primary_thread = super::OwnedHandle::open_thread(thread_id).unwrap();
+    // SAFETY: `primary_thread` is an OwnedHandle opened with THREAD_SUSPEND_RESUME access and stays
+    // open until the end of this test.
     assert_eq!(unsafe { SuspendThread(primary_thread.raw()) }, 1);
 
     let error = resume_prepared(&child.0).unwrap_err();
@@ -216,6 +218,9 @@ fn helper_command(role: &str, directory: &Path) -> Command {
 
 fn assert_in_job(process: HANDLE, job: &Job) {
     let mut contained = 0;
+    // SAFETY: `process` is a live Child or ProcessGuard handle borrowed by every caller,
+    // `job.handle` is the open job handle owned by the borrowed `job`, and `contained` is a live,
+    // writable BOOL on this stack frame.
     let result = unsafe { IsProcessInJob(process, job.handle as HANDLE, &mut contained) };
     assert_ne!(result, 0, "{}", std::io::Error::last_os_error());
     assert_ne!(contained, 0, "process escaped its supervisor job");
@@ -230,6 +235,8 @@ fn wait_until(mut condition: impl FnMut() -> bool) {
 }
 
 fn wait_for_exit(handle: HANDLE) {
+    // SAFETY: Every caller passes the raw handle of a Child or ProcessGuard it borrows, so the
+    // handle is open and has SYNCHRONIZE access for this wait.
     let result = unsafe { WaitForSingleObject(handle, TIMEOUT.as_millis() as u32) };
     assert_eq!(result, WAIT_OBJECT_0, "process did not exit: wait={result}");
 }
@@ -246,6 +253,8 @@ impl ChildGuard {
 impl Drop for ChildGuard {
     fn drop(&mut self) {
         let _ = self.0.kill();
+        // SAFETY: `self.0` is the Child this guard owns; its process handle stays open until the
+        // Child itself drops after this function.
         if unsafe { WaitForSingleObject(self.0.as_raw_handle(), TIMEOUT.as_millis() as u32) }
             == WAIT_OBJECT_0
         {
@@ -258,6 +267,8 @@ struct ProcessGuard(OwnedHandle);
 
 impl ProcessGuard {
     fn open(process_id: u32) -> Self {
+        // SAFETY: OpenProcess takes no pointers, only an access mask, an inherit flag, and a
+        // process id; failure returns null, which is asserted below.
         let handle = unsafe {
             OpenProcess(
                 PROCESS_SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION,
@@ -266,6 +277,8 @@ impl ProcessGuard {
             )
         };
         assert!(!handle.is_null(), "{}", std::io::Error::last_os_error());
+        // SAFETY: `handle` was just returned non-null by OpenProcess, and nothing else owns it, so
+        // OwnedHandle takes sole ownership and closes it once.
         Self(unsafe { OwnedHandle::from_raw_handle(handle) })
     }
 
@@ -276,6 +289,8 @@ impl ProcessGuard {
 
 impl Drop for ProcessGuard {
     fn drop(&mut self) {
+        // SAFETY: `self.0` is the OwnedHandle this guard owns, opened with PROCESS_SYNCHRONIZE and
+        // PROCESS_TERMINATE access, so it stays open for all three calls.
         unsafe {
             if WaitForSingleObject(self.0.as_raw_handle(), 0) == WAIT_TIMEOUT {
                 TerminateProcess(self.0.as_raw_handle(), 1);

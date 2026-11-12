@@ -39,3 +39,6 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring", "dimension-3d"] }
 insta.workspace = true
 uuid.workspace = true
+
+[lints]
+workspace = true

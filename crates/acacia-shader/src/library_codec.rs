@@ -17,21 +17,20 @@ use stream::Reader;
 use stream::Writer;
 
 const MAGIC: &[u8; 4] = b"ACSL";
-const MAJOR: u16 = 1;
-const MINOR: u16 = 1;
+const VERSION: u32 = 1;
 const STORED: u8 = 0;
 const LZ4: u8 = 1;
 /// An LZ4 block never yields more than 255 output bytes per input byte, so a
 /// declared body length above this is a bad stream rather than a big library.
 const MAX_LZ4_EXPANSION: usize = 255;
 
-/// The bytes an empty library encodes to: `ACSL`, major 1, minor 1, `STORED`,
-/// a body length of 8, a zero blob count and a zero variant count.
+/// The bytes an empty library encodes to: `ACSL`, version 1 as a little-endian
+/// u32, `STORED`, a body length of 8, a zero blob count and a zero variant count.
 /// `crates/acacia-runtime/build.rs` hand-copies them for the fallback library
 /// it bakes when `ACACIA_SHADER_LIBRARY_PATH` is unset, so they stay readable
 /// without the `authoring` feature that gates the encoder.
 pub const EMPTY_SHADER_LIBRARY: &[u8; 25] =
-    b"ACSL\x01\x00\x01\x00\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+    b"ACSL\x01\x00\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("invalid baked shader library: {reason}")]
@@ -60,8 +59,7 @@ impl ShaderLibrary {
 
         let mut writer = Writer::default();
         writer.bytes(MAGIC);
-        writer.u16(MAJOR);
-        writer.u16(MINOR);
+        writer.u32(VERSION);
         writer.u8(compression);
         writer.u64(body.len() as u64);
         writer.bytes(payload);
@@ -95,11 +93,10 @@ impl ShaderLibrary {
         if reader.array::<4>("magic")? != *MAGIC {
             return Err(ShaderLibraryCodecError::new("magic is not ACSL"));
         }
-        let major = reader.u16("major version")?;
-        let minor = reader.u16("minor version")?;
-        if major != MAJOR || minor != MINOR {
+        let version = reader.u32("version")?;
+        if version != VERSION {
             return Err(ShaderLibraryCodecError::new(format!(
-                "unsupported format version {major}.{minor}"
+                "shader library: unsupported version {version}; expected {VERSION}"
             )));
         }
         let compression = reader.u8("compression tag")?;

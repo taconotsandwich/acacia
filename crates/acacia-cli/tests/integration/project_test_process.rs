@@ -16,6 +16,9 @@ fn interrupting_test_commands_reports_cancellation_and_reaps_the_compiler() {
     for action in ["list", "run"] {
         let mut fixture = Fixture::start(action, "30");
         fixture.wait_for_compiler();
+        // SAFETY: `kill` takes only integers and touches no Rust memory; the PID is
+        // `fixture.child`, the CLI this fixture spawned and has not reaped yet (its `Drop` waits on
+        // it later), so `SIGINT` reaches that process and not a recycled PID.
         let signal = unsafe { libc::kill(fixture.child.id().try_into().unwrap(), libc::SIGINT) };
         assert_eq!(
             signal,
@@ -246,6 +249,9 @@ game = { path = "scripts", importers = false }
             pids.into_iter().all(|pid| !alive(pid)),
             "compiler descendants survived: {pids:?}"
         );
+        // SAFETY: Signal `0` only probes for existence and delivers nothing; `pids[0]` passed the
+        // positive-PID assertion in `alive` above, so `-pids[0]` names that one process group
+        // rather than the `-1` broadcast target, and no memory is passed.
         let group = unsafe { libc::kill(-pids[0], 0) };
         assert!(
             group == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH),
@@ -277,6 +283,9 @@ impl Drop for LifetimeOwner {
 
 fn alive(pid: i32) -> bool {
     assert!(pid > 0, "invalid owned process ID");
+    // SAFETY: Signal `0` delivers nothing and only reports whether `pid` exists; the assertion
+    // above makes `pid` positive, so this probes one process and never a group or the `-1`
+    // broadcast.
     unsafe { libc::kill(pid, 0) == 0 }
 }
 
@@ -289,6 +298,9 @@ impl Drop for Fixture {
         // A failed assertion must also release the fixture's compiler processes.
         if let Some(pids) = self.compiler_pids() {
             for pid in pids.into_iter().filter(|pid| *pid > 0) {
+                // SAFETY: The filter keeps only positive PIDs, so each `kill` targets one compiler
+                // process the fixture recorded, never a process group or the `-1` broadcast; `kill`
+                // takes no pointers and its result is ignored on purpose.
                 unsafe { libc::kill(pid, libc::SIGKILL) };
             }
         }

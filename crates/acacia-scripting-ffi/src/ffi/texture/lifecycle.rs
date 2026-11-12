@@ -2,24 +2,21 @@ use super::gpu_resources::RemovedTextureGpuResources;
 use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::report;
 
 /// Create a new runtime Texture2D.
-///
-/// # Safety
-///
-/// `out_handle` must be a valid, writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture2d_create(
+pub extern "C" fn acacia_texture2d_create(
     width: u32,
     height: u32,
     format: u8,
-    out_handle: *mut u64,
+    out_handle: Out<'_, u64>,
 ) -> StatusCode {
     if out_handle.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_handle", ArgError::Null { len: None });
     }
     let fmt = match RuntimeTextureFormat::from_u8(format) {
         Some(f) => f,
@@ -33,7 +30,7 @@ pub unsafe extern "C" fn acacia_texture2d_create(
         let reg = world.resource_mut::<Tex2DRegistry>();
         match reg.create(width, height, fmt) {
             Some(handle) => {
-                unsafe { *out_handle = handle.to_bits() };
+                out_handle.write(handle.to_bits());
                 StatusCode::Ok
             }
             None => {
@@ -54,8 +51,9 @@ pub unsafe extern "C" fn acacia_texture2d_create(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
+        let world = &mut *gpu_resources.world;
         let destroyed = {
             let reg = world.resource_mut::<Tex2DRegistry>();
             if let Some(texture_store) = gpu_resources.texture_store.as_mut() {
@@ -83,8 +81,9 @@ pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_apply(handle: u64, _update_mipmaps: u8) -> StatusCode {
     match with_world_mut(|world| {
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
+        let world = &mut *gpu_resources.world;
         {
             let reg = world.resource_mut::<Tex2DRegistry>();
             if let (Some(gpu), Some(texture_store)) = (

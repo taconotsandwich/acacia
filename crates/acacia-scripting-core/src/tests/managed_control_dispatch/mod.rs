@@ -14,6 +14,10 @@ thread_local! {
 static WORKER_SERIALS: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
 unsafe extern "C" fn echo_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: Every test hands `echo_dispatch` only to `ManagedControlPacket::dispatch`, which
+    // passes its own `packet` `Vec`, resized to the full capacity (at most `MAX_PACKET_BYTES`) and
+    // filled with the encoded request, as `packet_ptr` with that exact length, exclusively borrowed
+    // until this callback returns.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let view = PacketView::decode_request(packet).unwrap();
     let request = view.header();
@@ -57,6 +61,10 @@ unsafe extern "C" fn echo_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 
 }
 
 unsafe extern "C" fn worker_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: `worker_dispatch` runs only as the callback of the per-worker
+    // `ManagedControlPacket::dispatch` call, so `packet_ptr`/`packet_len` are that packet's own
+    // initialized `Vec` buffer and full length, owned by the worker thread and borrowed exclusively
+    // for this call.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let view = PacketView::decode_request(packet).unwrap();
     let request = view.header();
@@ -99,6 +107,9 @@ unsafe extern "C" fn fatal_ok_dispatch(packet_ptr: *mut u8, packet_len: u32) -> 
         script_type_id: 0x5678,
         message: "fatal context before dispatch panic".to_owned(),
     });
+    // SAFETY: `fatal_ok_dispatch` is called only by `ManagedControlPacket::dispatch`, which lends
+    // its encoded request `Vec` as `packet_ptr` with its full writable length `packet_len`; the
+    // earlier fatal report does not touch that buffer, so the borrow here is the only one.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketView::decode_request(packet).unwrap().header();
     packet.fill(0);
@@ -180,6 +191,9 @@ fn worker_owned_packets_receive_distinct_dispatch_serials() {
 #[test]
 fn lifecycle_packet_rejects_response_identity_mismatch() {
     unsafe extern "C" fn wrong_identity(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+        // SAFETY: `wrong_identity` is only passed to `ManagedControlPacket::dispatch` below, so
+        // `packet_ptr` and `packet_len` cover that packet's whole initialized `Vec` (resized to at
+        // most `MAX_PACKET_BYTES`), which nothing else touches until the callback returns.
         let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
         let request = PacketView::decode_request(packet).unwrap().header();
         packet.fill(0);

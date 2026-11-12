@@ -1,7 +1,8 @@
 use acacia_core::Entity;
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::{rigidbody_from_overlay, rigidbody_to_overlay};
 use crate::Rigidbody2D;
@@ -9,18 +10,13 @@ use crate::ffi::types::{FfiRigidbody2D, rigidbody_from_ffi, rigidbody_to_ffi};
 use crate::resources::PhysicsWorlds2D;
 
 /// Copy the entity's `Rigidbody2D` into `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiRigidbody2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody2d_get(
+pub extern "C" fn acacia_rigidbody2d_get(
     entity: FfiEntity,
-    out: *mut FfiRigidbody2D,
+    out: Out<'_, FfiRigidbody2D>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     match with_world(|world| {
         let e = Entity::from(entity);
@@ -37,7 +33,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_get(
                 } else {
                     rigidbody_to_ffi(*rb)
                 };
-                unsafe { *out = ffi_rb };
+                out.write(ffi_rb);
                 StatusCode::Ok
             }
             None => {
@@ -79,20 +75,16 @@ fn replace_rigidbody(world: &mut acacia_ecs::World, e: Entity, new_rb: Rigidbody
 }
 
 /// Write the entity's `Rigidbody2D`. Adds the component if missing.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiRigidbody2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody2d_set(
+pub extern "C" fn acacia_rigidbody2d_set(
     entity: FfiEntity,
-    data: *const FfiRigidbody2D,
+    data: In<'_, FfiRigidbody2D>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let ffi = unsafe { *data };
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
+    let ffi = *data;
     let new_rb = match rigidbody_from_ffi(ffi) {
         Ok(rb) => rb,
         Err(status) => return status,

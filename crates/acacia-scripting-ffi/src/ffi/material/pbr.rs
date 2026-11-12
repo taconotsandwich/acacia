@@ -1,10 +1,7 @@
 use super::*;
 
-/// # Safety
-///
-/// World pointer must be set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_create_pbr(
+pub extern "C" fn acacia_material_create_pbr(
     id_lo: u64,
     id_hi: u64,
     r: f32,
@@ -43,18 +40,14 @@ pub unsafe extern "C" fn acacia_material_create_pbr(
     }
 }
 
-/// # Safety
-///
-/// `out_asset_id` must point to 16 writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_base_texture(
+pub extern "C" fn acacia_material_get_base_texture(
     id_lo: u64,
     id_hi: u64,
-    out_asset_id: *mut u8,
+    out_asset_id: IdOut<'_>,
 ) -> StatusCode {
     if out_asset_id.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out_asset_id", ArgError::Null { len: None });
     }
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
@@ -64,9 +57,7 @@ pub unsafe extern "C" fn acacia_material_get_base_texture(
             return StatusCode::InternalError;
         };
         let bytes = texture.map(|id| *id.uuid().as_bytes()).unwrap_or([0u8; 16]);
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_asset_id, 16);
-        }
+        out_asset_id.write(bytes);
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -81,21 +72,16 @@ pub unsafe extern "C" fn acacia_material_get_base_texture(
     }
 }
 
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 bytes. All-zero clears the texture.
+/// An all-zero `asset_id_ptr` clears the texture.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_set_base_texture(
+pub extern "C" fn acacia_material_set_base_texture(
     id_lo: u64,
     id_hi: u64,
-    asset_id_ptr: *const u8,
+    asset_id_ptr: IdIn<'_>,
 ) -> StatusCode {
-    let texture = match unsafe { asset_id_from_ptr(asset_id_ptr) } {
-        Ok(texture) => texture,
-        Err(status) => {
-            set_last_error("null asset id pointer");
-            return status;
-        }
+    let texture = match required(asset_id_ptr) {
+        Ok(bytes) => optional_asset_id(bytes),
+        Err(err) => return report("asset_id_ptr", err),
     };
 
     let mat_id = material_id_from_halves(id_lo, id_hi);

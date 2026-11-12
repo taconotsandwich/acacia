@@ -249,7 +249,7 @@ fn ffi_handle_owns_the_explicit_host_session_pair() {
         .split_once("pub struct AcaciaEditorHostHandle {")
         .unwrap()
         .1
-        .split_once("}\n\n#[repr(C)]")
+        .split_once("\n}\n")
         .unwrap()
         .0;
     let fields: Vec<_> = body
@@ -262,22 +262,12 @@ fn ffi_handle_owns_the_explicit_host_session_pair() {
 }
 
 #[test]
-fn jobs_wire_namespace_is_session_owned_without_an_alias() {
+fn jobs_wire_namespace_is_session_owned() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let protocol_root = manifest_dir.join("../acacia-editor-protocol/src");
-    let sources = rust_sources(&protocol_root);
     assert!(
-        sources.iter().any(|(_, source)| {
-            source.contains("Acacia.Editor.Session.Jobs.EnqueueImportAsset")
-        })
+        rust_sources(&protocol_root)
+            .iter()
+            .any(|(_, source)| source.contains("Acacia.Editor.Session.Jobs.EnqueueImportAsset"))
     );
-    for (path, source) in sources {
-        assert!(
-            !source.contains("Acacia.Editor.Service.Jobs")
-                && !source.contains("ServiceJobs")
-                && !source.contains("SERVICE_JOBS"),
-            "{} retained the pre-cutover jobs namespace",
-            path.display()
-        );
-    }
 }

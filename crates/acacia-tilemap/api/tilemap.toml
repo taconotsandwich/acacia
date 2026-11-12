@@ -1,6 +1,6 @@
 # Tilemap2D component FFI: cell reads/writes, cell bounds, collision queries,
 # tile-property lookups, and grid<->world coordinate conversion, plus the
-# TileData codec over opaque handles. All tile ids cross the boundary as i32
+# TileData codec over generational u64 handles. All tile ids cross the boundary as i32
 # with -1 meaning "empty cell".
 
 [[functions]]
@@ -165,32 +165,32 @@ doc = "Convert a cell to its world-space centre using the tilemap's global trans
 
 [[functions]]
 name = "acacia_tilemap_tile_data_new"
-returns = "*mut void"
+returns = "u64"
 params = []
-doc = "Allocate an empty TileData (empty cell bounds at the origin). Returns an opaque handle; dispose with acacia_tilemap_tile_data_dispose."
+doc = "Allocate an empty TileData (empty cell bounds at the origin). Returns a handle, or 0 with the reason as the last error; dispose with acacia_tilemap_tile_data_dispose."
 
 [[functions]]
 name = "acacia_tilemap_tile_data_decode"
-returns = "*mut void"
+returns = "u64"
 params = [
     { name = "bytes_ptr", type = "*const u8" },
     { name = "bytes_len", type = "i32" },
 ]
-doc = "Decode TileData asset bytes into a new opaque handle, or return null with the reason as the last error. Dispose with acacia_tilemap_tile_data_dispose."
+doc = "Decode TileData asset bytes into a new handle, or return 0 with the reason as the last error. Dispose with acacia_tilemap_tile_data_dispose."
 
 [[functions]]
 name = "acacia_tilemap_tile_data_dispose"
 returns = "void"
 params = [
-    { name = "data", type = "*mut void" },
+    { name = "data", type = "u64" },
 ]
-doc = "Free a TileData handle from acacia_tilemap_tile_data_new or acacia_tilemap_tile_data_decode. A null handle is a no-op."
+doc = "Free a TileData handle from acacia_tilemap_tile_data_new or acacia_tilemap_tile_data_decode. A handle that is not live, 0 included, is a no-op."
 
 [[functions]]
 name = "acacia_tilemap_tile_data_encode"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*const void" },
+    { name = "data", type = "u64" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "i32" },
     { name = "out_len", type = "*mut i32" },
@@ -201,7 +201,7 @@ doc = "Encode a TileData handle as TileData asset bytes. out_len always receives
 name = "acacia_tilemap_tile_data_get_cell_bounds"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*const void" },
+    { name = "data", type = "u64" },
     { name = "out_x", type = "*mut i32" },
     { name = "out_y", type = "*mut i32" },
     { name = "out_width", type = "*mut i32" },
@@ -213,7 +213,7 @@ doc = "Read the cell bounds of a TileData handle: min cell and size."
 name = "acacia_tilemap_tile_data_get_tile"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*const void" },
+    { name = "data", type = "u64" },
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "out_tile", type = "*mut i32" },
@@ -224,7 +224,7 @@ doc = "Read the tile id at a cell of a TileData handle (-1 = empty, which every 
 name = "acacia_tilemap_tile_data_set_tile"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*mut void" },
+    { name = "data", type = "u64" },
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "tile_id", type = "i32" },
@@ -235,7 +235,7 @@ doc = "Write the tile id at a cell of a TileData handle (-1 clears) as an untran
 name = "acacia_tilemap_tile_data_resize_bounds"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*mut void" },
+    { name = "data", type = "u64" },
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "width", type = "i32" },
@@ -247,6 +247,6 @@ doc = "Resize the cell bounds of a TileData handle, keeping the tiles inside bot
 name = "acacia_tilemap_tile_data_compress_bounds"
 returns = "StatusCode"
 params = [
-    { name = "data", type = "*mut void" },
+    { name = "data", type = "u64" },
 ]
 doc = "Shrink the cell bounds of a TileData handle to the cells that hold a tile, or to empty bounds at the origin when none does."

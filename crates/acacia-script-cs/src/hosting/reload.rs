@@ -1,5 +1,3 @@
-#[cfg(feature = "dotnet")]
-use std::ffi::c_void;
 use std::path::Path;
 
 use super::bridge::managed_types;
@@ -18,9 +16,9 @@ pub type ApplyPatchFn = unsafe extern "C" fn(
     il_delta_ptr: *const u8,
     il_delta_len: i32,
 ) -> i32;
-pub type GetReloadModeFn = unsafe extern "C" fn() -> i32;
-pub type PrepareForReloadFn = unsafe extern "C" fn() -> i32;
-pub type CompleteReloadFn = unsafe extern "C" fn() -> i32;
+pub type GetReloadModeFn = extern "C" fn() -> i32;
+pub type PrepareForReloadFn = extern "C" fn() -> i32;
+pub type CompleteReloadFn = extern "C" fn() -> i32;
 
 /// Reload mode detected by the managed side.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,33 +44,39 @@ impl ReloadCallbacks {
     pub fn resolve(runtime: &CoreClrRuntime, engine_dll: &Path) -> Result<Self, ScriptingError> {
         let bridge_type = managed_types::RELOAD_BRIDGE;
 
-        Ok(Self {
-            serialize_all: resolve_fn(runtime, engine_dll, bridge_type, "SerializeAll")?,
-            deserialize_all: resolve_fn(runtime, engine_dll, bridge_type, "DeserializeAll")?,
-            apply_patch: resolve_fn(runtime, engine_dll, bridge_type, "ApplyPatch")?,
-            get_reload_mode: resolve_fn(runtime, engine_dll, bridge_type, "GetReloadMode")?,
-            prepare_for_reload: resolve_fn(runtime, engine_dll, bridge_type, "PrepareForReload")?,
-            complete_reload: resolve_fn(runtime, engine_dll, bridge_type, "CompleteReload")?,
-        })
+        // SAFETY: each `ReloadBridge` method is the `UnmanagedCallersOnly`
+        // entry whose native signature is the type of the field it fills.
+        unsafe {
+            Ok(Self {
+                serialize_all: runtime.get_function_pointer(
+                    engine_dll,
+                    bridge_type,
+                    "SerializeAll",
+                )?,
+                deserialize_all: runtime.get_function_pointer(
+                    engine_dll,
+                    bridge_type,
+                    "DeserializeAll",
+                )?,
+                apply_patch: runtime.get_function_pointer(engine_dll, bridge_type, "ApplyPatch")?,
+                get_reload_mode: runtime.get_function_pointer(
+                    engine_dll,
+                    bridge_type,
+                    "GetReloadMode",
+                )?,
+                prepare_for_reload: runtime.get_function_pointer(
+                    engine_dll,
+                    bridge_type,
+                    "PrepareForReload",
+                )?,
+                complete_reload: runtime.get_function_pointer(
+                    engine_dll,
+                    bridge_type,
+                    "CompleteReload",
+                )?,
+            })
+        }
     }
-}
-
-fn resolve_fn<T>(
-    runtime: &CoreClrRuntime,
-    assembly_path: &Path,
-    type_name: &str,
-    method_name: &str,
-) -> Result<T, ScriptingError> {
-    let ptr = runtime.get_function_pointer(assembly_path, type_name, method_name)?;
-    assert!(
-        std::mem::size_of::<T>() == std::mem::size_of::<*mut c_void>(),
-        "callback type size must match pointer size"
-    );
-    // Safety: ptr is a valid function pointer returned by the .NET runtime for
-    // a method with [UnmanagedCallersOnly]. The assert above guarantees T is a
-    // function pointer type of the same size as *mut c_void. The caller is
-    // responsible for ensuring T matches the actual managed function signature.
-    Ok(unsafe { std::mem::transmute_copy::<*mut c_void, T>(&ptr) })
 }
 
 /// Re-resolve all reload callback function pointers after an ALC reload.
@@ -94,7 +98,7 @@ pub fn re_resolve_callbacks(
 /// Returns Ok(()) on success or an error description.
 pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), String> {
     // Step 1: Prepare (tells managed side to snapshot state)
-    let rc = unsafe { (callbacks.prepare_for_reload)() };
+    let rc = (callbacks.prepare_for_reload)();
     if rc != 0 {
         return Err(format!("prepare_for_reload failed with code {}", rc));
     }
@@ -102,13 +106,14 @@ pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), String> {
     // Step 2: Serialize all dirty instances
     let mut buffer_ptr: *mut u8 = std::ptr::null_mut();
     let mut buffer_len: i32 = 0;
+    // SAFETY: both out-parameters point to live locals.
     let rc = unsafe { (callbacks.serialize_all)(&mut buffer_ptr, &mut buffer_len) };
     if rc != 0 {
         return Err(format!("serialize_all failed with code {}", rc));
     }
 
     // Step 3: Complete reload (managed side unloads old ALC, loads new assembly)
-    let rc = unsafe { (callbacks.complete_reload)() };
+    let rc = (callbacks.complete_reload)();
     if rc != 0 {
         return Err(format!("complete_reload failed with code {}", rc));
     }
@@ -123,6 +128,8 @@ pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), String> {
     // fields. This is not an error but may indicate fields with non-serializable
     // types were silently dropped.
     if !buffer_ptr.is_null() && buffer_len > 0 {
+        // SAFETY: the buffer is the snapshot `SerializeAll` returned. The engine
+        // assembly keeps it pinned until `DeserializeAll` releases it.
         let rc = unsafe { (callbacks.deserialize_all)(buffer_ptr, buffer_len) };
         if rc != 0 {
             return Err(format!("deserialize_all failed with code {}", rc));
@@ -144,6 +151,7 @@ pub fn patch_reload(
     metadata_delta: &[u8],
     il_delta: &[u8],
 ) -> Result<(), String> {
+    // SAFETY: each pointer and length pair describes a live borrowed slice.
     let rc = unsafe {
         (callbacks.apply_patch)(
             assembly_name.as_ptr(),

@@ -1,7 +1,5 @@
 use std::{
-    env,
-    ffi::{OsStr, OsString},
-    fs,
+    env, fs,
     path::{Path, PathBuf},
     process::{Command, Output},
 };
@@ -18,8 +16,6 @@ const ASSEMBLY_RELATIVE: &str =
     "managed-artifacts/bin/ManagedRuntimeFixture/release/ManagedRuntimeFixture.dll";
 const ENGINE_RELATIVE: &str =
     "managed-artifacts/bin/ManagedRuntimeFixture/release/Acacia.Engine.dll";
-const FIELD_MAP_RELATIVE: &str =
-    "managed-artifacts/bin/ManagedRuntimeFixture/release/field_map.bin";
 const RUNTIME_CONFIG_RELATIVE: &str =
     "managed-artifacts/bin/ManagedRuntimeFixture/release/ManagedRuntimeFixture.runtimeconfig.json";
 const SCRIPTS_RELATIVE: &str = "managed-artifacts/bin/ManagedRuntimeFixture/release";
@@ -96,10 +92,6 @@ impl BuiltManagedFixture {
 
     pub(super) fn missing_export_assembly(&self) -> PathBuf {
         self.root.join(MISSING_EXPORT_RELATIVE)
-    }
-
-    pub(super) fn field_map(&self) -> PathBuf {
-        self.root.join(FIELD_MAP_RELATIVE)
     }
 
     pub(super) fn producer(&self) -> ManagedProducerArtifact {
@@ -439,30 +431,4 @@ fn path_text(path: &Path) -> String {
     path.to_str()
         .unwrap_or_else(|| panic!("managed provenance path is not UTF-8: {}", path.display()))
         .to_owned()
-}
-
-pub(super) struct ScopedEnvironment {
-    name: &'static str,
-    previous: Option<OsString>,
-}
-
-impl ScopedEnvironment {
-    pub(super) fn set(name: &'static str, value: &OsStr) -> Self {
-        let previous = env::var_os(name);
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { env::set_var(name, value) };
-        Self { name, previous }
-    }
-}
-
-impl Drop for ScopedEnvironment {
-    fn drop(&mut self) {
-        if let Some(previous) = &self.previous {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { env::set_var(self.name, previous) };
-        } else {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { env::remove_var(self.name) };
-        }
-    }
 }

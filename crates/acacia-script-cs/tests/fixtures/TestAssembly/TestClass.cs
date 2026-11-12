@@ -9,4 +9,8 @@ public static class TestClass
 
     [UnmanagedCallersOnly(EntryPoint = "Add")]
     public static int Add(int a, int b) => a + b;
+
+    [UnmanagedCallersOnly(EntryPoint = "MetadataUpdatesSupported")]
+    public static int MetadataUpdatesSupported() =>
+        System.Reflection.Metadata.MetadataUpdater.IsSupported ? 1 : 0;
 }

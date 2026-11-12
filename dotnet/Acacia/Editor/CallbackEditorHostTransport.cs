@@ -2,26 +2,28 @@ using System.Text;
 
 namespace Acacia.Editor;
 
-internal sealed unsafe class CallbackEditorHostTransport(Func<nint> callback) : IEditorHostTransport
+/// <summary>The native editor host's dispatch callback, or null when none is bound.</summary>
+internal unsafe delegate delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> EditorHostDispatchSource();
+
+internal sealed unsafe class CallbackEditorHostTransport(EditorHostDispatchSource callback) : IEditorHostTransport
 {
     public string Dispatch(string requestJson)
     {
-        var address = callback();
-        if (address == 0)
+        var dispatch = callback();
+        if (dispatch == null)
             return """
                 {"value":null,"error":{"kind":"MissingRoute","message":"The editor host is not available on this thread."},"message":"","refreshHints":[]}
                 """;
-        var dispatch = (delegate* unmanaged[Cdecl]<nint, int, nint, int, int>)address;
         byte[] request = Encoding.UTF8.GetBytes(requestJson);
         int required;
         fixed (byte* input = request)
-            required = dispatch((nint)input, request.Length, 0, 0);
+            required = dispatch(input, request.Length, null, 0);
         if (required <= 0 || required > 16 * 1024 * 1024)
             throw new InvalidOperationException($"Editor transport returned invalid response length {required}.");
         byte[] response = new byte[required];
         fixed (byte* output = response)
         {
-            int copied = dispatch(0, 0, (nint)output, response.Length);
+            int copied = dispatch(null, 0, output, response.Length);
             if (copied != required)
                 throw new InvalidOperationException("Editor transport response changed while being copied.");
         }

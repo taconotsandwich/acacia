@@ -7,6 +7,8 @@
 //! `acacia-physics2d`; consumers that register the simulation depend on this
 //! crate for the plugin.
 
+#![forbid(unsafe_code)]
+
 pub mod backend;
 pub mod conversions;
 pub mod plugin;

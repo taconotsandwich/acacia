@@ -1,5 +1,6 @@
 use acacia_scripting_core::StatusCode as EngineStatusCode;
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::abi::ArgError;
+use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world;
 
 use crate::{HttpError, HttpServer};
@@ -48,37 +49,30 @@ pub(super) fn map_error(error: HttpError) -> u32 {
     code
 }
 
-pub(super) unsafe fn read_utf8<'a>(
-    ptr: *const u8,
-    len: i32,
-    max_len: usize,
-    name: &str,
-) -> Result<&'a str, String> {
-    if len <= 0 {
-        return Err(format!("{name} length must be positive"));
+/// The element count of a buffer argument once it is within `max_len`.
+///
+/// It runs before the buffer is read, so an oversized length is rejected
+/// without its pointer being touched.
+pub(super) fn bounded_len(name: &str, len: u64, max_len: usize) -> Result<usize, u32> {
+    let len = usize::try_from(len)
+        .map_err(|_| invalid(&format!("{name} length does not fit the current platform")))?;
+    if len > max_len {
+        return Err(invalid(&format!("{name} length exceeds its bound")));
     }
-    let bytes = unsafe { read_bytes_u64(ptr, len as u64, max_len, name)? };
-    std::str::from_utf8(bytes).map_err(|error| format!("{name} is not valid UTF-8: {error}"))
+    Ok(len)
 }
 
-pub(super) unsafe fn read_bytes_u64<'a>(
-    ptr: *const u8,
-    len: u64,
-    max_len: usize,
-    name: &str,
-) -> Result<&'a [u8], String> {
-    let len = usize::try_from(len)
-        .map_err(|_| format!("{name} length does not fit the current platform"))?;
-    if len > max_len || len > isize::MAX as usize {
-        return Err(format!("{name} length exceeds its bound"));
+/// The byte count of a text argument: above zero and within `max_len`.
+pub(super) fn text_len(name: &str, len: i32, max_len: usize) -> Result<usize, u32> {
+    match u64::try_from(len) {
+        Ok(len) if len > 0 => bounded_len(name, len, max_len),
+        _ => Err(invalid(&format!("{name} length must be positive"))),
     }
-    if len == 0 {
-        return Ok(&[]);
-    }
-    if ptr.is_null() {
-        return Err(format!("{name} pointer is null"));
-    }
-    Ok(unsafe { std::slice::from_raw_parts(ptr, len) })
+}
+
+/// Reports a rejected pointer argument with the HTTP status width.
+pub(super) fn bad_arg(arg: &'static str, err: ArgError) -> u32 {
+    report(arg, err) as u32
 }
 
 pub(super) fn invalid(message: &str) -> u32 {

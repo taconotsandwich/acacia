@@ -169,19 +169,21 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
 }
 
 #[test]
-fn claimed_outro_rejection_reclaims_both_consumers_off_the_callback() {
+fn rejected_outro_command_reclaims_both_consumers_off_the_callback() {
     let mut set = StreamSet::new(1, AudioDiagnostics::default());
     let count = Arc::new(AtomicUsize::new(0));
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let command = paired_voice(&mut set, &count, 48_000, 8..16, 0);
+    let mut command = paired_voice(&mut set, &count, 48_000, 8..16, 0);
     let AudioCommand::PlayStream {
-        release: Some(release),
+        release: Some(_),
+        start,
         ..
-    } = &command
+    } = &mut command
     else {
         unreachable!()
     };
-    let claimed = release.clone().claim().unwrap();
+    // An outro stream without a loop region to leave is rejected.
+    start.loop_region = None;
     let operations = measure_memory_operations(|| {
         engine.apply_command(command).unwrap();
     });
@@ -189,8 +191,34 @@ fn claimed_outro_rejection_reclaims_both_consumers_off_the_callback() {
     assert_eq!(operations.deallocations, 0);
     assert_eq!(engine.diagnostics().voices_rejected, 1);
     assert!(engine.active_voices.is_empty());
-    drop(claimed);
     engine.drain_reclaims();
     set.pump(0);
     assert_eq!(count.load(Ordering::Acquire), 0);
+}
+
+#[test]
+fn a_loop_end_more_than_two_to_the_thirty_second_frames_ahead_decodes_to_the_clip_end_and_loops() {
+    let mut set = StreamSet::new(1, AudioDiagnostics::default());
+    let count = Arc::new(AtomicUsize::new(0));
+    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    engine.prepare_render(RenderLimits::new(64, 1), 1_000);
+    // The loop end lies 2^32 + 8 frames past the decoder, so a span cut to
+    // 32 bits would stop the 32-frame clip after 8 frames.
+    engine
+        .apply_command(paired_voice(&mut set, &count, 1_000, 8..(1 << 32) + 8, 0))
+        .unwrap();
+    for _ in 0..8 {
+        set.pump(1_024);
+    }
+    let mut output = [0.0; 64];
+    engine.render(&mut output, 64, 1, 1_000);
+    for (frame, sample) in output.iter().enumerate() {
+        // The clip runs out before the loop end and restarts at the loop start.
+        let source = if frame < 32 {
+            frame
+        } else {
+            8 + (frame - 8) % 24
+        };
+        assert_eq!(*sample, source as f32 / 32.0, "frame {frame}");
+    }
 }

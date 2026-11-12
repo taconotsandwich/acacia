@@ -111,12 +111,16 @@ fn callback_scope(
     callback: &mut dyn FnMut(&mut acacia_ecs::World),
 ) -> bool {
     use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
-    let _binding = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world).unwrap();
-    let mut scope = DeferredWorldScope::enter(world);
-    callback(scope.world());
-    scope.commit();
-    flush_core_commands(world);
-    true
+    acacia_scripting_core::ffi::world_ptr::enter_world(world, |scope| {
+        scope.with_mut(|world| {
+            let mut scope = DeferredWorldScope::enter(world);
+            callback(scope.world());
+            scope.commit();
+            flush_core_commands(world);
+        });
+        true
+    })
+    .expect("no world is bound")
 }
 
 #[test]

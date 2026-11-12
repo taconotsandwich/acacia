@@ -1,15 +1,15 @@
 use acacia_behavior::{BehaviorInstance, BehaviorInstanceId, BehaviorRuntimeSet, BehaviorVm};
 use acacia_core::ComponentTypeId;
+use acacia_scripting_core::abi::{ArgError, Out, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::access::{invalid_handle, owner, validate_live_owner, with_bound_world_mut};
-use super::input::graph_from_raw;
+use super::input::parse_graph;
 
 /// # Safety
 ///
-/// When non-null, `graph_ptr` must point to `graph_len` readable bytes.
-/// `out_handle` must point to a writable `u64`.
+/// `graph_ptr` points to `graph_len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_create(
     entity: FfiEntity,
@@ -17,15 +17,19 @@ pub unsafe extern "C" fn acacia_behavior_create(
     attachment_identity: u64,
     graph_ptr: *const u8,
     graph_len: i32,
-    out_handle: *mut u64,
+    out_handle: Out<'_, u64>,
 ) -> StatusCode {
     if out_handle.is_null() {
-        set_last_error("behavior handle output pointer is null");
-        return StatusCode::InvalidArgument;
+        return report("out_handle", ArgError::Null { len: None });
     }
-    unsafe { out_handle.write(0) };
-
-    let graph = match unsafe { graph_from_raw(graph_ptr, graph_len) } {
+    let mut out_handle = out_handle;
+    out_handle.reborrow().write(0);
+    // SAFETY: C# passes `graph_ptr` as `graph_len` readable bytes.
+    let graph = match unsafe { slice(graph_ptr, graph_len) } {
+        Ok(graph) => graph,
+        Err(err) => return report("graph_ptr", err),
+    };
+    let graph = match parse_graph(graph) {
         Ok(graph) => graph,
         Err(status) => return status,
     };
@@ -51,7 +55,7 @@ pub unsafe extern "C" fn acacia_behavior_create(
     });
     match result {
         Ok(handle) => {
-            unsafe { out_handle.write(handle.to_bits()) };
+            out_handle.write(handle.to_bits());
             StatusCode::Ok
         }
         Err(status) => status,

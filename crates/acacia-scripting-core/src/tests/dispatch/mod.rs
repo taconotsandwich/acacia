@@ -14,7 +14,7 @@ fn dispatcher_default_matches_new() {
 
 #[test]
 fn dispatcher_can_set_callbacks() {
-    unsafe extern "C" fn dummy_packet(_packet: *mut u8, _packet_len: u32) -> u32 {
+    extern "C" fn dummy_packet(_packet: *mut u8, _packet_len: u32) -> u32 {
         0
     }
     let mut d = ScriptDispatcher::new();

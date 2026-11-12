@@ -36,6 +36,7 @@ acacia-app = { path = "../acacia-app", default-features = false, optional = true
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 dashmap = { workspace = true, optional = true }
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
@@ -56,3 +57,6 @@ toml = { workspace = true, features = ["parse", "display"] }
 name = "script_command_queue"
 harness = false
 required-features = ["managed", "dimension-2d", "dimension-3d"]
+
+[lints]
+workspace = true

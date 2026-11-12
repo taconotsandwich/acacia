@@ -27,6 +27,9 @@ unsafe extern "C" fn pending_destroy_enter(
 ) -> i32 {
     use std::sync::atomic::Ordering;
 
+    // SAFETY: The host attach path passes `buffer.as_ptr()` and `buffer.len()` of its live request
+    // `Vec<u8>`, which outlives this call, so `buf_len` initialized bytes are readable at
+    // `buf_ptr`; the slice is only read.
     let request = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
     let entity_bits = u64::from_le_bytes(request[0..8].try_into().unwrap());
     let mut response = Box::new([0u8; 32]);
@@ -34,6 +37,9 @@ unsafe extern "C" fn pending_destroy_enter(
     response[8..16].copy_from_slice(&PENDING_DESTROY_TYPE_ID.load(Ordering::SeqCst).to_le_bytes());
     response[16..24].copy_from_slice(&0xD35A_0001u64.to_le_bytes());
     response[24..26].copy_from_slice(&acacia_scripting_core::CallbackMask::ALL.0.to_le_bytes());
+    // SAFETY: Both out-pointers are the host's `&mut out_ptr` and `&mut out_len` locals, live and
+    // aligned for `*mut u8` and `i32`. The written pointer owns a leaked `Box<[u8; 32]>`, matching
+    // the length 32 and the free below.
     unsafe {
         out_buf_ptr.write(Box::into_raw(response).cast::<u8>());
         out_buf_len.write(32);
@@ -43,18 +49,26 @@ unsafe extern "C" fn pending_destroy_enter(
 
 unsafe extern "C" fn pending_destroy_free(ptr: *mut u8) {
     if !ptr.is_null() {
+        // SAFETY: The host passes `play.free` exactly the pointer `pending_destroy_enter` wrote,
+        // once, after reading the response. That pointer came from `Box::into_raw` of a `Box<[u8;
+        // 32]>`, so rebuilding the same type releases it with its original layout.
         unsafe {
             drop(Box::from_raw(ptr.cast::<[u8; 32]>()));
         }
     }
 }
 
+/// # Safety
+///
+/// `packet_ptr` must point to `packet_len` writable bytes that hold a valid
+/// request packet.
 unsafe extern "C" fn pending_destroy_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     use acacia_scripting_core::script_packet::{
         DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketView, ScriptDispatchControl,
     };
     use std::sync::atomic::Ordering;
 
+    // SAFETY: the caller passes `packet_len` writable bytes at `packet_ptr`.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = {
         let view = PacketView::decode_request(packet).expect("valid pending-destroy dispatch");
@@ -103,7 +117,7 @@ unsafe extern "C" fn pending_destroy_dispatch_packet(packet_ptr: *mut u8, packet
         }
         request
     };
-    write_managed_test_dispatch_response(
+    crate::managed_scripts::test_support::write_test_dispatch_response(
         packet,
         request,
         acacia_scripting_core::script_packet::PacketStatus::Ok,

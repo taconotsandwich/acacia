@@ -6,3 +6,9 @@ rustflags = ["-C", "link-arg=-fuse-ld=mold"]
 # another build cannot remove (see the script).
 [target.aarch64-apple-darwin]
 runner = ".config/cargo/stable-exec"
+
+# CoreCLR applies hot-reload metadata updates only when this is in the process
+# environment, and reads it nowhere else. Each acacia binary that hosts CoreCLR
+# sets it first thing in `main`; test processes, which cargo starts, get it here.
+[env]
+DOTNET_MODIFIABLE_ASSEMBLIES = "debug"

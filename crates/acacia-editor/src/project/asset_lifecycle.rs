@@ -5,6 +5,7 @@ use acacia_asset::{
     ImportManifest, ImporterCatalog, ProjectImportStore, ProjectImportWrite,
     registry::{AssetRegistry, RegistryEntry},
 };
+use acacia_fs::{SymlinkPolicy, WalkOptions, walk_files_pruned};
 use acacia_import::{
     ImportFailure, ImportOptions, ImportOutcome, ProjectImportService, ProjectImportTransaction,
 };
@@ -247,16 +248,12 @@ fn reconcile_source_assets(
     if !assets_dir.is_dir() {
         return Ok(false);
     }
-    let mut discovered = Vec::new();
-    collect_source_asset_files(&assets_dir, service, &mut discovered)?;
-    // `std::fs::read_dir` makes no ordering guarantee (it reflects raw
-    // directory-entry order on the underlying filesystem, which varies by
-    // machine/OS and even between runs). Sort by path so newly-discovered
-    // source assets are registered in a deterministic order instead of
-    // whatever order the OS happened to hand back - the registration order
-    // here is what every downstream asset listing (editor UI, `GetAssets`,
-    // `Search`, `Headless.Snapshot`) ultimately reflects.
-    discovered.sort();
+    // The files come back sorted by path, so newly-discovered source assets
+    // are registered in a deterministic order instead of whatever order the
+    // filesystem hands back - the registration order here is what every
+    // downstream asset listing (editor UI, `GetAssets`, `Search`,
+    // `Headless.Snapshot`) ultimately reflects.
+    let discovered = collect_source_asset_files(&assets_dir, service)?;
     let mut changed = false;
     for absolute in discovered {
         let Ok(relative) = absolute.strip_prefix(project_dir) else {
@@ -304,27 +301,66 @@ fn canonical_source_asset_type(
     }
 }
 
+/// The source files below `assets_dir` the registry tracks, sorted by path:
+/// direct-authored files and the files an importer claims.
+///
+/// The walk prunes hidden directories, C# build output (`obj`, `bin`) and
+/// every native script crate directory the importer catalog names, so none of
+/// them is ever read. As for import discovery, a script crate's sources, the
+/// fixtures it embeds and its build's `target/` belong to the crate, whatever
+/// their file type. Symbolic links are skipped.
 fn collect_source_asset_files(
-    dir: &Path,
+    assets_dir: &Path,
     service: &ProjectImportService,
-    out: &mut Vec<PathBuf>,
-) -> Result<(), EditorProjectError> {
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if should_skip_asset_scan_path(&path) {
-            continue;
-        }
-        let file_type = entry.file_type()?;
-        if file_type.is_dir() {
-            collect_source_asset_files(&path, service, out)?;
-        } else if file_type.is_file()
-            && (is_direct_authored_asset(&path) || service.has_importer_for_file(&path)?)
-        {
-            out.push(path);
+) -> Result<Vec<PathBuf>, EditorProjectError> {
+    let script_crates = script_crate_dirs(service)?;
+    let files = walk_files_pruned(
+        assets_dir,
+        WalkOptions::default()
+            .skip_hidden()
+            .symlinks(SymlinkPolicy::Skip),
+        move |below| is_script_crate_dir(&script_crates, below) || is_build_output_dir(below),
+    )?;
+    let mut sources = Vec::new();
+    for path in files {
+        if is_direct_authored_asset(&path) || service.has_importer_for_file(&path)? {
+            sources.push(path);
         }
     }
-    Ok(())
+    Ok(sources)
+}
+
+/// The native script crate directories the importer catalog names, relative
+/// to the project's assets folder.
+fn script_crate_dirs(service: &ProjectImportService) -> Result<Vec<PathBuf>, EditorProjectError> {
+    Ok(service
+        .catalog_snapshot()?
+        .script_crates()
+        .iter()
+        .filter_map(|key| key.path_without_scheme().strip_prefix("assets/"))
+        .map(PathBuf::from)
+        .collect())
+}
+
+fn is_script_crate_dir(script_crates: &[PathBuf], below_assets: &Path) -> bool {
+    script_crates
+        .iter()
+        .any(|crate_dir| crate_dir == below_assets)
+}
+
+/// Whether the project path `relative_path` lies inside a native script crate,
+/// under the crate list and rule the asset scan prunes by.
+fn in_script_crate(
+    service: &ProjectImportService,
+    relative_path: &str,
+) -> Result<bool, EditorProjectError> {
+    let Ok(below_assets) = Path::new(relative_path).strip_prefix("assets") else {
+        return Ok(false);
+    };
+    let script_crates = script_crate_dirs(service)?;
+    Ok(below_assets
+        .ancestors()
+        .any(|dir| is_script_crate_dir(&script_crates, dir)))
 }
 
 fn is_direct_authored_asset(path: &Path) -> bool {
@@ -334,14 +370,10 @@ fn is_direct_authored_asset(path: &Path) -> bool {
         .is_some_and(|extension| DIRECT_AUTHORED_ASSET_EXTENSIONS.contains(&extension.as_str()))
 }
 
-fn should_skip_asset_scan_path(path: &Path) -> bool {
+fn is_build_output_dir(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(|name| {
-            name.starts_with('.')
-                || name.eq_ignore_ascii_case("obj")
-                || name.eq_ignore_ascii_case("bin")
-        })
+        .is_some_and(|name| name.eq_ignore_ascii_case("obj") || name.eq_ignore_ascii_case("bin"))
 }
 
 pub(crate) fn import_project_file(

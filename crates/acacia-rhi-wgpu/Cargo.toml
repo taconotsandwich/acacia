@@ -31,3 +31,9 @@ wgpu = { workspace = true, features = ["vulkan"] }
 tracing.workspace = true
 wgpu = { workspace = true, features = ["webgpu"] }
 send_wrapper = "=0.6.0"
+
+[dev-dependencies]
+wgpu = { workspace = true, features = ["noop"] }
+
+[lints]
+workspace = true

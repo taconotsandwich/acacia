@@ -193,10 +193,10 @@ fn pack_rgba(
 }
 
 fn write_png(path: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<(), CaptureError> {
-    if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent).map_err(CaptureError::Io)?;
-        }
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent).map_err(CaptureError::Io)?;
     }
     let file = std::fs::File::create(path).map_err(CaptureError::Io)?;
     let writer = std::io::BufWriter::new(file);

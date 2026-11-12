@@ -13,12 +13,22 @@ use crate::dispatch::{
 };
 use crate::hosting::runtime::ScriptingError;
 
-fn load_symbol<T: Copy>(
+/// Resolve the managed export `symbol` from `library` as `T`.
+///
+/// # Safety
+///
+/// `T` must be the native signature of the managed `[UnmanagedCallersOnly]`
+/// export named `symbol`, and a safe `T` is only allowed when every call with
+/// any argument values is sound. `library` must stay loaded for every call
+/// through the returned value.
+unsafe fn load_symbol<T: Copy>(
     library: &DynamicLibrary,
     symbol: &'static [u8],
     type_name: &str,
     method_name: &str,
 ) -> Result<T, ScriptingError> {
+    // SAFETY: the caller upholds this function's `# Safety` contract, which is
+    // the one `symbol_value` places on `T` and on the library's lifetime.
     unsafe { library.symbol_value(symbol) }.map_err(|e| ScriptingError::FunctionNotFound {
         type_name: type_name.to_owned(),
         method_name: format!("{method_name}: {}", acacia_dylib::format_error_chain(&e)),
@@ -29,12 +39,18 @@ impl NativeAotRuntime {
     /// Resolve the generated static test bootstrap only for an explicit test run.
     /// Ordinary managed builds do not export it and never call this method.
     pub fn test_dispatch(&self) -> Result<super::ManagedTestDispatchFn, ScriptingError> {
-        load_symbol(
-            &self._library,
-            b"managed_test_dispatch\0",
-            "GeneratedTestBootstrap",
-            "managed_test_dispatch",
-        )
+        // SAFETY: `ManagedTestDispatchFn` is the native signature of the
+        // generated `managed_test_dispatch` export, the alias `static_link.rs`
+        // binds it to on iOS. `self._library` is a `ManuallyDrop` that is never
+        // dropped, so the pointer stays callable.
+        unsafe {
+            load_symbol(
+                &self._library,
+                b"managed_test_dispatch\0",
+                "GeneratedTestBootstrap",
+                "managed_test_dispatch",
+            )
+        }
     }
 
     /// Load a NativeAOT-compiled shared library and resolve its entry points.
@@ -55,8 +71,9 @@ impl NativeAotRuntime {
             ));
         }
 
-        // Safety: Loading a shared library is inherently unsafe. The caller
-        // must ensure the library is a valid NativeAOT build output.
+        // SAFETY: `lib_path` names the project's managed NativeAOT build
+        // output, which the host runs as trusted code; loading it runs that
+        // runtime's own initializers.
         let library = unsafe {
             DynamicLibrary::load(lib_path).map_err(|e| ScriptingError::FunctionNotFound {
                 type_name: lib_path.display().to_string(),
@@ -64,107 +81,103 @@ impl NativeAotRuntime {
             })?
         };
 
-        let init = load_symbol::<ManagedInitFn>(
-            &library,
-            b"acacia_managed_init\0",
-            "NativeEntry",
-            "acacia_managed_init",
-        )?;
-        let version = load_symbol::<ManagedVersionFn>(
-            &library,
-            b"acacia_managed_version\0",
-            "NativeEntry",
-            "acacia_managed_version",
-        )?;
-        let dispatch_packet = load_symbol::<ManagedScriptDispatchPacketFn>(
-            &library,
-            b"managed_script_dispatch_packet\0",
-            "ScriptBridge",
-            "managed_script_dispatch_packet",
-        )?;
-        let data_load = load_symbol::<DataLoadFn>(
-            &library,
-            b"managed_data_load\0",
-            "DataBridge",
-            "managed_data_load",
-        )?;
-        let data_evict = load_symbol::<DataEvictFn>(
-            &library,
-            b"managed_data_evict\0",
-            "DataBridge",
-            "managed_data_evict",
-        )?;
-        let data_reload = load_symbol::<DataReloadFn>(
-            &library,
-            b"managed_data_reload\0",
-            "DataBridge",
-            "managed_data_reload",
-        )?;
-        let play_enter = load_symbol::<ManagedPlayEnterFn>(
-            &library,
-            b"managed_play_enter\0",
-            "PlayModeRuntime",
-            "managed_play_enter",
-        )?;
-        let play_begin_generation = load_symbol::<ManagedPlayBeginGenerationFn>(
-            &library,
-            b"managed_play_begin_generation\0",
-            "PlayModeRuntime",
-            "managed_play_begin_generation",
-        )?;
-        let play_begin_exit = load_symbol::<ManagedPlayBeginExitFn>(
-            &library,
-            b"managed_play_begin_exit\0",
-            "PlayModeRuntime",
-            "managed_play_begin_exit",
-        )?;
-        let play_exit = load_symbol::<ManagedPlayExitFn>(
-            &library,
-            b"managed_play_exit\0",
-            "PlayModeRuntime",
-            "managed_play_exit",
-        )?;
-        let play_free = load_symbol::<ManagedPlayFreeFn>(
-            &library,
-            b"managed_play_free\0",
-            "PlayModeRuntime",
-            "managed_play_free",
-        )?;
-        let register_plugin_library = load_symbol::<RegisterPluginLibraryFn>(
-            &library,
-            b"managed_register_plugin_library\0",
-            "ScriptBridge",
-            "managed_register_plugin_library",
-        )?;
-        let unregister_plugin_library = load_symbol::<UnregisterPluginLibraryFn>(
-            &library,
-            b"managed_unregister_plugin_library\0",
-            "ScriptBridge",
-            "managed_unregister_plugin_library",
-        )?;
-
         // A successfully initialized NativeAOT runtime owns background threads
         // and TLS destructors whose code lives in this library. `dlclose` while
         // either survives leaves teardown callbacks pointing into unmapped
         // memory, so successful loads remain mapped until process termination.
-        // Before this point `library` is still an ordinary owner, so every
-        // symbol-resolution failure above unloads it normally.
-        Ok(Self {
-            _library: std::mem::ManuallyDrop::new(library),
-            init,
-            version,
-            dispatch_packet,
-            data_load,
-            data_evict,
-            data_reload,
-            play_enter,
-            play_begin_generation,
-            play_begin_exit,
-            play_exit,
-            play_free,
-            register_plugin_library: Some(register_plugin_library),
-            unregister_plugin_library: Some(unregister_plugin_library),
-        })
+        // Fields are evaluated in order, so `library` is still an ordinary
+        // owner until the last field moves it, and a symbol-resolution failure
+        // unloads it normally.
+        //
+        // SAFETY: each `T` below is the fn alias of the managed
+        // `[UnmanagedCallersOnly(EntryPoint)]` export it names, the aliases
+        // `static_link.rs` binds the same symbols to on iOS. Every lookup
+        // borrows `library` before it moves into the `ManuallyDrop` that is
+        // never dropped, so the resolved pointers stay callable.
+        let runtime = unsafe {
+            Self {
+                init: load_symbol::<ManagedInitFn>(
+                    &library,
+                    b"acacia_managed_init\0",
+                    "NativeEntry",
+                    "acacia_managed_init",
+                )?,
+                version: load_symbol::<ManagedVersionFn>(
+                    &library,
+                    b"acacia_managed_version\0",
+                    "NativeEntry",
+                    "acacia_managed_version",
+                )?,
+                dispatch_packet: load_symbol::<ManagedScriptDispatchPacketFn>(
+                    &library,
+                    b"managed_script_dispatch_packet\0",
+                    "ScriptBridge",
+                    "managed_script_dispatch_packet",
+                )?,
+                data_load: load_symbol::<DataLoadFn>(
+                    &library,
+                    b"managed_data_load\0",
+                    "DataBridge",
+                    "managed_data_load",
+                )?,
+                data_evict: load_symbol::<DataEvictFn>(
+                    &library,
+                    b"managed_data_evict\0",
+                    "DataBridge",
+                    "managed_data_evict",
+                )?,
+                data_reload: load_symbol::<DataReloadFn>(
+                    &library,
+                    b"managed_data_reload\0",
+                    "DataBridge",
+                    "managed_data_reload",
+                )?,
+                play_enter: load_symbol::<ManagedPlayEnterFn>(
+                    &library,
+                    b"managed_play_enter\0",
+                    "PlayModeRuntime",
+                    "managed_play_enter",
+                )?,
+                play_begin_generation: load_symbol::<ManagedPlayBeginGenerationFn>(
+                    &library,
+                    b"managed_play_begin_generation\0",
+                    "PlayModeRuntime",
+                    "managed_play_begin_generation",
+                )?,
+                play_begin_exit: load_symbol::<ManagedPlayBeginExitFn>(
+                    &library,
+                    b"managed_play_begin_exit\0",
+                    "PlayModeRuntime",
+                    "managed_play_begin_exit",
+                )?,
+                play_exit: load_symbol::<ManagedPlayExitFn>(
+                    &library,
+                    b"managed_play_exit\0",
+                    "PlayModeRuntime",
+                    "managed_play_exit",
+                )?,
+                play_free: load_symbol::<ManagedPlayFreeFn>(
+                    &library,
+                    b"managed_play_free\0",
+                    "PlayModeRuntime",
+                    "managed_play_free",
+                )?,
+                register_plugin_library: Some(load_symbol::<RegisterPluginLibraryFn>(
+                    &library,
+                    b"managed_register_plugin_library\0",
+                    "ScriptBridge",
+                    "managed_register_plugin_library",
+                )?),
+                unregister_plugin_library: Some(load_symbol::<UnregisterPluginLibraryFn>(
+                    &library,
+                    b"managed_unregister_plugin_library\0",
+                    "ScriptBridge",
+                    "managed_unregister_plugin_library",
+                )?),
+                _library: std::mem::ManuallyDrop::new(library),
+            }
+        };
+        Ok(runtime)
     }
 }
 

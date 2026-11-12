@@ -1,9 +1,6 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use acacia_scripting_core::script_packet::{
-    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
-};
 use acacia_scripting_core::{
     CallbackMask, ManagedScriptStore, ScriptDispatcher, ScriptTypeId, ScriptTypeMap,
     managed_dispatch::ManagedDispatchState,
@@ -31,6 +28,8 @@ unsafe extern "C" fn classified_enter(
     out_buf_ptr: *mut *mut u8,
     out_buf_len: *mut i32,
 ) -> i32 {
+    // SAFETY: The host attach path passes the pointer and length of its live encoded request
+    // `Vec<u8>`, so `buf_len` initialized bytes stay readable at `buf_ptr` for this call.
     let request = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
     let mode = ENTER_MODE.load(Ordering::Acquire);
     let mut response = Box::new([0u8; RESPONSE_CAPACITY]);
@@ -78,6 +77,9 @@ unsafe extern "C" fn classified_enter(
     }
 
     if response_count == 0 {
+        // SAFETY: Both out-pointers are the host's live `&mut out_ptr` and `&mut out_len` locals,
+        // aligned for `*mut u8` and `i32`. A null pointer with length 0 is the empty response the
+        // host accepts and never frees.
         unsafe {
             out_buf_ptr.write(std::ptr::null_mut());
             out_buf_len.write(0);
@@ -86,6 +88,9 @@ unsafe extern "C" fn classified_enter(
     }
 
     let response_len = response_count * MANAGED_PLAY_RESPONSE_RECORD_SIZE;
+    // SAFETY: The out-pointers are the host's live, aligned `&mut out_ptr` and `&mut out_len`
+    // locals. The written pointer owns the leaked `[u8; RESPONSE_CAPACITY]` box, and `response_len`
+    // is at most that capacity because the indexing above stays in bounds.
     unsafe {
         out_buf_ptr.write(Box::into_raw(response).cast::<u8>());
         out_buf_len.write(response_len as i32);
@@ -97,6 +102,9 @@ unsafe extern "C" fn free_classified_response(ptr: *mut u8) {
     if ptr.is_null() {
         return;
     }
+    // SAFETY: A non-null `ptr` only ever comes from `Box::into_raw` of the `Box<[u8;
+    // RESPONSE_CAPACITY]>` in `classified_enter`, and the host frees each response once, so
+    // rebuilding that exact box type returns the allocation with its original layout.
     let response = unsafe { Box::from_raw(ptr.cast::<[u8; RESPONSE_CAPACITY]>()) };
     let handles = response
         .as_chunks::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>()
@@ -107,31 +115,8 @@ unsafe extern "C" fn free_classified_response(ptr: *mut u8) {
     FREED_HANDLES.lock().unwrap().extend(handles);
 }
 
-unsafe extern "C" fn noop_managed_play_transition() -> i32 {
+extern "C" fn noop_managed_play_transition() -> i32 {
     0
-}
-
-unsafe extern "C" fn accept_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
-    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
-    let request = PacketView::decode_request(packet).unwrap().header();
-    packet.fill(0);
-    PacketHeader {
-        opcode: request.opcode,
-        flags: PACKET_FLAG_RESPONSE,
-        status: PacketStatus::Ok,
-        used_bytes: PACKET_HEADER_BYTES as u32,
-        required_bytes: PACKET_HEADER_BYTES as u32,
-        record_count: 0,
-        records_offset: 0,
-        payload_offset: 0,
-        payload_length: 0,
-        request_id: request.request_id,
-        transaction_id: 0,
-        storage_epoch: request.storage_epoch,
-    }
-    .encode(packet)
-    .unwrap();
-    u32::from(PacketStatus::Ok)
 }
 
 fn test_world(registered_names: &[&str]) -> acacia_ecs::World {
@@ -148,7 +133,7 @@ fn test_world(registered_names: &[&str]) -> acacia_ecs::World {
         acacia_script_cs::systems::run_script_dispatch_scope_dyn,
     ));
     let mut dispatcher = ScriptDispatcher::new();
-    dispatcher.dispatch_packet = Some(accept_dispatch);
+    dispatcher.dispatch_packet = Some(crate::managed_scripts::test_support::accept_dispatch_packet);
     world.insert_resource(dispatcher);
     world.insert_resource(ManagedDispatchState::default());
     world.insert_resource(ManagedScriptStore::new());

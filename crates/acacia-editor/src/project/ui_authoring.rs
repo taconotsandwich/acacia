@@ -414,10 +414,10 @@ fn rewrite_ui_document_element_journaled(
     })
 }
 
-/// Add explicit `data-acacia-id` attributes to authored elements in a UIDocument
-/// source file and journal the rewrite for undo/redo. This is an intentional
-/// source migration step for imported HTML; the parser and editor paths remain
-/// strict after the ids have been written.
+/// Add a `data-acacia-id` attribute to each authored element of a UIDocument
+/// source file that lacks one, and journal the rewrite for undo/redo. Imported
+/// HTML carries no authoring ids, so this prepares it for editing; the parser
+/// and editor paths stay strict about ids.
 pub fn prepare_ui_document_authoring_ids_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,

@@ -11,17 +11,18 @@ fn install_handles_distinguishes_candidate_existing_winner_and_alias_rejection()
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap()
         .graph_revision();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let installed = exchange(install_packet(
-        &[InstallHandleRecord {
-            owner: first_owner,
-            expected_graph_revision: first_graph,
-            candidate_gc_handle: 0x1111,
-        }],
-        520,
-    ));
+    let installed = exchange(
+        &mut fixture.world,
+        install_packet(
+            &[InstallHandleRecord {
+                owner: first_owner,
+                expected_graph_revision: first_graph,
+                candidate_gc_handle: 0x1111,
+            }],
+            520,
+        ),
+    );
     assert_eq!(installed.header().status, PacketStatus::Ok);
     assert_eq!(installed.header().used_bytes, 88);
     let installed_result = installed
@@ -34,14 +35,17 @@ fn install_handles_distinguishes_candidate_existing_winner_and_alias_rejection()
     );
     assert!(installed.header().storage_epoch > initial_epoch);
 
-    let existing = exchange(install_packet(
-        &[InstallHandleRecord {
-            owner: first_owner,
-            expected_graph_revision: installed_result.graph_revision,
-            candidate_gc_handle: 0x2222,
-        }],
-        521,
-    ));
+    let existing = exchange(
+        &mut fixture.world,
+        install_packet(
+            &[InstallHandleRecord {
+                owner: first_owner,
+                expected_graph_revision: installed_result.graph_revision,
+                candidate_gc_handle: 0x2222,
+            }],
+            521,
+        ),
+    );
     assert_eq!(existing.header().status, PacketStatus::Ok);
     let existing_result = existing
         .records::<InstallHandleResult>(64, 1, "existing handle result")
@@ -65,14 +69,17 @@ fn install_handles_distinguishes_candidate_existing_winner_and_alias_rejection()
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap()
         .graph_revision();
-    let alias = exchange(install_packet(
-        &[InstallHandleRecord {
-            owner: second_owner,
-            expected_graph_revision: before_alias,
-            candidate_gc_handle: 0x1111,
-        }],
-        522,
-    ));
+    let alias = exchange(
+        &mut fixture.world,
+        install_packet(
+            &[InstallHandleRecord {
+                owner: second_owner,
+                expected_graph_revision: before_alias,
+                candidate_gc_handle: 0x1111,
+            }],
+            522,
+        ),
+    );
     assert_eq!(alias.header().status, PacketStatus::HandleRejected);
     let table = fixture
         .world
@@ -98,17 +105,18 @@ fn install_handles_rejects_a_live_script_gc_handle_candidate() {
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap()
         .graph_revision();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let rejected = exchange(install_packet(
-        &[InstallHandleRecord {
-            owner: reference_owner,
-            expected_graph_revision: graph_revision,
-            candidate_gc_handle: 1,
-        }],
-        523,
-    ));
+    let rejected = exchange(
+        &mut fixture.world,
+        install_packet(
+            &[InstallHandleRecord {
+                owner: reference_owner,
+                expected_graph_revision: graph_revision,
+                candidate_gc_handle: 1,
+            }],
+            523,
+        ),
+    );
     assert_eq!(rejected.header().status, PacketStatus::HandleRejected);
     let table = fixture
         .world
@@ -203,14 +211,12 @@ fn attach_rejects_a_gc_handle_owned_by_another_script_atomically() {
         .insert("Packet.TestA".to_owned(), b"sentinel = true".to_vec());
     fixture.world.add_component(target, pending);
 
-    let status = unsafe {
-        crate::ffi::script::acacia_script_attach_to_world(
-            &mut fixture.world,
-            FfiEntity::from(target),
-            FfiScriptTypeId(TYPE_A),
-            FfiGCHandle(1),
-        )
-    };
+    let status = crate::ffi::script::acacia_script_attach_to_world(
+        &mut fixture.world,
+        FfiEntity::from(target),
+        FfiScriptTypeId(TYPE_A),
+        FfiGCHandle(1),
+    );
 
     assert_eq!(status, StatusCode::InvalidHandle);
     assert!(
@@ -264,14 +270,12 @@ fn attach_rejects_a_gc_handle_owned_by_a_live_reference_atomically() {
         .unwrap()
         .graph_revision();
 
-    let status = unsafe {
-        crate::ffi::script::acacia_script_attach_to_world(
-            &mut fixture.world,
-            FfiEntity::from(target),
-            FfiScriptTypeId(TYPE_A),
-            FfiGCHandle(0xfeed),
-        )
-    };
+    let status = crate::ffi::script::acacia_script_attach_to_world(
+        &mut fixture.world,
+        FfiEntity::from(target),
+        FfiScriptTypeId(TYPE_A),
+        FfiGCHandle(0xfeed),
+    );
 
     assert_eq!(status, StatusCode::InvalidHandle);
     assert!(

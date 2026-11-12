@@ -13,14 +13,13 @@ use acacia_dylib::FunctionRegistry;
 use acacia_import_protocol::{
     CoordinatorFrame, FrameError, ImportFailure, ImportFailureContext, ImportFailureKind,
     ImportFailurePhase, ImporterCompletion, ImporterInvocation, ImporterInvocationOutcome,
-    ManagedImporterRuntime, NativeImporterArtifact, SessionToken, SessionTokenError, WorkerFatal,
-    WorkerFrame, WorkerHello, WorkerInitialization, WorkerReady, read_coordinator_frame,
+    ManagedImporterRuntime, NativeImporterArtifact, WorkerFatal, WorkerFrame, WorkerHello,
+    WorkerInitialization, WorkerReady, read_coordinator_frame, read_session_token,
     write_worker_frame, write_worker_hello,
 };
 
 use super::builtins::{self, BuiltinImporterRegistry};
 use super::capabilities::validate_engine_package_capabilities;
-use super::executable::WORKER_SESSION_TOKEN_ENV;
 use crate::managed_importer::{LoadedManagedImporter, load_managed_importers};
 
 mod builtin_catalog;
@@ -35,7 +34,6 @@ use failure_context::{
 pub(super) use initialization_error::WorkerRuntimeInitializationError;
 
 pub fn run_stdio() -> Result<(), WorkerProcessError> {
-    let session_token = take_session_token()?;
     let executable = std::env::current_exe().map_err(WorkerProcessError::CurrentExecutable)?;
     let worker_build_identity = acacia_asset::hash_file(&executable).map_err(|source| {
         WorkerProcessError::HashExecutable {
@@ -47,7 +45,6 @@ pub fn run_stdio() -> Result<(), WorkerProcessError> {
     serve(
         StdinReader,
         &mut stdout.lock(),
-        session_token,
         std::process::id(),
         worker_build_identity.to_string(),
     )
@@ -56,10 +53,13 @@ pub fn run_stdio() -> Result<(), WorkerProcessError> {
 fn serve(
     mut reader: impl Read + Send + 'static,
     writer: &mut impl Write,
-    session_token: SessionToken,
     pid: u32,
     worker_build_identity: String,
 ) -> Result<(), WorkerProcessError> {
+    // The coordinator's first stdin frame is the session token this worker
+    // proves itself with in its hello.
+    let session_token =
+        read_session_token(&mut reader).map_err(WorkerProcessError::SessionToken)?;
     write_worker_hello(writer, &WorkerHello::new(session_token, pid))?;
     let initialization = match read_coordinator_frame(&mut reader) {
         Ok(CoordinatorFrame::Initialize(initialization)) => initialization,
@@ -200,17 +200,6 @@ impl Read for StdinReader {
     }
 }
 
-fn take_session_token() -> Result<SessionToken, WorkerProcessError> {
-    let encoded = std::env::var_os(WORKER_SESSION_TOKEN_ENV)
-        .ok_or(WorkerProcessError::MissingSessionToken)?;
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::remove_var(WORKER_SESSION_TOKEN_ENV) };
-    let encoded = encoded
-        .into_string()
-        .map_err(|_| WorkerProcessError::NonUtf8SessionToken)?;
-    SessionToken::from_hex(&encoded).map_err(WorkerProcessError::InvalidSessionToken)
-}
-
 fn reject(writer: &mut impl Write, message: impl Into<String>) -> Result<(), WorkerProcessError> {
     let message = message.into();
     let _ = write_worker_frame(
@@ -224,12 +213,8 @@ fn reject(writer: &mut impl Write, message: impl Into<String>) -> Result<(), Wor
 
 #[derive(Debug, thiserror::Error)]
 pub enum WorkerProcessError {
-    #[error("worker session token environment variable is missing")]
-    MissingSessionToken,
-    #[error("worker session token environment variable is not UTF-8")]
-    NonUtf8SessionToken,
-    #[error("worker session token is invalid: {0}")]
-    InvalidSessionToken(SessionTokenError),
+    #[error("failed to read the worker session token from stdin: {0}")]
+    SessionToken(FrameError),
     #[error("failed to locate the running import worker executable: {0}")]
     CurrentExecutable(std::io::Error),
     #[error("failed to hash the running import worker `{path}`: {source}")]
@@ -279,6 +264,10 @@ impl WorkerRuntime {
         if let Some(managed) = initialization.managed_importers() {
             runtime.load_managed_importers(managed)?;
         }
+        runtime.catalog = runtime
+            .catalog
+            .with_script_crates(initialization.script_crates().to_vec())
+            .map_err(|source| WorkerRuntimeInitializationError::ScriptCrates(Box::new(source)))?;
         Ok(runtime)
     }
 
@@ -346,14 +335,20 @@ impl WorkerRuntime {
     ) -> Result<(), WorkerRuntimeInitializationError> {
         for artifact in artifacts {
             let library_path = exact_artifact_path(artifact)?;
-            let library = self
-                ._libraries
-                .load_verified(&library_path, artifact.sha256())
-                .map_err(|source| WorkerRuntimeInitializationError::LoadPlugin {
-                    artifact_key: artifact.artifact_key().to_string(),
-                    path: library_path.clone(),
-                    source: Box::new(source),
-                })?;
+            // SAFETY: `artifact` is a native importer the host built for this
+            // project and attested by digest. `load_verified` maps only a file
+            // with that digest, so the initializers that run are the attested
+            // project importer's, which the worker trusts like the project's
+            // other plugins.
+            let library = unsafe {
+                self._libraries
+                    .load_verified(&library_path, artifact.sha256())
+            }
+            .map_err(|source| WorkerRuntimeInitializationError::LoadPlugin {
+                artifact_key: artifact.artifact_key().to_string(),
+                path: library_path.clone(),
+                source: Box::new(source),
+            })?;
             let importers = library
                 .native_importers(&self.engine_identity, artifact.package())
                 .map_err(|source| WorkerRuntimeInitializationError::LoadPlugin {
@@ -417,7 +412,11 @@ impl WorkerRuntime {
             ImporterRequest::Analyze(request) => Some(request.source_key()),
             ImporterRequest::Execute(request) => Some(request.source_key()),
         };
-        if source_key.is_some_and(|key| !entry.owns_source(std::path::Path::new(key.as_str()))) {
+        if source_key.is_some_and(|key| {
+            !self
+                .catalog
+                .claims_source(entry, std::path::Path::new(key.as_str()))
+        }) {
             return Err(format!(
                 "source is outside the extension and folder scope of importer `{}`",
                 entry.metadata().id

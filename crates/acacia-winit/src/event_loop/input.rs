@@ -8,9 +8,10 @@ use acacia_input_core::provider::{
 };
 use acacia_input_core::raw::{KEY_NAMES, TextInputEvent, touch::MAX_FINGERS};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
+#[cfg(any(not(target_arch = "wasm32"), test))]
+use acacia_window::WindowMouseButton;
 use acacia_window::{
-    WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowWheelPhase,
-    WindowWheelUnit,
+    WindowEventKind, WindowPointerId, WindowPointerKind, WindowWheelPhase, WindowWheelUnit,
 };
 use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::{KeyCode, ModifiersState};
@@ -492,6 +493,7 @@ pub(super) fn emit_touch_control_events(
 /// The window pointer identity of one finger slot. Slot 0 is not the mouse:
 /// [`WindowPointerId::MOUSE`] is reserved, so contacts number from one and a
 /// touch never collapses onto the cursor.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 pub(super) fn touch_pointer_id(slot: usize) -> WindowPointerId {
     WindowPointerId(slot as u64 + 1)
 }
@@ -503,6 +505,7 @@ pub(super) fn touch_pointer_id(slot: usize) -> WindowPointerId {
 /// what force it carries, and its life as a press begins and ends with the
 /// contact. A canceled contact is already gone, so it only releases -- its last
 /// location says nothing about where the finger went.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 pub(super) fn touch_window_events(
     slot: usize,
     kind: TouchKind,

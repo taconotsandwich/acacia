@@ -217,9 +217,6 @@ internal struct FfiAudioPlayOptions
     public float Occlusion;
     public float Obstruction;
     public ulong StartSample;
-    public IntPtr SpatializerName;
-    public uint SpatializerLength;
-
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
     {
@@ -227,11 +224,8 @@ internal struct FfiAudioPlayOptions
 
         var ffi = new FfiAudioPlayOptions();
         var flags = FfiAudioPlayOptionFlags.None;
-        if (options.Spatializer is { } spatializer)
-        {
+        if (options.Spatializer is not null)
             flags |= FfiAudioPlayOptionFlags.Spatializer;
-            ffi.SpatializerLength = (uint)System.Text.Encoding.UTF8.GetByteCount(spatializer.Name);
-        }
 
         if (options.Bus is { } bus)
         {

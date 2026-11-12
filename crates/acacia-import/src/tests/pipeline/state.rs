@@ -296,7 +296,7 @@ fn save_state_classifies_registry_rejection_as_project_publication_failure() {
     let source_id = AssetId::new();
     pipeline.registry = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "{source_id}"

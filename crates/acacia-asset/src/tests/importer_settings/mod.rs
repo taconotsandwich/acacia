@@ -514,37 +514,25 @@ fn settings_version_is_checked_before_future_fields() {
     )])
     .expect("valid versioned schema");
     let future = ImporterSettings::new([
-        ("settings_version", Value::Integer(2)),
+        ("settings_version", Value::Integer(i64::MAX)),
         ("enabled", Value::Boolean(true)),
         ("future_field", Value::String("new".to_owned())),
     ])
     .expect("canonical future settings");
 
+    let error = schema.validate(&future).unwrap_err();
     assert_eq!(
-        schema.validate(&future).unwrap_err().to_string(),
-        "importer settings version 2 is newer than supported version 1"
+        error,
+        ImporterSettingsError::UnsupportedVersion {
+            actual: i64::MAX,
+            expected: 1,
+        }
     );
-}
-
-#[test]
-fn unversioned_and_pre_v1_settings_are_explicitly_refused() {
-    let schema = ImporterSettingsSchema::new_versioned_v1([(
-        "enabled",
-        field(ImporterSettingType::Boolean, Value::Boolean(true)),
-    )])
-    .expect("valid versioned schema");
-
-    let unversioned =
-        ImporterSettings::new([("enabled", Value::Boolean(true))]).expect("canonical settings");
-    let missing = schema.validate(&unversioned).unwrap_err().to_string();
-    assert!(missing.contains("unversioned") && missing.contains("expected version 1"));
-
-    let v0 = ImporterSettings::new([
-        ("settings_version", Value::Integer(0)),
-        ("enabled", Value::Boolean(true)),
-    ])
-    .expect("canonical settings");
-    let old = schema.validate(&v0).unwrap_err().to_string();
-    assert!(old.contains("version 0") && old.contains("expected version 1"));
-    assert!(old.contains("no predecessor to migrate"));
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "importer settings: unsupported version {}; expected 1",
+            i64::MAX
+        )
+    );
 }

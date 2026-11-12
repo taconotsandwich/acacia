@@ -1,5 +1,6 @@
 use acacia_benchmark_support::criterion_parameterized_cases;
 use acacia_ecs::{Disabled, World};
+use acacia_scripting_core::abi::slice_mut;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
@@ -17,7 +18,9 @@ use criterion::{Criterion, criterion_group, criterion_main};
 const LAYOUT_FINGERPRINT: u64 = 0x4e94_468a_bdc2_fba1;
 
 unsafe extern "C" fn complete_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
-    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+    // SAFETY: the dispatcher passes its own packet buffer as `packet_len` initialized bytes
+    // and touches it only after this callback returns.
+    let packet = unsafe { slice_mut(packet_ptr, packet_len) }.expect("benchmark packet buffer");
     let request = PacketHeader::decode(packet).expect("benchmark request header");
     packet.fill(0);
     PacketHeader {

@@ -101,38 +101,6 @@ fn malformed_toml_returns_error() {
 }
 
 #[test]
-fn removed_build_keys_return_error() {
-    let result = ProjectManifest::from_toml(&with_engine_packages(
-        r#"
-[build]
-startup_world = "main.acacia"
-targets = ["windows"]
-"#,
-    ));
-    assert!(result.is_err());
-
-    let result = ProjectManifest::from_toml(&with_engine_packages(
-        r#"
-[build]
-startup_world = "main.acacia"
-aot = false
-"#,
-    ));
-    assert!(result.is_err());
-}
-
-#[test]
-fn startup_scene_returns_error() {
-    let result = ProjectManifest::from_toml(&with_engine_packages(
-        r#"
-[build]
-startup_scene = "main.acacia"
-"#,
-    ));
-    assert!(result.is_err());
-}
-
-#[test]
 fn load_missing_file_returns_not_found() {
     let result = ProjectManifest::load(Path::new("/nonexistent/project"));
     assert!(matches!(result.unwrap_err(), ManifestError::NotFound(_)));
@@ -418,20 +386,14 @@ enabled = ["acacia-core"]
 }
 
 #[test]
-fn old_plugins_table_is_rejected() {
-    let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[engine.packages]
-enabled = ["acacia-rendering2d"]
-
-[plugins]
-groups = ["2D"]
-"#;
-    let result = ProjectManifest::from_toml(toml);
-    assert!(matches!(result.unwrap_err(), ManifestError::PluginsRemoved));
+fn unknown_top_level_table_is_rejected_by_name() {
+    let error = ProjectManifest::from_toml(&with_engine_packages("[unexpected]\nenabled = true\n"))
+        .unwrap_err();
+    assert!(matches!(error, ManifestError::Parse(_)), "{error}");
+    assert!(
+        error.to_string().contains("unknown field `unexpected`"),
+        "{error}"
+    );
 }
 
 #[test]

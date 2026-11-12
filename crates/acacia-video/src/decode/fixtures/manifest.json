@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 1,
   "profile_set": "checked-in runtime and hardware matrix",
   "generator": "acacia-video-fixtures 0.1.0",
   "fixtures": [

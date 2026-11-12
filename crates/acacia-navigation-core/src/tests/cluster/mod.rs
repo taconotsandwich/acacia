@@ -133,3 +133,39 @@ fn forced_two_cluster_partition_emits_portals_both_ways() {
     assert_eq!(from1[0].from_cluster, 1);
     assert_eq!(from1[0].to_cluster, 0);
 }
+
+/// The abstract search names portals by their index in `cluster_portals`, so
+/// the index range for a cluster must address exactly the portals
+/// `portals_from` returns, and stay empty for a cluster outside the table.
+#[test]
+fn portal_indices_from_address_the_portals_from_slice() {
+    let mut mesh = NavMesh3D::new(0);
+    let portal = |from_cluster, to_cluster| ClusterPortal {
+        from_cluster,
+        to_cluster,
+        from_polygon: 0,
+        to_polygon: 0,
+        midpoint: Vec3::ZERO,
+    };
+    mesh.cluster_portals = vec![portal(0, 1), portal(0, 2), portal(1, 0), portal(2, 0)];
+    mesh.cluster_portal_offsets = vec![0, 2, 3, 4];
+    mesh.cluster_count = 3;
+
+    assert_eq!(mesh.portal_indices_from(0), 0..2);
+    assert_eq!(mesh.portal_indices_from(1), 2..3);
+    assert_eq!(mesh.portal_indices_from(2), 3..4);
+    assert_eq!(mesh.portal_indices_from(3), 0..0);
+    for cluster in 0..3 {
+        let indexed: Vec<_> = mesh
+            .portal_indices_from(cluster)
+            .map(|index| &mesh.cluster_portals[index])
+            .collect();
+        let sliced: Vec<_> = mesh.portals_from(cluster).iter().collect();
+        assert_eq!(indexed, sliced, "cluster {cluster}");
+    }
+
+    // A corrupt offset table past the end of the portals is empty, not a panic.
+    mesh.cluster_portal_offsets = vec![0, 9];
+    assert_eq!(mesh.portal_indices_from(0), 0..0);
+    assert!(mesh.portals_from(0).is_empty());
+}

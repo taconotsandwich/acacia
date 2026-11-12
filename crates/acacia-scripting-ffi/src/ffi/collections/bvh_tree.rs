@@ -1,11 +1,12 @@
-use std::ffi::c_void;
-
 use acacia_collections::{BvhHandle, BvhTree};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiAabb3D, FfiBvhHandle, FfiRayHit};
+use acacia_scripting_core::{FfiAabb3D, FfiBvhHandle, FfiRayHit, report};
 use glam::Vec3;
 
-use super::{aabb_from_ffi, validate_aabb, vec3_is_finite, vec3_is_nonzero};
+use super::{Containers, aabb_from_ffi, fill, validate_aabb, vec3_is_finite, vec3_is_nonzero};
+
+static TREES: Containers<BvhTree<u64>> = Containers::new();
 
 fn bvh_handle_from_ffi(h: FfiBvhHandle) -> BvhHandle {
     BvhHandle::from_raw_parts(h.index, h.generation)
@@ -17,278 +18,232 @@ fn bvh_handle_to_ffi(h: BvhHandle) -> FfiBvhHandle {
 }
 
 /// Build a `BvhTree<u64>` from `count` (aabb, value) pairs given as parallel
-/// arrays. Returns an opaque handle; dispose with
-/// [`acacia_collections_bvh_tree_dispose`]. Returns null on argument errors
-/// (negative count or null input with non-zero count).
+/// arrays. Returns its handle; dispose with
+/// [`acacia_collections_bvh_tree_dispose`]. Returns `0` when `count` is
+/// negative, an input is null or misaligned while `count > 0`, or an AABB is
+/// invalid; the last error says which.
 ///
 /// # Safety
 ///
-/// `aabbs` must point to a readable array of at least `count` `FfiAabb3D`
-/// elements; `values` must point to a readable array of at least `count`
-/// `u64` elements.
+/// `aabbs` is null or points to `count` readable `FfiAabb3D` values, and
+/// `values` is null or points to `count` readable `u64` values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
     aabbs: *const FfiAabb3D,
     values: *const u64,
     count: i32,
-) -> *mut c_void {
-    if count < 0 {
-        return std::ptr::null_mut();
-    }
-    if count > 0 && (aabbs.is_null() || values.is_null()) {
-        return std::ptr::null_mut();
-    }
-    let len = count as usize;
-    let aabbs_slice = if len == 0 {
-        &[][..]
-    } else {
-        // SAFETY: caller guarantees `aabbs` covers `len` elements; null
-        // returned above.
-        unsafe { std::slice::from_raw_parts(aabbs, len) }
+) -> u64 {
+    // SAFETY: C# passes `aabbs` as `count` readable boxes.
+    let aabbs = match unsafe { slice(aabbs, count) } {
+        Ok(aabbs) => aabbs,
+        Err(err) => {
+            report("aabbs", err);
+            return 0;
+        }
     };
-    let values_slice = if len == 0 {
-        &[][..]
-    } else {
-        // SAFETY: caller guarantees `values` covers `len` elements; null
-        // returned above.
-        unsafe { std::slice::from_raw_parts(values, len) }
+    // SAFETY: C# passes `values` as `count` readable values.
+    let values = match unsafe { slice(values, count) } {
+        Ok(values) => values,
+        Err(err) => {
+            report("values", err);
+            return 0;
+        }
     };
-    if aabbs_slice.iter().any(|a| !validate_aabb(*a)) {
-        return std::ptr::null_mut();
+    if aabbs.iter().any(|a| !validate_aabb(*a)) {
+        return 0;
     }
-    let iter = aabbs_slice
+    let iter = aabbs
         .iter()
-        .zip(values_slice.iter())
+        .zip(values.iter())
         .map(|(a, v)| (aabb_from_ffi(*a), *v));
-    let tree: Box<BvhTree<u64>> = Box::new(BvhTree::build(iter));
-    Box::into_raw(tree).cast::<c_void>()
+    TREES.insert(BvhTree::build(iter))
 }
 
 /// Free a `BvhTree<u64>` previously returned by
-/// [`acacia_collections_bvh_tree_build`]. Safe to call with null (no-op).
-///
-/// # Safety
-///
-/// `tree` must either be null or have been returned by a prior call to
-/// [`acacia_collections_bvh_tree_build`] and not yet disposed.
+/// [`acacia_collections_bvh_tree_build`]. A handle that is not live, `0`
+/// included, is a no-op.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree_dispose(tree: *mut c_void) {
-    if tree.is_null() {
-        return;
-    }
-    // SAFETY: contract above ensures `tree` is a unique owned pointer.
-    drop(unsafe { Box::from_raw(tree.cast::<BvhTree<u64>>()) });
+pub extern "C" fn acacia_collections_bvh_tree_dispose(tree: u64) {
+    TREES.remove(tree);
 }
 
 /// Number of elements currently stored in the BVH. Returns `0` when `tree` is
-/// null.
-///
-/// # Safety
-///
-/// `tree` must point to a live `BvhTree<u64>`.
+/// not live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree_len(tree: *const c_void) -> i32 {
-    if tree.is_null() {
-        return 0;
-    }
-    // SAFETY: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
-    let tree = unsafe { &*tree.cast::<BvhTree<u64>>() };
-    tree.len().min(i32::MAX as usize) as i32
+pub extern "C" fn acacia_collections_bvh_tree_len(tree: u64) -> i32 {
+    TREES
+        .with(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
+        .unwrap_or(0)
 }
 
 /// Insert an element. Writes the stable handle to `out_handle` and returns
-/// `true` on success. Triggers a BVH rebuild.
-///
-/// # Safety
-///
-/// `tree` must point to a live `BvhTree<u64>`; `out_handle` must point to a
-/// writable `FfiBvhHandle`.
+/// `true` on success, `false` when `tree` is not live. Triggers a BVH
+/// rebuild.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree_insert(
-    tree: *mut c_void,
+pub extern "C" fn acacia_collections_bvh_tree_insert(
+    tree: u64,
     aabb: FfiAabb3D,
     value: u64,
-    out_handle: *mut FfiBvhHandle,
+    out_handle: Out<'_, FfiBvhHandle>,
 ) -> bool {
-    if tree.is_null() || out_handle.is_null() {
-        return false;
-    }
-    if !validate_aabb(aabb) {
-        return false;
-    }
-    // SAFETY: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
-    let tree = unsafe { &mut *tree.cast::<BvhTree<u64>>() };
-    let handle = tree.insert(aabb_from_ffi(aabb), value);
-    // SAFETY: caller guarantees `out_handle` is writable.
-    unsafe { *out_handle = bvh_handle_to_ffi(handle) };
-    true
+    TREES
+        .with(tree, |tree| {
+            if out_handle.is_null() {
+                report("out_handle", ArgError::Null { len: None });
+                return false;
+            }
+            if !validate_aabb(aabb) {
+                return false;
+            }
+            let handle = tree.insert(aabb_from_ffi(aabb), value);
+            out_handle.write(bvh_handle_to_ffi(handle));
+            true
+        })
+        .unwrap_or(false)
 }
 
 /// Remove the element identified by `handle`. Returns `true` if an element
-/// was removed; writes the removed value to `out_value` when true. Triggers a
-/// BVH rebuild.
-///
-/// # Safety
-///
-/// `tree` must point to a live `BvhTree<u64>`; `out_value` must point to a
-/// writable `u64`.
+/// was removed; writes the removed value to `out_value` when true. Returns
+/// `false` when `tree` is not live. Triggers a BVH rebuild.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree_remove(
-    tree: *mut c_void,
+pub extern "C" fn acacia_collections_bvh_tree_remove(
+    tree: u64,
     handle: FfiBvhHandle,
-    out_value: *mut u64,
+    out_value: Out<'_, u64>,
 ) -> bool {
-    if tree.is_null() || out_value.is_null() {
-        return false;
-    }
-    // SAFETY: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
-    let tree = unsafe { &mut *tree.cast::<BvhTree<u64>>() };
-    match tree.remove(bvh_handle_from_ffi(handle)) {
-        Some(value) => {
-            // SAFETY: caller guarantees `out_value` is writable.
-            unsafe { *out_value = value };
-            true
-        }
-        None => false,
-    }
+    TREES
+        .with(tree, |tree| {
+            if out_value.is_null() {
+                report("out_value", ArgError::Null { len: None });
+                return false;
+            }
+            match tree.remove(bvh_handle_from_ffi(handle)) {
+                Some(value) => {
+                    out_value.write(value);
+                    true
+                }
+                None => false,
+            }
+        })
+        .unwrap_or(false)
 }
 
-/// Update the AABB of an existing element. No-op for stale handles or null
-/// `tree`. Triggers a BVH rebuild.
-///
-/// # Safety
-///
-/// `tree` must point to a live `BvhTree<u64>`.
+/// Update the AABB of an existing element. No-op for stale element handles
+/// or a `tree` that is not live. Triggers a BVH rebuild.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree_update(
-    tree: *mut c_void,
+pub extern "C" fn acacia_collections_bvh_tree_update(
+    tree: u64,
     handle: FfiBvhHandle,
     new_aabb: FfiAabb3D,
 ) {
-    if tree.is_null() {
-        return;
-    }
-    if !validate_aabb(new_aabb) {
-        return;
-    }
-    // SAFETY: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
-    let tree = unsafe { &mut *tree.cast::<BvhTree<u64>>() };
-    tree.update(bvh_handle_from_ffi(handle), aabb_from_ffi(new_aabb));
+    TREES.with(tree, |tree| {
+        if validate_aabb(new_aabb) {
+            tree.update(bvh_handle_from_ffi(handle), aabb_from_ffi(new_aabb));
+        }
+    });
 }
 
-/// Remove all elements from the BVH. No-op when `tree` is null.
-///
-/// # Safety
-///
-/// `tree` must point to a live `BvhTree<u64>`.
+/// Remove all elements from the BVH. No-op when `tree` is not live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree_clear(tree: *mut c_void) {
-    if tree.is_null() {
-        return;
-    }
-    // SAFETY: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
-    let tree = unsafe { &mut *tree.cast::<BvhTree<u64>>() };
-    tree.clear();
+pub extern "C" fn acacia_collections_bvh_tree_clear(tree: u64) {
+    TREES.with(tree, BvhTree::clear);
 }
 
 /// Rebuild the BVH from its current live element set. No-op when `tree` is
-/// null.
-///
-/// # Safety
-///
-/// `tree` must point to a live `BvhTree<u64>`.
+/// not live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree_rebuild(tree: *mut c_void) {
-    if tree.is_null() {
-        return;
-    }
-    // SAFETY: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
-    let tree = unsafe { &mut *tree.cast::<BvhTree<u64>>() };
-    tree.rebuild();
+pub extern "C" fn acacia_collections_bvh_tree_rebuild(tree: u64) {
+    TREES.with(tree, BvhTree::rebuild);
 }
 
 /// Find all elements whose AABBs overlap `query`. Writes up to `buf_len`
-/// values to `out_buf`; returns the number written.
+/// values to `out_buf`; returns the number written. Returns `0` when `tree`
+/// is not live or the buffer is empty, and `0` with the last error set when
+/// `buf_len` is negative or `out_buf` is null or misaligned while
+/// `buf_len > 0`.
 ///
 /// # Safety
 ///
-/// `tree` must point to a live `BvhTree<u64>`; `out_buf` must point to a
-/// writable array of at least `buf_len` `u64` elements.
+/// `out_buf` is null or points to `buf_len` writable `u64` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
-    tree: *const c_void,
+    tree: u64,
     query: FfiAabb3D,
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
-    if tree.is_null() || out_buf.is_null() || buf_len <= 0 {
-        return 0;
-    }
-    if !validate_aabb(query) {
-        return 0;
-    }
-    // SAFETY: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
-    let tree = unsafe { &*tree.cast::<BvhTree<u64>>() };
-    // SAFETY: caller guarantees `out_buf` has at least `buf_len` writable
-    // `u64` elements.
-    let slice = unsafe { std::slice::from_raw_parts_mut(out_buf, buf_len as usize) };
-    let mut count = 0usize;
-    for v in tree.query_aabb(aabb_from_ffi(query)) {
-        if count >= slice.len() {
-            break;
+    // SAFETY: C# passes `out_buf` as `buf_len` writable values.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
         }
-        slice[count] = *v;
-        count += 1;
+    };
+    if out.is_empty() {
+        return 0;
     }
-    count as i32
+    TREES
+        .with(tree, |tree| {
+            if !validate_aabb(query) {
+                return 0;
+            }
+            fill(out, tree.query_aabb(aabb_from_ffi(query)).copied())
+        })
+        .unwrap_or(0)
 }
 
 /// Cast a ray through the BVH. Writes up to `buf_len` hits to `out_buf`,
-/// ordered by ascending entry distance. Returns the number written.
+/// ordered by ascending entry distance. Returns the number written. Returns
+/// `0` when `tree` is not live or the buffer is empty, and `0` with the last
+/// error set when `buf_len` is negative or `out_buf` is null or misaligned
+/// while `buf_len > 0`.
 ///
 /// # Safety
 ///
-/// `tree` must point to a live `BvhTree<u64>`; `out_buf` must point to a
-/// writable array of at least `buf_len` `FfiRayHit` elements.
+/// `out_buf` is null or points to `buf_len` writable `FfiRayHit` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_raycast(
-    tree: *const c_void,
+    tree: u64,
     origin: Vec3,
     direction: Vec3,
     max_distance: f32,
     out_buf: *mut FfiRayHit,
     buf_len: i32,
 ) -> i32 {
-    if tree.is_null() || out_buf.is_null() || buf_len <= 0 {
-        return 0;
-    }
-    if !vec3_is_finite(origin) {
-        set_last_error("ray origin must contain only finite values");
-        return 0;
-    }
-    if !vec3_is_finite(direction) || !vec3_is_nonzero(direction) {
-        set_last_error("ray direction must be finite and non-zero");
-        return 0;
-    }
-    if !max_distance.is_finite() || max_distance <= 0.0 {
-        set_last_error("max distance must be finite and positive");
-        return 0;
-    }
-    // SAFETY: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
-    let tree = unsafe { &*tree.cast::<BvhTree<u64>>() };
-    // SAFETY: caller guarantees `out_buf` has at least `buf_len` writable
-    // `FfiRayHit` elements.
-    let slice = unsafe { std::slice::from_raw_parts_mut(out_buf, buf_len as usize) };
-    let mut count = 0usize;
-    for h in tree.raycast(origin, direction, max_distance) {
-        if count >= slice.len() {
-            break;
+    // SAFETY: C# passes `out_buf` as `buf_len` writable hits.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
         }
-        slice[count] = FfiRayHit {
-            value: *h.value,
-            distance: h.distance,
-        };
-        count += 1;
+    };
+    if out.is_empty() {
+        return 0;
     }
-    count as i32
+    TREES
+        .with(tree, |tree| {
+            if !vec3_is_finite(origin) {
+                set_last_error("ray origin must contain only finite values");
+                return 0;
+            }
+            if !vec3_is_finite(direction) || !vec3_is_nonzero(direction) {
+                set_last_error("ray direction must be finite and non-zero");
+                return 0;
+            }
+            if !max_distance.is_finite() || max_distance <= 0.0 {
+                set_last_error("max distance must be finite and positive");
+                return 0;
+            }
+            let hits = tree.raycast(origin, direction, max_distance);
+            fill(
+                out,
+                hits.map(|h| FfiRayHit {
+                    value: *h.value,
+                    distance: h.distance,
+                }),
+            )
+        })
+        .unwrap_or(0)
 }

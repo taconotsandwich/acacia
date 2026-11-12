@@ -1,7 +1,6 @@
-use std::cell::UnsafeCell;
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 /// The fixed buffering budget for a streaming voice.
 ///
@@ -55,18 +54,17 @@ pub fn streaming_voice_with_latency(
     let capacity_frames = usize::try_from(capacity_frames_u64.max(1)).ok()?;
     let capacity_samples = capacity_frames.checked_mul(usize::from(channels))?;
 
-    let slots = allocate_samples(capacity_samples)?;
-    let decoded_slots = allocate_samples(capacity_samples)?;
+    let slots = allocate(capacity_samples, || AtomicU32::new(0.0f32.to_bits()))?;
+    let decoded = allocate(capacity_samples, || 0.0)?;
 
     let ring = Arc::new(StreamingVoiceRing {
         slots,
-        decoded_slots,
         capacity_frames,
         sample_rate,
         channels,
-        read_position: AtomicUsize::new(0),
-        write_position: AtomicUsize::new(0),
-        flush_position: AtomicUsize::new(0),
+        read_position: AtomicU64::new(0),
+        write_position: AtomicU64::new(0),
+        flush_position: AtomicU64::new(0),
         control: AtomicU64::new(INITIAL_GENERATION),
         ended_generation: AtomicU64::new(0),
         consumer_ended_generation: AtomicU64::new(0),
@@ -90,19 +88,28 @@ pub fn streaming_voice_with_latency(
         StreamingVoiceConsumer {
             ring,
             delivery: None,
+            decoded,
         },
     ))
 }
 
 struct StreamingVoiceRing {
-    slots: Box<[UnsafeCell<f32>]>,
-    decoded_slots: Box<[UnsafeCell<f32>]>,
+    /// Interleaved samples as `f32` bits. The unique producer stores a frame
+    /// only while the read cursor marks it free, and the claimed consumer loads
+    /// it only after the write cursor publishes it, so the Release/Acquire
+    /// cursor pairs order these Relaxed accesses. During a flush,
+    /// CONTROL_ACTIVE keeps the producer from reusing a slot until the
+    /// consumer has finished its bulk read.
+    slots: Box<[AtomicU32]>,
     capacity_frames: usize,
     sample_rate: u32,
     channels: u16,
-    read_position: AtomicUsize,
-    write_position: AtomicUsize,
-    flush_position: AtomicUsize,
+    /// Frame positions count every frame the stream has carried. They are u64
+    /// on every target, so a 32-bit `usize` cannot wrap them mid-stream and
+    /// move the slot a position maps to.
+    read_position: AtomicU64,
+    write_position: AtomicU64,
+    flush_position: AtomicU64,
     control: AtomicU64,
     ended_generation: AtomicU64,
     consumer_ended_generation: AtomicU64,
@@ -116,23 +123,26 @@ struct StreamingVoiceRing {
     primed: AtomicBool,
 }
 
-// SAFETY: The unique producer writes only frames that the released read cursor
-// makes free, and the one claimed consumer reads only frames published by the
-// write cursor. During a flush, CONTROL_ACTIVE keeps the producer from reusing
-// any slot until the consumer has finished its bulk read. Only that claimed
-// consumer accesses decoded_slots. Those SPSC rules make every UnsafeCell
-// access exclusive even though the allocation is shared.
-unsafe impl Sync for StreamingVoiceRing {}
-
 impl StreamingVoiceRing {
     fn buffered_frames(&self) -> usize {
         // Loading the read cursor first makes a concurrent read only age this
         // snapshot; it cannot combine a newer read with an older write.
         let read_position = self.read_position.load(Ordering::Acquire);
         let write_position = self.write_position.load(Ordering::Acquire);
-        write_position
-            .wrapping_sub(read_position)
-            .min(self.capacity_frames)
+        self.queued_frames(read_position, write_position)
+    }
+
+    /// Complete frames from `read` to `write`, capped at the capacity so a
+    /// stale pair never reports more than the ring holds.
+    fn queued_frames(&self, read: u64, write: u64) -> usize {
+        // The cap is a `usize`, so the capped count fits one.
+        write.wrapping_sub(read).min(self.capacity_frames as u64) as usize
+    }
+
+    /// The first sample slot of the frame at `position`.
+    fn slot_start(&self, position: u64) -> usize {
+        // The remainder is below the `usize` capacity, so it fits one.
+        (position % self.capacity_frames as u64) as usize * usize::from(self.channels)
     }
 
     fn cursor(&self) -> Option<StreamingVoiceCursor> {
@@ -163,7 +173,7 @@ impl StreamingVoiceRing {
 
 pub struct StreamingVoiceProducer {
     ring: Arc<StreamingVoiceRing>,
-    write_position: usize,
+    write_position: u64,
     generation: u64,
     finished: bool,
 }
@@ -188,28 +198,24 @@ impl StreamingVoiceProducer {
         let channels = usize::from(self.ring.channels);
         let input_frames = samples.len() / channels;
         let read_position = self.ring.read_position.load(Ordering::Acquire);
-        let buffered_frames = self
-            .write_position
-            .wrapping_sub(read_position)
-            .min(self.ring.capacity_frames);
+        let buffered_frames = self.ring.queued_frames(read_position, self.write_position);
         let writable_frames = self.ring.capacity_frames - buffered_frames;
         let frames_to_write = input_frames.min(writable_frames);
 
         for frame in 0..frames_to_write {
-            let ring_frame = self.write_position.wrapping_add(frame) % self.ring.capacity_frames;
-            let ring_start = ring_frame * channels;
+            let ring_start = self
+                .ring
+                .slot_start(self.write_position.wrapping_add(frame as u64));
             let input_start = frame * channels;
             for channel in 0..channels {
-                // SAFETY: This frame is outside the consumer's published read
-                // range. The unique producer owns it until the Release store of
-                // write_position publishes the completed frame.
-                unsafe {
-                    *self.ring.slots[ring_start + channel].get() = samples[input_start + channel];
-                }
+                // This frame is outside the consumer's published read range;
+                // the Release store of write_position publishes it.
+                self.ring.slots[ring_start + channel]
+                    .store(samples[input_start + channel].to_bits(), Ordering::Relaxed);
             }
         }
 
-        self.write_position = self.write_position.wrapping_add(frames_to_write);
+        self.write_position = self.write_position.wrapping_add(frames_to_write as u64);
         self.ring
             .write_position
             .store(self.write_position, Ordering::Release);
@@ -318,11 +324,22 @@ impl StreamingVoiceProducer {
 
     #[cfg(test)]
     pub(crate) fn allocated_sample_bytes(&self) -> usize {
-        self.ring
-            .slots
-            .len()
-            .saturating_add(self.ring.decoded_slots.len())
-            .saturating_mul(std::mem::size_of::<f32>())
+        std::mem::size_of_val(&*self.ring.slots)
+    }
+
+    /// Starts this empty, unclaimed ring at `position` instead of 0, as if
+    /// that many frames had already streamed through it.
+    #[cfg(test)]
+    pub(crate) fn seed_position(&mut self, position: u64) {
+        assert_eq!(self.buffered_frames(), 0, "only an empty ring is seeded");
+        assert!(
+            !self.ring.consumer_claimed.load(Ordering::Acquire),
+            "the ring is seeded before its consumer is claimed"
+        );
+        self.write_position = position;
+        self.ring.read_position.store(position, Ordering::Relaxed);
+        self.ring.flush_position.store(position, Ordering::Relaxed);
+        self.ring.write_position.store(position, Ordering::Release);
     }
 }
 
@@ -339,13 +356,22 @@ impl fmt::Debug for StreamingVoiceProducer {
     }
 }
 
-#[derive(Clone)]
 pub struct StreamingVoiceConsumer {
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
+    /// The claimed source's resample input, allocated with the ring so that
+    /// claiming on the audio thread never allocates.
+    decoded: Box<[f32]>,
 }
 
-impl StreamingVoiceConsumer {
+/// Observes a streaming voice without the right to claim it or the claimed
+/// source's sample storage.
+#[derive(Clone)]
+pub struct StreamingVoiceMonitor {
+    ring: Arc<StreamingVoiceRing>,
+}
+
+impl StreamingVoiceMonitor {
     pub fn sample_rate(&self) -> u32 {
         self.ring.sample_rate
     }
@@ -410,30 +436,43 @@ impl StreamingVoiceConsumer {
     pub fn is_released(&self) -> bool {
         !self.is_active() && Arc::strong_count(&self.ring) == 1
     }
+}
 
-    #[cfg(test)]
-    pub(crate) fn claim(self) -> Option<StreamingVoiceSource> {
-        self.try_claim().ok()
+impl fmt::Debug for StreamingVoiceMonitor {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("StreamingVoiceMonitor")
+            .field("sample_rate", &self.ring.sample_rate)
+            .field("channels", &self.ring.channels)
+            .field("capacity_frames", &self.ring.capacity_frames)
+            .finish()
+    }
+}
+
+impl StreamingVoiceConsumer {
+    /// Returns a handle that observes this voice after the consumer is
+    /// claimed or moved.
+    pub fn monitor(&self) -> StreamingVoiceMonitor {
+        StreamingVoiceMonitor {
+            ring: Arc::clone(&self.ring),
+        }
     }
 
-    pub(crate) fn try_claim(self) -> Result<StreamingVoiceSource, Self> {
-        let ring = self.ring;
-        let delivery = self.delivery;
-        if ring
-            .consumer_active
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-        {
-            return Err(Self { ring, delivery });
-        }
-        if ring
-            .consumer_claimed
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-        {
-            ring.consumer_active.store(false, Ordering::Release);
-            return Err(Self { ring, delivery });
-        }
+    #[cfg(test)]
+    pub(crate) fn allocated_sample_bytes(&self) -> usize {
+        std::mem::size_of_val(&*self.decoded)
+    }
+
+    /// Turns the one-shot token into the ring's source. Each ring has exactly
+    /// one consumer and claiming consumes it, so a claim always succeeds.
+    pub(crate) fn claim(self) -> StreamingVoiceSource {
+        let Self {
+            ring,
+            delivery,
+            decoded,
+        } = self;
+        ring.consumer_active.store(true, Ordering::Release);
+        ring.consumer_claimed.store(true, Ordering::Release);
 
         let control = ring.control.load(Ordering::Acquire);
         let (generation, read_position) = if control & CONTROL_FLAGS == 0 {
@@ -446,16 +485,16 @@ impl StreamingVoiceConsumer {
             // flush position after the producer publishes the stable control.
             (0, 0)
         };
-        Ok(StreamingVoiceSource {
+        StreamingVoiceSource {
             ring,
             delivery,
             read_position,
             generation,
-            owns_activity: true,
+            decoded,
             decoded_frames: 0,
             input_ended: false,
             underrun_phase: 0.0,
-        })
+        }
     }
 }
 
@@ -473,9 +512,9 @@ impl fmt::Debug for StreamingVoiceConsumer {
 pub struct StreamingVoiceSource {
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
-    read_position: usize,
+    read_position: u64,
     generation: u64,
-    owns_activity: bool,
+    decoded: Box<[f32]>,
     decoded_frames: usize,
     input_ended: bool,
     underrun_phase: f64,
@@ -504,9 +543,7 @@ impl fmt::Debug for StreamingVoiceSource {
 
 impl Drop for StreamingVoiceSource {
     fn drop(&mut self) {
-        if self.owns_activity {
-            self.ring.consumer_active.store(false, Ordering::Release);
-        }
+        self.ring.consumer_active.store(false, Ordering::Release);
     }
 }
 
@@ -568,9 +605,9 @@ fn next_generation(generation: u64) -> u64 {
     }
 }
 
-fn allocate_samples(samples: usize) -> Option<Box<[UnsafeCell<f32>]>> {
+fn allocate<T>(len: usize, value: impl FnMut() -> T) -> Option<Box<[T]>> {
     let mut slots = Vec::new();
-    slots.try_reserve_exact(samples).ok()?;
-    slots.resize_with(samples, || UnsafeCell::new(0.0));
+    slots.try_reserve_exact(len).ok()?;
+    slots.resize_with(len, value);
     Some(slots.into_boxed_slice())
 }

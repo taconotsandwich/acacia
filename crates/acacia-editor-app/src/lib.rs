@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 #![cfg(feature = "editor-package-acacia-editor")]
 
 extern crate acacia_editor_ui;
@@ -50,6 +51,7 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
 }
 
 fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), String> {
+    acacia_editor::project::EnvOverrides::read(|name| std::env::var_os(name)).install();
     let arguments = arguments::EditorArguments::parse(std::env::args_os().skip(1))?;
     let project = paths::startup_project_path_from(
         arguments.project,

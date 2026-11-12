@@ -287,7 +287,9 @@ pub enum ScriptReferenceCompositionError {
     MissingNetworkReferenceId { source_id: ReferenceId },
     #[error("network reference attachment has invalid magic")]
     InvalidAttachmentMagic,
-    #[error("network reference attachment version {0} is unsupported; expected v1")]
+    #[error(
+        "network reference attachment: unsupported version {0}; expected {NETWORK_REFERENCE_ATTACHMENT_V1}"
+    )]
     UnsupportedAttachmentVersion(u16),
     #[error("network reference attachment flags {0:#06x} are unsupported")]
     UnsupportedAttachmentFlags(u16),

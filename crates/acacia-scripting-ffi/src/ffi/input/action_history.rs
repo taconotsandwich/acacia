@@ -1,6 +1,8 @@
 use super::common::{action_id_from_ffi, custom_payload_required, write_custom_payload};
 use super::user_access::read_user;
-use acacia_scripting_core::{FfiActionPhase, FfiBool, FfiIntentEntry};
+use acacia_scripting_core::abi::{Out, query_out_slice};
+use acacia_scripting_core::{FfiActionPhase, FfiBool, FfiIntentEntry, report};
+use std::mem::MaybeUninit;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> FfiActionPhase {
@@ -95,7 +97,11 @@ pub extern "C" fn acacia_input_press_count(
 }
 
 /// # Safety
-/// `out_ptr` must point to a writable buffer of at least `out_capacity` entries, or be null.
+/// `out_ptr` is null or points to `out_capacity` writable entries.
+///
+/// A negative `out_capacity`, or a misaligned `out_ptr` with a nonzero
+/// `out_capacity`, is refused with the last error set; a null `out_ptr` is a
+/// size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_history(
     user_index: i32,
@@ -104,9 +110,14 @@ pub unsafe extern "C" fn acacia_input_read_history(
     out_ptr: *mut FfiIntentEntry,
     out_capacity: i32,
 ) -> i32 {
-    if out_capacity < 0 {
-        return 0;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return 0;
     };
@@ -114,23 +125,21 @@ pub unsafe extern "C" fn acacia_input_read_history(
         let history = user
             .intent_log
             .read_history(action_id, input.time, window_secs);
-        let count = history.len() as i32;
-        if out_ptr.is_null() || out_capacity == 0 {
-            return count;
+        for (slot, intent) in out.iter_mut().zip(&history) {
+            slot.write(crate::conversions::intent_to_ffi_entry(intent));
         }
-        let to_write = count.min(out_capacity) as usize;
-        for (i, intent) in history.iter().take(to_write).enumerate() {
-            unsafe { *out_ptr.add(i) = crate::conversions::intent_to_ffi_entry(intent) };
-        }
-        count
+        history.len() as i32
     })
     .unwrap_or(0)
 }
 
 /// # Safety
-/// `out_ptr` must point to a writable buffer of at least `out_capacity` entries, or be null.
-/// `payload_ptr` must point to a writable byte buffer of `payload_capacity`, or be null.
-/// `out_payload_required` must point to writable storage, or be null.
+/// `out_ptr` is null or points to `out_capacity` writable entries, and
+/// `payload_ptr` is null or points to `payload_capacity` writable bytes.
+///
+/// A negative `out_capacity` or `payload_capacity`, or a misaligned `out_ptr`
+/// with a nonzero `out_capacity`, is refused with the last error set; a null
+/// `out_ptr` or `payload_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
     user_index: i32,
@@ -140,40 +149,44 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
     out_capacity: i32,
     payload_ptr: *mut u8,
     payload_capacity: i32,
-    out_payload_required: *mut i32,
+    mut out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    if !out_payload_required.is_null() {
-        unsafe { *out_payload_required = 0 };
-    }
-    if out_capacity < 0 || payload_capacity < 0 {
-        return 0;
-    }
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        if !out_payload_required.is_null() {
-            unsafe { *out_payload_required = 0 };
+    out_payload_required.reborrow().write(0);
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
         }
+    };
+    // SAFETY: C# passes `payload_ptr` as `payload_capacity` writable bytes, or null to query the size.
+    let payload = match unsafe { query_out_slice(payload_ptr, payload_capacity) } {
+        Ok(payload) => payload,
+        Err(err) => {
+            report("payload_ptr", err);
+            return 0;
+        }
+    };
+    let Some(action_id) = action_id_from_ffi(action_id) else {
         return 0;
     };
     read_user(user_index, |input, user| {
         let history = user
             .intent_log
             .read_history(action_id, input.time, window_secs);
-        unsafe {
-            copy_intents(
-                &history,
-                out_ptr,
-                out_capacity,
-                payload_ptr,
-                payload_capacity,
-                out_payload_required,
-            )
-        }
+        copy_intents(&history, out, payload, out_payload_required)
     })
     .unwrap_or(0)
 }
 
 /// # Safety
-/// Buffers must be writable for their capacities and the optional size output for one i32.
+/// `out_ptr` is null or points to `out_capacity` writable entries, and
+/// `payload_ptr` is null or points to `payload_capacity` writable bytes.
+///
+/// A negative `out_capacity` or `payload_capacity`, or a misaligned `out_ptr`
+/// with a nonzero `out_capacity`, is refused with the last error set; a null
+/// `out_ptr` or `payload_ptr` is a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
     user_index: i32,
@@ -182,60 +195,54 @@ pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
     out_capacity: i32,
     payload_ptr: *mut u8,
     payload_capacity: i32,
-    out_payload_required: *mut i32,
+    mut out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    if !out_payload_required.is_null() {
-        unsafe { *out_payload_required = 0 };
-    }
-    if out_capacity < 0 || payload_capacity < 0 {
-        return 0;
-    }
-    read_user(user_index, |_input, user| unsafe {
+    out_payload_required.reborrow().write(0);
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
+    // SAFETY: C# passes `payload_ptr` as `payload_capacity` writable bytes, or null to query the size.
+    let payload = match unsafe { query_out_slice(payload_ptr, payload_capacity) } {
+        Ok(payload) => payload,
+        Err(err) => {
+            report("payload_ptr", err);
+            return 0;
+        }
+    };
+    read_user(user_index, |_input, user| {
         copy_intents(
             &user.intent_log.read_trace(since),
-            out_ptr,
-            out_capacity,
-            payload_ptr,
-            payload_capacity,
+            out,
+            payload,
             out_payload_required,
         )
     })
     .unwrap_or(0)
 }
 
-unsafe fn copy_intents(
+/// Writes as many intents as `out` holds, each custom payload into `payload`,
+/// and returns the full intent count.
+fn copy_intents(
     history: &[acacia_input::ActionIntent],
-    out_ptr: *mut FfiIntentEntry,
-    out_capacity: i32,
-    payload_ptr: *mut u8,
-    payload_capacity: i32,
-    out_payload_required: *mut i32,
+    out: &mut [MaybeUninit<FfiIntentEntry>],
+    payload: &mut [MaybeUninit<u8>],
+    out_payload_required: Out<'_, i32>,
 ) -> i32 {
     let payload_required = custom_payload_required(history.iter().map(|intent| &intent.value));
-    if !out_payload_required.is_null() {
-        unsafe { *out_payload_required = payload_required };
-    }
-
-    let count = history.len() as i32;
-    if out_ptr.is_null() || out_capacity == 0 {
-        return count;
-    }
-
-    let to_write = count.min(out_capacity) as usize;
+    out_payload_required.write(payload_required);
     let mut payload_cursor = 0i32;
-    for (i, intent) in history.iter().take(to_write).enumerate() {
+    for (slot, intent) in out.iter_mut().zip(history) {
         let mut entry = crate::conversions::intent_to_ffi_entry(intent);
-        let (payload_offset, payload_len) = unsafe {
-            write_custom_payload(
-                &intent.value,
-                payload_ptr,
-                payload_capacity,
-                &mut payload_cursor,
-            )
-        };
+        let (payload_offset, payload_len) =
+            write_custom_payload(&intent.value, payload, &mut payload_cursor);
         entry.payload_offset = payload_offset;
         entry.payload_len = payload_len;
-        unsafe { *out_ptr.add(i) = entry };
+        slot.write(entry);
     }
-    count
+    history.len() as i32
 }

@@ -15,6 +15,9 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     ) -> i32 {
         // Decode the request buffer: repeated
         // entity_bits(8) | name_len(2) | name | fields_len(4) | fields.
+        // SAFETY: The host attach path hands `play.enter` the pointer and length of its live
+        // encoded request `Vec<u8>`, so `buf_len` initialized bytes are readable at `buf_ptr` for
+        // this call; the slice is only read and never outlives it.
         let buf = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
         let mut off = 0usize;
         let mut out = ENTER_REQUESTS.lock().unwrap();
@@ -33,7 +36,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
         // on managed shell creation (which requires the real managed runtime).
         0
     }
-    unsafe extern "C" fn noop_free(_ptr: *mut u8) {}
+    extern "C" fn noop_free(_ptr: *mut u8) {}
 
     ENTER_REQUESTS.lock().unwrap().clear();
 
@@ -104,7 +107,10 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
         out_buf_ptr: *mut *mut u8,
         out_buf_len: *mut i32,
     ) -> i32 {
-        let entity_bits = unsafe { *(buf_ptr as *const u64) };
+        // SAFETY: The host passes its encoded attach request, which starts with the 8 entity bits
+        // of the first instance. The request is a byte buffer with no alignment promise, so the
+        // bits are read unaligned.
+        let entity_bits = unsafe { buf_ptr.cast::<u64>().read_unaligned() };
         let type_id = script_type_id_from_name(SCRIPT_NAME);
         let mut response = vec![0u8; 32];
         response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
@@ -112,6 +118,9 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
         response[16..24].copy_from_slice(&1234u64.to_le_bytes());
         let ptr = response.as_mut_ptr();
         std::mem::forget(response);
+        // SAFETY: The out-pointers are the host's `&mut out_ptr` and `&mut out_len` locals, live
+        // and aligned for `*mut u8` and `i32`. The written pointer owns the leaked 32-byte
+        // `vec![0u8; 32]` buffer, so length 32 matches it.
         unsafe {
             *out_buf_ptr = ptr;
             *out_buf_len = 32;
@@ -120,6 +129,10 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     }
     unsafe extern "C" fn fake_free(ptr: *mut u8) {
         if !ptr.is_null() {
+            // SAFETY: `ptr` is the one `fake_enter` returned: a leaked `vec![0u8; 32]`, whose
+            // capacity std guarantees is exactly 32, filled with 32 initialized bytes. The host
+            // frees it once, so reading 32 bytes and rebuilding the `Vec` with length and capacity
+            // 32 is the exact inverse of the leak.
             unsafe {
                 let bytes = std::slice::from_raw_parts(ptr, 32);
                 FREED_RESPONSE_HANDLE.store(
@@ -222,7 +235,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
 
 #[test]
 fn attach_pending_managed_scripts_reports_unregistered_zero_created_as_missing_factory() {
-    unsafe extern "C" fn fake_enter(
+    extern "C" fn fake_enter(
         _buf_ptr: *const u8,
         _buf_len: i32,
         _out_buf_ptr: *mut *mut u8,
@@ -230,7 +243,7 @@ fn attach_pending_managed_scripts_reports_unregistered_zero_created_as_missing_f
     ) -> i32 {
         0
     }
-    unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
+    extern "C" fn fake_free(_ptr: *mut u8) {}
 
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
@@ -322,7 +335,10 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
         out_buf_ptr: *mut *mut u8,
         out_buf_len: *mut i32,
     ) -> i32 {
-        let entity_bits = unsafe { *(buf_ptr as *const u64) };
+        // SAFETY: The host passes its encoded attach request, which starts with the 8 entity bits
+        // of the first instance. The request is a byte buffer with no alignment promise, so the
+        // bits are read unaligned.
+        let entity_bits = unsafe { buf_ptr.cast::<u64>().read_unaligned() };
         let type_id = script_type_id_from_name("Game.Scripts.Spawned");
         let mut response = vec![0u8; 32];
         response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
@@ -331,6 +347,9 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
         response[24..26].copy_from_slice(&0u16.to_le_bytes());
         let ptr = response.as_mut_ptr();
         std::mem::forget(response);
+        // SAFETY: The host passes `&mut out_ptr` and `&mut out_len`, live locals aligned for `*mut
+        // u8` and `i32`; the written pointer owns the leaked `vec![0u8; 32]` response, whose 32
+        // bytes match the length written.
         unsafe {
             *out_buf_ptr = ptr;
             *out_buf_len = 32;
@@ -339,6 +358,9 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
     }
     unsafe extern "C" fn fake_free(ptr: *mut u8) {
         if !ptr.is_null() {
+            // SAFETY: The pointer the host frees is the leaked `vec![0u8; 32]` from `fake_enter`
+            // above, freed exactly once. `vec![x; n]` has capacity exactly `n`, so both the 32-byte
+            // read and `Vec::from_raw_parts(ptr, 32, 32)` match that allocation.
             unsafe {
                 let bytes = std::slice::from_raw_parts(ptr, 32);
                 FREED_RESPONSE_HANDLE.store(

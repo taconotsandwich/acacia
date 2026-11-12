@@ -6,7 +6,7 @@ fn managed_runtime_init_succeeds() {
 #[test]
 fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
     use acacia_script_cs::data_dispatch::{DataDispatcher, DataLoadFn};
-    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::enter_world;
 
     struct AssetCacheGuard {
         root: std::path::PathBuf,
@@ -25,16 +25,17 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let data_load_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyDataLoad")
-        .expect("ProxyDataLoad must be resolvable");
-    let data_load_fn: DataLoadFn = unsafe { std::mem::transmute(data_load_ptr) };
+    // SAFETY: `ProxyDataLoad` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature and the shared runtime stays loaded.
+    let data_load_fn: DataLoadFn =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ProxyDataLoad") }
+            .expect("ProxyDataLoad must be resolvable");
 
-    let load_asset_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "LoadTestStatsAsset")
-        .expect("LoadTestStatsAsset must be resolvable");
+    // SAFETY: `LoadTestStatsAsset` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature and the shared runtime stays loaded.
     let load_asset_fn: unsafe extern "C" fn(*const u8) -> i32 =
-        unsafe { std::mem::transmute(load_asset_ptr) };
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "LoadTestStatsAsset") }
+            .expect("LoadTestStatsAsset must be resolvable");
 
     let asset_id = acacia_core::AssetId::new();
     let root = std::env::temp_dir().join(format!("acacia-data-e2e-{asset_id}"));
@@ -76,20 +77,26 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
         reload: None,
     });
 
-    let _world_guard =
-        enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
-    let result = unsafe { load_asset_fn(asset_id.uuid().as_bytes().as_ptr()) };
+    enter_world(&mut world, |_| {
+        // SAFETY: `load_asset_fn` is `TestHelper.LoadTestStatsAsset`, resolved above with its exact
+        // native signature from the static shared runtime. Its one pointer is the 16 big-endian
+        // UUID bytes of `asset_id`, a temporary that lives until the call returns and that the
+        // helper only reads, and `enter_world` binds the world the managed asset load goes through.
+        let result = unsafe { load_asset_fn(asset_id.uuid().as_bytes().as_ptr()) };
 
-    assert_eq!(
-        result, 0,
-        "Assets.Load<TestStats>(AssetRef<TestStats>) must load the .acaciadata through the asset database path"
-    );
+        assert_eq!(
+            result, 0,
+            "Assets.Load<TestStats>(AssetRef<TestStats>) must load the .acaciadata through the asset database path"
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
     use acacia_loader::{AssetServer, HandleState};
-    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::{cross_world, enter_world};
+    use acacia_scripting_core::script_commands::DeferredWorldScope;
 
     let (assembly_dll, _) = build_and_get_paths();
 
@@ -98,19 +105,23 @@ fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
     initialize_test_serialization(runtime, &assembly_dll);
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-    let load_asset_ptr = runtime
-        .get_function_pointer(
+    // SAFETY: `LoadSerializedNodeAssetAndSpawn` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature and the shared runtime stays loaded.
+    let load_asset_fn: unsafe extern "C" fn(u64, *const u8) -> i32 = unsafe {
+        runtime.get_function_pointer(
             &assembly_dll,
             helper_type,
             "LoadSerializedNodeAssetAndSpawn",
         )
-        .expect("LoadSerializedNodeAssetAndSpawn must be resolvable");
-    let load_asset_fn: unsafe extern "C" fn(u64, *const u8) -> i32 =
-        unsafe { std::mem::transmute(load_asset_ptr) };
-    let create_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
-        .expect("CreateSerializedNodeSpawner must be resolvable");
-    let create: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    }
+    .expect("LoadSerializedNodeAssetAndSpawn must be resolvable");
+    // SAFETY: `CreateSerializedNodeSpawner` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
+    let create: extern "C" fn() -> u64 = unsafe {
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
+    }
+    .expect("CreateSerializedNodeSpawner must be resolvable");
 
     let asset_id = acacia_core::AssetId::new();
     let tree_id = uuid::Uuid::new_v4();
@@ -147,72 +158,93 @@ dimension = "general"
     assert_eq!(handle.state(), HandleState::Loaded);
     world.insert_resource(server);
 
-    let _world_guard =
-        enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
-    let type_name = "ScriptTestAssembly.SerializedNodeSpawner";
-    let type_id = managed_script_type_id(type_name);
-    let mask = CallbackMask::NONE;
-    let register_status = unsafe {
-        acacia_script_cs::ffi::script::acacia_script_register_type(
+    enter_world(&mut world, |scope| {
+        let type_name = "ScriptTestAssembly.SerializedNodeSpawner";
+        let type_id = managed_script_type_id(type_name);
+        let mask = CallbackMask::NONE;
+        let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is a `'static` UTF-8 literal two lines up, so `name_ptr` and
+        // `name_len` (its positive byte length, far below `i32::MAX`) cover exactly its bytes, as
+        // the `# Safety` section of `acacia_script_register_type` requires.
+        let register_status = unsafe {
+            acacia_script_cs::ffi::script::acacia_script_register_type(
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                fingerprint,
+                type_name.as_ptr(),
+                type_name.len() as i32,
+                mask.0,
+            )
+        };
+        assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+        let entity = scope.with_mut(|world| world.spawn());
+        let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+        let gc_handle = create();
+        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
             acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-            script_layout_fingerprint(&world, type_id),
-            type_name.as_ptr(),
-            type_name.len() as i32,
-            mask.0,
-        )
-    };
-    assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
-    let entity = world.spawn();
-    let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
-    let gc_handle = create();
-    let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
-        acacia_script_cs::types::FfiEntity(entity_bits),
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-        acacia_script_cs::types::FfiGCHandle(gc_handle),
-    );
-    assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
-    let result = unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) };
-    assert_eq!(result, 0);
-    let alive = world.alive_count();
-    {
-        let _scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(&mut world);
-        assert_eq!(
-            unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) },
-            0
+            acacia_script_cs::types::FfiGCHandle(gc_handle),
         );
-    }
-    assert_eq!(
-        world.alive_count(),
-        alive,
-        "aborted CLR spawn must release its reservation"
-    );
-    {
-        let scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(&mut world);
-        assert_eq!(
-            unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) },
-            0
+        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
+        // SAFETY: `load_asset_fn` is `TestHelper.LoadSerializedNodeAssetAndSpawn` with its exact
+        // native signature from the static shared runtime. `gc_handle` is the plain handle value of
+        // the spawner attached just above, and the pointer is the 16 big-endian UUID bytes of
+        // `asset_id`, a temporary the helper only reads before it returns.
+        let result = unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) };
+        assert_eq!(result, 0);
+        let alive = scope.with_mut(|world| world.alive_count());
+        scope.with_mut(|world| {
+            let mut deferred = DeferredWorldScope::enter(world);
+            // SAFETY: Same call inside a deferred scope that is dropped uncommitted: `gc_handle` is
+            // still the attached spawner, the UUID pointer covers `asset_id`'s 16 bytes until the
+            // call returns, and `cross_world` lends `deferred.world()` to the managed spawn.
+            let status = cross_world(deferred.world(), || unsafe {
+                load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr())
+            });
+            assert_eq!(status, 0);
+        });
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.alive_count(),
+                alive,
+                "aborted CLR spawn must release its reservation"
+            );
+        });
+        scope.with_mut(|world| {
+            let mut deferred = DeferredWorldScope::enter(world);
+            // SAFETY: Same call again, in a deferred scope that commits afterwards: `gc_handle` is
+            // still attached, the UUID pointer covers `asset_id`'s 16 bytes for the whole call, and
+            // `cross_world` lends `deferred.world()` to the managed spawn.
+            let status = cross_world(deferred.world(), || unsafe {
+                load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr())
+            });
+            assert_eq!(status, 0);
+            deferred.commit();
+        });
+        scope.with_mut(|world| {
+            assert_eq!(
+                acacia_scripting_core::script_commands::flush_core_commands(world),
+                acacia_script_cs::StatusCode::Ok
+            );
+        });
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.alive_count(),
+                alive + 1,
+                "committed CLR spawn must materialize once"
+            );
+        });
+        let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
         );
-        scope.commit();
-    }
-    assert_eq!(
-        acacia_scripting_core::script_commands::flush_core_commands(&mut world),
-        acacia_script_cs::StatusCode::Ok
-    );
-    assert_eq!(
-        world.alive_count(),
-        alive + 1,
-        "committed CLR spawn must materialize once"
-    );
-    let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
-        acacia_script_cs::types::FfiEntity(entity_bits),
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-    );
-    assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+        assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
 
-    assert_eq!(
-        result, 0,
-        "[SerializeField] AssetRef<NodeAsset> woven into the field blob must round-trip through the reference accessors, load through Assets.Load, and instantiate"
-    );
+        assert_eq!(
+            result, 0,
+            "[SerializeField] AssetRef<NodeAsset> woven into the field blob must round-trip through the reference accessors, load through Assets.Load, and instantiate"
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -379,27 +411,34 @@ fn end_to_end_start_counter_with_real_gc_handle() {
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let on_start_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
-        .expect("ProxyOnStart must be resolvable");
+    // SAFETY: `ProxyOnStart` is an `[UnmanagedCallersOnly]` method with exactly
+    // this signature and the shared runtime stays loaded.
+    let on_start: unsafe extern "C" fn(u64, u64) =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart") }
+            .expect("ProxyOnStart must be resolvable");
 
-    let on_start: unsafe extern "C" fn(u64, u64) = unsafe { std::mem::transmute(on_start_ptr) };
     let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
-    let reset_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ResetStartCount")
-        .expect("ResetStartCount must be resolvable");
-    let reset_fn: extern "C" fn() = unsafe { std::mem::transmute(reset_ptr) };
+    // SAFETY: `ResetStartCount` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let reset_fn: extern "C" fn() =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ResetStartCount") }
+            .expect("ResetStartCount must be resolvable");
 
-    let create_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateStartCounter")
-        .expect("CreateStartCounter must be resolvable");
-    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    // SAFETY: `CreateStartCounter` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create_fn: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreateStartCounter") }
+            .expect("CreateStartCounter must be resolvable");
 
-    let get_count_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "GetStartCount")
-        .expect("GetStartCount must be resolvable");
-    let get_count_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(get_count_ptr) };
+    // SAFETY: `GetStartCount` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let get_count_fn: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "GetStartCount") }
+            .expect("GetStartCount must be resolvable");
 
     reset_fn();
     assert_eq!(get_count_fn(), 0, "start count must be 0 after reset");
@@ -415,6 +454,10 @@ fn end_to_end_start_counter_with_real_gc_handle() {
         "create does not call Start; count must still be 0"
     );
 
+    // SAFETY: `on_start` is `TestHelper.ProxyOnStart`, resolved above with its exact native
+    // signature from the static shared runtime. Both arguments are plain values (the non-zero
+    // `CreateStartCounter` handle asserted above and entity bits 0); the helper only looks the
+    // handle up and bumps a managed counter, so no world needs to be bound.
     unsafe { on_start(gc_handle_value, 0) };
     assert_eq!(
         get_count_fn(),

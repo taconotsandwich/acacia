@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{GameViewCustomSize, GameViewScale, GameViewSettings, GameViewSize};
 
+const GAME_VIEW_SCHEMA_V1: u32 = 1;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
@@ -33,8 +35,11 @@ pub(crate) fn load(
         Err(error) => return Err(error.to_string()),
     };
     let saved: Saved = toml::from_str(&text).map_err(|error| error.to_string())?;
-    if saved.schema != 1 {
-        return Err(format!("unsupported schema {}", saved.schema));
+    if saved.schema != GAME_VIEW_SCHEMA_V1 {
+        return Err(format!(
+            "game view settings: unsupported version {}; expected {GAME_VIEW_SCHEMA_V1}",
+            saved.schema
+        ));
     }
     let mut view = GameViewSettings::default();
     let mut dropped = Vec::new();
@@ -79,7 +84,7 @@ pub(crate) fn load(
 pub(crate) fn save(path: &Path, view: &GameViewSettings, player: (u32, u32)) -> Result<(), String> {
     view.scale.validate()?;
     let text = toml::to_string(&Write {
-        schema: 1,
+        schema: GAME_VIEW_SCHEMA_V1,
         selected: view.size(player).unwrap_or(GameViewSize::Free),
         scale: view.scale,
         custom: &view.custom,

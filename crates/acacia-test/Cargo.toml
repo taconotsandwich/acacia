@@ -19,3 +19,6 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, optional = true
 
 [dev-dependencies]
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

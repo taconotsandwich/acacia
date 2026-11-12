@@ -5,8 +5,7 @@ use core::marker::PhantomData;
 use acacia_core::Entity;
 
 use super::{
-    CoreCommand, CoreCommandBuffer, enter_deferred_for, enter_deferred_inner, exit_deferred,
-    with_core_commands,
+    CoreCommand, CoreCommandBuffer, enter_deferred_inner, exit_deferred, with_core_commands,
 };
 
 // Checkpoint validation lives beside the checkpoint it reads.
@@ -139,34 +138,18 @@ fn leak_reserved_root(root: Entity) {
 ///
 /// Commands are retained only after [`commit`](Self::commit). Dropping an
 /// uncommitted scope truncates its suffix while preserving an outer scope's
-/// prefix and releases entity roots reserved by discarded recursive clones. A
-/// scope with no world to release through leaks those roots and records them
-/// instead of panicking, because this drop can run while a script unwinds.
+/// prefix. It holds no world to release the entity roots that discarded
+/// recursive clones reserved, so it leaks those roots and records them instead
+/// of panicking, because this drop can run while a script unwinds. Exclusive
+/// callers use [`DeferredWorldScope`], which releases them.
 #[doc(hidden)]
 pub struct DeferredCommandScope {
-    world: Option<*mut acacia_ecs::World>,
     checkpoint: CoreCommandCheckpoint,
     committed: bool,
     _not_send: PhantomData<Rc<()>>,
 }
 
 impl DeferredCommandScope {
-    /// # Safety
-    ///
-    /// `world` must remain live until the scope drops. If rollback encounters a
-    /// reserved clone root, the caller must have exclusive access to the entity
-    /// allocator; declared parallel script nodes cannot enqueue such roots.
-    pub unsafe fn enter_raw(world: *mut acacia_ecs::World) -> Self {
-        assert!(!world.is_null(), "deferred command scope requires a World");
-        enter_deferred_for(world);
-        Self {
-            world: Some(world),
-            checkpoint: core_command_checkpoint(),
-            committed: false,
-            _not_send: PhantomData,
-        }
-    }
-
     pub fn enter_without_write_access(world: &acacia_ecs::World) -> Self {
         Self::enter_without_write_access_at(world as *const acacia_ecs::World as usize)
     }
@@ -179,7 +162,6 @@ impl DeferredCommandScope {
     fn enter_without_write_access_at(world: usize) -> Self {
         enter_deferred_inner(Some(world));
         Self {
-            world: None,
             checkpoint: core_command_checkpoint(),
             committed: false,
             _not_send: PhantomData,
@@ -210,20 +192,13 @@ impl Drop for DeferredCommandScope {
     fn drop(&mut self) {
         if !self.committed {
             for command in rollback_core_commands(&self.checkpoint) {
-                for &root in command.reserved_entities() {
-                    match self.world {
-                        Some(world) => {
-                            // SAFETY: the scope is bound to the world that reserved the
-                            // root, and the command has not materialized it yet.
-                            unsafe {
-                                (*world).release_reserved_entity(root);
-                            }
-                        }
-                        // No handle to release through, and this drop may be
-                        // unwinding a script panic: leak the reservation.
-                        None => leak_reserved_root(root),
-                    }
-                }
+                // No handle to release through, and this drop may be
+                // unwinding a script panic: leak the reservation.
+                command
+                    .reserved_entities()
+                    .iter()
+                    .copied()
+                    .for_each(leak_reserved_root);
             }
         }
         exit_deferred();
@@ -262,6 +237,12 @@ impl<'w> DeferredWorldScope<'w> {
     /// The owned world, reborrowed for one use.
     pub fn world(&mut self) -> &mut acacia_ecs::World {
         &mut *self.world
+    }
+
+    /// Drain the commands buffered since the scope was entered, keeping the
+    /// scope open.
+    pub fn take_pending(&mut self) -> Vec<CoreCommand> {
+        self.scope.take_pending()
     }
 
     /// Retain the commands buffered since the scope was entered.

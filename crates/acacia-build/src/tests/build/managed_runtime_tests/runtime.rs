@@ -109,6 +109,29 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 }
 
 #[test]
+fn runtime_build_receipt_refuses_an_unsupported_version() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        "[project]\nname = \"receipt\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let ctx =
+        BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    write_runtime_build_receipt(&ctx, "acacia-runtime", "build", None).unwrap();
+    let encoded = std::fs::read_to_string(ctx.build_dir.join(RUNTIME_BUILD_RECEIPT)).unwrap();
+    let mut receipt: toml::Table = toml::from_str(&encoded).unwrap();
+    receipt.insert("version".to_string(), i64::from(u32::MAX).into());
+
+    let error = toml::from_str::<RuntimeBuildReceipt>(&receipt.to_string()).unwrap_err();
+    let expected = format!(
+        "runtime build receipt: unsupported version {}; expected 1",
+        u32::MAX
+    );
+    assert!(error.to_string().contains(&expected), "{error}");
+}
+
+#[test]
 fn desktop_tools_link_the_wgpu_alternative_and_players_do_not() {
     for target in [
         TargetPlatform::MacOS,

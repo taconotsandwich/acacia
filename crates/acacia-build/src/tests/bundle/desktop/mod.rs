@@ -43,7 +43,7 @@ fn relative_tree(root: &Path) -> Vec<String> {
     entries
 }
 
-fn legacy_info_plist(app_name: &str) -> String {
+fn default_info_plist(app_name: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -173,6 +173,7 @@ entitlements = "App.entitlements"
         &executable,
         Some(ManagedHostMode::NativeAot),
         None,
+        None,
         &|| false,
     )
     .unwrap();
@@ -199,7 +200,10 @@ platforms = ["windows"]
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    bundle_macos(&output, "TestGame", &executable, None, None, &|| false).unwrap();
+    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| {
+        false
+    })
+    .unwrap();
 
     let frameworks = output.join("TestGame.app/Contents/Frameworks");
     assert_eq!(
@@ -228,7 +232,10 @@ destination = "Models/yolo/face.mlmodelc"
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    bundle_macos(&output, "TestGame", &executable, None, None, &|| false).unwrap();
+    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| {
+        false
+    })
+    .unwrap();
 
     let staged = output.join("TestGame.app/Contents/Resources/Models/yolo/face.mlmodelc");
     assert!(staged.is_dir());
@@ -257,7 +264,10 @@ CFBundleExecutable = "WrongExecutable"
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    bundle_macos(&output, "TestGame", &executable, None, None, &|| false).unwrap();
+    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| {
+        false
+    })
+    .unwrap();
 
     let plist = std::fs::read_to_string(output.join("TestGame.app/Contents/Info.plist")).unwrap();
     assert!(plist.contains(
@@ -283,7 +293,10 @@ platforms = ["macos"]
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    let error = bundle_macos(&output, "TestGame", &executable, None, None, &|| false).unwrap_err();
+    let error = bundle_macos(&output, "TestGame", &executable, None, None, None, &|| {
+        false
+    })
+    .unwrap_err();
 
     let crate::BuildError::Io(error) = error else {
         panic!("expected file failure");
@@ -303,9 +316,15 @@ fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
 
     let macos_output = temp.path().join("macos-bundle");
-    bundle_macos(&macos_output, "TestGame", &executable, None, None, &|| {
-        false
-    })
+    bundle_macos(
+        &macos_output,
+        "TestGame",
+        &executable,
+        None,
+        None,
+        None,
+        &|| false,
+    )
     .unwrap();
     let app = macos_output.join("TestGame.app");
     assert_eq!(
@@ -320,7 +339,7 @@ fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
     );
     assert_eq!(
         std::fs::read_to_string(app.join("Contents/Info.plist")).unwrap(),
-        legacy_info_plist("TestGame")
+        default_info_plist("TestGame")
     );
 
     let windows_output = temp.path().join("windows-bundle");
@@ -496,6 +515,7 @@ entitlements = "App.entitlements"
         "TestGame",
         &linked.join("TestGame"),
         Some(ManagedHostMode::CoreClr),
+        None,
         None,
         &|| false,
     )

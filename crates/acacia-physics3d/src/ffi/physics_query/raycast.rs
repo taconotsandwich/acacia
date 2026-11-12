@@ -1,28 +1,26 @@
 use crate::PhysicsWorld3D;
-use acacia_scripting_core::{FfiBool, FfiVec3};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice};
+use acacia_scripting_core::{FfiBool, FfiVec3, report};
 
 use super::{
-    FfiPhysicsQuery, FfiRaycastHit, copy_hits_to_buf, nonzero_vec3_from_ffi_checked,
-    physics_query_filter, require_non_negative, validate_query, vec3_from_ffi_checked, write_hit,
+    FfiPhysicsQuery, FfiRaycastHit, fill, nonzero_vec3_from_ffi_checked, physics_query_filter,
+    require_non_negative, validate_query, vec3_from_ffi_checked,
 };
 
 /// Cast a ray and return the closest hit.
 ///
 /// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
-///
-/// # Safety
-///
-/// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
-/// which case `FfiBool::FALSE` is always returned).
+/// A null `out_hit` is refused with `FfiBool::FALSE`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_raycast(
+pub extern "C" fn acacia_physics_raycast(
     origin: FfiVec3,
     direction: FfiVec3,
     max_dist: f32,
     query: FfiPhysicsQuery,
-    out_hit: *mut FfiRaycastHit,
+    out_hit: Out<'_, FfiRaycastHit>,
 ) -> FfiBool {
     if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
         return FfiBool::FALSE;
     }
 
@@ -53,7 +51,7 @@ pub unsafe extern "C" fn acacia_physics_raycast(
     });
 
     if let Some(Some(hit)) = result {
-        write_hit(out_hit, hit);
+        out_hit.write(hit.into());
         FfiBool::TRUE
     } else {
         FfiBool::FALSE
@@ -67,8 +65,8 @@ pub unsafe extern "C" fn acacia_physics_raycast(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of at least `buf_len`
-/// `FfiRaycastHit` elements.
+/// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
+/// writable `FfiRaycastHit` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_raycast_all(
     origin: FfiVec3,
@@ -94,7 +92,15 @@ pub unsafe extern "C" fn acacia_physics_raycast_all(
         return 0;
     }
 
-    if out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable hits.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
 
@@ -109,7 +115,7 @@ pub unsafe extern "C" fn acacia_physics_raycast_all(
     });
 
     match hits {
-        Some(Some(hits)) => copy_hits_to_buf(hits, out_buf, buf_len),
+        Some(Some(hits)) => fill(out, hits.into_iter().map(FfiRaycastHit::from)),
         _ => 0,
     }
 }

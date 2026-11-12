@@ -63,13 +63,15 @@ use crate::emitter::{EmitterCore, EmitterState};
 use crate::events::{CollisionMode, ParticleDimension};
 #[cfg(feature = "particles3d")]
 use crate::geometry::VfxGeometryVertex;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::gpu::AliveSample;
 use crate::gpu::program::{
     EVENT_BASE, EVENT_CAPACITY, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE, STEP_TRAIL_TIMED,
 };
 use crate::gpu::{
-    AdmissionDecision, AliveSample, BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan,
-    GpuProgram, GpuSortStep, GpuStep, ParticlePool, PoolLayout, ProgramRole, SpawnRecord,
-    StorageCost, decide_admission, lut_texels, sort_mode, step_frame,
+    AdmissionDecision, BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan, GpuProgram,
+    GpuSortStep, GpuStep, ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost,
+    decide_admission, lut_texels, sort_mode, step_frame,
 };
 use crate::render::{
     draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout,
@@ -92,6 +94,8 @@ include!("render_gpu/upload.rs");
 include!("render_gpu/slot.rs");
 include!("render_gpu/resize.rs");
 include!("render_gpu/state.rs");
+// The web has no blocking buffer map, so it reads no alive counts back.
+#[cfg(not(target_arch = "wasm32"))]
 include!("render_gpu/readback.rs");
 include!("render_gpu/compute.rs");
 include!("render_gpu/schedule.rs");

@@ -90,8 +90,9 @@ internal static partial class ScriptPacketWire
             throw new InvalidDataException("Script packet is shorter than its 64-byte header.");
         if (BinaryPrimitives.ReadUInt32LittleEndian(packet) != Magic)
             throw new InvalidDataException("Script packet magic does not match ACSP.");
-        if (BinaryPrimitives.ReadUInt16LittleEndian(packet[4..]) != AbiV1)
-            throw new InvalidDataException("Script packet ABI version is not supported.");
+        ushort abi = BinaryPrimitives.ReadUInt16LittleEndian(packet[4..]);
+        if (abi != AbiV1)
+            throw new InvalidDataException($"Script packet ABI: unsupported version {abi}; expected {AbiV1}.");
         if (BinaryPrimitives.ReadUInt16LittleEndian(packet[6..]) != HeaderSize)
             throw new InvalidDataException("Script packet header size is not canonical.");
 

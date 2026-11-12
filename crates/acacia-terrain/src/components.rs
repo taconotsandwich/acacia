@@ -154,8 +154,8 @@ pub struct StreamingConfig {
     /// Maximum number of tiles in the `Loading` state at any one time.
     /// Caps the number of concurrent async tile loads issued per tick;
     /// any further candidates wait (still `Unloaded`) until a slot frees
-    /// up. Spec §6 default: 4. Setting to `0` disables the throttle
-    /// (unbounded concurrency).
+    /// up. Spec §6 default: 4. Must be at least 1: script writes and node
+    /// files that set `0` are refused.
     pub max_concurrent_loads: u32,
     /// Toggle the per-tile mip-streaming policy. When `true` (the
     /// spec default), distant tiles upload a coarser mip first and

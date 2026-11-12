@@ -338,3 +338,6 @@ editor-package-acacia-tilemap3d = [
 
 [target.'cfg(target_os = "linux")'.dependencies]
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["linux-x11", "linux-wayland"] }
+
+[lints]
+workspace = true

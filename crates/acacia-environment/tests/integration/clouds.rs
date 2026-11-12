@@ -4,7 +4,9 @@ use acacia_environment::VolumetricClouds;
 use acacia_environment::ffi::{
     FfiVolumetricClouds, acacia_environment_clouds_get, acacia_environment_clouds_set,
 };
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
@@ -25,15 +27,18 @@ fn authored() -> VolumetricClouds {
 }
 
 fn get(entity: Entity) -> Result<VolumetricClouds, StatusCode> {
-    let mut data = FfiVolumetricClouds::from(&VolumetricClouds::default());
-    match unsafe { acacia_environment_clouds_get(entity.into(), &mut data) } {
+    let mut data = FfiVolumetricClouds {
+        coverage: 1.01,
+        ..FfiVolumetricClouds::from(&VolumetricClouds::default())
+    };
+    match acacia_environment_clouds_get(entity.into(), Out::from(&mut data)) {
         StatusCode::Ok => Ok(data.into()),
         status => Err(status),
     }
 }
 
 fn set(entity: Entity, value: &VolumetricClouds) -> StatusCode {
-    unsafe { acacia_environment_clouds_set(entity.into(), &FfiVolumetricClouds::from(value)) }
+    acacia_environment_clouds_set(entity.into(), Some(&FfiVolumetricClouds::from(value)))
 }
 
 #[test]
@@ -45,21 +50,22 @@ fn clouds_round_trip_and_rejected_writes_are_atomic() {
     let dead = world.spawn();
     world.despawn(dead);
     world.add_component(entity, VolumetricClouds::default());
-    set_world_ptr(&mut world);
-    assert_eq!(get(entity), Ok(VolumetricClouds::default()));
-    assert_eq!(set(entity, &authored()), StatusCode::Ok);
-    assert_eq!(get(entity), Ok(authored()));
-    let invalid = VolumetricClouds {
-        coverage: 1.01,
-        ..authored()
-    };
-    assert_eq!(set(entity, &invalid), StatusCode::InvalidArgument);
-    assert_eq!(get(entity), Ok(authored()));
-    assert_eq!(get(missing), Err(StatusCode::ComponentNotFound));
-    assert_eq!(set(missing, &authored()), StatusCode::ComponentNotFound);
-    assert_eq!(get(dead), Err(StatusCode::EntityDead));
-    assert_eq!(set(dead, &authored()), StatusCode::EntityDead);
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(get(entity), Ok(VolumetricClouds::default()));
+        assert_eq!(set(entity, &authored()), StatusCode::Ok);
+        assert_eq!(get(entity), Ok(authored()));
+        let invalid = VolumetricClouds {
+            coverage: 1.01,
+            ..authored()
+        };
+        assert_eq!(set(entity, &invalid), StatusCode::InvalidArgument);
+        assert_eq!(get(entity), Ok(authored()));
+        assert_eq!(get(missing), Err(StatusCode::ComponentNotFound));
+        assert_eq!(set(missing, &authored()), StatusCode::ComponentNotFound);
+        assert_eq!(get(dead), Err(StatusCode::EntityDead));
+        assert_eq!(set(dead, &authored()), StatusCode::EntityDead);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -68,40 +74,47 @@ fn clouds_deferred_write_reads_through_and_flushes() {
     world.register_component::<VolumetricClouds>("VolumetricClouds");
     let entity = world.spawn();
     world.add_component(entity, VolumetricClouds::default());
-    set_world_ptr(&mut world);
-    enter_deferred();
-    begin_script_overlay();
-    assert_eq!(set(entity, &authored()), StatusCode::Ok);
-    assert_eq!(get(entity), Ok(authored()));
-    assert_eq!(
-        *world.get_component::<VolumetricClouds>(entity).unwrap(),
-        VolumetricClouds::default()
-    );
-    end_script_overlay();
-    exit_deferred();
-    flush_core_commands(&mut world);
-    assert_eq!(get(entity), Ok(authored()));
-    clear_world_ptr();
+    enter_world(&mut world, |scope| {
+        enter_deferred();
+        begin_script_overlay();
+        assert_eq!(set(entity, &authored()), StatusCode::Ok);
+        assert_eq!(get(entity), Ok(authored()));
+        scope.with_mut(|world| {
+            assert_eq!(
+                *world.get_component::<VolumetricClouds>(entity).unwrap(),
+                VolumetricClouds::default()
+            );
+        });
+        end_script_overlay();
+        exit_deferred();
+        scope.with_mut(flush_core_commands);
+        assert_eq!(get(entity), Ok(authored()));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn clouds_ffi_checks_pointers_and_boolean_before_world_access() {
     let mut data = FfiVolumetricClouds::from(&VolumetricClouds::default());
     data.cast_shadows = 2;
-    unsafe {
-        assert_eq!(
-            acacia_environment_clouds_set(FfiEntity(1), &data),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_environment_clouds_set(FfiEntity(1), std::ptr::null()),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_environment_clouds_get(FfiEntity(1), std::ptr::null_mut()),
-            StatusCode::InvalidArgument
-        );
-    }
+    assert_eq!(
+        acacia_environment_clouds_set(FfiEntity(1), Some(&data)),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        peek_last_error(),
+        "VolumetricClouds cast_shadows must be zero or one"
+    );
+    assert_eq!(
+        acacia_environment_clouds_set(FfiEntity(1), None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "data: null pointer");
+    assert_eq!(
+        acacia_environment_clouds_get(FfiEntity(1), Out::null()),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_data: null pointer");
 }
 
 #[test]

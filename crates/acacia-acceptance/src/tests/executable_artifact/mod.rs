@@ -370,3 +370,80 @@ fn generic_hosted_executable_identity_detects_changed_copy() {
     let changed = ExecutableFileIdentity::capture(hosted_path).unwrap();
     assert!(changed.validate_same_bytes(&retained).is_err());
 }
+
+#[test]
+fn unset_roles_read_the_checkout_fixture_and_configured_roles_win() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap();
+    let unset = ExecutableLocations::read(|_| None);
+    for role in ExecutableRole::ALL {
+        let expected = locations::repository_fixture_directory(role)
+            .map(|directory| root.join(directory).join(role.file_name()));
+        assert_eq!(unset.path(role), expected.as_deref(), "{role:?}");
+    }
+
+    let configured = ExecutableLocations::read(|name| {
+        (name == ExecutableRole::AcaciaCli.environment_variable())
+            .then(|| "/configured/acacia".into())
+    });
+    assert_eq!(
+        configured.path(ExecutableRole::AcaciaCli),
+        Some(Path::new("/configured/acacia"))
+    );
+}
+
+#[test]
+fn checkout_fixtures_are_where_the_recipes_point_each_role() {
+    // The recipes set `[env("<variable>", justfile_directory() / "<path>")]`;
+    // every one naming a fixture role must point where the lib tests look.
+    let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just")];
+    let mut seen = std::collections::BTreeSet::new();
+    while let Some(directory) = pending.pop() {
+        for entry in fs::read_dir(&directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "just") {
+                continue;
+            }
+            for line in fs::read_to_string(&path).unwrap().lines() {
+                let Some((variable, value)) = line
+                    .trim()
+                    .strip_prefix("[env(\"")
+                    .and_then(|rest| rest.split_once("\", justfile_directory() / \""))
+                else {
+                    continue;
+                };
+                let Some(role) = ExecutableRole::ALL
+                    .into_iter()
+                    .find(|role| role.environment_variable() == variable)
+                else {
+                    continue;
+                };
+                let Some(fixture) = locations::repository_fixture_directory(role) else {
+                    continue;
+                };
+                assert_eq!(
+                    value.strip_suffix("\")]"),
+                    Some(format!("{fixture}/{}", role.file_name()).as_str()),
+                    "{}: {variable}",
+                    path.display()
+                );
+                seen.insert(role.environment_variable());
+            }
+        }
+    }
+    for role in ExecutableRole::ALL {
+        if locations::repository_fixture_directory(role).is_some() {
+            assert!(
+                seen.contains(role.environment_variable()),
+                "no recipe sets {}",
+                role.environment_variable()
+            );
+        }
+    }
+}

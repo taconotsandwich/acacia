@@ -1,45 +1,9 @@
-use acacia_core::{AssetId, ComponentTypeId};
+use acacia_core::ComponentTypeId;
 
 use crate::error_buffer::set_last_error;
 use crate::script_commands::PendingCamera2D;
 use crate::status::StatusCode;
 use crate::types::FfiCamera2D;
-
-/// Layout-equivalent mirror of `acacia_render2d::Camera2D`. Validated by the
-/// workspace-wide layout assertions emitted by bindgen.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct CameraLayout2D {
-    pub(super) zoom: f32,
-    pub(super) background_color: [f32; 4],
-    pub(super) viewport: [f32; 4],
-    pub(super) target_texture: u64,
-    pub(super) culling_mask: u32,
-    pub(super) zone_layers: u32,
-    pub(super) priority: i32,
-    pub(super) clear_mode: u8,
-    pub(super) renderer: AssetId,
-}
-
-pub(super) fn ffi_from_layout(l: CameraLayout2D) -> FfiCamera2D {
-    FfiCamera2D {
-        zoom: l.zoom,
-        background_color_r: l.background_color[0],
-        background_color_g: l.background_color[1],
-        background_color_b: l.background_color[2],
-        background_color_a: l.background_color[3],
-        viewport_x: l.viewport[0],
-        viewport_y: l.viewport[1],
-        viewport_width: l.viewport[2],
-        viewport_height: l.viewport[3],
-        target_texture: l.target_texture,
-        culling_mask: l.culling_mask,
-        zone_layers: l.zone_layers,
-        priority: l.priority,
-        clear_mode: l.clear_mode,
-        renderer_id: *l.renderer.uuid().as_bytes(),
-    }
-}
 
 fn invalid_camera_2d(message: &str) -> StatusCode {
     set_last_error(message);
@@ -95,35 +59,10 @@ pub(super) fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
     Ok(())
 }
 
-pub(super) fn layout_from_ffi(f: FfiCamera2D) -> CameraLayout2D {
-    CameraLayout2D {
-        zoom: f.zoom,
-        background_color: [
-            f.background_color_r,
-            f.background_color_g,
-            f.background_color_b,
-            f.background_color_a,
-        ],
-        viewport: [
-            f.viewport_x,
-            f.viewport_y,
-            f.viewport_width,
-            f.viewport_height,
-        ],
-        target_texture: f.target_texture,
-        culling_mask: f.culling_mask,
-        zone_layers: f.zone_layers,
-        priority: f.priority,
-        clear_mode: f.clear_mode,
-        renderer: AssetId::from_uuid(uuid::Uuid::from_bytes(f.renderer_id)),
-    }
-}
-
 /// Lower an `FfiCamera2D` into the core read-through overlay representation.
 ///
-/// `CameraLayout2D`/`acacia_render2d::Camera2D` cannot be named in the command/
-/// overlay layer of `acacia-scripting-core`, so the overlay carries the fields
-/// as primitives. Mirrors the 3D camera's `pending_camera_from_ffi`.
+/// `acacia_render2d::Camera2D` cannot be named in the command/overlay layer of
+/// `acacia-scripting-core`, so the overlay carries the fields as primitives. Mirrors the 3D camera's `pending_camera_from_ffi`.
 pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
     PendingCamera2D {
         zoom: f.zoom,

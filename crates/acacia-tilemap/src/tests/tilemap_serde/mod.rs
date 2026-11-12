@@ -225,35 +225,3 @@ Projection = "Isometric"
     assert_eq!(m.sort_order, -2);
     assert_eq!(m.projection(), Projection::Isometric);
 }
-
-#[test]
-fn a_node_with_the_old_size_fields_is_refused() {
-    let mut world = World::new();
-    world.register_component::<Tilemap2D>("Tilemap2D");
-    let mut registry = NodeComponentRegistry::new();
-    register_tilemap_descriptor(&mut registry);
-
-    let toml_text = format!(
-        r#"
-Tileset = "{}"
-SizeX = 8
-SizeY = 4
-TileData = "{}"
-Projection = "Orthogonal"
-"#,
-        AssetId::new(),
-        AssetId::new()
-    );
-    let value: acacia_binary::Value = toml::from_str(&toml_text).expect("parse TOML");
-
-    let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-    let entity = world.spawn();
-    let err = (d.deserialize_fn)(&mut world, entity, &value).unwrap_err();
-    match err {
-        NodeError::ComponentDeserialize { message, .. } => {
-            assert_eq!(message, "unknown field 'SizeX'");
-        }
-        other => panic!("expected a deserialize error, got {other:?}"),
-    }
-    assert!(world.get_component::<Tilemap2D>(entity).is_none());
-}

@@ -34,10 +34,17 @@ const CLEAN_WGSL: &str =
 
 const EFFECT_TOML: &str = r#"
 type = "acacia.vfx.particleeffect"
-spawn_rate = 5.0
-speed_range = [1.0, 2.0]
-lifetime_range = [0.5, 1.0]
+schema = 1
+
+[lifecycle]
 max_particles = 128
+
+[emission]
+rate_over_time = 5.0
+
+[initial]
+speed = { mode = "Range", min = 1.0, max = 2.0 }
+lifetime = { mode = "Range", min = 0.5, max = 1.0 }
 
 [[modifiers]]
 type = "Gravity"
@@ -486,7 +493,7 @@ fn pack_particle_effect(
         &imported,
     );
     let registry_toml = format!(
-        "schema = 2\n\n{}",
+        "schema = 1\n\n{}",
         registry_entry_with_type(
             id,
             "assets/effects/sparks.acaciadata",
@@ -524,7 +531,7 @@ fn pack_fails_on_an_invalid_particle_effect() {
         dir.path(),
         r#"
 type = "acacia.vfx.particleeffect"
-schema = 2
+schema = 1
 
 [initial]
 speed = { mode = "Binding", parameter = "missing" }
@@ -565,7 +572,7 @@ fn pack_fails_on_invalid_particle_effect_import_output() {
 
     let id = AssetId::new();
     let imported =
-        bake_acaciadata("type = \"acacia.vfx.particleeffect\"\nspawn_rate = \"not a number\"\n");
+        bake_acaciadata("type = \"acacia.vfx.particleeffect\"\nschema = 1\n[emission]\nrate_over_time = \"not a number\"\n");
     write_import_output(
         project_dir,
         &test_target(),
@@ -574,7 +581,7 @@ fn pack_fails_on_invalid_particle_effect_import_output() {
         &imported,
     );
     let registry_toml = format!(
-        "schema = 2\n\n{}",
+        "schema = 1\n\n{}",
         registry_entry_with_type(
             id,
             "assets/effects/bad.acaciadata",

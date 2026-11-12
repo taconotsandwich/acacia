@@ -1,9 +1,12 @@
-#[cfg(not(target_arch = "wasm32"))]
-use std::ffi::CStr;
 use std::ffi::c_char;
 use std::sync::OnceLock;
 
+use acacia_scripting_core::abi::Out;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_scripting_core::abi::c_str;
 use acacia_scripting_core::error_buffer::set_last_error;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_scripting_core::report;
 use glam::Vec3;
 
 use super::registry;
@@ -146,14 +149,14 @@ pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
 
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if handle == 0 || tile_dir.is_null() {
+        if handle == 0 {
             return false;
         }
-        let cstr = unsafe { CStr::from_ptr(tile_dir) };
-        let path = match cstr.to_str() {
-            Ok(s) => s,
-            Err(_) => {
-                set_last_error("tile_dir must be valid UTF-8");
+        // SAFETY: C# passes `tile_dir` as a NUL-terminated UTF-8 string.
+        let path = match unsafe { c_str(tile_dir) } {
+            Ok(path) => path,
+            Err(err) => {
+                report("tile_dir", err);
                 return false;
             }
         };
@@ -173,19 +176,14 @@ pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
 /// `max_loaded_tiles`; a non-zero value means the eviction pass cannot get
 /// the loaded set under budget without dropping tiles inside the prefetch
 /// sphere.
-///
-/// # Safety
-///
-/// All out-pointers may be null; non-null pointers must reference a
-/// caller-owned writable `u32`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tiled_nav_tick_streaming(
+pub extern "C" fn acacia_tiled_nav_tick_streaming(
     handle: u64,
-    out_loaded: *mut u32,
-    out_unloaded: *mut u32,
-    out_pending: *mut u32,
-    out_failed: *mut u32,
-    out_excess_in_range: *mut u32,
+    out_loaded: Out<'_, u32>,
+    out_unloaded: Out<'_, u32>,
+    out_pending: Out<'_, u32>,
+    out_failed: Out<'_, u32>,
+    out_excess_in_range: Out<'_, u32>,
 ) -> bool {
     if handle == 0 {
         return false;
@@ -195,20 +193,14 @@ pub unsafe extern "C" fn acacia_tiled_nav_tick_streaming(
     };
     let runtime = streaming_runtime();
     let result = tiled.tick_streaming(runtime.handle());
-    if !out_loaded.is_null() {
-        unsafe { *out_loaded = result.loaded };
-    }
-    if !out_unloaded.is_null() {
-        unsafe { *out_unloaded = result.unloaded };
-    }
-    if !out_pending.is_null() {
-        unsafe { *out_pending = result.pending };
-    }
-    if !out_failed.is_null() {
-        unsafe { *out_failed = result.failed };
-    }
-    if !out_excess_in_range.is_null() {
-        unsafe { *out_excess_in_range = result.excess_in_range };
+    for (out, value) in [
+        (out_loaded, result.loaded),
+        (out_unloaded, result.unloaded),
+        (out_pending, result.pending),
+        (out_failed, result.failed),
+        (out_excess_in_range, result.excess_in_range),
+    ] {
+        out.write(value);
     }
     true
 }

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod config;
 pub mod data;
 pub mod scope;

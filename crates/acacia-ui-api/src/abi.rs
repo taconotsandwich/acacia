@@ -15,7 +15,7 @@ mod scalar;
 pub use scalar::{UiBool, UiBool8, UiExtent, UiReserved32, UiUnitScalar};
 
 /// Version of the whole ABI schema. Every wire message carries it.
-pub const UI_ABI_SCHEMA_VERSION: u32 = 4;
+pub const UI_ABI_SCHEMA_VERSION: u32 = 1;
 
 /// Widest record `abi_is_zeroed` can inspect, in bytes.
 pub const ABI_ZERO_CHECK_LIMIT: usize = 128;
@@ -78,6 +78,9 @@ pub enum AbiError {
         kind: u32,
         payload: &'static str,
     },
+
+    #[error("UI message header: unsupported version {actual}; expected {UI_ABI_SCHEMA_VERSION}")]
+    UnsupportedVersion { actual: u32 },
 
     #[error("message header is malformed: {reason}")]
     MalformedHeader { reason: &'static str },

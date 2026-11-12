@@ -30,12 +30,19 @@ extern "C" fn record_termination_signal(signal: libc::c_int) {
             active = true;
         }
         if process_group > 0 {
+            // SAFETY: This runs in a signal handler, and `kill` is async-signal-safe and takes
+            // integers only. A positive slot holds a child PID stored by `register` for a command
+            // that `prepare` gave `process_group(0)`, so `-process_group` targets that helper's own
+            // group and never the `-1` broadcast.
             unsafe {
                 libc::kill(-process_group, libc::SIGKILL);
             }
         }
     }
     if !active {
+        // SAFETY: `_exit` is async-signal-safe and skips Rust destructors and atexit handlers,
+        // which must not run inside a signal handler; it is reached only when no helper slot is in
+        // use, so no registered group is left behind.
         unsafe {
             libc::_exit(128 + signal);
         }
@@ -53,6 +60,11 @@ pub(super) fn prepare(command: &mut Command) -> io::Result<ProcessGroupReservati
 }
 
 fn install_handlers() -> io::Result<()> {
+    // SAFETY: `Once` runs this body exactly once. All-zero bytes are a valid `libc::sigaction`,
+    // `sigemptyset` initializes its mask in place on this frame, and `sigaction` only reads
+    // `action` (a null old-action pointer is allowed). The handler `record_termination_signal` is
+    // an `extern "C" fn(c_int)`, the signature required without `SA_SIGINFO`, and uses only
+    // atomics, `kill`, and `_exit`, all async-signal-safe.
     INSTALL_HANDLERS.call_once(|| unsafe {
         let mut action: libc::sigaction = std::mem::zeroed();
         action.sa_sigaction = record_termination_signal as *const () as usize;
@@ -142,6 +154,10 @@ impl ProcessGroup {
     /// whose number now belongs to somebody else (EPERM) has nothing of ours
     /// left to kill.
     pub(super) fn kill(&self) {
+        // SAFETY: `kill` takes integers only. `self.process_group` is the positive child PID
+        // `register` stored for a child spawned with `process_group(0)`, so this signals that one
+        // group; if it is already empty or its number was reused, `kill` fails with `ESRCH` or
+        // `EPERM`, which is ignored.
         unsafe {
             libc::kill(-self.process_group, libc::SIGKILL);
         }

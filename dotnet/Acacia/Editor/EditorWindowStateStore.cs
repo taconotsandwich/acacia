@@ -9,7 +9,7 @@ internal sealed record EditorWindowStateLocation(string ProjectIdentity, string 
 internal sealed class EditorWindowStateStore
 {
     private static ReadOnlySpan<byte> Magic => "AEWS"u8;
-    private const ushort Version = 2;
+    private const ushort Version = 1;
     private const int MaximumBytes = 16 * 1024 * 1024;
     private const int MaximumWindows = 4096;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
@@ -39,9 +39,15 @@ internal sealed class EditorWindowStateStore
         {
             if (stream.Length < 44 || stream.Length > MaximumBytes)
                 throw new InvalidDataException("Invalid window state file size.");
-            if (!reader.ReadBytes(4).AsSpan().SequenceEqual(Magic) || reader.ReadUInt16() != Version ||
-                reader.ReadUInt16() != EditorWindowCodec.FormatVersion)
+            if (!reader.ReadBytes(4).AsSpan().SequenceEqual(Magic))
                 throw new InvalidDataException("Unsupported window state format.");
+            ushort version = reader.ReadUInt16();
+            if (version != Version)
+                throw new InvalidDataException($"Window state: unsupported version {version}; expected {Version}.");
+            ushort codec = reader.ReadUInt16();
+            if (codec != EditorWindowCodec.FormatVersion)
+                throw new InvalidDataException(
+                    $"Window state codec: unsupported version {codec}; expected {EditorWindowCodec.FormatVersion}.");
             int length = reader.ReadInt32();
             if (length < 0 || length != stream.Length - stream.Position - 32)
                 throw new InvalidDataException("Invalid window state body length.");

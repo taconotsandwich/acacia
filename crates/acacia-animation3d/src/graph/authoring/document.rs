@@ -92,7 +92,7 @@ pub(super) fn node_version_error(node: &GraphNode) -> Box<GraphDiagnostic> {
         GraphDiagnostic::error(
             "animation3d.node_version",
             format!(
-                "node kind '{}' version {} is unsupported; expected version 1",
+                "node kind '{}': unsupported version {}; expected 1",
                 node.kind.key, node.kind_version
             ),
         )

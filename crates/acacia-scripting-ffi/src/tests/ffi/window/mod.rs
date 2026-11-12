@@ -2,7 +2,9 @@ use super::*;
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor, WindowId,
     WindowSafeArea, WindowState, Windows,
@@ -52,169 +54,184 @@ fn setup_world() -> World {
 #[test]
 fn window_reads_runtime_state() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(acacia_window_get_width_by_id(PRIMARY_WINDOW_ID.0), 1280);
-    assert_eq!(acacia_window_get_height_by_id(PRIMARY_WINDOW_ID.0), 720);
-    assert_eq!(
-        acacia_window_get_scale_factor_by_id(PRIMARY_WINDOW_ID.0),
-        2.0
-    );
-    assert_eq!(acacia_window_is_focused_by_id(PRIMARY_WINDOW_ID.0), 0);
-    assert_eq!(acacia_window_is_minimized_by_id(PRIMARY_WINDOW_ID.0), 1);
-    assert_eq!(
-        acacia_window_get_presentation_wait_seconds_by_id(PRIMARY_WINDOW_ID.0),
-        0.75
-    );
-    assert!(acacia_window_get_presentation_wait_seconds_by_id(999).is_nan());
-    assert_eq!(
-        acacia_window_is_resized_this_frame_by_id(PRIMARY_WINDOW_ID.0),
-        1
-    );
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_window_get_width_by_id(PRIMARY_WINDOW_ID.0), 1280);
+        assert_eq!(acacia_window_get_height_by_id(PRIMARY_WINDOW_ID.0), 720);
+        assert_eq!(
+            acacia_window_get_scale_factor_by_id(PRIMARY_WINDOW_ID.0),
+            2.0
+        );
+        assert_eq!(acacia_window_is_focused_by_id(PRIMARY_WINDOW_ID.0), 0);
+        assert_eq!(acacia_window_is_minimized_by_id(PRIMARY_WINDOW_ID.0), 1);
+        assert_eq!(
+            acacia_window_get_presentation_wait_seconds_by_id(PRIMARY_WINDOW_ID.0),
+            0.75
+        );
+        assert!(acacia_window_get_presentation_wait_seconds_by_id(999).is_nan());
+        assert_eq!(
+            acacia_window_is_resized_this_frame_by_id(PRIMARY_WINDOW_ID.0),
+            1
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn window_title_uses_buffer_contract() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |_| {
+        // SAFETY: a null buffer with capacity zero is a length query.
+        let required =
+            unsafe { acacia_window_get_title_by_id(PRIMARY_WINDOW_ID.0, std::ptr::null_mut(), 0) };
+        assert_eq!(required, -7);
 
-    let required =
-        unsafe { acacia_window_get_title_by_id(PRIMARY_WINDOW_ID.0, std::ptr::null_mut(), 0) };
-    assert_eq!(required, -7);
-
-    let mut bytes = [0_u8; 7];
-    let written = unsafe {
-        acacia_window_get_title_by_id(PRIMARY_WINDOW_ID.0, bytes.as_mut_ptr(), bytes.len() as i32)
-    };
-    assert_eq!(written, 7);
-    assert_eq!(std::str::from_utf8(&bytes).unwrap(), "Initial");
-
-    clear_world_ptr();
+        let mut bytes = [0_u8; 7];
+        // SAFETY: `bytes` holds `bytes.len()` writable bytes.
+        let written = unsafe {
+            acacia_window_get_title_by_id(
+                PRIMARY_WINDOW_ID.0,
+                bytes.as_mut_ptr(),
+                bytes.len() as i32,
+            )
+        };
+        assert_eq!(written, 7);
+        assert_eq!(std::str::from_utf8(&bytes).unwrap(), "Initial");
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn window_setters_update_state_and_queue_backend_commands() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let title = b"Game";
+        assert_eq!(
+            // SAFETY: `title` holds `title.len()` readable bytes.
+            unsafe {
+                acacia_window_set_title_by_id(
+                    PRIMARY_WINDOW_ID.0,
+                    title.as_ptr(),
+                    title.len() as i32,
+                )
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_size_by_id(PRIMARY_WINDOW_ID.0, 800, 600),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_mode_by_id(PRIMARY_WINDOW_ID.0, 1),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_resizable_by_id(PRIMARY_WINDOW_ID.0, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_vsync_by_id(PRIMARY_WINDOW_ID.0, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_cursor_visible_by_id(PRIMARY_WINDOW_ID.0, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_cursor_lock_mode_by_id(PRIMARY_WINDOW_ID.0, 1),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_request_close_by_id(PRIMARY_WINDOW_ID.0),
+            StatusCode::Ok
+        );
 
-    let title = b"Game";
-    assert_eq!(
-        unsafe {
-            acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, title.as_ptr(), title.len() as i32)
-        },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_size_by_id(PRIMARY_WINDOW_ID.0, 800, 600),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_mode_by_id(PRIMARY_WINDOW_ID.0, 1),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_resizable_by_id(PRIMARY_WINDOW_ID.0, 0),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_vsync_by_id(PRIMARY_WINDOW_ID.0, 0),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_cursor_visible_by_id(PRIMARY_WINDOW_ID.0, 0),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_cursor_lock_mode_by_id(PRIMARY_WINDOW_ID.0, 1),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_request_close_by_id(PRIMARY_WINDOW_ID.0),
-        StatusCode::Ok
-    );
-
-    let state = world.resource::<WindowState>();
-    assert_eq!(state.title, "Game");
-    assert_eq!(state.width, 800);
-    assert_eq!(state.height, 600);
-    assert_eq!(state.fullscreen, FullscreenMode::Borderless);
-    assert!(!state.resizable);
-    assert!(!state.vsync);
-    // Queue acceptance is not evidence that the OS applied the request.
-    assert!(state.cursor_visible);
-    assert_eq!(state.cursor_grab, CursorLockMode::None);
-    assert!(state.close_requested);
-    let windows = world.resource::<Windows>();
-    let primary = windows.primary().unwrap();
-    assert_eq!(primary.title, "Game");
-    assert_eq!(primary.width, 800);
-    assert!(primary.close_requested);
-    assert!(primary.cursor_visible);
-    assert_eq!(primary.cursor_grab, CursorLockMode::None);
-    assert_eq!(world.resource::<WindowCommands>().queue.len(), 8);
-
-    clear_world_ptr();
+        scope.with_mut(|world| {
+            let state = world.resource::<WindowState>();
+            assert_eq!(state.title, "Game");
+            assert_eq!(state.width, 800);
+            assert_eq!(state.height, 600);
+            assert_eq!(state.fullscreen, FullscreenMode::Borderless);
+            assert!(!state.resizable);
+            assert!(!state.vsync);
+            // Queue acceptance is not evidence that the OS applied the request.
+            assert!(state.cursor_visible);
+            assert_eq!(state.cursor_grab, CursorLockMode::None);
+            assert!(state.close_requested);
+        });
+        scope.with_mut(|world| {
+            let windows = world.resource::<Windows>();
+            let primary = windows.primary().unwrap();
+            assert_eq!(primary.title, "Game");
+            assert_eq!(primary.width, 800);
+            assert!(primary.close_requested);
+            assert!(primary.cursor_visible);
+            assert_eq!(primary.cursor_grab, CursorLockMode::None);
+        });
+        scope.with_mut(|world| assert_eq!(world.resource::<WindowCommands>().queue.len(), 8));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn window_create_allocates_id_lists_state_and_queues_create() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let title = b"Tool";
+        let descriptor = FfiWindowDescriptor {
+            width: 640,
+            height: 480,
+            resizable: 1,
+            transparent: 1,
+            decorations: 0,
+            click_through: 1,
+            fit_primary_monitor: 1,
+            always_on_top: 1,
+            mode: 0,
+            vsync: 1,
+            cursor_visible: 1,
+            cursor_lock_mode: 0,
+        };
+        let mut window_id = 0_u64;
 
-    let title = b"Tool";
-    let descriptor = FfiWindowDescriptor {
-        title_ptr: title.as_ptr(),
-        title_len: title.len() as i32,
-        width: 640,
-        height: 480,
-        resizable: 1,
-        transparent: 1,
-        decorations: 0,
-        click_through: 1,
-        fit_primary_monitor: 1,
-        always_on_top: 1,
-        mode: 0,
-        vsync: 1,
-        cursor_visible: 1,
-        cursor_lock_mode: 0,
-    };
-    let mut window_id = 0_u64;
+        assert_eq!(
+            create(title, &descriptor, Out::from(&mut window_id)),
+            StatusCode::Ok
+        );
 
-    assert_eq!(
-        unsafe { acacia_window_create(&descriptor, &mut window_id) },
-        StatusCode::Ok
-    );
+        assert_ne!(window_id, PRIMARY_WINDOW_ID.0);
+        assert_eq!(acacia_window_exists(window_id), 1);
+        assert_eq!(acacia_windows_count(), 2);
+        assert_eq!(acacia_window_get_width_by_id(window_id), 640);
+        assert_eq!(acacia_window_get_height_by_id(window_id), 480);
+        scope.with_mut(|world| {
+            let windows = world.resource::<Windows>();
+            let created = windows.get(WindowId(window_id)).unwrap();
+            assert!(created.transparent);
+            assert!(!created.decorations);
+            assert!(created.click_through);
+            assert!(created.fit_primary_monitor);
+            assert!(created.always_on_top);
+        });
 
-    assert_ne!(window_id, PRIMARY_WINDOW_ID.0);
-    assert_eq!(acacia_window_exists(window_id), 1);
-    assert_eq!(acacia_windows_count(), 2);
-    assert_eq!(acacia_window_get_width_by_id(window_id), 640);
-    assert_eq!(acacia_window_get_height_by_id(window_id), 480);
-    let windows = world.resource::<Windows>();
-    let created = windows.get(WindowId(window_id)).unwrap();
-    assert!(created.transparent);
-    assert!(!created.decorations);
-    assert!(created.click_through);
-    assert!(created.fit_primary_monitor);
-    assert!(created.always_on_top);
+        // SAFETY: a null buffer with capacity zero is a count query.
+        let required = unsafe { acacia_windows_get_ids(std::ptr::null_mut(), 0) };
+        assert_eq!(required, -2);
+        let mut ids = [0_u64; 2];
+        // SAFETY: `ids` holds `ids.len()` writable ids.
+        let written = unsafe { acacia_windows_get_ids(ids.as_mut_ptr(), ids.len() as i32) };
+        assert_eq!(written, 2);
+        assert_eq!(ids, [PRIMARY_WINDOW_ID.0, window_id]);
 
-    let required = unsafe { acacia_windows_get_ids(std::ptr::null_mut(), 0) };
-    assert_eq!(required, -2);
-    let mut ids = [0_u64; 2];
-    let written = unsafe { acacia_windows_get_ids(ids.as_mut_ptr(), ids.len() as i32) };
-    assert_eq!(written, 2);
-    assert_eq!(ids, [PRIMARY_WINDOW_ID.0, window_id]);
-
-    let commands = world.resource::<WindowCommands>();
-    assert!(matches!(
-        &commands.queue[0],
-        WindowCommand::Create { id, descriptor }
-            if *id == WindowId(window_id) && descriptor.title == "Tool"
-    ));
-
-    clear_world_ptr();
+        scope.with_mut(|world| {
+            let commands = world.resource::<WindowCommands>();
+            assert!(matches!(
+                &commands.queue[0],
+                WindowCommand::Create { id, descriptor }
+                    if *id == WindowId(window_id) && descriptor.title == "Tool"
+            ));
+        });
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -229,35 +246,38 @@ fn targeted_window_setters_update_target_state_and_queue_targeted_commands() {
         ..WindowDescriptor::default()
     };
     let id = world.resource_mut::<Windows>().create(&descriptor);
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        assert_eq!(acacia_window_set_size_by_id(id.0, 320, 200), StatusCode::Ok);
+        assert_eq!(acacia_window_set_resizable_by_id(id.0, 0), StatusCode::Ok);
+        assert_eq!(acacia_window_request_close_by_id(id.0), StatusCode::Ok);
 
-    assert_eq!(acacia_window_set_size_by_id(id.0, 320, 200), StatusCode::Ok);
-    assert_eq!(acacia_window_set_resizable_by_id(id.0, 0), StatusCode::Ok);
-    assert_eq!(acacia_window_request_close_by_id(id.0), StatusCode::Ok);
+        scope.with_mut(|world| {
+            let windows = world.resource::<Windows>();
+            let state = windows.get(id).unwrap();
+            assert_eq!(state.width, 320);
+            assert_eq!(state.height, 200);
+            assert!(!state.resizable);
+            assert!(state.close_requested);
+        });
+        scope.with_mut(|world| assert_eq!(world.resource::<WindowState>().title, "Initial"));
 
-    let windows = world.resource::<Windows>();
-    let state = windows.get(id).unwrap();
-    assert_eq!(state.width, 320);
-    assert_eq!(state.height, 200);
-    assert!(!state.resizable);
-    assert!(state.close_requested);
-    assert_eq!(world.resource::<WindowState>().title, "Initial");
-
-    let commands = world.resource::<WindowCommands>();
-    assert!(matches!(
-        commands.queue[0],
-        WindowCommand::SetSize {
-            id: command_id,
-            width: 320,
-            height: 200
-        } if command_id == id
-    ));
-    assert!(matches!(
-        commands.queue[2],
-        WindowCommand::RequestClose { id: command_id } if command_id == id
-    ));
-
-    clear_world_ptr();
+        scope.with_mut(|world| {
+            let commands = world.resource::<WindowCommands>();
+            assert!(matches!(
+                commands.queue[0],
+                WindowCommand::SetSize {
+                    id: command_id,
+                    width: 320,
+                    height: 200
+                } if command_id == id
+            ));
+            assert!(matches!(
+                commands.queue[2],
+                WindowCommand::RequestClose { id: command_id } if command_id == id
+            ));
+        });
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -275,20 +295,126 @@ fn invalid_window_values_return_errors() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: a null pointer with length zero is an empty title.
         unsafe { acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, std::ptr::null(), 0) },
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "window title must not be empty");
     let blank = b"   ";
     assert_eq!(
+        // SAFETY: `blank` holds `blank.len()` readable bytes.
         unsafe {
             acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, blank.as_ptr(), blank.len() as i32)
         },
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the negative length is rejected before `blank` is read.
         unsafe { acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, blank.as_ptr(), -1) },
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "ptr: negative length -1");
+    assert_eq!(
+        // SAFETY: the null pointer is rejected before it is read.
+        unsafe { acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, std::ptr::null(), 4) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "ptr: null pointer with length 4");
+}
+
+#[test]
+fn window_buffers_name_rejected_arguments() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let mut bytes = [0_u8; 7];
+
+        // A negative capacity still answers with the negated title length.
+        assert_eq!(
+            // SAFETY: the negative capacity is rejected before `bytes` is written.
+            unsafe { acacia_window_get_title_by_id(PRIMARY_WINDOW_ID.0, bytes.as_mut_ptr(), -1) },
+            -7
+        );
+        assert_eq!(peek_last_error(), "out_buf: negative length -1");
+        assert_eq!(bytes, [0; 7]);
+
+        let mut ids = [0_u64; 1];
+        assert_eq!(
+            // SAFETY: the negative capacity is rejected before `ids` is written.
+            unsafe { acacia_windows_get_ids(ids.as_mut_ptr(), -1) },
+            i32::MIN
+        );
+        assert_eq!(peek_last_error(), "out_ids: negative length -1");
+
+        let descriptor = tool_descriptor();
+        let mut window_id = 0_u64;
+        assert_eq!(
+            // SAFETY: the null title is rejected before it is read.
+            unsafe {
+                acacia_window_create(
+                    std::ptr::null(),
+                    4,
+                    Some(&descriptor),
+                    Out::from(&mut window_id),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "title_ptr: null pointer with length 4");
+        scope.with_mut(|world| assert_eq!(world.resource::<WindowCommands>().queue.len(), 0));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn window_create_names_a_null_argument() {
+    let descriptor = tool_descriptor();
+    let mut window_id = 0_u64;
+
+    assert_eq!(
+        create(b"Tool", &descriptor, Out::null()),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_window_id: null pointer");
+    assert_eq!(
+        // SAFETY: `b"Tool"` spans the length passed with it.
+        unsafe { acacia_window_create(b"Tool".as_ptr(), 4, None, Out::from(&mut window_id)) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "descriptor: null pointer");
+}
+
+/// The status `acacia_window_create` returns for a window titled `title`.
+fn create(
+    title: &[u8],
+    descriptor: &FfiWindowDescriptor,
+    out_window_id: Out<'_, u64>,
+) -> StatusCode {
+    // SAFETY: `title_ptr` and `title_len` describe the `title` slice.
+    unsafe {
+        acacia_window_create(
+            title.as_ptr(),
+            title.len() as i32,
+            Some(descriptor),
+            out_window_id,
+        )
+    }
+}
+
+fn tool_descriptor() -> FfiWindowDescriptor {
+    FfiWindowDescriptor {
+        width: 320,
+        height: 240,
+        resizable: 1,
+        transparent: 0,
+        decorations: 1,
+        click_through: 0,
+        fit_primary_monitor: 0,
+        always_on_top: 0,
+        mode: 0,
+        vsync: 1,
+        cursor_visible: 1,
+        cursor_lock_mode: 0,
+    }
 }
 
 mod pointer;

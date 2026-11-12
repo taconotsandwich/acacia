@@ -100,7 +100,7 @@ fn decode_document(input: &[u8]) -> Result<OptionsDocument, PersistenceError> {
     let format = reader.read_u32()?;
     if format != FORMAT {
         return Err(invalid(format!(
-            "options format {format} is unsupported; expected {FORMAT}"
+            "options file: unsupported version {format}; expected {FORMAT}"
         )));
     }
 

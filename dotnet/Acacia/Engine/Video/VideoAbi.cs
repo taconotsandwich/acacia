@@ -6,13 +6,8 @@ internal static class VideoAbi
 
     internal static void Validate(uint actual, string structure)
     {
-        if (actual == V1)
-            return;
-
-        string mismatch = actual < V1
-            ? $"predates first supported version {V1}; no pre-v1 ABI exists"
-            : $"is newer than supported version {V1}";
-        throw new InvalidOperationException(
-            $"{structure} ABI version {actual} {mismatch}.");
+        if (actual != V1)
+            throw new InvalidOperationException(
+                $"{structure} ABI: unsupported version {actual}; expected {V1}.");
     }
 }

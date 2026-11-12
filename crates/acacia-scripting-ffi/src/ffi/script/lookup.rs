@@ -46,6 +46,9 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
     }
     // Zero the count first: every early return below leaves a well-defined
     // "nothing to read" result the caller can trust without inspecting status.
+    // SAFETY: `out_count` was rejected above when null, and the `# Safety` contract makes a
+    // non-null `out_count` point to a writable, aligned i32 owned by the managed caller for this
+    // call.
     unsafe {
         out_count.write(0);
     }
@@ -116,11 +119,18 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
     };
 
     let count = handles.len();
+    // SAFETY: the same non-null `out_count` checked at entry still points to the caller's writable,
+    // aligned i32; nothing retains or frees it during the call. `count` is the length of a Vec of
+    // registered script handles on one entity, far below i32::MAX.
     unsafe {
         out_count.write(count as i32);
     }
     if !out_handles.is_null() {
         let writable = count.min(capacity);
+        // SAFETY: `out_handles` is non-null here, so the `# Safety` contract gives at least
+        // `capacity` writable, aligned u64 slots. `writable` is `min(count, capacity)`, which is
+        // within both the `count` handles in the Rust-owned `handles` Vec and the caller's slots,
+        // and that freshly built Vec cannot overlap the caller's buffer.
         unsafe {
             std::ptr::copy_nonoverlapping(handles.as_ptr(), out_handles, writable);
         }

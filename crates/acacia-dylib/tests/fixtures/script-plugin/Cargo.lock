@@ -103,6 +103,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-ffi-abi"
+version = "0.1.0"
+
+[[package]]
 name = "acacia-input"
 version = "0.1.0"
 dependencies = [
@@ -221,6 +225,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "glam",
  "xxhash-rust",
 ]

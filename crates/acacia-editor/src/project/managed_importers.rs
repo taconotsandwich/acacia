@@ -1,4 +1,6 @@
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use acacia_asset::{ImporterImplementation, ProjectImportStore, hash_file};
 use acacia_import::{
@@ -9,11 +11,54 @@ use acacia_paths::install::InstallLayout;
 
 use super::EditorProjectError;
 
+/// User overrides an editor entry point reads from its environment once and
+/// installs before it opens a project or starts the managed editor. Nothing
+/// below the entry point reads these variables.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EnvOverrides {
+    /// `ACACIA_EDITOR_DOTNET_DIR`: the managed editor build to load in place
+    /// of the installed or workspace one, when it holds an editor build.
+    pub editor_dotnet_dir: Option<PathBuf>,
+}
+
+static INSTALLED_OVERRIDES: OnceLock<EnvOverrides> = OnceLock::new();
+
+impl EnvOverrides {
+    pub const EDITOR_DOTNET_DIR: &'static str = "ACACIA_EDITOR_DOTNET_DIR";
+
+    /// Read the overrides through `get`, which entry points back with
+    /// `std::env::var_os` and tests with a closure over fixed values.
+    pub fn read(get: impl Fn(&str) -> Option<OsString>) -> Self {
+        Self {
+            editor_dotnet_dir: get(Self::EDITOR_DOTNET_DIR).map(PathBuf::from),
+        }
+    }
+
+    /// Make these the overrides for the rest of the process and return the
+    /// ones in force. The managed editor is one CoreCLR session per process,
+    /// so it loads one editor build: the first install wins.
+    pub fn install(self) -> &'static EnvOverrides {
+        INSTALLED_OVERRIDES.get_or_init(|| self)
+    }
+}
+
+/// The managed editor build this process loads, after the installed
+/// overrides.
 pub fn resolve_editor_dotnet_dir() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("ACACIA_EDITOR_DOTNET_DIR").map(PathBuf::from)
-        && is_editor_dotnet_dir(&path)
+    editor_dotnet_dir(
+        INSTALLED_OVERRIDES
+            .get()
+            .and_then(|overrides| overrides.editor_dotnet_dir.as_deref()),
+    )
+}
+
+/// The managed editor build to load: `configured` when it holds one, else the
+/// installed bundle's, else the workspace's.
+pub fn editor_dotnet_dir(configured: Option<&Path>) -> Option<PathBuf> {
+    if let Some(path) = configured
+        && is_editor_dotnet_dir(path)
     {
-        return Some(path);
+        return Some(path.to_owned());
     }
     let candidates = if let Some(bundle) = InstallLayout::current()
         .as_ref()

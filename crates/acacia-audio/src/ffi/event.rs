@@ -2,6 +2,7 @@ use super::{status_from_audio_error, value};
 use crate::event::EventInstance;
 use crate::{AudioError, AudioEventDefinition, AudioEventId, AudioEvents};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::assets::loaded_asset;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
@@ -45,22 +46,20 @@ pub(super) fn instance(events: &AudioEvents, id: u32) -> Result<&EventInstance, 
         .ok_or_else(|| AudioError::InvalidEvent("unknown or released event".into()))
 }
 
-/// # Safety
-/// `out` must point to a writable u32, or be null (rejected without creating an event).
+/// A null `out` is rejected without creating an event.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_event_create(asset: u64, out: *mut u32) -> StatusCode {
-    if out.is_null() {
-        return value::invalid("event output pointer is null");
-    }
+pub extern "C" fn acacia_audio_event_create(asset: u64, out: Out<'_, u32>) -> StatusCode {
+    let out = match value::output(out) {
+        Ok(out) => out,
+        Err(status) => return status,
+    };
     let Some(definition) = loaded_asset::<AudioEventDefinition>(asset) else {
         return value::invalid("asset is not a loaded AudioEventAsset");
     };
-    unsafe {
-        value::write(
-            out,
-            change(|events| events.create(definition).map(|id| id.0)),
-        )
-    }
+    value::write(
+        out,
+        change(|events| events.create(definition).map(|id| id.0)),
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -158,7 +157,11 @@ pub extern "C" fn acacia_audio_event_get_timeline_position(id: u32) -> f64 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_error(id: u32, out: *mut u8, capacity: i32) -> i32 {
     read(|events| {
-        Ok(unsafe { value::copy_text(instance(events, id)?.error().unwrap_or(""), out, capacity) })
+        let error = instance(events, id)?.error().unwrap_or("");
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        Ok(value::copy_text(error, out))
     })
     .unwrap_or(-1)
 }

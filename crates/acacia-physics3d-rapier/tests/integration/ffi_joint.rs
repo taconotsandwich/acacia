@@ -6,12 +6,11 @@
 
 use acacia_app::App;
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::world::World;
 use acacia_physics3d::Joint3D;
 use acacia_physics3d::ffi::joints::acacia_joint_set;
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{clear_commands, exit_deferred};
 use acacia_scripting_core::{FfiJoint, FfiJointType3D, StatusCode};
 
@@ -47,13 +46,14 @@ fn a_script_adds_a_joint_to_a_world_the_plugin_built() {
     clear_commands();
     let mut app = App::new();
     app.add_plugin(PhysicsPlugin3D);
-    set_world_ptr(&mut app.world as *mut World);
-
-    let anchor = acacia_entity_create();
-    let body = acacia_entity_create();
-    let joint = fixed_joint_to(anchor.0);
-    let status = unsafe { acacia_joint_set(body, &joint as *const FfiJoint) };
-    clear_world_ptr();
+    let (body, status) = enter_world(&mut app.world, |_| {
+        let anchor = acacia_entity_create();
+        let body = acacia_entity_create();
+        let joint = fixed_joint_to(anchor.0);
+        let status = acacia_joint_set(body, Some(&joint));
+        (body, status)
+    })
+    .expect("no world is bound");
 
     assert_eq!(status, StatusCode::Ok);
     assert!(

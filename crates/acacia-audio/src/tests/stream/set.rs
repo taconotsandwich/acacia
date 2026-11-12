@@ -54,7 +54,7 @@ fn refill_preserves_fractional_phase_and_exact_duration_across_chunks() {
         let mut set = StreamSet::new(1, AudioDiagnostics::default());
         let count = Arc::new(AtomicUsize::new(0));
         let consumer = enqueue(&mut set, &count, 4_096, source_rate, output_rate, false, 0);
-        let mut source = consumer.claim().unwrap();
+        let mut source = consumer.claim();
         let mut output = Vec::new();
         let mut ended = false;
         for _ in 0..1_000 {
@@ -107,7 +107,7 @@ fn looping_seeks_on_worker_and_releases_capacity_after_consumer_drop() {
     let count = Arc::new(AtomicUsize::new(0));
     let consumer = enqueue(&mut set, &count, 100, 1_000, 1_000, true, 75);
     assert!(StreamPermit::acquire(&count, 1).is_err());
-    let mut source = consumer.claim().unwrap();
+    let mut source = consumer.claim();
     let mut output = Vec::new();
     for _ in 0..10 {
         set.pump(1_024);
@@ -130,7 +130,7 @@ fn short_and_empty_streams_finish_without_waiting_for_the_priming_threshold() {
         let mut set = StreamSet::new(1, AudioDiagnostics::default());
         let count = Arc::new(AtomicUsize::new(0));
         let consumer = enqueue(&mut set, &count, frames, 48_000, 48_000, false, 0);
-        let mut source = consumer.claim().unwrap();
+        let mut source = consumer.claim();
         set.pump(1_024);
         let mut buffer = [0.0; 16];
         let read = source.read_interleaved(&mut buffer, 16);

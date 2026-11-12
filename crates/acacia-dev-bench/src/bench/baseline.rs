@@ -17,7 +17,7 @@ mod comparison;
 pub(super) use aggregation::Measurements;
 use comparison::{compare, validate_confidence_interval};
 
-const BASELINE_SCHEMA_VERSION: u32 = 3;
+const BASELINE_SCHEMA_VERSION: u32 = 1;
 const IGNORED_CRITERION_DIRECTORIES: [&str; 3] = ["report", "base", "change"];
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -280,7 +280,7 @@ fn parse_baseline(path: &Path, text: &str) -> Result<BaselineFile, String> {
         .map_err(|error| format!("parse benchmark baseline {}: {error}", path.display()))?;
     if header.schema_version != BASELINE_SCHEMA_VERSION {
         return Err(format!(
-            "unsupported benchmark baseline schema {}; expected {}; remove the old baseline, then re-record it with --baseline record",
+            "benchmark baseline: unsupported version {}; expected {}; remove the old baseline, then re-record it with --baseline record",
             header.schema_version, BASELINE_SCHEMA_VERSION
         ));
     }

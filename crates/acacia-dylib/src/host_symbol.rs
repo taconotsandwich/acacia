@@ -6,8 +6,17 @@ use core::mem;
 /// This feature contains no filesystem loader or plugin registry. It exists
 /// only for an embedded release host to reach its retained plugin symbols.
 ///
+/// The lookup is `dlsym` with `RTLD_DEFAULT` on macOS and iOS, `dlsym(NULL)`
+/// on other unix, and `GetProcAddress(GetModuleHandleW(NULL))` on Windows.
+/// `libloading::Library::this()` is not a substitute: its `dlopen(NULL)`
+/// handle searches only the main image and its dependencies on macOS.
+///
 /// # Safety
-/// `T` must match the exported symbol's actual type.
+///
+/// The caller asserts that the symbol's real type is `T`: a function symbol's
+/// exact `extern` signature, or a data symbol's pointer type. The size check
+/// below only rejects non-pointer-sized `T`; it cannot see a wrong signature,
+/// and calling or reading through a mistyped `T` is undefined behavior.
 pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option<T>, String> {
     if symbol.last() != Some(&0) {
         return Err("host symbol name must be NUL-terminated".to_string());
@@ -34,10 +43,17 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
         #[cfg(not(any(target_os = "macos", target_os = "ios")))]
         let main_program = core::ptr::null_mut();
 
+        // SAFETY: symbol is NUL-terminated with no interior NUL (checked
+        // above), and main_program is RTLD_DEFAULT or NULL, both valid dlsym
+        // handles for the main program's search.
         let address = unsafe { dlsym(main_program, symbol.as_ptr().cast()) };
         if address.is_null() {
             return Ok(None);
         }
+        // SAFETY: the one forced data-to-function pointer conversion: Rust has
+        // no cast from `*mut c_void` to a function pointer. T is pointer-sized
+        // (checked above), so transmute_copy reads exactly the address bytes,
+        // and the caller asserts the symbol's real type is T.
         Ok(Some(unsafe { mem::transmute_copy(&address) }))
     }
     #[cfg(windows)]
@@ -51,14 +67,22 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
             ) -> *mut core::ffi::c_void;
         }
 
+        // SAFETY: a null module name asks for the calling process's own
+        // image handle, which needs no release.
         let module = unsafe { GetModuleHandleW(core::ptr::null()) };
         if module.is_null() {
             return Err("failed to open the main program image".to_string());
         }
+        // SAFETY: module is the live main-image handle, and symbol is
+        // NUL-terminated with no interior NUL (checked above).
         let address = unsafe { GetProcAddress(module, symbol.as_ptr()) };
         if address.is_null() {
             return Ok(None);
         }
+        // SAFETY: the one forced data-to-function pointer conversion: Rust has
+        // no cast from `*mut c_void` to a function pointer. T is pointer-sized
+        // (checked above), so transmute_copy reads exactly the address bytes,
+        // and the caller asserts the symbol's real type is T.
         Ok(Some(unsafe { mem::transmute_copy(&address) }))
     }
     #[cfg(not(any(unix, windows)))]

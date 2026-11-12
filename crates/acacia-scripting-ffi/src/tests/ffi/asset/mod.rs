@@ -1,3 +1,4 @@
+mod buffers;
 mod catalog;
 mod catalog_type;
 mod group;

@@ -1,14 +1,14 @@
 use std::path::Path;
 
 use super::CoreClrHost;
-use super::callback::{require_managed_abi, resolve_callback};
+use super::callback::{callback_error, require_managed_abi};
 use super::managed_types;
 use crate::hosting::runtime::ScriptingError;
 
-type ManagedBootstrapFn = unsafe extern "C" fn() -> i32;
+type ManagedBootstrapFn = extern "C" fn() -> i32;
 type ManagedInitializeGameplayAssemblyFn =
     unsafe extern "C" fn(assembly_path_ptr: *const u8, assembly_path_len: i32) -> i32;
-type ManagedShutdownGameplayAssemblyFn = unsafe extern "C" fn() -> i32;
+type ManagedShutdownGameplayAssemblyFn = extern "C" fn() -> i32;
 
 impl CoreClrHost {
     pub fn initialize_project_assembly(&self, assembly: &Path) -> Result<(), ScriptingError> {
@@ -27,15 +27,16 @@ impl CoreClrHost {
             &bootstrap_type,
             "NativeVersion",
         )?;
-        let init = resolve_callback::<ManagedBootstrapFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "InitializeForAcaciaHost",
-        )?;
-        // Safety: The pointer was resolved from an UnmanagedCallersOnly method
-        // with the ManagedBootstrapFn signature.
-        let rc = unsafe { init() };
+        // SAFETY: the generated bootstrap declares `InitializeForAcaciaHost` as
+        // a parameterless `UnmanagedCallersOnly` method returning `int`.
+        let init: ManagedBootstrapFn = unsafe {
+            self.runtime
+                .get_function_pointer(assembly, &bootstrap_type, "InitializeForAcaciaHost")
+        }
+        .map_err(callback_error(&bootstrap_type, "InitializeForAcaciaHost"))?;
+        // A message left by an earlier bootstrap belongs to that failure.
+        acacia_scripting_core::bootstrap_error::take();
+        let rc = init();
         if rc == 0 {
             Ok(())
         } else {
@@ -55,19 +56,27 @@ impl CoreClrHost {
             managed_types::NATIVE_ENTRY,
             "GetVersion",
         )?;
-        let init = resolve_callback::<ManagedInitializeGameplayAssemblyFn>(
-            &self.runtime,
-            engine_dll,
+        // SAFETY: `ReloadBridge.InitializeGameplayAssembly` is an
+        // `UnmanagedCallersOnly` method taking a UTF-8 path and its length and
+        // returning `int`.
+        let init: ManagedInitializeGameplayAssemblyFn = unsafe {
+            self.runtime.get_function_pointer(
+                engine_dll,
+                managed_types::RELOAD_BRIDGE,
+                "InitializeGameplayAssembly",
+            )
+        }
+        .map_err(callback_error(
             managed_types::RELOAD_BRIDGE,
             "InitializeGameplayAssembly",
-        )?;
+        ))?;
         let assembly_path = assembly
             .to_str()
             .ok_or_else(|| ScriptingError::AssemblyNotFound(assembly.display().to_string()))?;
         let bytes = assembly_path.as_bytes();
         let len = i32::try_from(bytes.len())
             .map_err(|_| ScriptingError::AssemblyNotFound(assembly.display().to_string()))?;
-        // Safety: The pointer was resolved from an UnmanagedCallersOnly method
+        // SAFETY: The pointer was resolved from an UnmanagedCallersOnly method
         // with the ManagedInitializeGameplayAssemblyFn signature.
         let rc = unsafe { init(bytes.as_ptr(), len) };
         if rc == 0 {
@@ -78,15 +87,20 @@ impl CoreClrHost {
     }
 
     pub fn shutdown_gameplay_assembly(&self, engine_dll: &Path) -> Result<(), ScriptingError> {
-        let shutdown = resolve_callback::<ManagedShutdownGameplayAssemblyFn>(
-            &self.runtime,
-            engine_dll,
+        // SAFETY: `ReloadBridge.ShutdownGameplayAssembly` is a parameterless
+        // `UnmanagedCallersOnly` method returning `int`.
+        let shutdown: ManagedShutdownGameplayAssemblyFn = unsafe {
+            self.runtime.get_function_pointer(
+                engine_dll,
+                managed_types::RELOAD_BRIDGE,
+                "ShutdownGameplayAssembly",
+            )
+        }
+        .map_err(callback_error(
             managed_types::RELOAD_BRIDGE,
             "ShutdownGameplayAssembly",
-        )?;
-        // Safety: The pointer was resolved from an UnmanagedCallersOnly method
-        // with the ManagedShutdownGameplayAssemblyFn signature.
-        let rc = unsafe { shutdown() };
+        ))?;
+        let rc = shutdown();
         if rc == 0 {
             Ok(())
         } else {

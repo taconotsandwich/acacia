@@ -6,8 +6,12 @@ use acacia_editor_rs::native::{GuiTarget, HostRequest, PresentationOperation};
 /// The project's Rust editor image calls the host through this exchange.
 ///
 /// # Safety
-/// The caller supplies the readable request and separate writable response
-/// ranges, under the same two-phase exchange contract as the managed bridge.
+///
+/// The contract of the managed bridge's dispatch: a non-null `request` must
+/// point to `length` readable bytes, and a non-null `output` to `capacity`
+/// writable bytes, both valid for the call and not overlapping. A negative
+/// size, or a null pointer with a nonzero size, is refused with -1 before
+/// either buffer is touched.
 pub(crate) unsafe extern "C" fn dispatch(
     request: *const u8,
     length: i32,
@@ -15,8 +19,9 @@ pub(crate) unsafe extern "C" fn dispatch(
     capacity: i32,
 ) -> i32 {
     RESPONSE.with(|response| {
-        // SAFETY: exchange validates lengths and null pointers before using
-        // the caller's ranges, catches panics and retains the owned response.
+        // SAFETY: the caller upholds this function's `# Safety` contract,
+        // which is the one `exchange` requires; `exchange` itself refuses bad
+        // sizes and null pointers, and catches panics.
         unsafe {
             response.exchange::<HostRequest>(request, length, output, capacity, |request| {
                 execute(request, ExtensionProvider::Rust)

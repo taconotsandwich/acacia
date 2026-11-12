@@ -1,12 +1,10 @@
 //! A `Zone2D`'s authored fields across the scripting boundary.
 
-use acacia_scripting_core::{FfiEntity, FfiZone2D, FfiZoneShape2D, StatusCode};
+use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::{FfiEntity, FfiZone2D, FfiZoneShape2D, StatusCode, report};
 use acacia_zone::{Zone2D, ZoneShape2D};
 
-use super::{
-    check_common, invalid, is_length, null_pointer, profile_bytes, profile_id, read_zone,
-    write_zone,
-};
+use super::{check_common, invalid, is_length, profile_bytes, profile_id, read_zone, write_zone};
 
 const MISSING: &str = "entity has no Zone2D";
 
@@ -46,30 +44,19 @@ fn encode(zone: &Zone2D) -> FfiZone2D {
 }
 
 /// Read a 2D zone's authored fields.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiZone2D`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: *mut FfiZone2D) -> StatusCode {
-    unsafe { read_zone::<Zone2D, _>(entity, out, MISSING, encode) }
+pub extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: Out<'_, FfiZone2D>) -> StatusCode {
+    read_zone::<Zone2D, _>(entity, out, MISSING, encode)
 }
 
 /// Update a 2D zone's authored fields in place. Never inserts the
 /// component: a missing zone is reported.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiZone2D`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_zone2d_set(
-    entity: FfiEntity,
-    data: *const FfiZone2D,
-) -> StatusCode {
-    if data.is_null() {
-        return null_pointer();
-    }
-    let data = unsafe { *data };
+pub extern "C" fn acacia_zone2d_set(entity: FfiEntity, data: In<'_, FfiZone2D>) -> StatusCode {
+    let data = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     let shape = match decode(&data) {
         Ok(shape) => shape,
         Err(status) => return status,

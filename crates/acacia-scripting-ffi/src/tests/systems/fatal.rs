@@ -31,7 +31,6 @@ fn hook_update_reports_fatal(_gc: u64, entity_bits: u64, _dt: f32) {
 /// guarantee, exercised end-to-end through `script_update`.
 #[test]
 fn fatal_report_halts_dispatch_before_next_callback() {
-    clear_world_ptr();
     reset_counts();
     script_fatal::clear();
     FATAL_UPDATE_COUNT.with(|c| c.set(0));
@@ -84,7 +83,6 @@ fn fatal_report_halts_dispatch_before_next_callback() {
         "the panic path consumes the record, leaving the thread-local clean"
     );
 
-    clear_world_ptr();
     script_fatal::clear();
 }
 
@@ -93,7 +91,6 @@ fn fatal_report_halts_dispatch_before_next_callback() {
 /// when a fatal bailed dispatch).
 #[test]
 fn fatal_during_start_leaves_scripts_unstarted() {
-    clear_world_ptr();
     reset_counts();
     script_fatal::clear();
     FATAL_UPDATE_COUNT.with(|c| c.set(0));
@@ -124,6 +121,5 @@ fn fatal_during_start_leaves_scripts_unstarted() {
         "a fatal during Start must leave the script unstarted, exactly like the per-script path"
     );
 
-    clear_world_ptr();
     script_fatal::clear();
 }

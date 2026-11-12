@@ -8,3 +8,6 @@ publish = false
 acacia-dev-support = { path = "../acacia-dev-support" }
 half.workspace = true
 sha2.workspace = true
+
+[lints]
+workspace = true

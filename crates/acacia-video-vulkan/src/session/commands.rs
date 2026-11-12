@@ -81,7 +81,7 @@ impl CommandRecorder<'_> {
             .iter()
             .map(|reference| picture_resource(reference.resource, reference.extent))
             .collect::<Vec<_>>();
-        let reference_dpb_infos = record
+        let mut reference_dpb_infos = record
             .references
             .iter()
             .map(|reference| {
@@ -91,25 +91,23 @@ impl CommandRecorder<'_> {
         let reference_slots = record
             .references
             .iter()
-            .enumerate()
-            .map(|(index, reference)| {
-                let mut slot = vk::VideoReferenceSlotInfoKHR::default()
+            .zip(&reference_resources)
+            .zip(&mut reference_dpb_infos)
+            .map(|((reference, resource), dpb_info)| {
+                vk::VideoReferenceSlotInfoKHR::default()
                     .slot_index(reference.slot_index as i32)
-                    .picture_resource(&reference_resources[index]);
-                slot.p_next = (&reference_dpb_infos[index]
-                    as *const vk::VideoDecodeAV1DpbSlotInfoKHR<'_>)
-                    .cast();
-                slot
+                    .picture_resource(resource)
+                    .push_next(dpb_info)
             })
             .collect::<Vec<_>>();
 
         let setup_resource = picture_resource(record.setup.resource, record.setup.extent);
-        let setup_dpb_info =
+        let mut setup_dpb_info =
             vk::VideoDecodeAV1DpbSlotInfoKHR::default().std_reference_info(&record.setup.info);
-        let mut setup_slot = vk::VideoReferenceSlotInfoKHR::default()
+        let setup_slot = vk::VideoReferenceSlotInfoKHR::default()
             .slot_index(record.setup.slot_index as i32)
-            .picture_resource(&setup_resource);
-        setup_slot.p_next = (&setup_dpb_info as *const vk::VideoDecodeAV1DpbSlotInfoKHR<'_>).cast();
+            .picture_resource(&setup_resource)
+            .push_next(&mut setup_dpb_info);
 
         // The setup picture is a DPB resource binding too. A negative slot
         // index binds its previously unassociated image subresource into the
@@ -146,14 +144,14 @@ impl CommandRecorder<'_> {
             .tile_offsets(record.tile_offsets)
             .tile_sizes(record.tile_sizes);
         let dst_resource = picture_resource(record.output, record.coded_extent);
-        let mut decode_info = vk::VideoDecodeInfoKHR::default()
+        let decode_info = vk::VideoDecodeInfoKHR::default()
             .src_buffer(record.bitstream_buffer)
             .src_buffer_offset(0)
             .src_buffer_range(record.bitstream_range)
             .dst_picture_resource(dst_resource)
             .setup_reference_slot(&setup_slot)
-            .reference_slots(&reference_slots);
-        decode_info.p_next = (&mut av1_picture as *mut vk::VideoDecodeAV1PictureInfoKHR<'_>).cast();
+            .reference_slots(&reference_slots)
+            .push_next(&mut av1_picture);
         // SAFETY: all pNext structures, tile arrays, resources, and reference
         // arrays remain alive for vkCmdDecodeVideoKHR; their handles were made
         // for this session and command-buffer queue family.

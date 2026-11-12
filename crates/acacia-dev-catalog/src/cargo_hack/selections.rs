@@ -11,6 +11,7 @@ pub(super) fn bare(package: &str) -> Option<&'static [&'static str]> {
         | "acacia-collections"
         | "acacia-core"
         | "acacia-engine-identity"
+        | "acacia-ffi-abi"
         | "acacia-loader"
         | "acacia-reflect" => Some(&[]),
         "acacia-binary" => Some(&["typed-payload-encoding"]),

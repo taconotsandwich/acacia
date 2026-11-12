@@ -3,7 +3,6 @@ mod output;
 
 use std::{
     collections::BTreeSet,
-    ffi::OsString,
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
@@ -15,48 +14,24 @@ pub(super) use self::child::build_and_publish;
 pub(super) use self::output::{
     drain_worker_processes, path_entry_exists, read_bounded_regular_file, wait_for_worker_exit,
 };
-use super::super::executable_artifacts::ExecutableRole;
+use super::super::executable_artifacts::{
+    ExecutableLocations, ExecutableRole, acceptance_test_worker,
+};
 use super::super::{metadata_with, test_evidence_authority};
 use super::artifact::{PlatformBuildArtifact, PlatformBuildCase};
 use crate::{
     AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, CapabilityPreflightOutcome,
     CapabilityPreflightReason, ClockControl, ExecutionTarget, FixtureIdentity, FixtureSourceKind,
     FixtureWorkspace, GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter,
-    ScenarioCapability, ScenarioCompletionSink, ScenarioExecutionId, ScenarioMetadata,
-    ScenarioPlan, ScenarioScope, collect_host_capability_probes, contract::runner_capability,
-    identify_fixture_source, preflight_runner_capability_environment,
+    ScenarioAdapterResources, ScenarioCapability, ScenarioCompletionSink, ScenarioExecutionId,
+    ScenarioMetadata, ScenarioPlan, ScenarioScope, collect_host_capability_probes,
+    contract::runner_capability, identify_fixture_source, preflight_runner_capability_environment,
     validate_runner_capability_declaration_environment,
 };
 
 const FIXTURE_NAME: &str = "c11_platform_build";
 
 static PLATFORM_BUILD_SERIAL: Mutex<()> = Mutex::new(());
-
-struct EnvironmentGuard {
-    name: &'static str,
-    previous: Option<OsString>,
-}
-
-impl EnvironmentGuard {
-    fn install(name: &'static str, value: &Path) -> Self {
-        let previous = std::env::var_os(name);
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(name, value) };
-        Self { name, previous }
-    }
-}
-
-impl Drop for EnvironmentGuard {
-    fn drop(&mut self) {
-        if let Some(previous) = &self.previous {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::set_var(self.name, previous) };
-        } else {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var(self.name) };
-        }
-    }
-}
 
 pub(super) struct PlatformBuildScenario {
     source_identity: FixtureIdentity,
@@ -66,14 +41,15 @@ pub(super) struct PlatformBuildScenario {
 }
 
 impl PlatformBuildScenario {
-    fn new(case: PlatformBuildCase) -> Result<Self, String> {
+    fn new(case: PlatformBuildCase, executables: ExecutableLocations) -> Result<Self, String> {
         let decision = required_platform_decision(case)?;
-        Self::new_with_decision(case, decision)
+        Self::new_with_decision(case, decision, executables)
     }
 
     fn new_with_decision(
         case: PlatformBuildCase,
         decision: CapabilityExecutionDecision,
+        executables: ExecutableLocations,
     ) -> Result<Self, String> {
         let expected_execution = execution_id(case)?;
         if decision.execution_id() != &expected_execution {
@@ -123,6 +99,7 @@ impl PlatformBuildScenario {
             }),
         )?;
         let mut scope = ScenarioScope::default();
+        scope.cleanup_resources = ScenarioAdapterResources::with_executables(executables);
         scope.install(plan)?;
         scope.install_fixture(workspace)?;
         Ok(Self {
@@ -174,7 +151,6 @@ pub(super) fn run_platform_build_scenario(
     case: PlatformBuildCase,
     inspect: impl FnOnce(&Path, &PlatformBuildArtifact) -> Result<(), String>,
 ) -> Result<(), String> {
-    let _environment = crate::executable_artifact::lock_test_environment();
     let _serial = PLATFORM_BUILD_SERIAL
         .lock()
         .map_err(|_| "platform-build serial execution lock is poisoned".to_owned())?;
@@ -183,20 +159,14 @@ pub(super) fn run_platform_build_scenario(
     let worker = worker_root
         .path()
         .join(ExecutableRole::AcceptanceTest.file_name());
-    fs::copy(
-        std::env::current_exe()
-            .map_err(|error| format!("resolve platform-build test executable: {error}"))?,
-        &worker,
-    )
-    .map_err(|error| format!("copy platform-build acceptance worker: {error}"))?;
+    fs::copy(acceptance_test_worker(), &worker)
+        .map_err(|error| format!("copy platform-build acceptance worker: {error}"))?;
     let worker = worker
         .canonicalize()
         .map_err(|error| format!("canonicalize platform-build acceptance worker: {error}"))?;
-    let _worker_environment = EnvironmentGuard::install(
-        ExecutableRole::AcceptanceTest.environment_variable(),
-        &worker,
-    );
-    let mut scenario = PlatformBuildScenario::new(case)?;
+    let executables = ExecutableLocations::read(|name| std::env::var_os(name))
+        .with(ExecutableRole::AcceptanceTest, worker);
+    let mut scenario = PlatformBuildScenario::new(case, executables)?;
     let outcome = scenario
         .run(case)
         .and_then(|artifact| inspect(scenario.root(), &artifact));
@@ -378,7 +348,11 @@ fn missing_containment_backend_cannot_reach_platform_scenario_spawn() {
         )
     }));
 
-    let error = match PlatformBuildScenario::new_with_decision(case, decision) {
+    let error = match PlatformBuildScenario::new_with_decision(
+        case,
+        decision,
+        ExecutableLocations::default(),
+    ) {
         Ok(_) => panic!("unavailable platform capability installed a positive scenario"),
         Err(error) => error,
     };

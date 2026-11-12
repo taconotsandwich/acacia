@@ -151,7 +151,7 @@ pub(crate) fn probe_vulkan(interop: Option<&VulkanInterop>) -> Result<ProbeSuppo
             ))
         })?;
     require_instance_proc(interop, c"vkGetPhysicalDeviceVideoCapabilitiesKHR")?;
-    let (capabilities, decode_flags, dpb_layout) = query_capabilities(interop, physical_device)?;
+    let (capabilities, decode_flags, dpb_layout) = query_capabilities(interop)?;
     require_synchronization2(interop, physical_device)?;
 
     let logical_missing = REQUIRED_DEVICE_EXTENSIONS
@@ -226,12 +226,11 @@ fn physical_extensions(
                 "could not enumerate extensions for physical device: {result:?}"
             ))
         })?;
+    // A name without a terminating NUL cannot equal any required extension.
     Ok(properties
         .iter()
-        .map(|property| {
-            // SAFETY: Vulkan extension names are fixed NUL-terminated arrays.
-            unsafe { CStr::from_ptr(property.extension_name.as_ptr()) }.to_owned()
-        })
+        .filter_map(|property| property.extension_name_as_c_str().ok())
+        .map(CStr::to_owned)
         .collect())
 }
 
@@ -277,30 +276,37 @@ fn queue_family_properties(
         )
     };
     let mut video_properties = vec![vk::QueueFamilyVideoPropertiesKHR::default(); count as usize];
-    let mut properties = vec![vk::QueueFamilyProperties2::default(); count as usize];
-    for (properties, video) in properties.iter_mut().zip(&mut video_properties) {
-        properties.p_next = std::ptr::from_mut(video).cast();
-    }
-    let capacity = count;
-    // SAFETY: both writable arrays have `capacity` initialized elements and
-    // every root points to its stable, initialized video-properties element.
-    unsafe {
-        (instance
-            .fp_v1_1()
-            .get_physical_device_queue_family_properties2)(
-            physical_device,
-            &mut count,
-            properties.as_mut_ptr(),
-        )
+    let families = {
+        let mut properties = video_properties
+            .iter_mut()
+            .map(|video| vk::QueueFamilyProperties2::default().push_next(video))
+            .collect::<Vec<_>>();
+        let capacity = count;
+        // SAFETY: the writable root array has `capacity` initialized elements,
+        // and each root's pNext is its own initialized video-properties element,
+        // which stays borrowed and alive until this synchronous query returns.
+        unsafe {
+            (instance
+                .fp_v1_1()
+                .get_physical_device_queue_family_properties2)(
+                physical_device,
+                &mut count,
+                properties.as_mut_ptr(),
+            )
+        };
+        let written = usize::try_from(count.min(capacity)).unwrap_or(properties.len());
+        properties
+            .iter()
+            .take(written)
+            .map(|properties| properties.queue_family_properties)
+            .collect::<Vec<_>>()
     };
-    let written = usize::try_from(count.min(capacity)).unwrap_or(properties.len());
-    properties
+    families
         .into_iter()
         .zip(video_properties)
-        .take(written)
-        .map(|(properties, video)| QueueFamilyCapabilities {
-            queue_flags: properties.queue_family_properties.queue_flags,
-            queue_count: properties.queue_family_properties.queue_count,
+        .map(|(family, video)| QueueFamilyCapabilities {
+            queue_flags: family.queue_flags,
+            queue_count: family.queue_count,
             codec_operations: video.video_codec_operations,
         })
         .collect()
@@ -353,12 +359,10 @@ fn require_synchronization2(
     }
     require_instance_proc(interop, c"vkGetPhysicalDeviceFeatures2")?;
     let mut synchronization2 = vk::PhysicalDeviceSynchronization2Features::default();
-    let mut features = vk::PhysicalDeviceFeatures2 {
-        p_next: std::ptr::from_mut(&mut synchronization2).cast(),
-        ..Default::default()
-    };
-    // SAFETY: the checked feature-query procedure belongs to this instance;
-    // the initialized pNext output chain remains writable and stable.
+    let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut synchronization2);
+    // SAFETY: the checked feature-query procedure belongs to this instance and
+    // the physical device to it; the borrowed pNext output node stays writable
+    // until this synchronous query returns.
     unsafe {
         interop
             .instance()
@@ -374,7 +378,6 @@ fn require_synchronization2(
 
 fn query_capabilities(
     interop: &VulkanInterop,
-    physical_device: vk::PhysicalDevice,
 ) -> Result<
     (
         VideoCapabilities,
@@ -383,50 +386,25 @@ fn query_capabilities(
     ),
     Unsupported,
 > {
-    let mut av1_profile = vk::VideoDecodeAV1ProfileInfoKHR::default()
-        .std_profile(StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN)
-        .film_grain_support(false);
-    let profile = vk::VideoProfileInfoKHR::default()
-        .video_codec_operation(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
-        .chroma_subsampling(vk::VideoChromaSubsamplingFlagsKHR::TYPE_420)
-        .luma_bit_depth(vk::VideoComponentBitDepthFlagsKHR::TYPE_8)
-        .chroma_bit_depth(vk::VideoComponentBitDepthFlagsKHR::TYPE_8)
-        .push_next(&mut av1_profile);
-    let mut decode_capabilities = vk::VideoDecodeCapabilitiesKHR::default();
-    let mut av1_capabilities = vk::VideoDecodeAV1CapabilitiesKHR {
-        p_next: (&mut decode_capabilities as *mut vk::VideoDecodeCapabilitiesKHR<'_>).cast(),
-        ..Default::default()
-    };
-    let mut capabilities = vk::VideoCapabilitiesKHR {
-        p_next: (&mut av1_capabilities as *mut vk::VideoDecodeAV1CapabilitiesKHR<'_>).cast(),
-        ..Default::default()
-    };
-    let loader = ash::khr::video_queue::Instance::new(interop.entry(), interop.instance());
-    // SAFETY: the profile pNext chain and writable capability chain remain
-    // alive for the call, and the proc address was checked before loading.
-    let result = unsafe {
-        (loader.fp().get_physical_device_video_capabilities_khr)(
-            physical_device,
-            &profile,
-            &mut capabilities,
-        )
-    };
-    if result != vk::Result::SUCCESS {
-        return Err(unsupported(format!(
+    let capabilities = interop.av1_decode_capabilities().map_err(|result| {
+        unsupported(format!(
             "physical device rejected AV1 Main 8-bit 4:2:0 in vkGetPhysicalDeviceVideoCapabilitiesKHR: {result:?}"
-        )));
-    }
-    let dpb_layout = DpbLayout::from_capabilities(capabilities.flags);
+        ))
+    })?;
     let copied = VideoCapabilities {
         min_bitstream_size_alignment: capabilities.min_bitstream_buffer_size_alignment.max(1),
         min_coded_extent: capabilities.min_coded_extent,
         max_coded_extent: capabilities.max_coded_extent,
         max_dpb_slots: capabilities.max_dpb_slots,
         max_active_reference_pictures: capabilities.max_active_reference_pictures,
-        max_level: av1_capabilities.max_level,
+        max_level: capabilities.max_level,
         std_header_version: capabilities.std_header_version,
     };
-    Ok((copied, decode_capabilities.flags, dpb_layout))
+    Ok((
+        copied,
+        capabilities.decode_flags,
+        DpbLayout::from_capabilities(capabilities.flags),
+    ))
 }
 
 fn require_instance_proc(interop: &VulkanInterop, name: &CStr) -> Result<(), Unsupported> {

@@ -48,6 +48,9 @@ fn mock_destroy_reenters_all_destroy_apis(gc: u64, entity_bits: u64) {
     let statuses = [
         crate::ffi::node::acacia_node_destroy(entity),
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity),
+        // SAFETY: `&entity` is a live `FfiEntity` local, one readable value for `count` 1, and
+        // `entity_batch_status` is a live one-element `StatusCode` array on this frame, the `count`
+        // writable slots the `# Safety` contract requires; neither escapes the call.
         unsafe {
             acacia_scripting_core::ffi::entity::acacia_entity_destroy_batch(
                 &entity,
@@ -56,6 +59,9 @@ fn mock_destroy_reenters_all_destroy_apis(gc: u64, entity_bits: u64) {
             )
         },
         entity_batch_status[0],
+        // SAFETY: `&entity` is a live `FfiEntity` local, one readable value for `count` 1, and
+        // `node_batch_status` is a live one-element `StatusCode` array on this frame, the `count`
+        // writable slots the `# Safety` contract requires; neither escapes the call.
         unsafe {
             crate::ffi::node::acacia_node_destroy_batch(&entity, node_batch_status.as_mut_ptr(), 1)
         },
@@ -64,7 +70,7 @@ fn mock_destroy_reenters_all_destroy_apis(gc: u64, entity_bits: u64) {
     SELF_DESTROY_STATUSES.with(|stored| stored.borrow_mut().extend(statuses));
 }
 
-unsafe extern "C" fn reject_teardown_dispatch(_packet_ptr: *mut u8, _packet_len: u32) -> u32 {
+extern "C" fn reject_teardown_dispatch(_packet_ptr: *mut u8, _packet_len: u32) -> u32 {
     u32::from(PacketStatus::InvalidPacket)
 }
 
@@ -75,25 +81,26 @@ fn deferred_sibling_teardown_cannot_requeue_retiring_source() {
 
     let mut world = setup_world_with_lifecycle();
     DESTROY_HOOK.with(|hook| hook.set(Some(mock_sibling_destroy_reenters_source)));
-    set_world_ptr(&mut world as *mut World);
+    let (sibling, source) = enter_world(&mut world, |_| {
+        register_type(TYPE_ID);
+        let source = acacia_entity_create();
+        let sibling = acacia_entity_create();
+        assert_eq!(
+            acacia_script_attach(source, TYPE_ID, GC_HANDLE),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_script_attach(sibling, TYPE_ID, FfiGCHandle(0xBEEF)),
+            StatusCode::Ok
+        );
+        reset_lifecycle_counts();
+        TEARDOWN_VICTIM.with(|value| value.set(Some(sibling)));
+        TEARDOWN_SOURCE.with(|value| value.set(Some(source)));
 
-    register_type(TYPE_ID);
-    let source = acacia_entity_create();
-    let sibling = acacia_entity_create();
-    assert_eq!(
-        acacia_script_attach(source, TYPE_ID, GC_HANDLE),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_script_attach(sibling, TYPE_ID, FfiGCHandle(0xBEEF)),
-        StatusCode::Ok
-    );
-    reset_lifecycle_counts();
-    TEARDOWN_VICTIM.with(|value| value.set(Some(sibling)));
-    TEARDOWN_SOURCE.with(|value| value.set(Some(source)));
-
-    assert_eq!(acacia_entity_destroy_deferred(source, 1.0), StatusCode::Ok);
-    clear_world_ptr();
+        assert_eq!(acacia_entity_destroy_deferred(source, 1.0), StatusCode::Ok);
+        (sibling, source)
+    })
+    .expect("no world is bound");
     world.tick_delayed_destroys(1.0);
 
     assert_eq!(REENTRANT_DESTROY_COUNT.with(Cell::get), 2);
@@ -128,24 +135,26 @@ fn node_destroy_reentry_is_idempotent_across_scalar_and_batch_apis() {
 
     let mut world = setup_world_with_lifecycle();
     DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_reenters_all_destroy_apis)));
-    set_world_ptr(&mut world as *mut World);
+    let (entity, node) = enter_world(&mut world, |scope| {
+        register_type(TYPE_ID);
+        let node =
+            scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
+        let entity = FfiEntity::from(node);
+        assert_eq!(
+            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+            StatusCode::Ok
+        );
+        reset_lifecycle_counts();
+        reset_transactional_teardown();
 
-    register_type(TYPE_ID);
-    let node = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
-    let entity = FfiEntity::from(node);
-    assert_eq!(
-        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-        StatusCode::Ok
-    );
-    reset_lifecycle_counts();
-    reset_transactional_teardown();
-
-    assert!(clear_world_ptr());
+        (entity, node)
+    })
+    .expect("no world is bound");
     assert!(crate::systems::run_script_dispatch_scope(
         &mut world,
-        |_| {
+        |world| {
             assert_eq!(
-                crate::ffi::node::acacia_node_destroy(entity),
+                cross_world(world, || crate::ffi::node::acacia_node_destroy(entity)),
                 StatusCode::Ok
             );
         }
@@ -159,22 +168,22 @@ fn node_destroy_reentry_is_idempotent_across_scalar_and_batch_apis() {
         vec![StatusCode::Ok; 6]
     );
     assert!(!world.is_alive(node));
-    assert!(set_world_ptr(&mut world as *mut World));
-    assert_eq!(
-        crate::ffi::node::acacia_node_destroy(entity),
-        StatusCode::EntityDead
-    );
-    assert_eq!(
-        acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity),
-        StatusCode::EntityDead
-    );
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            crate::ffi::node::acacia_node_destroy(entity),
+            StatusCode::EntityDead
+        );
+        assert_eq!(
+            acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity),
+            StatusCode::EntityDead
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn rejected_teardown_unmarks_entity_for_retry() {
     reset_lifecycle_counts();
-    clear_world_ptr();
     let mut world = World::new();
     world.insert_resource(ScriptDispatcher {
         dispatch_packet: Some(reject_teardown_dispatch),
@@ -204,29 +213,31 @@ fn rejected_teardown_unmarks_entity_for_retry() {
     assert!(!world.is_alive(entity));
     assert_eq!(destroyed_entities(), vec![FfiEntity::from(entity).0]);
     assert!(!crate::systems::is_entity_retiring(&world, entity));
-    clear_world_ptr();
 }
 
 #[test]
 fn different_world_dispatch_rejection_keeps_entity_retryable() {
     reset_lifecycle_counts();
     let mut world_b = setup_world_with_lifecycle();
-    set_world_ptr(&mut world_b as *mut World);
-    register_type(TYPE_ID);
-    let entity = acacia_entity_create();
-    assert_eq!(
-        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-        StatusCode::Ok
-    );
-    reset_lifecycle_counts();
-    clear_world_ptr();
+    let entity = enter_world(&mut world_b, |_| {
+        register_type(TYPE_ID);
+        let entity = acacia_entity_create();
+        assert_eq!(
+            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+            StatusCode::Ok
+        );
+        reset_lifecycle_counts();
+        entity
+    })
+    .expect("no world is bound");
 
     let mut world_a = World::new();
-    set_world_ptr(&mut world_a as *mut World);
-    let rejected = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        world_b.despawn(acacia_core::Entity::from(entity));
-    }));
-    clear_world_ptr();
+    let rejected = enter_world(&mut world_a, |_| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            world_b.despawn(acacia_core::Entity::from(entity));
+        }))
+    })
+    .expect("no world is bound");
 
     assert!(rejected.is_err());
     assert!(world_b.is_alive(acacia_core::Entity::from(entity)));
@@ -238,5 +249,4 @@ fn different_world_dispatch_rejection_keeps_entity_retryable() {
     assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
     assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
     assert_eq!(destroyed_entities(), vec![entity.0]);
-    clear_world_ptr();
 }

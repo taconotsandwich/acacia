@@ -15,7 +15,7 @@ fn wrong_domain_reports_domain_mismatch() {
 #[test]
 fn wrong_domain_version_reports_domain_version() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    builder.graph.domain_version = 2;
+    builder.graph.domain_version = u32::MAX;
     assert_code(&builder, "animation3d.domain_version");
 }
 

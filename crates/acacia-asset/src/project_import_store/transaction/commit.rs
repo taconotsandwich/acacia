@@ -223,7 +223,7 @@ impl ProjectImportWrite {
                     )
                 };
                 result.map_err(|cause| AssetRegistryError::ManifestOutputRejected {
-                    object_path: self.layout.object(&output.object_sha256),
+                    object_path: self.layout.object(&output.object_sha256).into_boxed_path(),
                     stage,
                     target_role: manifest.target().role().as_str(),
                     target_key: target_key.into(),

@@ -25,6 +25,10 @@ pub mod application;
 mod asset_data;
 mod boot;
 mod config;
+#[cfg(not(target_arch = "wasm32"))]
+mod env_overrides;
+#[cfg(not(target_arch = "wasm32"))]
+pub use env_overrides::EnvOverrides;
 #[cfg(feature = "scripting")]
 mod coreclr_host;
 mod error;
@@ -410,17 +414,16 @@ fn run_headless_app_once(app: App) -> Result<i32, ShutdownFailure> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn run_headless_once() -> Result<i32, HeadlessRunError> {
-    let app = build_app(AppBoot::default()).map_err(HeadlessRunError::from)?;
+pub fn run_headless_once(boot: AppBoot<'_>) -> Result<i32, HeadlessRunError> {
+    let app = build_app(boot).map_err(HeadlessRunError::from)?;
     run_headless_app_once(app).map_err(HeadlessRunError::Shutdown)
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
-pub fn run_server() -> Result<i32, String> {
+pub fn run_server(boot: AppBoot<'_>) -> Result<i32, String> {
     init_logging();
-    let report =
-        server_loop::run(build_app(AppBoot::default()).map_err(|error| error.to_string())?)
-            .map_err(|error| error.to_string())?;
+    let report = server_loop::run(build_app(boot).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?;
     tracing::info!(
         ticks = report.ticks,
         dropped_ticks = report.dropped_ticks,
@@ -466,11 +469,18 @@ pub fn run_native(boot: AppBoot<'_>) -> Result<i32, NativeRunError> {
     Ok(exit.exit_code().unwrap_or(0))
 }
 
+/// The overrides the C entry points below read from their process
+/// environment, the one place this library does.
+#[cfg(not(target_arch = "wasm32"))]
+fn process_overrides() -> EnvOverrides {
+    EnvOverrides::read(|name| std::env::var_os(name))
+}
+
 #[unsafe(no_mangle)]
 #[cfg(not(target_arch = "wasm32"))]
 pub extern "C" fn acacia_runtime_entry() -> i32 {
     init_logging();
-    match run_headless_once() {
+    match run_headless_once(AppBoot::default().overrides(process_overrides())) {
         Ok(exit_code) => exit_code,
         Err(error) => {
             tracing::error!("acacia runtime failed: {error}");
@@ -486,7 +496,7 @@ pub extern "C" fn acacia_runtime_entry() -> i32 {
 ))]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
-    match run_native(AppBoot::default()) {
+    match run_native(AppBoot::default().overrides(process_overrides())) {
         Ok(exit_code) => exit_code,
         Err(error) => {
             tracing::error!("acacia runtime failed: {error}");
@@ -500,11 +510,14 @@ pub extern "C" fn acacia_runtime_run_native() -> i32 {
 fn android_main(android_app: acacia_winit::AndroidApp) {
     init_logging();
     android::prepare_temp_dir(&android_app);
-    // Extract APK-bundled assets to internal storage and point
-    // `ACACIA_DATA_DIR` at them before `build_app` boots the project, since
-    // boot reads asset data and managed scripts from that directory.
-    android::prepare_assets(&android_app);
-    let app = match build_app(AppBoot::default()) {
+    // Extract APK-bundled assets to internal storage before `build_app` boots
+    // the project, since boot reads asset data and managed scripts from there.
+    let overrides = process_overrides();
+    let boot = match android::prepare_assets(&android_app, &overrides) {
+        Some(data_dir) => AppBoot::at(data_dir),
+        None => AppBoot::default().overrides(overrides),
+    };
+    let app = match build_app(boot) {
         Ok(app) => app,
         Err(error) => {
             tracing::error!("acacia runtime failed: {error}");

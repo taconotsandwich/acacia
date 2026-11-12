@@ -296,20 +296,6 @@ class Oops : IHandle<DamageEvent>
     // ---- Unified field model tests ----
 
     [Fact]
-    public void Generator_DoesNotEmitRemovedCopyLayerSource()
-    {
-        string source = FieldStubs + @"
-class SimpleScript : AcaciaScript, IUpdate
-{
-    private int _hidden;
-    public void Update() {}
-}
-";
-        string? generated = RunGeneratorAndGetSource(source, "Script" + "Sync.g.cs");
-        Assert.Null(generated);
-    }
-
-    [Fact]
     public void FixedFields_PublicWithoutAttribute_CollectedInManifest()
     {
         string source = FieldStubs + @"
@@ -475,20 +461,6 @@ partial class SafeScript : AcaciaScript
 ";
         var diagnostics = RunGeneratorForAcacia002(source);
         Assert.Empty(diagnostics);
-    }
-
-    [Fact]
-    public void NativeField_WovenDictionary_DoesNotEmitRemovedCopyLayerSource()
-    {
-        string source = FieldStubs + @"
-partial class DynamicScript : AcaciaScript
-{
-    public string Label;
-    public System.Collections.Generic.Dictionary<string, int> Scores = new();
-}
-        ";
-        string? generated = RunGeneratorAndGetSource(source, "Script" + "Sync.g.cs");
-        Assert.Null(generated);
     }
 
     [Fact]

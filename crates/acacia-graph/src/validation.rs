@@ -39,7 +39,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
         out.push(GraphDiagnostic::error(
             "graph.unsupported_format",
             format!(
-                "graph format version {} is unsupported; expected {GRAPH_FORMAT_VERSION}",
+                "graph document: unsupported version {}; expected {GRAPH_FORMAT_VERSION}",
                 graph.format_version
             ),
         ));

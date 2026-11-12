@@ -149,7 +149,7 @@ public class CollectionsSpatialMapTests
     [Fact]
     public void QuerySphere_RejectsInvalidInputsBeforeNativeCall()
     {
-        var map = SpatialMap<int>.WrapBorrowed((IntPtr)123);
+        var map = SpatialMap<int>.WrapBorrowed(123UL);
         int[] results = new int[1];
 
         Assert.Throws<ArgumentOutOfRangeException>(

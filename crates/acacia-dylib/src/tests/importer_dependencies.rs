@@ -89,20 +89,39 @@ fn macho_checks_dependencies_and_embedded_search_paths() {
     for is_64 in [false, true] {
         std::fs::write(
             &path,
-            macho_image(is_64, false, "/usr/lib/libSystem.B.dylib"),
+            macho_image(is_64, macho::LC_LOAD_DYLIB, "/usr/lib/libSystem.B.dylib"),
         )
         .unwrap();
         validate_importer_dependencies(&path).unwrap();
         std::fs::write(
             &path,
-            macho_image(is_64, false, "@loader_path/libprivate.dylib"),
+            macho_image(is_64, macho::LC_LOAD_DYLIB, "@loader_path/libprivate.dylib"),
         )
         .unwrap();
         assert_private_dependency(&path, "@loader_path/libprivate.dylib");
-        std::fs::write(&path, macho_image(is_64, true, "@loader_path")).unwrap();
+        std::fs::write(&path, macho_image(is_64, macho::LC_RPATH, "@loader_path")).unwrap();
         assert!(
             matches!(validate_importer_dependencies(&path), Err(ImporterDependencyError::UnsupportedSearchPath { search_path, .. }) if search_path == "@loader_path")
         );
+    }
+}
+
+#[test]
+fn macho_accepts_legacy_library_and_loader_environment_commands() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("importer.dylib");
+    for is_64 in [false, true] {
+        for (command, name) in [
+            (macho::LC_LOADFVMLIB, "/usr/lib/libfvm.dylib"),
+            (macho::LC_PREBOUND_DYLIB, "/usr/lib/libprebound.dylib"),
+            (
+                macho::LC_DYLD_ENVIRONMENT,
+                "DYLD_LIBRARY_PATH=@loader_path/private",
+            ),
+        ] {
+            std::fs::write(&path, macho_image(is_64, command, name)).unwrap();
+            validate_importer_dependencies(&path).unwrap();
+        }
     }
 }
 
@@ -143,18 +162,27 @@ fn sibling_dependency_is_rejected_when_present_changed_or_missing() {
         ],
     );
     {
-        // SAFETY: This fixture exports the exact C function signature below.
+        // SAFETY: `importer` is the plain C shared object compiled above, with no user
+        // constructors, and its `$ORIGIN` helper has none either, so loading it runs no user
+        // initializer code.
         let library = unsafe { libloading::Library::new(&importer) }.unwrap();
         let probe =
+            // SAFETY: `importer_probe` is defined above as `int importer_probe(void)`, which is
+            // exactly `unsafe extern "C" fn() -> i32` on this target; the `Symbol` borrows
+            // `library`, which lives to the end of this block.
             unsafe { library.get::<unsafe extern "C" fn() -> i32>(b"importer_probe\0") }.unwrap();
+        // SAFETY: `probe` was resolved with its exact C signature, takes no arguments, and only
+        // returns `acacia_helper()`, which is `42` from the helper loaded through `$ORIGIN`;
+        // `library` keeps both images mapped for the call.
         assert_eq!(unsafe { probe() }, 42);
     }
     assert_private_dependency(&importer, "libacacia_private_helper.so");
     #[cfg(feature = "native-importer")]
     {
         let digest = acacia_asset::hash_file(&importer).unwrap();
-        let error = crate::FunctionRegistry::new()
-            .load_verified(&importer, &digest)
+        // SAFETY: `importer` is the plain C shared object compiled above, with no user
+        // constructors, and the dependency check refuses it before it is mapped.
+        let error = unsafe { crate::FunctionRegistry::new().load_verified(&importer, &digest) }
             .unwrap_err();
         assert!(matches!(
             error,
@@ -209,10 +237,16 @@ fn self_contained_image_loads_from_snapshot_but_search_paths_are_rejected() {
     let copied = snapshot.path().join("importer.so");
     std::fs::copy(&importer, &copied).unwrap();
     validate_importer_dependencies(&copied).unwrap();
-    // SAFETY: This fixture exports the exact C function signature below.
+    // SAFETY: `copied` is a byte copy of the plain C shared object compiled above, which has no
+    // user constructors and no dependencies, so loading it runs no user initializer code.
     let library = unsafe { libloading::Library::new(&copied) }.unwrap();
     let probe =
+        // SAFETY: The C source above defines `int importer_probe(void)`, matching the requested
+        // `unsafe extern "C" fn() -> i32`; `probe` borrows `library` and its last use is before
+        // `drop(library)` below.
         unsafe { library.get::<unsafe extern "C" fn() -> i32>(b"importer_probe\0") }.unwrap();
+    // SAFETY: `probe` has its exact C signature, takes no arguments, and returns the constant `42`;
+    // `library` is still loaded here, since it is dropped only on the next line.
     assert_eq!(unsafe { probe() }, 42);
     drop(library);
     compile_shared(&source, &importer, &["-Wl,-rpath,$ORIGIN"]);
@@ -296,9 +330,13 @@ fn pe_forwarded_image(is_64: bool, target: &str) -> Vec<u8> {
     data
 }
 
-fn macho_image(is_64: bool, rpath: bool, name: &str) -> Vec<u8> {
+fn macho_image(is_64: bool, command: macho::LoadCommandType, name: &str) -> Vec<u8> {
     let header_size = if is_64 { 32 } else { 28 };
-    let name_offset = if rpath { 12 } else { 24 };
+    let name_offset = match command {
+        macho::LC_LOAD_DYLIB => 24,
+        macho::LC_LOADFVMLIB | macho::LC_PREBOUND_DYLIB => 20,
+        _ => 12,
+    };
     let command_size = (name_offset + name.len() + 1 + 7) & !7;
     let mut data = vec![0; header_size + command_size];
     u32_at(&mut data, 0, if is_64 { 0xfeedfacf } else { 0xfeedface });
@@ -306,7 +344,7 @@ fn macho_image(is_64: bool, rpath: bool, name: &str) -> Vec<u8> {
     u32_at(&mut data, 12, 6);
     u32_at(&mut data, 16, 1);
     u32_at(&mut data, 20, command_size as u32);
-    u32_at(&mut data, header_size, if rpath { 0x8000001c } else { 0xc });
+    u32_at(&mut data, header_size, command.0);
     u32_at(&mut data, header_size + 4, command_size as u32);
     u32_at(&mut data, header_size + 8, name_offset as u32);
     let start = header_size + name_offset;

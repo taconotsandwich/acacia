@@ -1,9 +1,10 @@
 use acacia_loader::AssetServer;
 use acacia_mesh::{Mesh, capsule_mesh, cube_mesh, encode_mesh, plane_mesh, sphere_mesh};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{IdIn, required};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, report};
 
-use super::asset_id_from_ptr;
+use super::asset_id;
 
 pub const PRIMITIVE_KIND_CUBE: u8 = 0;
 pub const PRIMITIVE_KIND_PLANE: u8 = 1;
@@ -29,24 +30,18 @@ fn build_primitive(kind: u8, param0: u32, param1: u32) -> Option<Mesh> {
 /// `kind` selects the primitive (0=cube, 1=plane, 2=sphere, 3=capsule).
 /// `param0`/`param1` are subdivision counts for sphere (sectors, rings) and
 /// capsule (sectors, half_stacks); they are ignored for cube and plane.
-///
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 readable bytes holding the mesh UUID
-/// (big-endian, matching `uuid::Uuid::as_bytes`). Must not be null.
+/// `asset_id_ptr` holds the mesh UUID (big-endian, matching `uuid::Uuid::as_bytes`).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_mesh_create_primitive(
+pub extern "C" fn acacia_mesh_create_primitive(
     kind: u8,
     param0: u32,
     param1: u32,
-    asset_id_ptr: *const u8,
+    asset_id_ptr: IdIn<'_>,
 ) -> StatusCode {
-    if asset_id_ptr.is_null() {
-        set_last_error("null asset id pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let asset_id = unsafe { asset_id_from_ptr(asset_id_ptr) };
+    let asset_id = match required(asset_id_ptr) {
+        Ok(bytes) => asset_id(bytes),
+        Err(err) => return report("asset_id_ptr", err),
+    };
 
     let Some(mesh) = build_primitive(kind, param0, param1) else {
         set_last_error("unknown primitive kind");

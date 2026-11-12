@@ -21,3 +21,6 @@ acacia-gpu = { path = "../acacia-gpu" }
 # runtime dependency above keeps gated behind `authoring`.
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 tempfile.workspace = true
+
+[lints]
+workspace = true

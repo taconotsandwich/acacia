@@ -27,3 +27,6 @@ insta = { workspace = true }
 [[bench]]
 name = "resolver_cycles"
 harness = false
+
+[lints]
+workspace = true

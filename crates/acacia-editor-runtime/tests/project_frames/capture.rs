@@ -216,6 +216,9 @@ fn built_data(project: &Path) -> PathBuf {
 /// Frame `frame` of the Game View, with Play paused at entry and stepped one
 /// frame at a time through the play child `ACACIA_PLAY_CHILD_PATH` names.
 pub(super) fn play(project: &Path, frame: u32) -> Vec<u8> {
+    // This capture stands in for the editor: it takes the managed editor
+    // build the harness staged as the editor's entry point takes the user's.
+    acacia_editor::project::EnvOverrides::read(|name| std::env::var_os(name)).install();
     let mut state = EditorState::default();
     acacia_editor::project::open_project_into_state(&mut state, project)
         .expect("open the project and import it for the editor");

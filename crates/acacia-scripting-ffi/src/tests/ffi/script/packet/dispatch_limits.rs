@@ -90,19 +90,18 @@ fn physics_reverse_scope_commits_visible_rid_and_epoch_changes_for_collision_and
 fn dispatch_expiry_aborts_unfinished_transactions_without_visible_changes() {
     let mut fixture = Fixture::new(false);
     let initial_fixed = fixture.fixed_a();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
-    let prepared = exchange(prepare_packet(fixture.owner_a, 1, 20, 512));
+    let prepared = exchange(
+        &mut fixture.world,
+        prepare_packet(fixture.owner_a, 1, 20, 512),
+    );
     let transaction_id = prepared.header().transaction_id;
     assert_ne!(transaction_id, 0);
 
     abort_expired_transactions(&mut fixture.world, DISPATCH_SERIAL);
-    let missing = exchange(transaction_header(
-        Opcode::FetchPrepared,
-        21,
-        transaction_id,
-        256,
-    ));
+    let missing = exchange(
+        &mut fixture.world,
+        transaction_header(Opcode::FetchPrepared, 21, transaction_id, 256),
+    );
     assert_eq!(missing.header().status, PacketStatus::TransactionNotFound);
     assert_eq!(fixture.fixed_a(), initial_fixed);
     assert!(
@@ -121,13 +120,14 @@ fn active_transaction_limit_is_enforced_without_mutating_sources() {
     for _ in 1..=64 {
         owners.push(fixture.add_script_a_entity());
     }
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
     for (index, owner) in owners.iter().take(64).enumerate() {
-        let response = exchange(prepare_packet(*owner, 1, 100 + index as u64, 512));
+        let response = exchange(
+            &mut fixture.world,
+            prepare_packet(*owner, 1, 100 + index as u64, 512),
+        );
         assert_eq!(response.header().status, PacketStatus::Ok);
     }
-    let limited = exchange(prepare_packet(owners[64], 1, 200, 512));
+    let limited = exchange(&mut fixture.world, prepare_packet(owners[64], 1, 200, 512));
     assert_eq!(limited.header().status, PacketStatus::LimitExceeded);
     for owner in owners {
         assert!(
@@ -142,10 +142,11 @@ fn active_transaction_limit_is_enforced_without_mutating_sources() {
 #[test]
 fn malformed_and_stale_prepare_responses_match_return_status_and_fatality() {
     let mut fixture = Fixture::new(false);
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let stale = exchange_with_return(prepare_packet(fixture.owner_a, 2, 300, 512));
+    let stale = exchange_with_return(
+        &mut fixture.world,
+        prepare_packet(fixture.owner_a, 2, 300, 512),
+    );
     assert_eq!(stale.0, u32::from(PacketStatus::RevisionConflict));
     assert_eq!(stale.1.header().status, PacketStatus::RevisionConflict);
     assert_ne!(stale.1.header().flags & PACKET_FLAG_FATAL, 0);
@@ -163,7 +164,7 @@ fn malformed_and_stale_prepare_responses_match_return_status_and_fatality() {
     malformed[128..136].copy_from_slice(&source.external_table_owner_id.to_le_bytes());
     malformed[136..140].copy_from_slice(&source.patches_offset.to_le_bytes());
     malformed[140..144].copy_from_slice(&source.patch_count.to_le_bytes());
-    let malformed = exchange_with_return(malformed);
+    let malformed = exchange_with_return(&mut fixture.world, malformed);
     assert_eq!(malformed.0, u32::from(PacketStatus::InvalidPacket));
     assert_eq!(malformed.1.header().status, PacketStatus::InvalidPacket);
     assert_eq!(malformed.1.header().flags & PACKET_FLAG_FATAL, 0);

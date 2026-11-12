@@ -1,5 +1,3 @@
-use acacia_scripting_core::StatusCode;
-
 use acacia_core::AssetId;
 use acacia_gpu::{Handle as GpuHandle, RuntimeTexture};
 use acacia_image::Texture;
@@ -15,21 +13,9 @@ pub(super) fn material_id_from_halves(lo: u64, hi: u64) -> MaterialId {
     MaterialId(AssetId::from_uuid(uuid::Uuid::from_u128(uuid_u128)))
 }
 
-pub(super) unsafe fn asset_id_from_ptr(ptr: *const u8) -> Result<Option<AssetId>, StatusCode> {
-    if ptr.is_null() {
-        return Err(StatusCode::InvalidArgument);
-    }
-
-    // SAFETY: the caller guarantees `ptr` points to 16 readable bytes; null
-    // returned above.
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, 16) };
-    if bytes.iter().all(|b| *b == 0) {
-        return Ok(None);
-    }
-
-    Ok(Some(AssetId::from_uuid(uuid::Uuid::from_bytes(
-        bytes.try_into().unwrap(),
-    ))))
+/// Reads a 16-byte asset id where all zeros means "no asset".
+pub(super) fn optional_asset_id(bytes: &[u8; 16]) -> Option<AssetId> {
+    (*bytes != [0; 16]).then(|| AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)))
 }
 
 pub(super) fn pipeline_kind_to_u8(kind: MaterialPipelineKind) -> u8 {
@@ -128,7 +114,7 @@ pub(super) fn set_material_base_runtime_texture(
     mat_id: MaterialId,
     texture: Option<u64>,
 ) -> bool {
-    let texture = texture.map(|bits| unsafe { GpuHandle::<RuntimeTexture>::from_bits(bits) });
+    let texture = texture.map(GpuHandle::<RuntimeTexture>::from_bits);
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
         mat.albedo_texture = None;
         mat.albedo_runtime_texture = texture;

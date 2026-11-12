@@ -1,4 +1,5 @@
 use super::*;
+use acacia_scripting_core::abi::Out;
 
 #[test]
 fn managed_rebind_observation_preserves_the_rust_completion_event() {
@@ -25,13 +26,25 @@ path="Keyboard/Space"
     app.add_resource(input);
     app.add_plugin(acacia_input::InputPlugin);
     app.update();
-    let mut key = super::super::bindings::empty_key();
-    set_world_ptr(&mut app.world);
-    let status =
-        unsafe { acacia_input_binding_resolve(0, action.0, std::ptr::null(), 0, 0, 0, &mut key) };
-    let handle = unsafe { acacia_input_rebind_start(&key, 0, 0.0, 0) };
-    clear_world_ptr();
-    assert_eq!(status, StatusCode::Ok);
+    let handle = enter_world(&mut app.world, |_| {
+        let mut key = super::super::bindings::empty_key();
+        // SAFETY: `scheme_len` is 0, the documented case in which `scheme_ptr` may be null, so the
+        // export reads no scheme bytes; `key` is a local borrowed exclusively for the out slot.
+        let status = unsafe {
+            acacia_input_binding_resolve(
+                0,
+                action.0,
+                std::ptr::null(),
+                0,
+                0,
+                0,
+                Out::from(&mut key),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        acacia_input_rebind_start(Some(&key), 0, 0.0, 0)
+    })
+    .expect("no world is bound");
     assert_ne!(handle, 0);
     let mut provider = acacia_input::provider::MockProvider::with_keyboard_and_mouse();
     provider.enqueue(QueuedInputEvent {
@@ -48,10 +61,12 @@ path="Keyboard/Space"
         candidate: 0,
         swapped: super::super::bindings::empty_key(),
     };
-    set_world_ptr(&mut app.world);
-    let first = unsafe { acacia_input_rebind_get_state(0, handle, &mut state) };
-    let second = unsafe { acacia_input_rebind_get_state(0, handle, &mut state) };
-    clear_world_ptr();
+    let (first, second) = enter_world(&mut app.world, |_| {
+        let first = acacia_input_rebind_get_state(0, handle, Out::from(&mut state));
+        let second = acacia_input_rebind_get_state(0, handle, Out::from(&mut state));
+        (first, second)
+    })
+    .expect("no world is bound");
     assert_eq!((first, second, state.status), (1, 1, 1));
     let events = app
         .world

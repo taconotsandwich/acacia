@@ -5,7 +5,7 @@
 /// error and that `re_resolve_callbacks` returns fresh function pointers.
 #[test]
 fn hot_reload_alc() {
-    use acacia_script_cs::hosting::reload::{full_reload, re_resolve_callbacks, ReloadCallbacks};
+    use acacia_script_cs::hosting::reload::{ReloadCallbacks, full_reload, re_resolve_callbacks};
 
     let (assembly_dll, _) = build_and_get_paths();
     let engine_dll = engine_dll_path();
@@ -50,8 +50,6 @@ fn nativeaot_parity_scenario() {
         "Weaver must emit the paired behavior manifest"
     );
     let _serial = serial();
-    let _field_map_path =
-        ScopedEnvironmentVariable::set("ACACIA_MANAGED_FIELD_MAP_PATH", field_map_path.as_os_str());
 
     let engine_project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
@@ -67,12 +65,17 @@ fn nativeaot_parity_scenario() {
     let nativeaot_runtime = NativeAotRuntime::load(&lib_path).expect("NativeAOT library must load");
     let mut world = World::new();
     world.insert_resource(ScriptTypeMap::new());
-    let world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-        .expect("NativeAOT initialization world context");
-    let (dispatcher, data_dispatcher) = nativeaot_runtime
-        .initialize(acacia_script_cs::hosting::abi::ManagedHostKind::Player)
-        .expect("NativeAOT initialize must succeed");
-    drop(world_guard);
+    let (data_dispatcher, dispatcher) =
+        acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+            let (dispatcher, data_dispatcher) = nativeaot_runtime
+                .initialize(
+                    acacia_script_cs::hosting::abi::ManagedHostKind::Player,
+                    Some(&field_map_path),
+                )
+                .expect("NativeAOT initialize must succeed");
+            (data_dispatcher, dispatcher)
+        })
+        .expect("no world is bound");
 
     assert!(
         world
@@ -108,10 +111,12 @@ fn position_trace_snapshot() {
     let frames: u32 = 10;
     let speed: f32 = 10.0;
 
-    let create_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover")
-        .expect("CreatePlayerMover must be resolvable");
-    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    // SAFETY: `CreatePlayerMover` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create_fn: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover") }
+            .expect("CreatePlayerMover must be resolvable");
 
     let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
@@ -187,7 +192,7 @@ fn position_trace_snapshot() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn hot_reload_preserves_state_and_applies_new_speed() {
-    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::enter_world;
 
     let (assembly_dll, _) = build_and_get_paths();
 
@@ -201,49 +206,64 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
     // Resolve hot-reload round-trip helpers
-    let create_tracked_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateTrackedPlayerMover")
-        .expect("CreateTrackedPlayerMover");
-    let create_tracked_fn: extern "C" fn() -> u64 =
-        unsafe { std::mem::transmute(create_tracked_ptr) };
+    // SAFETY: `CreateTrackedPlayerMover` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
+    let create_tracked_fn: extern "C" fn() -> u64 = unsafe {
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateTrackedPlayerMover")
+    }
+    .expect("CreateTrackedPlayerMover");
 
-    let serialize_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "SerializeTracked")
-        .expect("SerializeTracked");
-    let serialize_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(serialize_ptr) };
+    // SAFETY: `SerializeTracked` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let serialize_fn: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "SerializeTracked") }
+            .expect("SerializeTracked");
 
-    let deserialize_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "DeserializeTracked")
-        .expect("DeserializeTracked");
-    let deserialize_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(deserialize_ptr) };
+    // SAFETY: `DeserializeTracked` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let deserialize_fn: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "DeserializeTracked") }
+            .expect("DeserializeTracked");
 
-    let set_speed_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "SetPlayerMoverSpeed")
-        .expect("SetPlayerMoverSpeed");
-    let set_speed_fn: extern "C" fn(u64, f32) = unsafe { std::mem::transmute(set_speed_ptr) };
+    // SAFETY: `SetPlayerMoverSpeed` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let set_speed_fn: extern "C" fn(u64, f32) =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "SetPlayerMoverSpeed") }
+            .expect("SetPlayerMoverSpeed");
 
-    let get_speed_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "GetPlayerMoverSpeed")
-        .expect("GetPlayerMoverSpeed");
-    let get_speed_fn: extern "C" fn(u64) -> f32 = unsafe { std::mem::transmute(get_speed_ptr) };
+    // SAFETY: `GetPlayerMoverSpeed` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let get_speed_fn: extern "C" fn(u64) -> f32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "GetPlayerMoverSpeed") }
+            .expect("GetPlayerMoverSpeed");
 
     // Resolve start-counter helpers to verify Start() is not re-called
-    let create_tracked_counter_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateTrackedStartCounter")
-        .expect("CreateTrackedStartCounter");
-    let create_tracked_counter_fn: extern "C" fn() -> u64 =
-        unsafe { std::mem::transmute(create_tracked_counter_ptr) };
+    // SAFETY: `CreateTrackedStartCounter` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
+    let create_tracked_counter_fn: extern "C" fn() -> u64 = unsafe {
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateTrackedStartCounter")
+    }
+    .expect("CreateTrackedStartCounter");
 
-    let reset_start_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ResetStartCount")
-        .expect("ResetStartCount");
-    let reset_start_fn: extern "C" fn() = unsafe { std::mem::transmute(reset_start_ptr) };
+    // SAFETY: `ResetStartCount` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let reset_start_fn: extern "C" fn() =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ResetStartCount") }
+            .expect("ResetStartCount");
 
-    let get_start_count_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "GetStartCount")
-        .expect("GetStartCount");
+    // SAFETY: `GetStartCount` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
     let get_start_count_fn: extern "C" fn() -> i32 =
-        unsafe { std::mem::transmute(get_start_count_ptr) };
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "GetStartCount") }
+            .expect("GetStartCount");
 
     // --- Setup ---
 
@@ -325,12 +345,13 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     // world pointer; outside `script_update` the test installs it explicitly,
     // exactly like the dispatch loop does.
     {
-        let _world_scope =
-            enter_world_ptr(&mut world as *mut World).expect("ambient world must install");
-        assert!(
-            (get_speed_fn(gc_mover) - initial_speed).abs() < f32::EPSILON,
-            "woven Speed must read the store-seeded 5.0 after attach"
-        );
+        enter_world(&mut world, |_| {
+            assert!(
+                (get_speed_fn(gc_mover) - initial_speed).abs() < f32::EPSILON,
+                "woven Speed must read the store-seeded 5.0 after attach"
+            );
+        })
+        .expect("no world is bound");
     }
 
     // --- Simulated hot-reload: serialize -> mutate -> deserialize ---
@@ -347,13 +368,14 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     // Step 2: Mutate Speed through the woven property (writes fixed store bytes).
     let mutated_speed: f32 = 10.0;
     {
-        let _world_scope =
-            enter_world_ptr(&mut world as *mut World).expect("ambient world must install");
-        set_speed_fn(gc_mover, mutated_speed);
-        assert!(
-            (get_speed_fn(gc_mover) - mutated_speed).abs() < f32::EPSILON,
-            "speed must be 10.0 after mutation"
-        );
+        enter_world(&mut world, |_| {
+            set_speed_fn(gc_mover, mutated_speed);
+            assert!(
+                (get_speed_fn(gc_mover) - mutated_speed).abs() < f32::EPSILON,
+                "speed must be 10.0 after mutation"
+            );
+        })
+        .expect("no world is bound");
     }
 
     // Step 3: Deserialize. The snapshot has no woven fields, so the mutated
@@ -362,11 +384,8 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     let rc = deserialize_fn();
     assert_eq!(rc, 0, "DeserializeTracked must succeed");
 
-    let speed_after_deserialize = {
-        let _world_scope =
-            enter_world_ptr(&mut world as *mut World).expect("ambient world must install");
-        get_speed_fn(gc_mover)
-    };
+    let speed_after_deserialize =
+        { enter_world(&mut world, |_| get_speed_fn(gc_mover)).expect("no world is bound") };
     assert!(
         (speed_after_deserialize - mutated_speed).abs() < f32::EPSILON,
         "woven Speed is store-owned; deserialize must not clobber it: expected {} got {}",

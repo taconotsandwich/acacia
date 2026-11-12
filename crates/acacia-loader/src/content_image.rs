@@ -104,7 +104,7 @@ pub enum ContentImageError {
     #[error("invalid content image magic")]
     BadMagic,
     /// The image version is not supported.
-    #[error("unsupported content image version: {0}; expected v1")]
+    #[error("content image: unsupported version {0}; expected {CONTENT_IMAGE_VERSION}")]
     UnsupportedVersion(u32),
     /// The image structure or one of its declared lengths is malformed.
     #[error("malformed content image: {0}")]

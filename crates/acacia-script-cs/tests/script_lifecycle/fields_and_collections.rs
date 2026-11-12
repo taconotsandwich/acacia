@@ -1,44 +1,44 @@
 #[test]
 fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
-    use acacia_scripting_core::field_map::{
-        DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
-        FieldMapResource, DYNAMIC_TAG_STRING,
-    };
     use acacia_scripting_core::PendingScriptFields;
+    use acacia_scripting_core::field_map::{
+        DYNAMIC_TAG_STRING, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
+        FieldBlobEntry, FieldEntry, FieldMapResource,
+    };
 
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
+    // SAFETY: `CreateAwakeFieldReader` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let create: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "CreateAwakeFieldReader")
-                .expect("CreateAwakeFieldReader must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateAwakeFieldReader")
+    }
+    .expect("CreateAwakeFieldReader must be resolvable");
+    // SAFETY: `ResetAwakeFieldReader` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let reset: extern "C" fn() = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ResetAwakeFieldReader")
-                .expect("ResetAwakeFieldReader must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "ResetAwakeFieldReader")
+    }
+    .expect("ResetAwakeFieldReader must be resolvable");
+    // SAFETY: `GetAwakeObservedSpeed` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let observed_speed: extern "C" fn() -> f32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "GetAwakeObservedSpeed")
-                .expect("GetAwakeObservedSpeed must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "GetAwakeObservedSpeed")
+    }
+    .expect("GetAwakeObservedSpeed must be resolvable");
+    // SAFETY: `AwakeObservedDefaultLabel` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let observed_default_label: extern "C" fn() -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "AwakeObservedDefaultLabel")
-                .expect("AwakeObservedDefaultLabel must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "AwakeObservedDefaultLabel")
+    }
+    .expect("AwakeObservedDefaultLabel must be resolvable");
 
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
@@ -94,45 +94,51 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     );
     world.add_component(entity, pending);
 
-    let _world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-        .expect("ambient world must install");
-    let mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_DESTROY);
-    let register_status = unsafe {
-        acacia_script_cs::ffi::script::acacia_script_register_type(
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
+        let mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_DESTROY);
+        let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is the `'static` UTF-8 literal for `AwakeFieldReader` bound above, so
+        // `name_ptr` and `name_len` (its positive byte length, far below `i32::MAX`) cover exactly
+        // its bytes, as the `# Safety` section of `acacia_script_register_type` requires; the
+        // registry copies the name.
+        let register_status = unsafe {
+            acacia_script_cs::ffi::script::acacia_script_register_type(
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                fingerprint,
+                type_name.as_ptr(),
+                type_name.len() as i32,
+                mask.0,
+            )
+        };
+        assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+
+        reset();
+        let gc_handle = create();
+        assert_ne!(gc_handle, 0);
+        let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
             acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-            script_layout_fingerprint(&world, type_id),
-            type_name.as_ptr(),
-            type_name.len() as i32,
-            mask.0,
-        )
-    };
-    assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+            acacia_script_cs::types::FfiGCHandle(gc_handle),
+        );
+        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
+        assert_eq!(observed_speed(), 7.25);
+        assert_eq!(observed_default_label(), 1);
 
-    reset();
-    let gc_handle = create();
-    assert_ne!(gc_handle, 0);
-    let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
-        acacia_script_cs::types::FfiEntity(entity_bits),
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-        acacia_script_cs::types::FfiGCHandle(gc_handle),
-    );
-    assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
-    assert_eq!(observed_speed(), 7.25);
-    assert_eq!(observed_default_label(), 1);
-
-    let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
-        acacia_script_cs::types::FfiEntity(entity_bits),
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-    );
-    assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+        let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+        );
+        assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     use acacia_scripting_core::field_map::{
-        DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
-        FieldMapResource, DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_I32, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
+        FieldEntry, FieldMapResource,
     };
 
     let (assembly_dll, _) = build_and_get_paths();
@@ -140,27 +146,25 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let create: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "CreateRmwFieldScript")
-                .expect("CreateRmwFieldScript must be resolvable"),
-        )
-    };
-    let reset: extern "C" fn() = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ResetRmwFieldScript")
-                .expect("ResetRmwFieldScript must be resolvable"),
-        )
-    };
+    // SAFETY: `CreateRmwFieldScript` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreateRmwFieldScript") }
+            .expect("CreateRmwFieldScript must be resolvable");
+    // SAFETY: `ResetRmwFieldScript` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let reset: extern "C" fn() =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ResetRmwFieldScript") }
+            .expect("ResetRmwFieldScript must be resolvable");
+    // SAFETY: `RmwFieldScriptObserved` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let observed: extern "C" fn() -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "RmwFieldScriptObserved")
-                .expect("RmwFieldScriptObserved must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "RmwFieldScriptObserved")
+    }
+    .expect("RmwFieldScriptObserved must be resolvable");
 
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
@@ -209,33 +213,40 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     ]));
 
     let entity = world.spawn();
-    let world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-        .expect("ambient world must install");
-    let mask =
-        CallbackMask(CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY);
-    let register_status = unsafe {
-        acacia_script_cs::ffi::script::acacia_script_register_type(
+    let entity_bits = acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
+        let mask = CallbackMask(
+            CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY,
+        );
+        let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is the `'static` UTF-8 literal for `RmwFieldScript` bound above;
+        // `name_ptr` and `name_len` are its pointer and positive byte length (far below
+        // `i32::MAX`), which is exactly what the `# Safety` section of
+        // `acacia_script_register_type` asks for.
+        let register_status = unsafe {
+            acacia_script_cs::ffi::script::acacia_script_register_type(
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                fingerprint,
+                type_name.as_ptr(),
+                type_name.len() as i32,
+                mask.0,
+            )
+        };
+        assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+
+        reset();
+        let gc_handle = create();
+        assert_ne!(gc_handle, 0);
+        let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
             acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-            script_layout_fingerprint(&world, type_id),
-            type_name.as_ptr(),
-            type_name.len() as i32,
-            mask.0,
-        )
-    };
-    assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+            acacia_script_cs::types::FfiGCHandle(gc_handle),
+        );
+        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
 
-    reset();
-    let gc_handle = create();
-    assert_ne!(gc_handle, 0);
-    let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
-        acacia_script_cs::types::FfiEntity(entity_bits),
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-        acacia_script_cs::types::FfiGCHandle(gc_handle),
-    );
-    assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
-
-    drop(world_scope);
+        entity_bits
+    })
+    .expect("no world is bound");
     script_update(&mut world, 0.016);
     assert_eq!(
         observed(),
@@ -243,20 +254,21 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
         "RMW observation bits are X, Y, unchanged Z, array value, single index evaluation, and caught RHS throw",
     );
 
-    let _world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-        .expect("ambient world must reinstall for detach");
-    let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
-        acacia_script_cs::types::FfiEntity(entity_bits),
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-    );
-    assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+        let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+        );
+        assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     use acacia_scripting_core::field_map::{
-        DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource,
         DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+        DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource,
     };
     fn encode_vectors<const N: usize>(values: &[[f32; N]]) -> Vec<u8> {
         let mut bytes = (values.len() as i32).to_le_bytes().to_vec();
@@ -273,27 +285,27 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
+    // SAFETY: `CreateMathCollectionScript` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let create: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "CreateMathCollectionScript")
-                .expect("CreateMathCollectionScript must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateMathCollectionScript")
+    }
+    .expect("CreateMathCollectionScript must be resolvable");
+    // SAFETY: `ResetMathCollectionScript` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let reset: extern "C" fn() = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ResetMathCollectionScript")
-                .expect("ResetMathCollectionScript must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "ResetMathCollectionScript")
+    }
+    .expect("ResetMathCollectionScript must be resolvable");
+    // SAFETY: `MathCollectionScriptObserved` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let observed: extern "C" fn() -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "MathCollectionScriptObserved")
-                .expect("MathCollectionScriptObserved must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "MathCollectionScriptObserved")
+    }
+    .expect("MathCollectionScriptObserved must be resolvable");
 
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
@@ -386,33 +398,40 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     ]));
 
     let entity = world.spawn();
-    let world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-        .expect("ambient world must install");
-    let mask =
-        CallbackMask(CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY);
-    let register_status = unsafe {
-        acacia_script_cs::ffi::script::acacia_script_register_type(
+    let entity_bits = acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
+        let mask = CallbackMask(
+            CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY,
+        );
+        let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is the `'static` UTF-8 literal for `MathCollectionScript` bound
+        // above; its pointer and positive byte length (far below `i32::MAX`) are passed as
+        // `name_ptr`/`name_len`, meeting the `# Safety` section of `acacia_script_register_type`,
+        // and the registry copies the name.
+        let register_status = unsafe {
+            acacia_script_cs::ffi::script::acacia_script_register_type(
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                fingerprint,
+                type_name.as_ptr(),
+                type_name.len() as i32,
+                mask.0,
+            )
+        };
+        assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+
+        reset();
+        let gc_handle = create();
+        assert_ne!(gc_handle, 0);
+        let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
             acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-            script_layout_fingerprint(&world, type_id),
-            type_name.as_ptr(),
-            type_name.len() as i32,
-            mask.0,
-        )
-    };
-    assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+            acacia_script_cs::types::FfiGCHandle(gc_handle),
+        );
+        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
 
-    reset();
-    let gc_handle = create();
-    assert_ne!(gc_handle, 0);
-    let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
-        acacia_script_cs::types::FfiEntity(entity_bits),
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-        acacia_script_cs::types::FfiGCHandle(gc_handle),
-    );
-    assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
-
-    drop(world_scope);
+        entity_bits
+    })
+    .expect("no world is bound");
     script_update(&mut world, 0.016);
     let store = world.resource::<ManagedScriptStore>();
     let rotations = &store
@@ -434,11 +453,12 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     );
     drop(store);
 
-    let _world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-        .expect("ambient world must reinstall for detach");
-    let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
-        acacia_script_cs::types::FfiEntity(entity_bits),
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-    );
-    assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+        let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+        );
+        assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+    })
+    .expect("no world is bound");
 }

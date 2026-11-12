@@ -1,9 +1,5 @@
 use crate::RuntimeError;
 
-pub(super) async fn fetch_text(url: &str) -> Result<String, RuntimeError> {
-    String::from_utf8(fetch_bytes(url).await?).map_err(RuntimeError::from)
-}
-
 pub(super) async fn fetch_optional_bytes(url: &str) -> Result<Option<Vec<u8>>, RuntimeError> {
     let response = fetch_response(url).await?;
     if response.status() == 404 {

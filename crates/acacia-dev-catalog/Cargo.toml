@@ -17,3 +17,6 @@ toml = { workspace = true, features = ["parse"] }
 [dev-dependencies]
 roxmltree = "=0.21.2"
 tempfile.workspace = true
+
+[lints]
+workspace = true

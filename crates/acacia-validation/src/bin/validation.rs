@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[path = "validation_cli.rs"]
 mod validation_cli;
 

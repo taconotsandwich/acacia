@@ -1,3 +1,4 @@
+use acacia_scripting_core::abi::{self, ArgError, Len, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::core::channel::ChannelKind;
@@ -5,10 +6,20 @@ use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
 use crate::core::net::{ConnectionId, NetworkSession};
 
-use super::common::{
-    map_net_error, slice_arg, status_invalid, status_ok, with_net, write_out, write_out_slice,
-};
+use super::support::{bad_arg, map_net_error, status_invalid, status_ok, with_net};
 use super::{FfiChannelKind, FfiRawIncoming, net_status};
+
+/// The byte count of an application payload.
+///
+/// It runs before the payload pointer is read, so a non-negative length above
+/// the payload cap is `FrameTooLarge` whatever the pointer is.
+fn payload_len(len: i32) -> Result<usize, u32> {
+    let len = len.to_usize().map_err(|err| bad_arg("bytes_len", err))?;
+    if len > crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES {
+        return Err(map_net_error(NetError::FrameTooLarge(len)));
+    }
+    Ok(len)
+}
 
 /// Declare that the local app sends messages with the given
 /// `MessageTypeId` on the given channel kind. Idempotent; safe to call
@@ -52,6 +63,64 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
     }
 }
 
+/// Compute the `MessageTypeId` for a given UTF-8 type path. C# uses this
+/// at startup to pre-compute the wire ids that the source generator
+/// embedded as constants. The same hash is also returned by Rust's
+/// `<T as NetMessage>::type_id`.
+///
+/// `path_ptr/path_len` is the fully-qualified type path, e.g.
+/// `"my_game.Combat.RequestFire"`. The hash is xxh3-64; matching the
+/// Rust path-hash exactly is the C#-side source generator's
+/// responsibility.
+///
+/// # Safety
+///
+/// `path_ptr` must be non-null, even when `path_len` is zero, and point to
+/// `path_len` initialized bytes that stay unmutated for this call. The input
+/// is not retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
+    path_ptr: *const u8,
+    path_len: i32,
+    out_id: Out<'_, u64>,
+) -> u32 {
+    if path_ptr.is_null() {
+        return bad_arg("path_ptr", ArgError::Null { len: None });
+    }
+    if out_id.is_null() {
+        return bad_arg("out_id", ArgError::Null { len: None });
+    }
+    let len = match path_len.to_usize() {
+        Ok(len) => len,
+        Err(err) => return bad_arg("path_len", err),
+    };
+    // W10 M7: cap the path at a sane upper bound (4096 bytes -- well
+    // above the longest plausible fully-qualified .NET type name) so
+    // an attacker-controlled `path_len` can't force the hasher to
+    // walk multi-gigabyte slices of process memory.
+    const MAX_PATH_LEN: usize = 4096;
+    if len > MAX_PATH_LEN {
+        return status_invalid("path_len exceeds 4096-byte cap");
+    }
+    // SAFETY: C# passes `path_ptr` as a UTF-8 byte array of `path_len` bytes
+    // that stays unmutated during the call.
+    let path = match unsafe { abi::utf8(path_ptr, len) } {
+        Ok(path) => path,
+        Err(err) => return bad_arg("path", err),
+    };
+    // The `MessageTypeId` Rust API takes (module_path, type_name); for
+    // C# callers the whole path is one string. Pass the full path as
+    // the type_name and an empty module_path. The hash function
+    // ultimately operates over "{module_path}::{type_name}", so C#
+    // can either choose to pass the whole thing as type_name with
+    // empty module_path, or split at the last `::`. The C# generator
+    // should pass the full path as one string with `path_ptr` containing
+    // exactly what Rust's `module_path!() + "::" + type_name` would produce.
+    let id = MessageTypeId(xxhash_rust::xxh3::xxh3_64(path.as_bytes()));
+    out_id.write(id.raw());
+    status_ok()
+}
+
 /// Send a pre-encoded payload of the given `MessageTypeId` on `channel`
 /// to `conn`. The payload is the body the receiver's postcard decoder
 /// will see; framing happens inside Rust. Returns
@@ -59,10 +128,9 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
 ///
 /// # Safety
 ///
-/// `bytes_len` is a non-negative byte count. When it is positive, `bytes_ptr`
-/// must be non-null, aligned for `u8`, and address that many initialized bytes
-/// available for shared read access without mutation for this call. When it is
-/// zero, `bytes_ptr` is ignored and may be null. The pointer is not retained.
+/// When `bytes_len` is above zero, `bytes_ptr` must point to that many
+/// initialized bytes that stay unmutated for this call. A zero `bytes_len`
+/// ignores `bytes_ptr`. The pointer is not retained.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_send_bytes(
     conn: u64,
@@ -74,21 +142,15 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
     let Some(channel) = FfiChannelKind::from_u8(channel) else {
         return status_invalid("invalid channel kind");
     };
-    if bytes_len < 0 {
-        return status_invalid("bytes_len is negative");
-    }
-    if bytes_len as usize > crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES {
-        return map_net_error(NetError::FrameTooLarge(bytes_len as usize));
-    }
-    let payload: &[u8] = if bytes_len == 0 {
-        &[]
-    } else if bytes_ptr.is_null() {
-        return status_invalid("bytes_ptr is null but bytes_len > 0");
-    } else {
-        // SAFETY: The managed input range remains readable for this call; the
-        // checks above enforce a non-negative length and a non-null pointer
-        // when the range is non-empty.
-        unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
+    let len = match payload_len(bytes_len) {
+        Ok(len) => len,
+        Err(code) => return code,
+    };
+    // SAFETY: C# passes `bytes_ptr` as a payload byte array of `bytes_len`
+    // bytes that stays unmutated during the call.
+    let payload = match unsafe { abi::slice(bytes_ptr, len) } {
+        Ok(payload) => payload,
+        Err(err) => return bad_arg("bytes_ptr", err),
     };
     match with_net(|net| {
         net.send_raw(
@@ -121,21 +183,15 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
     let Some(channel) = FfiChannelKind::from_u8(channel) else {
         return status_invalid("invalid channel kind");
     };
-    if bytes_len < 0 {
-        return status_invalid("bytes_len is negative");
-    }
-    if bytes_len as usize > crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES {
-        return map_net_error(NetError::FrameTooLarge(bytes_len as usize));
-    }
-    let payload: &[u8] = if bytes_len == 0 {
-        &[]
-    } else if bytes_ptr.is_null() {
-        return status_invalid("bytes_ptr is null but bytes_len > 0");
-    } else {
-        // SAFETY: The managed input range remains readable for this call; the
-        // checks above enforce a non-negative length and a non-null pointer
-        // when the range is non-empty.
-        unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
+    let len = match payload_len(bytes_len) {
+        Ok(len) => len,
+        Err(code) => return code,
+    };
+    // SAFETY: C# passes `bytes_ptr` as a payload byte array of `bytes_len`
+    // bytes that stays unmutated during the call.
+    let payload = match unsafe { abi::slice(bytes_ptr, len) } {
+        Ok(payload) => payload,
+        Err(err) => return bad_arg("bytes_ptr", err),
     };
     match with_net(|net| {
         net.broadcast_raw(MessageTypeId(type_id), channel.into(), payload)
@@ -162,18 +218,11 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
 ///
 /// # Safety
 ///
-/// `capacity` is a non-negative count of [`FfiRawIncoming`] elements, and
-/// `payload_capacity` is a non-negative byte count. `out_records` may be null
-/// only when `capacity` is zero; otherwise it must be aligned for
-/// [`FfiRawIncoming`] and exclusively writable for `capacity` records for this
-/// call. `payload_buf` may be null only when `payload_capacity` is zero;
-/// otherwise it must be aligned for `u8` and exclusively writable for
-/// `payload_capacity` bytes for this call. Both buffers are out-only and may be
-/// uninitialized.
-///
-/// `out_count` and `out_payload_used` must each be non-null, aligned for `i32`,
-/// and exclusively writable for one `i32` for this call. They are out-only and
-/// may be uninitialized. No pointer is retained after the call.
+/// When `capacity` is above zero, `out_records` must point to that many
+/// writable [`FfiRawIncoming`] slots; when `payload_capacity` is above zero,
+/// `payload_buf` must point to that many writable bytes. The slots may be
+/// uninitialized, nothing else may touch them for this call, and neither
+/// pointer is retained.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_inbox_drain(
     type_id: u64,
@@ -181,100 +230,78 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
     capacity: i32,
     payload_buf: *mut u8,
     payload_capacity: i32,
-    out_count: *mut i32,
-    out_payload_used: *mut i32,
+    out_count: Out<'_, i32>,
+    out_payload_used: Out<'_, i32>,
 ) -> u32 {
-    if out_count.is_null() || out_payload_used.is_null() {
-        return status_invalid("out_count or out_payload_used is null");
+    if out_count.is_null() {
+        return bad_arg("out_count", ArgError::Null { len: None });
     }
-    if capacity < 0 || payload_capacity < 0 {
-        return status_invalid("negative capacity");
+    if out_payload_used.is_null() {
+        return bad_arg("out_payload_used", ArgError::Null { len: None });
     }
-    if capacity > 0 && out_records.is_null() {
-        return status_invalid("out_records null with non-zero capacity");
-    }
-    if payph_capacity_invalid(payload_buf, payload_capacity) {
-        return status_invalid("payload_buf null with non-zero capacity");
-    }
+    // SAFETY: C# passes `out_records` as a `RawIncoming` array of `capacity`
+    // slots that nothing else touches during the call.
+    let records = match unsafe { abi::out_slice(out_records, capacity) } {
+        Ok(records) => records,
+        Err(err) => return bad_arg("out_records", err),
+    };
+    // SAFETY: C# passes `payload_buf` as a byte array of `payload_capacity`
+    // slots that nothing else touches during the call.
+    let payload_out = match unsafe { abi::out_slice(payload_buf, payload_capacity) } {
+        Ok(payload_out) => payload_out,
+        Err(err) => return bad_arg("payload_buf", err),
+    };
 
-    // SAFETY: The managed output ranges and scalar outputs remain writable for
-    // this call; the checks above enforce non-negative capacities and the
-    // required non-null pointers.
-    unsafe {
-        match with_net(|net| {
-            let queue = match net.runtime().raw_inbox_handle(MessageTypeId(type_id)) {
-                Some(q) => q,
-                None => {
-                    // No inbox registered = no messages to drain. Set
-                    // counts to zero and succeed.
-                    return Ok(0u32);
-                }
+    match with_net(|net| {
+        let Some(queue) = net.runtime().raw_inbox_handle(MessageTypeId(type_id)) else {
+            // No inbox registered means no messages to drain.
+            out_count.write(0);
+            out_payload_used.write(0);
+            return Ok(0u32);
+        };
+        // Pop while we have room in both buffers.
+        let mut q = queue.lock().map_err(|_| {
+            set_last_error("raw inbox queue is poisoned");
+            net_status::Transport
+        })?;
+        let mut wrote_records = 0usize;
+        let mut wrote_payload = 0usize;
+        while wrote_records < records.len() {
+            let Some(needed) = q.front_payload_len() else {
+                break;
             };
-            // Pop while we have room in both buffers.
-            let mut q = queue.lock().map_err(|_| {
-                set_last_error("raw inbox queue is poisoned");
-                net_status::Transport
-            })?;
-            let mut wrote_records: i32 = 0;
-            let mut wrote_payload: i32 = 0;
-            while wrote_records < capacity {
-                let Some(needed) = q.front_payload_len() else {
-                    break;
-                };
-                if wrote_payload as usize + needed > payload_capacity as usize {
-                    break;
-                }
-                let (from, channel, payload) = q.pop_front().expect("checked front");
-                let record = FfiRawIncoming {
-                    from: from.0,
-                    channel: channel as u8,
-                    _pad: [0; 3],
-                    payload_offset: wrote_payload as u32,
-                    payload_len: payload.len() as u32,
-                    _reserved: 0,
-                };
-                write_out_slice(
-                    out_records,
-                    capacity as usize,
-                    wrote_records as usize,
-                    std::slice::from_ref(&record),
-                );
-                write_out_slice(
-                    payload_buf,
-                    payload_capacity as usize,
-                    wrote_payload as usize,
-                    &payload,
-                );
-                wrote_records += 1;
-                wrote_payload += needed as i32;
+            if wrote_payload + needed > payload_out.len() {
+                break;
             }
-            write_out(out_count, wrote_records);
-            write_out(out_payload_used, wrote_payload);
-            Ok(0u32)
-        }) {
-            Ok(_) => status_ok(),
-            Err(c) => c,
+            let (from, channel, payload) = q.pop_front().expect("checked front");
+            records[wrote_records].write(FfiRawIncoming {
+                from: from.0,
+                channel: channel as u8,
+                _pad: [0; 3],
+                payload_offset: wrote_payload as u32,
+                payload_len: payload.len() as u32,
+                _reserved: 0,
+            });
+            payload_out[wrote_payload..wrote_payload + needed].write_copy_of_slice(&payload);
+            wrote_records += 1;
+            wrote_payload += needed;
         }
+        out_count.write(wrote_records as i32);
+        out_payload_used.write(wrote_payload as i32);
+        Ok(0u32)
+    }) {
+        Ok(_) => status_ok(),
+        Err(c) => c,
     }
-}
-
-fn payph_capacity_invalid(payload_buf: *mut u8, payload_capacity: i32) -> bool {
-    payload_capacity > 0 && payload_buf.is_null()
 }
 
 /// Returns the current pending-message count for the raw inbox keyed by
 /// `type_id`, or 0 if no inbox is registered. Useful as a cheap
 /// "should I bother allocating drain buffers?" probe.
-///
-/// # Safety
-///
-/// `out_len` must be non-null, aligned for `i32`, and exclusively writable for
-/// one `i32` for this call. It is out-only: its prior contents are not read or
-/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -> u32 {
+pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: Out<'_, i32>) -> u32 {
     if out_len.is_null() {
-        return status_invalid("out_len is null");
+        return bad_arg("out_len", ArgError::Null { len: None });
     }
     match with_net(|net| {
         let Some(queue) = net.runtime().raw_inbox_handle(MessageTypeId(type_id)) else {
@@ -290,9 +317,7 @@ pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -
         Ok(len as i32)
     }) {
         Ok(n) => {
-            // SAFETY: The managed scalar output remains writable for this call;
-            // the check above enforces that it is non-null.
-            unsafe { write_out(out_len, n) };
+            out_len.write(n);
             status_ok()
         }
         Err(c) => c,
@@ -303,16 +328,10 @@ pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -
 /// `type_id`, or 0 when the inbox is empty or not registered. Callers can use
 /// this before [`acacia_net_inbox_drain`] to size the shared payload buffer
 /// without removing the record.
-///
-/// # Safety
-///
-/// `out_len` must be non-null, aligned for `i32`, and exclusively writable for
-/// one `i32` for this call. It is out-only: its prior contents are not read or
-/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: *mut i32) -> u32 {
+pub extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: Out<'_, i32>) -> u32 {
     if out_len.is_null() {
-        return status_invalid("out_len is null");
+        return bad_arg("out_len", ArgError::Null { len: None });
     }
     match with_net(|net| {
         let Some(queue) = net.runtime().raw_inbox_handle(MessageTypeId(type_id)) else {
@@ -329,9 +348,7 @@ pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len
         Ok(len as i32)
     }) {
         Ok(n) => {
-            // SAFETY: The managed scalar output remains writable for this call;
-            // the check above enforces that it is non-null.
-            unsafe { write_out(out_len, n) };
+            out_len.write(n);
             status_ok()
         }
         Err(c) => c,
@@ -370,10 +387,9 @@ pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len
 ///
 /// # Safety
 ///
-/// `bytes_len` is a non-negative byte count. When it is positive, `bytes_ptr`
-/// must be non-null, aligned for `u8`, and address that many initialized bytes
-/// available for shared read access without mutation for this call. When it is
-/// zero, `bytes_ptr` is ignored and may be null. The pointer is not retained.
+/// When `bytes_len` is above zero, `bytes_ptr` must point to that many
+/// initialized bytes that stay unmutated for this call. A zero `bytes_len`
+/// ignores `bytes_ptr`. The pointer is not retained.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_rpc_send(
     type_id: u64,
@@ -382,21 +398,15 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
     bytes_ptr: *const u8,
     bytes_len: i32,
 ) -> u32 {
-    if bytes_len < 0 {
-        return status_invalid("bytes_len is negative");
-    }
-    if bytes_len as usize > crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES {
-        return map_net_error(NetError::FrameTooLarge(bytes_len as usize));
-    }
-    let payload: &[u8] = if bytes_len == 0 {
-        &[]
-    } else if bytes_ptr.is_null() {
-        return status_invalid("bytes_ptr is null but bytes_len > 0");
-    } else {
-        // SAFETY: The managed input range remains readable for this call; the
-        // checks above enforce a non-negative length and a non-null pointer
-        // when the range is non-empty.
-        unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
+    let len = match payload_len(bytes_len) {
+        Ok(len) => len,
+        Err(code) => return code,
+    };
+    // SAFETY: C# passes `bytes_ptr` as a payload byte array of `bytes_len`
+    // bytes that stays unmutated during the call.
+    let payload = match unsafe { abi::slice(bytes_ptr, len) } {
+        Ok(payload) => payload,
+        Err(err) => return bad_arg("bytes_ptr", err),
     };
     // RPCs always use ReliableOrdered. The C# generator that calls this
     // assumes RPCs preserve issue order; see `RpcTarget` in

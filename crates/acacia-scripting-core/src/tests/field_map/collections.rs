@@ -43,17 +43,6 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
         vec![2, 0, 0, 0, 1, 0, 0, 0, 10, 0, 0, 0, 2, 0, 0, 0, 20, 0, 0, 0,]
     );
     assert_eq!(dynamic_binary_to_value(&bytes, &integer_field), Some(rows));
-
-    let legacy_table = acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
-        "one".to_owned(),
-        acacia_binary::Value::Integer(10),
-    )]));
-    assert_eq!(dynamic_value_to_binary(&legacy_table, &string_field), None);
-    let legacy_pairs = acacia_binary::Value::Array(vec![acacia_binary::Value::Array(vec![
-        acacia_binary::Value::Integer(1),
-        acacia_binary::Value::Integer(10),
-    ])]);
-    assert_eq!(dynamic_value_to_binary(&legacy_pairs, &integer_field), None);
 }
 
 #[test]

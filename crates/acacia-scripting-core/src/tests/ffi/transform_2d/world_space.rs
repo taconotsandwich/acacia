@@ -13,7 +13,8 @@ mod world_space_read_your_writes_tests_2d {
     //! overlaid reads equal the post-flush propagated globals.
 
     use super::*;
-    use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use crate::abi::{Out, out_value};
+    use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
     };
@@ -25,7 +26,6 @@ mod world_space_read_your_writes_tests_2d {
     const EPS: f32 = 1e-5;
 
     fn fresh_world() -> World {
-        clear_world_ptr();
         exit_deferred();
         let _ = take_commands();
         end_script_overlay();
@@ -54,7 +54,7 @@ mod world_space_read_your_writes_tests_2d {
 
     fn set_position(entity: FfiEntity, x: f32, y: f32) {
         let pos = FfiVec2 { x, y };
-        let status = unsafe { acacia_entity_set_position_2d(entity, &pos) };
+        let status = acacia_entity_set_position_2d(entity, Some(&pos));
         assert_eq!(status, StatusCode::Ok);
     }
 
@@ -70,7 +70,7 @@ mod world_space_read_your_writes_tests_2d {
                 y: scale.y,
             },
         };
-        let status = unsafe { acacia_entity_set_transform_2d(entity, &t) };
+        let status = acacia_entity_set_transform_2d(entity, Some(&t));
         assert_eq!(status, StatusCode::Ok);
     }
 
@@ -89,14 +89,13 @@ mod world_space_read_your_writes_tests_2d {
             x: f32::NAN,
             y: f32::NAN,
         };
-        let status = unsafe { acacia_entity_get_global_position_2d(entity, &mut out) };
+        let status = acacia_entity_get_global_position_2d(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         Vec2::new(out.x, out.y)
     }
 
     fn get_global_rotation(entity: FfiEntity) -> f32 {
-        let mut out = f32::NAN;
-        let status = unsafe { acacia_entity_get_global_rotation_2d(entity, &mut out) };
+        let (status, out) = out_value(|out| acacia_entity_get_global_rotation_2d(entity, out));
         assert_eq!(status, StatusCode::Ok);
         out
     }
@@ -113,7 +112,7 @@ mod world_space_read_your_writes_tests_2d {
                 y: f32::NAN,
             },
         };
-        let status = unsafe { acacia_entity_get_global_transform_2d(entity, &mut out) };
+        let status = acacia_entity_get_global_transform_2d(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         (
             Vec2::new(out.position.x, out.position.y),
@@ -162,38 +161,39 @@ mod world_space_read_your_writes_tests_2d {
         let e = spawn_root(&mut world, local_at(1.0, 2.0));
         world.propagate_transforms_2d();
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // Position only first.
-        set_position(e, 5.0, 6.0);
-        assert_vec2_eq(
-            get_global_position(e),
-            Vec2::new(5.0, 6.0),
-            "root world position reflects own same-frame position write",
-        );
+            // Position only first.
+            set_position(e, 5.0, 6.0);
+            assert_vec2_eq(
+                get_global_position(e),
+                Vec2::new(5.0, 6.0),
+                "root world position reflects own same-frame position write",
+            );
 
-        // Full transform: position + rotation + scale.
-        set_transform_full(e, Vec2::new(7.0, 8.0), FRAC_PI_2, Vec2::new(2.0, 3.0));
-        let (p, r, s) = get_global_transform(e);
-        assert_vec2_eq(
-            p,
-            Vec2::new(7.0, 8.0),
-            "own world position after full write",
-        );
-        assert_f32_eq(r, FRAC_PI_2, "own world rotation after full write");
-        assert_vec2_eq(s, Vec2::new(2.0, 3.0), "own world scale after full write");
-        assert_f32_eq(
-            get_global_rotation(e),
-            FRAC_PI_2,
-            "dedicated world-rotation getter agrees",
-        );
+            // Full transform: position + rotation + scale.
+            set_transform_full(e, Vec2::new(7.0, 8.0), FRAC_PI_2, Vec2::new(2.0, 3.0));
+            let (p, r, s) = get_global_transform(e);
+            assert_vec2_eq(
+                p,
+                Vec2::new(7.0, 8.0),
+                "own world position after full write",
+            );
+            assert_f32_eq(r, FRAC_PI_2, "own world rotation after full write");
+            assert_vec2_eq(s, Vec2::new(2.0, 3.0), "own world scale after full write");
+            assert_f32_eq(
+                get_global_rotation(e),
+                FRAC_PI_2,
+                "dedicated world-rotation getter agrees",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     #[test]
@@ -201,28 +201,29 @@ mod world_space_read_your_writes_tests_2d {
         let mut world = fresh_world();
         let entity = spawn_root(&mut world, local_at(0.0, 0.0));
         world.propagate_transforms_2d();
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        set_position(entity, 5.0, 6.0);
-        begin_script_overlay();
-        assert_vec2_eq(
-            get_global_position(entity),
-            Vec2::new(5.0, 6.0),
-            "second callback world read",
-        );
-        begin_script_overlay();
-        assert_vec2_eq(
-            get_global_position(entity),
-            Vec2::new(5.0, 6.0),
-            "third callback world read",
-        );
-        assert_eq!(take_commands().len(), 1);
+            set_position(entity, 5.0, 6.0);
+            begin_script_overlay();
+            assert_vec2_eq(
+                get_global_position(entity),
+                Vec2::new(5.0, 6.0),
+                "second callback world read",
+            );
+            begin_script_overlay();
+            assert_vec2_eq(
+                get_global_position(entity),
+                Vec2::new(5.0, 6.0),
+                "third callback world read",
+            );
+            assert_eq!(take_commands().len(), 1);
 
-        end_script_overlay();
-        exit_deferred();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+        })
+        .expect("no world is bound");
     }
 
     // ---- Layer 2: cross-entity (ancestor) same-frame visibility ----
@@ -241,25 +242,26 @@ mod world_space_read_your_writes_tests_2d {
         let parent_ffi = FfiEntity::from(parent);
         let child_ffi = FfiEntity::from(child);
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // Move the PARENT this frame to (100, 0).
-        set_position(parent_ffi, 100.0, 0.0);
+            // Move the PARENT this frame to (100, 0).
+            set_position(parent_ffi, 100.0, 0.0);
 
-        // The CHILD (untouched) now reads the world position it WILL have after
-        // propagation: child local identity under parent at (100,0) -> (100,0).
-        assert_vec2_eq(
-            get_global_position(child_ffi),
-            Vec2::new(100.0, 0.0),
-            "child 2D world must reflect the same-frame parent move",
-        );
+            // The CHILD (untouched) now reads the world position it WILL have after
+            // propagation: child local identity under parent at (100,0) -> (100,0).
+            assert_vec2_eq(
+                get_global_position(child_ffi),
+                Vec2::new(100.0, 0.0),
+                "child 2D world must reflect the same-frame parent move",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// Grandparent chain (depth 3): a same-frame write at the TOP reaches the
@@ -287,33 +289,34 @@ mod world_space_read_your_writes_tests_2d {
         let parent_ffi = FfiEntity::from(parent);
         let child_ffi = FfiEntity::from(child);
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // (a) Write only at the TOP: move grandparent to (10,0). Child reads
-        // 10 + 2 + 3 = 15.
-        set_position(gp_ffi, 10.0, 0.0);
-        assert_vec2_eq(
-            get_global_position(child_ffi),
-            Vec2::new(15.0, 0.0),
-            "grandparent move alone must reach the grandchild",
-        );
+            // (a) Write only at the TOP: move grandparent to (10,0). Child reads
+            // 10 + 2 + 3 = 15.
+            set_position(gp_ffi, 10.0, 0.0);
+            assert_vec2_eq(
+                get_global_position(child_ffi),
+                Vec2::new(15.0, 0.0),
+                "grandparent move alone must reach the grandchild",
+            );
 
-        // (b) Add writes at parent and child: parent local -> (+5,0), child local
-        // -> (+1,0). Child reads 10 + 5 + 1 = 16.
-        set_position(parent_ffi, 5.0, 0.0);
-        set_position(child_ffi, 1.0, 0.0);
-        assert_vec2_eq(
-            get_global_position(child_ffi),
-            Vec2::new(16.0, 0.0),
-            "multi-level writes must compose down the chain",
-        );
+            // (b) Add writes at parent and child: parent local -> (+5,0), child local
+            // -> (+1,0). Child reads 10 + 5 + 1 = 16.
+            set_position(parent_ffi, 5.0, 0.0);
+            set_position(child_ffi, 1.0, 0.0);
+            assert_vec2_eq(
+                get_global_position(child_ffi),
+                Vec2::new(16.0, 0.0),
+                "multi-level writes must compose down the chain",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// FLUSH-EQUIVALENCE GOLDEN: a spread of local/world writes (translations,
@@ -375,31 +378,33 @@ mod world_space_read_your_writes_tests_2d {
         let b_ffi = FfiEntity::from(b);
         let c_ffi = FfiEntity::from(c);
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        let (nodes, reads) = enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // A spread of writes across levels and kinds.
-        // root: full transform write (translate + rotate + scale).
-        set_transform_full(root_ffi, Vec2::new(5.0, 6.0), 1.1, Vec2::new(2.0, 2.0));
-        // a: position only (local).
-        set_position(a_ffi, -4.0, 2.0);
-        // b: full transform (translation + rotation + scale).
-        set_transform_full(b_ffi, Vec2::new(1.0, -1.0), 0.9, Vec2::new(0.5, 1.5));
-        // c untouched (sibling): its world still changes because root moved.
+            // A spread of writes across levels and kinds.
+            // root: full transform write (translate + rotate + scale).
+            set_transform_full(root_ffi, Vec2::new(5.0, 6.0), 1.1, Vec2::new(2.0, 2.0));
+            // a: position only (local).
+            set_position(a_ffi, -4.0, 2.0);
+            // b: full transform (translation + rotation + scale).
+            set_transform_full(b_ffi, Vec2::new(1.0, -1.0), 0.9, Vec2::new(0.5, 1.5));
+            // c untouched (sibling): its world still changes because root moved.
 
-        // Capture same-frame overlaid reads for every node.
-        let nodes: Vec<(acacia_core::Entity, FfiEntity)> =
-            vec![(root, root_ffi), (a, a_ffi), (b, b_ffi), (c, c_ffi)];
-        let reads: Vec<(Vec2, f32, Vec2)> = nodes
-            .iter()
-            .map(|&(_, ffi)| get_global_transform(ffi))
-            .collect();
+            // Capture same-frame overlaid reads for every node.
+            let nodes: Vec<(acacia_core::Entity, FfiEntity)> =
+                vec![(root, root_ffi), (a, a_ffi), (b, b_ffi), (c, c_ffi)];
+            let reads: Vec<(Vec2, f32, Vec2)> = nodes
+                .iter()
+                .map(|&(_, ffi)| get_global_transform(ffi))
+                .collect();
 
-        // Tear down the deferred scope, apply the writes, then propagate.
-        end_script_overlay();
-        exit_deferred();
-        clear_world_ptr();
+            // Tear down the deferred scope, apply the writes, then propagate.
+            end_script_overlay();
+            exit_deferred();
+            (nodes, reads)
+        })
+        .expect("no world is bound");
         crate::script_commands::flush_core_commands(&mut world);
         world.propagate_transforms_2d();
 
@@ -429,24 +434,25 @@ mod world_space_read_your_writes_tests_2d {
         let a_ffi = FfiEntity::from(a);
         let b_ffi = FfiEntity::from(b);
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // Reparent A under B (overlay), then move B to (50,0). A keeps its local
-        // (1,0); under B at (50,0) its world is (51,0).
-        set_parent(a_ffi, b_ffi);
-        set_position(b_ffi, 50.0, 0.0);
-        assert_vec2_eq(
-            get_global_position(a_ffi),
-            Vec2::new(51.0, 0.0),
-            "A must compose under its NEW (pending) parent B's same-frame move",
-        );
+            // Reparent A under B (overlay), then move B to (50,0). A keeps its local
+            // (1,0); under B at (50,0) its world is (51,0).
+            set_parent(a_ffi, b_ffi);
+            set_position(b_ffi, 50.0, 0.0);
+            assert_vec2_eq(
+                get_global_position(a_ffi),
+                Vec2::new(51.0, 0.0),
+                "A must compose under its NEW (pending) parent B's same-frame move",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// Reparent-to-root: a child detached from its parent this frame reads its own
@@ -471,22 +477,23 @@ mod world_space_read_your_writes_tests_2d {
 
         let child_ffi = FfiEntity::from(child);
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // Detach the child to root this frame: its local (5,0) becomes world.
-        remove_parent(child_ffi);
-        assert_vec2_eq(
-            get_global_position(child_ffi),
-            Vec2::new(5.0, 0.0),
-            "detached child must read its local as world (parent dropped same-frame)",
-        );
+            // Detach the child to root this frame: its local (5,0) becomes world.
+            remove_parent(child_ffi);
+            assert_vec2_eq(
+                get_global_position(child_ffi),
+                Vec2::new(5.0, 0.0),
+                "detached child must read its local as world (parent dropped same-frame)",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// Rotation + scale composition through an ancestor, per `combine_2d`'s
@@ -505,36 +512,37 @@ mod world_space_read_your_writes_tests_2d {
         let parent_ffi = FfiEntity::from(parent);
         let child_ffi = FfiEntity::from(child);
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // Rotate the parent +90deg this frame. Child local +X -> world +Y.
-        set_transform_full(parent_ffi, Vec2::ZERO, FRAC_PI_2, Vec2::ONE);
-        assert_vec2_eq(
-            get_global_position(child_ffi),
-            Vec2::new(0.0, 1.0),
-            "child world must rotate with the same-frame parent rotation (+Y up)",
-        );
-        // Child world rotation equals the parent rotation (child local identity).
-        assert_f32_eq(
-            get_global_rotation(child_ffi),
-            FRAC_PI_2,
-            "child world rotation must inherit the parent's same-frame rotation",
-        );
+            // Rotate the parent +90deg this frame. Child local +X -> world +Y.
+            set_transform_full(parent_ffi, Vec2::ZERO, FRAC_PI_2, Vec2::ONE);
+            assert_vec2_eq(
+                get_global_position(child_ffi),
+                Vec2::new(0.0, 1.0),
+                "child world must rotate with the same-frame parent rotation (+Y up)",
+            );
+            // Child world rotation equals the parent rotation (child local identity).
+            assert_f32_eq(
+                get_global_rotation(child_ffi),
+                FRAC_PI_2,
+                "child world rotation must inherit the parent's same-frame rotation",
+            );
 
-        // Now scale the parent by 3 uniform: child world offset scales to 3.
-        set_transform_full(parent_ffi, Vec2::ZERO, 0.0, Vec2::new(3.0, 3.0));
-        assert_vec2_eq(
-            get_global_position(child_ffi),
-            Vec2::new(3.0, 0.0),
-            "parent scale must multiply the child's world offset",
-        );
+            // Now scale the parent by 3 uniform: child world offset scales to 3.
+            set_transform_full(parent_ffi, Vec2::ZERO, 0.0, Vec2::new(3.0, 3.0));
+            assert_vec2_eq(
+                get_global_position(child_ffi),
+                Vec2::new(3.0, 0.0),
+                "parent scale must multiply the child's world offset",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// Fast-path guard: an entity the script did not touch reads its live global
@@ -547,24 +555,25 @@ mod world_space_read_your_writes_tests_2d {
         let unrelated = spawn_root(&mut world, LocalTransform2D::identity());
         world.propagate_transforms_2d();
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // Write to the UNRELATED root only.
-        set_position(unrelated, 1000.0, 0.0);
+            // Write to the UNRELATED root only.
+            set_position(unrelated, 1000.0, 0.0);
 
-        // The clean, unrelated entity must still read its live global.
-        assert_vec2_eq(
-            get_global_position(clean),
-            Vec2::new(7.0, 8.0),
-            "clean entity must read live global despite an unrelated pending write",
-        );
+            // The clean, unrelated entity must still read its live global.
+            assert_vec2_eq(
+                get_global_position(clean),
+                Vec2::new(7.0, 8.0),
+                "clean entity must read live global despite an unrelated pending write",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// Cycle / dangling-parent robustness: a transient overlay-induced parent
@@ -578,30 +587,31 @@ mod world_space_read_your_writes_tests_2d {
         let a_entity = acacia_core::Entity::from(a);
         let b_entity = acacia_core::Entity::from(b);
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // Forge a cycle directly in the parent overlay: A's parent is B, B's is A.
-        crate::script_commands::overlay_record_parent(a_entity, Some(b_entity));
-        crate::script_commands::overlay_record_parent(b_entity, Some(a_entity));
+            // Forge a cycle directly in the parent overlay: A's parent is B, B's is A.
+            crate::script_commands::overlay_record_parent(a_entity, Some(b_entity));
+            crate::script_commands::overlay_record_parent(b_entity, Some(a_entity));
 
-        // Must terminate (visited guard) and fall back to the live global.
-        assert_vec2_eq(
-            get_global_position(a),
-            Vec2::new(1.0, 0.0),
-            "cycle must fall back to A's live global, not hang",
-        );
-        assert_vec2_eq(
-            get_global_position(b),
-            Vec2::new(2.0, 0.0),
-            "cycle must fall back to B's live global, not hang",
-        );
+            // Must terminate (visited guard) and fall back to the live global.
+            assert_vec2_eq(
+                get_global_position(a),
+                Vec2::new(1.0, 0.0),
+                "cycle must fall back to A's live global, not hang",
+            );
+            assert_vec2_eq(
+                get_global_position(b),
+                Vec2::new(2.0, 0.0),
+                "cycle must fall back to B's live global, not hang",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// Non-deferred (editor) path is byte-identical: the world getters return the
@@ -616,14 +626,14 @@ mod world_space_read_your_writes_tests_2d {
         world.propagate_transforms_2d();
         let live = *world.get_component::<GlobalTransform2D>(child).unwrap();
 
-        set_world_ptr(&mut world as *mut World);
-        // Deferred is OFF.
-        assert_vec2_eq(
-            get_global_position(FfiEntity::from(child)),
-            live.position,
-            "non-deferred world read must return the live global",
-        );
-
-        clear_world_ptr();
+        enter_world(&mut world, |_| {
+            // Deferred is OFF.
+            assert_vec2_eq(
+                get_global_position(FfiEntity::from(child)),
+                live.position,
+                "non-deferred world read must return the live global",
+            );
+        })
+        .expect("no world is bound");
     }
 }

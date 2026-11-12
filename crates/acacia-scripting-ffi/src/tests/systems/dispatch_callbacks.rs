@@ -3,7 +3,6 @@ use super::*;
 
 #[test]
 fn first_dispatch_bootstraps_preexisting_slots_once() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -39,7 +38,6 @@ fn first_dispatch_bootstraps_preexisting_slots_once() {
 
 #[test]
 fn script_update_start_only_fires_once() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -61,7 +59,6 @@ fn script_update_start_only_fires_once() {
 
 #[test]
 fn script_update_skips_disabled_scripts() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -90,7 +87,6 @@ fn script_update_skips_disabled_scripts() {
 
 #[test]
 fn script_fixed_update_calls_callback() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -106,7 +102,6 @@ fn script_fixed_update_calls_callback() {
 
 #[test]
 fn script_fixed_update_skips_unstarted() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -122,7 +117,6 @@ fn script_fixed_update_skips_unstarted() {
 
 #[test]
 fn script_late_update_calls_callback() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -138,7 +132,6 @@ fn script_late_update_calls_callback() {
 
 #[test]
 fn script_late_update_noop_when_no_dispatcher() {
-    clear_world_ptr();
     reset_counts();
     install_counting_hooks();
 
@@ -166,7 +159,6 @@ fn script_late_update_noop_when_no_dispatcher() {
 
 #[test]
 fn script_update_multiple_entities() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();

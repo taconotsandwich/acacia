@@ -46,6 +46,7 @@ impl Admissions {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn reconcile(&mut self, frame: u64, count: u32, lifetime: f32) {
         self.batches.retain(|batch| batch.frame > frame);
         // Starting at age zero on receipt is conservative even for a delayed

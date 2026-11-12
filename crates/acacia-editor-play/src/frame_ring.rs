@@ -31,7 +31,7 @@ use crate::FrameDescriptor;
 pub const FRAME_RING_SLOTS: usize = 3;
 
 const MAGIC: [u8; 8] = *b"ACAFRING";
-const VERSION: u32 = 3;
+const VERSION: u32 = 1;
 const STORAGE_OFFSET: usize = 4096;
 
 const FREE: u32 = 0;
@@ -92,7 +92,7 @@ pub enum FrameRingError {
     Io(#[from] io::Error),
     #[error("file is not a frame ring")]
     NotARing,
-    #[error("frame ring version {found} is not {VERSION}")]
+    #[error("frame ring: unsupported version {found}; expected {VERSION}")]
     Version { found: u32 },
     #[error("frame ring format {found} is unknown")]
     Format { found: u32 },

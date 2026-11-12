@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod failure;
 mod framing;
 mod managed;
@@ -6,7 +8,8 @@ mod provenance;
 mod session;
 
 use acacia_asset::{
-    ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
+    AssetKey, ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest,
+    ImporterResponse,
 };
 use serde::{Deserialize, Serialize};
 
@@ -17,13 +20,14 @@ pub use failure::{
 };
 pub use framing::{
     FrameError, MAX_FRAME_BYTES, decode_importer_request, decode_importer_response,
-    encode_importer_request, encode_importer_response, read_coordinator_frame, read_worker_frame,
-    read_worker_hello, write_coordinator_frame, write_worker_frame, write_worker_hello,
+    encode_importer_request, encode_importer_response, read_coordinator_frame, read_session_token,
+    read_worker_frame, read_worker_hello, write_coordinator_frame, write_session_token,
+    write_worker_frame, write_worker_hello,
 };
 pub use managed::{ManagedImporterAssembly, ManagedImporterRuntime, ManagedImporterRuntimeError};
 pub use native::{NativeImporterArtifact, NativeImporterHostRole};
 pub use provenance::WorkerCatalogProvenanceError;
-pub use session::{HelloError, SessionToken, SessionTokenError, WorkerHello};
+pub use session::{HelloError, SessionToken, WorkerHello};
 
 use native::{validate_artifact_roles, validate_sorted_artifacts};
 
@@ -40,6 +44,7 @@ pub struct WorkerInitialization {
     engine_packages: Vec<String>,
     native_importers: Vec<NativeImporterArtifact>,
     managed_importers: Option<ManagedImporterRuntime>,
+    script_crates: Vec<AssetKey>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -50,6 +55,7 @@ struct WorkerInitializationFields {
     engine_packages: Vec<String>,
     native_importers: Vec<NativeImporterArtifact>,
     managed_importers: Option<ManagedImporterRuntime>,
+    script_crates: Vec<AssetKey>,
 }
 
 impl WorkerInitialization {
@@ -72,6 +78,7 @@ impl WorkerInitialization {
             engine_packages,
             native_importers,
             managed_importers: None,
+            script_crates: Vec::new(),
         })
     }
 
@@ -79,6 +86,15 @@ impl WorkerInitialization {
     /// built-in and native ones.
     pub fn with_managed_importers(mut self, runtime: ManagedImporterRuntime) -> Self {
         self.managed_importers = Some(runtime);
+        self
+    }
+
+    /// Keeps the files inside the project's script crate directories out of
+    /// the worker's catalog.
+    pub fn with_script_crates(mut self, mut script_crates: Vec<AssetKey>) -> Self {
+        script_crates.sort();
+        script_crates.dedup();
+        self.script_crates = script_crates;
         self
     }
 
@@ -101,6 +117,10 @@ impl WorkerInitialization {
     pub fn managed_importers(&self) -> Option<&ManagedImporterRuntime> {
         self.managed_importers.as_ref()
     }
+
+    pub fn script_crates(&self) -> &[AssetKey] {
+        &self.script_crates
+    }
 }
 
 impl TryFrom<WorkerInitializationFields> for WorkerInitialization {
@@ -112,7 +132,8 @@ impl TryFrom<WorkerInitializationFields> for WorkerInitialization {
             fields.target,
             fields.engine_packages,
             fields.native_importers,
-        )?;
+        )?
+        .with_script_crates(fields.script_crates);
         Ok(match fields.managed_importers {
             Some(runtime) => initialization.with_managed_importers(runtime),
             None => initialization,
@@ -128,6 +149,7 @@ impl From<WorkerInitialization> for WorkerInitializationFields {
             engine_packages: initialization.engine_packages,
             native_importers: initialization.native_importers,
             managed_importers: initialization.managed_importers,
+            script_crates: initialization.script_crates,
         }
     }
 }
@@ -264,9 +286,9 @@ pub enum ImporterInvocationError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum CoordinatorFrame {
-    Initialize(WorkerInitialization),
-    // Boxed: an inline invocation dwarfs the other frames, and every frame
-    // read allocates the enum.
+    // Boxed, like the invocation: inline, either dwarfs the other frames,
+    // and every frame read allocates the enum.
+    Initialize(Box<WorkerInitialization>),
     Invoke(Box<ImporterInvocation>),
     /// Requests cancellation of the invocation named by `request_id`.
     ///

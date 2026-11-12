@@ -22,7 +22,18 @@ use crate::{Command, emit};
 /// A generated per-project child image is this function plus the project's
 /// script crates, which is what puts the project's records in the very image
 /// whose registry `--emit-script-manifests` renders.
-pub fn main() -> ExitCode {
+///
+/// # Safety
+///
+/// Call it as the process's `main`, before any other thread starts: a child
+/// that serves Play writes the process environment for CoreCLR, which no other
+/// thread may be reading.
+pub unsafe fn main() -> ExitCode {
+    #[cfg(feature = "play-backend")]
+    {
+        // SAFETY: the caller runs this as `main`, before any other thread exists.
+        unsafe { acacia_editor_runtime::enable_modifiable_assemblies() };
+    }
     let command = Command::parse(std::env::args_os().skip(1)).map_err(|error| error.to_string());
     finish(command.and_then(|command| {
         #[cfg(feature = "project-tests")]

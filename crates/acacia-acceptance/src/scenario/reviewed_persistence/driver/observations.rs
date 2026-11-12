@@ -19,10 +19,10 @@ const REVIEWED_CONTAINER: &str =
 const SAVE_LIVE_UNCHANGED: &str = "equals the recorded pre-save live-state projection digest";
 const LOAD_LIVE_UNCHANGED: &str = "equals the recorded pre-load live-state projection digest";
 const CORRUPT_SLOT_UNCHANGED: &str = "equals recorded corrupt payload digest D";
-const SCHEMA_TWO_SLOT_UNCHANGED: &str = "equals recorded schema-2 container digest D";
+const MAXIMUM_SCHEMA_SLOT_UNCHANGED: &str = "equals recorded maximum-schema container digest D";
 const INVALID_DATA_ERROR: &str = "PersistenceError::InvalidData";
 const UNSUPPORTED_SCHEMA_ERROR: &str =
-    "typed unsupported-schema error with actual schema version 2";
+    "typed unsupported-schema error with actual schema version u32::MAX";
 
 impl AcceptanceWorld {
     pub fn record_reviewed_persistence_then(
@@ -104,7 +104,7 @@ impl AcceptanceWorld {
                 if observation.load_outcome
                     == (RollbackLoadOutcome::UnsupportedSchema {
                         expected: REVIEWED_SCHEMA,
-                        actual: 2,
+                        actual: u32::MAX,
                     })
                 {
                     UNSUPPORTED_SCHEMA_ERROR.to_owned()
@@ -137,7 +137,7 @@ impl AcceptanceWorld {
                     .ok_or_else(|| "reviewed persistence scenario was not installed".to_owned())?;
                 let expected = match scenario {
                     PersistenceScenario::CorruptRollback => CORRUPT_SLOT_UNCHANGED,
-                    PersistenceScenario::UnsupportedSchemaRollback => SCHEMA_TWO_SLOT_UNCHANGED,
+                    PersistenceScenario::UnsupportedSchemaRollback => MAXIMUM_SCHEMA_SLOT_UNCHANGED,
                     _ => {
                         return Err(format!(
                             "slot rollback assertion does not belong to {scenario:?}"
@@ -201,15 +201,15 @@ impl AcceptanceWorld {
                 [
                     ("load.error-class", UNSUPPORTED_SCHEMA_ERROR),
                     ("live-state.projection-digest", LOAD_LIVE_UNCHANGED),
-                    ("save-slot.digest", SCHEMA_TWO_SLOT_UNCHANGED),
+                    ("save-slot.digest", MAXIMUM_SCHEMA_SLOT_UNCHANGED),
                 ],
                 RollbackExpectation::UnsupportedSchema {
                     expected: REVIEWED_SCHEMA,
-                    actual: 2,
+                    actual: u32::MAX,
                 },
                 RollbackLoadOutcome::UnsupportedSchema {
                     expected: REVIEWED_SCHEMA,
-                    actual: 2,
+                    actual: u32::MAX,
                 },
             ),
             _ => return Ok(()),
@@ -380,9 +380,9 @@ fn corrupt_controls() -> [ControlAttempt; 3] {
 fn unsupported_schema_controls() -> [ControlAttempt; 3] {
     [
         ControlAttempt {
-            id: "control.persistence-unsupported-schema-rollback.accepts-schema-two",
+            id: "control.persistence-unsupported-schema-rollback.accepts-maximum-schema",
             observation_id: "load.error-class",
-            mutated_value: "accepted schema-2 save slot",
+            mutated_value: "accepted maximum-schema save slot",
             mutation: RollbackMutation::AcceptsInput,
             detected_as: RollbackViolation::UnexpectedLoadOutcome,
         },

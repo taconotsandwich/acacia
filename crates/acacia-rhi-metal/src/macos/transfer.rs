@@ -9,12 +9,12 @@ use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::{NSRange, NSString};
 use objc2_metal::{
     MTLBlitCommandEncoder, MTLBlitOption, MTLBuffer, MTLCommandBuffer, MTLCommandEncoder,
-    MTLDevice, MTLOrigin, MTLResource, MTLResourceOptions, MTLSize,
+    MTLDevice, MTLOrigin, MTLResourceOptions, MTLSize,
 };
 
 use super::{
     device::MetalDevice,
-    resources::{NativeBuffer, NativeQueryStorage},
+    resources::{MetalBuffer, NativeBuffer, NativeQueryStorage},
     timestamps::TimestampOrdering,
     transfer_layout::*,
 };
@@ -140,21 +140,28 @@ impl MetalDevice {
                             reason: "Metal packed staging offset overflowed".to_string(),
                         }
                     })?;
+                    let staged = source.value.bytes(source_offset..end).ok_or_else(|| {
+                        RhiError::ResourceExhausted {
+                            reason: "Metal packed staging is shorter than its writes".to_string(),
+                        }
+                    })?;
+                    // SAFETY: the bytes lie inside the packed staging buffer and are as long as
+                    // the data; no command reads that buffer until this submission is committed,
+                    // and each write takes its own aligned range of it.
                     unsafe {
                         ptr::copy_nonoverlapping(
                             data.as_ptr(),
-                            source
-                                .value
-                                .contents()
-                                .as_ptr()
-                                .cast::<u8>()
-                                .add(source_offset),
+                            staged.as_ptr().cast::<u8>(),
                             data.len(),
                         );
+                    }
+                    // SAFETY: validation proved the destination range, and the staged range was
+                    // checked against the packed buffer above.
+                    unsafe {
                         encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
-                            &source.value,
+                            source.value.argument(),
                             source_offset,
-                            &destination.value,
+                            destination.value.argument(),
                             *offset as usize,
                             data.len(),
                         );
@@ -176,7 +183,7 @@ impl MetalDevice {
                         staged.write(data, staging)
                     })?;
                 self.transfers.staged_texture_write(data.len() as u64);
-                encode_buffer_to_texture(encoder, &source.value, &texture, staged.copy)?;
+                encode_buffer_to_texture(encoder, source.value.argument(), &texture, staged.copy)?;
                 staging.push(source);
             }
             TransferCommand::CopyBufferToBuffer {
@@ -188,11 +195,13 @@ impl MetalDevice {
             } => {
                 let source = self.buffers.lock().get(*source)?.clone();
                 let destination = self.buffers.lock().get(*destination)?.clone();
+                // SAFETY: core validation proved both ranges and their alignment against their
+                // buffers.
                 unsafe {
                     encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
-                        &source.value,
+                        source.value.argument(),
                         *source_offset as usize,
-                        &destination.value,
+                        destination.value.argument(),
                         *destination_offset as usize,
                         *size as usize,
                     );
@@ -207,7 +216,7 @@ impl MetalDevice {
                 let texture = self.textures.lock().get(destination.texture)?.clone();
                 let copy =
                     texture_copy_layout(&texture.descriptor, *destination, source.layout, *size)?;
-                encode_buffer_to_texture(encoder, &buffer.value, &texture, copy)?;
+                encode_buffer_to_texture(encoder, buffer.value.argument(), &texture, copy)?;
             }
             TransferCommand::CopyTextureToBuffer {
                 source,
@@ -218,7 +227,7 @@ impl MetalDevice {
                 let buffer = self.buffers.lock().get(destination.buffer)?.clone();
                 let copy =
                     texture_copy_layout(&texture.descriptor, *source, destination.layout, *size)?;
-                encode_texture_to_buffer(encoder, &texture, &buffer.value, copy)?;
+                encode_texture_to_buffer(encoder, &texture, buffer.value.argument(), copy)?;
             }
             TransferCommand::CopyTextureToTexture {
                 source,
@@ -251,7 +260,7 @@ impl MetalDevice {
                 let buffer = self.buffers.lock().get(*buffer)?.clone();
                 let size = size.unwrap_or(buffer.descriptor.size.saturating_sub(*offset));
                 encoder.fillBuffer_range_value(
-                    &buffer.value,
+                    buffer.value.argument(),
                     NSRange::new(*offset as usize, size as usize),
                     0,
                 );
@@ -292,9 +301,9 @@ impl MetalDevice {
                     match &query.storage {
                         NativeQueryStorage::Occlusion(buffer) => encoder
                             .copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
-                                &buffer.value,
+                                buffer.value.argument(),
                                 *first_query as usize * 8,
-                                &destination.value,
+                                destination.value.argument(),
                                 *destination_offset as usize,
                                 u64::from(*query_count) as usize * 8,
                             ),
@@ -302,7 +311,7 @@ impl MetalDevice {
                             .resolveCounters_inRange_destinationBuffer_destinationOffset(
                                 &samples.buffer,
                                 NSRange::new(*first_query as usize, *query_count as usize),
-                                &destination.value,
+                                destination.value.argument(),
                                 *destination_offset as usize,
                             ),
                     }
@@ -333,12 +342,16 @@ impl MetalDevice {
             });
         }
         let buffer = self.acquire_staging_buffer(len, label)?;
-        // SAFETY: the buffer is shared storage at least `len` bytes long, and
-        // no command reads it until the caller encodes a blit from it.
-        let contents = unsafe {
-            std::slice::from_raw_parts_mut(buffer.value.contents().as_ptr().cast::<u8>(), len)
-        };
-        fill(contents);
+        let mut contents =
+            buffer
+                .value
+                .bytes(0..len)
+                .ok_or_else(|| RhiError::ResourceExhausted {
+                    reason: format!("Metal staging holds fewer than {len} bytes"),
+                })?;
+        // SAFETY: the bytes lie inside the staging buffer, which no command reads until the
+        // caller encodes a blit from it, and nothing else holds a reference into it.
+        fill(unsafe { contents.as_mut() });
         Ok(buffer)
     }
 
@@ -368,7 +381,7 @@ impl MetalDevice {
                 })?;
             self.transfers.staging_allocation(size);
             NativeBuffer {
-                value,
+                value: MetalBuffer::new(value, None),
                 descriptor: Arc::new(acacia_rhi::BufferDescriptor {
                     label: Some(label.to_string()),
                     size,
@@ -378,7 +391,7 @@ impl MetalDevice {
                 last_submission: None,
             }
         };
-        buffer.value.setLabel(Some(&NSString::from_str(label)));
+        buffer.value.set_label(label);
         buffer.descriptor = Arc::new(acacia_rhi::BufferDescriptor {
             label: Some(label.to_string()),
             size: buffer.descriptor.size,
@@ -439,8 +452,10 @@ fn encode_buffer_to_texture(
 ) -> RhiResult<()> {
     let options = blit_option(texture.descriptor.format, copy.aspect);
     if copy.dimension == TextureDimension::D3 {
+        // SAFETY: texture_copy_layout and core validation bounded the copy against the texture's
+        // subresource and the buffer's length.
         unsafe {
-            encoder.copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin_options(buffer, copy.layout.offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, mtl_size(copy.size), &texture.value, 0, copy.mip_level as usize, mtl_origin(copy.origin), options);
+            encoder.copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin_options(buffer, copy.layout.offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, mtl_size(copy.size), texture.value.argument(), 0, copy.mip_level as usize, mtl_origin(copy.origin), options);
         }
     } else {
         for layer in 0..copy.size.depth_or_array_layers {
@@ -455,8 +470,10 @@ fn encode_buffer_to_texture(
                 y: copy.origin.y as usize,
                 z: 0,
             };
+            // SAFETY: texture_copy_layout and core validation bounded the copy against the
+            // texture's subresource and the buffer's length.
             unsafe {
-                encoder.copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin_options(buffer, offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, size, &texture.value, (copy.origin.z + layer) as usize, copy.mip_level as usize, origin, options);
+                encoder.copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin_options(buffer, offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, size, texture.value.argument(), (copy.origin.z + layer) as usize, copy.mip_level as usize, origin, options);
             }
         }
     }
@@ -471,14 +488,18 @@ fn encode_texture_to_buffer(
 ) -> RhiResult<()> {
     let options = blit_option(texture.descriptor.format, copy.aspect);
     if copy.dimension == TextureDimension::D3 {
+        // SAFETY: texture_copy_layout and core validation bounded the copy against the texture's
+        // subresource and the buffer's length.
         unsafe {
-            encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage_options(&texture.value, 0, copy.mip_level as usize, mtl_origin(copy.origin), mtl_size(copy.size), buffer, copy.layout.offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, options);
+            encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage_options(texture.value.argument(), 0, copy.mip_level as usize, mtl_origin(copy.origin), mtl_size(copy.size), buffer, copy.layout.offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, options);
         }
     } else {
         for layer in 0..copy.size.depth_or_array_layers {
             let offset = copy.layout.offset + u64::from(layer) * copy.bytes_per_image;
+            // SAFETY: texture_copy_layout and core validation bounded the copy against the
+            // texture's subresource and the buffer's length.
             unsafe {
-                encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage_options(&texture.value, (copy.origin.z + layer) as usize, copy.mip_level as usize, MTLOrigin { x: copy.origin.x as usize, y: copy.origin.y as usize, z: 0 }, MTLSize { width: copy.size.width as usize, height: copy.size.height as usize, depth: 1 }, buffer, offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, options);
+                encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage_options(texture.value.argument(), (copy.origin.z + layer) as usize, copy.mip_level as usize, MTLOrigin { x: copy.origin.x as usize, y: copy.origin.y as usize, z: 0 }, MTLSize { width: copy.size.width as usize, height: copy.size.height as usize, depth: 1 }, buffer, offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, options);
             }
         }
     }
@@ -494,13 +515,17 @@ fn encode_texture_to_texture(
     size: Extent3d,
 ) {
     if source.descriptor.dimension == TextureDimension::D3 {
+        // SAFETY: core validation bounded both regions against their textures, and
+        // texture_to_texture_extent clamped the size to their logical texels.
         unsafe {
-            encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin(&source.value, 0, source_view.mip_level as usize, mtl_origin(source_view.origin), mtl_size(size), &destination.value, 0, destination_view.mip_level as usize, mtl_origin(destination_view.origin));
+            encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin(source.value.argument(), 0, source_view.mip_level as usize, mtl_origin(source_view.origin), mtl_size(size), destination.value.argument(), 0, destination_view.mip_level as usize, mtl_origin(destination_view.origin));
         }
     } else {
         for layer in 0..size.depth_or_array_layers {
+            // SAFETY: core validation bounded both regions against their textures, and
+            // texture_to_texture_extent clamped the size to their logical texels.
             unsafe {
-                encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin(&source.value, (source_view.origin.z + layer) as usize, source_view.mip_level as usize, MTLOrigin { x: source_view.origin.x as usize, y: source_view.origin.y as usize, z: 0 }, MTLSize { width: size.width as usize, height: size.height as usize, depth: 1 }, &destination.value, (destination_view.origin.z + layer) as usize, destination_view.mip_level as usize, MTLOrigin { x: destination_view.origin.x as usize, y: destination_view.origin.y as usize, z: 0 });
+                encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin(source.value.argument(), (source_view.origin.z + layer) as usize, source_view.mip_level as usize, MTLOrigin { x: source_view.origin.x as usize, y: source_view.origin.y as usize, z: 0 }, MTLSize { width: size.width as usize, height: size.height as usize, depth: 1 }, destination.value.argument(), (destination_view.origin.z + layer) as usize, destination_view.mip_level as usize, MTLOrigin { x: destination_view.origin.x as usize, y: destination_view.origin.y as usize, z: 0 });
             }
         }
     }

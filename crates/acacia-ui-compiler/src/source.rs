@@ -33,6 +33,22 @@ impl UiSourceDocument {
         self.documents.get(index as usize).map(String::as_str)
     }
 
+    /// Rename every source file of this composition, entry first.
+    ///
+    /// The loader names each file by its canonical path. A caller that records
+    /// the compiled document somewhere that path does not travel, such as an
+    /// import naming each file by its project key, renames them before
+    /// compiling. Compilation reads only these names, never the files again.
+    pub fn rename_documents<E>(
+        &mut self,
+        mut rename: impl FnMut(&str) -> Result<String, E>,
+    ) -> Result<(), E> {
+        for document in &mut self.documents {
+            *document = rename(document)?;
+        }
+        Ok(())
+    }
+
     /// Every node, in document order.
     pub fn nodes(&self) -> &[UiSourceNode] {
         &self.nodes

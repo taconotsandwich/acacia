@@ -1,8 +1,9 @@
 use acacia_core::Entity;
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::Vec2;
 
 use crate::components::CharacterController2D;
@@ -50,18 +51,13 @@ pub extern "C" fn acacia_character_controller2d_move(
 }
 
 /// Read whether the 2D character controller is grounded.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `u8`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_character_controller2d_get_is_grounded(
+pub extern "C" fn acacia_character_controller2d_get_is_grounded(
     entity: FfiEntity,
-    out: *mut u8,
+    out: Out<'_, u8>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     match with_world(|world| {
         let e = Entity::from(entity);
@@ -71,7 +67,7 @@ pub unsafe extern "C" fn acacia_character_controller2d_get_is_grounded(
         }
         match world.get_component::<CharacterController2D>(e) {
             Some(cc) => {
-                unsafe { *out = if cc.is_grounded { 1 } else { 0 } };
+                out.write(if cc.is_grounded { 1 } else { 0 });
                 StatusCode::Ok
             }
             None => {
@@ -89,18 +85,13 @@ pub unsafe extern "C" fn acacia_character_controller2d_get_is_grounded(
 }
 
 /// Read the 2D ground-surface normal under the character.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiVec2`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_character_controller2d_get_ground_normal(
+pub extern "C" fn acacia_character_controller2d_get_ground_normal(
     entity: FfiEntity,
-    out: *mut FfiVec2,
+    out: Out<'_, FfiVec2>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     match with_world(|world| {
         let e = Entity::from(entity);
@@ -110,7 +101,7 @@ pub unsafe extern "C" fn acacia_character_controller2d_get_ground_normal(
         }
         match world.get_component::<CharacterController2D>(e) {
             Some(cc) => {
-                unsafe { *out = vec2_to_ffi(cc.ground_normal) };
+                out.write(vec2_to_ffi(cc.ground_normal));
                 StatusCode::Ok
             }
             None => {
@@ -128,18 +119,13 @@ pub unsafe extern "C" fn acacia_character_controller2d_get_ground_normal(
 }
 
 /// Read the 2D character displacement from the last move resolution.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiVec2`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_character_controller2d_get_velocity(
+pub extern "C" fn acacia_character_controller2d_get_velocity(
     entity: FfiEntity,
-    out: *mut FfiVec2,
+    out: Out<'_, FfiVec2>,
 ) -> StatusCode {
     if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
+        return report("out", ArgError::Null { len: None });
     }
     match with_world(|world| {
         let e = Entity::from(entity);
@@ -149,7 +135,7 @@ pub unsafe extern "C" fn acacia_character_controller2d_get_velocity(
         }
         match world.get_component::<CharacterController2D>(e) {
             Some(cc) => {
-                unsafe { *out = vec2_to_ffi(cc.velocity) };
+                out.write(vec2_to_ffi(cc.velocity));
                 StatusCode::Ok
             }
             None => {

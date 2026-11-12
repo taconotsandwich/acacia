@@ -1,11 +1,11 @@
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, report};
 use acacia_window::{WindowCommand, WindowId};
 
 use super::{
     FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8,
-    fullscreen_from_u8, fullscreen_to_u8, read_string, update_state_and_queue_by_id,
-    with_window_state_by_id, write_string,
+    fullscreen_from_u8, fullscreen_to_u8, update_state_and_queue_by_id, with_window_state_by_id,
 };
 
 #[unsafe(no_mangle)]
@@ -47,6 +47,12 @@ pub extern "C" fn acacia_window_set_size_by_id(
     )
 }
 
+/// Copy the window title as UTF-8.
+///
+/// Returns the byte length when the whole title fits, or its negated byte
+/// length when `out_buf` is null, too small, or rejected. A rejected buffer
+/// also sets the last error.
+///
 /// # Safety
 ///
 /// `out_buf` must be null or point to at least `buf_len` writable bytes.
@@ -56,24 +62,38 @@ pub unsafe extern "C" fn acacia_window_get_title_by_id(
     out_buf: *mut u8,
     buf_len: i32,
 ) -> i32 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            Default::default()
+        }
+    };
     let Some(title) = with_window_state_by_id(window_id, |state| state.title.clone()) else {
         return i32::MIN;
     };
-    unsafe { write_string(&title, out_buf, buf_len) }
+    let required = title.len().min(i32::MAX as usize) as i32;
+    if copy_exact(out, title.as_bytes()).is_complete() {
+        required
+    } else {
+        -required
+    }
 }
 
 /// # Safety
 ///
-/// `ptr` must point to `len` valid UTF-8 bytes unless `len` is zero.
+/// `ptr` must point to `len` readable bytes unless `len` is zero.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_window_set_title_by_id(
     window_id: u64,
     ptr: *const u8,
     len: i32,
 ) -> StatusCode {
-    let title = match unsafe { read_string(ptr, len) } {
-        Ok(value) => value,
-        Err(status) => return status,
+    // SAFETY: C# passes `ptr` as `len` readable UTF-8 bytes.
+    let title = match unsafe { utf8(ptr, len) } {
+        Ok(value) => value.to_owned(),
+        Err(err) => return report("ptr", err),
     };
     if title.trim().is_empty() {
         set_last_error("window title must not be empty");

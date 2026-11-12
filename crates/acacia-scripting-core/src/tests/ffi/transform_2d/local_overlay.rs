@@ -1,9 +1,9 @@
-    /// Read-your-writes: in deferred mode, set_position_2d then get_position_2d
-    /// returns the freshly written value within the same overlay scope.
-    #[test]
-    fn deferred_read_your_writes_position_2d() {
-        let (mut world, entity) = setup();
-        set_world_ptr(&mut world as *mut World);
+/// Read-your-writes: in deferred mode, set_position_2d then get_position_2d
+/// returns the freshly written value within the same overlay scope.
+#[test]
+fn deferred_read_your_writes_position_2d() {
+    let (mut world, entity) = setup();
+    enter_world(&mut world, |scope| {
         enter_deferred();
         begin_script_overlay();
 
@@ -13,22 +13,25 @@
         assert_eq!(pos, FfiVec2 { x: 5.0, y: 6.0 });
 
         // The live world is still untouched (write was only deferred + overlaid).
-        let live = world
-            .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
-            .unwrap();
-        assert_eq!(live.position, Vec2::ZERO, "live world must not be mutated");
+        scope.with_mut(|world| {
+            let live = world
+                .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
+                .unwrap();
+            assert_eq!(live.position, Vec2::ZERO, "live world must not be mutated");
+        });
 
         end_script_overlay();
         exit_deferred();
         let _ = take_commands();
-        clear_world_ptr();
-    }
+    })
+    .expect("no world is bound");
+}
 
-    /// Read-your-writes for the dedicated 2D rotation setter.
-    #[test]
-    fn deferred_read_your_writes_rotation_2d() {
-        let (mut world, entity) = setup();
-        set_world_ptr(&mut world as *mut World);
+/// Read-your-writes for the dedicated 2D rotation setter.
+#[test]
+fn deferred_read_your_writes_rotation_2d() {
+    let (mut world, entity) = setup();
+    enter_world(&mut world, |scope| {
         enter_deferred();
         begin_script_overlay();
 
@@ -36,23 +39,26 @@
         assert_eq!(get_rotation(entity), 2.5, "rotation reads through overlay");
 
         // Live world unchanged (still the start-of-phase 1.0).
-        let live = world
-            .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
-            .unwrap();
-        assert_eq!(live.rotation, 1.0, "live rotation must not be mutated");
+        scope.with_mut(|world| {
+            let live = world
+                .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
+                .unwrap();
+            assert_eq!(live.rotation, 1.0, "live rotation must not be mutated");
+        });
 
         end_script_overlay();
         exit_deferred();
         let _ = take_commands();
-        clear_world_ptr();
-    }
+    })
+    .expect("no world is bound");
+}
 
-    /// Move-then-clamp: a read of the just-written value drives a conditional
-    /// second write, and the final read composes both writes within one scope.
-    #[test]
-    fn deferred_move_then_clamp_composes_2d() {
-        let (mut world, entity) = setup();
-        set_world_ptr(&mut world as *mut World);
+/// Move-then-clamp: a read of the just-written value drives a conditional
+/// second write, and the final read composes both writes within one scope.
+#[test]
+fn deferred_move_then_clamp_composes_2d() {
+    let (mut world, entity) = setup();
+    enter_world(&mut world, |_| {
         enter_deferred();
         begin_script_overlay();
 
@@ -69,15 +75,16 @@
         end_script_overlay();
         exit_deferred();
         let _ = take_commands();
-        clear_world_ptr();
-    }
+    })
+    .expect("no world is bound");
+}
 
-    /// Field merge: writing only position must leave rotation/scale reads
-    /// returning the LIVE values, not defaults.
-    #[test]
-    fn deferred_position_write_merges_over_live_transform_2d() {
-        let (mut world, entity) = setup();
-        set_world_ptr(&mut world as *mut World);
+/// Field merge: writing only position must leave rotation/scale reads
+/// returning the LIVE values, not defaults.
+#[test]
+fn deferred_position_write_merges_over_live_transform_2d() {
+    let (mut world, entity) = setup();
+    enter_world(&mut world, |_| {
         enter_deferred();
         begin_script_overlay();
 
@@ -99,15 +106,16 @@
         end_script_overlay();
         exit_deferred();
         let _ = take_commands();
-        clear_world_ptr();
-    }
+    })
+    .expect("no world is bound");
+}
 
-    /// Cross-script snapshot: script A's pending write must NOT leak into
-    /// script B's overlay scope; B sees the start-of-phase snapshot.
-    #[test]
-    fn deferred_cross_script_sees_snapshot_not_other_scripts_write_2d() {
-        let (mut world, entity) = setup();
-        set_world_ptr(&mut world as *mut World);
+/// Cross-script snapshot: script A's pending write must NOT leak into
+/// script B's overlay scope; B sees the start-of-phase snapshot.
+#[test]
+fn deferred_cross_script_sees_snapshot_not_other_scripts_write_2d() {
+    let (mut world, entity) = setup();
+    enter_world(&mut world, |_| {
         enter_deferred();
 
         // Script A scope: write and observe its own value.
@@ -128,17 +136,18 @@
 
         exit_deferred();
         let _ = take_commands();
-        clear_world_ptr();
-    }
+    })
+    .expect("no world is bound");
+}
 
-    /// Cross-phase visibility: a deferred 2D write is NOT live during the
-    /// dispatch scope, but after `flush_core_commands` the live world reflects
-    /// it. The overlay is also cleared once the script scope ends.
-    #[test]
-    fn deferred_write_becomes_live_after_flush_2d() {
-        let (mut world, entity) = setup();
-        let e = acacia_core::Entity::from(entity);
-        set_world_ptr(&mut world as *mut World);
+/// Cross-phase visibility: a deferred 2D write is NOT live during the
+/// dispatch scope, but after `flush_core_commands` the live world reflects
+/// it. The overlay is also cleared once the script scope ends.
+#[test]
+fn deferred_write_becomes_live_after_flush_2d() {
+    let (mut world, entity) = setup();
+    let e = acacia_core::Entity::from(entity);
+    enter_world(&mut world, |scope| {
         enter_deferred();
 
         // Dispatch scope: write is deferred + overlaid, not applied to the world.
@@ -151,45 +160,48 @@
             crate::script_commands::overlay_get_2d(e).is_none(),
             "overlay must be cleared after the script scope"
         );
-        let before = world.get_component::<LocalTransform2D>(e).unwrap();
-        assert_eq!(
-            before.position,
-            Vec2::ZERO,
-            "live world must not be mutated before flush"
-        );
-        drop(before);
+        scope.with_mut(|world| {
+            let before = world.get_component::<LocalTransform2D>(e).unwrap();
+            assert_eq!(
+                before.position,
+                Vec2::ZERO,
+                "live world must not be mutated before flush"
+            );
+            drop(before);
+        });
 
         // The world pointer must be released before flush takes &mut world.
-        clear_world_ptr();
-        exit_deferred();
+    })
+    .expect("no world is bound");
+    exit_deferred();
 
-        // Phase-boundary flush applies the buffered write to the live world.
-        crate::script_commands::flush_core_commands(&mut world);
+    // Phase-boundary flush applies the buffered write to the live world.
+    crate::script_commands::flush_core_commands(&mut world);
 
-        let after = world.get_component::<LocalTransform2D>(e).unwrap();
-        assert_eq!(
-            after.position,
-            Vec2::new(5.0, 6.0),
-            "next phase must observe the flushed write"
-        );
-        // Other fields are preserved by the SetPosition2D flush.
-        assert_eq!(
-            after.scale,
-            Vec2::new(2.0, 3.0),
-            "scale must be unchanged by a position-only write"
-        );
-        assert_eq!(
-            after.rotation, 1.0,
-            "rotation must be unchanged by a position-only write"
-        );
-    }
+    let after = world.get_component::<LocalTransform2D>(e).unwrap();
+    assert_eq!(
+        after.position,
+        Vec2::new(5.0, 6.0),
+        "next phase must observe the flushed write"
+    );
+    // Other fields are preserved by the SetPosition2D flush.
+    assert_eq!(
+        after.scale,
+        Vec2::new(2.0, 3.0),
+        "scale must be unchanged by a position-only write"
+    );
+    assert_eq!(
+        after.rotation, 1.0,
+        "rotation must be unchanged by a position-only write"
+    );
+}
 
-    /// A deferred whole-transform write replaces every field after flush.
-    #[test]
-    fn deferred_set_transform_replaces_after_flush_2d() {
-        let (mut world, entity) = setup();
-        let e = acacia_core::Entity::from(entity);
-        set_world_ptr(&mut world as *mut World);
+/// A deferred whole-transform write replaces every field after flush.
+#[test]
+fn deferred_set_transform_replaces_after_flush_2d() {
+    let (mut world, entity) = setup();
+    let e = acacia_core::Entity::from(entity);
+    enter_world(&mut world, |_| {
         enter_deferred();
 
         let new_t = FfiTransform2D {
@@ -204,23 +216,23 @@
         let t = get_transform(entity);
         assert_eq!(t, new_t, "whole-transform write must read through");
         end_script_overlay();
+    })
+    .expect("no world is bound");
+    exit_deferred();
+    crate::script_commands::flush_core_commands(&mut world);
 
-        clear_world_ptr();
-        exit_deferred();
-        crate::script_commands::flush_core_commands(&mut world);
+    let after = world.get_component::<LocalTransform2D>(e).unwrap();
+    assert_eq!(after.position, Vec2::new(7.0, 8.0));
+    assert_eq!(after.rotation, 0.5);
+    assert_eq!(after.scale, Vec2::new(4.0, 5.0));
+}
 
-        let after = world.get_component::<LocalTransform2D>(e).unwrap();
-        assert_eq!(after.position, Vec2::new(7.0, 8.0));
-        assert_eq!(after.rotation, 0.5);
-        assert_eq!(after.scale, Vec2::new(4.0, 5.0));
-    }
-
-    /// Non-deferred (editor) path is unchanged: set writes the live world
-    /// immediately and get reflects it without any overlay or buffered command.
-    #[test]
-    fn non_deferred_writes_are_immediate_2d() {
-        let (mut world, entity) = setup();
-        set_world_ptr(&mut world as *mut World);
+/// Non-deferred (editor) path is unchanged: set writes the live world
+/// immediately and get reflects it without any overlay or buffered command.
+#[test]
+fn non_deferred_writes_are_immediate_2d() {
+    let (mut world, entity) = setup();
+    enter_world(&mut world, |scope| {
         // Deferred is OFF (editor path).
 
         set_position(entity, 3.0, 4.0);
@@ -230,13 +242,15 @@
         assert_eq!(get_rotation(entity), 0.75);
 
         // Live world reflects the writes immediately.
-        let live = world
-            .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
-            .unwrap();
-        assert_eq!(live.position, Vec2::new(3.0, 4.0));
-        assert_eq!(live.rotation, 0.75);
+        scope.with_mut(|world| {
+            let live = world
+                .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
+                .unwrap();
+            assert_eq!(live.position, Vec2::new(3.0, 4.0));
+            assert_eq!(live.rotation, 0.75);
+        });
         // No command was buffered in the immediate path.
         assert!(take_commands().is_empty(), "immediate path must not defer");
-
-        clear_world_ptr();
-    }
+    })
+    .expect("no world is bound");
+}

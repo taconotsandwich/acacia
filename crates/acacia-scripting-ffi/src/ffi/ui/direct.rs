@@ -11,26 +11,36 @@ use acacia_ui::script::{UiPresentationProxy, UiProxyError};
 /// presentation refused with `Unsupported`.
 ///
 /// # Safety
-/// Input bytes and both writable outputs must be valid for this call.
+/// `input` points to `input_len` readable bytes.
+///
+/// A negative `input_len`, or a null `input` with a nonzero `input_len`, is
+/// refused with the last error set.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_execute(
     input: *const u8,
     input_len: i32,
-    out_message: *mut *mut u8,
-    out_len: *mut i32,
+    out_message: Out<'_, *mut u8>,
+    out_len: Out<'_, i32>,
 ) -> StatusCode {
-    if out_message.is_null() || out_len.is_null() {
-        return StatusCode::InvalidArgument;
+    if out_message.is_null() {
+        return report("out_message", ArgError::Null { len: None });
     }
-    unsafe {
-        *out_message = std::ptr::null_mut();
-        *out_len = 0;
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
     }
-    if input.is_null() || input_len < 0 || input_len as u32 > acacia_ui::UI_ABI_MAX_MESSAGE_BYTES {
+    let mut out_message = out_message;
+    let mut out_len = out_len;
+    out_message.reborrow().write(std::ptr::null_mut());
+    out_len.reborrow().write(0);
+    // SAFETY: C# passes `input` as `input_len` readable bytes.
+    let input = match unsafe { slice(input, input_len) } {
+        Ok(input) => input,
+        Err(err) => return report("input", err),
+    };
+    if input.len() > acacia_ui::UI_ABI_MAX_MESSAGE_BYTES as usize {
         set_last_error("invalid UI command message input");
         return StatusCode::InvalidArgument;
     }
-    let input = unsafe { std::slice::from_raw_parts(input, input_len as usize) };
     let answer = with_world(|world| {
         acacia_ui::execute_presentation_message(world, input).map_err(UiProxyError::Message)
     })
@@ -38,10 +48,8 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
     match answer {
         Some(Ok(message)) => {
             let message = message.into_boxed_slice();
-            unsafe {
-                *out_len = message.len() as i32;
-                *out_message = Box::into_raw(message) as *mut u8;
-            }
+            out_len.write(message.len() as i32);
+            out_message.write(Box::into_raw(message) as *mut u8);
             StatusCode::Ok
         }
         Some(Err(error @ UiProxyError::Message(_))) => {
@@ -67,6 +75,8 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_result_release(message: *mut u8, len: i32) {
     if !message.is_null() && len > 0 {
+        // SAFETY: the caller hands back the pointer and length of one boxed
+        // slice that `acacia_ui_presentation_execute` leaked, exactly once.
         unsafe {
             drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(
                 message,

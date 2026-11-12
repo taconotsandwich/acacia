@@ -366,18 +366,13 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
     use crate::test_allocation::measure_memory_operations;
 
     let (_producer, consumer) = crate::streaming_voice(48_000, 1).expect("valid stream");
-    let duplicate = consumer.clone();
+    let (_release_producer, release) = crate::streaming_voice(48_000, 1).expect("valid stream");
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(2));
-    mixer.apply_command(AudioCommand::PlayStream {
-        voice_id: VoiceId(31),
-        stream: consumer,
-        release: None,
-        start: VoiceStart::default(),
-    }).unwrap();
+    // An outro stream without a loop region to leave is rejected.
     let rejected = AudioCommand::PlayStream {
         voice_id: VoiceId(32),
-        stream: duplicate,
-        release: None,
+        stream: consumer,
+        release: Some(release),
         start: VoiceStart {
             spatial: Some(SpatialParams {
                 attenuation_model: AttenuationModel::Custom {

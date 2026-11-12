@@ -1,0 +1,881 @@
+schema = 1
+
+[target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "ac59d37d-1fae-4665-aa49-4ca890fde194"
+source_key = "project://assets/ui/icons/arrow-path.png"
+content_sha256 = "86711fb5a6bafc4aa5ed1308a7f07217ba77d3727eefba3073c410dfdb907408"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "ac59d37d-1fae-4665-aa49-4ca890fde194"
+type_name = "acacia.image.texture"
+object_sha256 = "a6af1dce74acb5d550e760648c1599423009949070a9410534d65bef68ca8e2a"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "b2bde883-d17d-478b-a31e-2b64e544dc80"
+source_key = "project://assets/ui/icons/arrow-top-right-on-square.png"
+content_sha256 = "d16bd0e8897ca9ae00ba80745b877c93d900c7f5bc384b8a588291e874a03482"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "b2bde883-d17d-478b-a31e-2b64e544dc80"
+type_name = "acacia.image.texture"
+object_sha256 = "ec35f01d16a372e0edee4a020b624434ed6dca50be625851cf58c9d63cc6c6c8"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "5752d3b5-edb4-461c-9adf-e16316bb884c"
+source_key = "project://assets/ui/icons/folder-open.png"
+content_sha256 = "edd83201f0f0528bbcfd9345f0bbc7367e9636ae85cdec8da18a2bb507cce72a"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "5752d3b5-edb4-461c-9adf-e16316bb884c"
+type_name = "acacia.image.texture"
+object_sha256 = "bd09b1a1d141b090b705baff6b31b2a06ce559438ef08efef91a8c203a2d0b12"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "dc0ab2e9-5be5-4954-a981-00ec629d160e"
+source_key = "project://assets/ui/icons/folder-plus.png"
+content_sha256 = "6ffb18d2296c47bc7d69c9c4d4a660e712b29dd71d7fd352d6abf1c0b179cdea"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "dc0ab2e9-5be5-4954-a981-00ec629d160e"
+type_name = "acacia.image.texture"
+object_sha256 = "046386689bbde6ced96b85cb294fdf78f1dc16f117c45f352d35c5e1eab62110"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "3105898e-ef3c-4b03-9750-36be1007e83f"
+source_key = "project://assets/ui/icons/folder.png"
+content_sha256 = "dc72771bf99681ea250e4219535c790b1aebe880a2b319ecd3390a0d7ec770c3"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "3105898e-ef3c-4b03-9750-36be1007e83f"
+type_name = "acacia.image.texture"
+object_sha256 = "275554a486803ba992255e16cda892f26b4fdcb299c3a114c6b06947d70d724f"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "a9efacd6-47eb-4cef-9cc4-ff940177c263"
+source_key = "project://assets/ui/icons/minus-circle.png"
+content_sha256 = "4babc84c01908354860c44fcba762a4bc9003b4ab0092e84ad37d764126be3b5"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "a9efacd6-47eb-4cef-9cc4-ff940177c263"
+type_name = "acacia.image.texture"
+object_sha256 = "ee801aefe5bcbb6080e9087e34b739c05f3ddce7205cbaf1d076d275b2b4c649"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "64f9073b-bffe-4091-b842-75b4e00e5212"
+source_key = "project://assets/ui/icons/plus-circle.png"
+content_sha256 = "5dadf48094657bf77b79d629ecef0d3d2890f5381b31da207abfcdca400b9d55"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "64f9073b-bffe-4091-b842-75b4e00e5212"
+type_name = "acacia.image.texture"
+object_sha256 = "c1f3e5ef5dc8a0628b73d2957c75db991c3a4d598c34715552498e834ad9930b"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "daba8013-a9b0-46d6-8656-0ce3c32440e8"
+source_key = "project://assets/ui/icons/plus.png"
+content_sha256 = "ab6d6acdafa3f18a287886bb69f82cd59a768585392b1b4d5d08f10097614dc2"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "daba8013-a9b0-46d6-8656-0ce3c32440e8"
+type_name = "acacia.image.texture"
+object_sha256 = "d7df1c54ad9b5cf56f116fad7dc76cfc0894b950bdc9b411afc47f80a1844ee4"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "372dde3a-8aab-4f83-97d6-a5bd59c31e8f"
+source_key = "project://assets/ui/icons/trash.png"
+content_sha256 = "abe2454d7a5eca08258de6587e1fba03fb131bcb9e7ba421b01fbe6aa3b67eda"
+
+[records.action.settings]
+asset_kind = "texture"
+
+[records.action.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[records.action.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[records.action.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[records.action.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[records.action.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[records.action.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "image"
+algorithm_version = "atex-straight-texture-whole-blocks-acaciadata"
+action_variant = "atex-straight-texture-whole-blocks-acaciadata"
+package_identity = "acacia-rendering"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "372dde3a-8aab-4f83-97d6-a5bd59c31e8f"
+type_name = "acacia.image.texture"
+object_sha256 = "3baa092b903355ecb934475151af7772252a20f3a1671af7d752e5dcad490558"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "5792c7f3-97dc-473b-a074-d14aa73f691c"
+source_key = "project://assets/ui/launcher.css"
+content_sha256 = "5b148e11c96b1d04697365f83c6b18ecd9a8cd3d6341dd7fde7c34341df0c319"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "copy"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "5792c7f3-97dc-473b-a074-d14aa73f691c"
+type_name = "acacia.uicore.cascadingstylesheets"
+object_sha256 = "5b148e11c96b1d04697365f83c6b18ecd9a8cd3d6341dd7fde7c34341df0c319"
+
+[[records]]
+
+[records.action]
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "b3ccb0d5-62fb-45f7-b8ca-6bc05e9fa09a"
+source_key = "project://assets/ui/launcher.html"
+content_sha256 = "a82446d854aadb91867de89c4adc1c3ccaaac8a8f58225c20fb552da0caf9f21"
+
+[[records.action.source_inputs]]
+source_key = "project://assets/ui/tooltip.html"
+content_sha256 = "c96514afb7a4fca7c040280cd0d4b102951188f2264212fe9fafcdbe3ff74972"
+claimed = false
+
+[records.action.settings]
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "b3ccb0d5-62fb-45f7-b8ca-6bc05e9fa09a"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "acd0049567dc86e9aa8a2b9d466e4c0dc83803be861ef3fe9207ef94931f7246"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "94f2aec6-735d-464c-a9bc-8d0fbca27a24"
+source_key = "project://assets/ui/tooltip.html"
+content_sha256 = "c96514afb7a4fca7c040280cd0d4b102951188f2264212fe9fafcdbe3ff74972"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-1"
+action_variant = "source-composition-1/schema-1"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "94f2aec6-735d-464c-a9bc-8d0fbca27a24"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "636903e62340770890f70a91a9c1955a91a24de655bab76d5d868b3e4236a090"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "24fe3fbe-7606-4427-b591-d2f4f05285b0"
+source_key = "project://assets/worlds/main.acacia"
+content_sha256 = "7b32d1dc79791bea413e9bb588e1231a99aa5134c99a120049acacaf9da77a2f"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "node"
+algorithm_version = "binary-node-magic-record-mask"
+action_variant = "binary-node-magic-record-mask"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "24fe3fbe-7606-4427-b591-d2f4f05285b0"
+type_name = "acacia.node.nodeasset"
+object_sha256 = "0a54b2c5e592a016171701f605698b299d8bb975eabd75d5682ffe148e5ed6a2"

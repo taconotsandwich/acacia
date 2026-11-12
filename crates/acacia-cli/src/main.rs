@@ -387,6 +387,12 @@ fn default_server_target() -> Result<TargetPlatform, CliError> {
 }
 
 fn main() {
+    #[cfg(feature = "editor")]
+    {
+        // SAFETY: the first statement of `main`, before any thread starts.
+        unsafe { acacia_editor_cli::enable_modifiable_assemblies() };
+        acacia_editor_cli::EnvOverrides::read(|name| std::env::var_os(name)).install();
+    }
     let cli = Cli::parse();
 
     let result = match cli.command {
@@ -472,6 +478,7 @@ fn main() {
                     startup_node_asset,
                     aot,
                     host,
+                    overrides: acacia_build::EnvOverrides::read(|name| std::env::var_os(name)),
                     ..Default::default()
                 };
                 cmd_build_with_options(&project, profile, target, role, build_options)
@@ -519,7 +526,8 @@ fn main() {
                         "--smoke-seconds is only available for device runs".to_string(),
                     ))
                 } else {
-                    cmd_run_server(&project, profile, target).map_err(Into::into)
+                    let overrides = acacia_build::EnvOverrides::read(|name| std::env::var_os(name));
+                    cmd_run_server(&project, profile, target, overrides).map_err(Into::into)
                 }
             } else {
                 cmd_run(&project, profile, target, smoke_seconds, web_port, !no_open)

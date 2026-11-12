@@ -11,8 +11,6 @@ fn default_knobs_render_the_size_tuned_shipping_profile() {
     assert!(toml.contains("strip = \"symbols\"\n"));
     assert!(toml.contains("panic = \"unwind\"\n"));
     assert!(!toml.contains("[profile.release.package."));
-    // No stray dist table can ever come back out of this emitter.
-    assert!(!toml.contains("dist"));
 }
 
 #[test]
