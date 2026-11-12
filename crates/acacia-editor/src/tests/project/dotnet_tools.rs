@@ -53,7 +53,7 @@ fn a_bundled_editor_uses_only_the_assemblies_its_bundle_ships() {
     let bundled = editor_engine_dir(&temp.path().join("bundle/lib/dotnet"));
     let workspace = editor_engine_dir(&temp.path().join("workspace"));
 
-    let tools = resolve_editor_dotnet_tools_in(None, Some(bundled.clone()), &[workspace])
+    let tools = resolve_editor_dotnet_tools_in(None, Some(bundled.clone()), &[workspace], None)
         .expect("the bundle's own engine should resolve");
 
     assert_eq!(tools.source, EditorDotnetToolSource::AppBundle);
@@ -71,7 +71,8 @@ fn a_bundle_without_its_engine_never_falls_back_to_the_workspace() {
     assert!(resolve_editor_dotnet_tools_in(
         None,
         Some(temp.path().join("bundle/lib/dotnet")),
-        &[workspace]
+        &[workspace],
+        None
     )
     .is_none());
 }
@@ -81,10 +82,30 @@ fn a_cargo_built_editor_uses_the_workspace_output() {
     let temp = tempfile::tempdir().unwrap();
     let workspace = editor_engine_dir(&temp.path().join("workspace"));
 
-    let tools = resolve_editor_dotnet_tools_in(None, None, &[workspace])
+    let tools = resolve_editor_dotnet_tools_in(None, None, &[workspace], None)
         .expect("the workspace engine should resolve");
 
     assert_eq!(tools.source, EditorDotnetToolSource::Workspace);
+}
+
+#[test]
+fn a_cargo_built_editor_references_the_editor_assembly_it_loads() {
+    let temp = tempfile::tempdir().unwrap();
+    let workspace = editor_engine_dir(&temp.path().join("workspace"));
+    let editor_dir = editor_engine_dir(&temp.path().join("editor"));
+    std::fs::write(editor_dir.join("Acacia.Editor.dll"), b"editor").unwrap();
+
+    let tools = resolve_editor_dotnet_tools_in(None, None, std::slice::from_ref(&workspace), Some(&editor_dir))
+        .expect("the workspace engine should resolve");
+
+    assert_eq!(
+        tools.engine_paths.engine_dll,
+        workspace.join("Acacia.Engine.dll")
+    );
+    assert_eq!(
+        tools.engine_paths.editor_dll,
+        Some(editor_dir.join("Acacia.Editor.dll"))
+    );
 }
 
 #[test]

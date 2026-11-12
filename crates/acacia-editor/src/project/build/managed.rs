@@ -177,14 +177,18 @@ fn msbuild_escape_property_value(value: &str) -> String {
 
 pub(super) fn resolve_editor_dotnet_tools() -> Option<EditorDotnetTools> {
     let bundled = bundled_dotnet_dir();
-    let workspace = match bundled {
-        Some(_) => Vec::new(),
-        None => workspace_dotnet_tool_candidates(),
+    let (workspace, editor_dir) = match bundled {
+        Some(_) => (Vec::new(), None),
+        None => (
+            workspace_dotnet_tool_candidates(),
+            crate::project::resolve_editor_dotnet_dir(),
+        ),
     };
     resolve_editor_dotnet_tools_in(
         std::env::var_os("ACACIA_ENGINE_DIR").map(PathBuf::from),
         bundled,
         &workspace,
+        editor_dir.as_deref(),
     )
 }
 
@@ -196,11 +200,14 @@ pub(super) fn bundled_dotnet_dir() -> Option<PathBuf> {
 
 /// An install consumes only the assemblies it ships. Only an editor run out
 /// of cargo output falls back to the repository's own `target/dotnet`, the
-/// output the build rebuilds before it compiles scripts.
+/// output the build rebuilds before it compiles scripts. That engine output
+/// holds no `Acacia.Editor.dll`, so such an editor references the one in
+/// `editor_dir`, the managed editor build it loads the scripts beside.
 pub(in crate::project) fn resolve_editor_dotnet_tools_in(
     engine_dir: Option<PathBuf>,
     bundled: Option<PathBuf>,
     workspace: &[PathBuf],
+    editor_dir: Option<&Path>,
 ) -> Option<EditorDotnetTools> {
     if let Some(dir) = engine_dir {
         let mut candidates = vec![dir];
@@ -216,10 +223,16 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_in(
         Some(dir) => {
             resolve_editor_dotnet_tools_from_candidates(EditorDotnetToolSource::AppBundle, &[dir])
         }
-        None => resolve_editor_dotnet_tools_from_candidates(
-            EditorDotnetToolSource::Workspace,
-            workspace,
-        ),
+        None => {
+            let mut tools = resolve_editor_dotnet_tools_from_candidates(
+                EditorDotnetToolSource::Workspace,
+                workspace,
+            )?;
+            if tools.engine_paths.editor_dll.is_none() {
+                tools.engine_paths.editor_dll = editor_dir.map(|dir| dir.join("Acacia.Editor.dll"));
+            }
+            Some(tools)
+        }
     }
 }
 

@@ -47,9 +47,11 @@ pub struct EnginePaths {
     /// time) the target is omitted and a later `acacia build` regenerates the
     /// props with it wired in.
     pub weaver_dll: Option<PathBuf>,
-    /// Path to `Acacia.Editor.dll` beside `engine_dll`. When present,
-    /// `Directory.Build.props` references it for builds that set
-    /// `AcaciaEditor=true`, which only the editor's own script build does.
+    /// Path to the `Acacia.Editor.dll` built with `engine_dll`: the one
+    /// beside it, or for an editor run out of cargo output, the one that
+    /// editor loads. When present, `Directory.Build.props` references it for
+    /// builds that set `AcaciaEditor=true`, which only the editor's own script
+    /// build does.
     pub editor_dll: Option<PathBuf>,
 }
 
