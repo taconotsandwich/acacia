@@ -105,6 +105,7 @@ public partial class SourceGeneratorTests
         using System.Globalization;
         using System.Linq;
         using Acacia.Editor.Windows;
+        using Acacia.Engine.Serialization;
 
         namespace SnapshotEditor;
 
@@ -156,6 +157,20 @@ public partial class SourceGeneratorTests
                 window.Cursor = new Cursor { Line = 4, Column = 2.5f };
                 window.Head = new Node { Label = "root", Weights = new List<double> { 0.5, -1.25 } };
                 window.Transient = 99;
+            }
+
+            public static byte[] Save()
+            {
+                var window = new Inspector();
+                Fill(window);
+                return TreeSerializer.Write(window);
+            }
+
+            public static string Load(byte[] bytes)
+            {
+                var window = new Inspector();
+                TreeSerializer.ReadInto(ref window, bytes, TreeLoadMode.Strict);
+                return Describe(window);
             }
 
             public static string Describe(Inspector window) => string.Join("|", new[]
