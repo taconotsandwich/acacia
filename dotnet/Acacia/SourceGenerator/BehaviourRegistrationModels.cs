@@ -391,6 +391,12 @@ namespace Acacia.SourceGenerator
         public bool FactoryEligible { get; }
         public Location Location { get; }
 
+        /// <summary>
+        /// The name of the referenced assembly that declares the type, or null when the
+        /// compilation declares it. A foreign type stores only its public fields.
+        /// </summary>
+        public string? ForeignAssembly { get; }
+
         public ReferenceTypeInfo(
             string fullyQualifiedName,
             string codeQualifiedName,
@@ -398,8 +404,10 @@ namespace Acacia.SourceGenerator
             List<FixedNativeFieldInfo> fixedNativeFields,
             List<SerializableFieldInfo> dynamicFields,
             List<AggregateFieldInfo> aggregateFields,
-            Location location)
+            Location location,
+            string? foreignAssembly = null)
         {
+            ForeignAssembly = foreignAssembly;
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;
             TypeId = typeId;
