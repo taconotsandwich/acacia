@@ -81,8 +81,7 @@ namespace Acacia.SourceGenerator
                     field.Name,
                     codeTypeName,
                     fullTypeName,
-                    field.Type,
-                    useAccessor: RequiresFieldAccessor(field));
+                    field.Type);
                 if (info == null ||
                     (info.Category != "dictionary" && info.Category != "hashSet") ||
                     !IsNativeBackedDynamicField(info) ||
@@ -180,8 +179,7 @@ namespace Acacia.SourceGenerator
                 field.Name,
                 codeTypeName,
                 fullTypeName,
-                field.Type,
-                useAccessor: RequiresFieldAccessor(field));
+                field.Type);
             if (info != null && IsNativeBackedDynamicField(info))
                 return true;
             return field.Type is INamedTypeSymbol aggregateType &&
@@ -198,19 +196,6 @@ namespace Acacia.SourceGenerator
         private static bool IsUnsupportedScriptShape(INamedTypeSymbol symbol)
         {
             return symbol.ContainingType != null || symbol.IsGenericType;
-        }
-
-        private static bool RequiresFieldAccessor(IFieldSymbol field)
-        {
-            switch (field.DeclaredAccessibility)
-            {
-                case Accessibility.Public:
-                case Accessibility.Internal:
-                case Accessibility.ProtectedOrInternal:
-                    return false;
-                default:
-                    return true;
-            }
         }
 
         private const ushort CB_AWAKE = 1 << 0;

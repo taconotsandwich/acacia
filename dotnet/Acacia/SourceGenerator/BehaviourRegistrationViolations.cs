@@ -4,45 +4,6 @@ using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
 {
-    internal sealed class PartialRequirementViolation : IEquatable<PartialRequirementViolation>
-    {
-        public string ClassName { get; }
-        public List<string> FieldNames { get; }
-        public Location Location { get; }
-
-        public PartialRequirementViolation(string className, List<string> fieldNames, Location location)
-        {
-            ClassName = className;
-            FieldNames = fieldNames;
-            Location = location;
-        }
-
-        public bool Equals(PartialRequirementViolation? other)
-        {
-            if (other is null) return false;
-            if (ReferenceEquals(this, other)) return true;
-            if (ClassName != other.ClassName) return false;
-            if (FieldNames.Count != other.FieldNames.Count) return false;
-            for (int i = 0; i < FieldNames.Count; i++)
-            {
-                if (FieldNames[i] != other.FieldNames[i]) return false;
-            }
-            return true;
-        }
-
-        public override bool Equals(object? obj) => Equals(obj as PartialRequirementViolation);
-
-        public override int GetHashCode()
-        {
-            int hash = ClassName.GetHashCode();
-            foreach (string fieldName in FieldNames)
-            {
-                hash = hash * 31 + fieldName.GetHashCode();
-            }
-            return hash;
-        }
-    }
-
     internal sealed class UnsupportedScriptShapeViolation : IEquatable<UnsupportedScriptShapeViolation>
     {
         public string ClassName { get; }

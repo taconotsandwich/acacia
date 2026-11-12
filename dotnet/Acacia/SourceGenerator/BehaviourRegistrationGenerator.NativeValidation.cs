@@ -376,50 +376,6 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
-        private static PartialRequirementViolation? GetPartialRequirementViolation(GeneratorSyntaxContext ctx)
-        {
-            ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
-
-            if (classDecl.Modifiers.Any(SyntaxKind.PartialKeyword))
-            {
-                return null;
-            }
-
-            if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol)
-            {
-                return null;
-            }
-
-            if (symbol.IsAbstract)
-            {
-                return null;
-            }
-
-            if (!GeneratorTypes.InheritsFrom(symbol, BehaviourName))
-            {
-                return null;
-            }
-
-            if (IsUnsupportedScriptShape(symbol))
-            {
-                return null;
-            }
-
-            List<string> fields = OwnerSerializedFields(symbol, ctx.SemanticModel.Compilation.Assembly)
-                .Select(field => field.Name)
-                .ToList();
-
-            if (fields.Count == 0)
-            {
-                return null;
-            }
-
-            return new PartialRequirementViolation(
-                symbol.Name,
-                fields,
-                classDecl.Identifier.GetLocation());
-        }
-
         private static UnsupportedScriptShapeViolation? GetUnsupportedScriptShapeViolation(GeneratorSyntaxContext ctx)
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;

@@ -507,18 +507,5 @@ namespace Acacia.SourceGenerator
             return sb.ToString();
         }
 
-        private static string GetFieldAccessorSuffix(string fieldName)
-            => SanitizeIdentifier(fieldName);
-
-        private static string SanitizeIdentifier(string value)
-        {
-            StringBuilder sb = new StringBuilder(value.Length);
-            foreach (char ch in value)
-            {
-                sb.Append(char.IsLetterOrDigit(ch) || ch == '_' ? ch : '_');
-            }
-            return sb.Length == 0 ? "field" : sb.ToString();
-        }
-
     }
 }

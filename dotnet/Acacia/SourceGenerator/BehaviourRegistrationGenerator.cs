@@ -54,14 +54,6 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-        private static readonly DiagnosticDescriptor PrivateSerializedFieldRequiresPartialRule = new DiagnosticDescriptor(
-            id: "ACACIA004",
-            title: "Serialized script fields require a partial script class",
-            messageFormat: "'{0}' has serialized field '{1}' and must be declared partial so Acacia can generate field accessors",
-            category: "Acacia.Usage",
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
-
         private static readonly DiagnosticDescriptor UnsupportedScriptShapeRule = new DiagnosticDescriptor(
             id: "ACACIA005",
             title: "Unsupported script class shape",
@@ -246,7 +238,6 @@ namespace Acacia.SourceGenerator
                     SourceText.From(
                         BuildSerializer(behaviours, input.Right),
                         Encoding.UTF8));
-                spc.AddSource("ScriptFieldAccessors.g.cs", SourceText.From(BuildFieldAccessors(behaviours), Encoding.UTF8));
                 spc.AddSource("FieldMetadata.g.cs", SourceText.From(BuildFieldMetadata(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedDescriptorManifest.g.cs", SourceText.From(BuildGeneratedDescriptorManifest(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedBehaviorManifest.g.cs", SourceText.From(BuildBehaviorManifest(behaviours), Encoding.UTF8));
@@ -328,24 +319,6 @@ namespace Acacia.SourceGenerator
                     spc.ReportDiagnostic(Diagnostic.Create(
                         UnsupportedNativeFieldRule, violation.Location,
                         entry.FieldName, violation.ClassName, entry.TypeName));
-                }
-            });
-
-            IncrementalValuesProvider<PartialRequirementViolation?> partialViolationProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
-                    predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetPartialRequirementViolation(ctx))
-                .Where(static v => v != null);
-
-            context.RegisterSourceOutput(partialViolationProvider, static (spc, violation) =>
-            {
-                foreach (var fieldName in violation!.FieldNames)
-                {
-                    spc.ReportDiagnostic(Diagnostic.Create(
-                        PrivateSerializedFieldRequiresPartialRule,
-                        violation.Location,
-                        violation.ClassName,
-                        fieldName));
                 }
             });
 

@@ -331,7 +331,6 @@ namespace Acacia.SourceGenerator
                     fullTypeName,
                     field.Type,
                     depth + 1,
-                    useAccessor: false,
                     referenceContract: referenceContract,
                     referenceBuilder: referenceBuilder);
 

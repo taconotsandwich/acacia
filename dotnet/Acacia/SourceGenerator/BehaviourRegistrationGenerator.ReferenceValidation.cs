@@ -186,7 +186,6 @@ namespace Acacia.SourceGenerator
                     codeTypeName,
                     fullTypeName,
                     field.Type,
-                    useAccessor: RequiresFieldAccessor(field),
                     referenceContract: referenceContract,
                     referenceBuilder: referenceBuilder);
                 if (info != null)

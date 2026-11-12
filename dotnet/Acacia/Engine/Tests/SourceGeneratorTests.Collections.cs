@@ -253,14 +253,9 @@ public partial class SourceGeneratorTests
                 .Select(component => component.GetSingle()));
 
         string[] reloadKeys = ReloadTreeKeys(outputCompilation, "global::MyGame.NativeCollections");
-        string accessorSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "ScriptFieldAccessors.g.cs")
-            .SourceText.ToString();
         foreach (string fieldName in new[] { "_scores", "_modes", "Nodes", "Cameras", "Scripts" })
         {
             Assert.DoesNotContain(fieldName, reloadKeys);
-            Assert.DoesNotContain(fieldName, accessorSource);
         }
 
         string descriptorSource = Assert.Single(

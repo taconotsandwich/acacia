@@ -85,7 +85,6 @@ public partial class SourceGeneratorTests
         foreach (string hint in new[]
                  {
                      "ScriptSerializer.g.cs",
-                     "ScriptFieldAccessors.g.cs",
                      "FieldMetadata.g.cs",
                      "GeneratedEcsFieldManifest.g.cs",
                      "GeneratedBehaviorManifest.g.cs",

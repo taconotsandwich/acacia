@@ -133,7 +133,7 @@ namespace Acacia.Engine
             .ToImmutableArray();
     }
 
-    private static ImmutableArray<Diagnostic> RunGeneratorForAcacia004(string source)
+    private static ImmutableArray<Diagnostic> RunGeneratorErrors(string source)
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
 
@@ -148,7 +148,7 @@ namespace Acacia.Engine
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
 
         return driver.GetRunResult().Diagnostics
-            .Where(d => d.Id == "ACACIA004")
+            .Where(d => d.Severity == DiagnosticSeverity.Error)
             .ToImmutableArray();
     }
 
@@ -396,7 +396,7 @@ partial class EnumScript : AcaciaScript
     }
 
     [Fact]
-    public void FixedField_SerializeFieldPrivate_InManifest_AccessorsEmitted()
+    public void FixedField_SerializeFieldPrivate_InManifest()
     {
         string source = FieldStubs + @"
 partial class PrivateFieldScript : AcaciaScript
@@ -408,30 +408,22 @@ partial class PrivateFieldScript : AcaciaScript
         string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
         Assert.NotNull(manifest);
         Assert.Contains("_hp", manifest);
-
-        // The field accessors are still emitted: the weaver rewrites in-class field
-        // reads/writes of a private serialized field through them.
-        string? accessors = RunGeneratorAndGetSource(source, "ScriptFieldAccessors.g.cs");
-        Assert.NotNull(accessors);
-        Assert.Contains("partial class PrivateFieldScript", accessors);
-        Assert.Contains("internal int __acacia_get__hp() => _hp;", accessors);
-        Assert.Contains("internal void __acacia_set__hp(int value) => _hp = value;", accessors);
     }
 
     [Fact]
-    public void NativeField_PrivateSerializedFieldOnNonPartialClass_ReportsAcacia004()
+    public void NativeField_PrivateSerializedFieldOnNonPartialClass_IsSerialized()
     {
         string source = FieldStubs + @"
-class BadPrivateFieldScript : AcaciaScript
+class PlainPrivateFieldScript : AcaciaScript
 {
     [SerializeField] private int _hp;
 }
 ";
-        var diagnostics = RunGeneratorForAcacia004(source);
-        Assert.Single(diagnostics);
-        Assert.Equal("ACACIA004", diagnostics[0].Id);
-        Assert.Contains("BadPrivateFieldScript", diagnostics[0].GetMessage());
-        Assert.Contains("_hp", diagnostics[0].GetMessage());
+        // Nothing is generated inside a script class, so it does not have to be partial.
+        Assert.Empty(RunGeneratorErrors(source));
+        string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
+        Assert.NotNull(manifest);
+        Assert.Contains("_hp", manifest);
     }
 
     [Fact]
@@ -483,12 +475,6 @@ partial class AssetSpawner : AcaciaScript
         Assert.Contains("_node_asset", json);
         Assert.Contains("[u8; 16]", json);
         Assert.Contains("\"typeTag\":17", json);
-
-        string? accessors = RunGeneratorAndGetSource(source, "ScriptFieldAccessors.g.cs");
-        Assert.NotNull(accessors);
-        Assert.Contains("partial class AssetSpawner", accessors);
-        Assert.Contains("internal global::Acacia.Engine.AssetRef<global::Acacia.Engine.NodeAsset> __acacia_get__node_asset() => _node_asset;", accessors);
-        Assert.Contains("internal void __acacia_set__node_asset(global::Acacia.Engine.AssetRef<global::Acacia.Engine.NodeAsset> value) => _node_asset = value;", accessors);
     }
 
     [Fact]

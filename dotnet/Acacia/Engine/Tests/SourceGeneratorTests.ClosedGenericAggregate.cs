@@ -110,7 +110,6 @@ public partial class SourceGeneratorTests
     {
         "FieldMetadata.g.cs",
         "GeneratedEcsFieldManifest.g.cs",
-        "ScriptFieldAccessors.g.cs",
         "ScriptSerializer.g.cs",
     };
 }

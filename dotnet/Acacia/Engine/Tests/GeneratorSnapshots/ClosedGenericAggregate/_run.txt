@@ -6,7 +6,6 @@ hints:
   InputProviderRegistration.g.cs
   ReferenceFactoryRegistration.g.cs
   ScriptFactory.g.cs
-  ScriptFieldAccessors.g.cs
   ScriptRegistration.g.cs
   ScriptSerializer.g.cs
 diagnostics:

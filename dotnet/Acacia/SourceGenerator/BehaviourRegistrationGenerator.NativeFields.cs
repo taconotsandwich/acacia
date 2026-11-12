@@ -17,8 +17,6 @@ namespace Acacia.SourceGenerator
             IAssemblySymbol consumer = compilation.Assembly;
             foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst))
             {
-                bool useAccessor = RequiresFieldAccessor(field);
-
                 ReferenceContractInfo? referenceContract =
                     referenceBuilder?.AnalyzeField(field);
                 if (HasReferenceAttribute(field) && referenceContract == null)
@@ -56,7 +54,6 @@ namespace Acacia.SourceGenerator
                                 canonicalName,
                                 memberPath,
                                 leafDefault,
-                                useAccessor: false,
                                 referenceContract: isDirectReferenceLeaf
                                     ? leaf.FieldInfo.ReferenceContract
                                     : null);
@@ -78,7 +75,6 @@ namespace Acacia.SourceGenerator
                     field.Name,
                     new[] { field.Name },
                     fieldDefault,
-                    useAccessor,
                     fixedReferenceContract);
                 if (directNative != null)
                 {
@@ -97,7 +93,6 @@ namespace Acacia.SourceGenerator
             string name,
             IReadOnlyList<string> memberPath,
             FieldDefaultInfo fieldDefault,
-            bool useAccessor,
             ReferenceContractInfo? referenceContract = null)
         {
             string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
@@ -108,7 +103,6 @@ namespace Acacia.SourceGenerator
                 return new FixedNativeFieldInfo(
                     name,
                     "reference",
-                    useAccessor: useAccessor,
                     hasInitializer: fieldDefault.HasInitializer,
                     defaultValueJson: "null",
                     memberPath: memberPath,
@@ -122,7 +116,6 @@ namespace Acacia.SourceGenerator
                     name,
                     "assetRef",
                     assetRefTypeName: codeTypeName,
-                    useAccessor: useAccessor,
                     hasInitializer: fieldDefault.HasInitializer,
                     defaultValueJson: fieldDefault.DefaultValueJson,
                     memberPath: memberPath);
@@ -133,7 +126,6 @@ namespace Acacia.SourceGenerator
                 return new FixedNativeFieldInfo(
                     name,
                     "nodeRef",
-                    useAccessor: useAccessor,
                     hasInitializer: fieldDefault.HasInitializer,
                     defaultValueJson: fieldDefault.DefaultValueJson,
                     memberPath: memberPath);
@@ -145,7 +137,6 @@ namespace Acacia.SourceGenerator
                     name,
                     "componentRef",
                     refComponentTypeName: codeTypeName,
-                    useAccessor: useAccessor,
                     hasInitializer: fieldDefault.HasInitializer,
                     defaultValueJson: fieldDefault.DefaultValueJson,
                     memberPath: memberPath);
@@ -163,7 +154,6 @@ namespace Acacia.SourceGenerator
                         mappedName,
                         codeTypeName,
                         isEnum: true,
-                        useAccessor: useAccessor,
                         hasInitializer: fieldDefault.HasInitializer,
                         defaultValueJson: fieldDefault.DefaultValueJson,
                         memberPath: memberPath);
@@ -175,7 +165,6 @@ namespace Acacia.SourceGenerator
                 return new FixedNativeFieldInfo(
                     name,
                     mapped,
-                    useAccessor: useAccessor,
                     hasInitializer: fieldDefault.HasInitializer,
                     defaultValueJson: fieldDefault.DefaultValueJson,
                     memberPath: memberPath);
@@ -231,7 +220,6 @@ namespace Acacia.SourceGenerator
                                 leafCodeTypeName,
                                 leafFullTypeName,
                                 leaf.Field.Type,
-                                useAccessor: false,
                                 depth: 0,
                                 referenceContract: leaf.FieldInfo.ReferenceContract,
                                 referenceBuilder: referenceBuilder);
@@ -261,7 +249,6 @@ namespace Acacia.SourceGenerator
                     codeTypeName,
                     fullTypeName,
                     field.Type,
-                    useAccessor: RequiresFieldAccessor(field),
                     referenceContract: referenceContract,
                     referenceBuilder: referenceBuilder);
                 if (info != null && IsNativeBackedDynamicField(info))
@@ -317,9 +304,9 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// The serialized fields of a script or reference type under <see cref="GeneratorFields"/>,
         /// less two kinds the generated code cannot address. An inherited non-public field must be
-        /// protected so the generated partial on <paramref name="symbol"/> can reach it. A field whose
-        /// name a more-derived non-serialized field takes is dropped: the generated accessors and the
-        /// weaver bind fields by name, so they would reach the hiding field; ACACIA017 reports it.
+        /// protected so code on <paramref name="symbol"/> can reach it. A field whose name a
+        /// more-derived non-serialized field takes is dropped: the weaver binds fields by name, so it
+        /// would reach the hiding field; ACACIA017 reports it.
         /// </summary>
         private static List<IFieldSymbol> OwnerSerializedFields(
             INamedTypeSymbol symbol,
@@ -332,7 +319,7 @@ namespace Acacia.SourceGenerator
             return fields;
         }
 
-        /// <summary>True when the generated partial on <paramref name="symbol"/> can reach <paramref name="field"/>.</summary>
+        /// <summary>True when code on <paramref name="symbol"/> can reach <paramref name="field"/>.</summary>
         private static bool IsReachableFromOwner(INamedTypeSymbol symbol, IFieldSymbol field) =>
             SymbolEqualityComparer.Default.Equals(field.ContainingType, symbol) ||
             field.DeclaredAccessibility == Accessibility.Public ||

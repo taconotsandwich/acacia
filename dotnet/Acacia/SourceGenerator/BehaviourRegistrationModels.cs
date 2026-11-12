@@ -24,7 +24,6 @@ namespace Acacia.SourceGenerator
         public string? ReferenceTypeName { get; }
         /// <summary>Whether this field is an enum type.</summary>
         public bool IsEnum { get; }
-        public bool UseAccessor { get; }
         public bool HasInitializer { get; }
         public string DefaultValueJson { get; }
         public ReferenceContractInfo? ReferenceContract { get; }
@@ -39,7 +38,6 @@ namespace Acacia.SourceGenerator
             string? assetRefTypeName = null,
             string? refComponentTypeName = null,
             bool isEnum = false,
-            bool useAccessor = false,
             bool hasInitializer = false,
             string defaultValueJson = "null",
             IReadOnlyList<string>? memberPath = null,
@@ -53,7 +51,6 @@ namespace Acacia.SourceGenerator
             AssetRefTypeName = assetRefTypeName;
             RefComponentTypeName = refComponentTypeName;
             IsEnum = isEnum;
-            UseAccessor = useAccessor;
             HasInitializer = hasInitializer;
             DefaultValueJson = defaultValueJson;
             ReferenceContract = referenceContract;
@@ -107,7 +104,6 @@ namespace Acacia.SourceGenerator
         public string? ComponentTypeDescriptorKey { get; }
         public string? ElementComponentTypeDescriptorKey { get; }
         public string? ValueComponentTypeDescriptorKey { get; }
-        public bool UseAccessor { get; }
         public bool HasInitializer { get; private set; }
         public string? DefaultValueJson { get; private set; }
         public string? DescriptorDefaultValueJson { get; private set; }
@@ -139,7 +135,6 @@ namespace Acacia.SourceGenerator
             string? componentTypeDescriptorKey = null,
             string? elementComponentTypeDescriptorKey = null,
             string? valueComponentTypeDescriptorKey = null,
-            bool useAccessor = false,
             IReadOnlyList<string>? memberPath = null,
             ReferenceContractInfo? referenceContract = null)
         {
@@ -171,7 +166,6 @@ namespace Acacia.SourceGenerator
             ComponentTypeDescriptorKey = componentTypeDescriptorKey;
             ElementComponentTypeDescriptorKey = elementComponentTypeDescriptorKey;
             ValueComponentTypeDescriptorKey = valueComponentTypeDescriptorKey;
-            UseAccessor = useAccessor;
             ReferenceContract = referenceContract;
         }
 

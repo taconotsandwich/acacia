@@ -4,7 +4,6 @@ Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 ACACIA001 | Acacia.Usage | Error | Callback interface requires specific base class
 ACACIA002 | Acacia.Usage | Error | Unsupported ECS serialized field type
-ACACIA004 | Acacia.Usage | Error | Serialized script fields require a partial script class
 ACACIA005 | Acacia.Usage | Error | Script class must be top-level and non-generic
 ACACIA006 | Acacia.Usage | Error | Referenced game assembly was not woven by Acacia
 ACACIA007 | Acacia.Usage | Error | Constructor writes an ECS-backed serialized field

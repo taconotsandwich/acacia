@@ -13,7 +13,6 @@ namespace Acacia.SourceGenerator
             string fullTypeName,
             ITypeSymbol typeSymbol,
             int depth = 0,
-            bool useAccessor = false,
             ReferenceContractInfo? referenceContract = null,
             ReferenceModelBuilder? referenceBuilder = null)
         {
@@ -24,14 +23,13 @@ namespace Acacia.SourceGenerator
                     codeTypeName,
                     "assetRef",
                     assetTypeName: assetTypeName,
-                    assetTypeDisplayName: assetTypeDisplayName,
-                    useAccessor: useAccessor);
+                    assetTypeDisplayName: assetTypeDisplayName);
             }
 
             // Primitives, string, math and engine value types
             if (SerializableFieldCategories.TryGetValue(fullTypeName, out string? category))
             {
-                return new SerializableFieldInfo(fieldName, codeTypeName, category, useAccessor: useAccessor);
+                return new SerializableFieldInfo(fieldName, codeTypeName, category);
             }
 
             // Enum
@@ -42,8 +40,7 @@ namespace Acacia.SourceGenerator
                 List<string> enumVariants = GetEnumVariantsForSymbol(enumType);
                 return new SerializableFieldInfo(fieldName, codeTypeName, "enum",
                     enumUnderlyingType: underlyingName,
-                    enumVariants: enumVariants,
-                    useAccessor: useAccessor);
+                    enumVariants: enumVariants);
             }
 
             // Array (1D only). Element types may be scalars/strings, [Serializable]
@@ -80,7 +77,6 @@ namespace Acacia.SourceGenerator
                         elementEnumUnderlyingType: elemEnumUnderlying,
                         elementEnumVariants: GetEnumVariantsForSymbol(arrayType.ElementType),
                         elementSubFields: elemSub,
-                        useAccessor: useAccessor,
                         referenceContract: referenceContract);
                 }
             }
@@ -115,7 +111,6 @@ namespace Acacia.SourceGenerator
                         elementEnumUnderlyingType: elemEnumUnderlying,
                         elementEnumVariants: GetEnumVariantsForSymbol(elemType),
                         elementSubFields: elemSub,
-                        useAccessor: useAccessor,
                         referenceContract: referenceContract);
                 }
             }
@@ -154,7 +149,6 @@ namespace Acacia.SourceGenerator
                             depth,
                             referenceBuilder),
                         elementComponentTypeDescriptorKey: componentTypeDescriptorKey,
-                        useAccessor: useAccessor,
                         referenceContract: referenceContract);
                 }
             }
@@ -207,7 +201,6 @@ namespace Acacia.SourceGenerator
                                 depth,
                                 referenceBuilder),
                         valueComponentTypeDescriptorKey: valueComponentTypeDescriptorKey,
-                        useAccessor: useAccessor,
                         referenceContract: referenceContract);
                 }
             }
@@ -218,7 +211,6 @@ namespace Acacia.SourceGenerator
                     fieldName,
                     codeTypeName,
                     "reference",
-                    useAccessor: useAccessor,
                     referenceContract: referenceContract);
             }
 
@@ -226,7 +218,7 @@ namespace Acacia.SourceGenerator
             // eager-resolved through World.TryGetNode on read.
             if (IsNodeType(typeSymbol))
             {
-                return new SerializableFieldInfo(fieldName, codeTypeName, "nodeRef", useAccessor: useAccessor);
+                return new SerializableFieldInfo(fieldName, codeTypeName, "nodeRef");
             }
 
             // World reference: a component on a node. Serialized as the OWNING node's
@@ -237,22 +229,21 @@ namespace Acacia.SourceGenerator
                     fieldName,
                     codeTypeName,
                     "componentRef",
-                    componentTypeDescriptorKey: DescriptorKeyForComponentType(componentType),
-                    useAccessor: useAccessor);
+                    componentTypeDescriptorKey: DescriptorKeyForComponentType(componentType));
             }
 
             // AcaciaData subclass. Kept as a distinct category so the existing data-asset
             // handling (and its tests) is unchanged; serialized as the AssetId Guid.
             if (typeSymbol is INamedTypeSymbol namedType3 && GeneratorTypes.InheritsFrom(namedType3, "AcaciaData"))
             {
-                return new SerializableFieldInfo(fieldName, codeTypeName, "data", useAccessor: useAccessor);
+                return new SerializableFieldInfo(fieldName, codeTypeName, "data");
             }
 
             // Library reference: any other bare Asset subclass (NodeAsset, etc.).
             // Serialized as the AssetId Guid and resolved via Assets.TryGetLoaded on read.
             if (typeSymbol is INamedTypeSymbol assetType && GeneratorTypes.InheritsFrom(assetType, "Asset"))
             {
-                return new SerializableFieldInfo(fieldName, codeTypeName, "assetRefBare", useAccessor: useAccessor);
+                return new SerializableFieldInfo(fieldName, codeTypeName, "assetRefBare");
             }
 
             // [Serializable] class/struct
@@ -270,8 +261,7 @@ namespace Acacia.SourceGenerator
                         referenceBuilder);
                 }
                 return new SerializableFieldInfo(fieldName, codeTypeName, "serializable",
-                    subFields: subFields,
-                    useAccessor: useAccessor);
+                    subFields: subFields);
             }
 
             // Not serializable
@@ -327,7 +317,6 @@ namespace Acacia.SourceGenerator
                     nestedFullType,
                     field.Type,
                     depth,
-                    useAccessor: RequiresFieldAccessor(field),
                     referenceContract: referenceContract,
                     referenceBuilder: referenceBuilder);
                 if (nestedInfo != null)

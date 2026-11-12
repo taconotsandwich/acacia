@@ -41,8 +41,8 @@ namespace Acacia.SourceGenerator
 
         /// <summary>
         /// A serialized field that a more-derived non-serialized field of the same name hides.
-        /// <see cref="OwnerSerializedFields"/> drops it, because the generated accessors and the
-        /// weaver would bind the name to the hiding field; this reports the loss instead.
+        /// <see cref="OwnerSerializedFields"/> drops it, because the weaver would bind the name to
+        /// the hiding field; this reports the loss instead.
         /// </summary>
         private static HiddenSerializedFieldViolation? GetHiddenSerializedFieldViolation(GeneratorSyntaxContext ctx)
         {

@@ -51,35 +51,6 @@ public partial class SourceGeneratorTests
         Assert.Contains("ScriptSerializer.LoadedAsset<global::Acacia.Engine.TextureAsset>(v)", codec, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ScriptFieldAccessors_AHiddenNullableAssetCompilesWithoutWarnings()
-    {
-        const string source = """
-            using Acacia.Engine;
-
-            namespace Game
-            {
-                public partial class Hero : AcaciaScript
-                {
-                    [SerializeField] private TextureAsset? _spare;
-                }
-            }
-            """;
-        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        CSharpCompilation compilation = CSharpCompilation.Create(
-            "ScriptFieldAccessorNullability",
-            new[] { CSharpSyntaxTree.ParseText(source, cancellationToken: cancellationToken) },
-            PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-
-        CSharpGeneratorDriver.Create(new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() })
-            .RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out _, cancellationToken);
-
-        Assert.Empty(output.GetDiagnostics(cancellationToken).Where(diagnostic =>
-            diagnostic.Severity >= DiagnosticSeverity.Warning &&
-            diagnostic.Location.SourceTree?.FilePath.EndsWith("ScriptFieldAccessors.g.cs", StringComparison.Ordinal) == true));
-    }
-
     /// <summary>
     /// The keys the reload tree of <paramref name="script"/> (fully qualified, with
     /// <c>global::</c>) stores, read from the tree codecs generated over

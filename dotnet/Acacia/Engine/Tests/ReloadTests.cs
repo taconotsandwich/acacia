@@ -4,10 +4,9 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-// W7: top-level partial AcaciaScript so the BehaviourRegistrationGenerator
-// (which the test csproj now wires up as an Analyzer; see csproj for
-// rationale) accepts it. Must be `partial` because a serialised field
-// would otherwise trip ACACIA004.
+// W7: top-level AcaciaScript so the BehaviourRegistrationGenerator (which
+// the test csproj now wires up as an Analyzer; see csproj for rationale)
+// accepts it.
 internal partial class ManualScript : AcaciaScript
 {
     public float Speed;
