@@ -54,8 +54,8 @@ pub(super) fn table(entries: Vec<(&str, Value)>) -> Value {
     )
 }
 
-/// The shared golden value. Every tag the C# reader accepts appears at least
-/// once; datetime has its own fixture because the C# reader rejects it.
+/// The shared golden value. Every tag but datetime appears at least once;
+/// datetime has its own fixture, one entry per TOML form.
 fn golden_value() -> Value {
     table(vec![
         ("type", text("SerializationPin")),
@@ -139,7 +139,8 @@ fn key_order_fixture_pins_utf8_byte_order() {
 }
 
 /// Datetimes ride as their TOML text. One entry per TOML datetime form, so the
-/// C# reader is pinned against every spelling the Rust writer produces.
+/// C# reader is pinned against every spelling the Rust writer produces
+/// (`SerializationGoldenTests.Aval_ReaderKeepsEveryRustDatetimeForm`).
 fn datetime_value() -> Value {
     let datetime = |text: &str| Value::Datetime(text.to_owned());
     table(vec![
@@ -160,12 +161,11 @@ fn datetime_fixture_pins_each_toml_form() {
     assert_eq!(decode(&fixture).unwrap(), datetime_value());
 }
 
-/// `{ "v": [[...[true]...]] }` with `containers` containers around the `true`
-/// leaf: the root table and `containers - 1` nested one-element arrays, so the
-/// leaf sits at nesting depth `containers`.
-fn nested(containers: u32) -> Value {
-    let mut value = Value::Boolean(true);
-    for _ in 1..containers {
+/// `{ "v": [[...[]...]] }` with `arrays` nested arrays, the same value the C#
+/// `NestedArrays` builds, so both writers must produce the shared fixture bytes.
+fn nested(arrays: u32) -> Value {
+    let mut value = Value::Array(Vec::new());
+    for _ in 1..arrays {
         value = Value::Array(vec![value]);
     }
     table(vec![("v", value)])
@@ -173,22 +173,68 @@ fn nested(containers: u32) -> Value {
 
 #[test]
 fn depth_64_fixture_decodes() {
-    let fixture = assert_fixture("depth_64.rust.aval", &encode(&nested(MAX_DEPTH)).unwrap());
+    let fixture = assert_fixture("depth_64.aval", &encode(&nested(MAX_DEPTH)).unwrap());
     assert_eq!(decode(&fixture).unwrap(), nested(MAX_DEPTH));
 }
 
 #[test]
 fn depth_65_fixture_is_rejected() {
     let fixture = assert_fixture(
-        "depth_65.rust.aval",
+        "depth_65.invalid.aval",
         &encode(&nested(MAX_DEPTH + 1)).unwrap(),
     );
     let err = decode(&fixture).expect_err("nesting past the limit must fail");
     // Header (6), root table tag and count (5), key `v` (5), then 64 arrays of
-    // tag and count (5 each): the leaf tag at depth 65 is the first byte past
-    // the limit.
+    // tag and count (5 each): the 65th array's tag.
     assert_eq!(
         err.to_string(),
         "byte 336: value nesting exceeds the 64 level limit"
     );
+}
+
+/// The C# writer pins these raw tables; the Rust reader must reject them at
+/// the same key.
+#[test]
+fn csharp_key_fixtures_are_rejected() {
+    for (name, message) in [
+        (
+            "key_duplicate.invalid.aval",
+            "byte 25: table keys are duplicate or not strictly sorted",
+        ),
+        (
+            "key_unsorted.invalid.aval",
+            "byte 28: table keys are duplicate or not strictly sorted",
+        ),
+    ] {
+        let bytes = fs::read(fixture_path(name)).unwrap();
+        let err = decode(&bytes).expect_err(name);
+        assert_eq!(err.to_string(), message, "{name}");
+    }
+}
+
+/// Every C#-written value tree is a valid `AVAL` table to the Rust reader,
+/// including the trees that are invalid only to the C# tree codecs.
+#[test]
+fn csharp_tree_fixtures_decode_as_tables() {
+    let directory = fixture_path("tree");
+    let mut names: Vec<_> = fs::read_dir(&directory)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "aval")
+        })
+        .collect();
+    names.sort();
+    assert!(
+        !names.is_empty(),
+        "no tree fixtures in {}",
+        directory.display()
+    );
+    for path in names {
+        let bytes = fs::read(&path).unwrap();
+        if let Err(error) = decode_table(&bytes) {
+            panic!("{}: {error}", path.display());
+        }
+    }
 }

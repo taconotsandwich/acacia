@@ -67,6 +67,25 @@ public partial class SerializationGoldenTests
         Assert.Equal("Binary value: byte 28: table key 'Ａ' is a duplicate or not in UTF-8 order.", error.Message);
     }
 
+    /// <summary>
+    /// The Rust writer pins one entry per TOML datetime form; C# keeps each as its text and
+    /// writes the same bytes back.
+    /// </summary>
+    [Fact]
+    public void Aval_ReaderKeepsEveryRustDatetimeForm()
+    {
+        Dictionary<string, object> value = Table(
+            ("date", new AvalDatetime("1979-05-27")),
+            ("local", new AvalDatetime("1979-05-27T07:32:00")),
+            ("offset", new AvalDatetime("1979-05-27T07:32:00Z")),
+            ("offset_fraction", new AvalDatetime("1979-05-27T00:32:00.999999-07:00")),
+            ("time", new AvalDatetime("07:32:00")));
+
+        byte[] fixture = SerializationFixtures.AssertShared("aval/datetime.rust.aval", BinaryValueWriter.EncodeTable(value));
+
+        AssertValue(value, BinaryValueReader.DecodeTable(fixture), "$");
+    }
+
     /// <summary>A root table of integers with its entries in the given order, sorted or not.</summary>
     private static byte[] RawTable(params (string Key, long Value)[] entries)
     {
