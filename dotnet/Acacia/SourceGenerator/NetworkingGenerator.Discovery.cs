@@ -45,16 +45,15 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private static NetFieldKind? ClassifyMathStruct(ITypeSymbol type)
         {
-            if (type is not INamedTypeSymbol named) return null;
-            // Resolve via fully-qualified name so a `using System.Numerics`
-            // doesn't fool us into matching the wrong type.
-            string fqn = named.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return fqn switch
+            // The framework's own types only: a project type of the same name is a plain struct.
+            if (!(type is INamedTypeSymbol named) || !GeneratorTypes.IsCoreLibraryType(named, "System.Numerics", named.Name))
+                return null;
+            return named.Name switch
             {
-                "global::System.Numerics.Vector2" => NetFieldKind.Vector2,
-                "global::System.Numerics.Vector3" => NetFieldKind.Vector3,
-                "global::System.Numerics.Vector4" => NetFieldKind.Vector4,
-                "global::System.Numerics.Quaternion" => NetFieldKind.Quaternion,
+                "Vector2" => NetFieldKind.Vector2,
+                "Vector3" => NetFieldKind.Vector3,
+                "Vector4" => NetFieldKind.Vector4,
+                "Quaternion" => NetFieldKind.Quaternion,
                 _ => null,
             };
         }

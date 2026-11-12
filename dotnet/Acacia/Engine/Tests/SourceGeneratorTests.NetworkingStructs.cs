@@ -224,6 +224,33 @@ namespace Game
     }
 
     [Fact]
+    public void MathStructsMatchOnlyTheFrameworkTypes()
+    {
+        // A project type that takes a framework math type's name is a struct
+        // like any other, not the f32 wire form of the real one.
+        const string userCode = """
+            using Acacia.Engine;
+            using Acacia.Engine.Networking;
+
+            namespace System.Numerics
+            {
+                public struct Vector3 { public int X; }
+            }
+
+            namespace Game
+            {
+                [NetMessage]
+                public struct Aim : INetMessage { public System.Numerics.Vector3 Direction; }
+            }
+            """;
+
+        RunNetworkingGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACACIA101");
+        Assert.Contains("'System.Numerics.Vector3' is not marked [Serializable]", unsupported.GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ReplicatedNestedStructFieldsUseNativeEcsStorage()
     {
         const string userCode = """
