@@ -1,0 +1,3 @@
+hints:
+  PersistenceRegistration.g.cs
+diagnostics:
