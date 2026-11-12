@@ -32,6 +32,7 @@ mod engine_paths_tests;
 mod host_config_tests;
 mod import_handoff;
 mod native_plugin_control;
+mod native_plugin_prebuilt;
 mod native_plugin_staging;
 
 fn fixture_import_worker_path() -> PathBuf {

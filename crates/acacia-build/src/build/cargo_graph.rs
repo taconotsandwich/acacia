@@ -88,6 +88,7 @@ pub(super) fn validate_generated_host_graph(
         ctx.target,
         ctx.host_kind(),
         ctx.manifest.project.kind,
+        !ctx.native_plugin_outputs.is_empty(),
     )?;
     Ok(())
 }
@@ -273,6 +274,7 @@ fn validate_release_graph(
     target: TargetPlatform,
     host_kind: BuildHostKind,
     project_kind: ProjectKind,
+    dylib_plugins: bool,
 ) -> Result<(), CliError> {
     if project_kind == ProjectKind::Tool
         && (host_kind.is_no_std()
@@ -305,12 +307,18 @@ fn validate_release_graph(
             return release_graph_error(&format!("{reason} package '{package_name}'"));
         }
         for feature in features {
+            // Built plugin libraries ship beside the player, which loads them
+            // through the same loader a dev player uses.
             let forbidden = feature == "authoring"
                 || feature == "hot-reload"
                 || feature.starts_with("editor-")
-                || (package_name == "acacia-dylib" && feature == "loader" && !managed_loader)
+                || (package_name == "acacia-dylib"
+                    && feature == "loader"
+                    && !managed_loader
+                    && !dylib_plugins)
                 || (matches!(package_name.as_str(), "acacia-app" | "acacia-runtime")
-                    && feature == "native-plugin-dylib");
+                    && feature == "native-plugin-dylib"
+                    && !dylib_plugins);
             if forbidden {
                 return release_graph_error(&format!("feature '{package_name}::{feature}'"));
             }

@@ -4,7 +4,9 @@ use std::{
 };
 
 use acacia_file_lock::FileLock;
-use acacia_project::native_plugins::resolve_native_plugins_for_target;
+use acacia_project::native_plugins::{
+    PrebuiltNativePlugin, prebuilt_native_plugins, resolve_native_plugins_for_target,
+};
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 use camino::{Utf8Path, Utf8PathBuf};
 
@@ -47,8 +49,15 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         || ctx.test_host == Some(super::context::TestBuildHost::Player);
     let profile_subdir = if release { "release" } else { "debug" };
     let target_triple = ctx.rust_target().to_string();
+    let prebuilt = prebuilt_plugins(ctx, &target_triple)?;
+    let crates = ctx
+        .manifest
+        .native_plugins
+        .values()
+        .any(|plugin| plugin.crate_path().is_some());
 
     if release
+        && crates
         && ctx.test_host != Some(super::context::TestBuildHost::Player)
         && !ctx.host_kind().is_no_std()
         && !super::runtime::runtime_uses_host_target(ctx.target, ctx.is_server())
@@ -217,11 +226,54 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         drop(artifact_lock);
     }
 
+    // A built library ships as it is in every profile: there is nothing to
+    // compile into the player, so the runtime loads it like a dev plugin.
+    for plugin in prebuilt {
+        let key = &plugin.key;
+        let filename = plugin
+            .path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy();
+        let relative =
+            stage_native_plugin_artifact(&plugin.path, &ctx.build_dir.join("data"), key, &filename)
+                .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
+        eprintln!("  staged native plugin library '{key}' -> {relative}");
+        outputs.insert(key.clone(), relative);
+    }
+
     ctx.native_plugin_outputs = outputs;
     ctx.native_plugin_script_manifests = script_manifests;
     ctx.embedded_native_plugins = embedded_names;
     ctx.host_plugins = host_plugins;
     Ok(())
+}
+
+/// The built libraries the manifest lists for `target_triple`. A player that
+/// links its plugins in cannot load one, so such a target refuses them.
+fn prebuilt_plugins(
+    ctx: &BuildContext,
+    target_triple: &str,
+) -> Result<Vec<PrebuiltNativePlugin>, CliError> {
+    let linked = ctx.host_kind().is_no_std()
+        || matches!(
+            ctx.target,
+            TargetPlatform::Ios | TargetPlatform::IosSimulator | TargetPlatform::Bare
+        );
+    let library = ctx
+        .manifest
+        .native_plugins
+        .iter()
+        .filter(|(_, plugin)| plugin.crate_path().is_none())
+        .map(|(key, _)| key)
+        .min();
+    if linked && let Some(key) = library {
+        return Err(CliError::Other(format!(
+            "native plugin '{key}' ships a built library, which {target_triple} cannot load: plugins for it are linked into the player"
+        )));
+    }
+    prebuilt_native_plugins(&ctx.project_dir, &ctx.manifest, target_triple, |_| true)
+        .map_err(CliError::from)
 }
 
 pub(super) fn validate_rust_script_product(

@@ -256,34 +256,30 @@ pub(crate) fn boot_project(
     install_pending_script_attach_pass(app);
 }
 
+/// A product boots the plugin lists it was built to load. One built with both
+/// features links some plugins and loads built libraries beside them.
 fn validate_native_plugin_product(config: &RuntimeConfig) -> Result<(), String> {
-    #[cfg(feature = "native-plugin-dylib")]
-    {
-        if !config.embedded_native_plugins.is_empty() {
-            return Err(
-                "dylib runtime product cannot boot embedded native plugin metadata".to_string(),
-            );
-        }
+    let dylib = cfg!(feature = "native-plugin-dylib");
+    let embedded = cfg!(feature = "native-plugin-embedded");
+    if !dylib && !config.native_plugins.is_empty() {
+        return Err(if embedded {
+            "embedded runtime product cannot boot native plugin dylib metadata".to_string()
+        } else {
+            "runtime product was built without native plugin support".to_string()
+        });
     }
-    #[cfg(feature = "native-plugin-embedded")]
-    {
-        if !config.native_plugins.is_empty() {
-            return Err(
-                "embedded runtime product cannot boot native plugin dylib metadata".to_string(),
-            );
-        }
-        if config.embedded_native_plugins.is_empty() {
-            return Err(format!(
-                "embedded runtime product requires at least one native plugin, found {}",
-                config.embedded_native_plugins.len()
-            ));
-        }
+    if !embedded && !config.embedded_native_plugins.is_empty() {
+        return Err(if dylib {
+            "dylib runtime product cannot boot embedded native plugin metadata".to_string()
+        } else {
+            "runtime product was built without native plugin support".to_string()
+        });
     }
-    #[cfg(not(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded")))]
-    {
-        if !config.native_plugins.is_empty() || !config.embedded_native_plugins.is_empty() {
-            return Err("runtime product was built without native plugin support".to_string());
-        }
+    if embedded && config.embedded_native_plugins.is_empty() {
+        return Err(format!(
+            "embedded runtime product requires at least one native plugin, found {}",
+            config.embedded_native_plugins.len()
+        ));
     }
     Ok(())
 }

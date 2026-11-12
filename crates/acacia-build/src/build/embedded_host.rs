@@ -116,6 +116,10 @@ pub(super) fn compile_embedded_host_runtime(
     if !plugins.is_empty() {
         features.push("native-plugin-embedded".to_string());
     }
+    // Built libraries ship beside the linked plugins and load at boot.
+    if !ctx.native_plugin_outputs.is_empty() {
+        features.push("native-plugin-dylib".to_string());
+    }
     if ctx.test_host == Some(super::context::TestBuildHost::Player) {
         features.push("project-tests".to_owned());
         if ctx.target != TargetPlatform::Web {

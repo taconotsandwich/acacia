@@ -6,11 +6,6 @@ use acacia_app::{AppExit, ShutdownFailure};
 use acacia_ecs::Resource;
 pub use acacia_engine_identity::{EngineBuildIdentity, compiled as engine_identity};
 
-#[cfg(all(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
-compile_error!(
-    "native-plugin-dylib and native-plugin-embedded are mutually exclusive runtime products"
-);
-
 // Generated FFI-export retention: defines `retain_generated_ffi_exports()`,
 // which references every API-described `#[unsafe(no_mangle)]` export so the linker
 // keeps it available for managed P/Invoke resolution. Regenerate with
