@@ -463,6 +463,11 @@ pub fn generate_directory_build_props(
   <PropertyGroup Condition="'$(AcaciaEditor)' == 'true'">
     <DefineConstants>$(DefineConstants);ACACIA_EDITOR</DefineConstants>
   </PropertyGroup>
+  <!-- Props load before the SDK defaults Configuration to Debug, so a build
+       that names no configuration reads it empty here. -->
+  <PropertyGroup Condition="'$(Configuration)' != 'Release'">
+    <DefineConstants>$(DefineConstants);ACACIA_DEBUG</DefineConstants>
+  </PropertyGroup>
   <!-- Props load before SDK Compile globs. The test-build wrapper opts in
        before importing this file, leaving normal builds free of test sources. -->
   <PropertyGroup Condition="'$(AcaciaTestAssembly)' != 'true'">

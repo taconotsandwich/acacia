@@ -411,6 +411,31 @@ fn editor_builds_reference_the_acacia_editor_beside_the_engine() {
 }
 
 #[test]
+fn builds_outside_release_define_acacia_debug() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_path = dir.path().join("debug-define");
+    std::fs::create_dir_all(&project_path).unwrap();
+    let paths = EnginePaths {
+        engine_dll: dir.path().join("Acacia.Engine.dll"),
+        source_generator_dll: None,
+        weaver_dll: None,
+        editor_dll: None,
+    };
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-script-cs"]).unwrap();
+
+    generate_directory_build_props(&project_path, &paths, &packages, None, &[]).unwrap();
+    let content = std::fs::read_to_string(project_path.join("Directory.Build.props")).unwrap();
+
+    // `!= 'Release'`, not `== 'Debug'`: the props load before the SDK
+    // defaults an unnamed Configuration to Debug.
+    assert!(content.contains(
+        "<PropertyGroup Condition=\"'$(Configuration)' != 'Release'\">\n    \
+         <DefineConstants>$(DefineConstants);ACACIA_DEBUG</DefineConstants>\n  </PropertyGroup>"
+    ));
+    assert_eq!(content.matches("ACACIA_DEBUG").count(), 1);
+}
+
+#[test]
 fn rebuilt_weaver_invalidates_the_incremental_weave_marker() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("weaver-input-test");
