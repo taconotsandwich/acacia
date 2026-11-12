@@ -60,6 +60,18 @@ pub(crate) fn graph_action_variant(
     ))
 }
 
+/// Parse an authored `Graph` source from the text the importer already read.
+pub(crate) fn parse_graph_source(
+    source_path: &str,
+    text: &str,
+) -> Result<GraphSourceDocument, AssetRegistryError> {
+    GraphSourceDocument::parse_str(text).map_err(|error| {
+        AssetRegistryError::Import(format!(
+            "failed to parse Graph source '{source_path}': {error}"
+        ))
+    })
+}
+
 struct ImportGraphAssetResolver<'a> {
     source_asset: AssetId,
     known_assets: &'a HashSet<AssetId>,
@@ -165,14 +177,9 @@ fn graph_target(target: &ImportTarget) -> GraphTargetProfile {
 pub(crate) fn import_graph(
     ctx: &ImportExecuteRequest,
     compilers: &GraphCompilerRegistry,
+    text: &str,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let bytes = fs::read(ctx.source_path())?;
-    let source = GraphSourceDocument::parse(&bytes).map_err(|error| {
-        AssetRegistryError::Import(format!(
-            "failed to parse Graph source '{}': {error}",
-            ctx.source_path()
-        ))
-    })?;
+    let source = parse_graph_source(ctx.source_path(), text)?;
     let domain = &source.graph().domain.key;
     let compiler = compilers.get(domain).ok_or_else(|| {
         AssetRegistryError::Import(format!(

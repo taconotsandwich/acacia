@@ -35,6 +35,7 @@ use serde::Deserialize;
 ))]
 use typed::write_single_output;
 
+use source::AcaciaDataSource;
 use typed::{bake_typed_acaciadata, unsupported_typed_acaciadata};
 
 const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting";
@@ -283,13 +284,18 @@ impl AcaciaDataImporter {
         self
     }
 
-    fn import_graph(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn import_graph(
+        &self,
+        ctx: &ImportExecuteRequest,
+        text: &str,
+    ) -> Result<ImportResult, AssetRegistryError> {
         #[cfg(feature = "acacia-graph")]
         {
-            crate::acaciadata_graph::import_graph(ctx, &self.graph_compilers)
+            crate::acaciadata_graph::import_graph(ctx, &self.graph_compilers, text)
         }
         #[cfg(not(feature = "acacia-graph"))]
         {
+            let _ = text;
             unsupported_typed_acaciadata(ctx, "Graph", "acacia-graph")
         }
     }
@@ -297,6 +303,7 @@ impl AcaciaDataImporter {
     fn import_animation_clip_2d(
         &self,
         ctx: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !self.animation2d_enabled {
             return unsupported_typed_acaciadata(
@@ -307,10 +314,11 @@ impl AcaciaDataImporter {
         }
         #[cfg(feature = "acacia-animation2d")]
         {
-            import_animation_clip_2d(ctx)
+            import_animation_clip_2d(ctx, source)
         }
         #[cfg(not(feature = "acacia-animation2d"))]
         {
+            let _ = source;
             unsupported_typed_acaciadata(
                 ctx,
                 "acacia.animation2d.animationclip2d",
@@ -322,6 +330,7 @@ impl AcaciaDataImporter {
     fn import_animation_clip_3d(
         &self,
         ctx: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !self.animation3d_enabled {
             return unsupported_typed_acaciadata(
@@ -332,10 +341,11 @@ impl AcaciaDataImporter {
         }
         #[cfg(feature = "acacia-animation3d")]
         {
-            import_animation_clip_3d(ctx)
+            import_animation_clip_3d(ctx, source)
         }
         #[cfg(not(feature = "acacia-animation3d"))]
         {
+            let _ = source;
             unsupported_typed_acaciadata(
                 ctx,
                 "acacia.animation3d.animationclip3d",
@@ -383,14 +393,15 @@ impl Importer for AcaciaDataImporter {
         ctx: &ImportExecuteRequest,
         _progress: &mut dyn acacia_asset::ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(ctx.source_path());
-        match read_acaciadata_type_header(source)?.as_str() {
-            "acacia.animation2d.animationclip2d" => self.import_animation_clip_2d(ctx),
-            "acacia.animation3d.animationclip3d" => self.import_animation_clip_3d(ctx),
-            MATERIAL_INSTANCE_TYPE_NAME => materials::import_material_instance(ctx),
-            MATERIAL_SHADER_TYPE_NAME => materials::import_material_shader(ctx),
-            TILESET_3D_TYPE_NAME => tilesets3d::import_tileset3d(ctx),
-            TILE_DATA_3D_TYPE_NAME => tiledata3d::import(self, ctx),
+        let text = fs::read_to_string(ctx.source_path())?;
+        let source = AcaciaDataSource::parse(ctx.source_path(), &text)?;
+        match source.type_name()?.as_str() {
+            "acacia.animation2d.animationclip2d" => self.import_animation_clip_2d(ctx, source),
+            "acacia.animation3d.animationclip3d" => self.import_animation_clip_3d(ctx, source),
+            MATERIAL_INSTANCE_TYPE_NAME => materials::import_material_instance(ctx, source),
+            MATERIAL_SHADER_TYPE_NAME => materials::import_material_shader(ctx, source),
+            TILESET_3D_TYPE_NAME => tilesets3d::import_tileset3d(ctx, source),
+            TILE_DATA_3D_TYPE_NAME => tiledata3d::import(self, ctx, &text),
             name @ ("acacia.light3d.reflectionprobedata"
             | "acacia.light3d.probevolumedata"
             | "acacia.light3d.lightmapdata") => {
@@ -399,15 +410,15 @@ impl Importer for AcaciaDataImporter {
                 }
                 #[cfg(feature = "acacia-rendering3d")]
                 {
-                    lighting::import(ctx, name)
+                    lighting::import(ctx, name, &text)
                 }
                 #[cfg(not(feature = "acacia-rendering3d"))]
                 {
                     unsupported_typed_acaciadata(ctx, name, "acacia-rendering3d")
                 }
             }
-            "Graph" => self.import_graph(ctx),
-            type_name => bake_typed_acaciadata(ctx, type_name.to_string()),
+            "Graph" => self.import_graph(ctx, &text),
+            type_name => bake_typed_acaciadata(ctx, type_name.to_string(), source),
         }
     }
 }
@@ -415,11 +426,9 @@ impl Importer for AcaciaDataImporter {
 #[cfg(feature = "acacia-animation2d")]
 fn import_animation_clip_2d(
     ctx: &ImportExecuteRequest,
+    source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let text = fs::read_to_string(ctx.source_path())?;
-    let file: AnimationClip2DDocument = toml::from_str(&text).map_err(|err| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path()))
-    })?;
+    let file: AnimationClip2DDocument = source.deserialize()?;
     if file.type_name != <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME {
         return Err(AssetRegistryError::Import(format!(
             "{} type must be AnimationClip2D",
@@ -502,11 +511,9 @@ fn import_animation_clip_2d(
 #[cfg(feature = "acacia-animation3d")]
 fn import_animation_clip_3d(
     ctx: &ImportExecuteRequest,
+    source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let text = fs::read_to_string(ctx.source_path())?;
-    let file: AnimationClip3DDocument = toml::from_str(&text).map_err(|err| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path()))
-    })?;
+    let file: AnimationClip3DDocument = source.deserialize()?;
     if file.type_name != <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME {
         return Err(AssetRegistryError::Import(format!(
             "{} type must be AnimationClip3D",
@@ -614,6 +621,7 @@ mod analysis;
 #[cfg(feature = "acacia-rendering3d")]
 mod lighting;
 mod materials;
+mod source;
 mod tiledata3d;
 mod tilesets3d;
 mod typed;
