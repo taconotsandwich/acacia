@@ -137,7 +137,7 @@ public static partial class DataValueReader
         return value switch
         {
             string name when members.ByName.TryGetValue(name, out object? member) => member,
-            string name => throw new FormatException(
+            string name => throw new UnknownEnumNameException(
                 $"{FieldPrefix(field)}'{name}' is not a {enumType.Name} member."),
             long number when members.ByValue.TryGetValue(number, out object? member) => member,
             long number => throw new FormatException(
@@ -146,6 +146,14 @@ public static partial class DataValueReader
                 $"{FieldPrefix(field)}{enumType.Name} expects a member name, its snake_case form, or a declared integer value; found {Describe(value)}."),
         };
     }
+
+    /// <summary>True when <paramref name="name"/> is a member name of <typeparamref name="TEnum"/> or its snake_case form.</summary>
+    internal static bool IsEnumName<TEnum>(string name) where TEnum : struct, Enum =>
+        EnumMembers.For(typeof(TEnum)).ByName.ContainsKey(name);
+
+    /// <summary>True when <paramref name="name"/> spells the member name <paramref name="declared"/>, as declared or in snake_case.</summary>
+    internal static bool NamesMember(string name, string declared) =>
+        name == declared || name == EnumMembers.SnakeCase(declared);
 
     private static string FieldPrefix(string? field) => field is null ? "" : $"Field '{field}': ";
 
@@ -183,7 +191,7 @@ public static partial class DataValueReader
         /// <c>PingPong</c> is <c>ping_pong</c>: an underscore before every upper-case letter
         /// after the first, then lower case; the Rust importer spells it the same way.
         /// </summary>
-        private static string SnakeCase(string name)
+        internal static string SnakeCase(string name)
         {
             var snake = new StringBuilder(name.Length + 4);
             for (int i = 0; i < name.Length; i++)
@@ -244,3 +252,6 @@ public static partial class DataValueReader
             : throw new FormatException($"Array item {label} must be a finite number in Single range.");
     }
 }
+
+/// <summary>A stored enum name that is not a member of the enum.</summary>
+internal sealed class UnknownEnumNameException(string message) : FormatException(message);

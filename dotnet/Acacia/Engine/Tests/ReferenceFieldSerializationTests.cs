@@ -33,7 +33,7 @@ internal partial class ReloadReferenceHolder : AcaciaScript
 /// would fight the blob on reload. A bare <c>NodeAsset</c> reference (an
 /// <c>Asset</c> subtype, not an <c>AssetRef&lt;T&gt;</c>) is NOT a fixed field: it stays
 /// in the reload tree, keyed by its stable AssetId, with no native field tag. None of
-/// the three raise ACACIA002.
+/// the three raise ACASER001.
 /// </summary>
 public class ReferenceFieldSerializationTests
 {
@@ -76,7 +76,7 @@ namespace Acacia.Engine
         };
     }
 
-    private static ImmutableArray<Diagnostic> RunForAcacia002(string source)
+    private static ImmutableArray<Diagnostic> RunForUnsupportedFields(string source)
     {
         var tree = CSharpSyntaxTree.ParseText(source);
         var compilation = CSharpCompilation.Create(
@@ -88,7 +88,7 @@ namespace Acacia.Engine
         var generator = new BehaviourRegistrationGenerator();
         GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
-        return driver.GetRunResult().Diagnostics.Where(d => d.Id == "ACACIA002").ToImmutableArray();
+        return driver.GetRunResult().Diagnostics.Where(d => d.Id == "ACASER001").ToImmutableArray();
     }
 
     private static string? RunAndGetSource(string source, string fileName)
@@ -121,17 +121,17 @@ partial class RefHolder : Acacia.Engine.AcaciaScript
 }
 ";
 
-    // ---- Diagnostic: the three reference categories must not raise ACACIA002 ----
+    // ---- Diagnostic: the three reference categories must not raise ACASER001 ----
 
     [Fact]
-    public void NodeAndComponentAndAssetFields_ProduceNoAcacia002()
+    public void NodeAndComponentAndAssetFields_ProduceNoAcaser001()
     {
-        var diagnostics = RunForAcacia002(DiagnosticStubs + RefScript);
+        var diagnostics = RunForUnsupportedFields(DiagnosticStubs + RefScript);
         Assert.Empty(diagnostics);
     }
 
     [Fact]
-    public void NodeField_ProducesNoAcacia002()
+    public void NodeField_ProducesNoAcaser001()
     {
         string src = DiagnosticStubs + @"
 partial class NodeHolder : Acacia.Engine.AcaciaScript
@@ -139,11 +139,11 @@ partial class NodeHolder : Acacia.Engine.AcaciaScript
     public Acacia.Engine.Node Target;
 }
 ";
-        Assert.Empty(RunForAcacia002(src));
+        Assert.Empty(RunForUnsupportedFields(src));
     }
 
     [Fact]
-    public void ComponentField_ProducesNoAcacia002()
+    public void ComponentField_ProducesNoAcaser001()
     {
         string src = DiagnosticStubs + @"
 partial class CameraHolder : Acacia.Engine.AcaciaScript
@@ -151,11 +151,11 @@ partial class CameraHolder : Acacia.Engine.AcaciaScript
     public Acacia.Engine.Cameras3D.Camera3D Cam;
 }
 ";
-        Assert.Empty(RunForAcacia002(src));
+        Assert.Empty(RunForUnsupportedFields(src));
     }
 
     [Fact]
-    public void BareAssetField_ProducesNoAcacia002()
+    public void BareAssetField_ProducesNoAcaser001()
     {
         string src = DiagnosticStubs + @"
 partial class AssetHolder : Acacia.Engine.AcaciaScript
@@ -163,7 +163,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
     public Acacia.Engine.NodeAsset NodeAsset;
 }
 ";
-        Assert.Empty(RunForAcacia002(src));
+        Assert.Empty(RunForUnsupportedFields(src));
     }
 
     // ---- Reload tree: node/component refs are blob-authoritative (left out of the

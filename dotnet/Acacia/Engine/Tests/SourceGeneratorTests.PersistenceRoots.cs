@@ -30,8 +30,8 @@ public partial class SourceGeneratorTests
         Assert.Equal(
             new[]
             {
-                "ACAPERSIST003: Persistence type 'MyGame.PlainOptions' cannot be stored: the type must be marked [Serializable]",
-                "ACAPERSIST003: Persistence type 'MyGame.PlainSave' cannot be stored: the type must be marked [Serializable]",
+                "ACASER005: 'MyGame.PlainOptions' cannot be stored as an options type: the type must be marked [Serializable]",
+                "ACASER005: 'MyGame.PlainSave' cannot be stored as a save: the type must be marked [Serializable]",
             },
             PersistenceErrors(diagnostics));
         Assert.Empty(result.GeneratedSources);
@@ -60,7 +60,7 @@ public partial class SourceGeneratorTests
         Assert.Equal(
             new[]
             {
-                "ACAPERSIST001: Persistence type 'MyGame.LockedOptions' cannot be stored: the type needs an accessible parameterless constructor",
+                "ACASER005: 'MyGame.LockedOptions' cannot be stored as an options type: the type needs an accessible parameterless constructor",
             },
             PersistenceErrors(diagnostics));
         Assert.Empty(result.GeneratedSources);

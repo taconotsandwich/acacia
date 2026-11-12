@@ -7,29 +7,11 @@ namespace Acacia.SourceGenerator
 {
     public partial class TreeCodecGenerator
     {
-        private static readonly DiagnosticDescriptor DuplicateShortNameRule =
-            new DiagnosticDescriptor(
-                "ACASER002",
-                "Data asset [Reference] implementations need distinct short names",
-                "'[Reference]' base '{0}' has two implementations named '{1}'",
-                "Acacia.Serialization",
-                DiagnosticSeverity.Error,
-                isEnabledByDefault: true);
-
-        private static readonly DiagnosticDescriptor ReservedTypeFieldRule =
-            new DiagnosticDescriptor(
-                "ACASER004",
-                "Data asset [Reference] implementation has a field named 'type'",
-                "'type' is a reserved key in data assets; '[Reference]' implementations cannot have a field named 'type'",
-                "Acacia.Serialization",
-                DiagnosticSeverity.Error,
-                isEnabledByDefault: true);
-
         /// <summary>
         /// The rules of the <c>type</c> key, for every <c>[Reference]</c> field a data asset
         /// declared in the compilation reaches: a data asset names an implementation by its
-        /// short name, so two implementations of one base cannot share it, and an
-        /// implementation cannot have a field that the key would hide.
+        /// short name or an old one, so two implementations of one base cannot share either,
+        /// and an implementation cannot have a field that the key would hide.
         /// </summary>
         private static IEnumerable<Diagnostic> DataAssetReferenceDiagnostics(IEnumerable<ObjectModel> objects)
         {
@@ -69,7 +51,27 @@ namespace Acacia.SourceGenerator
                 if (named.Count() < 2 || !reported.Add("name\u001f" + shape.Contract + "\u001f" + named.Key))
                     continue;
                 string role = ModelBuilder.RoleOf(field.Symbol.Type).ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
-                diagnostics.Add(Diagnostic.Create(DuplicateShortNameRule, SourceLocation(field.Symbol), role, named.Key));
+                diagnostics.Add(Diagnostic.Create(SerializationDiagnostics.DuplicateShortNameRule, SourceLocation(field.Symbol), role, named.Key));
+            }
+
+            // An old short name, the last segment of an old full name, names one implementation
+            // only when no other implementation has it or claims it first.
+            var owners = new Dictionary<string, ObjectModel>(StringComparer.Ordinal);
+            foreach (ObjectModel implementer in shape.Implementers)
+            {
+                if (!owners.ContainsKey(implementer.Symbol.Name))
+                    owners.Add(implementer.Symbol.Name, implementer);
+            }
+            foreach (ObjectModel implementer in shape.Implementers)
+            {
+                foreach (string former in GeneratorTypes.FormerNames(implementer.Symbol.OriginalDefinition))
+                {
+                    string shortName = former.Substring(former.LastIndexOf('.') + 1);
+                    if (!owners.TryGetValue(shortName, out ObjectModel? owner))
+                        owners.Add(shortName, implementer);
+                    else if (owner != implementer && reported.Add("former\u001f" + shape.Contract + "\u001f" + shortName))
+                        diagnostics.Add(FormerNameInUse(implementer.Symbol, SourceLocation(field.Symbol), shortName));
+                }
             }
         }
 
@@ -79,7 +81,7 @@ namespace Acacia.SourceGenerator
             if (reserved == null || !reported.Add("type\u001f" + implementer.Canonical))
                 return;
             Location location = SourceLocation(reserved.Symbol);
-            diagnostics.Add(Diagnostic.Create(ReservedTypeFieldRule, location == Location.None ? SourceLocation(field.Symbol) : location));
+            diagnostics.Add(Diagnostic.Create(SerializationDiagnostics.ReservedTypeFieldRule, location == Location.None ? SourceLocation(field.Symbol) : location));
         }
 
         private static Location SourceLocation(ISymbol symbol) =>

@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
@@ -32,7 +35,12 @@ namespace Acacia.SourceGenerator
                     case SpecialType.System_String: return Shape.Leaf(code, "TreeReader.StringOf({0})", Plain);
                 }
                 if (type.TypeKind == TypeKind.Enum)
-                    return Shape.Leaf(code, "DataValueReader.ToEnum<" + code + ">({0})", "TreeWriter.OfEnum({0})");
+                {
+                    string[] former = FormerMembers(type);
+                    return former.Length == 0
+                        ? Shape.Leaf(code, "DataValueReader.ToEnum<" + code + ">({0})", "TreeWriter.OfEnum({0})")
+                        : Shape.EnumLeaf(code, former);
+                }
                 if (type is not INamedTypeSymbol named)
                     return null;
                 if (GeneratorTypes.IsExactSystemType(named, "Guid"))
@@ -70,6 +78,31 @@ namespace Acacia.SourceGenerator
                         return KeyKind.UInt64;
                 }
                 return type.TypeKind == TypeKind.Enum ? KeyKind.Enum : (KeyKind?)null;
+            }
+
+            /// <summary>
+            /// The old names <c>[FormerlyNamed]</c> gives the members of the enum
+            /// <paramref name="type"/>, each followed by the member's current name. An old name
+            /// that a member still has, or that an earlier member claims, is left out.
+            /// </summary>
+            public static string[] FormerMembers(ITypeSymbol type)
+            {
+                if (type.TypeKind != TypeKind.Enum)
+                    return new string[0];
+                List<IFieldSymbol> members = type.GetMembers().OfType<IFieldSymbol>().Where(member => member.IsConst).ToList();
+                var taken = new HashSet<string>(members.Select(member => member.Name), StringComparer.Ordinal);
+                var pairs = new List<string>();
+                foreach (IFieldSymbol member in members)
+                {
+                    foreach (string name in GeneratorTypes.FormerNames(member))
+                    {
+                        if (!taken.Add(name))
+                            continue;
+                        pairs.Add(name);
+                        pairs.Add(member.Name);
+                    }
+                }
+                return pairs.ToArray();
             }
 
             private static Shape Reader(string code, string method, string write) =>

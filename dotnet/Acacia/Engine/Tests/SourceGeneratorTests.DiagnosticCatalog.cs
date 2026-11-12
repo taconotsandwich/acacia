@@ -52,16 +52,6 @@ public partial class SourceGeneratorTests
         Assert.Equal(
             ["descriptor contains duplicate rule ACACIA_TEST_001"],
             CompareDescriptorCatalog([descriptor, descriptor], [correct]));
-
-        ReleaseRule shared = new("ACAPERSIST001", "Acacia.Persistence", "Error");
-        DiagnosticDescriptor persistence = new(
-            "ACAPERSIST001", "persistence", "persistence", "Acacia.Persistence", DiagnosticSeverity.Error, isEnabledByDefault: true);
-        DiagnosticDescriptor dataAsset = new(
-            "ACAPERSIST001", "data asset", "data asset", "Acacia.Persistence", DiagnosticSeverity.Warning, isEnabledByDefault: true);
-        Assert.Empty(CompareDescriptorCatalog([persistence, persistence], [shared]));
-        Assert.Equal(
-            ["ACAPERSIST001 severity differs: descriptor Warning, catalog Error"],
-            CompareDescriptorCatalog([persistence, dataAsset], [shared]));
     }
 
     private static IReadOnlyList<DiagnosticDescriptor> CollectDescriptors(Assembly assembly)
@@ -171,7 +161,7 @@ public partial class SourceGeneratorTests
     {
         var errors = new List<string>();
         UniqueById(
-            descriptors.Where(descriptor => !SharedDescriptorIds.Contains(descriptor.Id)),
+            descriptors,
             descriptor => descriptor.Id,
             "descriptor",
             errors);
@@ -212,18 +202,6 @@ public partial class SourceGeneratorTests
         errors.Sort(StringComparer.Ordinal);
         return errors.ToArray();
     }
-
-    /// <summary>
-    /// Ids that two generators declare: a data asset's codec problems report under the
-    /// persistence ids, from TreeCodecGenerator as well as PersistenceGenerator. Each
-    /// declaration must still match the catalog row.
-    /// </summary>
-    private static readonly HashSet<string> SharedDescriptorIds = new(StringComparer.Ordinal)
-    {
-        "ACAPERSIST001",
-        "ACAPERSIST002",
-        "ACAPERSIST003",
-    };
 
     private static IReadOnlyDictionary<string, T> UniqueById<T>(
         IEnumerable<T> values,

@@ -24,6 +24,7 @@ public sealed class ReloadStateBefore
     public int Kept;
     public int Removed;
     public int Retyped;
+    public int Stamina;
     public ReloadGaitBefore Gait;
     [Reference] public ITreeAbility? Perk;
     [Reference] public ITreeAbility? First;
@@ -32,14 +33,15 @@ public sealed class ReloadStateBefore
 
 /// <summary>
 /// The same state after the rebuild: <c>Removed</c> is gone, <c>Retyped</c> became a string,
-/// <c>Sprint</c> was renamed <c>Dash</c> and <c>Perk</c> no longer accepts the implementation
-/// the snapshot names.
+/// <c>Stamina</c> was renamed <c>Endurance</c>, <c>Sprint</c> was renamed <c>Dash</c> and
+/// <c>Perk</c> no longer accepts the implementation the snapshot names.
 /// </summary>
 [Serializable]
 public sealed class ReloadStateAfter
 {
     public int Kept;
     public string Retyped = "initial";
+    [FormerlyNamed("Stamina")] public int Endurance = 1;
     public ReloadGaitAfter Gait = ReloadGaitAfter.Dash;
     [Reference] public IReloadPerk? Perk = new ReloadKeptPerk();
     [Reference] public ITreeAbility? First;
@@ -92,6 +94,18 @@ public class ReloadLenientTests
 
         Assert.Equal(11, state.Kept);
         Assert.Equal("initial", state.Retyped);
+    }
+
+    [Fact]
+    public void Reload_MapsAFieldTheRebuildRenamed()
+    {
+        ReloadStateAfter state = Reload(before =>
+        {
+            before.Kept = 11;
+            before.Stamina = 6;
+        });
+
+        Assert.Equal((11, 6), (state.Kept, state.Endurance));
     }
 
     [Fact]

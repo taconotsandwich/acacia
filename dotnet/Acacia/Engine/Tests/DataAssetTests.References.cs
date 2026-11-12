@@ -69,6 +69,19 @@ public partial class DataAssetTests
         Assert.Equal(2f, Assert.IsType<ApplyHealAction>(Assert.Single(ability.actions)).amount);
     }
 
+    [Theory]
+    [InlineData("HealAction")]
+    [InlineData("Acacia.Engine.Tests.Abilities.HealAction")]
+    public void Load_AReferenceTypeAcceptsAFormerNameOfTheImplementation(string type)
+    {
+        AbilityData ability = LoadAbility(
+            "type = \"AbilityData\"\n[[actions]]\ntype = \"CompareStatusAction\"\n" +
+            $"[actions.actionToExecute]\ntype = \"{type}\"\namount = 3.0\n");
+
+        var compare = Assert.IsType<CompareStatusAction>(Assert.Single(ability.actions));
+        Assert.Equal(3f, Assert.IsType<ApplyHealAction>(compare.actionToExecute).amount);
+    }
+
     [Fact]
     public void Load_AGenericImplementationTakesItsTypeArgumentsFromTheField()
     {

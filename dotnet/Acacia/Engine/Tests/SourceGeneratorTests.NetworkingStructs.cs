@@ -211,10 +211,10 @@ namespace Game
 
         GeneratorRunResult result = RunNetworkingGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
-        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACACIA101");
+        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001");
         string text = unsupported.GetMessage();
-        Assert.Contains("'Value'", text, StringComparison.Ordinal);
-        Assert.Contains("'Game.Broken'", text, StringComparison.Ordinal);
+        Assert.StartsWith("Field 'Value' on 'Game.Broken' uses '", text, StringComparison.Ordinal);
+        Assert.Contains("which a network message cannot store: ", text, StringComparison.Ordinal);
         Assert.Contains(reason, text, StringComparison.Ordinal);
 
         Diagnostic parameter = Assert.Single(diagnostics, d => d.Id == "ACACIA104");
@@ -246,7 +246,7 @@ namespace Game
 
         RunNetworkingGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
-        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACACIA101");
+        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001");
         Assert.Contains("'System.Numerics.Vector3' is not marked [Serializable]", unsupported.GetMessage(), StringComparison.Ordinal);
     }
 

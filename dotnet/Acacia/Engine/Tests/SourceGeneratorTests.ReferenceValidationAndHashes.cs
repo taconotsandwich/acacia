@@ -390,7 +390,7 @@ public partial class SourceGeneratorTests
 
         RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
-        Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+        Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "ACASER001");
         Assert.DoesNotContain(
             diagnostics,
             diagnostic => diagnostic.Id is "ACACIA012" or "ACACIA013" or "ACACIA014");

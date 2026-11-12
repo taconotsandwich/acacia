@@ -15,7 +15,8 @@ namespace Acacia.Engine.Serialization;
 /// <remarks>
 /// Reserved keys start with <c>$</c>, which no C# field name can: <c>{"$null": true}</c> is
 /// null, a <c>[Reference]</c> object's first occurrence carries <c>$id</c> and
-/// <c>$type</c>, and a later occurrence is <c>{"$ref": id}</c>. A dictionary key that
+/// <c>$type</c>, and a later occurrence is <c>{"$ref": id}</c>. A type whose
+/// <c>[Version]</c> is not 1 stores it in <c>$version</c>. A dictionary key that
 /// starts with <c>$</c> is written with one more <c>$</c> in front.
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
@@ -25,6 +26,7 @@ public sealed class TreeWriter
     internal const string IdKey = "$id";
     internal const string TypeKey = "$type";
     internal const string RefKey = "$ref";
+    internal const string VersionKey = "$version";
 
     /// <summary>The deepest object nesting a write follows; a by-value cycle stops here.</summary>
     private const int MaxObjectDepth = BinaryValueReader.MaxDepth;

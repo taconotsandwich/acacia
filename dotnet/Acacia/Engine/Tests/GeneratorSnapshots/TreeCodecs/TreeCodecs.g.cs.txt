@@ -19,6 +19,7 @@ namespace Acacia.Generated
             TreeSerializer.Register<global::SnapshotTree.Stats>(W_3, static (ref global::SnapshotTree.Stats value, Dictionary<string, object> table, TreeReader r) => R_3(ref value, table, r, 0), static () => new global::SnapshotTree.Stats(), owned: true);
             TreeSerializer.Register<global::SnapshotTree.Upgrade>(W_4, static (ref global::SnapshotTree.Upgrade value, Dictionary<string, object> table, TreeReader r) => R_4(ref value, table, r, 0), static () => new global::SnapshotTree.Upgrade(), owned: true);
             TreeSerializer.Register<global::SnapshotTree.WeaponData>(W_5, static (ref global::SnapshotTree.WeaponData value, Dictionary<string, object> table, TreeReader r) => R_5(ref value, table, r, 0), static () => new global::SnapshotTree.WeaponData(), owned: true);
+            TreeSerializer.Register<global::SnapshotTree.Wizard>(W_6, static (ref global::SnapshotTree.Wizard value, Dictionary<string, object> table, TreeReader r) => R_6(ref value, table, r, 0), static () => new global::SnapshotTree.Wizard(), owned: true);
         }
 
         private static readonly string[] K_0 = { "Next", "Rate" };
@@ -74,11 +75,12 @@ namespace Acacia.Generated
             r.EndTable(table, found, K_0, reserved != 0);
         }
 
-        private static readonly string[] K_1 = { "Turns" };
+        private static readonly string[] K_1 = { "Turns", "$version" };
 
         private static Dictionary<string, object> W_1(global::SnapshotTree.Freeze value, TreeWriter w)
         {
-            var t = new Dictionary<string, object>(1);
+            var t = new Dictionary<string, object>(2);
+            t.Add("$version", 3L);
             string at = null;
             w.Enter();
             try
@@ -96,6 +98,8 @@ namespace Acacia.Generated
 
         private static void R_1(ref global::SnapshotTree.Freeze value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
+            if (!r.Version(table, 3, out _))
+                return;
             int found = reserved;
             object v;
             if (table.TryGetValue("Turns", out v))
@@ -270,7 +274,7 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Element = DataValueReader.ToEnum<global::SnapshotTree.Element>(v);
+                    value.Element = TreeReader.EnumOf<global::SnapshotTree.Element>(v, E_0);
                 }
                 catch (Exception e) when (TreeReader.IsValueError(e))
                 {
@@ -316,7 +320,7 @@ namespace Acacia.Generated
             r.EndTable(table, found, K_4, reserved != 0);
         }
 
-        private static readonly string[] K_5 = { "ByElement", "Costs", "Damage", "Effect", "Effects", "Elements", "History", "Icon", "Upgrades", "class" };
+        private static readonly string[] K_5 = { "ByElement", "Costs", "Damage", "Effect", "Effects", "Elements", "History", "Icon", "Upgrades", "class", "Power" };
 
         private static Dictionary<string, object> W_5(global::SnapshotTree.WeaponData value, TreeWriter w)
         {
@@ -382,7 +386,7 @@ namespace Acacia.Generated
                     r.Field(e, "Costs");
                 }
             }
-            if (table.TryGetValue("Damage", out v))
+            if (table.TryGetValue("Damage", out v) || table.TryGetValue("Power", out v))
             {
                 found++;
                 try
@@ -481,6 +485,44 @@ namespace Acacia.Generated
             r.EndTable(table, found, K_5, reserved != 0);
         }
 
+        private static Dictionary<string, object> W_6(global::SnapshotTree.Wizard value, TreeWriter w)
+        {
+            var t = new Dictionary<string, object>(2);
+            t.Add("$version", 2L);
+            string at = null;
+            w.Enter();
+            try
+            {
+                at = "Level";
+                t.Add("Level", TreeWriter.Of((long)value.Level));
+            }
+            catch (Exception e) when (TreeWriter.IsValueError(e))
+            {
+                throw TreeWriter.Fail(e, at);
+            }
+            w.Exit();
+            return t;
+        }
+
+        private static void R_6(ref global::SnapshotTree.Wizard value, Dictionary<string, object> table, TreeReader r, int reserved)
+        {
+            if (!r.Version(table, 2, out int version))
+                return;
+            object v;
+            if (table.TryGetValue("Level", out v))
+            {
+                try
+                {
+                    value.Level = DataValueReader.ToInt32(v);
+                }
+                catch (Exception e) when (TreeReader.IsValueError(e))
+                {
+                    r.UpgradableField(e, "Level");
+                }
+            }
+            r.Upgrade(ref value, version, table, reserved != 0, S);
+        }
+
         private static object WV_0(global::SnapshotTree.IEffect value, TreeWriter w)
         {
             if (value is null)
@@ -501,7 +543,7 @@ namespace Acacia.Generated
             throw TreeWriter.UnknownImplementation(value, "SnapshotTree.IEffect");
         }
 
-        private static readonly string[] N_0 = { "Burn", "SnapshotTree.Burn", "Freeze", "SnapshotTree.Freeze" };
+        private static readonly string[] N_0 = { "Burn", "SnapshotTree.Burn", "Freeze", "SnapshotTree.Freeze", "Chill", "SnapshotTree.Freeze" };
 
         private static global::SnapshotTree.IEffect RV_0(object v, global::SnapshotTree.IEffect current, TreeReader r)
         {
@@ -522,6 +564,7 @@ namespace Acacia.Generated
                     return o;
                 }
                 case "SnapshotTree.Freeze":
+                case "SnapshotTree.Chill":
                 {
                     var o = new global::SnapshotTree.Freeze();
                     int reserved = r.Register(table, o);
@@ -590,7 +633,7 @@ namespace Acacia.Generated
             {
                 try
                 {
-                    if (!result.TryAdd(TreeReader.EnumKey<global::SnapshotTree.Element>(entry.Key), RV_9(entry.Value, default, r))) throw TreeReader.Duplicate("the key");
+                    if (!result.TryAdd(TreeReader.EnumKey<global::SnapshotTree.Element>(entry.Key, E_0), RV_9(entry.Value, default, r))) throw TreeReader.Duplicate("the key");
                 }
                 catch (Exception e) when (TreeReader.IsValueError(e))
                 {
@@ -714,7 +757,7 @@ namespace Acacia.Generated
             {
                 try
                 {
-                    if (!result.Add(DataValueReader.ToEnum<global::SnapshotTree.Element>(items[i]))) throw TreeReader.Duplicate("the element");
+                    if (!result.Add(TreeReader.EnumOf<global::SnapshotTree.Element>(items[i], E_0))) throw TreeReader.Duplicate("the element");
                 }
                 catch (Exception e) when (TreeReader.IsValueError(e))
                 {
@@ -828,6 +871,51 @@ namespace Acacia.Generated
             R_3(ref current, table, r, 0);
             return current;
         }
+
+        private static readonly StoredValueReaders S = new StoredValueReaders()
+            .Add<global::System.Collections.Generic.List<string>>(static (object v, TreeReader r) => RV_11(v, default, r))
+            .Add<int>(static (object v, TreeReader r) => DataValueReader.ToInt32(v));
+
+        private static object WV_11(global::System.Collections.Generic.List<string> value, TreeWriter w)
+        {
+            if (value is null)
+                return TreeWriter.Null();
+            var items = new List<object>(value.Count);
+            for (int i = 0; i < value.Count; i++)
+            {
+                try
+                {
+                    items.Add(TreeWriter.Of(value[i]));
+                }
+                catch (Exception e) when (TreeWriter.IsValueError(e))
+                {
+                    throw TreeWriter.Fail(e, TreeWriter.Index(i));
+                }
+            }
+            return items;
+        }
+
+        private static global::System.Collections.Generic.List<string> RV_11(object v, global::System.Collections.Generic.List<string> current, TreeReader r)
+        {
+            if (TreeReader.IsNull(v))
+                return null;
+            List<object> items = TreeReader.ArrayOf(v);
+            var result = new global::System.Collections.Generic.List<string>(items.Count);
+            for (int i = 0; i < items.Count; i++)
+            {
+                try
+                {
+                    result.Add(TreeReader.StringOf(items[i]));
+                }
+                catch (Exception e) when (TreeReader.IsValueError(e))
+                {
+                    throw r.Element(e, TreeWriter.Index(i));
+                }
+            }
+            return result;
+        }
+
+        private static readonly string[] E_0 = { "Frost", "Ice" };
 
         private static class A_0<T>
         {

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Acacia.SourceGenerator
@@ -97,12 +99,14 @@ namespace Acacia.SourceGenerator
 
             /// <summary>
             /// A <c>$ref</c> resolves to an object read before it. Otherwise <c>$type</c> picks the
-            /// implementation, which is registered under its <c>$id</c> before its fields are
-            /// read, so a cycle back to it resolves. A data asset names it with <c>type</c>
-            /// instead, by a name <c>N_k</c> lists.
+            /// implementation, by its canonical name or an old one <c>[FormerlyNamed]</c> gives,
+            /// and it is registered under its <c>$id</c> before its fields are read, so a cycle
+            /// back to it resolves. A data asset names it with <c>type</c> instead, by a full
+            /// name or a short name <c>N_k</c> lists.
             /// </summary>
             private void ReadReference(Shape shape)
             {
+                var taken = new HashSet<string>(shape.Implementers.Select(implementer => implementer.Canonical), StringComparer.Ordinal);
                 string contract = GeneratorStrings.Quote(shape.Contract);
                 _sb.AppendLine("            Dictionary<string, object> table = TreeReader.TableOf(v);");
                 _sb.Append("            ").Append(shape.Code).AppendLine(" target;");
@@ -114,6 +118,8 @@ namespace Acacia.SourceGenerator
                 foreach (ObjectModel implementer in shape.Implementers)
                 {
                     _sb.Append("                case ").Append(GeneratorStrings.Quote(implementer.Canonical)).AppendLine(":");
+                    foreach (string former in implementer.Symbol.CanonicalNames().Skip(1).Where(taken.Add))
+                        _sb.Append("                case ").Append(GeneratorStrings.Quote(former)).AppendLine(":");
                     _sb.AppendLine("                {");
                     _sb.Append("                    var o = new ").Append(implementer.Code).AppendLine("();");
                     _sb.AppendLine("                    int reserved = r.Register(table, o);");
@@ -127,8 +133,9 @@ namespace Acacia.SourceGenerator
             }
 
             /// <summary>
-            /// <c>N_k</c>: the short and the canonical name of each implementation, in pairs, by
-            /// which a data asset's <c>type</c> key names one.
+            /// <c>N_k</c>: a short name and the canonical name of each implementation, in pairs,
+            /// by which a data asset's <c>type</c> key names one: first every implementation's
+            /// own short name, then the last segment of each old full name <c>[FormerlyNamed]</c> gives.
             /// </summary>
             private void EmitNames(Shape shape, int k)
             {
@@ -139,11 +146,15 @@ namespace Acacia.SourceGenerator
                     _sb.AppendLine("Array.Empty<string>();");
                     return;
                 }
-                _sb.Append("{ ")
-                    .Append(string.Join(", ", shape.Implementers.Select(implementer =>
-                        GeneratorStrings.Quote(implementer.Symbol.Name) + ", " + GeneratorStrings.Quote(implementer.Canonical))))
-                    .AppendLine(" };");
+                IEnumerable<string> current = shape.Implementers.Select(implementer => NamePair(implementer.Symbol.Name, implementer));
+                IEnumerable<string> former = shape.Implementers.SelectMany(implementer =>
+                    GeneratorTypes.FormerNames(implementer.Symbol.OriginalDefinition)
+                        .Select(name => NamePair(name.Substring(name.LastIndexOf('.') + 1), implementer)));
+                _sb.Append("{ ").Append(string.Join(", ", current.Concat(former))).AppendLine(" };");
             }
+
+            private static string NamePair(string shortName, ObjectModel implementer) =>
+                GeneratorStrings.Quote(shortName) + ", " + GeneratorStrings.Quote(implementer.Canonical);
 
             private void WriteSequence(Shape shape, string count)
             {
@@ -283,12 +294,15 @@ namespace Acacia.SourceGenerator
                 }
             }
 
-            private static string ReadKey(Shape shape, string key)
+            private string ReadKey(Shape shape, string key)
             {
                 switch (shape.Keys)
                 {
                     case KeyKind.String: return "TreeReader.StringKey(" + key + ")";
-                    case KeyKind.Enum: return "TreeReader.EnumKey<" + shape.KeyCode + ">(" + key + ")";
+                    case KeyKind.Enum:
+                        return shape.KeyFormerMembers.Length == 0
+                            ? "TreeReader.EnumKey<" + shape.KeyCode + ">(" + key + ")"
+                            : "TreeReader.EnumKey<" + shape.KeyCode + ">(" + key + ", " + FormerMembers(shape.KeyCode, shape.KeyFormerMembers) + ")";
                     case KeyKind.UInt64: return "TreeReader.UInt64Key(" + key + ")";
                     default:
                         return shape.KeyCode == "long"

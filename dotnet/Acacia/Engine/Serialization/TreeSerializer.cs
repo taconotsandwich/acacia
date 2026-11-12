@@ -73,6 +73,20 @@ public static class TreeSerializer
         codec.Read(ref value, table, new TreeReader(TreeLoadMode.Strict, dataAsset: true));
     }
 
+    /// <summary>
+    /// A new <typeparamref name="T"/> read from the table <paramref name="node"/> by its registered
+    /// codec, or null for <c>{"$null": true}</c> when <typeparamref name="T"/> can be null.
+    /// </summary>
+    internal static T ReadNode<T>(object node, TreeReader reader)
+    {
+        if (default(T) is null && TreeReader.IsNull(node))
+            return default!;
+        Codec<T> codec = For<T>();
+        T value = Create(codec);
+        codec.Read(ref value, TreeReader.TableOf(node), reader);
+        return value;
+    }
+
     /// <summary>True when the generator emitted a codec for <typeparamref name="T"/>.</summary>
     public static bool CanSerialize<T>()
     {

@@ -110,8 +110,8 @@ public partial class SourceGeneratorTests
             out ImmutableArray<Diagnostic> diagnostics);
 
         Diagnostic error = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.Equal("ACAPERSIST001", error.Id);
-        Assert.Contains("'Audio'", error.GetMessage(), StringComparison.Ordinal);
+        Assert.Equal("ACASER001", error.Id);
+        Assert.Contains("Field 'Audio' on 'Game.GameOptions'", error.GetMessage(), StringComparison.Ordinal);
         Assert.DoesNotContain(
             output.GetDiagnostics(TestContext.Current.CancellationToken),
             d => d.Severity == DiagnosticSeverity.Error);
@@ -172,8 +172,8 @@ public partial class SourceGeneratorTests
             """);
 
         Diagnostic error = Assert.Single(fixture.Errors);
-        Assert.Equal("ACACIA702", error.Id);
-        Assert.Contains("field 'Head' uses 'Probe.Node'", error.GetMessage(), StringComparison.Ordinal);
+        Assert.Equal("ACASER001", error.Id);
+        Assert.Contains("Field 'Head' on 'Probe.Panel' uses 'Probe.Node', which editor window state cannot store", error.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("needs an accessible parameterless constructor", error.GetMessage(), StringComparison.Ordinal);
     }
 

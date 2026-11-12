@@ -174,7 +174,7 @@ public partial class SourceGeneratorTests
             AbilitySource(Effects + "\n" + implementation, OnHit), out _, out ImmutableArray<Diagnostic> diagnostics);
 
         Diagnostic error = Assert.Single(diagnostics);
-        Assert.Equal(("ACAPERSIST001", DiagnosticSeverity.Error), (error.Id, error.Severity));
+        Assert.Equal(("ACASER001", DiagnosticSeverity.Error), (error.Id, error.Severity));
         Assert.Contains(reason, error.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Assert.Equal("onHit", LocationText(error));
     }

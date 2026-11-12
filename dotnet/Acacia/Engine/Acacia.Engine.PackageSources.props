@@ -56,6 +56,7 @@
     <Compile Include="FfiAssetRef.cs" />
     <Compile Include="FfiTypes.g.cs" />
     <Compile Include="FilePathAttribute.cs" />
+    <Compile Include="FormerlyNamedAttribute.cs" />
     <Compile Include="GameplayAssemblyLoader.cs" />
     <Compile Include="GameplayAssemblyLoader.Testing.cs" />
     <Compile Include="GameplayRegistrationOwner.cs" />
@@ -89,6 +90,7 @@
     <Compile Include="IGeneratedScriptMethods.cs" />
     <Compile Include="ILifecycle.cs" />
     <Compile Include="ISerializationCallbacks.cs" />
+    <Compile Include="IUpgradable.cs" />
     <Compile Include="IconAttribute.cs" />
     <Compile Include="EditorIcons.cs" />
     <Compile Include="InspectorAttribute.cs" />
@@ -210,6 +212,7 @@
     <Compile Include="Serialization/ScriptCollectionCodec.cs" />
     <Compile Include="Serialization/ScriptSerializer.Types.cs" />
     <Compile Include="Serialization/ScriptSerializer.cs" />
+    <Compile Include="Serialization/StoredValueReaders.cs" />
     <Compile Include="Serialization/TreeReader.cs" />
     <Compile Include="Serialization/TreeSerializer.cs" />
     <Compile Include="Serialization/TreeValueException.cs" />
@@ -217,11 +220,13 @@
     <Compile Include="Serialization/UuidConvert.cs" />
     <Compile Include="SerializeFieldAttribute.cs" />
     <Compile Include="SpawnOptions.cs" />
+    <Compile Include="StoredFields.cs" />
     <Compile Include="TagQuery.cs" />
     <Compile Include="TagSettings.cs" />
     <Compile Include="Node.Tags.cs" />
     <Compile Include="Time.cs" />
     <Compile Include="TooltipAttribute.cs" />
+    <Compile Include="VersionAttribute.cs" />
     <Compile Include="Transform2D.WorldTransform.cs" />
     <Compile Include="Transform2D.cs" />
     <Compile Include="Transform3D.SpaceConversion.cs" />

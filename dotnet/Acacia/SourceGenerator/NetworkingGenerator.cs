@@ -38,14 +38,6 @@ namespace Acacia.SourceGenerator
     [Generator]
     public partial class NetworkingGenerator : IIncrementalGenerator
     {
-        private static readonly DiagnosticDescriptor UnsupportedNetFieldRule = new DiagnosticDescriptor(
-            id: "ACACIA101",
-            title: "Unsupported [NetMessage] field type",
-            messageFormat: "Field '{0}' on '{1}' has type '{2}', which the network wire cannot send: {3}",
-            category: "Acacia.Networking",
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
-
         private static readonly DiagnosticDescriptor RpcReturnTypeRule = new DiagnosticDescriptor(
             id: "ACACIA102",
             title: "[ServerRpc] / [ClientRpc] methods must return void",
@@ -153,8 +145,8 @@ namespace Acacia.SourceGenerator
                     foreach (NetFieldViolation v in message.FieldViolations)
                     {
                         spc.ReportDiagnostic(Diagnostic.Create(
-                            UnsupportedNetFieldRule, v.Location,
-                            v.FieldName, message.FullyQualifiedName, v.TypeDisplay, v.Reason));
+                            SerializationDiagnostics.UnsupportedFieldRule, v.Location,
+                            v.FieldName, message.FullyQualifiedName, v.TypeDisplay, "a network message", v.Reason));
                     }
                 }
 

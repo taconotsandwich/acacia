@@ -21,20 +21,11 @@ namespace Acacia.SourceGenerator
             GeneratorTypes.IsDefinedType(type, "Acacia.Editor", "Acacia.Editor.Windows", "EditorWindow");
 
         /// <summary>One error per window without a codec, at the field that leads to the problem.</summary>
-        private static IEnumerable<Diagnostic> WindowDiagnostics(IEnumerable<ObjectModel> objects)
-        {
-            foreach (ObjectModel model in objects
+        private static IEnumerable<Diagnostic> WindowDiagnostics(IEnumerable<ObjectModel> objects) =>
+            objects
                 .Where(model => model.Problem != null && IsWindow(model.Symbol))
-                .OrderBy(model => model.Canonical, StringComparer.Ordinal))
-            {
-                Problem problem = model.Problem!;
-                Location location = (problem.Field ?? (ISymbol)model.Symbol).Locations.FirstOrDefault() ?? Location.None;
-                yield return Diagnostic.Create(
-                    BehaviourRegistrationGenerator.InvalidWindowStateRule,
-                    location,
-                    $"Editor window '{model.Symbol.ToDisplayString()}' state cannot be stored: {problem.Describe()}");
-            }
-        }
+                .OrderBy(model => model.Canonical, StringComparer.Ordinal)
+                .Select(model => SerializationDiagnostics.For(model.Problem!, model.Symbol, "editor window state"));
 
         internal sealed partial class ModelBuilder
         {
@@ -67,7 +58,7 @@ namespace Acacia.SourceGenerator
 
             /// <summary>A field never holds a window by value.</summary>
             private static Shape WindowValue(ITypeSymbol type) =>
-                Unsupported(type, ProblemKind.UnsupportedType, "an editor window is not stored by value");
+                Unsupported(type, "an editor window is not stored by value");
         }
 
         internal sealed partial class Emitter

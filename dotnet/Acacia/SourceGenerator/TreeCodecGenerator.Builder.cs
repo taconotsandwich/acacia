@@ -132,13 +132,13 @@ namespace Acacia.SourceGenerator
             {
                 string name = type.ToDisplayString();
                 if (!IsAccessible(type))
-                    return new Problem(ProblemKind.InaccessibleType, name, "generated code cannot name the type");
+                    return new Problem(name, "generated code cannot name the type");
                 if (type.IsRefLikeType || type.IsAbstract || type.IsStatic)
-                    return new Problem(ProblemKind.UnsupportedType, name, "a ref struct, abstract or static type has no codec");
+                    return new Problem(name, "a ref struct, abstract or static type has no codec");
                 if (!dataAsset && !GeneratorTypes.HasSerializableAttribute(type))
-                    return new Problem(ProblemKind.NeedsSerializable, name, "a class or struct stored by value must be [Serializable]");
+                    return new Problem(name, "a class or struct stored by value must be [Serializable]");
                 if (!HasConstructor(type))
-                    return new Problem(ProblemKind.UnsupportedType, name, "the type needs an accessible parameterless constructor");
+                    return new Problem(name, "the type needs an accessible parameterless constructor");
                 return null;
             }
 
@@ -171,8 +171,7 @@ namespace Acacia.SourceGenerator
                     if (needsAccessor && IsNestedInGeneric(field.ContainingType))
                     {
                         model.Problem = new Problem(
-                            ProblemKind.InaccessibleType,
-                            field.ContainingType.ToDisplayString(),
+                            field.Type.ToDisplayString(),
                             "a non-public field of a type nested in a generic type cannot be reached",
                             field);
                         return;
@@ -201,18 +200,18 @@ namespace Acacia.SourceGenerator
             {
                 string code = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 if (!IsAccessible(type))
-                    return Unsupported(type, ProblemKind.InaccessibleType, "generated code cannot name the type");
+                    return Unsupported(type, "generated code cannot name the type");
                 Shape? leaf = TreeLeaves.Of(type, code);
                 if (leaf != null)
                     return leaf;
                 if (type is IArrayTypeSymbol array)
                 {
                     if (array.Rank != 1)
-                        return Unsupported(type, ProblemKind.UnsupportedType, "only one-dimensional arrays are supported");
+                        return Unsupported(type, "only one-dimensional arrays are supported");
                     return Sequence(ShapeKind.Array, type, array.ElementType);
                 }
                 if (type is not INamedTypeSymbol named)
-                    return Unsupported(type, ProblemKind.UnsupportedType, "the type has no tree encoding");
+                    return Unsupported(type, "the type has no tree encoding");
                 if (named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
                     return Cached(Shape.Collection(ShapeKind.Nullable, code, ValueShape(named.TypeArguments[0])));
                 if (GeneratorTypes.IsListType(named, out ITypeSymbol? listElement))
@@ -220,17 +219,17 @@ namespace Acacia.SourceGenerator
                 if (GeneratorTypes.IsHashSetType(named, out ITypeSymbol? setElement))
                 {
                     if (TreeLeaves.KeyKindOf(setElement!) == null)
-                        return Unsupported(type, ProblemKind.UnsupportedType, "a set holds strings, enums or integers");
+                        return Unsupported(type, "a set holds strings, enums or integers");
                     return Cached(Shape.Collection(ShapeKind.Set, code, ValueShape(setElement!)));
                 }
                 if (GeneratorTypes.IsDictionaryType(named, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
                     return DictionaryShape(named, keyType!, ValueShape(valueType!));
                 if (named.TypeKind != TypeKind.Class && named.TypeKind != TypeKind.Struct)
-                    return Unsupported(type, ProblemKind.UnsupportedType, "the type has no tree encoding");
+                    return Unsupported(type, "the type has no tree encoding");
                 if (named.SpecialType == SpecialType.System_Object || named.TypeKind == TypeKind.Delegate)
-                    return Unsupported(type, ProblemKind.UnsupportedType, "the type has no tree encoding");
+                    return Unsupported(type, "the type has no tree encoding");
                 if (GeneratorTypes.InheritsFrom(named, "AcaciaData") || GeneratorTypes.InheritsFrom(named, "Component"))
-                    return Unsupported(type, ProblemKind.UnsupportedType, "an asset or component is stored by reference, not by value");
+                    return Unsupported(type, "an asset or component is stored by reference, not by value");
                 if (IsWindow(named))
                     return WindowValue(type);
                 return Cached(Shape.ForObject(Object(named, dataAsset: false)));
@@ -239,7 +238,7 @@ namespace Acacia.SourceGenerator
             private Shape Sequence(ShapeKind kind, ITypeSymbol type, ITypeSymbol element)
             {
                 if (element is IArrayTypeSymbol || GeneratorTypes.IsListType(element, out _))
-                    return Unsupported(type, ProblemKind.UnsupportedType, "an array or list directly inside an array or list is not supported");
+                    return Unsupported(type, "an array or list directly inside an array or list is not supported");
                 string code = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 return Cached(Shape.Collection(kind, code, ValueShape(element)));
             }
@@ -248,11 +247,12 @@ namespace Acacia.SourceGenerator
             {
                 KeyKind? keys = TreeLeaves.KeyKindOf(keyType);
                 if (keys == null)
-                    return Unsupported(type, ProblemKind.UnsupportedType, "a dictionary key is a string, an enum or an integer");
+                    return Unsupported(type, "a dictionary key is a string, an enum or an integer");
                 return Cached(Shape.Dictionary(
                     type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                     keys.Value,
                     keyType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                    TreeLeaves.FormerMembers(keyType),
                     value));
             }
 
@@ -264,11 +264,11 @@ namespace Acacia.SourceGenerator
             {
                 ITypeSymbol type = field.Type;
                 if (!IsAccessible(type))
-                    return Unsupported(type, ProblemKind.InaccessibleType, "generated code cannot name the type");
+                    return Unsupported(type, "generated code cannot name the type");
                 if (!_references.TryAnalyze(field, out List<INamedTypeSymbol> implementers, out string? unclosed))
-                    return Unsupported(type, ProblemKind.UnsupportedType, "the [Reference] field is not supported; see the [Reference] diagnostics");
+                    return Unsupported(type, "the [Reference] field is not supported; see the [Reference] diagnostics");
                 if (unclosed != null)
-                    return Unsupported(type, ProblemKind.UnsupportedType, unclosed);
+                    return Unsupported(type, unclosed);
                 ITypeSymbol role = RoleOf(type);
                 var models = implementers.Select(implementer => Object(implementer, dataAsset: false)).ToList();
                 Shape reference = Cached(Shape.Reference(
@@ -306,10 +306,10 @@ namespace Acacia.SourceGenerator
                 return shape;
             }
 
-            private static Shape Unsupported(ITypeSymbol type, ProblemKind kind, string detail) =>
+            private static Shape Unsupported(ITypeSymbol type, string detail) =>
                 Shape.Unsupported(
                     type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                    new Problem(kind, type.ToDisplayString(), detail));
+                    new Problem(type.ToDisplayString(), detail));
 
             private static Problem? ProblemOf(Shape shape)
             {

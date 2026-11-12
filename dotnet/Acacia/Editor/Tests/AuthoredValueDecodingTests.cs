@@ -142,7 +142,7 @@ public sealed class AuthoredValueDecodingTests
         foreach (JsonNode? written in new JsonNode?[] { "2", 3, 2.5, "ondemand" })
         {
             var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject { ["Mode"] = written });
-            Assert.Contains("Field 'Mode'", Assert.Throws<FormatException>(() => target.Get(s => s.Mode)).Message);
+            Assert.Contains("Field 'Mode'", Assert.ThrowsAny<FormatException>(() => target.Get(s => s.Mode)).Message);
         }
 
         Assert.Equal(PropertyValueKind.Vector2, Decode<PropertyValue>("""{"kind":"vector2","vector2Value":[0,0]}""").Kind);

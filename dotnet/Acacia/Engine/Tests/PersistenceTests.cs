@@ -92,6 +92,16 @@ public class PersistenceTests
     }
 
     [Fact]
+    public void Options_ResetFieldReadsTheFieldAtTheCurrentVersion()
+    {
+        var options = new TestVersionedOptions { volume = 1, width = 9 };
+
+        Options.ResetField(options, nameof(TestVersionedOptions.volume));
+
+        Assert.Equal((5, 9, 2), (options.volume, options.width, options.upgradedFrom));
+    }
+
+    [Fact]
     public void Options_TypeId_IsTheXxh64OfTheCanonicalName()
     {
         const string canonicalName = "Acacia.Engine.Tests.PersistenceTests.TestOptions";
@@ -168,5 +178,15 @@ public class PersistenceTests
     {
         public float masterVolume = 1f;
         public string quality = "high";
+    }
+
+    [Serializable, Options, Version(2)]
+    internal sealed class TestVersionedOptions : IUpgradable
+    {
+        public int volume = 5;
+        public int width = 3;
+        [NonSerialized] public int upgradedFrom;
+
+        void IUpgradable.Upgrade(int fromVersion, StoredFields stored) => upgradedFrom = fromVersion;
     }
 }

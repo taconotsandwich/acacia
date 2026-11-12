@@ -7,7 +7,8 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// A data asset loads through its tree codec, so a field the codec cannot store is a
-/// compile error at the field that names the asset, the field path and the type.
+/// compile error (ACASER001) at the field that names the field path, the asset and the type,
+/// and a data asset the codec cannot create is one (ACASER005) at the type.
 /// </summary>
 public partial class SourceGeneratorTests
 {
@@ -15,34 +16,29 @@ public partial class SourceGeneratorTests
     [InlineData(
         "public Upgrade Next = new();",
         "public sealed class Upgrade { public int Level; }",
-        "ACAPERSIST003",
         "Next",
-        "field 'Next' uses 'Game.Upgrade' (a class or struct stored by value must be [Serializable])")]
+        "Field 'Next' on 'Game.Weapon' uses 'Game.Upgrade', which a data asset cannot store: a class or struct stored by value must be [Serializable]")]
     [InlineData(
         "public Holder Outer = new();",
         "[Serializable] public sealed class Holder { public Upgrade Inner = new(); }\npublic sealed class Upgrade { public int Level; }",
-        "ACAPERSIST003",
         "Outer",
-        "field 'Outer.Inner' uses 'Game.Upgrade' (a class or struct stored by value must be [Serializable])")]
+        "Field 'Outer.Inner' on 'Game.Weapon' uses 'Game.Upgrade', which a data asset cannot store: a class or struct stored by value must be [Serializable]")]
     [InlineData(
         "public object Anything = new();",
         "",
-        "ACAPERSIST001",
         "Anything",
-        "field 'Anything' uses 'object' (the type has no tree encoding)")]
+        "Field 'Anything' on 'Game.Weapon' uses 'object', which a data asset cannot store: the type has no tree encoding")]
     [InlineData(
         "public Upgrade[] Upgrades = Array.Empty<Upgrade>();",
         "[Serializable] public sealed class Upgrade { private Upgrade() { } public int Level; }",
-        "ACAPERSIST001",
         "Upgrades",
-        "field 'Upgrades' uses 'Game.Upgrade' (the type needs an accessible parameterless constructor)")]
+        "Field 'Upgrades' on 'Game.Weapon' uses 'Game.Upgrade', which a data asset cannot store: the type needs an accessible parameterless constructor")]
     [InlineData(
         "[SerializeField] private Hidden hidden = new();\n[Serializable] private sealed class Hidden { public int Level; }",
         "",
-        "ACAPERSIST002",
         "hidden",
-        "field 'hidden' uses 'Game.Weapon.Hidden' (generated code cannot name the type)")]
-    public void DataAssets_AFieldTheTreeCannotStoreIsAnError(string members, string types, string id, string at, string message)
+        "Field 'hidden' on 'Game.Weapon' uses 'Game.Weapon.Hidden', which a data asset cannot store: generated code cannot name the type")]
+    public void DataAssets_AFieldTheTreeCannotStoreIsAnError(string members, string types, string at, string message)
     {
         string source = $$"""
             using System;
@@ -62,10 +58,8 @@ public partial class SourceGeneratorTests
         RunTreeCodecGenerator(source, out _, out ImmutableArray<Diagnostic> diagnostics);
 
         Diagnostic error = Assert.Single(diagnostics);
-        Assert.Equal((id, DiagnosticSeverity.Error), (error.Id, error.Severity));
-        Assert.Equal(
-            "Data asset 'Game.Weapon' cannot be loaded: " + message,
-            error.GetMessage(CultureInfo.InvariantCulture));
+        Assert.Equal(("ACASER001", DiagnosticSeverity.Error), (error.Id, error.Severity));
+        Assert.Equal(message, error.GetMessage(CultureInfo.InvariantCulture));
         Assert.Equal(at, error.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(error.Location.SourceSpan));
     }
 
@@ -88,9 +82,9 @@ public partial class SourceGeneratorTests
         RunTreeCodecGenerator(source, out _, out ImmutableArray<Diagnostic> diagnostics);
 
         Diagnostic error = Assert.Single(diagnostics);
-        Assert.Equal("ACAPERSIST001", error.Id);
+        Assert.Equal("ACASER005", error.Id);
         Assert.Equal(
-            "Data asset 'Game.Weapon' cannot be loaded: the type needs an accessible parameterless constructor",
+            "'Game.Weapon' cannot be stored as a data asset: the type needs an accessible parameterless constructor",
             error.GetMessage(CultureInfo.InvariantCulture));
         Assert.Equal("Weapon", error.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(error.Location.SourceSpan));
     }

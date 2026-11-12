@@ -114,7 +114,7 @@ namespace Acacia.Engine
         return null;
     }
 
-    private static ImmutableArray<Diagnostic> RunGeneratorForAcacia002(string source)
+    private static ImmutableArray<Diagnostic> RunGeneratorForUnsupportedFields(string source)
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
 
@@ -129,7 +129,7 @@ namespace Acacia.Engine
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
 
         return driver.GetRunResult().Diagnostics
-            .Where(d => d.Id == "ACACIA002")
+            .Where(d => d.Id == "ACASER001")
             .ToImmutableArray();
     }
 
@@ -348,7 +348,7 @@ partial class MixedScript : AcaciaScript
     }
 
     [Fact]
-    public void NativeField_UnsupportedSerializedField_ReportsAcacia002()
+    public void NativeField_UnsupportedSerializedField_ReportsAcaser001()
     {
         string source = FieldStubs + @"
 class BadScript : AcaciaScript
@@ -356,10 +356,11 @@ class BadScript : AcaciaScript
     public object BadField;
 }
 ";
-        var diagnostics = RunGeneratorForAcacia002(source);
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
         Assert.Single(diagnostics);
-        Assert.Equal("ACACIA002", diagnostics[0].Id);
-        Assert.Contains("BadField", diagnostics[0].GetMessage());
+        Assert.Equal("ACASER001", diagnostics[0].Id);
+        Assert.StartsWith("Field 'BadField' on 'BadScript' uses '", diagnostics[0].GetMessage());
+        Assert.Contains("which the ECS data layer cannot store: ", diagnostics[0].GetMessage());
         Assert.Contains("[NonSerialized]", diagnostics[0].GetMessage());
     }
 
@@ -391,7 +392,7 @@ partial class EnumScript : AcaciaScript
     public MyState State;
 }
 ";
-        var diagnostics = RunGeneratorForAcacia002(source);
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
         Assert.Empty(diagnostics);
     }
 
@@ -452,7 +453,7 @@ partial class SafeScript : AcaciaScript
     public string Label;
 }
 ";
-        var diagnostics = RunGeneratorForAcacia002(source);
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
         Assert.Empty(diagnostics);
     }
 
@@ -465,7 +466,7 @@ partial class AssetSpawner : AcaciaScript
     [SerializeField] private AssetRef<NodeAsset> _node_asset;
 }
 ";
-        var diagnostics = RunGeneratorForAcacia002(source);
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
         Assert.Empty(diagnostics);
 
         // An AssetRef<T> is a 16-byte GUID fixed slot (tag 17) in the ECS field blob.

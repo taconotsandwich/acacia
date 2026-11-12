@@ -17,35 +17,6 @@ namespace Acacia.SourceGenerator
     {
         private const string PersistenceNamespace = "Acacia.Engine.Persistence";
 
-        private const string TypeMessage = "Persistence type '{0}' cannot be stored: {1}";
-
-        private static readonly DiagnosticDescriptor UnsupportedTypeRule =
-            new DiagnosticDescriptor(
-                "ACAPERSIST001",
-                "Unsupported persistence type or field",
-                TypeMessage,
-                "Acacia.Persistence",
-                DiagnosticSeverity.Error,
-                isEnabledByDefault: true);
-
-        private static readonly DiagnosticDescriptor InaccessibleTypeRule =
-            new DiagnosticDescriptor(
-                "ACAPERSIST002",
-                "Inaccessible persistence type",
-                TypeMessage,
-                "Acacia.Persistence",
-                DiagnosticSeverity.Error,
-                isEnabledByDefault: true);
-
-        private static readonly DiagnosticDescriptor SerializableTypeRule =
-            new DiagnosticDescriptor(
-                "ACAPERSIST003",
-                "Persistence type requires SerializableAttribute",
-                TypeMessage,
-                "Acacia.Persistence",
-                DiagnosticSeverity.Error,
-                isEnabledByDefault: true);
-
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             IncrementalValuesProvider<PersistenceRoot?> optionsProvider =
@@ -76,7 +47,7 @@ namespace Acacia.SourceGenerator
                 bool failed = false;
                 foreach (PersistenceRoot root in found)
                 {
-                    Diagnostic? diagnostic = checker.Check(root.Type);
+                    Diagnostic? diagnostic = checker.Check(root);
                     if (diagnostic == null)
                         continue;
                     spc.ReportDiagnostic(diagnostic);
