@@ -252,17 +252,14 @@ public partial class SourceGeneratorTests
                 .EnumerateArray()
                 .Select(component => component.GetSingle()));
 
-        string serializerSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "ScriptSerializer.g.cs")
-            .SourceText.ToString();
+        string[] reloadKeys = ReloadTreeKeys(outputCompilation, "global::MyGame.NativeCollections");
         string accessorSource = Assert.Single(
                 result.GeneratedSources,
                 source => source.HintName == "ScriptFieldAccessors.g.cs")
             .SourceText.ToString();
         foreach (string fieldName in new[] { "_scores", "_modes", "Nodes", "Cameras", "Scripts" })
         {
-            Assert.DoesNotContain(fieldName, serializerSource);
+            Assert.DoesNotContain(fieldName, reloadKeys);
             Assert.DoesNotContain(fieldName, accessorSource);
         }
 
@@ -456,14 +453,7 @@ public partial class SourceGeneratorTests
             manifestJson);
         Assert.Contains("\"name\":\"Scores\"", manifestJson);
 
-        GeneratedSourceResult serializer = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptSerializer.g.cs");
-        string serializerSource = serializer.SourceText.ToString();
-        Assert.DoesNotContain("Assets", serializerSource);
-        Assert.DoesNotContain("Nodes", serializerSource);
-        Assert.DoesNotContain("Cameras", serializerSource);
-        Assert.DoesNotContain("Scores", serializerSource);
+        Assert.Empty(ReloadTreeKeys(outputCompilation, "global::MyGame.RefWaypoints"));
     }
 
     [Fact]
@@ -524,13 +514,6 @@ public partial class SourceGeneratorTests
             manifestJson);
         Assert.Contains("\"name\":\"Scores\"", manifestJson);
 
-        GeneratedSourceResult serializer = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptSerializer.g.cs");
-        string serializerSource = serializer.SourceText.ToString();
-        Assert.DoesNotContain("Assets", serializerSource);
-        Assert.DoesNotContain("Nodes", serializerSource);
-        Assert.DoesNotContain("Cameras", serializerSource);
-        Assert.DoesNotContain("Scores", serializerSource);
+        Assert.Empty(ReloadTreeKeys(outputCompilation, "global::MyGame.RefWaypoints"));
     }
 }

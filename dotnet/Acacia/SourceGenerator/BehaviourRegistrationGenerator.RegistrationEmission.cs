@@ -510,64 +510,6 @@ namespace Acacia.SourceGenerator
         private static string GetFieldAccessorSuffix(string fieldName)
             => SanitizeIdentifier(fieldName);
 
-        private static string GetGetterName(string fieldName)
-            => "__acacia_get_" + GetFieldAccessorSuffix(fieldName);
-
-        private static string GetSetterName(string fieldName)
-            => "__acacia_set_" + GetFieldAccessorSuffix(fieldName);
-
-        private static string GetFieldValueExpression(string varName, SerializableFieldInfo field)
-        {
-            return field.UseAccessor
-                ? $"{varName}.{GetGetterName(field.Name)}()"
-                : $"{varName}.{field.Name}";
-        }
-
-        private static string GetSetFieldStatement(string indent, string varName, SerializableFieldInfo field, string valueExpression)
-        {
-            if (field.UseAccessor)
-                return $"{indent}{varName}.{GetSetterName(field.Name)}({valueExpression});";
-
-            return $"{indent}{varName}.{field.Name} = {valueExpression};";
-        }
-
-        /// <summary>
-        /// The inline serializable fields the managed serializer must still persist:
-        /// everything except the fields the weaver backs elsewhere. Every fixed field
-        /// — value tags 0..12/14..16 and the asset/node/component references (17/18) — is
-        /// woven into a blob-backed property, and every supported dynamic field into a native
-        /// DynamicScriptFields-backed property; both live in native ECS storage and
-        /// survive an ALC hot-reload there, so persisting them through managed
-        /// reflection would fight the authoritative native value.
-        /// </summary>
-        private static List<SerializableFieldInfo> GetPersistedInlineFields(BehaviourInfo b)
-        {
-            HashSet<string> wovenNames = new HashSet<string>();
-            foreach (FixedNativeFieldInfo field in b.FixedNativeFields)
-            {
-                wovenNames.Add(field.Name);
-            }
-
-            // A woven dynamic field's value lives in native DynamicScriptFields and
-            // survives an ALC hot-reload there, so persisting it through the managed
-            // serializer would both fail to find a backing field and fight the
-            // authoritative native value on restore. Skip it like a fixed field.
-            foreach (SerializableFieldInfo field in b.DynamicFields)
-            {
-                if (IsNativeBackedDynamicField(field))
-                    wovenNames.Add(field.Name);
-            }
-
-            List<SerializableFieldInfo> persisted = new List<SerializableFieldInfo>();
-            foreach (SerializableFieldInfo field in GetInlineSerializableFields(b.SerializableFields))
-            {
-                if (!field.IsNativeBacked && !wovenNames.Contains(field.Name))
-                    persisted.Add(field);
-            }
-
-            return persisted;
-        }
-
         private static string SanitizeIdentifier(string value)
         {
             StringBuilder sb = new StringBuilder(value.Length);

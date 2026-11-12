@@ -68,9 +68,9 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunBehaviourGenerator(
+        RunBehaviourGenerator(
             userCode,
-            out _,
+            out Compilation output,
             out ImmutableArray<Diagnostic> diagnostics);
 
         Diagnostic[] aggregateDiagnostics = diagnostics
@@ -87,13 +87,7 @@ public partial class SourceGeneratorTests
         Assert.Contains("non-[Serializable] base type 'AggregateHierarchyValidation.PlainBase'", messages, StringComparison.Ordinal);
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
 
-        string serializer = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "ScriptSerializer.g.cs")
-            .SourceText.ToString();
-        Assert.DoesNotContain("WriteField(writer, \"ConstructorData\"", serializer, StringComparison.Ordinal);
-        Assert.DoesNotContain("WriteField(writer, \"HiddenData\"", serializer, StringComparison.Ordinal);
-        Assert.DoesNotContain("WriteField(writer, \"PlainData\"", serializer, StringComparison.Ordinal);
+        Assert.Empty(ReloadTreeKeys(output, "global::AggregateHierarchyValidation.InvalidHierarchyScript"));
     }
 
     [Fact]

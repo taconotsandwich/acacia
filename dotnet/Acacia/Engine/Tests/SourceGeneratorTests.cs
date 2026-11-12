@@ -84,7 +84,10 @@ public partial class SourceGeneratorTests
                 generated => generated.HintName == "ScriptSerializer.g.cs")
             .SourceText.ToString();
         Assert.Contains("ScriptSerializer.RegisterGeneratedModule(", serializer, StringComparison.Ordinal);
-        Assert.Contains("SerializePayload", serializer, StringComparison.Ordinal);
+        Assert.Contains(
+            "TreeSerializer.WriteTable((global::Game.Marker)instance)",
+            serializer,
+            StringComparison.Ordinal);
         Assert.Contains("\"FieldlessManifestTest\"", serializer, StringComparison.Ordinal);
         Assert.Contains("\"Game.Marker\"", serializer, StringComparison.Ordinal);
         Assert.Contains(
