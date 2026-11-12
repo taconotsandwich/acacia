@@ -17,7 +17,7 @@ public static class PersistenceRegistry
         ArgumentNullException.ThrowIfNull(schema);
 
         bool gameplayOwned = IsGameplayOwned<T>();
-        OptionsSlot<T>.Entry = new OptionsEntry(typeId, schema);
+        OptionsSlot<T>.TypeId = typeId;
         SaveSlot<T>.Schema ??= schema;
         if (gameplayOwned)
         {
@@ -67,9 +67,9 @@ public static class PersistenceRegistry
             return MergeSchemas(PermanentSaveSchemas, GameplaySaveSchemas);
     }
 
-    internal static OptionsEntry GetOptions<T>() where T : class, new()
+    internal static ulong GetOptionsTypeId<T>() where T : class, new()
     {
-        return OptionsSlot<T>.Entry
+        return OptionsSlot<T>.TypeId
             ?? throw new InvalidOperationException(
                 "Persistence options type is not registered. Mark it [Options] and rebuild with Acacia.SourceGenerator.");
     }
@@ -126,7 +126,7 @@ public static class PersistenceRegistry
 
     private static void ClearSlots<T>() where T : class, new()
     {
-        OptionsSlot<T>.Entry = null;
+        OptionsSlot<T>.TypeId = null;
         SaveSlot<T>.Schema = null;
     }
 
@@ -146,21 +146,9 @@ public static class PersistenceRegistry
         return merged.Values.OrderBy(static schema => schema.Name, StringComparer.Ordinal).ToArray();
     }
 
-    internal sealed class OptionsEntry
-    {
-        public OptionsEntry(ulong typeId, PersistenceTypeSchema schema)
-        {
-            TypeId = typeId;
-            Schema = schema;
-        }
-
-        public ulong TypeId { get; }
-        public PersistenceTypeSchema Schema { get; }
-    }
-
     private static class OptionsSlot<T> where T : class, new()
     {
-        internal static OptionsEntry? Entry;
+        internal static ulong? TypeId;
     }
 
     private static class SaveSlot<T> where T : class, new()
