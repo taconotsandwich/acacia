@@ -132,7 +132,7 @@ namespace Acacia.SourceGenerator
                 return false;
             }
             string? assembly = symbol.ContainingAssembly?.Name;
-            return assembly is "System.Private.CoreLib" or "System.Runtime" or "System.Collections" or "mscorlib" or "netstandard";
+            return assembly is "System.Private.CoreLib" or "System.Runtime" or "System.Collections" or "System.Numerics.Vectors" or "mscorlib" or "netstandard";
         }
 
         /// <summary>True when <paramref name="symbol"/> is <c>System.</c><paramref name="name"/> from a core library.</summary>

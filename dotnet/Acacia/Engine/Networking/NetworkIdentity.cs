@@ -41,13 +41,36 @@ public static partial class Network
     public static bool TryGetIdentity(Node node, out NetworkIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(node);
-        unsafe
-        {
-            FfiNetworkIdentity snapshot = default;
-            NetStatus.ThrowIfError(NativeMethods.acacia_net_entity_identity(node.Inner, (IntPtr)(&snapshot)), "acacia_net_entity_identity");
-            identity = new NetworkIdentity(snapshot.NetworkId, new ClientId(snapshot.Owner));
-            return identity.IsValid;
-        }
+        identity = IdentityOf(node.Inner);
+        return identity.IsValid;
+    }
+
+    /// <summary>
+    /// The network id a sent <see cref="EntityRef"/> carries: 0 for no entity or a
+    /// dead one. A live entity must be replicated, or the peer could not resolve it.
+    /// </summary>
+    internal static ulong NetworkIdOf(EntityRef entity)
+    {
+        if (!entity.IsAlive)
+            return 0;
+        ulong networkId = IdentityOf(entity.Inner).NetworkId;
+        if (networkId == 0)
+            throw new InvalidOperationException($"{entity} has no network identity; only replicated entities can be sent.");
+        return networkId;
+    }
+
+    /// <summary>The local entity with a received network id, or the default reference when this peer has none.</summary>
+    internal static EntityRef EntityOf(ulong networkId)
+    {
+        NetStatus.ThrowIfError(NativeMethods.acacia_net_entity_find(networkId, out Entity entity), "acacia_net_entity_find");
+        return new EntityRef(entity);
+    }
+
+    private static unsafe NetworkIdentity IdentityOf(Entity entity)
+    {
+        FfiNetworkIdentity snapshot = default;
+        NetStatus.ThrowIfError(NativeMethods.acacia_net_entity_identity(entity, (IntPtr)(&snapshot)), "acacia_net_entity_identity");
+        return new NetworkIdentity(snapshot.NetworkId, new ClientId(snapshot.Owner));
     }
 
     /// <summary>Transfer ownership on the authority; ClientId.None returns ownership to the server.</summary>

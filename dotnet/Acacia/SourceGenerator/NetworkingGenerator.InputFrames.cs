@@ -87,17 +87,13 @@ namespace Acacia.SourceGenerator
                             // Every unsupported parameter is reported, not just the first.
                             supported = false;
                             violations.Add(new RpcParamViolation(
-                                parameter.Name, method.MethodName, parameter.CodeType, parameter.Location));
+                                parameter.Name, method.MethodName, parameter.CodeType, parameter.UnsupportedReason, parameter.Location));
                             continue;
                         }
 
-                        var classification = new NetFieldInfo(
-                            parameter.Name, NetFieldKind.InputFrame, null, false, null, frame.CodeName, null)
-                        {
-                            LayoutHash = frame.LayoutHash,
-                        };
+                        var classification = new NetWireType(NetFieldKind.InputFrame, frame.CodeName, layoutHash: frame.LayoutHash);
                         parameters.Add(new RpcParameterInfo(
-                            parameter.Name, frame.CodeName, classification, parameter.TypeSyntax, parameter.Location));
+                            parameter.Name, frame.CodeName, classification, string.Empty, parameter.TypeSyntax, parameter.Location));
                     }
                     if (supported)
                         methods.Add(method.WithParameters(parameters));

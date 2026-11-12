@@ -435,10 +435,11 @@ public partial class SourceGeneratorTests
     private static GeneratorRunResult RunNetworkingGenerator(
         string userCode,
         out Compilation outputCompilation,
-        out ImmutableArray<Diagnostic> diagnostics)
+        out ImmutableArray<Diagnostic> diagnostics,
+        params MetadataReference[] extraReferences)
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
-        MetadataReference[] references = PlatformReferences();
+        MetadataReference[] references = PlatformReferences().Concat(extraReferences).ToArray();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "NetworkingGeneratorDiagnosticTest",
             new[] { tree },

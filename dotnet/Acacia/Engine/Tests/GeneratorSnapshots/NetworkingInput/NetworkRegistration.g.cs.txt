@@ -27,7 +27,7 @@ namespace Acacia.Engine.Generated
             w.WriteF64(message.Precision);
             w.WriteBool(message.Shout);
             w.WriteString(message.Text);
-            w.WriteEnumDiscriminant(global::System.Convert.ToUInt32(message.Mood));
+            global::Acacia.Engine.Generated.NetworkCodecs.Write_Game_002EMood(ref w, message.Mood);
             { if (message.Codes is null) throw new global::System.InvalidOperationException("NetMessage field 'Codes' is null."); var __c = message.Codes.Length; w.WriteSeqLen(__c); if (__c > 0) for (int __i = 0; __i < __c; __i++) w.WriteI32(message.Codes[__i]); }
             { if (message.Mentions is null) throw new global::System.InvalidOperationException("NetMessage field 'Mentions' is null."); var __c = message.Mentions.Count; w.WriteSeqLen(__c); if (__c > 0) for (int __i = 0; __i < __c; __i++) w.WriteI32(message.Mentions[__i]); }
             return w.ToArray();
@@ -43,12 +43,30 @@ namespace Acacia.Engine.Generated
             result.Precision = r.ReadF64();
             result.Shout = r.ReadBool();
             result.Text = r.ReadString();
-            result.Mood = (global::Game.Mood)r.ReadEnumDiscriminant();
+            result.Mood = global::Acacia.Engine.Generated.NetworkCodecs.Read_Game_002EMood(ref r);
             { int __c = r.ReadSeqLen(); if (__c > r.Remaining) throw new global::System.InvalidOperationException("Sequence exceeds remaining RPC payload."); result.Codes = new int[__c]; for (int __i = 0; __i < __c; __i++) result.Codes[__i] = r.ReadI32(); }
             { int __c = r.ReadSeqLen(); if (__c > r.Remaining) throw new global::System.InvalidOperationException("Sequence exceeds remaining RPC payload."); result.Mentions = new global::System.Collections.Generic.List<int>(__c); for (int __i = 0; __i < __c; __i++) { int __e = default; __e = r.ReadI32(); result.Mentions.Add(__e); } }
             if (!r.IsExhausted)
                 throw new global::System.InvalidOperationException("PostcardReader: trailing bytes after Game.ChatMessage.");
             return result;
+        }
+    }
+
+    /// <summary>Postcard codecs of the enums and [Serializable] structs messages and RPCs send.</summary>
+    internal static class NetworkCodecs
+    {
+        internal static void Write_Game_002EMood(ref PostcardWriter writer, global::Game.Mood value) =>
+            writer.WriteEnumDiscriminant(checked((uint)value));
+
+        internal static global::Game.Mood Read_Game_002EMood(ref PostcardReader reader)
+        {
+            uint raw = reader.ReadEnumDiscriminant();
+            switch (raw)
+            {
+                case 0u: return global::Game.Mood.@Calm;
+                case 5u: return global::Game.Mood.@Angry;
+                default: throw new global::System.InvalidOperationException("Received undefined value " + raw + " for enum 'Game.Mood'.");
+            }
         }
     }
 

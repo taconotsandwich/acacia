@@ -45,16 +45,16 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private static NetFieldKind? ClassifyMathStruct(ITypeSymbol type)
         {
-            if (type is not INamedTypeSymbol named) return null;
-            // Resolve via fully-qualified name so a `using System.Numerics`
-            // doesn't fool us into matching the wrong type.
-            string fqn = named.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return fqn switch
+            // The framework's own types only: a project type of the same name is a plain struct.
+            if (!(type is INamedTypeSymbol named) || !GeneratorTypes.IsCoreLibraryType(named, "System.Numerics", named.Name))
+                return null;
+            return named.Name switch
             {
-                "global::System.Numerics.Vector2" => NetFieldKind.Vector2,
-                "global::System.Numerics.Vector3" => NetFieldKind.Vector3,
-                "global::System.Numerics.Vector4" => NetFieldKind.Vector4,
-                "global::System.Numerics.Quaternion" => NetFieldKind.Quaternion,
+                "Vector2" => NetFieldKind.Vector2,
+                "Vector3" => NetFieldKind.Vector3,
+                "Vector4" => NetFieldKind.Vector4,
+                "Quaternion" => NetFieldKind.Quaternion,
+                "Matrix4x4" => NetFieldKind.Matrix4x4,
                 _ => null,
             };
         }
@@ -116,6 +116,7 @@ namespace Acacia.SourceGenerator
             List<RpcMethodInfo> rpcMethods = new List<RpcMethodInfo>();
             List<SideMethodInfo> sideMethods = new List<SideMethodInfo>();
             List<RpcMethodViolation> rpcReturnViolations = new List<RpcMethodViolation>();
+            var classifier = new NetTypeClassifier(ctx.SemanticModel.Compilation);
             foreach (ISymbol member in symbol.GetMembers())
             {
                 if (member is not IMethodSymbol method) continue;
@@ -210,8 +211,9 @@ namespace Acacia.SourceGenerator
                             ? p.Locations[0]
                             : (method.Locations.Length > 0 ? method.Locations[0] : decl.Identifier.GetLocation());
                         TypeSyntax? typeSyntax = (p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax)?.Type;
+                        NetWireType? wire = classifier.ClassifyParameter(p.Type, out string reason);
                         parameters.Add(new RpcParameterInfo(
-                            p.Name, p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), ClassifyNetField(p.Name, p.Type, null), typeSyntax, ploc));
+                            p.Name, p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), wire, reason, typeSyntax, ploc));
                     }
 
                     // Path-hash the dispatch id: "{Namespace}::{Class}::{Method}".
@@ -365,6 +367,10 @@ namespace Acacia.SourceGenerator
                 EmitMessageHelper(sb, msg);
                 sb.AppendLine();
             }
+            EmitCodecs(sb, messages.SelectMany(message => message.Fields.Select(field => field.Type))
+                .Concat(scripts.SelectMany(script => script.RpcMethods)
+                    .SelectMany(method => method.Parameters)
+                    .Select(parameter => parameter.Classification!)));
 
             // Central registration class.
             sb.AppendLine("    /// <summary>");
