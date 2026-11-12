@@ -59,7 +59,7 @@ namespace Acacia.SourceGenerator
                 symbol,
                 compilation,
                 referenceBuilder);
-            List<AggregateFieldInfo> aggregateFields = CollectAggregateFields(symbol, referenceBuilder);
+            List<AggregateFieldInfo> aggregateFields = CollectAggregateFields(symbol, compilation, referenceBuilder);
             IReadOnlyList<ReplicatedFieldViolation> replicationViolations =
                 ApplyReplicationPolicies(symbol, fixedNativeFields, dynamicFields);
 
@@ -78,7 +78,7 @@ namespace Acacia.SourceGenerator
         {
             var violations = new List<ReplicatedFieldViolation>();
             var seenNames = new HashSet<string>(StringComparer.Ordinal);
-            foreach (INamedTypeSymbol current in SerializableOwnerHierarchy(symbol, baseFirst: false))
+            foreach (INamedTypeSymbol current in SerializableOwnerHierarchy(symbol))
             {
                 foreach (ISymbol member in current.GetMembers())
                 {
@@ -102,7 +102,7 @@ namespace Acacia.SourceGenerator
                         continue;
 
                     Location location = field.Locations.FirstOrDefault() ?? Location.None;
-                    if (HasAttribute(field, "NonSerializedAttribute"))
+                    if (GeneratorFields.HasNonSerialized(field))
                     {
                         violations.Add(new ReplicatedFieldViolation(
                             field.Name,
@@ -121,14 +121,12 @@ namespace Acacia.SourceGenerator
                         .ToArray();
                     if (matchingFixed.Length == 0 && matchingDynamic.Length == 0)
                     {
-                        bool serialized = field.DeclaredAccessibility == Accessibility.Public ||
-                            HasAttribute(field, "SerializeFieldAttribute");
-                        violations.Add(new ReplicatedFieldViolation(
-                            field.Name,
-                            serialized
+                        string reason = field.IsReadOnly
+                            ? "readonly fields are not serialized"
+                            : field.DeclaredAccessibility == Accessibility.Public || GeneratorFields.HasSerializeField(field)
                                 ? "the field type is unsupported or cannot be woven"
-                                : "the field is not public and is missing [SerializeField]",
-                            location));
+                                : "the field is not public and is missing [SerializeField]";
+                        violations.Add(new ReplicatedFieldViolation(field.Name, reason, location));
                         continue;
                     }
 
@@ -202,6 +200,7 @@ namespace Acacia.SourceGenerator
         /// constructor accessibility need the compilation and are left to the reporting pass.
         /// </summary>
         private static bool TryAnalyzeAggregateType(
+            IAssemblySymbol consumer,
             INamedTypeSymbol type,
             bool collectionRole,
             string rootPath,
@@ -213,6 +212,7 @@ namespace Acacia.SourceGenerator
             var active = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
             var path = new List<string>();
             return TryAnalyzeAggregateTypeRecursive(
+                consumer,
                 type,
                 collectionRole,
                 rootPath,
@@ -225,6 +225,7 @@ namespace Acacia.SourceGenerator
         }
 
         private static bool TryAnalyzeAggregateTypeRecursive(
+            IAssemblySymbol consumer,
             INamedTypeSymbol type,
             bool collectionRole,
             string rootPath,
@@ -259,7 +260,7 @@ namespace Acacia.SourceGenerator
                 return false;
             }
 
-            if (!TryValidateAggregateHierarchy(type, currentPath, out error))
+            if (!TryValidateAggregateHierarchy(consumer, type, currentPath, out error))
             {
                 active.Remove(type);
                 return false;
@@ -283,7 +284,7 @@ namespace Acacia.SourceGenerator
             }
 
             int leafCountBeforeType = leaves.Count;
-            foreach (IFieldSymbol field in GetSerializableAggregateFields(type))
+            foreach (IFieldSymbol field in GetSerializableAggregateFields(consumer, type))
             {
                 path.Add(field.Name);
                 string fieldPath = rootPath + "." + string.Join(".", path);
@@ -302,6 +303,7 @@ namespace Acacia.SourceGenerator
                     field.Type is INamedTypeSymbol nestedAggregate)
                 {
                     if (!TryAnalyzeAggregateTypeRecursive(
+                        consumer,
                         nestedAggregate,
                         collectionRole,
                         rootPath,
@@ -323,6 +325,7 @@ namespace Acacia.SourceGenerator
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string fullTypeName = field.Type.ClrName();
                 SerializableFieldInfo? info = ClassifySerializableField(
+                    consumer,
                     field.Name,
                     codeTypeName,
                     fullTypeName,
@@ -388,6 +391,7 @@ namespace Acacia.SourceGenerator
         }
 
         private static bool TryValidateAggregateHierarchy(
+            IAssemblySymbol consumer,
             INamedTypeSymbol type,
             string currentPath,
             out string error)
@@ -411,7 +415,7 @@ namespace Acacia.SourceGenerator
 
                 foreach (IFieldSymbol field in hierarchyType.GetMembers().OfType<IFieldSymbol>())
                 {
-                    if (!IsSerializableAggregateField(field))
+                    if (!GeneratorFields.IsSerialized(field, consumer))
                         continue;
                     if (serializedFields.TryGetValue(field.Name, out IFieldSymbol? hiddenField))
                     {
@@ -471,40 +475,13 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
-        private static IEnumerable<IFieldSymbol> GetSerializableAggregateFields(INamedTypeSymbol type)
-        {
-            var hierarchy = new Stack<INamedTypeSymbol>();
-            INamedTypeSymbol? current = type;
-            while (current != null && !IsAggregateHierarchyTerminator(current))
-            {
-                hierarchy.Push(current);
-                current = current.BaseType;
-            }
-
-            var seenNames = new HashSet<string>();
-            while (hierarchy.Count > 0)
-            {
-                INamedTypeSymbol declaringType = hierarchy.Pop();
-                foreach (IFieldSymbol field in declaringType.GetMembers().OfType<IFieldSymbol>())
-                {
-                    if (!IsSerializableAggregateField(field))
-                        continue;
-                    if (seenNames.Add(field.Name))
-                        yield return field;
-                }
-            }
-        }
-
-        private static bool IsSerializableAggregateField(IFieldSymbol field)
-        {
-            if (field.IsStatic || field.IsConst || field.IsReadOnly ||
-                HasAttribute(field, "NonSerializedAttribute"))
-            {
-                return false;
-            }
-            return field.DeclaredAccessibility == Accessibility.Public ||
-                HasAttribute(field, "SerializeFieldAttribute");
-        }
+        /// <summary>
+        /// The serialized fields of aggregate <paramref name="type"/> under the shared rule, base
+        /// fields first. The weaver resolves aggregate members by name and rejects two serialized
+        /// fields that share one, so <see cref="TryValidateAggregateHierarchy"/> reports that first.
+        /// </summary>
+        private static List<IFieldSymbol> GetSerializableAggregateFields(IAssemblySymbol consumer, INamedTypeSymbol type) =>
+            GeneratorFields.Collect(type, consumer, IsAggregateHierarchyTerminator, baseFirst: true);
 
         private static bool IsAggregateLayoutLeaf(SerializableFieldInfo? info, IFieldSymbol field)
         {

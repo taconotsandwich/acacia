@@ -1,0 +1,225 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using Acacia.SourceGenerator;
+using Microsoft.CodeAnalysis;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// Every generator picks serialized fields by one rule: instance fields that are not
+/// readonly, public or <c>[SerializeField]</c>, not <c>[NonSerialized]</c>, decided per
+/// declared field before the most-derived field of each name wins; a field declared in
+/// another assembly counts only when public.
+/// </summary>
+public partial class SourceGeneratorTests
+{
+    private const string HiddenFieldLibrary = """
+        using System;
+        using Acacia.Engine;
+
+        namespace Library
+        {
+            [Serializable]
+            public struct Stats
+            {
+                public int Shown;
+                [SerializeField] internal int Hidden;
+            }
+
+            [Serializable]
+            public sealed class Loadout
+            {
+                public int Shown;
+                [SerializeField] internal int Hidden;
+            }
+        }
+        """;
+
+    [Fact]
+    public void FieldInclusion_DataAssetBindsBaseFieldHiddenByNonSerializedField()
+    {
+        const string source = """
+            using System;
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                public abstract class BaseData : AcaciaData
+                {
+                    public int Kept;
+                    public int Value;
+                }
+
+                public sealed class Weapon : BaseData
+                {
+                    [NonSerialized] public new int Kept;
+                    public new float Value;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunDataAssetGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string manifest = Assert.Single(result.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs").SourceText.ToString();
+        using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
+        JsonElement weapon = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray());
+        Assert.Equal(
+            new[] { "Value:f32", "Kept:i32" },
+            weapon.GetProperty("fields").EnumerateArray().Select(field =>
+                field.GetProperty("name").GetString() + ":" +
+                field.GetProperty("type").GetProperty("kind").GetString()));
+        string binder = string.Join("\n", result.GeneratedSources.Select(g => g.SourceText.ToString()));
+        Assert.Matches(@"\(\(global::Game\.BaseData\)__data\d+\)\.Kept = ", binder);
+    }
+
+    [Fact]
+    public void FieldInclusion_DataAssetSkipsNonPublicFieldsOfAnotherAssembly()
+    {
+        const string source = """
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                public sealed class Weapon : AcaciaData
+                {
+                    public Library.Loadout Gear = new();
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunGeneratorWithLibrary(
+            new DataAssetGenerator(),
+            HiddenFieldLibrary,
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string binder = string.Join("\n", result.GeneratedSources.Select(g => g.SourceText.ToString()));
+        Assert.Contains("\"global::Library.Loadout\", \"Shown\");", binder, StringComparison.Ordinal);
+        Assert.DoesNotContain("Hidden", binder, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FieldInclusion_ScriptAggregateSkipsNonPublicFieldsOfAnotherAssembly()
+    {
+        const string source = """
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                public partial class Hero : AcaciaScript
+                {
+                    public Library.Stats Stats;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunGeneratorWithLibrary(
+            new BehaviourRegistrationGenerator(),
+            HiddenFieldLibrary,
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        Assert.Equal(new[] { "Stats.Shown" }, EcsFieldNames(result, "fixedFields"));
+    }
+
+    [Fact]
+    public void FieldInclusion_ScriptExcludesReadonlyFields()
+    {
+        const string source = """
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                public partial class Holder : AcaciaScript
+                {
+                    public readonly int Fixed;
+                    public int Live;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        Assert.Equal(new[] { "Live" }, EcsFieldNames(result, "fixedFields"));
+    }
+
+    [Fact]
+    public void FieldInclusion_ScriptReportsSerializedFieldHiddenByNonSerializedField()
+    {
+        const string source = """
+            using System;
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                public abstract partial class Mover : AcaciaScript
+                {
+                    public int Speed;
+                }
+
+                public partial class Runner : Mover
+                {
+                    [NonSerialized] public new int Speed;
+                    public int Lane;
+                }
+            }
+            """;
+
+        RunBehaviourGenerator(source, out _, out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic error = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("ACACIA017", error.Id);
+        string message = error.GetMessage();
+        Assert.Contains("'Game.Runner'", message, StringComparison.Ordinal);
+        Assert.Contains("'Speed' declared on 'Game.Mover'", message, StringComparison.Ordinal);
+        Assert.Contains("on 'Game.Runner' hides it", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FieldInclusion_WindowStateKeepsTheMostDerivedFieldOfEachName()
+    {
+        EditorFixture fixture = RunEditorGenerator("""
+            using Acacia.Editor.Windows;
+
+            namespace Probe
+            {
+                public abstract class BasePanel : EditorWindow
+                {
+                    public int Kept;
+                    public int Value;
+                }
+
+                public sealed class Panel : BasePanel { public new int Value; }
+            }
+            """);
+
+        Assert.Empty(fixture.Errors);
+        string codec = Assert.Single(
+            fixture.Output.SyntaxTrees,
+            tree => tree.FilePath.EndsWith("EditorWindowCodecs.g.cs", StringComparison.Ordinal))
+            .ToString();
+        Assert.Contains("\"EditorDeclarationFixture:Probe.Panel:Value|", codec, StringComparison.Ordinal);
+        Assert.Contains("\"EditorDeclarationFixture:Probe.BasePanel:Kept|", codec, StringComparison.Ordinal);
+        Assert.DoesNotContain("Probe.BasePanel:Value|", codec, StringComparison.Ordinal);
+    }
+
+    private static IEnumerable<string?> EcsFieldNames(GeneratorRunResult result, string section)
+    {
+        string manifest = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
+        JsonElement type = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray());
+        return type.GetProperty(section).EnumerateArray()
+            .Select(field => field.GetProperty("name").GetString())
+            .ToArray();
+    }
+}

@@ -2,6 +2,7 @@
 // subclasses and emits managed/native data type registration.
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 
@@ -63,46 +64,13 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static IEnumerable<IFieldSymbol> GetDataFields(INamedTypeSymbol symbol)
-        {
-            HashSet<string> seen = new HashSet<string>();
-            INamedTypeSymbol? current = symbol;
-            while (current != null && !GeneratorTypes.IsExactEngineType(current, DataBaseName))
-            {
-                foreach (ISymbol member in current.GetMembers())
-                {
-                    if (member is not IFieldSymbol field)
-                    {
-                        continue;
-                    }
-
-                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                    bool isInternal = field.DeclaredAccessibility == Accessibility.Internal;
-                    bool hasSerializeField = HasSerializeFieldAttribute(field);
-
-                    if (!field.IsStatic &&
-                        !field.IsConst &&
-                        !field.IsReadOnly &&
-                        (isPublic || (isInternal && hasSerializeField)) &&
-                        seen.Add(field.Name))
-                    {
-                        yield return field;
-                    }
-                }
-                current = current.BaseType;
-            }
-        }
-
-        private static bool HasSerializeFieldAttribute(ISymbol symbol)
-        {
-            foreach (AttributeData attr in symbol.GetAttributes())
-            {
-                if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"))
-                    return true;
-            }
-
-            return false;
-        }
+        /// <summary>
+        /// The fields a data type binds: <see cref="GeneratorFields"/> over the type and its bases
+        /// below <c>AcaciaData</c>, less those the generated binder, a separate class, cannot reach.
+        /// </summary>
+        private static IEnumerable<IFieldSymbol> GetDataFields(INamedTypeSymbol symbol, Compilation compilation) =>
+            GeneratorFields.Collect(symbol, compilation.Assembly, type => GeneratorTypes.IsExactEngineType(type, DataBaseName))
+                .Where(field => compilation.IsSymbolAccessibleWithin(field, compilation.Assembly));
 
         private static string? GetProjectSettingsName(INamedTypeSymbol symbol)
         {
@@ -217,15 +185,16 @@ namespace Acacia.SourceGenerator
             StringBuilder sb, string indent, string targetVar, DataFieldInfo f, ref int valueIndex)
         {
             string valueVar = $"__v{valueIndex++}";
+            string target = f.OwnerCast == null ? targetVar : $"(({f.OwnerCast}){targetVar})";
             switch (f.Kind)
             {
                 case FieldKind.Scalar:
                     string conversion = string.Format(f.ConversionExpression, valueVar);
-                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {targetVar}.{f.Name} = {conversion};");
+                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {target}.{f.Name} = {conversion};");
                     break;
 
                 case FieldKind.Table:
-                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {targetVar}.{f.Name} = {PopulateName(f.NestedCode!)}(DataValueReader.ToTable({valueVar}, \"{f.Name}\"));");
+                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {target}.{f.Name} = {PopulateName(f.NestedCode!)}(DataValueReader.ToTable({valueVar}, \"{f.Name}\"));");
                     break;
 
                 case FieldKind.TableArray:
@@ -243,7 +212,7 @@ namespace Acacia.SourceGenerator
                         sb.AppendLine($"{indent}        {f.Name}__dst.Add({PopulateName(f.NestedCode!)}({listVar}[{idxVar}]));");
                     else
                         sb.AppendLine($"{indent}        {f.Name}__dst[{idxVar}] = {PopulateName(f.NestedCode!)}({listVar}[{idxVar}]);");
-                    sb.AppendLine($"{indent}    {targetVar}.{f.Name} = {f.Name}__dst;");
+                    sb.AppendLine($"{indent}    {target}.{f.Name} = {f.Name}__dst;");
                     sb.AppendLine($"{indent}}}");
                     break;
             }

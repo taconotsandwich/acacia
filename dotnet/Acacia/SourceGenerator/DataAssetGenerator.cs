@@ -89,8 +89,12 @@ namespace Acacia.SourceGenerator
         {
             List<DataFieldInfo> fields = new List<DataFieldInfo>();
             int fieldIndex = 0;
-            foreach (IFieldSymbol field in GetDataFields(owner))
+            foreach (IFieldSymbol field in GetDataFields(owner, compilation))
             {
+                // A base field whose name a non-bound derived field takes is reached through a cast.
+                string? ownerCast = GeneratorFields.FindHidingField(owner, field) == null
+                    ? null
+                    : field.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 // The conversion template may bake a per-field temporary name (e.g. the
                 // AssetRef TryParse `out var`), so each field gets a unique index. Increment
                 // for every candidate, converted or not, so the index stays stable
@@ -104,7 +108,7 @@ namespace Acacia.SourceGenerator
                     // A scalar/vector/array reaches here only when the conversion succeeded, so the
                     // matching type tag is always non-null; the manifest never promises a field that
                     // cannot load.
-                    fields.Add(DataFieldInfo.Scalar(field.Name, conversion, GetFieldTypeTagJson(field.Type)));
+                    fields.Add(DataFieldInfo.Scalar(field.Name, conversion, GetFieldTypeTagJson(field.Type), ownerCast));
                     continue;
                 }
 
@@ -114,7 +118,7 @@ namespace Acacia.SourceGenerator
                 if (element != null)
                 {
                     RegisterNested(element, nestedTypes, compilation);
-                    fields.Add(DataFieldInfo.TableArray(field.Name, NestedCode(element), isList));
+                    fields.Add(DataFieldInfo.TableArray(field.Name, NestedCode(element), isList, ownerCast));
                     continue;
                 }
 
@@ -122,7 +126,7 @@ namespace Acacia.SourceGenerator
                 if (nested != null)
                 {
                     RegisterNested(nested, nestedTypes, compilation);
-                    fields.Add(DataFieldInfo.Table(field.Name, NestedCode(nested)));
+                    fields.Add(DataFieldInfo.Table(field.Name, NestedCode(nested), ownerCast));
                     continue;
                 }
 
@@ -381,8 +385,15 @@ namespace Acacia.SourceGenerator
         /// </summary>
         public string TypeTagJson { get; }
 
+        /// <summary>
+        /// The code-qualified declaring type to cast the target to when a more-derived field
+        /// that is not bound hides this one; null when the name binds to this field.
+        /// </summary>
+        public string? OwnerCast { get; }
+
         private DataFieldInfo(
-            string name, FieldKind kind, string conversionExpression, string? nestedCode, bool isList, string typeTagJson)
+            string name, FieldKind kind, string conversionExpression, string? nestedCode, bool isList, string typeTagJson,
+            string? ownerCast)
         {
             Name = name;
             Kind = kind;
@@ -390,18 +401,20 @@ namespace Acacia.SourceGenerator
             NestedCode = nestedCode;
             IsList = isList;
             TypeTagJson = typeTagJson;
+            OwnerCast = ownerCast;
         }
 
-        public static DataFieldInfo Scalar(string name, string conversionExpression, string? typeTagJson) =>
+        public static DataFieldInfo Scalar(string name, string conversionExpression, string? typeTagJson, string? ownerCast) =>
             new DataFieldInfo(
                 name, FieldKind.Scalar, conversionExpression, null, false,
-                typeTagJson ?? FieldTypeJson.StringType);
+                typeTagJson ?? FieldTypeJson.StringType, ownerCast);
 
-        public static DataFieldInfo Table(string name, string nestedCode) =>
-            new DataFieldInfo(name, FieldKind.Table, string.Empty, nestedCode, false, FieldTypeJson.TableType);
+        public static DataFieldInfo Table(string name, string nestedCode, string? ownerCast) =>
+            new DataFieldInfo(name, FieldKind.Table, string.Empty, nestedCode, false, FieldTypeJson.TableType, ownerCast);
 
-        public static DataFieldInfo TableArray(string name, string nestedCode, bool isList) =>
-            new DataFieldInfo(name, FieldKind.TableArray, string.Empty, nestedCode, isList, FieldTypeJson.TableArrayType);
+        public static DataFieldInfo TableArray(string name, string nestedCode, bool isList, string? ownerCast) =>
+            new DataFieldInfo(
+                name, FieldKind.TableArray, string.Empty, nestedCode, isList, FieldTypeJson.TableArrayType, ownerCast);
     }
 
     // A distinct nested plain-class type bound from a [table] / [[array-of-tables]] section.

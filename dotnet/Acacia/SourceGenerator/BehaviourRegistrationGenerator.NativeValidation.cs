@@ -166,23 +166,11 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
+            IAssemblySymbol consumer = ctx.SemanticModel.Compilation.Assembly;
             var violations = new List<NativeFieldViolationEntry>();
-            foreach (ISymbol member in symbol.GetMembers())
+            foreach (IFieldSymbol field in symbol.GetMembers().OfType<IFieldSymbol>())
             {
-                if (member is not IFieldSymbol field)
-                    continue;
-                if (field.IsStatic || field.IsConst)
-                    continue;
-
-                if (HasAttribute(field, "NonSerializedAttribute"))
-                    continue;
-                if (HasReferenceAttribute(field))
-                    continue;
-
-                bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute");
-
-                if (!isPublic && !hasSerializeField)
+                if (!GeneratorFields.IsSerialized(field, consumer) || HasReferenceAttribute(field))
                     continue;
 
                 if (IsFixedNativeField(field))
@@ -191,7 +179,7 @@ namespace Acacia.SourceGenerator
                 string fullTypeName = field.Type.ClrName();
 
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                SerializableFieldInfo? info = ClassifySerializableField(field.Name, codeTypeName, fullTypeName, field.Type);
+                SerializableFieldInfo? info = ClassifySerializableField(consumer, field.Name, codeTypeName, fullTypeName, field.Type);
 
                 bool hasAggregateContract = IsSerializableAggregateType(field.Type) ||
                     GetCollectionAggregateRoles(field.Type).Count > 0;
@@ -225,8 +213,9 @@ namespace Acacia.SourceGenerator
 
             var sites = new List<NativeAggregateViolationSite>();
             Compilation compilation = ctx.SemanticModel.Compilation;
+            IAssemblySymbol consumer = compilation.Assembly;
             var referenceBuilder = new ReferenceModelBuilder(compilation);
-            foreach (IFieldSymbol field in GetSerializedScriptFields(symbol))
+            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer))
             {
                 Location fieldLocation = field.Locations.FirstOrDefault(
                     location => location.IsInSource) ?? classDecl.Identifier.GetLocation();
@@ -236,6 +225,7 @@ namespace Acacia.SourceGenerator
                     IsSerializableAggregateType(field.Type))
                 {
                     if (!TryAnalyzeAggregateType(
+                        consumer,
                         aggregateType,
                         collectionRole: false,
                         field.Name,
@@ -272,6 +262,7 @@ namespace Acacia.SourceGenerator
                 foreach (AggregateRoleInfo role in roles)
                 {
                     if (!TryAnalyzeAggregateType(
+                        consumer,
                         role.Type,
                         collectionRole: true,
                         field.Name + "." + role.Name,
@@ -414,39 +405,9 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            var fields = new List<string>();
-            var seenNames = new HashSet<string>();
-            INamedTypeSymbol? current = symbol;
-            while (current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName))
-            {
-                bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
-                foreach (ISymbol member in current.GetMembers())
-                {
-                    if (member is not IFieldSymbol field)
-                        continue;
-                    if (field.IsStatic || field.IsConst)
-                        continue;
-                    if (!seenNames.Add(field.Name))
-                        continue;
-                    if (HasAttribute(field, "NonSerializedAttribute"))
-                        continue;
-
-                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                    bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute");
-                    if (isDerived)
-                    {
-                        if (isPublic || (hasSerializeField && IsInheritedFieldAccessible(field)))
-                        {
-                            fields.Add(field.Name);
-                        }
-                    }
-                    else if (isPublic || hasSerializeField)
-                    {
-                        fields.Add(field.Name);
-                    }
-                }
-                current = current.BaseType;
-            }
+            List<string> fields = OwnerSerializedFields(symbol, ctx.SemanticModel.Compilation.Assembly)
+                .Select(field => field.Name)
+                .ToList();
 
             if (fields.Count == 0)
             {

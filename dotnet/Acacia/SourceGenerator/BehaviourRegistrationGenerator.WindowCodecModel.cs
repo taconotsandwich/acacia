@@ -59,26 +59,27 @@ namespace Acacia.SourceGenerator
             public ISymbol Symbol { get; }
         }
 
-        private static IEnumerable<IFieldSymbol> WindowStateFields(INamedTypeSymbol type, INamedTypeSymbol? stop)
+        /// <summary>
+        /// The <see cref="GeneratorFields"/> fields of <paramref name="type"/> below <paramref name="stop"/>,
+        /// grouped by declaring type from derived to base and ordered by name within each type.
+        /// </summary>
+        private static IEnumerable<IFieldSymbol> WindowStateFields(IAssemblySymbol consumer, INamedTypeSymbol type, INamedTypeSymbol? stop)
         {
-            for (INamedTypeSymbol? current = type; current is not null &&
-                 current.SpecialType != SpecialType.System_Object &&
-                 !SymbolEqualityComparer.Default.Equals(current, stop); current = current.BaseType)
+            bool IsStop(INamedTypeSymbol current) =>
+                current.SpecialType == SpecialType.System_Object || SymbolEqualityComparer.Default.Equals(current, stop);
+            var serialized = new HashSet<IFieldSymbol>(GeneratorFields.Collect(type, consumer, IsStop), SymbolEqualityComparer.Default);
+            for (INamedTypeSymbol? current = type; current is not null && !IsStop(current); current = current.BaseType)
             {
                 foreach (IFieldSymbol field in current.GetMembers().OfType<IFieldSymbol>().OrderBy(f => f.Name, StringComparer.Ordinal))
                 {
-                    bool explicitField = HasAttribute(field, "SerializeFieldAttribute");
-                    if (HasAttribute(field, "NonSerializedAttribute")) continue;
-                    if (field.IsImplicitlyDeclared)
+                    if (GeneratorFields.HasSerializeField(field) && !GeneratorFields.HasNonSerialized(field))
                     {
-                        if (explicitField) throw new WindowCodecError(field,
+                        if (field.IsImplicitlyDeclared) throw new WindowCodecError(field,
                             $"Window state '{field}' is an implicit backing field; apply [SerializeField] to a declared field.");
-                        continue;
+                        if (field.IsStatic || field.IsConst || field.IsReadOnly)
+                            throw new WindowCodecError(field, $"Window state field '{field}' must not be static, const or readonly.");
                     }
-                    if (explicitField && (field.IsStatic || field.IsConst || field.IsReadOnly))
-                        throw new WindowCodecError(field, $"Window state field '{field}' must not be static, const or readonly.");
-                    if (!field.IsStatic && !field.IsConst && !field.IsReadOnly &&
-                        (explicitField || field.DeclaredAccessibility == Accessibility.Public))
+                    if (serialized.Contains(field))
                         yield return field;
                 }
             }
@@ -127,7 +128,7 @@ namespace Acacia.SourceGenerator
                         throw new WindowCodecError(symbol, $"Window state graph type '{full}' must be nongeneric and concrete; reference graph types must be sealed (polymorphism is unsupported).");
                     if (!GeneratorTypes.HasCallableParameterlessConstructor(aggregate, compilation))
                         throw new WindowCodecError(symbol, $"Window state graph type '{full}' needs an accessible parameterless constructor.");
-                    foreach (IFieldSymbol field in WindowStateFields(aggregate, null)) value.Fields.Add(Field(field));
+                    foreach (IFieldSymbol field in WindowStateFields(compilation.Assembly, aggregate, null)) value.Fields.Add(Field(field));
                 }
                 return value;
             }
@@ -139,7 +140,7 @@ namespace Acacia.SourceGenerator
                 result.Accessors.Add(resultField);
                 return resultField;
             }
-            var fields = WindowStateFields(type, windowBase).ToArray();
+            var fields = WindowStateFields(compilation.Assembly, type, windowBase).ToArray();
             if (fields.Length != 0)
             {
                 if (IsInGenericType(type)) throw new WindowCodecError(type, $"Window state type '{type}' must be nongeneric.");

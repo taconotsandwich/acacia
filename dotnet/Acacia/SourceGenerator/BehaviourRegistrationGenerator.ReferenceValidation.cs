@@ -169,90 +169,56 @@ namespace Acacia.SourceGenerator
             ReferenceModelBuilder? referenceBuilder = null)
         {
             List<SerializableFieldInfo> fields = new List<SerializableFieldInfo>();
-            HashSet<string> seenNames = new HashSet<string>();
-            INamedTypeSymbol? current = symbol;
-            while (current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName))
+            IAssemblySymbol consumer = compilation.Assembly;
+            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer))
             {
-                bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
-                foreach (ISymbol member in current.GetMembers())
+                string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                string fullTypeName = field.Type.ClrName();
+
+                ReferenceContractInfo? referenceContract =
+                    referenceBuilder?.AnalyzeField(field);
+                if (HasReferenceAttribute(field) && referenceContract == null)
+                    continue;
+
+                SerializableFieldInfo? info = ClassifySerializableField(
+                    consumer,
+                    field.Name,
+                    codeTypeName,
+                    fullTypeName,
+                    field.Type,
+                    useAccessor: RequiresFieldAccessor(field),
+                    referenceContract: referenceContract,
+                    referenceBuilder: referenceBuilder);
+                if (info != null)
                 {
-                    if (member is not IFieldSymbol field)
-                        continue;
-                    if (field.IsStatic || field.IsConst)
-                        continue;
-                    if (field.IsReadOnly)
-                        continue;
-
-                    // Skip fields already seen in a derived class (handles `new` hiding)
-                    if (!seenNames.Add(field.Name))
-                        continue;
-
-                    if (HasAttribute(field, "NonSerializedAttribute"))
-                        continue;
-
-                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                    bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute");
-
-                    // Inherited non-public serialized fields must be protected so generated partial
-                    // accessors on the derived script can reach them.
-                    if (isDerived)
+                    bool hasAggregateContract = IsSerializableAggregateType(field.Type) ||
+                        GetCollectionAggregateRoles(field.Type).Count > 0;
+                    bool isAggregateNativeBacked = field.Type is INamedTypeSymbol aggregateType &&
+                        IsSerializableAggregateType(field.Type) &&
+                        TryAnalyzeAggregateType(
+                            consumer,
+                            aggregateType,
+                            collectionRole: false,
+                            field.Name,
+                            out _,
+                            out _,
+                            referenceBuilder);
+                    info.SetNativeBacked(
+                        IsFixedNativeField(field) || referenceContract != null ||
+                            IsNativeBackedDynamicField(info) ||
+                            isAggregateNativeBacked || hasAggregateContract);
+                    FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
+                    info.SetDefaultValue(
+                        fieldDefault.HasInitializer,
+                        fieldDefault.DefaultValueJson,
+                        fieldDefault.DescriptorDefaultValueJson);
+                    List<FieldAttributeData> fieldAttrs = CollectFieldAttributes(field);
+                    if (fieldAttrs.Count > 0)
                     {
-                        if (!isPublic && !(hasSerializeField && IsInheritedFieldAccessible(field)))
-                            continue;
+                        info.Attributes.AddRange(fieldAttrs);
                     }
-                    else
-                    {
-                        if (!isPublic && !hasSerializeField)
-                            continue;
-                    }
-
-                    string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    string fullTypeName = field.Type.ClrName();
-
-                    ReferenceContractInfo? referenceContract =
-                        referenceBuilder?.AnalyzeField(field);
-                    if (HasReferenceAttribute(field) && referenceContract == null)
-                        continue;
-
-                    SerializableFieldInfo? info = ClassifySerializableField(
-                        field.Name,
-                        codeTypeName,
-                        fullTypeName,
-                        field.Type,
-                        useAccessor: RequiresFieldAccessor(field),
-                        referenceContract: referenceContract,
-                        referenceBuilder: referenceBuilder);
-                    if (info != null)
-                    {
-                        bool hasAggregateContract = IsSerializableAggregateType(field.Type) ||
-                            GetCollectionAggregateRoles(field.Type).Count > 0;
-                        bool isAggregateNativeBacked = field.Type is INamedTypeSymbol aggregateType &&
-                            IsSerializableAggregateType(field.Type) &&
-                            TryAnalyzeAggregateType(
-                                aggregateType,
-                                collectionRole: false,
-                                field.Name,
-                                out _,
-                                out _,
-                                referenceBuilder);
-                        info.SetNativeBacked(
-                            IsFixedNativeField(field) || referenceContract != null ||
-                                IsNativeBackedDynamicField(info) ||
-                                isAggregateNativeBacked || hasAggregateContract);
-                        FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
-                        info.SetDefaultValue(
-                            fieldDefault.HasInitializer,
-                            fieldDefault.DefaultValueJson,
-                            fieldDefault.DescriptorDefaultValueJson);
-                        List<FieldAttributeData> fieldAttrs = CollectFieldAttributes(field);
-                        if (fieldAttrs.Count > 0)
-                        {
-                            info.Attributes.AddRange(fieldAttrs);
-                        }
-                        fields.Add(info);
-                    }
+                    fields.Add(info);
                 }
-                current = current.BaseType;
             }
             return fields;
         }

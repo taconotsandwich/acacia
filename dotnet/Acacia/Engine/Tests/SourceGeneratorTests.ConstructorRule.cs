@@ -192,7 +192,7 @@ public partial class SourceGeneratorTests
         CSharpCompilation library = CSharpCompilation.Create(
             "ExternalLibrary",
             new[] { CSharpSyntaxTree.ParseText(librarySource) },
-            CoreReferencesWithoutEngine(),
+            PlatformReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         Assert.DoesNotContain(
             library.GetDiagnostics(TestContext.Current.CancellationToken),

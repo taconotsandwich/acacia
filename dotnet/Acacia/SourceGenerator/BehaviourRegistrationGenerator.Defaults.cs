@@ -46,6 +46,7 @@ namespace Acacia.SourceGenerator
             }
 
             string? zeroDescriptorDefault = TrySerializeDescriptorZero(
+                compilation.Assembly,
                 field.Type, out string zeroDescriptorJson)
                 ? zeroDescriptorJson
                 : null;
@@ -72,6 +73,7 @@ namespace Acacia.SourceGenerator
             {
                 string defaultJson = GetCSharpDefaultValueJson(leaf.Field.Type);
                 string? descriptorJson = TrySerializeDescriptorZero(
+                    compilation.Assembly,
                     leaf.Field.Type,
                     out string descriptorZero)
                     ? descriptorZero
@@ -183,7 +185,7 @@ namespace Acacia.SourceGenerator
                 error = $"aggregate initializer at '{currentPath}' contains a property, member, or collection initializer";
                 return false;
             }
-            foreach (IFieldSymbol field in GetSerializableAggregateFields(type))
+            foreach (IFieldSymbol field in GetSerializableAggregateFields(compilation.Assembly, type))
             {
                 path.Add(field.Name);
                 string relativePath = string.Join(".", path);
@@ -253,6 +255,7 @@ namespace Acacia.SourceGenerator
                 {
                     defaultJson = GetCSharpDefaultValueJson(field.Type);
                     descriptorJson = TrySerializeDescriptorZero(
+                        compilation.Assembly,
                         field.Type,
                         out string descriptorZero)
                         ? descriptorZero
@@ -385,10 +388,15 @@ namespace Acacia.SourceGenerator
 
             if (operation is IDefaultValueOperation)
             {
+                if (operation.SemanticModel?.Compilation.Assembly is not IAssemblySymbol consumer)
+                {
+                    json = string.Empty;
+                    return false;
+                }
                 if (IsSerializableStructType(targetType))
-                    return TrySerializeAggregateZero(targetType, descriptorValues, out json);
+                    return TrySerializeAggregateZero(consumer, targetType, descriptorValues, out json);
                 if (descriptorValues)
-                    return TrySerializeDescriptorZero(targetType, out json);
+                    return TrySerializeDescriptorZero(consumer, targetType, out json);
                 json = GetCSharpDefaultValueJson(targetType);
                 return true;
             }

@@ -23,6 +23,10 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
+            IAssemblySymbol consumer = ctx.SemanticModel.Compilation.Assembly;
+            var serializedFields = new HashSet<IFieldSymbol>(
+                OwnerSerializedFields(symbol, consumer),
+                SymbolEqualityComparer.Default);
             var sites = new List<ConstructorFieldWriteSite>();
             foreach (ConstructorDeclarationSyntax constructor in
                 classDecl.Members.OfType<ConstructorDeclarationSyntax>())
@@ -34,7 +38,8 @@ namespace Acacia.SourceGenerator
                 foreach (IOperation operation in EnumerateOperations(root))
                 {
                     IFieldSymbol? field = GetWrittenField(operation);
-                    if (field == null || !IsWovenSerializedScriptField(field))
+                    if (field == null || !serializedFields.Contains(field) ||
+                        !IsWovenSerializedScriptField(consumer, field))
                         continue;
 
                     sites.Add(new ConstructorFieldWriteSite(
@@ -62,15 +67,17 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
+            IAssemblySymbol consumer = ctx.SemanticModel.Compilation.Assembly;
             var sites = new List<NativeCollectionInitializerSite>();
             foreach (IFieldSymbol field in symbol.GetMembers().OfType<IFieldSymbol>())
             {
-                if (!IsSerializedScriptField(field))
+                if (!GeneratorFields.IsSerialized(field, consumer))
                     continue;
 
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string fullTypeName = field.Type.ClrName();
                 SerializableFieldInfo? info = ClassifySerializableField(
+                    consumer,
                     field.Name,
                     codeTypeName,
                     fullTypeName,
@@ -158,36 +165,9 @@ namespace Acacia.SourceGenerator
             return fieldReference.Field;
         }
 
-        private static bool IsSerializedScriptField(IFieldSymbol field)
+        /// <summary>True when the weaver moves serialized <paramref name="field"/> into ECS storage.</summary>
+        private static bool IsWovenSerializedScriptField(IAssemblySymbol consumer, IFieldSymbol field)
         {
-            if (field.IsStatic || field.IsConst ||
-                HasAttribute(field, "NonSerializedAttribute"))
-            {
-                return false;
-            }
-
-            return field.DeclaredAccessibility == Accessibility.Public ||
-                HasAttribute(field, "SerializeFieldAttribute");
-        }
-
-        private static IEnumerable<IFieldSymbol> GetSerializedScriptFields(INamedTypeSymbol symbol)
-        {
-            INamedTypeSymbol? current = symbol;
-            while (current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName))
-            {
-                foreach (IFieldSymbol field in current.GetMembers().OfType<IFieldSymbol>())
-                {
-                    if (IsSerializedScriptField(field))
-                        yield return field;
-                }
-                current = current.BaseType;
-            }
-        }
-
-        private static bool IsWovenSerializedScriptField(IFieldSymbol field)
-        {
-            if (!IsSerializedScriptField(field))
-                return false;
             if (HasReferenceAttribute(field))
                 return true;
             if (IsFixedNativeField(field))
@@ -196,6 +176,7 @@ namespace Acacia.SourceGenerator
             string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             string fullTypeName = field.Type.ClrName();
             SerializableFieldInfo? info = ClassifySerializableField(
+                consumer,
                 field.Name,
                 codeTypeName,
                 fullTypeName,
@@ -206,6 +187,7 @@ namespace Acacia.SourceGenerator
             return field.Type is INamedTypeSymbol aggregateType &&
                 IsSerializableAggregateType(field.Type) &&
                 TryAnalyzeAggregateType(
+                    consumer,
                     aggregateType,
                     collectionRole: false,
                     field.Name,
@@ -216,26 +198,6 @@ namespace Acacia.SourceGenerator
         private static bool IsUnsupportedScriptShape(INamedTypeSymbol symbol)
         {
             return symbol.ContainingType != null || symbol.IsGenericType;
-        }
-
-        private static bool HasAttribute(IFieldSymbol field, string attributeName)
-        {
-            foreach (AttributeData attr in field.GetAttributes())
-            {
-                bool matches = attributeName switch
-                {
-                    "NonSerializedAttribute" =>
-                        GeneratorTypes.IsExactSystemType(attr.AttributeClass, "NonSerializedAttribute"),
-                    "SerializeFieldAttribute" =>
-                        GeneratorTypes.IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"),
-                    _ => false,
-                };
-                if (matches)
-                {
-                    return true;
-                }
-            }
-            return false;
         }
 
         private static bool RequiresFieldAccessor(IFieldSymbol field)

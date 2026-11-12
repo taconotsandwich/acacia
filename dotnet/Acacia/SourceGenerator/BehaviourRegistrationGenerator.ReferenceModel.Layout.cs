@@ -51,6 +51,7 @@ namespace Acacia.SourceGenerator
                     SymbolDisplayFormat.FullyQualifiedFormat);
                 string fullTypeName = field.Type.ClrName();
                 SerializableFieldInfo? info = ClassifySerializableField(
+                    _compilation.Assembly,
                     field.Name,
                     codeTypeName,
                     fullTypeName,
@@ -103,6 +104,7 @@ namespace Acacia.SourceGenerator
                             baseFirst: true);
                         List<AggregateFieldInfo> aggregateFields = CollectAggregateFields(
                             symbol,
+                            _compilation,
                             this,
                             baseFirst: true);
                         ValidateReferenceTypeLayout(symbol);
@@ -126,6 +128,7 @@ namespace Acacia.SourceGenerator
 
             private void ValidateReferenceTypeLayout(INamedTypeSymbol symbol)
             {
+                IAssemblySymbol consumer = _compilation.Assembly;
                 var seenNames = new HashSet<string>(StringComparer.Ordinal);
                 INamedTypeSymbol? current = symbol;
                 while (current != null && current.SpecialType != SpecialType.System_Object)
@@ -136,18 +139,10 @@ namespace Acacia.SourceGenerator
                         if (field.IsStatic || field.IsConst)
                             continue;
 
-                        bool isNonSerialized = HasAttribute(
-                            field,
-                            "NonSerializedAttribute");
-                        bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                        bool hasSerializeField = HasAttribute(
-                            field,
-                            "SerializeFieldAttribute");
-                        bool isSerializedByDeclaration =
-                            !isNonSerialized && (isPublic || hasSerializeField);
+                        bool isSerialized = GeneratorFields.IsSerialized(field, consumer);
                         if (!seenNames.Add(field.Name))
                         {
-                            if (isSerializedByDeclaration)
+                            if (isSerialized)
                             {
                                 ReportUnsupportedLayout(
                                     symbol,
@@ -158,27 +153,18 @@ namespace Acacia.SourceGenerator
                             }
                             continue;
                         }
-                        if (isNonSerialized)
+                        if (!isSerialized)
                             continue;
 
-                        if (isDerived)
+                        if (isDerived &&
+                            field.DeclaredAccessibility != Accessibility.Public &&
+                            !IsInheritedFieldAccessible(field))
                         {
-                            if (hasSerializeField &&
-                                !isPublic &&
-                                !IsInheritedFieldAccessible(field))
-                            {
-                                ReportUnsupportedLayout(
-                                    symbol,
-                                    field,
-                                    $"serialized inherited field '{field.ContainingType.ClrName()}.{field.Name}' " +
-                                    "is inaccessible to the generated reference accessor and would be lost");
-                                continue;
-                            }
-                            if (!isPublic && !hasSerializeField)
-                                continue;
-                        }
-                        else if (!isPublic && !hasSerializeField)
-                        {
+                            ReportUnsupportedLayout(
+                                symbol,
+                                field,
+                                $"serialized inherited field '{field.ContainingType.ClrName()}.{field.Name}' " +
+                                "is inaccessible to the generated reference accessor and would be lost");
                             continue;
                         }
 
@@ -191,6 +177,7 @@ namespace Acacia.SourceGenerator
                             IsSerializableAggregateType(field.Type))
                         {
                             if (!TryAnalyzeAggregateType(
+                                consumer,
                                 aggregateType,
                                 collectionRole: false,
                                 field.Name,
@@ -213,6 +200,7 @@ namespace Acacia.SourceGenerator
                             SymbolDisplayFormat.FullyQualifiedFormat);
                         string fullTypeName = field.Type.ClrName();
                         SerializableFieldInfo? info = ClassifySerializableField(
+                            consumer,
                             field.Name,
                             codeTypeName,
                             fullTypeName,
@@ -282,7 +270,7 @@ namespace Acacia.SourceGenerator
                         return false;
                     }
                     if (keyType is INamedTypeSymbol namedKey &&
-                        TryFindReferenceLeaf(namedKey, new HashSet<INamedTypeSymbol>(
+                        TryFindReferenceLeaf(_compilation.Assembly, namedKey, new HashSet<INamedTypeSymbol>(
                             SymbolEqualityComparer.Default), out string? referencePath))
                     {
                         roleType = null;
@@ -354,6 +342,7 @@ namespace Acacia.SourceGenerator
                 => field.ContainingType.ClrName() + "." + field.Name;
 
             private static bool TryFindReferenceLeaf(
+                IAssemblySymbol consumer,
                 INamedTypeSymbol type,
                 HashSet<INamedTypeSymbol> active,
                 out string? path)
@@ -364,7 +353,7 @@ namespace Acacia.SourceGenerator
                     return false;
                 }
 
-                foreach (IFieldSymbol field in GetSerializableAggregateFields(type))
+                foreach (IFieldSymbol field in GetSerializableAggregateFields(consumer, type))
                 {
                     if (HasReferenceAttribute(field))
                     {
@@ -374,7 +363,7 @@ namespace Acacia.SourceGenerator
                     }
                     if (field.Type is INamedTypeSymbol nested &&
                         IsSerializableAggregateType(field.Type) &&
-                        TryFindReferenceLeaf(nested, active, out string? nestedPath))
+                        TryFindReferenceLeaf(consumer, nested, active, out string? nestedPath))
                     {
                         path = field.Name + "." + nestedPath;
                         active.Remove(type);

@@ -39,6 +39,7 @@ namespace Acacia.SourceGenerator
             if (targetType is not INamedTypeSymbol aggregateType ||
                 operation.SemanticModel?.Compilation is not Compilation compilation ||
                 !TryAnalyzeAggregateType(
+                    compilation.Assembly,
                     aggregateType,
                     collectionRole: true,
                     aggregateType.Name,
@@ -96,12 +97,14 @@ namespace Acacia.SourceGenerator
         }
 
         private static bool TrySerializeAggregateZero(
+            IAssemblySymbol consumer,
             ITypeSymbol targetType,
             bool descriptorValues,
             out string json)
         {
             if (targetType is not INamedTypeSymbol aggregateType ||
                 !TryAnalyzeAggregateType(
+                    consumer,
                     aggregateType,
                     collectionRole: true,
                     aggregateType.Name,
@@ -122,7 +125,7 @@ namespace Acacia.SourceGenerator
                 builder.Append(JsonString(string.Join(".", leaf.RelativePath)));
                 builder.Append(':');
                 if (descriptorValues &&
-                    TrySerializeDescriptorZero(leaf.Field.Type, out string descriptorZero))
+                    TrySerializeDescriptorZero(consumer, leaf.Field.Type, out string descriptorZero))
                 {
                     builder.Append(descriptorZero);
                 }
@@ -189,10 +192,10 @@ namespace Acacia.SourceGenerator
             return TrySerializeConstant(value, targetType, out json);
         }
 
-        private static bool TrySerializeDescriptorZero(ITypeSymbol type, out string json)
+        private static bool TrySerializeDescriptorZero(IAssemblySymbol consumer, ITypeSymbol type, out string json)
         {
             if (IsSerializableStructType(type))
-                return TrySerializeAggregateZero(type, descriptorValues: true, out json);
+                return TrySerializeAggregateZero(consumer, type, descriptorValues: true, out json);
             if (type.IsReferenceType || type is IArrayTypeSymbol)
             {
                 json = string.Empty;
