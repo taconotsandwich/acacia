@@ -41,12 +41,12 @@ namespace Acacia.Engine
                     if (fields.TryGetValue("Title", out var __v5)) __data0.Title = Convert.ToString(__v5) ?? "";
                     if (fields.TryGetValue("Element", out var __v6)) __data0.Element = DataValueReader.ToEnum<global::SnapshotData.Element>(__v6);
                     if (fields.TryGetValue("Levels", out var __v7)) __data0.Levels = DataValueReader.ToIntArray(__v7);
-                    if (fields.TryGetValue("Upgrade", out var __v8)) __data0.Upgrade = __PopulateNested_global__SnapshotData_Upgrade(DataValueReader.ToTable(__v8, "Upgrade"));
+                    if (fields.TryGetValue("Upgrade", out var __v8)) __data0.Upgrade = __PopulateNested_global_003A_003ASnapshotData_002EUpgrade(DataValueReader.ToTable(__v8, "Upgrade"));
                     if (fields.TryGetValue("Icon", out var __v9)) __data0.Icon = (global::Acacia.Engine.AssetRef<global::Acacia.Engine.TextureAsset>.TryParse(Convert.ToString(__v9), out var __ref11) ? __ref11 : __ref11);
                 });
         }
 
-        private static global::SnapshotData.Upgrade __PopulateNested_global__SnapshotData_Upgrade(System.Collections.Generic.Dictionary<string, object> fields)
+        private static global::SnapshotData.Upgrade __PopulateNested_global_003A_003ASnapshotData_002EUpgrade(System.Collections.Generic.Dictionary<string, object> fields)
         {
             var __t = new global::SnapshotData.Upgrade();
             DataValueReader.RequireKnownTableKeys(fields, "global::SnapshotData.Upgrade", "Cost", "Name");

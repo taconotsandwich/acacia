@@ -130,14 +130,6 @@ namespace Acacia.SourceGenerator
             return sb.ToString();
         }
 
-        private static string SanitizeTypeName(string codeTypeName)
-        {
-            string name = codeTypeName;
-            if (name.StartsWith("global::"))
-                name = name.Substring("global::".Length);
-            return name.Replace(".", "_").Replace("+", "_").Replace("<", "_").Replace(">", "_").Replace(",", "_").Replace(" ", "");
-        }
-
         private static void CollectSerializableTypes(List<SerializableFieldInfo> fields, Dictionary<string, SerializableTypeInfo> collected)
         {
             foreach (var f in fields)
@@ -181,7 +173,7 @@ namespace Acacia.SourceGenerator
 
         private static void EmitSerializableWriteHelper(StringBuilder sb, SerializableTypeInfo typeInfo, Dictionary<string, SerializableTypeInfo> allTypes)
         {
-            string safeName = SanitizeTypeName(typeInfo.CodeTypeName);
+            string safeName = GeneratorNaming.Mangle(typeInfo.CodeTypeName);
             bool isStruct = !typeInfo.CodeTypeName.Contains("?"); // approximate; structs are non-nullable by default
             sb.AppendLine($"        private static void WriteSerializable_{safeName}(BinaryWriter tw, {typeInfo.CodeTypeName}? value)");
             sb.AppendLine("        {");
@@ -201,7 +193,7 @@ namespace Acacia.SourceGenerator
         {
             if (f.Category == "serializable")
             {
-                string safeName = SanitizeTypeName(f.TypeName);
+                string safeName = GeneratorNaming.Mangle(f.TypeName);
                 sb.AppendLine($"{indent}WriteSerializable_{safeName}(tw, {varName}.{f.Name});");
             }
             else if (f.Category == "array")
@@ -259,7 +251,7 @@ namespace Acacia.SourceGenerator
         {
             if (category == "serializable" && typeName != null)
             {
-                string safeName = SanitizeTypeName(typeName);
+                string safeName = GeneratorNaming.Mangle(typeName);
                 return $"WriteSerializable_{safeName}(tw, {varExpr})";
             }
             return GetElementWriteExpression(varExpr, category, typeName, enumUnderlyingType);
@@ -267,7 +259,7 @@ namespace Acacia.SourceGenerator
 
         private static void EmitSerializableReadHelper(StringBuilder sb, SerializableTypeInfo typeInfo, Dictionary<string, SerializableTypeInfo> allTypes)
         {
-            string safeName = SanitizeTypeName(typeInfo.CodeTypeName);
+            string safeName = GeneratorNaming.Mangle(typeInfo.CodeTypeName);
             sb.AppendLine($"        private static {typeInfo.CodeTypeName}? ReadSerializable_{safeName}(BinaryReader r)");
             sb.AppendLine("        {");
             sb.AppendLine("            bool __isNotNull = r.ReadBoolean();");
@@ -297,7 +289,7 @@ namespace Acacia.SourceGenerator
         {
             if (f.Category == "serializable")
             {
-                string safeName = SanitizeTypeName(f.TypeName);
+                string safeName = GeneratorNaming.Mangle(f.TypeName);
                 sb.AppendLine($"{indent}{varName}.{f.Name} = ReadSerializable_{safeName}(r);");
             }
             else if (f.Category == "array")
@@ -363,7 +355,7 @@ namespace Acacia.SourceGenerator
         {
             if (category == "serializable" && typeName != null)
             {
-                string safeName = SanitizeTypeName(typeName);
+                string safeName = GeneratorNaming.Mangle(typeName);
                 return $"ReadSerializable_{safeName}(r)";
             }
             return GetElementReadExpression(category, typeName, enumUnderlyingType);

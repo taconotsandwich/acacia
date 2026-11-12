@@ -189,7 +189,7 @@ namespace Acacia.SourceGenerator
                 case "assetRef":
                     return $"{{ var __assetId = {varExpr}.Id.ToString(); var __bytes = Encoding.UTF8.GetBytes(__assetId); tw.Write(__bytes.Length); tw.Write(__bytes); }}";
                 case "serializable":
-                    return $"WriteSerializable_{SanitizeTypeName(typeName ?? "")}(tw, {varExpr})";
+                    return $"WriteSerializable_{GeneratorNaming.Mangle(typeName ?? "")}(tw, {varExpr})";
                 default:
                     return "{ }";
             }
@@ -250,7 +250,7 @@ namespace Acacia.SourceGenerator
                 case "assetRef":
                     return $"((Func<{typeName}>)(() => {{ int __len = r.ReadInt32(); if (__len <= 0) return {typeName}.Empty; return {typeName}.Parse(Encoding.UTF8.GetString(r.ReadBytes(__len))); }}))()";
                 case "serializable":
-                    return $"ReadSerializable_{SanitizeTypeName(typeName ?? "")}(r)";
+                    return $"ReadSerializable_{GeneratorNaming.Mangle(typeName ?? "")}(r)";
                 default: return "default";
             }
         }
@@ -351,7 +351,7 @@ namespace Acacia.SourceGenerator
 
         private static void EmitSerializableFieldWriteCode(StringBuilder sb, string indent, string varName, SerializableFieldInfo f)
         {
-            string safeName = SanitizeTypeName(f.TypeName);
+            string safeName = GeneratorNaming.Mangle(f.TypeName);
             sb.AppendLine($"{indent}WriteField(writer, \"{f.Name}\", tw => WriteSerializable_{safeName}(tw, {GetFieldValueExpression(varName, f)}));");
         }
 
@@ -448,7 +448,7 @@ namespace Acacia.SourceGenerator
 
         private static void EmitSerializableFieldReadCode(StringBuilder sb, string indent, SerializableFieldInfo f)
         {
-            string safeName = SanitizeTypeName(f.TypeName);
+            string safeName = GeneratorNaming.Mangle(f.TypeName);
             sb.AppendLine(GetSetFieldStatement(indent, "obj", f, $"ReadSerializable_{safeName}(r)"));
         }
 

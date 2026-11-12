@@ -142,9 +142,9 @@ namespace Acacia.SourceGenerator
 
             // Reserve the slot before recursing so a self/mutually referential nested type
             // (rare, but possible) does not loop forever.
-            nestedTypes[code] = new NestedTypeInfo(code, GeneratorNaming.Mangle(code), new List<DataFieldInfo>());
+            nestedTypes[code] = new NestedTypeInfo(code, new List<DataFieldInfo>());
             List<DataFieldInfo> nestedFields = CollectFields(nested, nestedTypes);
-            nestedTypes[code] = new NestedTypeInfo(code, GeneratorNaming.Mangle(code), nestedFields);
+            nestedTypes[code] = new NestedTypeInfo(code, nestedFields);
         }
 
         private static string NestedCode(INamedTypeSymbol type) =>
@@ -417,13 +417,11 @@ namespace Acacia.SourceGenerator
     internal sealed class NestedTypeInfo
     {
         public string CodeQualifiedName { get; }
-        public string Mangled { get; }
         public List<DataFieldInfo> Fields { get; }
 
-        public NestedTypeInfo(string codeQualifiedName, string mangled, List<DataFieldInfo> fields)
+        public NestedTypeInfo(string codeQualifiedName, List<DataFieldInfo> fields)
         {
             CodeQualifiedName = codeQualifiedName;
-            Mangled = mangled;
             Fields = fields;
         }
     }
