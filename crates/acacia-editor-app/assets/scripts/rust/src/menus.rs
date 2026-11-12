@@ -11,6 +11,7 @@ use crate::{collection_elements::CollectionElements, elements::Elements, present
 
 pub(crate) mod assets;
 mod context;
+mod declared;
 mod keys;
 pub mod model;
 pub(crate) mod nodes;

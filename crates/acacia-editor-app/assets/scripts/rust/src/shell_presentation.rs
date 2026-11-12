@@ -115,17 +115,18 @@ impl EditorShell {
             self.graph.refresh(session);
         }
         let snapshot = session.read();
+        let native_menus = cx
+            .resource::<acacia_window::WindowMenus>()
+            .is_some_and(|menus| menus.native());
         let mut menu_model = menus::model::build(
             &snapshot.snapshot,
             &workflow,
             dock_frame.as_ref(),
             &self.authoring,
+            native_menus,
         );
         self.graph.configure_menu(&mut menu_model, session);
         menus::model::prune(&mut menu_model);
-        let native_menus = cx
-            .resource::<acacia_window::WindowMenus>()
-            .is_some_and(|menus| menus.native());
         if native_menus {
             menu_model.insert(0, menus::model::application_menu());
         }
