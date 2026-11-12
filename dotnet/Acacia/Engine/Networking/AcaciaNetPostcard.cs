@@ -22,7 +22,7 @@ namespace Acacia.Engine.Networking
     /// <summary>
     /// Incremental postcard-compatible writer for the supported primitive set.
     /// </summary>
-    public ref struct PostcardWriter
+    public ref partial struct PostcardWriter
     {
         private byte[] _buffer;
         private int _position;
@@ -176,7 +176,7 @@ namespace Acacia.Engine.Networking
     /// <summary>
     /// Incremental postcard-compatible reader for the supported primitive set.
     /// </summary>
-    public ref struct PostcardReader
+    public ref partial struct PostcardReader
     {
         private readonly ReadOnlySpan<byte> _buffer;
         private int _position;

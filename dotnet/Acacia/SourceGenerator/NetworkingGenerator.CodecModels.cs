@@ -52,6 +52,9 @@ namespace Acacia.SourceGenerator
             // Wire layout matches the Rust side's postcard sequential
             // f32 encoding for `glam::Vec2/3/4 / Quat`.
             Vector2, Vector3, Vector4, Quaternion,
+            // Engine types with one runtime wire form each
+            // (Engine/Networking/AcaciaNetPostcard.EngineTypes.cs).
+            EntityRef, AssetRef, Color,
             // A [Serializable] struct with its own codec (NetworkingGenerator.Codecs.cs).
             Struct,
             // A FixedStep frame the input generator emits, which writes and

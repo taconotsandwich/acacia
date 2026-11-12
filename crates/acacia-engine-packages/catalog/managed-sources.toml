@@ -540,6 +540,7 @@ files = [
   "Networking/NetworkInterest.cs",
   "Networking/AcaciaNet.cs",
   "Networking/AcaciaNetPostcard.cs",
+  "Networking/AcaciaNetPostcard.EngineTypes.cs",
   "Networking/ManagedNetWire.cs",
   "Networking/ManagedWebSocketBudget.cs",
   "Networking/ManagedWebSocketNetBackend.Connection.cs",

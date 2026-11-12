@@ -1,5 +1,5 @@
 // How field and parameter types go on the wire. A type is classified once
-// into a NetWireType: a primitive or math struct written inline, an array,
+// into a NetWireType: a primitive, math struct or engine type written inline, an array,
 // List<T> or Nullable<T> of an element, or an enum or [Serializable] struct
 // that has its own codec in the generated NetworkCodecs class. A struct's fields come
 // in declaration order through GeneratorFields, so a struct from another
@@ -140,7 +140,7 @@ namespace Acacia.SourceGenerator
             {
                 reason = string.Empty;
                 string code = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                NetFieldKind? inline = ClassifySimple(type) ?? ClassifyMathStruct(type);
+                NetFieldKind? inline = ClassifySimple(type) ?? ClassifyMathStruct(type) ?? ClassifyEngineType(type);
                 if (inline != null)
                     return new NetWireType(inline.Value, code);
 
@@ -183,6 +183,20 @@ namespace Acacia.SourceGenerator
                 reason = type.TypeKind == TypeKind.Class
                     ? $"'{name}' is a class; the wire sends [Serializable] structs by value"
                     : $"'{name}' has no wire codec";
+                return null;
+            }
+
+            /// <summary>An engine type the runtime writes and reads with its own wire form.</summary>
+            private static NetFieldKind? ClassifyEngineType(ITypeSymbol type)
+            {
+                if (!(type is INamedTypeSymbol named))
+                    return null;
+                if (GeneratorTypes.IsExactEngineType(named, "EntityRef"))
+                    return NetFieldKind.EntityRef;
+                if (named.Arity == 1 && GeneratorTypes.IsExactEngineType(named.OriginalDefinition, "AssetRef"))
+                    return NetFieldKind.AssetRef;
+                if (GeneratorTypes.IsEngineType(named, "Acacia.Engine.Mathematics", "Color"))
+                    return NetFieldKind.Color;
                 return null;
             }
 
