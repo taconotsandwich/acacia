@@ -9,6 +9,7 @@ using Acacia.Editor.Packages;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor;
 
@@ -297,7 +298,7 @@ internal static partial class NativeEditorHostWire
     private static Quaternion QuaternionValue(EditorHostWireValue value, string name)
     {
         var values = FiniteF32List(value, name, 4, 4);
-        return new Quaternion(values[0], values[1], values[2], values[3]);
+        return DataValueReader.NormalizeRotation(new Quaternion(values[0], values[1], values[2], values[3]), name);
     }
 
     // A colour is three or four channels everywhere; alpha defaults to 1.

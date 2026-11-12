@@ -95,6 +95,41 @@ public sealed class AuthoredValueDecodingTests
             DecodeError<PropertyValue>($$"""{"kind":"Color","colorValue":{{channels}}}"""));
     }
 
+    [Fact]
+    public void Quaternions_AreNormalised()
+    {
+        var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject
+        {
+            ["Turn"] = new JsonArray(0, 0, 0, 2),
+        });
+        Assert.Equal(Quaternion.Identity, target.Get(s => s.Turn));
+
+        var value = Decode<PropertyValue>("""{"kind":"Quaternion","quaternionValue":[0,0,0,2]}""");
+        Assert.Equal(Quaternion.Identity, value.QuaternionValue);
+        var transform = Decode<EditorTransform3D>(
+            """{"position":[0,0,0],"rotation":[0,0,0,2],"scale":[1,1,1]}""");
+        Assert.Equal(Quaternion.Identity, transform.Rotation);
+    }
+
+    [Fact]
+    public void Quaternions_RejectTheZeroRotation()
+    {
+        var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject
+        {
+            ["Turn"] = new JsonArray(0, 0, 0, 0),
+        });
+        Assert.Contains(
+            "'Turn' must be a non-zero quaternion with a finite length",
+            Assert.Throws<FormatException>(() => target.Get(s => s.Turn)).Message);
+
+        Assert.Contains(
+            "'quaternionValue' must be a non-zero quaternion with a finite length",
+            DecodeError<PropertyValue>("""{"kind":"Quaternion","quaternionValue":[0,0,0,0]}"""));
+        Assert.Contains(
+            "'rotation' must be a non-zero quaternion with a finite length",
+            DecodeError<EditorTransform3D>("""{"position":[0,0,0],"rotation":[0,0,0,0],"scale":[1,1,1]}"""));
+    }
+
     internal static T Decode<T>(string value)
     {
         var response = NativeEditorHostWire.DeserializeResponse(Envelope(value), typeof(T));

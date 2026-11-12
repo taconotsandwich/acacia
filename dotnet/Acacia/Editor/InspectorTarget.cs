@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor.Inspection;
 
@@ -206,7 +207,7 @@ internal static class InspectorValues
             _ when type == typeof(Vector2) => new Vector2(Floats(element, 2, 2, path)),
             _ when type == typeof(Vector3) => new Vector3(Floats(element, 3, 3, path)),
             _ when type == typeof(Vector4) => new Vector4(Floats(element, 4, 4, path)),
-            _ when type == typeof(Quaternion) => ToQuaternion(Floats(element, 4, 4, path)),
+            _ when type == typeof(Quaternion) => ToQuaternion(Floats(element, 4, 4, path), path),
             _ when type == typeof(Color) => ToColor(Floats(element, 3, 4, path)),
             _ => throw Unsupported(type, path),
         };
@@ -269,7 +270,8 @@ internal static class InspectorValues
             : throw new FormatException(
                 $"'{path}' must be a finite number, found {number.ToString(CultureInfo.InvariantCulture)}.");
 
-    private static Quaternion ToQuaternion(float[] parts) => new(parts[0], parts[1], parts[2], parts[3]);
+    private static Quaternion ToQuaternion(float[] parts, string path) =>
+        DataValueReader.NormalizeRotation(new Quaternion(parts[0], parts[1], parts[2], parts[3]), path);
 
     private static Color ToColor(float[] channels) =>
         new(channels[0], channels[1], channels[2], channels.Length == 4 ? channels[3] : 1f);

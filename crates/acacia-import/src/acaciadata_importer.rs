@@ -182,9 +182,10 @@ fn quat_from_array(
         ensure_finite(*item, &format!("{field}[{index}]"), source_path)?;
     }
     let quat = Quat::from_xyzw(value[0], value[1], value[2], value[3]);
-    if quat.length_squared() <= f32::EPSILON {
+    let length_squared = quat.length_squared();
+    if !length_squared.is_finite() || length_squared <= f32::EPSILON {
         return Err(AssetRegistryError::Import(format!(
-            "{source_path} {field} must not be a zero quaternion"
+            "{source_path} {field} must be a non-zero quaternion with a finite length"
         )));
     }
     Ok(quat.normalize())

@@ -49,8 +49,20 @@ public static class DataValueReader
             ToFiniteSingle(list[1], "y"),
             ToFiniteSingle(list[2], "z"),
             ToFiniteSingle(list[3], "w"));
-        RuntimeReferenceGuards.RequireFinite(result, nameof(ToQuaternion));
-        return result;
+        return NormalizeRotation(result, nameof(ToQuaternion));
+    }
+
+    /// <summary>
+    /// Normalises an authored rotation as the acaciadata importer does. A zero quaternion,
+    /// or one whose squared length is not finite, holds no rotation and is an error; the
+    /// bound is Rust's <c>f32::EPSILON</c>, which the importer uses.
+    /// </summary>
+    internal static System.Numerics.Quaternion NormalizeRotation(System.Numerics.Quaternion value, string name)
+    {
+        float lengthSquared = value.LengthSquared();
+        if (!float.IsFinite(lengthSquared) || lengthSquared <= 1.1920929E-07f)
+            throw new FormatException($"'{name}' must be a non-zero quaternion with a finite length.");
+        return System.Numerics.Quaternion.Normalize(value);
     }
 
     public static long[] ToLongArray(object value)
