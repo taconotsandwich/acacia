@@ -357,7 +357,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     // --- Simulated hot-reload: serialize -> mutate -> deserialize ---
 
     // Step 1: Serialize all tracked instances. Woven Speed is EXCLUDED from
-    // the snapshot (store-owned); the payload still carries instance headers.
+    // the snapshot (store-owned); the snapshot still holds a tree per instance.
     let serialized_len = serialize_fn();
     assert!(
         serialized_len > 0,
