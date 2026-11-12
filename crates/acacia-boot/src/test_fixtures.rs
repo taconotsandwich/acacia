@@ -78,7 +78,8 @@ pub fn content_image(
         builder
             .add_setting(
                 (*path).to_string(),
-                acacia_binary::binary_value::encode(&Value::Table(table.clone())),
+                acacia_binary::binary_value::encode(&Value::Table(table.clone()))
+                    .expect("fixture setting should encode"),
             )
             .expect("fixture setting should be accepted");
     }

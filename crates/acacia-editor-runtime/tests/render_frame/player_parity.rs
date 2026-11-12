@@ -290,7 +290,7 @@ fn fixture_assets() -> Vec<ImportedAsset> {
         filter: Default::default(),
         wrap: Default::default(),
     };
-    let encode = |value: acacia_binary::Value| acacia_binary::binary_value::encode(&value);
+    let encode = |value: acacia_binary::Value| acacia_binary::binary_value::encode(&value).unwrap();
     vec![
         ImportedAsset {
             id: id(TEXTURE_ID),

@@ -87,7 +87,7 @@ macro_rules! unresolved_transition {
             let value = acacia_binary::to_value(&effect).unwrap();
             let handle = world
                 .resource_mut::<AssetServer>()
-                .load_from_bytes::<ParticleEffect>(next, &encode_binary_value(&value));
+                .load_from_bytes::<ParticleEffect>(next, &encode_binary_value(&value).unwrap());
             assert_eq!(handle.state(), HandleState::Loaded);
             update(&mut world);
             {

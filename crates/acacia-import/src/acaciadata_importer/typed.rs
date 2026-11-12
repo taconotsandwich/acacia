@@ -14,7 +14,8 @@ pub(super) fn write_typed_acaciadata(
     value: acacia_binary::Value,
 ) -> Result<ImportResult, AssetRegistryError> {
     require_finite_numbers(&value, "", ctx.source_path())?;
-    let bytes = acacia_binary::binary_value::encode(&value);
+    let bytes = acacia_binary::binary_value::encode(&value)
+        .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
     write_payload(ctx, type_name, &bytes)
 }
 

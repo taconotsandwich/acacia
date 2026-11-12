@@ -30,6 +30,9 @@ pub use value::{Table, Value, ValueError, from_value};
 pub enum BinaryError {
     #[error("{0}")]
     Deserialize(String),
+    /// A value's `Serialize` implementation rejected encoding.
+    #[error("{0}")]
+    Serialize(String),
     /// A length or count is too large for the prefix that stores it.
     #[error("binary io: {what} length {len} exceeds {max}")]
     Length {

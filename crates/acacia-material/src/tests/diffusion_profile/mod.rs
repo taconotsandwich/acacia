@@ -6,7 +6,7 @@ const HEADER: &str = "type = \"acacia.material.diffusionprofile\"\n";
 
 fn load(source: &str) -> Result<DiffusionProfile, AssetError> {
     let value = toml::from_str::<acacia_binary::Value>(source).expect("profile fixture parses");
-    let bytes = acacia_binary::binary_value::encode(&value);
+    let bytes = acacia_binary::binary_value::encode(&value).unwrap();
     DiffusionProfileLoader.load(&bytes, &mut LoadContext::new(AssetId::new()))
 }
 

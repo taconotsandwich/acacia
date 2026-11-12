@@ -52,7 +52,7 @@ fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServe
     let mut server = AssetServer::new();
     server.register_loader(crate::loader::ParticleEffectLoader);
     let value = acacia_binary::to_value(effect).expect("test effect serializes");
-    let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value));
+    let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     assert_eq!(
         handle.state(),
         HandleState::Loaded,

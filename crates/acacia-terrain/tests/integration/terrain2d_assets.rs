@@ -16,7 +16,7 @@ use serde::Serialize;
 
 fn encode_fixture(value: &impl Serialize) -> Vec<u8> {
     let value = acacia_binary::to_value(value).expect("fixture must serialize");
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 fn catalog_entry(id: AssetId, type_name: &str, key: &str, bytes: &[u8]) -> String {

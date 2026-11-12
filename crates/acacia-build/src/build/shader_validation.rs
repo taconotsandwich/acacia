@@ -191,7 +191,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
             .map_err(|error| CliError::Other(error.to_string()))?;
         project_assets
             .runtime
-            .insert(*id, acacia_binary::binary_value::encode(&value));
+            .insert(*id, acacia_binary::binary_value::encode(&value)?);
         compiled_material_shaders.insert(*id, compiled);
     }
     for (id, descriptor) in &inputs.material_instances {
@@ -208,7 +208,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
             .map_err(|error| CliError::Other(error.to_string()))?;
         project_assets
             .runtime
-            .insert(*id, acacia_binary::binary_value::encode(&value));
+            .insert(*id, acacia_binary::binary_value::encode(&value)?);
     }
     let variant_count = library.len();
     let encoded = library

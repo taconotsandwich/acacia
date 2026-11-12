@@ -33,7 +33,7 @@ fn quad_mesh() -> Mesh {
 }
 
 fn load_mesh(app: &mut App, id: AssetId, mesh: &Mesh) {
-    let bytes = encode_mesh(mesh);
+    let bytes = encode_mesh(mesh).unwrap();
     let server = app.world.resource_mut::<AssetServer>();
     server.register_loader(MeshLoader);
     let handle = server.load_from_bytes::<Mesh>(id, &bytes);

@@ -15,7 +15,7 @@ use serde::de::DeserializeOwned;
 /// Encode a baked animation asset.
 #[cfg(any(feature = "authoring", test))]
 pub fn encode<T: Asset + Serialize>(value: &T) -> Result<Vec<u8>, BinaryError> {
-    Ok(typed_payload::encode(T::TYPE_NAME, value))
+    typed_payload::encode(T::TYPE_NAME, value)
 }
 
 /// Decode a baked animation asset.

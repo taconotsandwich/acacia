@@ -60,7 +60,7 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
         .into_iter()
         .collect(),
     );
-    std::fs::write(&data_path, acacia_binary::binary_value::encode(&value))
+    std::fs::write(&data_path, acacia_binary::binary_value::encode(&value).unwrap())
         .expect("baked data asset fixture must be written");
 
     let mut catalog = acacia_loader::DevelopmentCatalog::new();

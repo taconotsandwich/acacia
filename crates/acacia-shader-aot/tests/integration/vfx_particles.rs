@@ -92,7 +92,8 @@ fn fixture(
     let id = AssetId::new();
     let value = acacia_binary::to_value(effect).expect("the effect serializes");
     let server = app.world.resource_mut::<AssetServer>();
-    let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value));
+    let handle =
+        server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     assert_eq!(
         handle.state(),
         HandleState::Loaded,

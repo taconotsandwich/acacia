@@ -56,7 +56,7 @@ fn tile_data3d_source_rejects_invalid_cells_and_disabled_package_without_output(
         .unwrap_err();
     assert!(error.to_string().contains("orientation 24"), "{error}");
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
-    fs::write(&source, TileData3D::new().to_bytes()).unwrap();
+    fs::write(&source, TileData3D::new().to_bytes().unwrap()).unwrap();
     assert!(
         AcaciaDataImporter::default()
             .execute(&context, &mut ())

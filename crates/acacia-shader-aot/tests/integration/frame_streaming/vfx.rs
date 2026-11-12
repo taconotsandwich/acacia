@@ -64,7 +64,7 @@ fn spawn_emitter(app: &mut App, x: f32, gpu_particles: bool) -> Entity {
     let value = acacia_binary::to_value(&effect).expect("the effect serializes");
     app.world
         .resource_mut::<AssetServer>()
-        .load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value));
+        .load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     let entity = app.world.spawn();
     if gpu_particles {
         app.world

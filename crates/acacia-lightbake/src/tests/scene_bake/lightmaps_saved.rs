@@ -7,7 +7,7 @@ use acacia_asset::{
 use acacia_core::Asset;
 
 fn imported_mesh(project: &Path) -> AssetId {
-    let bytes = acacia_mesh::encode_mesh(&mesh());
+    let bytes = acacia_mesh::encode_mesh(&mesh()).unwrap();
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     let id = write
         .registry_mut()

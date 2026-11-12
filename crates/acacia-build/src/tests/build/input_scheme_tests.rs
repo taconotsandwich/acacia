@@ -21,7 +21,7 @@ path = "Keyboard/Space"
 "#,
         )
         .unwrap();
-        let payload = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table));
+        let payload = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table)).unwrap();
         let output = publish_import_output(
             root,
             &test_target(),
@@ -86,7 +86,7 @@ path = "Keyboard/Space"
 "#,
     )
     .unwrap();
-    let payload = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table));
+    let payload = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table)).unwrap();
     publish_import_output(
         root,
         &test_target(),

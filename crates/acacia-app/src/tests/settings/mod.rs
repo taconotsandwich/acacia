@@ -613,7 +613,7 @@ fn decode_settings_table_accepts_binary_and_rejects_text() {
     let mut table = Table::new();
     table.insert("value".to_string(), Value::Integer(7));
 
-    let bytes = acacia_binary::binary_value::encode(&Value::Table(table.clone()));
+    let bytes = acacia_binary::binary_value::encode(&Value::Table(table.clone())).unwrap();
     assert!(bytes.starts_with(b"AVAL"));
     assert_eq!(decode_settings_table(&bytes).unwrap(), table);
 

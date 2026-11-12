@@ -80,7 +80,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
     record_import_output(
         dir.path(),
         mesh_id,
-        &encode_mesh(&sphere),
+        &encode_mesh(&sphere).unwrap(),
         "acacia.mesh.mesh",
     );
 
@@ -146,7 +146,7 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     record_import_output(
         dir.path(),
         mesh_id,
-        &encode_mesh(&first),
+        &encode_mesh(&first).unwrap(),
         "acacia.mesh.mesh",
     );
 
@@ -197,7 +197,7 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     record_import_output(
         dir.path(),
         mesh_id,
-        &encode_mesh(&second),
+        &encode_mesh(&second).unwrap(),
         "acacia.mesh.mesh",
     );
     let refreshed = renderer.refresh_imported_assets(&[mesh_id], &[]).unwrap();
@@ -233,7 +233,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     record_import_output(
         dir.path(),
         mesh_id,
-        &encode_mesh(&first),
+        &encode_mesh(&first).unwrap(),
         "acacia.mesh.mesh",
     );
 
@@ -289,7 +289,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     record_import_output(
         dir.path(),
         mesh_id,
-        &encode_mesh(&second),
+        &encode_mesh(&second).unwrap(),
         "acacia.mesh.mesh",
     );
     renderer.refresh_imported_assets(&[mesh_id], &[]).unwrap();
@@ -312,7 +312,7 @@ pub(super) const DEFAULT_UNLIT_ACACIADATA: &str = "type = \"acacia.material.unli
 
 pub(super) fn material_artifact(source: &str) -> Vec<u8> {
     let value = toml::from_str::<acacia_binary::Value>(source).unwrap();
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 fn texture_artifact_1x1(pixel: [u8; 4]) -> Vec<u8> {

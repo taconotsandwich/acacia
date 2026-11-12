@@ -10,17 +10,17 @@ fn lighting_sources_publish_validated_typed_payloads() {
     for (source, expected, type_name) in [
         (
             cube.to_source().unwrap(),
-            cube.encode(),
+            cube.encode().unwrap(),
             ReflectionProbeData::TYPE_NAME,
         ),
         (
             probes.to_source().unwrap(),
-            probes.encode(),
+            probes.encode().unwrap(),
             ProbeVolumeData::TYPE_NAME,
         ),
         (
             lightmap.to_source().unwrap(),
-            lightmap.encode(),
+            lightmap.encode().unwrap(),
             LightmapData::TYPE_NAME,
         ),
     ] {

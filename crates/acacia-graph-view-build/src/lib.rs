@@ -112,6 +112,8 @@ pub struct GraphViewSnapshot {
 pub enum GraphViewEncodeError {
     #[error("encoded GraphView snapshot is invalid: {0}")]
     InvalidSnapshot(#[from] GraphViewDecodeError),
+    #[error("GraphView snapshot cannot be encoded: {0}")]
+    Encode(#[from] acacia_binary::BinaryError),
 }
 
 /// Encode a canonical GraphView typed payload.
@@ -125,7 +127,7 @@ pub fn encode_graph_view_asset(
     snapshot: &GraphViewSnapshot,
 ) -> Result<Vec<u8>, GraphViewEncodeError> {
     let payload = payload_from_snapshot(snapshot);
-    let bytes = acacia_binary::typed_payload::encode(GraphView::TYPE_NAME, &payload);
+    let bytes = acacia_binary::typed_payload::encode(GraphView::TYPE_NAME, &payload)?;
     decode_graph_view_asset(&bytes)?;
     Ok(bytes)
 }

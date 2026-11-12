@@ -105,7 +105,7 @@ impl PipelineConfig {
     #[cfg(any(feature = "authoring", test))]
     pub fn to_binary(&self) -> Result<Vec<u8>, String> {
         let value = acacia_binary::to_value(self).map_err(|error| error.to_string())?;
-        Ok(acacia_binary::binary_value::encode(&value))
+        acacia_binary::binary_value::encode(&value).map_err(|error| error.to_string())
     }
 
     /// Parse a `PipelineConfig` from a TOML string.

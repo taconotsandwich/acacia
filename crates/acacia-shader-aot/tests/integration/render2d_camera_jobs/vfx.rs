@@ -107,7 +107,8 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
             effect.lod = Some(acacia_vfx::LodConfig::default());
             let id = AssetId::new();
             let bytes =
-                acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap());
+                acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap())
+                    .unwrap();
             let handle = app
                 .world
                 .resource_mut::<AssetServer>()
@@ -222,7 +223,8 @@ fn assert_dimension_viewports(on_gpu: bool) {
             Vec4::new(1.0, 0.0, 0.0, 1.0)
         });
         let id = AssetId::new();
-        let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap());
+        let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap())
+            .unwrap();
         let handle = app
             .world
             .resource_mut::<AssetServer>()
@@ -327,7 +329,8 @@ fn assert_particle_order(on_gpu: bool) {
     effect.initial.color = ParticleColor::constant(Vec4::new(1.0, 1.0, 1.0, 0.5));
     effect.render.sort = acacia_vfx::SortMode::ByDistance;
     let id = AssetId::new();
-    let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap());
+    let bytes =
+        acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap()).unwrap();
     let handle = app
         .world
         .resource_mut::<AssetServer>()
@@ -477,7 +480,8 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
             effect.initial.color = ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
             let id = AssetId::new();
             let bytes =
-                acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap());
+                acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap())
+                    .unwrap();
             let handle = app
                 .world
                 .resource_mut::<AssetServer>()

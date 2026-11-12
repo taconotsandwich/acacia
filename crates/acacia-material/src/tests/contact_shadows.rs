@@ -25,7 +25,7 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
         thickness: ZoneValue::set(0.3),
     };
     let document = ZoneProfile::new().with(values);
-    let bytes = acacia_binary::binary_value::encode(&document.to_value().unwrap());
+    let bytes = acacia_binary::binary_value::encode(&document.to_value().unwrap()).unwrap();
     let profile = app
         .world
         .resource::<AssetServer>()
@@ -92,7 +92,7 @@ fn inherited_contact_parameters_keep_the_renderer_value() {
         length: ZoneValue::set(0.0),
         ..Default::default()
     });
-    let bytes = acacia_binary::binary_value::encode(&profile.to_value().unwrap());
+    let bytes = acacia_binary::binary_value::encode(&profile.to_value().unwrap()).unwrap();
     let profile = app
         .world
         .resource::<AssetServer>()

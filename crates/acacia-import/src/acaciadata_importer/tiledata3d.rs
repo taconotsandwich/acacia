@@ -13,7 +13,10 @@ pub(super) fn import(
         let data = acacia_tilemap::tilemap3d::TileData3D::from_source(text).map_err(|error| {
             AssetRegistryError::Import(format!("{}: {error}", ctx.source_path()))
         })?;
-        write_single_output(ctx, TILE_DATA_3D_TYPE_NAME, &data.to_bytes(), Vec::new())
+        let bytes = data.to_bytes().map_err(|error| {
+            AssetRegistryError::Import(format!("{}: {error}", ctx.source_path()))
+        })?;
+        write_single_output(ctx, TILE_DATA_3D_TYPE_NAME, &bytes, Vec::new())
     }
     #[cfg(not(feature = "acacia-tilemap3d"))]
     {

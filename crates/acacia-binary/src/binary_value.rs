@@ -159,17 +159,16 @@ impl ValueDecode<'_> {
 
 /// Encode a [`Value`] into the length-prefixed binary format.
 ///
-/// # Panics
-///
-/// Panics if a string holds more than `u32::MAX` bytes, or an array or table
-/// more than `u32::MAX` entries, which its `u32` prefix cannot represent.
+/// Returns [`BinaryError::Length`] if a string holds more than `u32::MAX`
+/// bytes, or an array or table more than `u32::MAX` entries, which its `u32`
+/// prefix cannot represent.
 #[cfg(any(feature = "authoring", test))]
-pub fn encode(value: &Value) -> Vec<u8> {
+pub fn encode(value: &Value) -> Result<Vec<u8>, BinaryError> {
     let mut buf = Vec::new();
     buf.extend_from_slice(&MAGIC);
     write_u16(&mut buf, FORMAT_VERSION);
-    write_value(&mut buf, value).unwrap_or_else(|error| panic!("binary value: {error}"));
-    buf
+    write_value(&mut buf, value)?;
+    Ok(buf)
 }
 
 /// Decode a [`Value`] previously produced by [`encode`].

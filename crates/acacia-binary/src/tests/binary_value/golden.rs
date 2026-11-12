@@ -107,7 +107,7 @@ fn golden_value() -> Value {
 
 #[test]
 fn golden_value_encodes_to_the_shared_fixture() {
-    let fixture = assert_fixture("golden.aval", &encode(&golden_value()));
+    let fixture = assert_fixture("golden.aval", &encode(&golden_value()).unwrap());
     assert_eq!(&fixture[0..4], b"AVAL");
     assert_eq!(&fixture[4..6], &1u16.to_le_bytes());
     assert_eq!(fixture[6], TAG_TABLE);
@@ -132,7 +132,7 @@ fn key_order_value() -> Value {
 
 #[test]
 fn key_order_fixture_pins_utf8_byte_order() {
-    let fixture = assert_fixture("key_order.rust.aval", &encode(&key_order_value()));
+    let fixture = assert_fixture("key_order.rust.aval", &encode(&key_order_value()).unwrap());
     // Header (6), table tag (1), count (4), key length (4): the first key.
     assert_eq!(&fixture[15..18], "\u{ff21}".as_bytes());
     assert_eq!(decode(&fixture).unwrap(), key_order_value());

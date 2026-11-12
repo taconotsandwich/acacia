@@ -203,7 +203,7 @@ pub fn settings_asset_id(key: &str) -> String {
 pub(crate) fn bake_settings_fixture(source: &str) -> Vec<u8> {
     let table =
         decode_authored_settings_table(source.as_bytes()).expect("settings fixture must parse");
-    acacia_binary::binary_value::encode(&Value::Table(table))
+    acacia_binary::binary_value::encode(&Value::Table(table)).expect("settings fixture must encode")
 }
 
 #[cfg(test)]

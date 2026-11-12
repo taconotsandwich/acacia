@@ -48,7 +48,7 @@ fn probe_volume_data_packs_coefficient_blocks_and_round_trips() {
     }
     assert_eq!(data.sample(12), None);
 
-    let bytes = data.encode();
+    let bytes = data.encode().unwrap();
     assert_eq!(
         acacia_binary::typed_payload::decode::<ProbeVolumeData>(ProbeVolumeData::TYPE_NAME, &bytes)
             .unwrap(),
@@ -87,7 +87,8 @@ fn probe_volume_data_rejects_invalid_counts_lengths_and_headers() {
     assert!(ProbeVolumeData::from_samples([2, 2, 2], &ramp(7)).is_err());
     let bytes = ProbeVolumeData::new([2, 2, 2], vec![0; 160])
         .unwrap()
-        .encode();
+        .encode()
+        .unwrap();
     let mut trailing = bytes.clone();
     trailing.push(0);
     let mut version = bytes.clone();

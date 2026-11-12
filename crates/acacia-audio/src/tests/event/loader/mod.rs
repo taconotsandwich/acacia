@@ -33,8 +33,9 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
         fade_in_seconds: 0.5,
         fade_out_seconds: 1.0,
     };
-    let event_bytes = binary_value::encode(&to_value(&event).expect("event serializes"));
-    let snapshot_bytes = binary_value::encode(&to_value(&snapshot).expect("snapshot serializes"));
+    let event_bytes = binary_value::encode(&to_value(&event).expect("event serializes")).unwrap();
+    let snapshot_bytes =
+        binary_value::encode(&to_value(&snapshot).expect("snapshot serializes")).unwrap();
 
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);

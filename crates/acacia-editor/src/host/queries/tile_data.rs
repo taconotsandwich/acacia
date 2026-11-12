@@ -154,7 +154,13 @@ fn execute(text: &str) -> Result<Value, String> {
             )
         }
     };
-    Ok(result.unwrap_or_else(|| json!(BASE64.encode(data.to_bytes()))))
+    match result {
+        Some(result) => Ok(result),
+        None => {
+            let bytes = data.to_bytes().map_err(|error| error.to_string())?;
+            Ok(json!(BASE64.encode(bytes)))
+        }
+    }
 }
 
 fn bounds(position: [i32; 3], size: [i32; 3]) -> Result<BoundsInt, String> {

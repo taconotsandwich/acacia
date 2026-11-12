@@ -57,7 +57,7 @@ drag = 0.1
 
 fn bake_acaciadata(source: &str) -> Vec<u8> {
     let value = toml::from_str::<acacia_binary::Value>(source).unwrap();
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {

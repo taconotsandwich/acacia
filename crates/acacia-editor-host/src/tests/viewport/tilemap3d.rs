@@ -17,7 +17,7 @@ fn tileset_artifact(mesh: AssetId, material: AssetId) -> Vec<u8> {
         Tileset3D::TYPE_NAME
     );
     let value = toml::from_str::<acacia_binary::Value>(&source).unwrap();
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 /// Every batch the world queued or drew, as (mesh, instance count).
@@ -41,7 +41,7 @@ fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
     record_import_output(
         dir.path(),
         mesh_id,
-        &encode_mesh(&cube_mesh()),
+        &encode_mesh(&cube_mesh()).unwrap(),
         "acacia.mesh.mesh",
     );
     record_import_output(
@@ -68,7 +68,7 @@ fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
     record_import_output(
         dir.path(),
         tile_data_id,
-        &tile_data.to_bytes(),
+        &tile_data.to_bytes().unwrap(),
         TileData3D::TYPE_NAME,
     );
 

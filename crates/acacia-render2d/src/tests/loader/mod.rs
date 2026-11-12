@@ -4,7 +4,7 @@ use acacia_loader::server::AssetServer;
 
 fn load_stored<T: serde::Serialize>(stored: &T) -> Vec<u8> {
     let value = acacia_binary::to_value(stored).expect("serialize stored");
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 #[test]

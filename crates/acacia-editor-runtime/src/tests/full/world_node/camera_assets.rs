@@ -16,7 +16,8 @@ fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
         ("width".into(), Value::Integer(96)),
         ("height".into(), Value::Integer(64)),
         ("format".into(), Value::Integer(0)),
-    ])));
+    ])))
+    .unwrap();
     let loaded = app
         .world
         .resource::<AssetServer>()

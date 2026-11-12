@@ -83,7 +83,7 @@ fn palette_editor() -> (
     let mesh = write(
         &mut session,
         "assets/palette.mesh",
-        &acacia_mesh::encode_mesh(&acacia_mesh::primitives::cube_mesh()),
+        &acacia_mesh::encode_mesh(&acacia_mesh::primitives::cube_mesh()).unwrap(),
     );
     let material = write(&mut session, "assets/palette-material.acaciadata", b"type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0,1.0,1.0,1.0]\nalpha_mode = \"opaque\"\n");
     let mut tileset = String::from("type = \"acacia.tilemap.tileset3d\"\n");

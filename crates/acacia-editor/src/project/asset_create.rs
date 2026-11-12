@@ -142,7 +142,9 @@ pub fn create_primitive_mesh_asset(
         if let Some(parent) = mesh_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(&mesh_path, acacia_mesh::encode_mesh(&mesh))?;
+        let bytes = acacia_mesh::encode_mesh(&mesh)
+            .map_err(|error| EditorProjectError::AssetEncodeFailed(error.to_string()))?;
+        std::fs::write(&mesh_path, bytes)?;
         let asset_id = match import_project_asset(service, state, &relative_path, false) {
             Ok(id) => id,
             Err(err) => {

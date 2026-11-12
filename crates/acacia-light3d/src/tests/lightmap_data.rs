@@ -11,12 +11,12 @@ fn directional_lightmap_round_trips_coefficients_coverage_and_node_path() {
     let data = LightmapData::from_samples([2, 1], &[sample, ProbeVolumeSample::default()]).unwrap();
     assert_eq!(data.sample(0), Some(sample));
     assert_eq!(data.sample(1).unwrap().validity, 0.0);
-    let decoded = LightmapData::decode(&data.encode()).unwrap();
+    let decoded = LightmapData::decode(&data.encode().unwrap()).unwrap();
     assert_eq!(decoded, data);
     let mut context = LoadContext::new(acacia_core::AssetId::new());
     assert_eq!(
         LightmapDataLoader
-            .load(&data.encode(), &mut context)
+            .load(&data.encode().unwrap(), &mut context)
             .unwrap(),
         data
     );
@@ -40,7 +40,10 @@ fn directional_lightmap_rejects_invalid_sizes_and_truncated_payloads() {
     for size in [[0, 1], [1, 2049], [u32::MAX, u32::MAX]] {
         assert!(LightmapData::new(size, Vec::new()).is_err());
     }
-    let bytes = LightmapData::new([1, 1], vec![0; 16]).unwrap().encode();
+    let bytes = LightmapData::new([1, 1], vec![0; 16])
+        .unwrap()
+        .encode()
+        .unwrap();
     assert!(LightmapData::decode(&bytes[..bytes.len() - 1]).is_err());
     let mut extra = bytes.clone();
     extra.push(0);

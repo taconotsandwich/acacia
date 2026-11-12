@@ -100,7 +100,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     let value = acacia_binary::to_value(&effect).unwrap();
     app.world
         .resource_mut::<AssetServer>()
-        .load_from_bytes::<ParticleEffect>(id, &encode(&value));
+        .load_from_bytes::<ParticleEffect>(id, &encode(&value).unwrap());
     let emitter = app.world.spawn();
     let particles = GpuParticleSystem3D::from_ref(AssetRef::new(id));
     app.world.add_component(emitter, particles);

@@ -14,7 +14,7 @@ use crate::tilemap3d::{
 };
 
 fn mesh_server(meshes: &[AssetId]) -> AssetServer {
-    let bytes = encode_mesh(&cube_mesh());
+    let bytes = encode_mesh(&cube_mesh()).unwrap();
     let mut catalog = String::from(
         "schema = 1\n\n[[groups]]\nid = 1\nfile = \"meshes.bin\"\ncompression = \"none\"\n",
     );

@@ -37,7 +37,7 @@ fn renderer_with_cube(
     record_import_output(
         project,
         mesh,
-        &encode_mesh(&cube_mesh()),
+        &encode_mesh(&cube_mesh()).unwrap(),
         "acacia.mesh.mesh",
     );
     renderer

@@ -181,5 +181,8 @@ fn authored_second_set_and_disabled_generation_preserve_mesh_bytes() {
     let (enabled, generated) = emit(&source, true);
     assert_eq!(generated, bytes);
     assert_eq!(enabled.uv_sets, source.uv_sets);
-    assert_eq!(encode_mesh(&enabled), encode_mesh(&disabled));
+    assert_eq!(
+        encode_mesh(&enabled).unwrap(),
+        encode_mesh(&disabled).unwrap()
+    );
 }

@@ -249,7 +249,7 @@ fn reference_lod(screen_threshold: f32) -> LodLevel {
 }
 
 /// Serialize a mesh into the typed payload envelope that [`MeshLoader`] reads.
-pub fn encode_mesh(mesh: &Mesh) -> Vec<u8> {
+pub fn encode_mesh(mesh: &Mesh) -> Result<Vec<u8>, acacia_binary::BinaryError> {
     typed_payload::encode(Mesh::TYPE_NAME, &MeshPayload::from(mesh))
 }
 
@@ -257,7 +257,10 @@ pub fn encode_mesh(mesh: &Mesh) -> Vec<u8> {
 ///
 /// The base mesh's own geometry is written, but its `lods` field is ignored.
 /// Each threshold represents geometry stored in a separate subasset.
-pub fn encode_mesh_with_lod_refs(base: &Mesh, thresholds: &[f32]) -> Vec<u8> {
+pub fn encode_mesh_with_lod_refs(
+    base: &Mesh,
+    thresholds: &[f32],
+) -> Result<Vec<u8>, acacia_binary::BinaryError> {
     let payload = MeshPayload {
         base: base.into(),
         lods: MeshLodPayload::Reference(thresholds.to_vec()),

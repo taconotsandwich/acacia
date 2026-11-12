@@ -21,15 +21,22 @@ use acacia_render2d::sprite_asset::{
 use crate::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
 use crate::sprite_slicing::SpriteEmission;
 
+/// Why a `Stored*` cache record could not be encoded.
+#[derive(Debug, thiserror::Error)]
+pub enum EncodeStoredError {
+    #[error(transparent)]
+    Value(#[from] acacia_binary::ValueError),
+    #[error(transparent)]
+    Binary(#[from] acacia_binary::BinaryError),
+}
+
 /// Encode a `Stored*` cache record as the binary `AVAL` value payload consumed
 /// by the render2d loaders. Shared by every sprite and atlas emit site so cache
 /// files are byte-identical across importers.
-pub fn encode_stored<T: serde::Serialize>(
-    stored: &T,
-) -> Result<Vec<u8>, acacia_binary::ValueError> {
+pub fn encode_stored<T: serde::Serialize>(stored: &T) -> Result<Vec<u8>, EncodeStoredError> {
     Ok(acacia_binary::binary_value::encode(
         &acacia_binary::to_value(stored)?,
-    ))
+    )?)
 }
 
 pub fn map_filter(filter: TextureFilter) -> SpriteFilter {

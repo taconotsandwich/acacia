@@ -217,7 +217,7 @@ fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
     world.insert_resource(AssetServer::new());
     acacia_zone::install(&mut world);
     let id = AssetId::new();
-    let empty = binary_value::encode(&ZoneProfile::new().to_value().unwrap());
+    let empty = binary_value::encode(&ZoneProfile::new().to_value().unwrap()).unwrap();
     world
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(id, &empty);

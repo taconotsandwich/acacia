@@ -41,7 +41,8 @@ fn plugin_registers_effect_loader() {
     effect.lifecycle.max_particles = 16;
     let bytes = acacia_binary::binary_value::encode(
         &acacia_binary::to_value(&effect).expect("effect encodes"),
-    );
+    )
+    .unwrap();
     let handle = server.load_from_bytes::<crate::effect::ParticleEffect>(AssetId::new(), &bytes);
     assert_eq!(handle.state(), HandleState::Loaded);
     let effect = handle.get().expect("loaded effect must be readable");

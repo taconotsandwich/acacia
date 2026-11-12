@@ -56,7 +56,8 @@ fn present_payload_without_constructor_registry_is_an_error() {
     // succeeds and the merge reaches the registry lookup.
     let payload = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(
         acacia_binary::Table::new(),
-    ));
+    ))
+    .unwrap();
     let config = config_with_default_3d_renderer(payload);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_render::RenderPipeline::new());

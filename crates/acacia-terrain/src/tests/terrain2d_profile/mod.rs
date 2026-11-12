@@ -15,7 +15,7 @@ fn id(text: &str) -> AssetId {
 /// the TOML document becomes a binary value as written.
 fn bake(source: &str) -> Vec<u8> {
     let value: acacia_binary::Value = toml::from_str(source).expect("profile source parses");
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 fn load(source: &str) -> Result<(ShapeProfile, Vec<AssetId>), AssetError> {

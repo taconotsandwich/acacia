@@ -91,7 +91,7 @@ impl TileTools {
         let node = node.unwrap();
         if tilemap_enabled {
             let mesh = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
-            "path": "assets/cube.mesh", "bytes": BASE64.encode(acacia_mesh::encode_mesh(&acacia_mesh::primitives::cube_mesh())), "undoLabel": "Create mesh"
+            "path": "assets/cube.mesh", "bytes": BASE64.encode(acacia_mesh::encode_mesh(&acacia_mesh::primitives::cube_mesh()).unwrap()), "undoLabel": "Create mesh"
         })).value.unwrap().as_str().unwrap().to_string();
             let material = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
             "path": "assets/material.acaciadata", "bytes": BASE64.encode(b"type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\nalpha_mode = \"opaque\"\n"), "undoLabel": "Create material"
