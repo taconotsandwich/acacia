@@ -40,7 +40,7 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
 
     let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
     let plugin = &manifest.native_plugins["game-scripts"];
-    assert_eq!(plugin.path, "assets/scripts/rust");
+    assert_eq!(plugin.crate_path(), Some("assets/scripts/rust"));
     assert!(!plugin.importers);
 
     assert!(
@@ -153,7 +153,10 @@ fn package_driven_script_rs_scaffold_keeps_the_plugin_crate() {
 
     let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
     assert_eq!(manifest.engine.packages.enabled, vec!["acacia-script-rs"]);
-    assert_eq!(manifest.native_plugins["game-scripts"].path, "assets/scripts/rust");
+    assert_eq!(
+        manifest.native_plugins["game-scripts"].crate_path(),
+        Some("assets/scripts/rust")
+    );
     assert!(project_path.join("assets/scripts/rust/src/lib.rs").is_file());
     assert!(collect_csprojs(&project_path.join("assets/scripts/csharp")).is_empty());
     assert!(!project_path.join("global.json").exists());

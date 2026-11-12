@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{manifest::ProjectManifest, native_plugin_features::NativePluginFeatures};
+use crate::{
+    manifest::{NativePluginSource, ProjectManifest},
+    native_plugin_features::NativePluginFeatures,
+};
 
 use super::{
     HostPluginRole, NativePluginError, host_artifact::build_host_artifact,
@@ -130,14 +133,18 @@ fn declared(
         .native_plugins
         .iter()
         .filter(|(_, plugin)| plugin.editor)
-        .map(|(key, plugin)| {
+        .filter_map(|(key, plugin)| match &plugin.source {
+            NativePluginSource::Crate { path, features } => Some((key, path, features)),
+            NativePluginSource::Library(_) => None,
+        })
+        .map(|(key, path, features)| {
             Ok((
                 key.clone(),
                 project
-                    .join(&plugin.path)
+                    .join(path)
                     .canonicalize()
                     .map_err(|error| error.to_string())?,
-                plugin.cargo.clone(),
+                features.clone(),
             ))
         })
         .collect::<Result<Vec<_>, String>>()?;

@@ -42,10 +42,17 @@ pub fn refresh_native_script_manifest(
         }
     };
     let scripts_dir = project_root.join(SCRIPTS_DIR);
-    if manifest.native_plugins.is_empty() {
+    // Only crates declare scripts; a built library has none.
+    let Some(first_crate) = manifest
+        .native_plugins
+        .iter()
+        .filter(|(_, plugin)| plugin.crate_path().is_some())
+        .map(|(key, _)| key)
+        .min()
+    else {
         remove_stale_manifest(&scripts_dir)?;
         return Ok(NativeScriptManifestRefresh::NoPlugins);
-    }
+    };
     // Opening an unbuilt project reads metadata; it must not invoke Cargo or
     // rustup just to discover that there is no published image to read yet.
     if !image_root(project_root)
@@ -54,7 +61,7 @@ pub fn refresh_native_script_manifest(
         .map_err(|error| error.to_string())?
     {
         return Ok(NativeScriptManifestRefresh::NotBuilt {
-            plugin: manifest.native_plugins.keys().next().unwrap().clone(),
+            plugin: first_crate.clone(),
         });
     }
     let plugins = acacia_project::native_plugins::resolve_native_plugins(

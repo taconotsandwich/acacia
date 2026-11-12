@@ -4,6 +4,8 @@ use super::*;
 mod control;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod dependency_contract;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod prebuilt;
 
 fn write_importer_plugin(project_dir: &Path, key: &str, package_name: &str) {
     write_importer_plugin_with_options(project_dir, key, package_name, None, false);

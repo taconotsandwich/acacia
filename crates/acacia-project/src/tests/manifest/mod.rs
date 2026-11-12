@@ -264,12 +264,15 @@ noise = { path = "plugins/noise", importers = false, editor = true }
     let manifest = parse_test_manifest(toml);
     assert_eq!(manifest.native_plugins.len(), 2);
     assert_eq!(
-        manifest.native_plugins["pathfinding"].path,
-        "plugins/pathfinding"
+        manifest.native_plugins["pathfinding"].crate_path(),
+        Some("plugins/pathfinding")
     );
     assert!(manifest.native_plugins["pathfinding"].importers);
     assert!(!manifest.native_plugins["pathfinding"].editor);
-    assert_eq!(manifest.native_plugins["noise"].path, "plugins/noise");
+    assert_eq!(
+        manifest.native_plugins["noise"].crate_path(),
+        Some("plugins/noise")
+    );
     assert!(!manifest.native_plugins["noise"].importers);
     assert!(manifest.native_plugins["noise"].editor);
 }
@@ -436,3 +439,4 @@ mod action_cache;
 mod build;
 mod bundle;
 mod graphics;
+mod native_plugins;

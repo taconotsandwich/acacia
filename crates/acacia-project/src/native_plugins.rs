@@ -7,7 +7,7 @@ use std::{
 
 use acacia_asset::Sha256Digest;
 
-use crate::manifest::ProjectManifest;
+use crate::manifest::{NativePluginDep, NativePluginSource, ProjectManifest};
 
 mod cargo_graph;
 pub mod editor_image;
@@ -25,6 +25,9 @@ pub use runtime_build::build_runtime_plugins;
 
 #[cfg(test)]
 use host_artifact::importer_command;
+
+/// The target this process was built for, whose built plugin libraries it loads.
+pub const TARGET_TRIPLE: &str = env!("ACACIA_PROJECT_TARGET");
 
 /// The sources of a plugin crate whose `build.rs` compiles C, C++, Objective-C
 /// or Swift.
@@ -76,6 +79,15 @@ impl ResolvedNativePlugin {
                     .any(|crate_type| crate_type.as_str() == Some("cdylib"))
             })
     }
+}
+
+/// A plugin the project ships built: its library for one target, checked.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PrebuiltNativePlugin {
+    pub key: String,
+    pub path: PathBuf,
+    pub importers: bool,
+    pub editor: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -230,6 +242,15 @@ pub enum NativePluginError {
         source: acacia_dylib::importer_dependencies::ImporterDependencyError,
     },
 
+    #[error("native plugin '{plugin}' lists no library for {target} in its `library` table")]
+    MissingPrebuiltLibrary { plugin: String, target: String },
+
+    #[error("native plugin '{plugin}': {source}")]
+    InvalidPrebuiltLibrary {
+        plugin: String,
+        source: acacia_dylib::prebuilt_library::PrebuiltLibraryError,
+    },
+
     #[error(
         "native plugin '{plugin}': content-addressed host artifact {path} has digest {actual}, expected {expected}"
     )]
@@ -252,7 +273,11 @@ pub fn resolve_native_plugins(
         deadline,
         should_cancel,
     )?;
-    if manifest.native_plugins.is_empty() {
+    if !manifest
+        .native_plugins
+        .values()
+        .any(|plugin| plugin.crate_path().is_some())
+    {
         return Ok(Vec::new());
     }
     resolve_native_plugins_for_target(
@@ -295,23 +320,29 @@ pub fn resolve_native_plugins_for_target(
     Ok(plugins)
 }
 
+/// The selected plugins the engine builds from crates. Built libraries are
+/// [`prebuilt_native_plugins`].
 fn resolve_native_plugins_at(
     project_dir: &Path,
     manifest: &ProjectManifest,
-    select: impl Fn(&crate::manifest::NativePluginDep) -> bool,
+    select: impl Fn(&NativePluginDep) -> bool,
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
     let mut entries = manifest
         .native_plugins
         .iter()
         .filter(|(_, dependency)| select(dependency))
+        .filter_map(|(key, dependency)| match &dependency.source {
+            NativePluginSource::Crate { path, features } => Some((key, path, features)),
+            NativePluginSource::Library(_) => None,
+        })
         .collect::<Vec<_>>();
-    entries.sort_by_key(|&(name, _)| name);
+    entries.sort_by_key(|&(name, ..)| name);
 
     entries
         .into_iter()
-        .map(|(key, dependency)| {
+        .map(|(key, path, features)| {
             validate_plugin_key(key)?;
-            let crate_dir_path = project_dir.join(&dependency.path);
+            let crate_dir_path = project_dir.join(path);
             let crate_dir = std::fs::canonicalize(&crate_dir_path).map_err(|source| {
                 NativePluginError::ResolvePluginDirectory {
                     plugin: key.clone(),
@@ -358,7 +389,57 @@ fn resolve_native_plugins_at(
                 crate_dir,
                 cargo_manifest,
                 links_script_api: false,
-                features: dependency.cargo.clone(),
+                features: features.clone(),
+            })
+        })
+        .collect()
+}
+
+/// The selected plugins the project ships built, each as its library for
+/// `target`, checked to be one the loader can use there.
+pub fn prebuilt_native_plugins(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+    target: &str,
+    select: impl Fn(&NativePluginDep) -> bool,
+) -> Result<Vec<PrebuiltNativePlugin>, NativePluginError> {
+    let mut entries = manifest
+        .native_plugins
+        .iter()
+        .filter(|(_, plugin)| select(plugin))
+        .filter_map(|(key, plugin)| match &plugin.source {
+            NativePluginSource::Library(libraries) => Some((key, plugin, libraries)),
+            NativePluginSource::Crate { .. } => None,
+        })
+        .collect::<Vec<_>>();
+    if entries.is_empty() {
+        return Ok(Vec::new());
+    }
+    entries.sort_by_key(|&(key, ..)| key);
+    let project_dir = resolve_project_dir(project_dir)?;
+    entries
+        .into_iter()
+        .map(|(key, plugin, libraries)| {
+            validate_plugin_key(key)?;
+            let library =
+                libraries
+                    .get(target)
+                    .ok_or_else(|| NativePluginError::MissingPrebuiltLibrary {
+                        plugin: key.clone(),
+                        target: target.to_owned(),
+                    })?;
+            let path = project_dir.join(library.replace('\\', "/"));
+            acacia_dylib::prebuilt_library::validate_prebuilt_library(&path, target, key).map_err(
+                |source| NativePluginError::InvalidPrebuiltLibrary {
+                    plugin: key.clone(),
+                    source,
+                },
+            )?;
+            Ok(PrebuiltNativePlugin {
+                key: key.clone(),
+                path,
+                importers: plugin.importers,
+                editor: plugin.editor,
             })
         })
         .collect()

@@ -176,12 +176,13 @@ fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {
     let rust_scripts = manifest
         .resolve_engine_packages()
         .is_ok_and(|packages| packages.contains("acacia-script-rs"));
-    for plugin in manifest
+    for path in manifest
         .native_plugins
         .values()
         .filter(|plugin| rust_scripts || plugin.editor)
+        .filter_map(|plugin| plugin.crate_path())
     {
-        let root = project.join(&plugin.path);
+        let root = project.join(path);
         walk(&root, &mut |path| {
             if is_native_source(path) || is_cargo_manifest(path) {
                 note_native_source(&mut sources, path);
