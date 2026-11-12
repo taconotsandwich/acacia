@@ -119,10 +119,10 @@ fn shared_fixture_decodes_to_the_golden_value() {
     assert_eq!(decode(&bytes).unwrap(), golden_value());
 }
 
-/// Rust sorts table keys by UTF-8 bytes; the C# writer sorts them by UTF-16
-/// code units. `\u{ff21}` (UTF-8 `EF BC A1`) and `\u{1d11e}` (UTF-8
-/// `F0 9D 84 9E`, UTF-16 `D834 DD1E`) land in opposite orders. This pins the
-/// Rust order; the C# suite pins its own order in `key_order.csharp.aval`.
+/// Table keys sort by their UTF-8 bytes. `\u{ff21}` (UTF-8 `EF BC A1`) and
+/// `\u{1d11e}` (UTF-8 `F0 9D 84 9E`, UTF-16 `D834 DD1E`) land in opposite
+/// orders under UTF-16 code-unit order. The C# writer must match this fixture
+/// byte for byte.
 fn key_order_value() -> Value {
     table(vec![
         ("\u{ff21}", Value::Integer(1)),
@@ -136,21 +136,4 @@ fn key_order_fixture_pins_utf8_byte_order() {
     // Header (6), table tag (1), count (4), key length (4): the first key.
     assert_eq!(&fixture[15..18], "\u{ff21}".as_bytes());
     assert_eq!(decode(&fixture).unwrap(), key_order_value());
-}
-
-#[test]
-fn csharp_key_order_fixture_decodes_but_fails_strict_keys() {
-    let bytes = fs::read(fixture_path("key_order.csharp.aval")).unwrap();
-    assert_eq!(decode(&bytes).unwrap(), key_order_value());
-
-    let mut position = 6;
-    let strict = ValueDecode {
-        entries: None,
-        strict_keys: true,
-    }
-    .decode(&bytes, &mut position);
-    assert!(
-        strict.is_err(),
-        "strict key order accepted the C# writer's UTF-16 key order"
-    );
 }
