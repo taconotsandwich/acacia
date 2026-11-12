@@ -2,7 +2,7 @@ use super::*;
 
 #[cfg(unix)]
 mod control;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod dependency_contract;
 
 fn write_importer_plugin(project_dir: &Path, key: &str, package_name: &str) {
