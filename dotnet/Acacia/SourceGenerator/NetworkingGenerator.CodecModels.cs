@@ -26,119 +26,13 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Acacia.SourceGenerator
 {
-    public partial class NetworkingGenerator     {
-
-        private static string EmitEncodeSimpleElement(string writer, string lhs, NetFieldKind kind)
-        {
-            switch (kind)
-            {
-                case NetFieldKind.U8: return $"{writer}.WriteU8({lhs});";
-                case NetFieldKind.I8: return $"{writer}.WriteI8({lhs});";
-                case NetFieldKind.U16: return $"{writer}.WriteU16({lhs});";
-                case NetFieldKind.I16: return $"{writer}.WriteI16({lhs});";
-                case NetFieldKind.U32: return $"{writer}.WriteU32({lhs});";
-                case NetFieldKind.I32: return $"{writer}.WriteI32({lhs});";
-                case NetFieldKind.U64: return $"{writer}.WriteU64({lhs});";
-                case NetFieldKind.I64: return $"{writer}.WriteI64({lhs});";
-                case NetFieldKind.F32: return $"{writer}.WriteF32({lhs});";
-                case NetFieldKind.F64: return $"{writer}.WriteF64({lhs});";
-                case NetFieldKind.Bool: return $"{writer}.WriteBool({lhs});";
-                case NetFieldKind.String: return $"{writer}.WriteString({lhs});";
-                default: return "/* unsupported element kind */";
-            }
-        }
-
-        private static string EmitDecodeStatement(string reader, string lhs, NetFieldInfo field, string indent)
-        {
-            switch (field.Kind)
-            {
-                case NetFieldKind.U8: return $"{lhs} = {reader}.ReadU8();";
-                case NetFieldKind.I8: return $"{lhs} = {reader}.ReadI8();";
-                case NetFieldKind.U16: return $"{lhs} = {reader}.ReadU16();";
-                case NetFieldKind.I16: return $"{lhs} = {reader}.ReadI16();";
-                case NetFieldKind.U32: return $"{lhs} = {reader}.ReadU32();";
-                case NetFieldKind.I32: return $"{lhs} = {reader}.ReadI32();";
-                case NetFieldKind.U64: return $"{lhs} = {reader}.ReadU64();";
-                case NetFieldKind.I64: return $"{lhs} = {reader}.ReadI64();";
-                case NetFieldKind.F32: return $"{lhs} = {reader}.ReadF32();";
-                case NetFieldKind.F64: return $"{lhs} = {reader}.ReadF64();";
-                case NetFieldKind.Bool: return $"{lhs} = {reader}.ReadBool();";
-                case NetFieldKind.String: return $"{lhs} = {reader}.ReadString();";
-                case NetFieldKind.Enum:
-                    return $"{lhs} = ({field.CodeType}){reader}.ReadEnumDiscriminant();";
-                case NetFieldKind.Array:
-                    {
-                        StringBuilder b = new StringBuilder();
-                        b.Append("{ int __c = ").Append(reader).Append(".ReadSeqLen(); ")
-                            .Append("if (__c > ").Append(reader).Append(".Remaining) throw new global::System.InvalidOperationException(\"Sequence exceeds remaining RPC payload.\"); ")
-                            .Append(lhs).Append(" = new ").Append(field.ElementCodeType).Append("[__c]; ")
-                            .Append("for (int __i = 0; __i < __c; __i++) ")
-                            .Append(EmitDecodeSimpleElement(reader, $"{lhs}[__i]", field.ElementKind!.Value, field.ElementCodeType))
-                            .Append(" }");
-                        return b.ToString();
-                    }
-                case NetFieldKind.List:
-                    {
-                        StringBuilder b = new StringBuilder();
-                        b.Append("{ int __c = ").Append(reader).Append(".ReadSeqLen(); ")
-                            .Append("if (__c > ").Append(reader).Append(".Remaining) throw new global::System.InvalidOperationException(\"Sequence exceeds remaining RPC payload.\"); ")
-                            .Append(lhs).Append(" = new ").Append(field.CodeType).Append("(__c); ")
-                            .Append("for (int __i = 0; __i < __c; __i++) { ")
-                            .Append(field.ElementCodeType).Append(" __e = default; ")
-                            .Append(EmitDecodeSimpleElement(reader, "__e", field.ElementKind!.Value, field.ElementCodeType))
-                            .Append(" ").Append(lhs).Append(".Add(__e); } }");
-                        return b.ToString();
-                    }
-                case NetFieldKind.OptionValue:
-                    {
-                        StringBuilder b = new StringBuilder();
-                        b.Append("{ if (").Append(reader).Append(".ReadOptionTag()) { ")
-                            .Append(field.ElementCodeType).Append(" __v = default; ")
-                            .Append(EmitDecodeSimpleElement(reader, "__v", field.ElementKind!.Value, field.ElementCodeType))
-                            .Append(" ").Append(lhs).Append(" = __v; } else { ").Append(lhs).Append(" = null; } }");
-                        return b.ToString();
-                    }
-                case NetFieldKind.Vector2:
-                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector2(__x, __y); }}";
-                case NetFieldKind.Vector3:
-                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector3(__x, __y, __z); }}";
-                case NetFieldKind.Vector4:
-                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector4(__x, __y, __z, __w); }}";
-                case NetFieldKind.Quaternion:
-                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Quaternion(__x, __y, __z, __w); }}";
-                case NetFieldKind.InputFrame:
-                    return $"{lhs} = {field.CodeType}.ReadRpc(ref {reader});";
-                default:
-                    return "/* unsupported field kind: " + field.Kind + " */";
-            }
-        }
-
-        private static string EmitDecodeSimpleElement(string reader, string lhs, NetFieldKind kind, string? codeType)
-        {
-            switch (kind)
-            {
-                case NetFieldKind.U8: return $"{lhs} = {reader}.ReadU8();";
-                case NetFieldKind.I8: return $"{lhs} = {reader}.ReadI8();";
-                case NetFieldKind.U16: return $"{lhs} = {reader}.ReadU16();";
-                case NetFieldKind.I16: return $"{lhs} = {reader}.ReadI16();";
-                case NetFieldKind.U32: return $"{lhs} = {reader}.ReadU32();";
-                case NetFieldKind.I32: return $"{lhs} = {reader}.ReadI32();";
-                case NetFieldKind.U64: return $"{lhs} = {reader}.ReadU64();";
-                case NetFieldKind.I64: return $"{lhs} = {reader}.ReadI64();";
-                case NetFieldKind.F32: return $"{lhs} = {reader}.ReadF32();";
-                case NetFieldKind.F64: return $"{lhs} = {reader}.ReadF64();";
-                case NetFieldKind.Bool: return $"{lhs} = {reader}.ReadBool();";
-                case NetFieldKind.String: return $"{lhs} = {reader}.ReadString();";
-                default: return "/* unsupported element kind */";
-            }
-        }
-
+    public partial class NetworkingGenerator
+    {
         // -----------------------------------------------------------------
         // Data classes
         // -----------------------------------------------------------------
@@ -158,6 +52,8 @@ namespace Acacia.SourceGenerator
             // Wire layout matches the Rust side's postcard sequential
             // f32 encoding for `glam::Vec2/3/4 / Quat`.
             Vector2, Vector3, Vector4, Quaternion,
+            // A [Serializable] struct with its own codec (NetworkingGenerator.Codecs.cs).
+            Struct,
             // A FixedStep frame the input generator emits, which writes and
             // reads itself (NetworkingGenerator.InputFrames.cs).
             InputFrame,
@@ -175,34 +71,18 @@ namespace Acacia.SourceGenerator
             ClientRpc,
         }
 
+        /// <summary>A message field or property and how it goes on the wire.</summary>
         private sealed class NetFieldInfo
         {
             public string Name { get; }
-            public NetFieldKind Kind { get; }
-            public NetFieldKind? ElementKind { get; }
             public bool IsProperty { get; }
-            public string? ElementCodeType { get; }
-            public string CodeType { get; }
-            public string? EnumUnderlying { get; }
-            /// <summary>An input frame's layout hash, which joins the RPC signature.</summary>
-            public ulong LayoutHash { get; set; }
+            public NetWireType Type { get; }
 
-            public NetFieldInfo(
-                string name,
-                NetFieldKind kind,
-                NetFieldKind? elementKind,
-                bool IsProperty,
-                string? elementCodeType,
-                string codeType,
-                string? enumUnderlying)
+            public NetFieldInfo(string name, bool isProperty, NetWireType type)
             {
                 Name = name;
-                Kind = kind;
-                ElementKind = elementKind;
-                this.IsProperty = IsProperty;
-                ElementCodeType = elementCodeType;
-                CodeType = codeType;
-                EnumUnderlying = enumUnderlying;
+                IsProperty = isProperty;
+                Type = type;
             }
         }
 
@@ -372,16 +252,25 @@ namespace Acacia.SourceGenerator
             /// no codec knows, which may be an input frame this compilation
             /// does not have yet.
             /// </summary>
-            public NetFieldInfo? Classification { get; }
+            public NetWireType? Classification { get; }
+            /// <summary>Why the wire cannot send the type, when it is unclassified.</summary>
+            public string UnsupportedReason { get; }
             /// <summary>The parameter's type as written, bound again for input frames.</summary>
             public TypeSyntax? TypeSyntax { get; }
             public Location Location { get; }
 
-            public RpcParameterInfo(string name, string codeType, NetFieldInfo? classification, TypeSyntax? typeSyntax, Location location)
+            public RpcParameterInfo(
+                string name,
+                string codeType,
+                NetWireType? classification,
+                string unsupportedReason,
+                TypeSyntax? typeSyntax,
+                Location location)
             {
                 Name = name;
                 CodeType = codeType;
                 Classification = classification;
+                UnsupportedReason = unsupportedReason;
                 TypeSyntax = typeSyntax;
                 Location = location;
             }
@@ -403,12 +292,15 @@ namespace Acacia.SourceGenerator
         {
             public string FieldName { get; }
             public string TypeDisplay { get; }
+            /// <summary>Why the wire cannot send the type.</summary>
+            public string Reason { get; }
             public Location Location { get; }
 
-            public NetFieldViolation(string fieldName, string typeDisplay, Location location)
+            public NetFieldViolation(string fieldName, string typeDisplay, string reason, Location location)
             {
                 FieldName = fieldName;
                 TypeDisplay = typeDisplay;
+                Reason = reason;
                 Location = location;
             }
         }
@@ -441,20 +333,22 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        // W8.5 A3: an RPC parameter whose type ClassifyNetField could not
-        // resolve. Surfaced as ACACIA104 below.
+        // An RPC parameter whose type the wire cannot send, surfaced as ACACIA104.
         private sealed class RpcParamViolation
         {
             public string ParamName { get; }
             public string MethodName { get; }
             public string TypeDisplay { get; }
+            /// <summary>Why the wire cannot send the type.</summary>
+            public string Reason { get; }
             public Location Location { get; }
 
-            public RpcParamViolation(string paramName, string methodName, string typeDisplay, Location location)
+            public RpcParamViolation(string paramName, string methodName, string typeDisplay, string reason, Location location)
             {
                 ParamName = paramName;
                 MethodName = methodName;
                 TypeDisplay = typeDisplay;
+                Reason = reason;
                 Location = location;
             }
         }

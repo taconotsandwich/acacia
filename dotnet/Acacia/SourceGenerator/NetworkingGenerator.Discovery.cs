@@ -116,6 +116,7 @@ namespace Acacia.SourceGenerator
             List<RpcMethodInfo> rpcMethods = new List<RpcMethodInfo>();
             List<SideMethodInfo> sideMethods = new List<SideMethodInfo>();
             List<RpcMethodViolation> rpcReturnViolations = new List<RpcMethodViolation>();
+            var classifier = new NetTypeClassifier(ctx.SemanticModel.Compilation);
             foreach (ISymbol member in symbol.GetMembers())
             {
                 if (member is not IMethodSymbol method) continue;
@@ -210,8 +211,9 @@ namespace Acacia.SourceGenerator
                             ? p.Locations[0]
                             : (method.Locations.Length > 0 ? method.Locations[0] : decl.Identifier.GetLocation());
                         TypeSyntax? typeSyntax = (p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax)?.Type;
+                        NetWireType? wire = classifier.ClassifyParameter(p.Type, out string reason);
                         parameters.Add(new RpcParameterInfo(
-                            p.Name, p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), ClassifyNetField(p.Name, p.Type, null), typeSyntax, ploc));
+                            p.Name, p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), wire, reason, typeSyntax, ploc));
                     }
 
                     // Path-hash the dispatch id: "{Namespace}::{Class}::{Method}".
@@ -365,6 +367,11 @@ namespace Acacia.SourceGenerator
                 EmitMessageHelper(sb, msg);
                 sb.AppendLine();
             }
+            EmitStructCodecs(sb, CollectStructCodecs(
+                messages.SelectMany(message => message.Fields.Select(field => field.Type))
+                    .Concat(scripts.SelectMany(script => script.RpcMethods)
+                        .SelectMany(method => method.Parameters)
+                        .Select(parameter => parameter.Classification!))));
 
             // Central registration class.
             sb.AppendLine("    /// <summary>");

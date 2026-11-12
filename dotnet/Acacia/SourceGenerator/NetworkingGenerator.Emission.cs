@@ -271,7 +271,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            PostcardWriter w = new PostcardWriter(64);");
             foreach (NetFieldInfo f in m.Fields)
             {
-                sb.AppendLine("            " + EmitEncodeStatement("w", "message." + f.Name, f, indent: ""));
+                sb.AppendLine("            " + EmitEncodeStatement("w", "message." + f.Name, f.Type, f.Name));
             }
             sb.AppendLine("            return w.ToArray();");
             sb.AppendLine("        }");
@@ -282,73 +282,13 @@ namespace Acacia.SourceGenerator
             sb.AppendLine($"            {m.CodeQualifiedName} result = default!;");
             foreach (NetFieldInfo f in m.Fields)
             {
-                sb.AppendLine("            " + EmitDecodeStatement("r", "result." + f.Name, f, indent: ""));
+                sb.AppendLine("            " + EmitDecodeStatement("r", "result." + f.Name, f.Type));
             }
             sb.AppendLine("            if (!r.IsExhausted)");
             sb.AppendLine($"                throw new global::System.InvalidOperationException(\"PostcardReader: trailing bytes after {GeneratorStrings.LiteralBody(m.FullyQualifiedName)}.\");");
             sb.AppendLine("            return result;");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
-        }
-
-        // -----------------------------------------------------------------
-        // Encode / decode statement emission
-        // -----------------------------------------------------------------
-
-        private static string EmitEncodeStatement(string writer, string lhs, NetFieldInfo field, string indent)
-        {
-            switch (field.Kind)
-            {
-                case NetFieldKind.U8: return $"{writer}.WriteU8({lhs});";
-                case NetFieldKind.I8: return $"{writer}.WriteI8({lhs});";
-                case NetFieldKind.U16: return $"{writer}.WriteU16({lhs});";
-                case NetFieldKind.I16: return $"{writer}.WriteI16({lhs});";
-                case NetFieldKind.U32: return $"{writer}.WriteU32({lhs});";
-                case NetFieldKind.I32: return $"{writer}.WriteI32({lhs});";
-                case NetFieldKind.U64: return $"{writer}.WriteU64({lhs});";
-                case NetFieldKind.I64: return $"{writer}.WriteI64({lhs});";
-                case NetFieldKind.F32: return $"{writer}.WriteF32({lhs});";
-                case NetFieldKind.F64: return $"{writer}.WriteF64({lhs});";
-                case NetFieldKind.Bool: return $"{writer}.WriteBool({lhs});";
-                case NetFieldKind.String: return $"{writer}.WriteString({lhs});";
-                case NetFieldKind.Enum:
-                    return $"{writer}.WriteEnumDiscriminant(global::System.Convert.ToUInt32({lhs}));";
-                case NetFieldKind.Array:
-                case NetFieldKind.List:
-                    {
-                        string countExpr = field.Kind == NetFieldKind.Array ? $"{lhs}.Length" : $"{lhs}.Count";
-                        StringBuilder b = new StringBuilder();
-                        b.Append("{ if (").Append(lhs).Append(" is null) throw new global::System.InvalidOperationException(\"NetMessage field '")
-                            .Append(GeneratorStrings.LiteralBody(field.Name)).Append("' is null.\"); ")
-                            .Append("var __c = ").Append(countExpr).Append("; ")
-                            .Append(writer).Append(".WriteSeqLen(__c); ")
-                            .Append("if (__c > 0) for (int __i = 0; __i < __c; __i++) ")
-                            .Append(EmitEncodeSimpleElement(writer, $"{lhs}[__i]", field.ElementKind!.Value))
-                            .Append(" }");
-                        return b.ToString();
-                    }
-                case NetFieldKind.OptionValue:
-                    {
-                        StringBuilder b = new StringBuilder();
-                        b.Append("{ if (").Append(lhs).Append(".HasValue) { ")
-                            .Append(writer).Append(".WriteOptionTag(true); ")
-                            .Append(EmitEncodeSimpleElement(writer, $"{lhs}.Value", field.ElementKind!.Value))
-                            .Append(" } else { ").Append(writer).Append(".WriteOptionTag(false); } }");
-                        return b.ToString();
-                    }
-                case NetFieldKind.Vector2:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); }}";
-                case NetFieldKind.Vector3:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); }}";
-                case NetFieldKind.Vector4:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
-                case NetFieldKind.Quaternion:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
-                case NetFieldKind.InputFrame:
-                    return $"{lhs}.WriteRpc(ref {writer});";
-                default:
-                    return "/* unsupported field kind: " + field.Kind + " */";
-            }
         }
     }
 }

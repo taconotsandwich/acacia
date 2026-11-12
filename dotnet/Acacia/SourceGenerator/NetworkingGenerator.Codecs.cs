@@ -1,0 +1,209 @@
+// Encode and decode statements for one wire type, and the NetworkCodecs class
+// that holds one Write_/Read_ pair per [Serializable] struct a message or RPC
+// sends. A struct is the plain concatenation of its fields in declaration
+// order, as postcard writes a Rust struct. A sequence never directly holds a
+// sequence and an option holds a value type, so the loop locals of nested
+// statements never meet: a struct inside a sequence goes through its own
+// codec method.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+namespace Acacia.SourceGenerator
+{
+    public partial class NetworkingGenerator
+    {
+        private const string CodecClass = "global::Acacia.Engine.Generated.NetworkCodecs";
+
+        /// <summary>Writes <paramref name="lhs"/>, the field or parameter <paramref name="name"/>, to <paramref name="writer"/>.</summary>
+        private static string EmitEncodeStatement(string writer, string lhs, NetWireType type, string name)
+        {
+            switch (type.Kind)
+            {
+                case NetFieldKind.U8: return $"{writer}.WriteU8({lhs});";
+                case NetFieldKind.I8: return $"{writer}.WriteI8({lhs});";
+                case NetFieldKind.U16: return $"{writer}.WriteU16({lhs});";
+                case NetFieldKind.I16: return $"{writer}.WriteI16({lhs});";
+                case NetFieldKind.U32: return $"{writer}.WriteU32({lhs});";
+                case NetFieldKind.I32: return $"{writer}.WriteI32({lhs});";
+                case NetFieldKind.U64: return $"{writer}.WriteU64({lhs});";
+                case NetFieldKind.I64: return $"{writer}.WriteI64({lhs});";
+                case NetFieldKind.F32: return $"{writer}.WriteF32({lhs});";
+                case NetFieldKind.F64: return $"{writer}.WriteF64({lhs});";
+                case NetFieldKind.Bool: return $"{writer}.WriteBool({lhs});";
+                case NetFieldKind.String: return $"{writer}.WriteString({lhs});";
+                case NetFieldKind.Enum:
+                    return $"{writer}.WriteEnumDiscriminant(global::System.Convert.ToUInt32({lhs}));";
+                case NetFieldKind.Array:
+                case NetFieldKind.List:
+                    {
+                        string countExpr = type.Kind == NetFieldKind.Array ? $"{lhs}.Length" : $"{lhs}.Count";
+                        StringBuilder b = new StringBuilder();
+                        b.Append("{ if (").Append(lhs).Append(" is null) throw new global::System.InvalidOperationException(\"NetMessage field '")
+                            .Append(GeneratorStrings.LiteralBody(name)).Append("' is null.\"); ")
+                            .Append("var __c = ").Append(countExpr).Append("; ")
+                            .Append(writer).Append(".WriteSeqLen(__c); ")
+                            .Append("if (__c > 0) for (int __i = 0; __i < __c; __i++) ")
+                            .Append(EmitEncodeStatement(writer, $"{lhs}[__i]", type.Element!, name))
+                            .Append(" }");
+                        return b.ToString();
+                    }
+                case NetFieldKind.OptionValue:
+                    {
+                        StringBuilder b = new StringBuilder();
+                        b.Append("{ if (").Append(lhs).Append(".HasValue) { ")
+                            .Append(writer).Append(".WriteOptionTag(true); ")
+                            .Append(EmitEncodeStatement(writer, $"{lhs}.Value", type.Element!, name))
+                            .Append(" } else { ").Append(writer).Append(".WriteOptionTag(false); } }");
+                        return b.ToString();
+                    }
+                case NetFieldKind.Vector2:
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); }}";
+                case NetFieldKind.Vector3:
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); }}";
+                case NetFieldKind.Vector4:
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
+                case NetFieldKind.Quaternion:
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
+                case NetFieldKind.Struct:
+                    return $"{CodecClass}.Write_{type.Struct!.Name}(ref {writer}, {lhs});";
+                case NetFieldKind.InputFrame:
+                    return $"{lhs}.WriteRpc(ref {writer});";
+                default:
+                    throw new InvalidOperationException("No encoder for wire kind " + type.Kind + ".");
+            }
+        }
+
+        /// <summary>Reads a value of <paramref name="type"/> from <paramref name="reader"/> into <paramref name="lhs"/>.</summary>
+        private static string EmitDecodeStatement(string reader, string lhs, NetWireType type)
+        {
+            switch (type.Kind)
+            {
+                case NetFieldKind.U8: return $"{lhs} = {reader}.ReadU8();";
+                case NetFieldKind.I8: return $"{lhs} = {reader}.ReadI8();";
+                case NetFieldKind.U16: return $"{lhs} = {reader}.ReadU16();";
+                case NetFieldKind.I16: return $"{lhs} = {reader}.ReadI16();";
+                case NetFieldKind.U32: return $"{lhs} = {reader}.ReadU32();";
+                case NetFieldKind.I32: return $"{lhs} = {reader}.ReadI32();";
+                case NetFieldKind.U64: return $"{lhs} = {reader}.ReadU64();";
+                case NetFieldKind.I64: return $"{lhs} = {reader}.ReadI64();";
+                case NetFieldKind.F32: return $"{lhs} = {reader}.ReadF32();";
+                case NetFieldKind.F64: return $"{lhs} = {reader}.ReadF64();";
+                case NetFieldKind.Bool: return $"{lhs} = {reader}.ReadBool();";
+                case NetFieldKind.String: return $"{lhs} = {reader}.ReadString();";
+                case NetFieldKind.Enum:
+                    return $"{lhs} = ({type.CodeType}){reader}.ReadEnumDiscriminant();";
+                case NetFieldKind.Array:
+                    {
+                        StringBuilder b = new StringBuilder();
+                        b.Append("{ int __c = ").Append(reader).Append(".ReadSeqLen(); ")
+                            .Append("if (__c > ").Append(reader).Append(".Remaining) throw new global::System.InvalidOperationException(\"Sequence exceeds remaining RPC payload.\"); ")
+                            .Append(lhs).Append(" = new ").Append(type.Element!.CodeType).Append("[__c]; ")
+                            .Append("for (int __i = 0; __i < __c; __i++) ")
+                            .Append(EmitDecodeStatement(reader, $"{lhs}[__i]", type.Element))
+                            .Append(" }");
+                        return b.ToString();
+                    }
+                case NetFieldKind.List:
+                    {
+                        StringBuilder b = new StringBuilder();
+                        b.Append("{ int __c = ").Append(reader).Append(".ReadSeqLen(); ")
+                            .Append("if (__c > ").Append(reader).Append(".Remaining) throw new global::System.InvalidOperationException(\"Sequence exceeds remaining RPC payload.\"); ")
+                            .Append(lhs).Append(" = new ").Append(type.CodeType).Append("(__c); ")
+                            .Append("for (int __i = 0; __i < __c; __i++) { ")
+                            .Append(type.Element!.CodeType).Append(" __e = default; ")
+                            .Append(EmitDecodeStatement(reader, "__e", type.Element))
+                            .Append(" ").Append(lhs).Append(".Add(__e); } }");
+                        return b.ToString();
+                    }
+                case NetFieldKind.OptionValue:
+                    {
+                        StringBuilder b = new StringBuilder();
+                        b.Append("{ if (").Append(reader).Append(".ReadOptionTag()) { ")
+                            .Append(type.Element!.CodeType).Append(" __v = default; ")
+                            .Append(EmitDecodeStatement(reader, "__v", type.Element))
+                            .Append(" ").Append(lhs).Append(" = __v; } else { ").Append(lhs).Append(" = null; } }");
+                        return b.ToString();
+                    }
+                case NetFieldKind.Vector2:
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector2(__x, __y); }}";
+                case NetFieldKind.Vector3:
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector3(__x, __y, __z); }}";
+                case NetFieldKind.Vector4:
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector4(__x, __y, __z, __w); }}";
+                case NetFieldKind.Quaternion:
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Quaternion(__x, __y, __z, __w); }}";
+                case NetFieldKind.Struct:
+                    return $"{lhs} = {CodecClass}.Read_{type.Struct!.Name}(ref {reader});";
+                case NetFieldKind.InputFrame:
+                    return $"{lhs} = {type.CodeType}.ReadRpc(ref {reader});";
+                default:
+                    throw new InvalidOperationException("No decoder for wire kind " + type.Kind + ".");
+            }
+        }
+
+        /// <summary>Every struct codec the given wire types reach, ordered by codec name.</summary>
+        private static List<NetStructCodec> CollectStructCodecs(IEnumerable<NetWireType> roots)
+        {
+            var found = new Dictionary<string, NetStructCodec>(StringComparer.Ordinal);
+            var pending = new Stack<NetWireType>(roots);
+            while (pending.Count != 0)
+            {
+                NetWireType type = pending.Pop();
+                if (type.Element != null)
+                    pending.Push(type.Element);
+                if (type.Struct != null && !found.ContainsKey(type.Struct.Name))
+                {
+                    found.Add(type.Struct.Name, type.Struct);
+                    foreach (NetStructField field in type.Struct.Fields)
+                        pending.Push(field.Type);
+                }
+            }
+            return found.Values.OrderBy(codec => codec.Name, StringComparer.Ordinal).ToList();
+        }
+
+        /// <summary>The NetworkCodecs class, or nothing when no message or RPC sends a struct.</summary>
+        private static void EmitStructCodecs(StringBuilder sb, List<NetStructCodec> codecs)
+        {
+            if (codecs.Count == 0)
+                return;
+            sb.AppendLine("    /// <summary>Postcard codecs of the [Serializable] structs messages and RPCs send.</summary>");
+            sb.AppendLine("    internal static class NetworkCodecs");
+            sb.AppendLine("    {");
+            foreach (NetStructCodec codec in codecs)
+            {
+                sb.AppendLine($"        internal static void Write_{codec.Name}(ref PostcardWriter writer, {codec.CodeType} value)");
+                sb.AppendLine("        {");
+                foreach (NetStructField field in codec.Fields)
+                    sb.AppendLine("            " + EmitEncodeStatement("writer", FieldAccess(codec, field), field.Type, field.Name));
+                sb.AppendLine("        }");
+                sb.AppendLine();
+                sb.AppendLine($"        internal static {codec.CodeType} Read_{codec.Name}(ref PostcardReader reader)");
+                sb.AppendLine("        {");
+                sb.AppendLine($"            {codec.CodeType} value = default;");
+                foreach (NetStructField field in codec.Fields)
+                    sb.AppendLine("            " + EmitDecodeStatement("reader", FieldAccess(codec, field), field.Type));
+                sb.AppendLine("            return value;");
+                sb.AppendLine("        }");
+                sb.AppendLine();
+                foreach (NetStructField field in codec.Fields.Where(field => !field.Accessible))
+                {
+                    sb.AppendLine($"        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = \"{GeneratorStrings.LiteralBody(field.Name)}\")]");
+                    sb.AppendLine($"        private static extern ref {field.Type.CodeType} {AccessorName(codec, field)}(ref {codec.CodeType} value);");
+                    sb.AppendLine();
+                }
+            }
+            sb.AppendLine("    }");
+            sb.AppendLine();
+        }
+
+        /// <summary>The field of the codec's <c>value</c>, through its accessor when generated code cannot name it.</summary>
+        private static string FieldAccess(NetStructCodec codec, NetStructField field) =>
+            field.Accessible ? "value.@" + field.Name : AccessorName(codec, field) + "(ref value)";
+
+        private static string AccessorName(NetStructCodec codec, NetStructField field) =>
+            "Field_" + codec.Name + "_" + GeneratorNaming.Mangle(field.Name);
+    }
+}
