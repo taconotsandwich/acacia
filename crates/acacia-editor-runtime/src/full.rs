@@ -292,7 +292,8 @@ impl RuntimePlayBackend {
     /// Rust scripts they carry, returning the loaded package names for the play
     /// log. Prebuilt dev dylibs only (no build-on-play); a missing artifact is a
     /// fatal, actionable [`PlayError`] surfaced through the normal enter-failure
-    /// path. See `project_config::resolve_native_plugins`.
+    /// path, as is a shipped library missing for this target or not matching it.
+    /// See `project_config::resolve_native_plugins`.
     ///
     /// Without the `native-play` feature this build carries no plugin loader at
     /// all, and a project that declares native plugins is refused rather than
@@ -303,8 +304,9 @@ impl RuntimePlayBackend {
         project_root: &Path,
     ) -> Result<Vec<String>, PlayError> {
         let plugins = project_config::resolve_native_plugins(project_root)?;
+        let prebuilt = project_config::resolve_prebuilt_plugins(project_root)?;
         #[cfg(not(feature = "native-play"))]
-        if plugins.is_empty() {
+        if plugins.is_empty() && prebuilt.is_empty() {
             return Ok(Vec::new());
         }
         #[cfg(not(feature = "native-play"))]
@@ -317,6 +319,7 @@ impl RuntimePlayBackend {
             plugins
                 .iter()
                 .map(|plugin| plugin.package_name.as_str())
+                .chain(prebuilt.iter().map(|plugin| plugin.key.as_str()))
                 .collect::<Vec<_>>()
                 .join(", ")
         )));
@@ -326,11 +329,12 @@ impl RuntimePlayBackend {
             // script-output dir), so a later project load lists these Rust scripts in
             // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
             let scripts_dir = project_root.join(SCRIPTS_DIR);
-            native_play::load_and_wire(app, &plugins)?;
+            native_play::load_and_wire(app, &plugins, &prebuilt)?;
             native_play::write_manifest(app, &scripts_dir).map_err(PlayError::backend)?;
             Ok(plugins
                 .into_iter()
                 .map(|plugin| plugin.package_name)
+                .chain(prebuilt.into_iter().map(|plugin| plugin.key))
                 .collect())
         }
     }
