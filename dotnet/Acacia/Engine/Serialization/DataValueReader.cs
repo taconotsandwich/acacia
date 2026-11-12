@@ -9,6 +9,42 @@ namespace Acacia.Engine.Serialization;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class DataValueReader
 {
+    // The strict scalar readers generated data-asset code calls. An integer field takes
+    // only an integer in range: no text, no fractions. A float field takes an integer or
+    // a number and must stay finite. A bool takes only a bool, a string only a string.
+
+    public static int ToInt32(object value) =>
+        (int)IntegerInRange(value, int.MinValue, int.MaxValue, "Int32");
+
+    public static long ToInt64(object value) =>
+        value is long number ? number : throw Expected("an integer", value);
+
+    public static byte ToByte(object value) =>
+        (byte)IntegerInRange(value, byte.MinValue, byte.MaxValue, "Byte");
+
+    public static float ToSingle(object value)
+    {
+        float number = (float)ToDouble(value);
+        return float.IsFinite(number) ? number : throw Expected("a number in Single range", value);
+    }
+
+    public static double ToDouble(object value)
+    {
+        double number = value switch
+        {
+            long integer => integer,
+            double real => real,
+            _ => throw Expected("a number", value),
+        };
+        return double.IsFinite(number) ? number : throw Expected("a finite number", value);
+    }
+
+    public static bool ToBoolean(object value) =>
+        value is bool flag ? flag : throw Expected("true or false", value);
+
+    public static string ToString(object value) =>
+        value as string ?? throw Expected("a string", value);
+
     public static System.Numerics.Vector2 ToVector2(object value)
     {
         var list = RequireArray(value, 2, nameof(ToVector2));
@@ -215,6 +251,19 @@ public static class DataValueReader
                 throw new FormatException($"Unknown field '{key}' in data table for '{typeName}'.");
         }
     }
+
+    private static long IntegerInRange(object value, long least, long most, string type)
+    {
+        long number = ToInt64(value);
+        return number >= least && number <= most
+            ? number
+            : throw Expected(
+                $"an integer in {type} range ({least.ToString(CultureInfo.InvariantCulture)} to {most.ToString(CultureInfo.InvariantCulture)})",
+                value);
+    }
+
+    private static FormatException Expected(string expected, object? value) =>
+        new($"Expected {expected}, found {Describe(value)}.");
 
     /// <summary>Shows a decoded value with its kind, for error messages.</summary>
     private static string Describe(object? value) => value switch
