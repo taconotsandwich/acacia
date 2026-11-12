@@ -50,7 +50,9 @@ public class BinaryValueReaderTests
                 ("columns", c => c.Int(4)),
                 ("rows", r => r.Int(8))))));
 
-        var (tomlType, tomlFields) = TomlReader.Parse(toml);
+        var tomlFields = TestDataPayload.ParseToml(toml);
+        string tomlType = Assert.IsType<string>(tomlFields["type"]);
+        tomlFields.Remove("type");
         var (binaryType, binaryFields) = BinaryValueReader.Parse(binary);
 
         Assert.Equal("WeaponStats", binaryType);
@@ -75,8 +77,8 @@ public class BinaryValueReaderTests
     [Fact]
     public void Parse_RootTypeIsEnvelope_NestedTypeKeyStaysInTable()
     {
-        // Parity with TomlReader: only the root `type` is the asset-type envelope; a `type` key
-        // inside a nested table is ordinary data and must survive.
+        // Only the root `type` is the asset-type envelope; a `type` key inside a nested table is
+        // ordinary data and must survive.
         byte[] binary = Aval.Document(a => a.Table(
             ("type", v => v.Str("InputActionMapAsset")),
             ("Move", v => v.Table(
@@ -92,7 +94,7 @@ public class BinaryValueReaderTests
     }
 
     [Fact]
-    public void Parse_ScalarValueTypesBoxLikeTomlReader()
+    public void Parse_ScalarValueTypesBoxLikeToml()
     {
         byte[] binary = Aval.Document(a => a.Table(
             ("type", v => v.Str("T")),
@@ -204,7 +206,7 @@ public class BinaryValueReaderTests
     [Fact]
     public void Parse_DatetimeTag_Throws()
     {
-        // TomlReader has no datetime value type; the binary reader rejects the tag for parity.
+        // Data-asset fields are never datetimes; the binary reader rejects the tag.
         byte[] payload = Header()
             .Concat(new byte[] { TagTable }).Concat(U32(1))
             .Concat(Str32("when")).Concat(new byte[] { TagDatetime }).Concat(Str32("1979-05-27"))

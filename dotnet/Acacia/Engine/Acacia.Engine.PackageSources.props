@@ -206,7 +206,6 @@
     <Compile Include="Serialization/ScriptCollectionCodec.cs" />
     <Compile Include="Serialization/ScriptSerializer.Types.cs" />
     <Compile Include="Serialization/ScriptSerializer.cs" />
-    <Compile Include="Serialization/TomlReader.cs" />
     <Compile Include="Serialization/UuidConvert.cs" />
     <Compile Include="SerializeFieldAttribute.cs" />
     <Compile Include="SpawnOptions.cs" />

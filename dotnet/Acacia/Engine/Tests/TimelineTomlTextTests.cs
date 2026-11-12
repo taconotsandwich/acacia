@@ -278,7 +278,7 @@ public class TimelineTomlTextTests
     /// followed by the timeline payload, with each track stamped a <c>binding</c> slot and
     /// each clip given a default keyframe ramp + <c>interpolation</c>. The asset layer
     /// splits the envelope <c>type</c> from the payload (see
-    /// <c>TomlReader.Parse</c>'s <c>(typeName, fields)</c> return); the timeline loader
+    /// <c>BinaryValueReader.Parse</c>'s <c>(typeName, fields)</c> return); the timeline loader
     /// consumes only the payload. This asserts the editor-authored payload satisfies the
     /// strict loader -- no schema/binding/keyframe drift.
     /// </summary>
