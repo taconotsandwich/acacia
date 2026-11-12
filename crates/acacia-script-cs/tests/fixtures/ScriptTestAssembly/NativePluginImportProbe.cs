@@ -24,6 +24,24 @@ public partial class NativePluginImportProbe : AcaciaScript, IAwake
     public int GeneratedValue;
     public int ErrorRead;
 
+    /// <summary>
+    /// Calls the plugin's <c>add</c> for a host that reaches this assembly directly
+    /// rather than through a script, as a packaged player does. Returns
+    /// <see cref="int.MinValue"/> when the import does not resolve.
+    /// </summary>
+    [UnmanagedCallersOnly]
+    public static int AddFromHost(int a, int b)
+    {
+        try
+        {
+            return add(a, b);
+        }
+        catch (System.DllNotFoundException)
+        {
+            return int.MinValue;
+        }
+    }
+
     public void Awake()
     {
         Sum = add(2, 3);

@@ -2,17 +2,20 @@
 use acacia_app::App;
 
 /// Tell C#'s import resolver about the plugins already loaded, and any to come.
+///
+/// `assembly` has to reach the scripts' load context: see
+/// `CoreClrHost::plugin_library_hooks`.
 #[cfg(all(
     not(target_arch = "wasm32"),
     feature = "scripting",
     any(feature = "native-plugin-dylib", feature = "native-plugin-embedded")
 ))]
-pub(super) fn connect_coreclr_plugin_imports(
+pub(crate) fn connect_coreclr_plugin_imports(
     app: &mut App,
     host: &acacia_script_cs::hosting::bridge::CoreClrHost,
-    engine_dll: &std::path::Path,
+    assembly: &std::path::Path,
 ) -> Result<(), acacia_script_cs::hosting::runtime::ScriptingError> {
-    let (register, unregister) = host.plugin_library_hooks(engine_dll)?;
+    let (register, unregister) = host.plugin_library_hooks(assembly)?;
     app.connect_plugin_library_notifier(acacia_app::app::PluginLibraryNotifier {
         register: Some(register),
         unregister: Some(unregister),

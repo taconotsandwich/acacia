@@ -113,3 +113,53 @@ fn managed_play_imports_a_plugin_loaded_before_scripting() {
 
     crate::teardown_managed_play(&mut app.world).unwrap();
 }
+
+/// A packaged player reaches the game assembly through hostfxr by its path, and
+/// the CLR gives that assembly a load context of its own, with its own copy of
+/// the engine and so of the import resolver's table. Hooks resolved through the
+/// engine DLL fill a different copy, and the game's imports never see the plugin.
+#[test]
+fn player_imports_reach_plugins_through_the_game_assembly() {
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
+    crate::retain_managed_pinvoke_exports();
+    let plugin = super::super::native_plugins::build_fixture();
+    let scripts_dir = build_managed_reference_scripts().path();
+    let assembly = scripts_dir.join("ScriptTestAssembly.dll");
+    let engine_dll = scripts_dir.join("Acacia.Engine.dll");
+    let host = crate::coreclr_host::shared_coreclr_host(
+        &scripts_dir.join("ScriptTestAssembly.runtimeconfig.json"),
+        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
+    )
+    .expect("start CoreCLR");
+    // SAFETY: `AddFromHost` is `[UnmanagedCallersOnly] int (int, int)`, and it
+    // turns a failed import into a value, so any arguments are sound.
+    let add_from_host: extern "C" fn(i32, i32) -> i32 = unsafe {
+        host.runtime().get_function_pointer(
+            &assembly,
+            "ScriptTestAssembly.NativePluginImportProbe, ScriptTestAssembly",
+            "AddFromHost",
+        )
+    }
+    .expect("resolve AddFromHost");
+
+    let mut app = acacia_app::App::new();
+    app.load_dylib_plugin("test_plugin", &plugin)
+        .expect("load the plugin before scripting, as a player does");
+
+    crate::managed_scripts::connect_coreclr_plugin_imports(&mut app, host, &engine_dll)
+        .expect("connect through the engine DLL");
+    assert_eq!(
+        add_from_host(2, 3),
+        i32::MIN,
+        "hooks from the engine DLL's load context should not reach the game assembly"
+    );
+
+    crate::managed_scripts::connect_coreclr_plugin_imports(&mut app, host, &assembly)
+        .expect("connect through the game assembly");
+    assert_eq!(
+        add_from_host(2, 3),
+        5,
+        "hooks from the game assembly's load context should reach its imports"
+    );
+}

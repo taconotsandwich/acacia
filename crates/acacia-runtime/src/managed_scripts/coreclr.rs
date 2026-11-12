@@ -63,9 +63,10 @@ pub(super) fn load_coreclr_scripts(
             ));
         }
     };
+    // The CLR gives the game assembly a load context of its own, with its own
+    // copy of the engine, so the plugin hooks come through the game assembly.
     #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
-    if let Err(error) =
-        super::native_plugins::connect_coreclr_plugin_imports(app, host, &engine_dll)
+    if let Err(error) = super::native_plugins::connect_coreclr_plugin_imports(app, host, &assembly)
     {
         super::play::cancel_managed_play_session_start(&mut app.world, owner);
         return Err(format!(

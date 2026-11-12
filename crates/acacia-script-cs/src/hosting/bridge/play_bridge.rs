@@ -9,9 +9,14 @@ use crate::hosting::runtime::ScriptingError;
 
 impl CoreClrHost {
     /// The managed hooks that tell the import resolver where a native plugin is.
+    ///
+    /// The resolver's table lives in the engine assembly, and each load context
+    /// has its own copy of it. Pass the assembly whose load context holds the
+    /// scripts: hooks resolved through any other path fill a table those
+    /// scripts never read.
     pub fn plugin_library_hooks(
         &self,
-        engine_dll: &Path,
+        assembly: &Path,
     ) -> Result<(RegisterPluginLibraryFn, UnregisterPluginLibraryFn), ScriptingError> {
         let script_bridge = managed_types::SCRIPT_BRIDGE;
         // SAFETY: `ScriptBridge.RegisterPluginLibrary` and `UnregisterPluginLibrary`
@@ -20,11 +25,11 @@ impl CoreClrHost {
         unsafe {
             let register = self
                 .runtime
-                .get_function_pointer(engine_dll, script_bridge, "RegisterPluginLibrary")
+                .get_function_pointer(assembly, script_bridge, "RegisterPluginLibrary")
                 .map_err(callback_error(script_bridge, "RegisterPluginLibrary"))?;
             let unregister = self
                 .runtime
-                .get_function_pointer(engine_dll, script_bridge, "UnregisterPluginLibrary")
+                .get_function_pointer(assembly, script_bridge, "UnregisterPluginLibrary")
                 .map_err(callback_error(script_bridge, "UnregisterPluginLibrary"))?;
             Ok((register, unregister))
         }
