@@ -41,13 +41,13 @@ public static partial class Audio
 
     public static AudioEventInstance PlayEventAt3D(AudioEventAsset asset, Vector3 position, in AudioEventPlayOptions options = default)
     {
-        AudioGuards.RequireFinite(position, nameof(position));
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
         return PlayEventCore(asset, options, instance => instance.SetPosition3D(position));
     }
 
     public static AudioEventInstance PlayEventAt2D(AudioEventAsset asset, Vector2 position, in AudioEventPlayOptions options = default)
     {
-        AudioGuards.RequireFinite(position, nameof(position));
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
         return PlayEventCore(asset, options, instance => instance.SetPosition2D(position));
     }
 
@@ -60,7 +60,7 @@ public static partial class Audio
     public static unsafe void SetGlobalParameter(string name, float value)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
-        AudioGuards.RequireFinite(value, nameof(value));
+        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         fixed (byte* data = bytes)
             AudioInterop.Check(NativeMethods.acacia_audio_set_global_parameter((IntPtr)data, bytes.Length, value), "Audio global parameter change failed");
     }

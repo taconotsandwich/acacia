@@ -1,66 +1,40 @@
 #nullable enable
 
-using System.Numerics;
-
 namespace Acacia.Engine;
 
 internal static class AudioGuards
 {
-    internal static void RequireFinite(float value, string name)
-    {
-        if (!float.IsFinite(value))
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite.");
-    }
-
-    internal static void RequireFinite(double value, string name)
-    {
-        if (!double.IsFinite(value))
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite.");
-    }
-
-    internal static void RequireFinite(Vector2 value, string name)
-    {
-        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite components.");
-    }
-
-    internal static void RequireFinite(Vector3 value, string name)
-    {
-        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z))
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite components.");
-    }
-
     internal static void RequireNonNegative(float value, string name)
     {
-        RequireFinite(value, name);
+        RuntimeReferenceGuards.RequireFinite(value, name);
         if (value < 0f)
             throw new ArgumentOutOfRangeException(name, value, $"{name} must be non-negative.");
     }
 
     internal static void RequireNonNegative(double value, string name)
     {
-        RequireFinite(value, name);
+        RuntimeReferenceGuards.RequireFinite(value, name);
         if (value < 0.0)
             throw new ArgumentOutOfRangeException(name, value, $"{name} must be non-negative.");
     }
 
     internal static void RequirePositive(float value, string name)
     {
-        RequireFinite(value, name);
+        RuntimeReferenceGuards.RequireFinite(value, name);
         if (value <= 0f)
             throw new ArgumentOutOfRangeException(name, value, $"{name} must be positive.");
     }
 
     internal static void RequireMasterVolume(float value, string name)
     {
-        RequireFinite(value, name);
+        RuntimeReferenceGuards.RequireFinite(value, name);
         if (value is < 0f or > 1f)
             throw new ArgumentOutOfRangeException(name, value, $"{name} must be between 0.0 and 1.0.");
     }
 
     internal static void RequirePan(float value, string name)
     {
-        RequireFinite(value, name);
+        RuntimeReferenceGuards.RequireFinite(value, name);
         if (value is < -1f or > 1f)
             throw new ArgumentOutOfRangeException(name, value, $"{name} must be between -1.0 and 1.0.");
     }
@@ -85,7 +59,7 @@ internal static class AudioGuards
     internal static AudioAttenuation RequireAttenuation(AudioAttenuation attenuation, string name)
     {
         RequirePositive(attenuation.MinDistance, $"{name}.{nameof(AudioAttenuation.MinDistance)}");
-        RequireFinite(attenuation.MaxDistance, $"{name}.{nameof(AudioAttenuation.MaxDistance)}");
+        RuntimeReferenceGuards.RequireFinite(attenuation.MaxDistance, $"{name}.{nameof(AudioAttenuation.MaxDistance)}");
         if (attenuation.MaxDistance <= attenuation.MinDistance)
         {
             throw new ArgumentOutOfRangeException(

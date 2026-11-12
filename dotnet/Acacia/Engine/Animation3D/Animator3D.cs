@@ -40,7 +40,7 @@ public sealed partial class Animator3D : Component3D
     public void Set(AnimationFloat parameter, float value)
     {
         RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
-        RequireFinite(value, nameof(value));
+        AnimationGraph.RequireFinite(value, nameof(value));
         SetFloatByName(parameter.Name, value);
     }
 
@@ -59,7 +59,7 @@ public sealed partial class Animator3D : Component3D
     public void Set(AnimationVector3 parameter, Vector3 value)
     {
         RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
-        RequireFinite(value, nameof(value));
+        AnimationGraph.RequireFinite(value, nameof(value));
         SetVector3ByName(parameter.Name, value);
     }
 
@@ -185,7 +185,7 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_animator3d_get_float(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation float parameter read failed");
             }
-            RequireFinite(result, nameof(GetFloatByName));
+            AnimationGraph.RequireFinite(result, nameof(GetFloatByName));
             return result;
         }
     }
@@ -235,7 +235,7 @@ public sealed partial class Animator3D : Component3D
                     "Animation vector parameter read failed");
             }
             var value = new Vector3(result.X, result.Y, result.Z);
-            RequireFinite(value, nameof(GetVector3ByName));
+            AnimationGraph.RequireFinite(value, nameof(GetVector3ByName));
             return value;
         }
     }
@@ -254,13 +254,13 @@ public sealed partial class Animator3D : Component3D
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_get_speed(Entity.Inner, (nint)(&result)),
                     "Animation speed read failed");
-                RequireFinite(result, nameof(Speed));
+                AnimationGraph.RequireFinite(result, nameof(Speed));
                 return result;
             }
         }
         set
         {
-            RequireFinite(value, nameof(value));
+            AnimationGraph.RequireFinite(value, nameof(value));
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_set_speed(Entity.Inner, value),
                 "Animation speed write failed");
@@ -308,7 +308,7 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_animator3d_get_root_motion_delta(Entity.Inner, (nint)(&delta)),
                     "Root motion delta read failed");
                 var value = new Vector3(delta.TranslationX, delta.TranslationY, delta.TranslationZ);
-                RequireFinite(value, nameof(DeltaPosition));
+                AnimationGraph.RequireFinite(value, nameof(DeltaPosition));
                 return value;
             }
         }
@@ -367,7 +367,7 @@ public sealed partial class Animator3D : Component3D
     public MontageHandle PlayMontage(AssetHandle<MontageAsset> montage, float speed = 1f)
     {
         ArgumentNullException.ThrowIfNull(montage);
-        RequireFinite(speed, nameof(speed));
+        AnimationGraph.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
             throw new InvalidOperationException($"Montage asset '{montage.Ref}' is not loaded.");
@@ -495,18 +495,6 @@ public sealed partial class Animator3D : Component3D
     {
         if (!handle.IsValid)
             throw new ArgumentException("Montage handle is invalid.", argumentName);
-    }
-
-    private static void RequireFinite(float value, string argumentName)
-    {
-        if (!float.IsFinite(value))
-            throw new ArgumentOutOfRangeException(argumentName, value, "Value must be finite.");
-    }
-
-    private static void RequireFinite(Vector3 value, string argumentName)
-    {
-        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z))
-            throw new ArgumentOutOfRangeException(argumentName, value, "Vector components must be finite.");
     }
 
     private static bool ReadBoolByte(byte value, string name)

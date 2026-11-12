@@ -19,7 +19,7 @@ public static partial class Input
         get
         {
             double seconds = NativeMethods.acacia_input_get_frame_delta();
-            InputGuards.RequireFinite(seconds, nameof(FrameTime));
+            RuntimeReferenceGuards.RequireFinite(seconds, nameof(FrameTime));
             if (seconds < 0.0)
                 throw new InvalidOperationException("Input frame delta must be non-negative.");
             return TimeSpan.FromSeconds(seconds);

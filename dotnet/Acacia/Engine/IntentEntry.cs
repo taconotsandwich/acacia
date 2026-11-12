@@ -34,7 +34,7 @@ public readonly struct InputIntent
         InputGuards.RequireActionPhase(entry.Phase, nameof(entry));
         InputGuards.RequireBoolByte(entry.HasDevice, nameof(entry));
         InputGuards.RequireBoolByte(entry.CustomActuated, nameof(entry));
-        InputGuards.RequireFinite(entry.Timestamp, nameof(entry));
+        RuntimeReferenceGuards.RequireFinite(entry.Timestamp, nameof(entry));
         if (entry.Timestamp < 0.0)
             throw new ArgumentOutOfRangeException(nameof(entry), entry.Timestamp, "Input intent timestamp must be non-negative.");
         ActionId = entry.ActionId;

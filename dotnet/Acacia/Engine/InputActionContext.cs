@@ -15,7 +15,7 @@ internal readonly struct InputActionContext
     {
         InputGuards.RequireActionPhase(evt.Phase, nameof(evt));
         InputGuards.RequireBoolByte(evt.CustomActuated, nameof(evt));
-        InputGuards.RequireFinite(evt.Timestamp, nameof(evt));
+        RuntimeReferenceGuards.RequireFinite(evt.Timestamp, nameof(evt));
         if (evt.Timestamp < 0.0)
             throw new ArgumentOutOfRangeException(nameof(evt), evt.Timestamp, "Input event timestamp must be non-negative.");
         Action = action;

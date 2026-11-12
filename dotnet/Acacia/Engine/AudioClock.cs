@@ -19,7 +19,7 @@ public static class AudioClock
         get => ReadFinite(NativeMethods.acacia_audio_clock_get_bpm(), "Audio tempo read failed");
         set
         {
-            AudioGuards.RequireFinite(value, nameof(value));
+            RuntimeReferenceGuards.RequireFinite(value, nameof(value));
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
             AudioInterop.Check(NativeMethods.acacia_audio_clock_set_bpm(value), "Audio tempo change failed");
         }

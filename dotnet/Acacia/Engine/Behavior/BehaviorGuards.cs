@@ -45,19 +45,11 @@ internal static class BehaviorGuards
     internal static void RequireLeafKind(LeafKind value, string name) =>
         global::Acacia.Engine.EnumGuards.ThrowIfUndefined(value, name);
 
-    internal static float RequireDuration(float value, string name)
-    {
-        if (!float.IsFinite(value) || value < 0f)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and non-negative.");
-        return value;
-    }
+    internal static float RequireDuration(float value, string name) =>
+        RuntimeReferenceGuards.RequireNonNegative(value, name);
 
-    internal static float RequireDeltaTime(float value, string name)
-    {
-        if (!float.IsFinite(value) || value < 0f)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and non-negative.");
-        return value;
-    }
+    internal static float RequireDeltaTime(float value, string name) =>
+        RuntimeReferenceGuards.RequireNonNegative(value, name);
 
     internal static IReadOnlyList<T> CopyList<T>(IReadOnlyList<T>? values, string name)
         where T : class

@@ -58,6 +58,13 @@ internal static class RuntimeReferenceGuards
         return value;
     }
 
+    internal static double RequireFinite(double value, string name)
+    {
+        if (!double.IsFinite(value))
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite.");
+        return value;
+    }
+
     internal static float RequirePositive(float value, string name)
     {
         if (!float.IsFinite(value) || value <= 0f)
@@ -104,6 +111,18 @@ internal static class RuntimeReferenceGuards
         float lengthSquared = value.X * value.X + value.Y * value.Y + value.Z * value.Z + value.W * value.W;
         if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f)
             throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and must not be the zero quaternion.");
+    }
+
+    internal static void RequireFiniteComponents(Vector2 value, string name)
+    {
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite components.");
+    }
+
+    internal static void RequireFiniteComponents(Vector3 value, string name)
+    {
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z))
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite components.");
     }
 
     internal static void RequireFiniteUnitColor(Vector4 value, string name)

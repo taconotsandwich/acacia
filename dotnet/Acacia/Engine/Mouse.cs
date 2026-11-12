@@ -70,7 +70,7 @@ public readonly struct MouseDevice
             throw new InvalidOperationException(NativeErrors.Describe($"Mouse {name} read failed", status));
 
         var value = new Vector2(raw.X, raw.Y);
-        InputGuards.RequireFinite(value, name);
+        RuntimeReferenceGuards.RequireFiniteComponents(value, name);
         return value;
     }
 
