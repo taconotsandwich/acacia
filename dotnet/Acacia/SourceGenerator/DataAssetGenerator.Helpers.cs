@@ -2,6 +2,7 @@
 // subclasses and emits managed/native data type registration.
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 
@@ -63,46 +64,13 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static IEnumerable<IFieldSymbol> GetDataFields(INamedTypeSymbol symbol)
-        {
-            HashSet<string> seen = new HashSet<string>();
-            INamedTypeSymbol? current = symbol;
-            while (current != null && !GeneratorTypes.IsExactEngineType(current, DataBaseName))
-            {
-                foreach (ISymbol member in current.GetMembers())
-                {
-                    if (member is not IFieldSymbol field)
-                    {
-                        continue;
-                    }
-
-                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                    bool isInternal = field.DeclaredAccessibility == Accessibility.Internal;
-                    bool hasSerializeField = HasSerializeFieldAttribute(field);
-
-                    if (!field.IsStatic &&
-                        !field.IsConst &&
-                        !field.IsReadOnly &&
-                        (isPublic || (isInternal && hasSerializeField)) &&
-                        seen.Add(field.Name))
-                    {
-                        yield return field;
-                    }
-                }
-                current = current.BaseType;
-            }
-        }
-
-        private static bool HasSerializeFieldAttribute(ISymbol symbol)
-        {
-            foreach (AttributeData attr in symbol.GetAttributes())
-            {
-                if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"))
-                    return true;
-            }
-
-            return false;
-        }
+        /// <summary>
+        /// The fields a data type binds: <see cref="GeneratorFields"/> over the type and its bases
+        /// below <c>AcaciaData</c>, less those the generated binder, a separate class, cannot reach.
+        /// </summary>
+        private static IEnumerable<IFieldSymbol> GetDataFields(INamedTypeSymbol symbol, Compilation compilation) =>
+            GeneratorFields.Collect(symbol, compilation.Assembly, type => GeneratorTypes.IsExactEngineType(type, DataBaseName))
+                .Where(field => compilation.IsSymbolAccessibleWithin(field, compilation.Assembly));
 
         private static string? GetProjectSettingsName(INamedTypeSymbol symbol)
         {
@@ -160,7 +128,7 @@ namespace Acacia.SourceGenerator
             int valueIndex = 0;
             foreach (DataAssetInfo d in dataAssets)
             {
-                sb.AppendLine($"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\"{GeneratorStrings.EscapeQuotes(d.SimpleName)}\");");
+                sb.AppendLine($"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\"{GeneratorStrings.LiteralBody(d.SimpleName)}\");");
                 if (d.IsAbstract)
                 {
                     typeIndex++;
@@ -170,7 +138,7 @@ namespace Acacia.SourceGenerator
                 string instanceVar = $"__data{typeIndex}";
                 sb.AppendLine("            DataBridge.RegisterDataType(");
                 sb.AppendLine($"                0x{d.TypeId:X16}UL,");
-                sb.AppendLine($"                \"{GeneratorStrings.EscapeQuotes(d.SimpleName)}\",");
+                sb.AppendLine($"                \"{GeneratorStrings.LiteralBody(d.SimpleName)}\",");
                 sb.AppendLine($"                static () => new {d.CodeQualifiedName}(),");
                 sb.AppendLine("                static (instance, fields) =>");
                 sb.AppendLine("                {");
@@ -182,7 +150,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("                });");
                 if (d.ProjectSettingsName != null)
                 {
-                    sb.AppendLine($"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\"{GeneratorStrings.EscapeQuotes(d.ProjectSettingsName)}\");");
+                    sb.AppendLine($"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\");");
                 }
                 typeIndex++;
             }
@@ -217,15 +185,16 @@ namespace Acacia.SourceGenerator
             StringBuilder sb, string indent, string targetVar, DataFieldInfo f, ref int valueIndex)
         {
             string valueVar = $"__v{valueIndex++}";
+            string target = f.OwnerCast == null ? targetVar : $"(({f.OwnerCast}){targetVar})";
             switch (f.Kind)
             {
                 case FieldKind.Scalar:
                     string conversion = string.Format(f.ConversionExpression, valueVar);
-                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {targetVar}.{f.Name} = {conversion};");
+                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {target}.{f.Name} = {conversion};");
                     break;
 
                 case FieldKind.Table:
-                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {targetVar}.{f.Name} = {PopulateName(f.NestedCode!)}(DataValueReader.ToTable({valueVar}, \"{f.Name}\"));");
+                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {target}.{f.Name} = {PopulateName(f.NestedCode!)}(DataValueReader.ToTable({valueVar}, \"{f.Name}\"));");
                     break;
 
                 case FieldKind.TableArray:
@@ -243,7 +212,7 @@ namespace Acacia.SourceGenerator
                         sb.AppendLine($"{indent}        {f.Name}__dst.Add({PopulateName(f.NestedCode!)}({listVar}[{idxVar}]));");
                     else
                         sb.AppendLine($"{indent}        {f.Name}__dst[{idxVar}] = {PopulateName(f.NestedCode!)}({listVar}[{idxVar}]);");
-                    sb.AppendLine($"{indent}    {targetVar}.{f.Name} = {f.Name}__dst;");
+                    sb.AppendLine($"{indent}    {target}.{f.Name} = {f.Name}__dst;");
                     sb.AppendLine($"{indent}}}");
                     break;
             }
@@ -260,7 +229,7 @@ namespace Acacia.SourceGenerator
             StringBuilder known = new StringBuilder();
             foreach (DataFieldInfo f in n.Fields)
                 known.Append($", \"{f.Name}\"");
-            sb.AppendLine($"            DataValueReader.RequireKnownTableKeys(fields, \"{GeneratorStrings.EscapeQuotes(n.CodeQualifiedName)}\"{known});");
+            sb.AppendLine($"            DataValueReader.RequireKnownTableKeys(fields, \"{GeneratorStrings.LiteralBody(n.CodeQualifiedName)}\"{known});");
 
             foreach (DataFieldInfo f in n.Fields)
             {
@@ -296,7 +265,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("{");
             sb.AppendLine("    internal static class DataAssetManifest");
             sb.AppendLine("    {");
-            sb.AppendLine($"        internal const string Json = {GeneratorStrings.Literal(manifestJson)};");
+            sb.AppendLine($"        internal const string Json = {GeneratorStrings.Quote(manifestJson)};");
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
@@ -319,9 +288,9 @@ namespace Acacia.SourceGenerator
 
                 sb.Append('{');
                 sb.Append("\"fullName\":");
-                sb.Append(JsonString(d.FullyQualifiedName));
+                sb.Append(GeneratorStrings.JsonString(d.FullyQualifiedName));
                 sb.Append(",\"name\":");
-                sb.Append(JsonString(d.SimpleName));
+                sb.Append(GeneratorStrings.JsonString(d.SimpleName));
                 sb.Append(",\"typeId\":");
                 sb.Append(d.TypeId.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 sb.Append(",\"fields\":[");
@@ -331,13 +300,13 @@ namespace Acacia.SourceGenerator
                         sb.Append(',');
                     DataFieldInfo f = d.Fields[i];
                     sb.Append("{\"name\":");
-                    sb.Append(JsonString(f.Name));
+                    sb.Append(GeneratorStrings.JsonString(f.Name));
                     // The runtime populate delegate looks up `fields[fieldName]`
                     // verbatim, so the TOML key is the C# field name with no casing
                     // transform. Emit it explicitly so the editor write path keys off
                     // the manifest, not an inferred convention.
                     sb.Append(",\"tomlKey\":");
-                    sb.Append(JsonString(f.Name));
+                    sb.Append(GeneratorStrings.JsonString(f.Name));
                     sb.Append(",\"type\":");
                     sb.Append(f.TypeTagJson);
                     sb.Append('}');
@@ -345,55 +314,6 @@ namespace Acacia.SourceGenerator
                 sb.Append("]}");
             }
             sb.Append("]}");
-            return sb.ToString();
-        }
-
-        private static string JsonString(string value)
-        {
-            StringBuilder sb = new StringBuilder(value.Length + 2);
-            sb.Append('"');
-            foreach (char c in value)
-            {
-                switch (c)
-                {
-                    case '"':
-                        sb.Append("\\\"");
-                        break;
-                    case '\\':
-                        sb.Append("\\\\");
-                        break;
-                    case '\n':
-                        sb.Append("\\n");
-                        break;
-                    case '\r':
-                        sb.Append("\\r");
-                        break;
-                    case '\t':
-                        sb.Append("\\t");
-                        break;
-                    default:
-                        if (c < 0x20)
-                            sb.Append("\\u").Append(((int)c).ToString("x4", System.Globalization.CultureInfo.InvariantCulture));
-                        else
-                            sb.Append(c);
-                        break;
-                }
-            }
-            sb.Append('"');
-            return sb.ToString();
-        }
-
-        private static string JsonStringArray(List<string> values)
-        {
-            StringBuilder sb = new StringBuilder();
-            sb.Append('[');
-            for (int i = 0; i < values.Count; i++)
-            {
-                if (i > 0)
-                    sb.Append(',');
-                sb.Append(JsonString(values[i]));
-            }
-            sb.Append(']');
             return sb.ToString();
         }
     }

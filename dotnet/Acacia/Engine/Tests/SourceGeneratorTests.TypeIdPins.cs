@@ -11,10 +11,9 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Pins the exact name strings the generators hash into type ids
 /// (<c>xxh64(UTF-8 name, seed 0)</c>) and the ids themselves, per type shape.
-/// Script and data asset names use the fully-qualified C# spelling without
-/// <c>global::</c>; reference implementers use the CLR spelling
-/// (<c>System.Int32</c>, nested types joined with <c>.</c>). The same names
-/// and ids are pinned on the Rust side in
+/// Every site uses the canonical name: fully qualified without
+/// <c>global::</c>, CLR names (<c>System.Int32</c>), nested types joined with
+/// <c>.</c>. The same names and ids are pinned on the Rust side in
 /// <c>crates/acacia-script-rs/src/tests/registry/type_id_golden.rs</c>.
 /// </summary>
 public partial class SourceGeneratorTests

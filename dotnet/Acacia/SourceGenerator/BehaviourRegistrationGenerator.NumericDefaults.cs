@@ -254,7 +254,8 @@ namespace Acacia.SourceGenerator
                         return true;
                     }
                     if (length > 0 && length <= 65536 &&
-                        TrySerializeArrayElementZero(arrayType.ElementType, descriptorValues, out string element))
+                        creation.SemanticModel?.Compilation.Assembly is IAssemblySymbol consumer &&
+                        TrySerializeArrayElementZero(consumer, arrayType.ElementType, descriptorValues, out string element))
                     {
                         json = "[" + string.Join(",", Enumerable.Repeat(element, length)) + "]";
                         return true;
@@ -271,14 +272,15 @@ namespace Acacia.SourceGenerator
         /// aggregate zero takes its C# default.
         /// </summary>
         private static bool TrySerializeArrayElementZero(
+            IAssemblySymbol consumer,
             ITypeSymbol elementType,
             bool descriptorValues,
             out string json)
         {
             if (descriptorValues)
-                return TrySerializeDescriptorZero(elementType, out json);
+                return TrySerializeDescriptorZero(consumer, elementType, out json);
             if (IsSerializableStructType(elementType) &&
-                TrySerializeAggregateZero(elementType, descriptorValues: false, out json))
+                TrySerializeAggregateZero(consumer, elementType, descriptorValues: false, out json))
             {
                 return true;
             }

@@ -32,24 +32,27 @@ fn message_type_id_is_stable_snapshot() {
 
 #[test]
 fn generated_namespace_matches_the_managed_wire_identity_and_codec() {
+    // The C# `[NetMessage] struct Acacia.Engine.Tests.Ack { uint Seq; byte Ok; }`
+    // in NetworkingIntegrationTests: same id (xxh64 of its canonical name)
+    // and same bytes.
     #[derive(serde::Serialize, serde::Deserialize, acacia_net::NetMessage)]
-    #[net_message(namespace = "acacia_net::core::message")]
-    struct SnapshotProbe {
-        sequence: u32,
-        accepted: u8,
+    #[net_message(namespace = "Acacia.Engine.Tests")]
+    struct Ack {
+        seq: u32,
+        ok: u8,
     }
 
-    assert_eq!(SnapshotProbe::type_id().raw(), 0x7b449b1ab6e5c385);
-    let message = SnapshotProbe {
-        sequence: 0xCAFEF00D,
-        accepted: 1,
+    assert_eq!(Ack::type_id().raw(), 0x5bdd_17cf_1146_69f2);
+    let message = Ack {
+        seq: 0xCAFEF00D,
+        ok: 1,
     };
     let mut bytes =
         acacia_net::core::codec::encode(ChannelKind::ReliableOrdered, &message).unwrap();
     let frame = acacia_net::core::codec::try_decode_frame(&mut bytes)
         .unwrap()
         .unwrap();
-    assert_eq!(frame.header.type_id, SnapshotProbe::type_id());
+    assert_eq!(frame.header.type_id, Ack::type_id());
     assert_eq!(
         frame.payload.as_ref(),
         &[0x8D, 0xE0, 0xFB, 0xD7, 0x0C, 0x01]

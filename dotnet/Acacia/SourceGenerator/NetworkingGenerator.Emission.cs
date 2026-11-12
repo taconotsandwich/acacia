@@ -2,8 +2,8 @@
 // surface and emits NetworkRegistration.g.cs:
 //
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
-//     matching the Rust derive in acacia-net-derive) plus Encode/Decode
+//     generate a {Type}_Net helper with MessageTypeId (the type id of the
+//     canonical type name) plus Encode/Decode
 //     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
@@ -20,11 +20,9 @@
 //     metadata; the sibling Network-static-API exposes the runtime helpers
 //     that consult NetworkRegistration.SideForMethod(...) at the call site.
 //
-// MessageTypeId computation: xxh3_64 of "{Namespace}::{TypeName}" -- this
-// matches the convention documented in crates/acacia-net/src/ffi.rs
-// (the "Convention for C# types" subsection of the MessageTypeId section)
-// and what core/message.rs:MessageTypeId::from_path produces for the Rust
-// derive when its module_path!() matches.
+// MessageTypeId computation: xxh64 (seed 0) of the canonical type name
+// (GeneratorTypes.CanonicalName, e.g. "Game.Combat.RequestFire"), the same
+// hash Rust's MessageTypeId::from_path applies to "{module_path}::{TypeName}".
 
 using System.Collections.Generic;
 using System.Linq;
@@ -41,12 +39,11 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        public readonly struct MessageEntry");
             sb.AppendLine("        {");
             sb.AppendLine("            public readonly ulong TypeId;");
-            sb.AppendLine("            public readonly string PathName;");
             sb.AppendLine("            public readonly string TypeFullName;");
             sb.AppendLine("            public readonly byte DefaultChannel;");
             sb.AppendLine("            public readonly byte MessageKind; // 0=NetMessage, 1=ServerRpc, 2=ClientRpc");
-            sb.AppendLine("            public MessageEntry(ulong typeId, string pathName, string typeFullName, byte channel, byte kind)");
-            sb.AppendLine("            { TypeId = typeId; PathName = pathName; TypeFullName = typeFullName; DefaultChannel = channel; MessageKind = kind; }");
+            sb.AppendLine("            public MessageEntry(ulong typeId, string typeFullName, byte channel, byte kind)");
+            sb.AppendLine("            { TypeId = typeId; TypeFullName = typeFullName; DefaultChannel = channel; MessageKind = kind; }");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        public readonly struct RpcEntry");
@@ -87,7 +84,7 @@ namespace Acacia.SourceGenerator
                     NetMessageKind.ClientRpcType => (byte)2,
                     _ => (byte)0,
                 };
-                sb.AppendLine($"            new MessageEntry(0x{m.MessageTypeId:X16}UL, \"{GeneratorStrings.EscapeQuotes(m.PathName)}\", \"{GeneratorStrings.EscapeQuotes(m.FullyQualifiedName)}\", {channel}, {kind}),");
+                sb.AppendLine($"            new MessageEntry(0x{m.MessageTypeId:X16}UL, \"{GeneratorStrings.LiteralBody(m.FullyQualifiedName)}\", {channel}, {kind}),");
             }
             sb.AppendLine("        };");
             sb.AppendLine();
@@ -116,7 +113,7 @@ namespace Acacia.SourceGenerator
                             _ => (byte)255,
                         };
                     }
-                    sb.AppendLine($"            new RpcEntry(0x{r.DispatchId:X16}UL, \"{GeneratorStrings.EscapeQuotes(s.FullyQualifiedName)}\", \"{GeneratorStrings.EscapeQuotes(r.MethodName)}\", {direction}, {target}),");
+                    sb.AppendLine($"            new RpcEntry(0x{r.DispatchId:X16}UL, \"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", \"{GeneratorStrings.LiteralBody(r.MethodName)}\", {direction}, {target}),");
                 }
             }
             sb.AppendLine("        };");
@@ -127,7 +124,7 @@ namespace Acacia.SourceGenerator
             {
                 if (s.SideRestriction == null) continue;
                 byte side = s.SideRestriction == NetworkSide.Server ? (byte)0 : (byte)1;
-                sb.AppendLine($"            new SideRestriction(\"{GeneratorStrings.EscapeQuotes(s.FullyQualifiedName)}\", {side}),");
+                sb.AppendLine($"            new SideRestriction(\"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", {side}),");
             }
             sb.AppendLine("        };");
             sb.AppendLine();
@@ -138,7 +135,7 @@ namespace Acacia.SourceGenerator
                 foreach (SideMethodInfo m in s.SideMethods)
                 {
                     byte side = m.Side == NetworkSide.Server ? (byte)0 : (byte)1;
-                    sb.AppendLine($"            new SideMethodEntry(\"{GeneratorStrings.EscapeQuotes(s.FullyQualifiedName)}\", \"{GeneratorStrings.EscapeQuotes(m.MethodName)}\", {side}),");
+                    sb.AppendLine($"            new SideMethodEntry(\"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", \"{GeneratorStrings.LiteralBody(m.MethodName)}\", {side}),");
                 }
             }
             sb.AppendLine("        };");
@@ -202,7 +199,7 @@ namespace Acacia.SourceGenerator
             {
                 string helperName = m.SimpleName + "_Net";
                 sb.AppendLine($"        /// <summary>");
-                sb.AppendLine($"        /// Encode + transmit <see cref=\"{m.FullyQualifiedName}\"/> via the raw-bytes FFI path.");
+                sb.AppendLine($"        /// Encode + transmit <see cref=\"{m.CodeQualifiedName}\"/> via the raw-bytes FFI path.");
                 sb.AppendLine($"        /// </summary>");
                 sb.AppendLine($"        internal static uint Send(ulong connection, in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
                 sb.AppendLine("        {");
@@ -210,7 +207,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"            return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine.Networking.ClientId(connection), global::Acacia.Engine.Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);");
                 sb.AppendLine("        }");
                 sb.AppendLine();
-                sb.AppendLine($"        /// <summary>Broadcast <see cref=\"{m.FullyQualifiedName}\"/> to all peers.</summary>");
+                sb.AppendLine($"        /// <summary>Broadcast <see cref=\"{m.CodeQualifiedName}\"/> to all peers.</summary>");
                 sb.AppendLine($"        internal static uint Broadcast(in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
                 sb.AppendLine("        {");
                 sb.AppendLine($"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);");
@@ -262,8 +259,8 @@ namespace Acacia.SourceGenerator
         {
             string helperName = m.SimpleName + "_Net";
             sb.AppendLine($"    /// <summary>");
-            sb.AppendLine($"    /// Generated codec for <see cref=\"{m.FullyQualifiedName}\"/>.");
-            sb.AppendLine($"    /// MessageTypeId = xxh3-64(\"{m.PathName}\").");
+            sb.AppendLine($"    /// Generated codec for <see cref=\"{m.CodeQualifiedName}\"/>.");
+            sb.AppendLine($"    /// MessageTypeId = xxh64(\"{GeneratorStrings.EscapeXml(m.FullyQualifiedName)}\").");
             sb.AppendLine($"    /// </summary>");
             sb.AppendLine($"    internal static class {helperName}");
             sb.AppendLine("    {");
@@ -288,7 +285,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("            " + EmitDecodeStatement("r", "result." + f.Name, f, indent: ""));
             }
             sb.AppendLine("            if (!r.IsExhausted)");
-            sb.AppendLine($"                throw new global::System.InvalidOperationException(\"PostcardReader: trailing bytes after {GeneratorStrings.EscapeQuotes(m.FullyQualifiedName)}.\");");
+            sb.AppendLine($"                throw new global::System.InvalidOperationException(\"PostcardReader: trailing bytes after {GeneratorStrings.LiteralBody(m.FullyQualifiedName)}.\");");
             sb.AppendLine("            return result;");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
@@ -322,7 +319,7 @@ namespace Acacia.SourceGenerator
                         string countExpr = field.Kind == NetFieldKind.Array ? $"{lhs}.Length" : $"{lhs}.Count";
                         StringBuilder b = new StringBuilder();
                         b.Append("{ if (").Append(lhs).Append(" is null) throw new global::System.InvalidOperationException(\"NetMessage field '")
-                            .Append(GeneratorStrings.EscapeQuotes(field.Name)).Append("' is null.\"); ")
+                            .Append(GeneratorStrings.LiteralBody(field.Name)).Append("' is null.\"); ")
                             .Append("var __c = ").Append(countExpr).Append("; ")
                             .Append(writer).Append(".WriteSeqLen(__c); ")
                             .Append("if (__c > 0) for (int __i = 0; __i < __c; __i++) ")

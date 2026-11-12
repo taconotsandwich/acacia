@@ -340,12 +340,12 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         // node-ref tag (18) so the instantiate pass can remap their stored NodeId.
         string? generated = RunAndGetSource(DiagnosticStubs + RefScript, "GeneratedEcsFieldManifest.g.cs");
         Assert.NotNull(generated);
-        Assert.Contains("TargetNode", generated);
-        Assert.Contains("TargetCamera", generated);
-        // Both ref fields carry rustType [u8; 16] and typeTag 18. The manifest JSON
-        // is embedded as a C# verbatim string, so quotes appear doubled.
-        Assert.Contains("[u8; 16]", generated);
-        Assert.Contains("\"\"typeTag\"\":18", generated);
+        string json = SourceGeneratorTests.ExtractGeneratedConstString(generated, "Json");
+        Assert.Contains("TargetNode", json);
+        Assert.Contains("TargetCamera", json);
+        // Both ref fields carry rustType [u8; 16] and typeTag 18.
+        Assert.Contains("[u8; 16]", json);
+        Assert.Contains("\"typeTag\":18", json);
         // The bare-asset reference stays on the opaque path (no native field entry).
         Assert.DoesNotContain("NodeAsset", generated);
     }

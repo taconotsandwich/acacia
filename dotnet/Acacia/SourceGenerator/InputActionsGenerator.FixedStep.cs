@@ -152,7 +152,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            /// <summary>Once per fixed step, before IFixedUpdate, with everything since this handler's last step.</summary>");
             sb.AppendLine($"            public event {frame}Handler FixedStep");
             sb.AppendLine("            {");
-            sb.AppendLine($"                add => InputFixedStep.Add(_user, 0x{mapId:X16}UL, \"{GeneratorStrings.EscapeQuotes(mapDisplayName)}\", value, _fixedStepInvoker);");
+            sb.AppendLine($"                add => InputFixedStep.Add(_user, 0x{mapId:X16}UL, \"{GeneratorStrings.LiteralBody(mapDisplayName)}\", value, _fixedStepInvoker);");
             sb.AppendLine($"                remove => InputFixedStep.Remove(_user, 0x{mapId:X16}UL, value);");
             sb.AppendLine("            }");
             sb.AppendLine();

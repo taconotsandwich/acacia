@@ -345,6 +345,8 @@ namespace Acacia.SourceGenerator
                 }
             });
 
+            RegisterHiddenSerializedFieldDiagnostics(context);
+
             IncrementalValuesProvider<UnsupportedScriptShapeViolation?> unsupportedScriptProvider =
                 context.SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,

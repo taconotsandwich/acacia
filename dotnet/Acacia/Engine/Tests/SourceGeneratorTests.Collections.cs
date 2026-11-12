@@ -271,7 +271,7 @@ public partial class SourceGeneratorTests
                 source => source.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using var descriptorDocument = JsonDocument.Parse(
-            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
         JsonElement descriptorComponent = Assert.Single(
             descriptorDocument.RootElement.GetProperty("components").EnumerateArray(),
             component => component.GetProperty("name").GetString() == "NativeCollections");
@@ -444,7 +444,7 @@ public partial class SourceGeneratorTests
         GeneratedSourceResult manifest = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
-        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        string manifestJson = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
         Assert.Contains(
             "\"name\":\"Assets\",\"kind\":1,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0",
             manifestJson);
@@ -512,7 +512,7 @@ public partial class SourceGeneratorTests
         GeneratedSourceResult manifest = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
-        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        string manifestJson = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
         Assert.Contains(
             "\"name\":\"Assets\",\"kind\":2,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0",
             manifestJson);

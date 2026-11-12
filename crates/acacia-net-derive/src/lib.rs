@@ -1,8 +1,9 @@
 //! Derive macros for `acacia-net`.
 //!
 //! Currently exports:
-//! - `#[derive(NetMessage)]` - produces a stable `MessageTypeId` from a path
-//!   hash of `module_path!() ++ "::" ++ type_name`.
+//! - `#[derive(NetMessage)]` - produces a stable `MessageTypeId` from a hash
+//!   of `module_path!() ++ "::" ++ type_name`, or of the C# name
+//!   `namespace ++ "." ++ type_name` when a wire namespace is given.
 //! - `#[derive(Replicated)]` - generates serialization, deserialization, and a
 //!   per-field diff function for component types intended for network
 //!   replication. See the design notes §replication.
@@ -46,7 +47,8 @@ pub fn network_methods(args: TokenStream, input: TokenStream) -> TokenStream {
 ///
 /// Optional attributes:
 /// - `#[net_message(compress)]` opts into per-message LZ4 (compress feature).
-/// - `#[net_message(namespace = "Game.Contracts")]` selects the wire namespace.
+/// - `#[net_message(namespace = "Game.Contracts")]` gives the type the id of
+///   the C# type `Game.Contracts.<TypeName>`.
 #[proc_macro_derive(NetMessage, attributes(net_message))]
 pub fn derive_net_message(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -60,7 +62,7 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
 
     let type_name = ident_str.clone();
     let compress = attributes.compress;
-    let namespace = attributes.namespace_tokens();
+    let type_id = attributes.message_type_id(&type_name);
 
     let expanded = quote! {
         impl ::acacia_net::core::message::NetMessage for #ident {
@@ -69,12 +71,7 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
             fn type_id() -> ::acacia_net::core::message::MessageTypeId {
                 static CELL: ::std::sync::OnceLock<::acacia_net::core::message::MessageTypeId> =
                     ::std::sync::OnceLock::new();
-                *CELL.get_or_init(|| {
-                    ::acacia_net::core::message::MessageTypeId::from_path(
-                        #namespace,
-                        #type_name,
-                    )
-                })
+                *CELL.get_or_init(|| #type_id)
             }
 
             fn type_name() -> &'static str {
@@ -92,10 +89,21 @@ struct WireAttributes {
 }
 
 impl WireAttributes {
-    fn namespace_tokens(&self) -> impl quote::ToTokens + use<> {
+    /// The `MessageTypeId` expression: `module_path!()::TypeName` for a Rust
+    /// type, or the C# canonical name `Namespace.TypeName` when a wire
+    /// namespace is given, so the type shares the C# type's id.
+    fn message_type_id(&self, type_name: &str) -> proc_macro2::TokenStream {
         match &self.namespace {
-            Some(namespace) => quote! { #namespace },
-            None => quote! { module_path!() },
+            Some(namespace) => {
+                let name = syn::LitStr::new(
+                    &format!("{}.{}", namespace.value(), type_name),
+                    namespace.span(),
+                );
+                quote! { ::acacia_net::core::message::MessageTypeId::from_type_name(#name) }
+            }
+            None => quote! {
+                ::acacia_net::core::message::MessageTypeId::from_path(module_path!(), #type_name)
+            },
         }
     }
 }
@@ -407,7 +415,7 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
 
     let type_name = ident_str.clone();
     let compress = attributes.compress;
-    let namespace = attributes.namespace_tokens();
+    let type_id = attributes.message_type_id(&type_name);
 
     let marker_path = match kind {
         RpcKind::Server => quote! { ::acacia_net::rpc::ServerRpcMarker },
@@ -421,12 +429,7 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
             fn type_id() -> ::acacia_net::core::message::MessageTypeId {
                 static CELL: ::std::sync::OnceLock<::acacia_net::core::message::MessageTypeId> =
                     ::std::sync::OnceLock::new();
-                *CELL.get_or_init(|| {
-                    ::acacia_net::core::message::MessageTypeId::from_path(
-                        #namespace,
-                        #type_name,
-                    )
-                })
+                *CELL.get_or_init(|| #type_id)
             }
 
             fn type_name() -> &'static str {

@@ -120,7 +120,7 @@ namespace Acacia.SourceGenerator
             {
                 string mapKey = asset.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
                 ulong mapId = XxHash64.Hash(Encoding.UTF8.GetBytes(mapKey));
-                sb.AppendLine($"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{GeneratorStrings.EscapeQuotes(kvp.Key)}\");");
+                sb.AppendLine($"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{GeneratorStrings.LiteralBody(kvp.Key)}\");");
             }
             sb.AppendLine("        }");
 
@@ -148,7 +148,7 @@ namespace Acacia.SourceGenerator
                     string propertyName = SanitizeIdentifier(action.Name);
                     sb.AppendLine();
                     sb.AppendLine($"            public InputAction<{managedType}> {propertyName} =>");
-                    sb.AppendLine($"                HandleAccess<{managedType}>.Create(_user, 0x{actionId:X16}UL, \"{GeneratorStrings.EscapeQuotes(path)}\", {descriptor});");
+                    sb.AppendLine($"                HandleAccess<{managedType}>.Create(_user, 0x{actionId:X16}UL, \"{GeneratorStrings.LiteralBody(path)}\", {descriptor});");
                 }
                 if (fixedStep)
                 {

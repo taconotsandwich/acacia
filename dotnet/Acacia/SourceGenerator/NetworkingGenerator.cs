@@ -2,8 +2,8 @@
 // surface and emits NetworkRegistration.g.cs:
 //
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
-//     matching the Rust derive in acacia-net-derive) plus Encode/Decode
+//     generate a {Type}_Net helper with MessageTypeId (the type id of the
+//     canonical type name) plus Encode/Decode
 //     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
@@ -20,11 +20,9 @@
 //     metadata; the sibling Network-static-API exposes the runtime helpers
 //     that consult NetworkRegistration.SideForMethod(...) at the call site.
 //
-// MessageTypeId computation: xxh3_64 of "{Namespace}::{TypeName}" -- this
-// matches the convention documented in crates/acacia-net/src/ffi.rs
-// (the "Convention for C# types" subsection of the MessageTypeId section)
-// and what core/message.rs:MessageTypeId::from_path produces for the Rust
-// derive when its module_path!() matches.
+// MessageTypeId computation: xxh64 (seed 0) of the canonical type name
+// (GeneratorTypes.CanonicalName, e.g. "Game.Combat.RequestFire"), the same
+// hash Rust's MessageTypeId::from_path applies to "{module_path}::{TypeName}".
 
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -248,17 +246,8 @@ namespace Acacia.SourceGenerator
                 return null;
 
             string codeQualifiedName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullyQualifiedName = codeQualifiedName.Replace("global::", string.Empty);
-
-            // Compute MessageTypeId = xxh3_64("{Namespace}::{TypeName}") per
-            // crates/acacia-net/src/ffi.rs.
-            string namespacePath = symbol.ContainingNamespace.IsGlobalNamespace
-                ? string.Empty
-                : symbol.ContainingNamespace.ToDisplayString();
-            string pathInput = namespacePath.Length > 0
-                ? namespacePath + "::" + symbol.Name
-                : symbol.Name;
-            ulong messageTypeId = XxHash3.HashUtf8(pathInput);
+            string fullyQualifiedName = symbol.CanonicalName();
+            ulong messageTypeId = GeneratorTypes.TypeId(fullyQualifiedName);
 
             // Collect fields in declaration order (the postcard wire layout is
             // field-order concatenation with no length prefix for structs).
@@ -279,7 +268,7 @@ namespace Acacia.SourceGenerator
                 if (info == null)
                 {
                     Location? loc = field.Locations.Length > 0 ? field.Locations[0] : decl.Identifier.GetLocation();
-                    violations.Add(new NetFieldViolation(field.Name, DisplayType(field.Type), loc));
+                    violations.Add(new NetFieldViolation(field.Name, field.Type.CanonicalName(), loc));
                 }
                 else
                 {
@@ -298,7 +287,7 @@ namespace Acacia.SourceGenerator
                 if (info == null)
                 {
                     Location? loc = prop.Locations.Length > 0 ? prop.Locations[0] : decl.Identifier.GetLocation();
-                    violations.Add(new NetFieldViolation(prop.Name, DisplayType(prop.Type), loc));
+                    violations.Add(new NetFieldViolation(prop.Name, prop.Type.CanonicalName(), loc));
                 }
                 else
                 {
@@ -312,7 +301,6 @@ namespace Acacia.SourceGenerator
                 fullyQualifiedName,
                 codeQualifiedName,
                 symbol.Name,
-                pathInput,
                 messageTypeId,
                 kind.Value,
                 isStruct,
@@ -325,7 +313,7 @@ namespace Acacia.SourceGenerator
 
         private static NetFieldInfo? ClassifyNetField(string name, ITypeSymbol type, Location? loc)
         {
-            string code = DisplayType(type);
+            string code = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             NetFieldKind? simple = ClassifySimple(type);
             if (simple != null)
             {
@@ -364,7 +352,7 @@ namespace Acacia.SourceGenerator
             {
                 NetFieldKind? elemKind = ClassifySimple(arr.ElementType);
                 if (elemKind == null) return null;
-                string elemCode = DisplayType(arr.ElementType);
+                string elemCode = arr.ElementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 return new NetFieldInfo(name, NetFieldKind.Array, elemKind, false, elemCode, code, null);
             }
 
@@ -374,7 +362,7 @@ namespace Acacia.SourceGenerator
                 ITypeSymbol element = listElement!;
                 NetFieldKind? elemKind = ClassifySimple(element);
                 if (elemKind == null) return null;
-                string elemCode = DisplayType(element);
+                string elemCode = element.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 return new NetFieldInfo(name, NetFieldKind.List, elemKind, false, elemCode, code, null);
             }
 
@@ -385,7 +373,7 @@ namespace Acacia.SourceGenerator
             {
                 NetFieldKind? innerKind = ClassifySimple(named2.TypeArguments[0]);
                 if (innerKind == null) return null;
-                string innerCode = DisplayType(named2.TypeArguments[0]);
+                string innerCode = named2.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 return new NetFieldInfo(name, NetFieldKind.OptionValue, innerKind, false, innerCode, code, null);
             }
 

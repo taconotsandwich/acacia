@@ -93,14 +93,16 @@ namespace Acacia.SourceGenerator
         private sealed class ModelBuilder
         {
             private readonly SourceProductionContext _context;
+            private readonly Compilation _compilation;
             private readonly Dictionary<string, TypeModel> _models = new Dictionary<string, TypeModel>(StringComparer.Ordinal);
             private readonly HashSet<string> _rootOptions = new HashSet<string>(StringComparer.Ordinal);
             private readonly HashSet<string> _rootSaves = new HashSet<string>(StringComparer.Ordinal);
             private readonly Dictionary<string, string> _enumHelpers = new Dictionary<string, string>(StringComparer.Ordinal);
 
-            public ModelBuilder(SourceProductionContext context)
+            public ModelBuilder(SourceProductionContext context, Compilation compilation)
             {
                 _context = context;
+                _compilation = compilation;
             }
 
             public bool HasErrors { get; private set; }
@@ -144,7 +146,7 @@ namespace Acacia.SourceGenerator
                     return null;
                 }
 
-                string fullyQualifiedName = codeName.Replace("global::", string.Empty);
+                string fullyQualifiedName = symbol.CanonicalName();
                 TypeModel model = new TypeModel(
                     fullyQualifiedName,
                     codeName,
@@ -194,7 +196,7 @@ namespace Acacia.SourceGenerator
                     return FieldTypeModel.Container(FieldKind.Array, type, element);
                 }
 
-                if (TryGetListElement(type, out ITypeSymbol? listElement))
+                if (GeneratorTypes.IsListType(type, out ITypeSymbol? listElement))
                 {
                     FieldTypeModel? element = BuildFieldType(listElement!, owner);
                     if (element == null)
@@ -214,7 +216,7 @@ namespace Acacia.SourceGenerator
 
                 if (type is INamedTypeSymbol named
                     && (named.TypeKind == TypeKind.Class || named.TypeKind == TypeKind.Struct)
-                    && HasParameterlessConstructor(named))
+                    && GeneratorTypes.HasCallableParameterlessConstructor(named, _compilation))
                 {
                     if (!GeneratorTypes.HasSerializableAttribute(named))
                     {
@@ -289,52 +291,8 @@ namespace Acacia.SourceGenerator
             return ((IFieldSymbol)member).Type;
         }
 
-        private static bool TryGetListElement(ITypeSymbol type, out ITypeSymbol? element)
-        {
-            element = null;
-            if (type is not INamedTypeSymbol named || !named.IsGenericType)
-                return false;
-
-            if (named.Name == "List" &&
-                named.TypeArguments.Length == 1 &&
-                named.ContainingNamespace?.ToDisplayString() == "System.Collections.Generic" &&
-                named.ContainingAssembly?.Name is "System.Private.CoreLib" or "System.Collections" or "mscorlib" or "netstandard")
-            {
-                element = named.TypeArguments[0];
-                return true;
-            }
-
-            return false;
-        }
-
-        private static bool IsEnumerable(ITypeSymbol type)
-        {
-            return type.AllInterfaces.Any(static iface =>
-            {
-                if (iface.Name != "IEnumerable" ||
-                    iface.ContainingNamespace?.ToDisplayString() != "System.Collections")
-                {
-                    return false;
-                }
-
-                string? assemblyName = iface.ContainingAssembly?.Name;
-                return assemblyName is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard";
-            });
-        }
-
-        private static bool HasParameterlessConstructor(INamedTypeSymbol symbol)
-        {
-            if (symbol.TypeKind == TypeKind.Struct)
-                return true;
-
-            foreach (IMethodSymbol ctor in symbol.InstanceConstructors)
-            {
-                if (ctor.Parameters.Length == 0 && IsAccessible(ctor))
-                    return true;
-            }
-
-            return false;
-        }
+        private static bool IsEnumerable(ITypeSymbol type) =>
+            type.AllInterfaces.Any(static iface => GeneratorTypes.IsCoreLibraryType(iface, "System.Collections", "IEnumerable"));
 
         private static bool IsAccessible(ISymbol symbol)
         {

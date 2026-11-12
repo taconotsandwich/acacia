@@ -220,7 +220,7 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in behaviours)
             {
                 string runtimeName = b.FullyQualifiedName;
-                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {JsonString(runtimeName)}, 0x{b.CallbackMask:X4}, static () => new {b.CodeQualifiedName}());");
+                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X4}, static () => new {b.CodeQualifiedName}());");
             }
             sb.AppendLine("        }");
             sb.AppendLine();
@@ -230,7 +230,7 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in behaviours)
             {
                 string runtimeName = b.FullyQualifiedName;
-                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {JsonString(runtimeName)}, 0x{b.CallbackMask:X4});");
+                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X4});");
                 if (b.ExecutionOrder != 0)
                 {
                     sb.AppendLine($"            ScriptRuntime.SetScriptExecutionOrder(0x{b.TypeId:X16}UL, {b.ExecutionOrder});");
@@ -252,7 +252,7 @@ namespace Acacia.SourceGenerator
                 if (requiredNative.Count > 0)
                 {
                     sb.Append($"            ScriptRuntime.SetScriptRequiredNativeComponents(0x{b.TypeId:X16}UL, new string[] {{ ");
-                    sb.Append(string.Join(", ", requiredNative.Select(JsonString)));
+                    sb.Append(string.Join(", ", requiredNative.Select(name => GeneratorStrings.Quote(name))));
                     sb.AppendLine(" });");
                 }
             }
@@ -488,7 +488,7 @@ namespace Acacia.SourceGenerator
 
             foreach (BehaviourInfo b in behaviours)
             {
-                sb.AppendLine($"                case {JsonString(b.FullyQualifiedName)}:");
+                sb.AppendLine($"                case {GeneratorStrings.Quote(b.FullyQualifiedName)}:");
                 sb.AppendLine($"                    id = 0x{b.TypeId:X16}UL;");
                 sb.AppendLine($"                    callbackMask = 0x{b.CallbackMask:X4};");
                 sb.AppendLine($"                    instance = new {b.CodeQualifiedName}();");
@@ -505,21 +505,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
-        }
-
-        private static string GetStructSimpleName(string codeQualifiedName)
-        {
-            string name = codeQualifiedName;
-            if (name.StartsWith("global::"))
-            {
-                name = name.Substring("global::".Length);
-            }
-            int lastDot = name.LastIndexOf('.');
-            if (lastDot >= 0)
-            {
-                name = name.Substring(lastDot + 1);
-            }
-            return name.Replace("+", "_");
         }
 
         private static string GetFieldAccessorSuffix(string fieldName)

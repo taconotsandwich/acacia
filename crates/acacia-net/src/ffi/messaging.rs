@@ -68,10 +68,10 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
 /// embedded as constants. The same hash is also returned by Rust's
 /// `<T as NetMessage>::type_id`.
 ///
-/// `path_ptr/path_len` is the fully-qualified type path, e.g.
-/// `"my_game.Combat.RequestFire"`. The hash is xxh3-64; matching the
-/// Rust path-hash exactly is the C#-side source generator's
-/// responsibility.
+/// `path_ptr/path_len` is the type name, e.g. the C# canonical name
+/// `"MyGame.Combat.RequestFire"`. The hash is
+/// [`MessageTypeId::from_type_name`], the same xxh64 the C# source generator
+/// applies to canonical type names.
 ///
 /// # Safety
 ///
@@ -108,15 +108,9 @@ pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
         Ok(path) => path,
         Err(err) => return bad_arg("path", err),
     };
-    // The `MessageTypeId` Rust API takes (module_path, type_name); for
-    // C# callers the whole path is one string. Pass the full path as
-    // the type_name and an empty module_path. The hash function
-    // ultimately operates over "{module_path}::{type_name}", so C#
-    // can either choose to pass the whole thing as type_name with
-    // empty module_path, or split at the last `::`. The C# generator
-    // should pass the full path as one string with `path_ptr` containing
-    // exactly what Rust's `module_path!() + "::" + type_name` would produce.
-    let id = MessageTypeId(xxhash_rust::xxh3::xxh3_64(path.as_bytes()));
+    // The whole name is hashed as given: a Rust caller passes
+    // `module_path!() + "::" + type_name`, a C# caller its canonical name.
+    let id = MessageTypeId::from_type_name(path);
     out_id.write(id.raw());
     status_ok()
 }

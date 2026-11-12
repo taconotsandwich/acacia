@@ -71,8 +71,8 @@ namespace Acacia.SourceGenerator
         private static string Schema(TomlTable root)
         {
             RequireFields(root, "type", "name", "extends", "controls");
-            var result = new StringBuilder("{\"name\":" + Json(Required(root, "name")));
-            if (root.String("extends") is string parent) result.Append(",\"extends\":" + Json(parent));
+            var result = new StringBuilder("{\"name\":" + GeneratorStrings.JsonString(Required(root, "name")));
+            if (root.String("extends") is string parent) result.Append(",\"extends\":" + GeneratorStrings.JsonString(parent));
             result.Append(",\"controls\":[");
             bool first = true;
             foreach (object item in root.Array("controls"))
@@ -84,9 +84,9 @@ namespace Acacia.SourceGenerator
                     throw new FormatException($"unknown layout control value '{value}'");
                 if (!first) result.Append(',');
                 first = false;
-                result.Append("{\"name\":" + Json(Required(control, "name")) + ",\"value\":" + Json(value) + ",\"usages\":[");
+                result.Append("{\"name\":" + GeneratorStrings.JsonString(Required(control, "name")) + ",\"value\":" + GeneratorStrings.JsonString(value) + ",\"usages\":[");
                 result.Append(string.Join(",", control.Array("usages").Select(usage =>
-                    Json(usage as string ?? throw new FormatException("usage must be a string")))));
+                    GeneratorStrings.JsonString(usage as string ?? throw new FormatException("usage must be a string")))));
                 result.Append("]}");
             }
             return result.Append("]}").ToString();
@@ -100,6 +100,5 @@ namespace Acacia.SourceGenerator
 
         private static string Required(TomlTable table, string name) =>
             table.String(name) ?? throw new FormatException($"missing '{name}'");
-        private static string Json(string value) => BehaviourRegistrationGenerator.JsonString(value);
     }
 }

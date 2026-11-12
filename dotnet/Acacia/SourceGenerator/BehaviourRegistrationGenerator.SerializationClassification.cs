@@ -7,6 +7,7 @@ namespace Acacia.SourceGenerator
     public partial class BehaviourRegistrationGenerator
     {
         private static SerializableFieldInfo? ClassifySerializableField(
+            IAssemblySymbol consumer,
             string fieldName,
             string codeTypeName,
             string fullTypeName,
@@ -69,6 +70,7 @@ namespace Acacia.SourceGenerator
                     List<SerializableFieldInfo>? elemSub = refCat != null
                         ? null
                         : DiscoverElementSubFieldsIfSerializable(
+                            consumer,
                             arrayType.ElementType,
                             depth,
                             referenceBuilder);
@@ -103,6 +105,7 @@ namespace Acacia.SourceGenerator
                     List<SerializableFieldInfo>? elemSub = refCat != null
                         ? null
                         : DiscoverElementSubFieldsIfSerializable(
+                            consumer,
                             elemType,
                             depth,
                             referenceBuilder);
@@ -146,6 +149,7 @@ namespace Acacia.SourceGenerator
                         elementEnumUnderlyingType: GetEnumUnderlyingTypeForSymbol(elementType),
                         elementEnumVariants: GetEnumVariantsForSymbol(elementType),
                         elementSubFields: DiscoverElementSubFieldsIfSerializable(
+                            consumer,
                             elementType,
                             depth,
                             referenceBuilder),
@@ -175,6 +179,7 @@ namespace Acacia.SourceGenerator
                 {
                     List<SerializableFieldInfo>? keySubFields =
                         DiscoverElementSubFieldsIfSerializable(
+                            consumer,
                             keyType,
                             depth,
                             referenceBuilder);
@@ -197,6 +202,7 @@ namespace Acacia.SourceGenerator
                         valueSubFields: referenceContract != null
                             ? null
                             : DiscoverElementSubFieldsIfSerializable(
+                                consumer,
                                 valType,
                                 depth,
                                 referenceBuilder),
@@ -258,6 +264,7 @@ namespace Acacia.SourceGenerator
                 if (typeSymbol is INamedTypeSymbol serNamedType)
                 {
                     subFields = DiscoverSerializableSubFields(
+                        consumer,
                         serNamedType,
                         depth + 1,
                         referenceBuilder);
@@ -272,6 +279,7 @@ namespace Acacia.SourceGenerator
         }
 
         private static List<SerializableFieldInfo>? DiscoverElementSubFieldsIfSerializable(
+            IAssemblySymbol consumer,
             ITypeSymbol typeSymbol,
             int depth,
             ReferenceModelBuilder? referenceBuilder = null)
@@ -284,6 +292,7 @@ namespace Acacia.SourceGenerator
                 typeSymbol);
             if (cat != "serializable") return null;
             if (!TryAnalyzeAggregateType(
+                consumer,
                 namedType,
                 collectionRole: true,
                 namedType.Name,
@@ -293,48 +302,36 @@ namespace Acacia.SourceGenerator
             {
                 return null;
             }
-            return DiscoverSerializableSubFields(namedType, depth + 1, referenceBuilder);
+            return DiscoverSerializableSubFields(consumer, namedType, depth + 1, referenceBuilder);
         }
 
         private static List<SerializableFieldInfo> DiscoverSerializableSubFields(
+            IAssemblySymbol consumer,
             INamedTypeSymbol typeSymbol,
             int depth,
             ReferenceModelBuilder? referenceBuilder = null)
         {
             var result = new List<SerializableFieldInfo>();
-            var seenNames = new HashSet<string>();
-            INamedTypeSymbol? cur = typeSymbol;
-            while (cur != null && cur.SpecialType != SpecialType.System_Object)
+            foreach (IFieldSymbol field in GeneratorFields.Collect(typeSymbol, consumer))
             {
-                foreach (ISymbol member in cur.GetMembers())
-                {
-                    if (member is not IFieldSymbol field) continue;
-                    if (field.IsStatic || field.IsConst || field.IsReadOnly) continue;
-                    if (HasAttribute(field, "NonSerializedAttribute")) continue;
-                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                    bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute");
-                    if (!isPublic && !hasSerializeField) continue;
-                    if (!seenNames.Add(field.Name)) continue;
-
-                    string nestedCodeType = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    string nestedFullType = field.Type.ClrName();
-                    ReferenceContractInfo? referenceContract =
-                        referenceBuilder?.AnalyzeField(field);
-                    if (HasReferenceAttribute(field) && referenceContract == null)
-                        continue;
-                    SerializableFieldInfo? nestedInfo = ClassifySerializableField(
-                        field.Name,
-                        nestedCodeType,
-                        nestedFullType,
-                        field.Type,
-                        depth,
-                        useAccessor: RequiresFieldAccessor(field),
-                        referenceContract: referenceContract,
-                        referenceBuilder: referenceBuilder);
-                    if (nestedInfo != null)
-                        result.Add(nestedInfo);
-                }
-                cur = cur.BaseType;
+                string nestedCodeType = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                string nestedFullType = field.Type.ClrName();
+                ReferenceContractInfo? referenceContract =
+                    referenceBuilder?.AnalyzeField(field);
+                if (HasReferenceAttribute(field) && referenceContract == null)
+                    continue;
+                SerializableFieldInfo? nestedInfo = ClassifySerializableField(
+                    consumer,
+                    field.Name,
+                    nestedCodeType,
+                    nestedFullType,
+                    field.Type,
+                    depth,
+                    useAccessor: RequiresFieldAccessor(field),
+                    referenceContract: referenceContract,
+                    referenceBuilder: referenceBuilder);
+                if (nestedInfo != null)
+                    result.Add(nestedInfo);
             }
             return result;
         }
@@ -376,9 +373,7 @@ namespace Acacia.SourceGenerator
         {
             if (GeneratorTypes.InheritsFrom(componentType, BehaviourName))
             {
-                string fullName = componentType
-                    .ClrName();
-                return ScriptDescriptorKey(fullName);
+                return ScriptDescriptorKey(componentType.CanonicalName());
             }
 
             return DefaultDescriptorKeyForComponent(componentType.Name);

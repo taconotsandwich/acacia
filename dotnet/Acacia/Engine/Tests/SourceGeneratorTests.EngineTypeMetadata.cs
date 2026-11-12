@@ -85,7 +85,7 @@ public partial class SourceGeneratorTests
                 source => source.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument descriptorDocument = JsonDocument.Parse(
-            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
         JsonElement component = Assert.Single(
             descriptorDocument.RootElement.GetProperty("components").EnumerateArray());
         Dictionary<string, JsonElement> fields = component.GetProperty("fields")

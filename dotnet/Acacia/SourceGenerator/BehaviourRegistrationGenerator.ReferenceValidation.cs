@@ -130,25 +130,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static bool HasAccessibleParameterlessConstructor(INamedTypeSymbol type)
-        {
-            INamedTypeSymbol? current = type;
-            while (current != null)
-            {
-                if (!IsAssemblyAccessible(current.DeclaredAccessibility))
-                    return false;
-                current = current.ContainingType;
-            }
-            return type.InstanceConstructors.Any(constructor =>
-                constructor.Parameters.Length == 0 &&
-                IsAssemblyAccessible(constructor.DeclaredAccessibility));
-        }
-
-        private static bool IsAssemblyAccessible(Accessibility accessibility)
-            => accessibility == Accessibility.Public ||
-               accessibility == Accessibility.Internal ||
-               accessibility == Accessibility.ProtectedOrInternal;
-
         private static Location SymbolLocation(ISymbol symbol)
             => symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? Location.None;
 
@@ -188,90 +169,56 @@ namespace Acacia.SourceGenerator
             ReferenceModelBuilder? referenceBuilder = null)
         {
             List<SerializableFieldInfo> fields = new List<SerializableFieldInfo>();
-            HashSet<string> seenNames = new HashSet<string>();
-            INamedTypeSymbol? current = symbol;
-            while (current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName))
+            IAssemblySymbol consumer = compilation.Assembly;
+            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer))
             {
-                bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
-                foreach (ISymbol member in current.GetMembers())
+                string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                string fullTypeName = field.Type.ClrName();
+
+                ReferenceContractInfo? referenceContract =
+                    referenceBuilder?.AnalyzeField(field);
+                if (HasReferenceAttribute(field) && referenceContract == null)
+                    continue;
+
+                SerializableFieldInfo? info = ClassifySerializableField(
+                    consumer,
+                    field.Name,
+                    codeTypeName,
+                    fullTypeName,
+                    field.Type,
+                    useAccessor: RequiresFieldAccessor(field),
+                    referenceContract: referenceContract,
+                    referenceBuilder: referenceBuilder);
+                if (info != null)
                 {
-                    if (member is not IFieldSymbol field)
-                        continue;
-                    if (field.IsStatic || field.IsConst)
-                        continue;
-                    if (field.IsReadOnly)
-                        continue;
-
-                    // Skip fields already seen in a derived class (handles `new` hiding)
-                    if (!seenNames.Add(field.Name))
-                        continue;
-
-                    if (HasAttribute(field, "NonSerializedAttribute"))
-                        continue;
-
-                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                    bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute");
-
-                    // Inherited non-public serialized fields must be protected so generated partial
-                    // accessors on the derived script can reach them.
-                    if (isDerived)
+                    bool hasAggregateContract = IsSerializableAggregateType(field.Type) ||
+                        GetCollectionAggregateRoles(field.Type).Count > 0;
+                    bool isAggregateNativeBacked = field.Type is INamedTypeSymbol aggregateType &&
+                        IsSerializableAggregateType(field.Type) &&
+                        TryAnalyzeAggregateType(
+                            consumer,
+                            aggregateType,
+                            collectionRole: false,
+                            field.Name,
+                            out _,
+                            out _,
+                            referenceBuilder);
+                    info.SetNativeBacked(
+                        IsFixedNativeField(field) || referenceContract != null ||
+                            IsNativeBackedDynamicField(info) ||
+                            isAggregateNativeBacked || hasAggregateContract);
+                    FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
+                    info.SetDefaultValue(
+                        fieldDefault.HasInitializer,
+                        fieldDefault.DefaultValueJson,
+                        fieldDefault.DescriptorDefaultValueJson);
+                    List<FieldAttributeData> fieldAttrs = CollectFieldAttributes(field);
+                    if (fieldAttrs.Count > 0)
                     {
-                        if (!isPublic && !(hasSerializeField && IsInheritedFieldAccessible(field)))
-                            continue;
+                        info.Attributes.AddRange(fieldAttrs);
                     }
-                    else
-                    {
-                        if (!isPublic && !hasSerializeField)
-                            continue;
-                    }
-
-                    string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    string fullTypeName = field.Type.ClrName();
-
-                    ReferenceContractInfo? referenceContract =
-                        referenceBuilder?.AnalyzeField(field);
-                    if (HasReferenceAttribute(field) && referenceContract == null)
-                        continue;
-
-                    SerializableFieldInfo? info = ClassifySerializableField(
-                        field.Name,
-                        codeTypeName,
-                        fullTypeName,
-                        field.Type,
-                        useAccessor: RequiresFieldAccessor(field),
-                        referenceContract: referenceContract,
-                        referenceBuilder: referenceBuilder);
-                    if (info != null)
-                    {
-                        bool hasAggregateContract = IsSerializableAggregateType(field.Type) ||
-                            GetCollectionAggregateRoles(field.Type).Count > 0;
-                        bool isAggregateNativeBacked = field.Type is INamedTypeSymbol aggregateType &&
-                            IsSerializableAggregateType(field.Type) &&
-                            TryAnalyzeAggregateType(
-                                aggregateType,
-                                collectionRole: false,
-                                field.Name,
-                                out _,
-                                out _,
-                                referenceBuilder);
-                        info.SetNativeBacked(
-                            IsFixedNativeField(field) || referenceContract != null ||
-                                IsNativeBackedDynamicField(info) ||
-                                isAggregateNativeBacked || hasAggregateContract);
-                        FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
-                        info.SetDefaultValue(
-                            fieldDefault.HasInitializer,
-                            fieldDefault.DefaultValueJson,
-                            fieldDefault.DescriptorDefaultValueJson);
-                        List<FieldAttributeData> fieldAttrs = CollectFieldAttributes(field);
-                        if (fieldAttrs.Count > 0)
-                        {
-                            info.Attributes.AddRange(fieldAttrs);
-                        }
-                        fields.Add(info);
-                    }
+                    fields.Add(info);
                 }
-                current = current.BaseType;
             }
             return fields;
         }
@@ -445,11 +392,11 @@ namespace Acacia.SourceGenerator
                 case bool b:
                     return b ? "true" : "false";
                 case string s:
-                    return GeneratorStrings.Literal(s);
+                    return GeneratorStrings.Quote(s);
                 case byte by:
                     return $"(byte){by}";
                 case char c:
-                    return $"'{EscapeCharLiteral(c)}'";
+                    return GeneratorStrings.Quote(c);
                 default:
                     return constant.Value?.ToString();
             }
@@ -485,7 +432,7 @@ namespace Acacia.SourceGenerator
             {
                 if (constant.Value is INamedTypeSymbol typeSymbol)
                 {
-                    return JsonString(typeSymbol.FullName());
+                    return GeneratorStrings.JsonString(typeSymbol.FullName());
                 }
                 return "null";
             }
@@ -503,9 +450,9 @@ namespace Acacia.SourceGenerator
                 case bool b:
                     return b ? "true" : "false";
                 case string s:
-                    return JsonString(s);
+                    return GeneratorStrings.JsonString(s);
                 case char c:
-                    return JsonString(c.ToString());
+                    return GeneratorStrings.JsonString(c.ToString());
                 case IFormattable number:
                     return number.ToString(null, CultureInfo.InvariantCulture);
                 default:
@@ -517,19 +464,5 @@ namespace Acacia.SourceGenerator
         {
             return roundTrip.IndexOfAny(new[] { '.', 'E', 'e' }) >= 0 ? roundTrip : roundTrip + ".0";
         }
-
-        private static string EscapeCharLiteral(char c)
-        {
-            switch (c)
-            {
-                case '\\': return "\\\\";
-                case '\'': return "\\'";
-                case '\n': return "\\n";
-                case '\r': return "\\r";
-                case '\t': return "\\t";
-                default: return c.ToString();
-            }
-        }
-
     }
 }

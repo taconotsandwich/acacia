@@ -97,7 +97,7 @@ namespace Acacia.SourceGenerator
                     ? $"    /// <summary>The \"{documented}\" control scheme, the default: users are on it until a device picks another.</summary>"
                     : $"    /// <summary>The \"{documented}\" control scheme.</summary>");
                 sb.AppendLine($"    public static global::Acacia.Engine.ControlScheme {property} {{ get; }} =");
-                sb.AppendLine($"        CreateScheme(0x{id:X16}UL, \"{GeneratorStrings.EscapeQuotes(scheme.Name)}\");");
+                sb.AppendLine($"        CreateScheme(0x{id:X16}UL, \"{GeneratorStrings.LiteralBody(scheme.Name)}\");");
             }
             sb.AppendLine("}");
             return sb.ToString();

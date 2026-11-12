@@ -321,18 +321,18 @@ public partial class SourceGeneratorTests
         GeneratedSourceResult manifest = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "GeneratedBehaviorManifest.g.cs");
-        string source = manifest.SourceText.ToString();
+        string source = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
 
-        Assert.Contains("\"\"schemaVersion\"\":1", source);
-        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Player\"\"", source);
-        Assert.Contains("\"\"name\"\":\"\"Player\"\"", source);
-        Assert.Contains("\"\"dimension\"\":\"\"general\"\"", source);
-        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Mover2D\"\"", source);
-        Assert.Contains("\"\"dimension\"\":\"\"2d\"\"", source);
-        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Mover3D\"\"", source);
-        Assert.Contains("\"\"dimension\"\":\"\"3d\"\"", source);
-        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Enemy\"\"", source);
-        Assert.Contains("\"\"name\"\":\"\"Enemy\"\"", source);
+        Assert.Contains("\"schemaVersion\":1", source);
+        Assert.Contains("\"fullName\":\"MyGame.Player\"", source);
+        Assert.Contains("\"name\":\"Player\"", source);
+        Assert.Contains("\"dimension\":\"general\"", source);
+        Assert.Contains("\"fullName\":\"MyGame.Mover2D\"", source);
+        Assert.Contains("\"dimension\":\"2d\"", source);
+        Assert.Contains("\"fullName\":\"MyGame.Mover3D\"", source);
+        Assert.Contains("\"dimension\":\"3d\"", source);
+        Assert.Contains("\"fullName\":\"MyGame.Enemy\"", source);
+        Assert.Contains("\"name\":\"Enemy\"", source);
         Assert.DoesNotContain("BaseBrain", source);
         string descriptorSource = Assert.Single(
             result.GeneratedSources,

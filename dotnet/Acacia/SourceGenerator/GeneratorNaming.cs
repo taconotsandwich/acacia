@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
@@ -76,23 +77,40 @@ namespace Acacia.SourceGenerator
             return result.ToString();
         }
 
-        /// <summary>The last dot-separated segment of <paramref name="fullyQualifiedName"/>.</summary>
+        /// <summary>
+        /// The last dot-separated segment of <paramref name="fullyQualifiedName"/>, generic
+        /// arguments included: <c>Game.Pair&lt;System.Int32,System.String&gt;</c> is
+        /// <c>Pair&lt;System.Int32,System.String&gt;</c>.
+        /// </summary>
         internal static string SimpleName(string fullyQualifiedName)
         {
-            int lastDot = fullyQualifiedName.LastIndexOf('.');
-            return lastDot >= 0 ? fullyQualifiedName.Substring(lastDot + 1) : fullyQualifiedName;
+            int depth = 0;
+            for (int i = fullyQualifiedName.Length - 1; i >= 0; i--)
+            {
+                char c = fullyQualifiedName[i];
+                if (c == '>') depth++;
+                else if (c == '<') depth--;
+                else if (c == '.' && depth == 0) return fullyQualifiedName.Substring(i + 1);
+            }
+            return fullyQualifiedName;
         }
 
         /// <summary>
-        /// <paramref name="name"/> with every character that is not a letter or digit
-        /// replaced by <c>_</c>, for hint names and generated member names.
+        /// <paramref name="name"/> as an identifier fragment for hint names and generated
+        /// member names: letters and digits are kept and every other UTF-16 unit, <c>_</c>
+        /// included, becomes <c>_</c> plus its four uppercase hex digits. Distinct names
+        /// always give distinct results: <c>A.B_C</c> is <c>A_002EB_005FC</c> and
+        /// <c>A_B.C</c> is <c>A_005FB_002EC</c>.
         /// </summary>
         internal static string Mangle(string name)
         {
             var result = new StringBuilder(name.Length);
             foreach (char character in name)
             {
-                result.Append(char.IsLetterOrDigit(character) ? character : '_');
+                if (char.IsLetterOrDigit(character))
+                    result.Append(character);
+                else
+                    result.Append('_').Append(((int)character).ToString("X4", CultureInfo.InvariantCulture));
             }
             return result.ToString();
         }

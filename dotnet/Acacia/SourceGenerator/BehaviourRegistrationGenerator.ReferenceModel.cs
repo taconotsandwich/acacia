@@ -27,6 +27,9 @@ namespace Acacia.SourceGenerator
                 _compilation = compilation;
             }
 
+            /// <summary>The compilation the generated code is emitted into.</summary>
+            public Compilation Compilation => _compilation;
+
             public IReadOnlyList<ReferenceTypeInfo> ReferenceTypes
             {
                 get
@@ -53,7 +56,7 @@ namespace Acacia.SourceGenerator
                     return null;
                 }
 
-                string declaredType = roleType!.ClrName();
+                string declaredType = roleType!.CanonicalName();
                 if (roleType!.TypeKind == TypeKind.Struct)
                 {
                     ReportStruct(declaredType, declaredType, SymbolLocation(roleType));
@@ -89,7 +92,7 @@ namespace Acacia.SourceGenerator
                         consideredImplementers);
                 }
                 foreach (INamedTypeSymbol candidate in EnumerateCompilationTypes(
-                    _compilation.Assembly.GlobalNamespace).OrderBy(type => type.ClrName(), StringComparer.Ordinal))
+                    _compilation.Assembly.GlobalNamespace).OrderBy(type => type.CanonicalName(), StringComparer.Ordinal))
                 {
                     foreach (INamedTypeSymbol constructed in ConstructImplementers(
                         field,
@@ -129,7 +132,7 @@ namespace Acacia.SourceGenerator
                 List<ReferenceImplementerInfo> implementers,
                 HashSet<string> consideredImplementers)
             {
-                string candidateName = candidate.ClrName();
+                string candidateName = candidate.CanonicalName();
                 if (!consideredImplementers.Add(candidateName))
                     return;
                 if (candidate.TypeKind == TypeKind.Struct)
@@ -175,7 +178,7 @@ namespace Acacia.SourceGenerator
                         SymbolLocation(candidate));
                     return;
                 }
-                if (!HasAccessibleParameterlessConstructor(candidate))
+                if (!GeneratorTypes.HasCallableParameterlessConstructor(candidate, _compilation))
                 {
                     ReportUnsupported(
                         field,
@@ -184,8 +187,7 @@ namespace Acacia.SourceGenerator
                     return;
                 }
 
-                ulong typeId = XxHash64.Hash(Encoding.UTF8.GetBytes(candidateName));
-                implementers.Add(new ReferenceImplementerInfo(candidateName, typeId));
+                implementers.Add(new ReferenceImplementerInfo(candidateName, GeneratorTypes.TypeId(candidateName)));
                 _queuedTypes[candidate] = candidate;
             }
 

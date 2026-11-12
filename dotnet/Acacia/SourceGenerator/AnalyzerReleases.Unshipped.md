@@ -16,6 +16,7 @@ ACACIA013 | Acacia.Usage | Error | Unsupported reference contract or implementat
 ACACIA014 | Acacia.Usage | Error | Invalid reference field initializer
 ACACIA015 | Acacia.Usage | Error | Replicated field must use native ECS storage
 ACACIA016 | Acacia.Usage | Error | Invalid script class attribute
+ACACIA017 | Acacia.Usage | Error | Serialized field is hidden by a non-serialized field
 ACACIA_TWEEN_001 | Acacia.Usage | Error | TweenBinding selector must target a float or Vector4 field
 ACAPERSIST001 | Acacia.Persistence | Error | Unsupported persistence field type
 ACAPERSIST002 | Acacia.Persistence | Error | Persistence type must be accessible to generated codecs

@@ -145,7 +145,7 @@ public partial class SourceGeneratorTests
             .SourceText.ToString();
 
         using var descriptorDocument = JsonDocument.Parse(
-            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
         var descriptorFields = descriptorDocument.RootElement.GetProperty("components")[0]
             .GetProperty("fields").EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
@@ -233,7 +233,7 @@ public partial class SourceGeneratorTests
             .SourceText.ToString();
 
         using var descriptorDocument = JsonDocument.Parse(
-            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
         JsonElement descriptorComponent = Assert.Single(
             descriptorDocument.RootElement.GetProperty("components").EnumerateArray(),
             component => component.GetProperty("name").GetString() == "ReferenceHolder");
@@ -369,9 +369,7 @@ public partial class SourceGeneratorTests
         GeneratedSourceResult manifest = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
-        // The manifest JSON is embedded as a verbatim C# literal (quotes doubled);
-        // un-double them to assert against the plain JSON.
-        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        string manifestJson = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
         Assert.Contains(
             "\"name\":\"Message\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13",
             manifestJson);
@@ -439,7 +437,7 @@ public partial class SourceGeneratorTests
         GeneratedSourceResult manifest = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
-        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        string manifestJson = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
         Assert.Contains(
             "\"name\":\"Numbers\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0",
             manifestJson);
@@ -501,7 +499,7 @@ public partial class SourceGeneratorTests
         GeneratedSourceResult manifest = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
-        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        string manifestJson = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
         Assert.Contains(
             "\"name\":\"Numbers\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0",
             manifestJson);

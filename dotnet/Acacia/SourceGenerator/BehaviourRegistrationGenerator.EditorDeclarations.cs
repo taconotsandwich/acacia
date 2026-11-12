@@ -294,8 +294,7 @@ namespace Acacia.SourceGenerator
             if (IsInGenericType(type) || !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 return;
 
-            bool creatable = type.InstanceConstructors.Any(ctor =>
-                ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly));
+            bool creatable = GeneratorTypes.HasCallableParameterlessConstructor(type, compilation);
             scan.Windows.Add(new EditorWindowModel(
                 MetadataFullName(type),
                 type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
@@ -427,8 +426,8 @@ namespace Acacia.SourceGenerator
                 foreach (WindowFieldModel field in window.Codec.Fields)
                 {
                     sb.Append("                new global::Acacia.Editor.EditorWindowField(")
-                        .Append(JsonString(MetadataFullName(field.Field.ContainingType))).Append(", ")
-                        .Append(JsonString(field.Field.Name)).Append(", ").Append(JsonString(field.Schema)).AppendLine("),");
+                        .Append(GeneratorStrings.Quote(MetadataFullName(field.Field.ContainingType))).Append(", ")
+                        .Append(GeneratorStrings.Quote(field.Field.Name)).Append(", ").Append(GeneratorStrings.Quote(field.Schema)).AppendLine("),");
                 }
 
                 sb.Append("            }, new global::Acacia.Editor.EditorWindowCodec(WindowCodec_")

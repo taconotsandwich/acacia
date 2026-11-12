@@ -87,8 +87,7 @@ namespace Acacia.SourceGenerator
                 error = $"Field drawer '{name}' must not be generic.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 error = $"Field drawer '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
-            else if (!type.InstanceConstructors.Any(ctor =>
-                         ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly)))
+            else if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 error = $"Field drawer '{name}' must have a public or internal parameterless constructor.";
 
             if (error is not null)

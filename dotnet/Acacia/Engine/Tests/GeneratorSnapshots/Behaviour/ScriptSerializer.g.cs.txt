@@ -88,18 +88,18 @@ namespace Acacia.Engine
             Type runtimeType = instance.GetType();
             if (runtimeType == typeof(global::SnapshotGame.Hero))
             {
-                DeserializeFields_Hero((global::SnapshotGame.Hero)instance, reader, fieldCount);
+                DeserializeFields_SnapshotGame_002EHero((global::SnapshotGame.Hero)instance, reader, fieldCount);
                 return;
             }
             if (runtimeType == typeof(global::SnapshotGame.Sidekick))
             {
-                DeserializeFields_Sidekick((global::SnapshotGame.Sidekick)instance, reader, fieldCount);
+                DeserializeFields_SnapshotGame_002ESidekick((global::SnapshotGame.Sidekick)instance, reader, fieldCount);
                 return;
             }
             SkipFields(reader, fieldCount);
         }
 
-        private static void DeserializeFields_Hero(global::SnapshotGame.Hero obj, BinaryReader reader, int fieldCount)
+        private static void DeserializeFields_SnapshotGame_002EHero(global::SnapshotGame.Hero obj, BinaryReader reader, int fieldCount)
         {
             for (int i = 0; i < fieldCount; i++)
             {
@@ -131,7 +131,7 @@ namespace Acacia.Engine
             }
         }
 
-        private static void DeserializeFields_Sidekick(global::SnapshotGame.Sidekick obj, BinaryReader reader, int fieldCount)
+        private static void DeserializeFields_SnapshotGame_002ESidekick(global::SnapshotGame.Sidekick obj, BinaryReader reader, int fieldCount)
         {
             for (int i = 0; i < fieldCount; i++)
             {

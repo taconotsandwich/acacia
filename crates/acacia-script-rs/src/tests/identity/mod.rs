@@ -43,14 +43,34 @@ fn parse_rejects_cs_separator() {
 }
 
 #[test]
-fn parse_rejects_wrong_segment_count() {
-    assert_eq!(
-        ScriptName::parse("Player"),
-        Err(ScriptNameError::NotTwoSegments { found: 1 })
-    );
+fn parse_accepts_a_global_namespace_name() {
+    // A C# type in the global namespace is named by its identifier alone.
+    let name = ScriptName::parse("Player").unwrap();
+    assert_eq!(name.as_str(), "Player");
+    assert_eq!(name.type_id(), ScriptTypeId::from_name("Player"));
+}
+
+#[test]
+fn parse_rejects_more_than_two_segments() {
     assert_eq!(
         ScriptName::parse("a::b::c"),
-        Err(ScriptNameError::NotTwoSegments { found: 3 })
+        Err(ScriptNameError::TooManySegments { found: 3 })
+    );
+}
+
+#[test]
+fn parse_rust_requires_the_crate_segment() {
+    assert_eq!(
+        ScriptName::parse_rust("Player"),
+        Err(ScriptNameError::MissingCrate)
+    );
+    assert_eq!(
+        ScriptName::parse_rust("my_game::Player").unwrap().as_str(),
+        "my_game::Player"
+    );
+    assert_eq!(
+        ScriptName::parse_rust("MyGame.Player"),
+        Err(ScriptNameError::CsSeparator)
     );
 }
 
