@@ -93,14 +93,16 @@ namespace Acacia.SourceGenerator
         private sealed class ModelBuilder
         {
             private readonly SourceProductionContext _context;
+            private readonly Compilation _compilation;
             private readonly Dictionary<string, TypeModel> _models = new Dictionary<string, TypeModel>(StringComparer.Ordinal);
             private readonly HashSet<string> _rootOptions = new HashSet<string>(StringComparer.Ordinal);
             private readonly HashSet<string> _rootSaves = new HashSet<string>(StringComparer.Ordinal);
             private readonly Dictionary<string, string> _enumHelpers = new Dictionary<string, string>(StringComparer.Ordinal);
 
-            public ModelBuilder(SourceProductionContext context)
+            public ModelBuilder(SourceProductionContext context, Compilation compilation)
             {
                 _context = context;
+                _compilation = compilation;
             }
 
             public bool HasErrors { get; private set; }
@@ -214,7 +216,7 @@ namespace Acacia.SourceGenerator
 
                 if (type is INamedTypeSymbol named
                     && (named.TypeKind == TypeKind.Class || named.TypeKind == TypeKind.Struct)
-                    && HasParameterlessConstructor(named))
+                    && GeneratorTypes.HasCallableParameterlessConstructor(named, _compilation))
                 {
                     if (!GeneratorTypes.HasSerializableAttribute(named))
                     {
@@ -320,20 +322,6 @@ namespace Acacia.SourceGenerator
                 string? assemblyName = iface.ContainingAssembly?.Name;
                 return assemblyName is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard";
             });
-        }
-
-        private static bool HasParameterlessConstructor(INamedTypeSymbol symbol)
-        {
-            if (symbol.TypeKind == TypeKind.Struct)
-                return true;
-
-            foreach (IMethodSymbol ctor in symbol.InstanceConstructors)
-            {
-                if (ctor.Parameters.Length == 0 && IsAccessible(ctor))
-                    return true;
-            }
-
-            return false;
         }
 
         private static bool IsAccessible(ISymbol symbol)

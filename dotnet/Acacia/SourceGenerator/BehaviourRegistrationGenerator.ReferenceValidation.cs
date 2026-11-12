@@ -130,25 +130,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static bool HasAccessibleParameterlessConstructor(INamedTypeSymbol type)
-        {
-            INamedTypeSymbol? current = type;
-            while (current != null)
-            {
-                if (!IsAssemblyAccessible(current.DeclaredAccessibility))
-                    return false;
-                current = current.ContainingType;
-            }
-            return type.InstanceConstructors.Any(constructor =>
-                constructor.Parameters.Length == 0 &&
-                IsAssemblyAccessible(constructor.DeclaredAccessibility));
-        }
-
-        private static bool IsAssemblyAccessible(Accessibility accessibility)
-            => accessibility == Accessibility.Public ||
-               accessibility == Accessibility.Internal ||
-               accessibility == Accessibility.ProtectedOrInternal;
-
         private static Location SymbolLocation(ISymbol symbol)
             => symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? Location.None;
 

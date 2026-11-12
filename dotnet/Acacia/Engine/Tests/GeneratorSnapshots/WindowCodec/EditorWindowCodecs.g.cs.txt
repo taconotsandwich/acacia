@@ -145,7 +145,7 @@ WriteField(tw, "EditorDeclarationFixture:SnapshotEditor.Node:Weights|System.Priv
 }
 private static global::SnapshotEditor.Node Read_3(BinaryReader reader, ReadContext context) {
 int id = reader.ReadInt32(); if (id == 0) return null!; if (id > 0) return context.Find<global::SnapshotEditor.Node>(id);
-var value = New_3();
+var value = new global::SnapshotEditor.Node();
 context.Add(-id, value);
 int fieldCount = ReadCount(reader); var seen = new HashSet<string>(StringComparer.Ordinal);
 for (int f = 0; f < fieldCount; f++) { string name = reader.ReadString(); if (!seen.Add(name)) throw new InvalidDataException("Duplicate window field."); int length = ReadCount(reader); var bytes = reader.ReadBytes(length); if (bytes.Length != length) throw new EndOfStreamException();
@@ -155,7 +155,6 @@ case "EditorDeclarationFixture:SnapshotEditor.Node:Weights|System.Private.CoreLi
 } }
 return value;
 }
-[UnsafeAccessor(UnsafeAccessorKind.Constructor)] private static extern global::SnapshotEditor.Node New_3();
 private static void Write_4(BinaryWriter tw, string value, WriteContext context) {
 { var __s = value; if (__s == null) { tw.Write(-1); } else { var __sb = Encoding.UTF8.GetBytes(__s); tw.Write(__sb.Length); tw.Write(__sb); } };
 }

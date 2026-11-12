@@ -138,6 +138,27 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
+        /// <summary>
+        /// True when code generated into <paramref name="compilation"/> can write
+        /// <c>new T()</c>: a struct always can; a class needs a parameterless constructor
+        /// accessible from the compilation's assembly, which for a type from another
+        /// assembly means a public one. Abstractness is the caller's check.
+        /// </summary>
+        internal static bool HasCallableParameterlessConstructor(INamedTypeSymbol type, Compilation compilation)
+        {
+            if (type.IsValueType)
+                return true;
+            foreach (IMethodSymbol constructor in type.InstanceConstructors)
+            {
+                if (constructor.Parameters.Length == 0 &&
+                    compilation.IsSymbolAccessibleWithin(constructor, compilation.Assembly))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>True when <paramref name="symbol"/> carries <c>[System.Serializable]</c>.</summary>
         internal static bool HasSerializableAttribute(ISymbol symbol)
         {

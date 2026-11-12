@@ -46,8 +46,7 @@ namespace Acacia.SourceGenerator
 
             bool creatable = !IsInGenericType(type) &&
                 compilation.IsSymbolAccessibleWithin(type, compilation.Assembly) &&
-                type.InstanceConstructors.Any(ctor =>
-                    ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly));
+                GeneratorTypes.HasCallableParameterlessConstructor(type, compilation);
             if (!creatable)
             {
                 ReportEditorDeclaration(

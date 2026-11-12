@@ -100,7 +100,7 @@ namespace Acacia.SourceGenerator
                 if (reference) sb.AppendLine($"int id = reader.ReadInt32(); if (id == 0) return null!; if (id > 0) return context.Find<{code}>(id);");
                 if (value.Kind == "aggregate")
                 {
-                    sb.AppendLine($"var value = {(reference ? "New_" + value.Index + "()" : "new " + code + "()")};");
+                    sb.AppendLine($"var value = new {code}();");
                     if (reference) sb.AppendLine("context.Add(-id, value);");
                     AppendWindowFieldReads(sb, value.Fields, "value", "reader");
                 }
@@ -108,8 +108,6 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("return value;");
             }
             sb.AppendLine("}");
-            if (value.Kind == "aggregate" && value.Type.IsReferenceType)
-                sb.AppendLine($"[UnsafeAccessor(UnsafeAccessorKind.Constructor)] private static extern {code} New_{value.Index}();");
         }
 
         private static void AppendWindowSpecialWrite(StringBuilder sb, WindowValueModel value)

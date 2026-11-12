@@ -294,8 +294,7 @@ namespace Acacia.SourceGenerator
             if (IsInGenericType(type) || !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 return;
 
-            bool creatable = type.InstanceConstructors.Any(ctor =>
-                ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly));
+            bool creatable = GeneratorTypes.HasCallableParameterlessConstructor(type, compilation);
             scan.Windows.Add(new EditorWindowModel(
                 MetadataFullName(type),
                 type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),

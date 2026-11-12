@@ -61,8 +61,7 @@ namespace Acacia.SourceGenerator
                 error = $"Component editor '{name}' edits '{component.ToDisplayString()}', which is not an AcaciaScript.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 error = $"Component editor '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
-            else if (!type.InstanceConstructors.Any(ctor =>
-                         ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly)))
+            else if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 error = $"Component editor '{name}' must have a public or internal parameterless constructor.";
 
             if (error is not null)

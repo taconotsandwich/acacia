@@ -57,8 +57,7 @@ namespace Acacia.SourceGenerator
                 error = $"Asset importer '{name}' must not be generic.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 error = $"Asset importer '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
-            else if (!type.InstanceConstructors.Any(ctor =>
-                         ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly)))
+            else if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 error = $"Asset importer '{name}' must have a public or internal parameterless constructor.";
 
             EditorImporterModel? model = error is null

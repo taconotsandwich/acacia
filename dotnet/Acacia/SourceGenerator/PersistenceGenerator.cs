@@ -60,9 +60,10 @@ namespace Acacia.SourceGenerator
                 ImmutableArray<PersistenceRoot?> Saves)> roots =
                 optionsProvider.Collect().Combine(saveProvider.Collect());
 
-            context.RegisterSourceOutput(roots, static (spc, source) =>
+            context.RegisterSourceOutput(roots.Combine(context.CompilationProvider), static (spc, input) =>
             {
-                var builder = new ModelBuilder(spc);
+                var source = input.Left;
+                var builder = new ModelBuilder(spc, input.Right);
                 foreach (PersistenceRoot? root in source.Options)
                 {
                     if (root != null)

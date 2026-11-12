@@ -196,6 +196,11 @@ namespace Acacia.SourceGenerator
                 GeneratorTypes.HasSerializableAttribute(type);
         }
 
+        /// <summary>
+        /// Checks the aggregate shape of <paramref name="type"/> and collects its leaves. Without
+        /// <paramref name="referenceBuilder"/> the check is shape-only: [Reference] contracts and
+        /// constructor accessibility need the compilation and are left to the reporting pass.
+        /// </summary>
         private static bool TryAnalyzeAggregateType(
             INamedTypeSymbol type,
             bool collectionRole,
@@ -265,6 +270,13 @@ namespace Acacia.SourceGenerator
                 if (type.IsAbstract)
                 {
                     error = $"aggregate path '{currentPath}' uses abstract class '{displayType}'";
+                    active.Remove(type);
+                    return false;
+                }
+                if (referenceBuilder != null &&
+                    !GeneratorTypes.HasCallableParameterlessConstructor(type, referenceBuilder.Compilation))
+                {
+                    error = $"aggregate path '{currentPath}' uses class '{displayType}' without a parameterless constructor callable from generated code";
                     active.Remove(type);
                     return false;
                 }
@@ -389,17 +401,6 @@ namespace Acacia.SourceGenerator
                 {
                     error = $"aggregate path '{currentPath}' uses type '{type.ClrName()}' with non-[Serializable] base type '{hierarchyTypeName}'";
                     return false;
-                }
-
-                if (hierarchyType.TypeKind == TypeKind.Class)
-                {
-                    bool hasParameterlessConstructor = hierarchyType.InstanceConstructors.Any(
-                        constructor => constructor.Parameters.Length == 0);
-                    if (!hasParameterlessConstructor)
-                    {
-                        error = $"aggregate path '{currentPath}' uses class '{hierarchyTypeName}' without a parameterless constructor";
-                        return false;
-                    }
                 }
 
                 if (HasNonTrivialParameterlessConstructor(hierarchyType))

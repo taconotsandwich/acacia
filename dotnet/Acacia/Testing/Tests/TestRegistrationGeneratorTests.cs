@@ -68,6 +68,22 @@ public sealed class TestRegistrationGeneratorTests
         Assert.Contains(diagnostics, item => item.Id == "ACACIA601" && item.GetMessage().Contains("async void"));
     }
 
+    [Fact]
+    public void TestClassWithProtectedInternalConstructorIsAccepted()
+    {
+        var (compilation, diagnostics) = Generate("""
+            using System.Threading.Tasks;
+            using Acacia.Testing;
+            public sealed class ProtectedCtorTests {
+                protected internal ProtectedCtorTests() { }
+                [AcaciaTest] public Task Runs(TestContext context) => Task.CompletedTask;
+            }
+            """);
+        Assert.DoesNotContain(diagnostics, item => item.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(compilation.GetDiagnostics(Xunit.TestContext.Current.CancellationToken),
+            item => item.Severity == DiagnosticSeverity.Error);
+    }
+
     private static (Compilation Compilation, ImmutableArray<Diagnostic> Diagnostics) Generate(string source)
     {
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)

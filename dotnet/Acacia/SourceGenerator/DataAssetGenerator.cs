@@ -65,7 +65,7 @@ namespace Acacia.SourceGenerator
             // Distinct nested plain-class types reachable from this asset's fields (transitively).
             // Keyed by code-qualified name so a type shared across fields emits one populate helper.
             Dictionary<string, NestedTypeInfo> nestedTypes = new Dictionary<string, NestedTypeInfo>();
-            List<DataFieldInfo> fields = CollectFields(symbol, nestedTypes);
+            List<DataFieldInfo> fields = CollectFields(symbol, nestedTypes, ctx.SemanticModel.Compilation);
 
             return new DataAssetInfo(
                 fullyQualifiedName,
@@ -85,7 +85,7 @@ namespace Acacia.SourceGenerator
         // (the <c>{"kind":...}</c> schema encoding) so the harvested data-asset manifest describes
         // exactly the fields the runtime populate path binds.
         private static List<DataFieldInfo> CollectFields(
-            INamedTypeSymbol owner, Dictionary<string, NestedTypeInfo> nestedTypes)
+            INamedTypeSymbol owner, Dictionary<string, NestedTypeInfo> nestedTypes, Compilation compilation)
         {
             List<DataFieldInfo> fields = new List<DataFieldInfo>();
             int fieldIndex = 0;
@@ -110,18 +110,18 @@ namespace Acacia.SourceGenerator
 
                 // Check the collection (array / List<T>) shape first: a List<T> is itself a class
                 // with a public parameterless ctor, so it would otherwise match AsNestedClass.
-                INamedTypeSymbol? element = AsNestedClassElement(field.Type, out bool isList);
+                INamedTypeSymbol? element = AsNestedClassElement(field.Type, compilation, out bool isList);
                 if (element != null)
                 {
-                    RegisterNested(element, nestedTypes);
+                    RegisterNested(element, nestedTypes, compilation);
                     fields.Add(DataFieldInfo.TableArray(field.Name, NestedCode(element), isList));
                     continue;
                 }
 
-                INamedTypeSymbol? nested = AsNestedClass(field.Type);
+                INamedTypeSymbol? nested = AsNestedClass(field.Type, compilation);
                 if (nested != null)
                 {
-                    RegisterNested(nested, nestedTypes);
+                    RegisterNested(nested, nestedTypes, compilation);
                     fields.Add(DataFieldInfo.Table(field.Name, NestedCode(nested)));
                     continue;
                 }
@@ -134,7 +134,7 @@ namespace Acacia.SourceGenerator
         }
 
         private static void RegisterNested(
-            INamedTypeSymbol nested, Dictionary<string, NestedTypeInfo> nestedTypes)
+            INamedTypeSymbol nested, Dictionary<string, NestedTypeInfo> nestedTypes, Compilation compilation)
         {
             string code = NestedCode(nested);
             if (nestedTypes.ContainsKey(code))
@@ -143,17 +143,18 @@ namespace Acacia.SourceGenerator
             // Reserve the slot before recursing so a self/mutually referential nested type
             // (rare, but possible) does not loop forever.
             nestedTypes[code] = new NestedTypeInfo(code, new List<DataFieldInfo>());
-            List<DataFieldInfo> nestedFields = CollectFields(nested, nestedTypes);
+            List<DataFieldInfo> nestedFields = CollectFields(nested, nestedTypes, compilation);
             nestedTypes[code] = new NestedTypeInfo(code, nestedFields);
         }
 
         private static string NestedCode(INamedTypeSymbol type) =>
             type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
-        // A bindable nested-table field type: a concrete (non-abstract) class with a public
-        // parameterless constructor, excluding string and the engine value types handled above.
-        // Records/POCOs authored alongside the data asset qualify; structs and abstract types do not.
-        private static INamedTypeSymbol? AsNestedClass(ITypeSymbol type)
+        // A bindable nested-table field type: a concrete (non-abstract) class with a parameterless
+        // constructor the generated code can call, excluding string and the engine value types
+        // handled above. Records/POCOs authored alongside the data asset qualify; structs and
+        // abstract types do not.
+        private static INamedTypeSymbol? AsNestedClass(ITypeSymbol type, Compilation compilation)
         {
             if (type is not INamedTypeSymbol named)
                 return null;
@@ -167,37 +168,27 @@ namespace Acacia.SourceGenerator
             // AsNestedClassElement when its element type binds.
             if (named.IsGenericType)
                 return null;
-            if (!HasPublicParameterlessConstructor(named))
+            if (!GeneratorTypes.HasCallableParameterlessConstructor(named, compilation))
                 return null;
             return named;
         }
 
         // The element type of an array/List<T> field whose elements are bindable nested classes,
         // or null when the field is not such a collection.
-        private static INamedTypeSymbol? AsNestedClassElement(ITypeSymbol type, out bool isList)
+        private static INamedTypeSymbol? AsNestedClassElement(ITypeSymbol type, Compilation compilation, out bool isList)
         {
             isList = false;
 
             if (type is IArrayTypeSymbol array)
-                return AsNestedClass(array.ElementType);
+                return AsNestedClass(array.ElementType, compilation);
 
             if (GeneratorTypes.IsListType(type, out ITypeSymbol? listElement))
             {
                 isList = true;
-                return AsNestedClass(listElement!);
+                return AsNestedClass(listElement!, compilation);
             }
 
             return null;
-        }
-
-        private static bool HasPublicParameterlessConstructor(INamedTypeSymbol type)
-        {
-            foreach (IMethodSymbol ctor in type.InstanceConstructors)
-            {
-                if (ctor.DeclaredAccessibility == Accessibility.Public && ctor.Parameters.Length == 0)
-                    return true;
-            }
-            return false;
         }
 
         private static string? GetConversionExpression(ITypeSymbol type, int fieldIndex)

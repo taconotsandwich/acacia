@@ -27,6 +27,9 @@ namespace Acacia.SourceGenerator
                 _compilation = compilation;
             }
 
+            /// <summary>The compilation the generated code is emitted into.</summary>
+            public Compilation Compilation => _compilation;
+
             public IReadOnlyList<ReferenceTypeInfo> ReferenceTypes
             {
                 get
@@ -175,7 +178,7 @@ namespace Acacia.SourceGenerator
                         SymbolLocation(candidate));
                     return;
                 }
-                if (!HasAccessibleParameterlessConstructor(candidate))
+                if (!GeneratorTypes.HasCallableParameterlessConstructor(candidate, _compilation))
                 {
                     ReportUnsupported(
                         field,

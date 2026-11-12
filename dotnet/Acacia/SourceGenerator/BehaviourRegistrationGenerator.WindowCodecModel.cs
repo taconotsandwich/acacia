@@ -125,8 +125,8 @@ namespace Acacia.SourceGenerator
                     if (IsInGenericType(aggregate) || aggregate.IsGenericType || aggregate.IsAbstract ||
                         (aggregate.IsReferenceType && !aggregate.IsSealed))
                         throw new WindowCodecError(symbol, $"Window state graph type '{full}' must be nongeneric and concrete; reference graph types must be sealed (polymorphism is unsupported).");
-                    if (aggregate.IsReferenceType && !aggregate.InstanceConstructors.Any(c => c.Parameters.Length == 0))
-                        throw new WindowCodecError(symbol, $"Window state graph type '{full}' needs a parameterless constructor.");
+                    if (!GeneratorTypes.HasCallableParameterlessConstructor(aggregate, compilation))
+                        throw new WindowCodecError(symbol, $"Window state graph type '{full}' needs an accessible parameterless constructor.");
                     foreach (IFieldSymbol field in WindowStateFields(aggregate, null)) value.Fields.Add(Field(field));
                 }
                 return value;
@@ -145,7 +145,7 @@ namespace Acacia.SourceGenerator
                 if (IsInGenericType(type)) throw new WindowCodecError(type, $"Window state type '{type}' must be nongeneric.");
                 if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                     throw new WindowCodecError(type, $"Window state type '{type}' must be accessible to generated code.");
-                if (!type.InstanceConstructors.Any(c => c.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(c, compilation.Assembly)))
+                if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                     throw new WindowCodecError(type, $"Window state type '{type}' needs an accessible parameterless constructor.");
             }
             foreach (IFieldSymbol field in fields) result.Fields.Add(Field(field));
