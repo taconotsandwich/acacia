@@ -501,6 +501,8 @@ namespace Acacia.Generated
             throw TreeWriter.UnknownImplementation(value, "SnapshotTree.IEffect");
         }
 
+        private static readonly string[] N_0 = { "Burn", "SnapshotTree.Burn", "Freeze", "SnapshotTree.Freeze" };
+
         private static global::SnapshotTree.IEffect RV_0(object v, global::SnapshotTree.IEffect current, TreeReader r)
         {
             if (TreeReader.IsNull(v))
@@ -509,7 +511,7 @@ namespace Acacia.Generated
             global::SnapshotTree.IEffect target;
             if (r.TryResolve<global::SnapshotTree.IEffect>(table, "SnapshotTree.IEffect", out target))
                 return target;
-            string type = TreeReader.TypeName(table);
+            string type = r.TypeName(table, N_0);
             switch (type)
             {
                 case "SnapshotTree.Burn":

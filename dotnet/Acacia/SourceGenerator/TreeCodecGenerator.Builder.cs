@@ -281,7 +281,7 @@ namespace Acacia.SourceGenerator
                 return reference;
             }
 
-            private static ITypeSymbol RoleOf(ITypeSymbol type)
+            internal static ITypeSymbol RoleOf(ITypeSymbol type)
             {
                 if (type is IArrayTypeSymbol array)
                     return array.ElementType;

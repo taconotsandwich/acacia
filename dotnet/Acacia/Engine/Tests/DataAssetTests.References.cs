@@ -1,0 +1,88 @@
+using Acacia.Engine.Serialization;
+using Acacia.Engine.Tests.Abilities;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// A data asset's <c>[Reference]</c> object names its implementation with the TOML
+/// <c>type</c> key, by short or canonical name, and the asset holds a tree: no object is shared.
+/// </summary>
+public partial class DataAssetTests
+{
+    [Fact]
+    public void Load_AReferenceNamesItsImplementationWithType()
+    {
+        const string toml = """
+            type = "AbilityData"
+            abilityName = "Toxic Detonation"
+            cooldown = { min = 1.0, max = 2.5 }
+            [[actions]]
+            type = "ApplyDamageAction"
+            damageType = "Poison"
+            rawDamage = { inputType = "EffectStacks", multiplier = 3.0 }
+            [[actions]]
+            type = "CompareStatusAction"
+            op = "GreaterThan"
+            [actions.actionToExecute]
+            type = "ApplyHealAction"
+            """;
+
+        AbilityData ability = LoadAbility(toml);
+
+        Assert.Equal("Toxic Detonation", ability.abilityName);
+        Assert.Equal((1f, 2.5f), (ability.cooldown.min, ability.cooldown.max));
+        Assert.Equal(2, ability.actions.Count);
+        var damage = Assert.IsType<ApplyDamageAction>(ability.actions[0]);
+        Assert.Equal((DamageType.Poison, InputType.EffectStacks, 3f), (damage.damageType, damage.rawDamage.inputType, damage.rawDamage.multiplier));
+        var compare = Assert.IsType<CompareStatusAction>(ability.actions[1]);
+        Assert.Equal(ComparisonOperator.GreaterThan, compare.op);
+        Assert.Equal(5f, Assert.IsType<ApplyHealAction>(compare.actionToExecute).amount);
+    }
+
+    [Fact]
+    public void Load_AReferenceTypeAcceptsTheCanonicalName()
+    {
+        AbilityData ability = LoadAbility("type = \"AbilityData\"\n[[actions]]\ntype = \"Acacia.Engine.Tests.Abilities.ApplyHealAction\"\namount = 2.0\n");
+
+        Assert.Equal(2f, Assert.IsType<ApplyHealAction>(Assert.Single(ability.actions)).amount);
+    }
+
+    [Theory]
+    [InlineData(
+        "[[actions]]\ntype = \"ApplyHealAction\"\n[[actions]]\ntype = \"CompareStatusAction\"\n[actions.actionToExecute]\ntype = \"Teleport\"\n",
+        "actions[1].actionToExecute.type",
+        "'Teleport' is not a known [Reference] implementation of 'Acacia.Engine.Tests.Abilities.AbilityAction'.")]
+    [InlineData("[[actions]]\namount = 2.0\n", "actions[0]", "A [Reference] object needs a 'type' key.")]
+    [InlineData("[[actions]]\ntype = 3\n", "actions[0].type", "Expected a string, found an integer.")]
+    [InlineData("[[actions]]\ntype = \"ApplyHealAction\"\nbogus = 1\n", "actions[0].bogus", "unknown key.")]
+    [InlineData(
+        "[[actions]]\ntype = \"ApplyHealAction\"\n\"$type\" = \"Acacia.Engine.Tests.Abilities.ApplyHealAction\"\n",
+        "actions[0].$type",
+        "unknown key.")]
+    [InlineData(
+        "[[actions]]\ntype = \"ApplyHealAction\"\n\"$id\" = 1\n",
+        "actions[0]",
+        "'$id' shares an object, but a data asset holds a tree: make the object its own asset and refer to it with AssetRef<T>.")]
+    [InlineData(
+        "[[actions]]\n\"$ref\" = 1\n",
+        "actions[0]",
+        "'$ref' shares an object, but a data asset holds a tree: make the object its own asset and refer to it with AssetRef<T>.")]
+    public void Load_ABadReferenceNamesItsPath(string body, string path, string detail)
+    {
+        DataBridge.ClearCache();
+
+        var error = Assert.Throws<TreeValueException>(
+            () => DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode("type = \"AbilityData\"\n" + body)));
+
+        Assert.Equal((path, detail), (error.Path, error.Detail));
+    }
+
+    private static AbilityData LoadAbility(string toml)
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
+        return Assert.IsType<AbilityData>(DataBridge.GetCached(id));
+    }
+}

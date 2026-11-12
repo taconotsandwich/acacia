@@ -16,11 +16,23 @@ namespace Acacia.Engine.Serialization;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class TreeReader
 {
+    /// <summary>The key that names a <c>[Reference]</c> object's implementation in a data asset.</summary>
+    internal const string DataTypeKey = "type";
+
     private readonly Dictionary<long, object> _objects = new();
 
     internal TreeReader(TreeLoadMode mode) => Mode = mode;
 
+    internal TreeReader(TreeLoadMode mode, bool dataAsset)
+        : this(mode) => DataAsset = dataAsset;
+
     public TreeLoadMode Mode { get; }
+
+    /// <summary>
+    /// A data-asset read: a <c>[Reference]</c> object names its implementation with
+    /// <c>type</c>, by short or canonical name, and the tree holds no <c>$id</c> or <c>$ref</c>.
+    /// </summary>
+    public bool DataAsset { get; }
 
     /// <summary>A value error: the rule-breaking exceptions a leaf decoding throws.</summary>
     public static bool IsValueError(Exception error) => error is FormatException or OverflowException;
@@ -50,7 +62,7 @@ public sealed class TreeReader
     /// Ends an object's table. <paramref name="found"/> counts the keys the read used; any
     /// other key is unknown, an error in strict mode and dropped in lenient mode.
     /// <paramref name="reference"/> marks a <c>[Reference]</c> object, whose <c>$id</c> and
-    /// <c>$type</c> keys are counted in <paramref name="found"/>.
+    /// <c>$type</c> keys, or <c>type</c> key in a data asset, are counted in <paramref name="found"/>.
     /// </summary>
     public void EndTable(Dictionary<string, object> table, int found, string[] known, bool reference)
     {
@@ -60,7 +72,7 @@ public sealed class TreeReader
         {
             if (Array.IndexOf(known, key) >= 0)
                 continue;
-            if (reference && key is TreeWriter.IdKey or TreeWriter.TypeKey)
+            if (reference && (DataAsset ? key == DataTypeKey : key is TreeWriter.IdKey or TreeWriter.TypeKey))
                 continue;
             throw new TreeValueException(key, "unknown key.");
         }
@@ -115,11 +127,14 @@ public sealed class TreeReader
     /// <summary>
     /// Resolves a <c>$ref</c> table to the object it names. False when the table is not a
     /// <c>$ref</c>. An unknown id, or an object that is not a <typeparamref name="T"/>, is an
-    /// error in strict mode and null in lenient mode.
+    /// error in strict mode and null in lenient mode. A data asset holds a tree, so there a
+    /// <c>$ref</c> or <c>$id</c> key is an error.
     /// </summary>
     public bool TryResolve<T>(Dictionary<string, object> table, string contract, out T? target) where T : class
     {
         target = null;
+        if (DataAsset)
+            return RequireTree(table);
         if (!table.TryGetValue(TreeWriter.RefKey, out object? idValue))
             return false;
         if (table.Count != 1)
@@ -134,6 +149,28 @@ public sealed class TreeReader
             throw new FormatException(
                 $"'$ref' {id.ToString(CultureInfo.InvariantCulture)} names a '{found.GetType().FullName}', which is not a '{contract}'.");
         return true;
+    }
+
+    /// <summary>
+    /// The canonical type name of a <c>[Reference]</c> object's first occurrence. A data asset
+    /// names it with <c>type</c>, matched against <paramref name="names"/>: the short and the
+    /// canonical name of each implementation, in pairs. A name that matches none is returned
+    /// as it is, for <see cref="UnknownType{T}"/> to report.
+    /// </summary>
+    public string TypeName(Dictionary<string, object> table, string[] names)
+    {
+        if (!DataAsset)
+            return TypeName(table);
+        if (!table.TryGetValue(DataTypeKey, out object? value))
+            throw new FormatException($"A [Reference] object needs a '{DataTypeKey}' key.");
+        if (value is not string name)
+            throw new TreeValueException(DataTypeKey, $"Expected a string, found {Kind(value)}.");
+        for (int i = 0; i < names.Length; i += 2)
+        {
+            if (names[i] == name || names[i + 1] == name)
+                return names[i + 1];
+        }
+        return name;
     }
 
     /// <summary>The canonical type name of a <c>[Reference]</c> object's first occurrence.</summary>
@@ -160,12 +197,27 @@ public sealed class TreeReader
 
     /// <summary>
     /// A <c>$type</c> that no implementation of the <c>[Reference]</c> base lists: an error in
-    /// strict mode, null in lenient mode.
+    /// strict mode, at the <c>type</c> key in a data asset, and null in lenient mode.
     /// </summary>
-    public T? UnknownType<T>(string typeName, string contract) where T : class =>
-        Mode == TreeLoadMode.Lenient
-            ? null
-            : throw new FormatException($"'{typeName}' is not a known [Reference] implementation of '{contract}'.");
+    public T? UnknownType<T>(string typeName, string contract) where T : class
+    {
+        if (Mode == TreeLoadMode.Lenient)
+            return null;
+        string detail = $"'{typeName}' is not a known [Reference] implementation of '{contract}'.";
+        throw DataAsset ? new TreeValueException(DataTypeKey, detail) : new FormatException(detail);
+    }
+
+    /// <summary>A data asset holds a tree, so a table that shares an object is an error.</summary>
+    private static bool RequireTree(Dictionary<string, object> table)
+    {
+        string? key = table.ContainsKey(TreeWriter.RefKey) ? TreeWriter.RefKey
+            : table.ContainsKey(TreeWriter.IdKey) ? TreeWriter.IdKey
+            : null;
+        return key is null
+            ? false
+            : throw new FormatException(
+                $"'{key}' shares an object, but a data asset holds a tree: make the object its own asset and refer to it with AssetRef<T>.");
+    }
 
     private static string Kind(object? value) => value switch
     {

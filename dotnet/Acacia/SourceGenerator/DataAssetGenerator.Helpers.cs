@@ -134,7 +134,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("                static (instance, fields) =>");
                 sb.AppendLine("                {");
                 sb.AppendLine($"                    var value = ({d.CodeQualifiedName})instance;");
-                sb.AppendLine("                    TreeSerializer.ReadInto(ref value, fields, TreeLoadMode.Strict);");
+                sb.AppendLine("                    TreeSerializer.ReadDataAsset(ref value, fields);");
                 sb.AppendLine("                });");
                 if (d.ProjectSettingsName != null)
                 {
