@@ -213,8 +213,8 @@ namespace Acacia.SourceGenerator
             string indent)
         {
             sb.AppendLine($"{indent}new PersistenceTypeSchema(");
-            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(model.FullyQualifiedName)}\",");
-            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(GeneratorNaming.SimpleName(model.FullyQualifiedName))}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(model.FullyQualifiedName)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(GeneratorNaming.SimpleName(model.FullyQualifiedName))}\",");
             sb.AppendLine($"{indent}    {optionsTypeId},");
             AppendFieldArray(sb, model.Fields, modelsByHelper, indent + "    ");
             sb.Append($"{indent})");
@@ -245,10 +245,10 @@ namespace Acacia.SourceGenerator
             string indent)
         {
             sb.AppendLine($"{indent}new PersistenceFieldSchema(");
-            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(name)}\",");
-            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(storageName)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(name)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(storageName)}\",");
             sb.AppendLine($"{indent}    PersistenceFieldKind.{FieldKindName(type.Kind)},");
-            sb.AppendLine($"{indent}    \"{GeneratorStrings.EscapeQuotes(type.DisplayTypeName)}\",");
+            sb.AppendLine($"{indent}    \"{GeneratorStrings.LiteralBody(type.DisplayTypeName)}\",");
             if (type.Element is null)
             {
                 sb.AppendLine($"{indent}    null,");
@@ -273,7 +273,7 @@ namespace Acacia.SourceGenerator
 
             if (type.Kind == FieldKind.Enum)
             {
-                sb.AppendLine($"{indent}    new string[] {{ {string.Join(", ", type.EnumMembers.Select(static member => "\"" + GeneratorStrings.EscapeQuotes(member) + "\""))} }}");
+                sb.AppendLine($"{indent}    new string[] {{ {string.Join(", ", type.EnumMembers.Select(static member => "\"" + GeneratorStrings.LiteralBody(member) + "\""))} }}");
             }
             else
             {
@@ -378,7 +378,7 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine("                    return;");
                 }
                 sb.AppendLine("                default:");
-                sb.AppendLine($"                    throw new MissingMemberException(\"{GeneratorStrings.EscapeQuotes(model.FullyQualifiedName)}\", fieldName);");
+                sb.AppendLine($"                    throw new MissingMemberException(\"{GeneratorStrings.LiteralBody(model.FullyQualifiedName)}\", fieldName);");
                 sb.AppendLine("            }");
                 sb.AppendLine("        }");
                 sb.AppendLine();

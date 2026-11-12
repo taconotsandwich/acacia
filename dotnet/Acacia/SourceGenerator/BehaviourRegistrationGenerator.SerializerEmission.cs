@@ -38,7 +38,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        internal static void Register()");
             sb.AppendLine("        {");
             sb.AppendLine("            ScriptSerializer.RegisterGeneratedModule(");
-            sb.AppendLine($"                {JsonString(moduleName)},");
+            sb.AppendLine($"                {GeneratorStrings.Quote(moduleName)},");
             if (serBehaviours.Count == 0)
             {
                 sb.AppendLine("                Array.Empty<string>(),");
@@ -48,7 +48,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("                new string[]");
                 sb.AppendLine("                {");
                 foreach (BehaviourInfo behaviour in serBehaviours)
-                    sb.AppendLine($"                    {JsonString(behaviour.FullyQualifiedName)},");
+                    sb.AppendLine($"                    {GeneratorStrings.Quote(behaviour.FullyQualifiedName)},");
                 sb.AppendLine("                },");
             }
             sb.AppendLine("                SerializePayload,");
@@ -63,7 +63,7 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in serBehaviours)
             {
                 sb.AppendLine($"            if (runtimeType == typeof({b.CodeQualifiedName}))");
-                sb.AppendLine($"                return {JsonString(b.FullyQualifiedName)};");
+                sb.AppendLine($"                return {GeneratorStrings.Quote(b.FullyQualifiedName)};");
             }
             sb.AppendLine("            return null;");
             sb.AppendLine("        }");

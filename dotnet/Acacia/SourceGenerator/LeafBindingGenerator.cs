@@ -376,11 +376,11 @@ namespace Acacia.SourceGenerator
             {
                 sb.AppendLine(
                     $"{indent}    new {LeafCatalogEntryType}(" +
-                    $"{GeneratorStrings.Literal(leaf.RegisteredName)}, " +
+                    $"{GeneratorStrings.Quote(leaf.RegisteredName)}, " +
                     $"{LeafKindType}.{leaf.Kind}, " +
-                    $"{GeneratorStrings.Literal(leaf.Signature)}, " +
-                    $"{GeneratorStrings.Literal(leaf.Category)}, " +
-                    $"{GeneratorStrings.Literal(leaf.Tooltip)}),");
+                    $"{GeneratorStrings.Quote(leaf.Signature)}, " +
+                    $"{GeneratorStrings.Quote(leaf.Category)}, " +
+                    $"{GeneratorStrings.Quote(leaf.Tooltip)}),");
             }
             sb.AppendLine($"{indent}}};");
         }
@@ -399,7 +399,7 @@ namespace Acacia.SourceGenerator
                     LeafKind.Action => "Action",
                     _ => "Action",
                 };
-                sb.AppendLine($"{indent}    table.{register}({GeneratorStrings.Literal(leaf.RegisteredName)}, this.{leaf.MethodName});");
+                sb.AppendLine($"{indent}    table.{register}({GeneratorStrings.Quote(leaf.RegisteredName)}, this.{leaf.MethodName});");
             }
             sb.AppendLine($"{indent}}}");
         }

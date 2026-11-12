@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text;
 
 namespace Acacia.SourceGenerator
@@ -34,64 +33,13 @@ namespace Acacia.SourceGenerator
         private static void AppendJsonProperty(StringBuilder sb, string name, string value)
         {
             AppendJsonPropertyName(sb, name);
-            sb.Append(JsonString(value));
+            sb.Append(GeneratorStrings.JsonString(value));
         }
 
         private static void AppendJsonPropertyName(StringBuilder sb, string name)
         {
-            sb.Append(JsonString(name));
+            sb.Append(GeneratorStrings.JsonString(name));
             sb.Append(':');
-        }
-
-        private static string JsonStringArray(IEnumerable<string> values)
-        {
-            StringBuilder sb = new StringBuilder();
-            sb.Append('[');
-            bool first = true;
-            foreach (string value in values)
-            {
-                if (!first)
-                    sb.Append(',');
-                sb.Append(JsonString(value));
-                first = false;
-            }
-            sb.Append(']');
-            return sb.ToString();
-        }
-
-        internal static string JsonString(string value)
-        {
-            StringBuilder sb = new StringBuilder(value.Length + 2);
-            sb.Append('"');
-            foreach (char ch in value)
-            {
-                switch (ch)
-                {
-                    case '\\': sb.Append("\\\\"); break;
-                    case '"': sb.Append("\\\""); break;
-                    case '\n': sb.Append("\\n"); break;
-                    case '\r': sb.Append("\\r"); break;
-                    case '\t': sb.Append("\\t"); break;
-                    default:
-                        if (char.IsControl(ch))
-                        {
-                            sb.Append("\\u");
-                            sb.Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
-                        }
-                        else
-                        {
-                            sb.Append(ch);
-                        }
-                        break;
-                }
-            }
-            sb.Append('"');
-            return sb.ToString();
-        }
-
-        private static string ToCSharpStringLiteral(string value)
-        {
-            return "@\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
         private static string GetNamespaceName(string fullyQualifiedName)

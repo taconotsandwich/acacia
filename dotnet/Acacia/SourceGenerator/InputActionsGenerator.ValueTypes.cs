@@ -51,7 +51,7 @@ namespace Acacia.SourceGenerator
                 string schemaHash = SchemaHashLiteral(valueType);
                 int payloadSize = CustomValueSize(valueType);
                 sb.AppendLine($"            public static InputValueType<{typeName}> {typeName} {{ get; }} =");
-                sb.AppendLine($"                InputValueType<{typeName}>.Custom(\"{GeneratorStrings.EscapeQuotes(valueType.Name)}\", {typeId}, {schemaHash}, {payloadSize}, TryRead{typeName.TrimStart('@')});");
+                sb.AppendLine($"                InputValueType<{typeName}>.Custom(\"{GeneratorStrings.LiteralBody(valueType.Name)}\", {typeId}, {schemaHash}, {payloadSize}, TryRead{typeName.TrimStart('@')});");
                 sb.AppendLine();
             }
 

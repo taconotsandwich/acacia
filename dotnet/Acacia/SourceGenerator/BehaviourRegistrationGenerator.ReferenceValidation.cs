@@ -392,11 +392,11 @@ namespace Acacia.SourceGenerator
                 case bool b:
                     return b ? "true" : "false";
                 case string s:
-                    return GeneratorStrings.Literal(s);
+                    return GeneratorStrings.Quote(s);
                 case byte by:
                     return $"(byte){by}";
                 case char c:
-                    return $"'{EscapeCharLiteral(c)}'";
+                    return GeneratorStrings.Quote(c);
                 default:
                     return constant.Value?.ToString();
             }
@@ -432,7 +432,7 @@ namespace Acacia.SourceGenerator
             {
                 if (constant.Value is INamedTypeSymbol typeSymbol)
                 {
-                    return JsonString(typeSymbol.FullName());
+                    return GeneratorStrings.JsonString(typeSymbol.FullName());
                 }
                 return "null";
             }
@@ -450,9 +450,9 @@ namespace Acacia.SourceGenerator
                 case bool b:
                     return b ? "true" : "false";
                 case string s:
-                    return JsonString(s);
+                    return GeneratorStrings.JsonString(s);
                 case char c:
-                    return JsonString(c.ToString());
+                    return GeneratorStrings.JsonString(c.ToString());
                 case IFormattable number:
                     return number.ToString(null, CultureInfo.InvariantCulture);
                 default:
@@ -464,19 +464,5 @@ namespace Acacia.SourceGenerator
         {
             return roundTrip.IndexOfAny(new[] { '.', 'E', 'e' }) >= 0 ? roundTrip : roundTrip + ".0";
         }
-
-        private static string EscapeCharLiteral(char c)
-        {
-            switch (c)
-            {
-                case '\\': return "\\\\";
-                case '\'': return "\\'";
-                case '\n': return "\\n";
-                case '\r': return "\\r";
-                case '\t': return "\\t";
-                default: return c.ToString();
-            }
-        }
-
     }
 }

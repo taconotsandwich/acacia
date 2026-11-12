@@ -474,18 +474,19 @@ public partial class SourceGeneratorTests
         return $"{{\"kind\":\"reference\",\"contract\":{{\"declared_type\":\"{declaredType}\",\"implementers\":[{entries}]}}}}";
     }
 
-    private static string ExtractGeneratedVerbatimString(string source, string propertyName)
+    private static string ExtractGeneratedPropertyString(string source, string propertyName)
     {
-        string prefix = propertyName + " => @\"";
-        int start = source.IndexOf(prefix, StringComparison.Ordinal);
-        Assert.True(start >= 0, $"generated source is missing {propertyName}");
-        start += prefix.Length;
-        int end = source.IndexOf("\";", start, StringComparison.Ordinal);
-        Assert.True(end >= start, $"generated source has an unterminated {propertyName}");
-        return source.Substring(start, end - start).Replace("\"\"", "\"");
+        PropertyDeclarationSyntax property = CSharpSyntaxTree.ParseText(source)
+            .GetRoot()
+            .DescendantNodes()
+            .OfType<PropertyDeclarationSyntax>()
+            .Single(candidate => candidate.Identifier.ValueText == propertyName);
+        LiteralExpressionSyntax literal = Assert.IsType<LiteralExpressionSyntax>(
+            property.ExpressionBody?.Expression);
+        return Assert.IsType<string>(literal.Token.Value);
     }
 
-    private static string ExtractGeneratedConstString(string source, string fieldName)
+    internal static string ExtractGeneratedConstString(string source, string fieldName)
     {
         VariableDeclaratorSyntax field = CSharpSyntaxTree.ParseText(source)
             .GetRoot()

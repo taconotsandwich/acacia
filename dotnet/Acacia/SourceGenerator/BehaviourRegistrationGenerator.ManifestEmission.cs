@@ -21,8 +21,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("{");
             sb.AppendLine("    internal static class GeneratedDescriptorManifest");
             sb.AppendLine("    {");
-            sb.AppendLine($"        internal const string DescriptorManifestJsonLiteral = {ToCSharpStringLiteral(descriptorManifestJson)};");
-            sb.AppendLine($"        internal static string DescriptorManifestJson => {ToCSharpStringLiteral(descriptorManifestJson)};");
+            sb.AppendLine($"        internal const string DescriptorManifestJsonLiteral = {GeneratorStrings.Quote(descriptorManifestJson)};");
+            sb.AppendLine($"        internal static string DescriptorManifestJson => {GeneratorStrings.Quote(descriptorManifestJson)};");
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
@@ -40,7 +40,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("{");
             sb.AppendLine("    internal static class BehaviorManifest");
             sb.AppendLine("    {");
-            sb.AppendLine($"        internal const string Json = {ToCSharpStringLiteral(manifestJson)};");
+            sb.AppendLine($"        internal const string Json = {GeneratorStrings.Quote(manifestJson)};");
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
@@ -86,7 +86,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("{");
             sb.AppendLine("    internal static class EcsFieldManifest");
             sb.AppendLine("    {");
-            sb.AppendLine($"        internal const string Json = {ToCSharpStringLiteral(manifestJson)};");
+            sb.AppendLine($"        internal const string Json = {GeneratorStrings.Quote(manifestJson)};");
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();

@@ -268,7 +268,7 @@ namespace Acacia.SourceGenerator
                 if (info == null)
                 {
                     Location? loc = field.Locations.Length > 0 ? field.Locations[0] : decl.Identifier.GetLocation();
-                    violations.Add(new NetFieldViolation(field.Name, DisplayType(field.Type), loc));
+                    violations.Add(new NetFieldViolation(field.Name, field.Type.CanonicalName(), loc));
                 }
                 else
                 {
@@ -287,7 +287,7 @@ namespace Acacia.SourceGenerator
                 if (info == null)
                 {
                     Location? loc = prop.Locations.Length > 0 ? prop.Locations[0] : decl.Identifier.GetLocation();
-                    violations.Add(new NetFieldViolation(prop.Name, DisplayType(prop.Type), loc));
+                    violations.Add(new NetFieldViolation(prop.Name, prop.Type.CanonicalName(), loc));
                 }
                 else
                 {
@@ -313,7 +313,7 @@ namespace Acacia.SourceGenerator
 
         private static NetFieldInfo? ClassifyNetField(string name, ITypeSymbol type, Location? loc)
         {
-            string code = DisplayType(type);
+            string code = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             NetFieldKind? simple = ClassifySimple(type);
             if (simple != null)
             {
@@ -352,7 +352,7 @@ namespace Acacia.SourceGenerator
             {
                 NetFieldKind? elemKind = ClassifySimple(arr.ElementType);
                 if (elemKind == null) return null;
-                string elemCode = DisplayType(arr.ElementType);
+                string elemCode = arr.ElementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 return new NetFieldInfo(name, NetFieldKind.Array, elemKind, false, elemCode, code, null);
             }
 
@@ -362,7 +362,7 @@ namespace Acacia.SourceGenerator
                 ITypeSymbol element = listElement!;
                 NetFieldKind? elemKind = ClassifySimple(element);
                 if (elemKind == null) return null;
-                string elemCode = DisplayType(element);
+                string elemCode = element.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 return new NetFieldInfo(name, NetFieldKind.List, elemKind, false, elemCode, code, null);
             }
 
@@ -373,7 +373,7 @@ namespace Acacia.SourceGenerator
             {
                 NetFieldKind? innerKind = ClassifySimple(named2.TypeArguments[0]);
                 if (innerKind == null) return null;
-                string innerCode = DisplayType(named2.TypeArguments[0]);
+                string innerCode = named2.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 return new NetFieldInfo(name, NetFieldKind.OptionValue, innerKind, false, innerCode, code, null);
             }
 

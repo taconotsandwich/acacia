@@ -78,7 +78,7 @@ namespace Acacia.SourceGenerator
                 if (i > 0)
                     builder.Append(',');
                 string path = string.Join(".", leaves[i].RelativePath);
-                builder.Append(JsonString(path));
+                builder.Append(GeneratorStrings.JsonString(path));
                 builder.Append(':');
                 FieldDefaultInfo value = defaults[path];
                 string? encoded = descriptorValues
@@ -122,7 +122,7 @@ namespace Acacia.SourceGenerator
                 if (i > 0)
                     builder.Append(',');
                 AggregateLeafInfo leaf = leaves[i];
-                builder.Append(JsonString(string.Join(".", leaf.RelativePath)));
+                builder.Append(GeneratorStrings.JsonString(string.Join(".", leaf.RelativePath)));
                 builder.Append(':');
                 if (descriptorValues &&
                     TrySerializeDescriptorZero(consumer, leaf.Field.Type, out string descriptorZero))
@@ -160,7 +160,7 @@ namespace Acacia.SourceGenerator
                         TrySerializeConstant(value, enumType.EnumUnderlyingType!, out string valueJson) &&
                         memberJson == valueJson)
                     {
-                        json = JsonString(member.Name);
+                        json = GeneratorStrings.JsonString(member.Name);
                         return true;
                     }
                 }
@@ -176,7 +176,7 @@ namespace Acacia.SourceGenerator
                     json = string.Empty;
                     return false;
                 }
-                json = JsonString(character.ToString());
+                json = GeneratorStrings.JsonString(character.ToString());
                 return true;
             }
 
@@ -184,7 +184,7 @@ namespace Acacia.SourceGenerator
             {
                 ulong number = Convert.ToUInt64(value, CultureInfo.InvariantCulture);
                 json = number > long.MaxValue
-                    ? JsonString(number.ToString(CultureInfo.InvariantCulture))
+                    ? GeneratorStrings.JsonString(number.ToString(CultureInfo.InvariantCulture))
                     : number.ToString(CultureInfo.InvariantCulture);
                 return true;
             }
@@ -205,7 +205,7 @@ namespace Acacia.SourceGenerator
                 return TrySerializeDescriptorConstant(0, type, out json);
             if (type.SpecialType == SpecialType.System_Char)
             {
-                json = JsonString("\0");
+                json = GeneratorStrings.JsonString("\0");
                 return true;
             }
             json = GetCSharpDefaultValueJson(type);
@@ -237,7 +237,7 @@ namespace Acacia.SourceGenerator
                         {
                             if (!IsWellFormedUtf16(text))
                                 break;
-                            json = JsonString(text);
+                            json = GeneratorStrings.JsonString(text);
                             return true;
                         }
                         break;

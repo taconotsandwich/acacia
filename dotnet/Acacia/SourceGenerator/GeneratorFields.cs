@@ -81,12 +81,10 @@ namespace Acacia.SourceGenerator
 
         /// <summary>True when <paramref name="symbol"/> carries <c>[Acacia.Engine.SerializeField]</c>.</summary>
         internal static bool HasSerializeField(ISymbol symbol) =>
-            symbol.GetAttributes().Any(attribute =>
-                GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "SerializeFieldAttribute"));
+            GeneratorTypes.HasAttribute(symbol, attribute => GeneratorTypes.IsExactEngineType(attribute, "SerializeFieldAttribute"));
 
         /// <summary>True when <paramref name="symbol"/> carries <c>[System.NonSerialized]</c>.</summary>
         internal static bool HasNonSerialized(ISymbol symbol) =>
-            symbol.GetAttributes().Any(attribute =>
-                GeneratorTypes.IsExactSystemType(attribute.AttributeClass, "NonSerializedAttribute"));
+            GeneratorTypes.HasAttribute(symbol, attribute => GeneratorTypes.IsExactSystemType(attribute, "NonSerializedAttribute"));
     }
 }

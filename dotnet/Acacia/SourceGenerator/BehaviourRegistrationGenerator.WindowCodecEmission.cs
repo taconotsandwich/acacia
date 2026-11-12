@@ -23,22 +23,23 @@ namespace Acacia.SourceGenerator
             {
                 EditorWindowModel window = scan.Windows[index];
                 sb.AppendLine($"internal static class WindowCodec_{index} {{");
+                sb.AppendLine("private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);");
                 AppendBinaryFieldHelpers(sb);
                 AppendWindowGraphHelpers(sb);
                 sb.AppendLine("internal static byte[] Save(global::Acacia.Editor.Windows.EditorWindow instance) {");
-                sb.AppendLine("using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream, new UTF8Encoding(false, true)); var context = new WriteContext();");
+                sb.AppendLine("using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream, StrictUtf8); var context = new WriteContext();");
                 sb.AppendLine($"writer.Write({window.Codec.Fields.Count});");
                 AppendWindowFieldWrites(sb, window.Codec.Fields, "instance", "writer");
                 sb.AppendLine("writer.Flush(); return stream.ToArray(); }");
                 sb.AppendLine("internal static void Load(global::Acacia.Editor.Windows.EditorWindow instance, byte[] payload) {");
-                sb.AppendLine("using var stream = new MemoryStream(payload, false); using var reader = new BinaryReader(stream, new UTF8Encoding(false, true)); var context = new ReadContext();");
+                sb.AppendLine("using var stream = new MemoryStream(payload, false); using var reader = new BinaryReader(stream, StrictUtf8); var context = new ReadContext();");
                 AppendWindowFieldReads(sb, window.Codec.Fields, "instance", "reader");
                 sb.AppendLine("if (stream.Position != stream.Length) throw new InvalidDataException(\"Trailing window state data.\"); }");
                 foreach (WindowValueModel value in window.Codec.Values) AppendWindowValueCodec(sb, value);
                 foreach (WindowFieldModel field in window.Codec.Accessors)
                 {
                     string owner = field.Field.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    sb.AppendLine($"[UnsafeAccessor(UnsafeAccessorKind.Field, Name = {JsonString(field.Field.Name)})]");
+                    sb.AppendLine($"[UnsafeAccessor(UnsafeAccessorKind.Field, Name = {GeneratorStrings.Quote(field.Field.Name)})]");
                     sb.AppendLine($"private static extern ref {field.Value.Code} Access_{field.Index}({(field.Field.ContainingType.IsValueType ? "ref " : "")}{owner} value);");
                 }
                 sb.AppendLine("}");
@@ -50,16 +51,16 @@ namespace Acacia.SourceGenerator
         private static void AppendWindowFieldWrites(StringBuilder sb, List<WindowFieldModel> fields, string obj, string writer)
         {
             foreach (WindowFieldModel field in fields)
-                sb.AppendLine($"WriteField({writer}, {JsonString(WindowFieldTag(field))}, fieldWriter => Write_{field.Value.Index}(fieldWriter, {WindowAccess(field, obj)}, context));");
+                sb.AppendLine($"WriteField({writer}, {GeneratorStrings.Quote(WindowFieldTag(field))}, fieldWriter => Write_{field.Value.Index}(fieldWriter, {WindowAccess(field, obj)}, context));");
         }
 
         private static void AppendWindowFieldReads(StringBuilder sb, List<WindowFieldModel> fields, string obj, string reader)
         {
             sb.AppendLine($"int fieldCount = ReadCount({reader}); var seen = new HashSet<string>(StringComparer.Ordinal);");
             sb.AppendLine($"for (int f = 0; f < fieldCount; f++) {{ string name = {reader}.ReadString(); if (!seen.Add(name)) throw new InvalidDataException(\"Duplicate window field.\"); int length = ReadCount({reader}); var bytes = {reader}.ReadBytes(length); if (bytes.Length != length) throw new EndOfStreamException();");
-            sb.AppendLine("using var fieldStream = new MemoryStream(bytes, false); using var r = new BinaryReader(fieldStream, new UTF8Encoding(false, true)); switch (name) {");
+            sb.AppendLine("using var fieldStream = new MemoryStream(bytes, false); using var r = new BinaryReader(fieldStream, StrictUtf8); switch (name) {");
             foreach (WindowFieldModel field in fields)
-                sb.AppendLine($"case {JsonString(WindowFieldTag(field))}: {WindowAccess(field, obj)} = Read_{field.Value.Index}(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException(\"Trailing field data.\"); break;");
+                sb.AppendLine($"case {GeneratorStrings.Quote(WindowFieldTag(field))}: {WindowAccess(field, obj)} = Read_{field.Value.Index}(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException(\"Trailing field data.\"); break;");
             sb.AppendLine("} }");
         }
 

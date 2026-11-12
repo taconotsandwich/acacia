@@ -4,6 +4,7 @@ using System; using System.IO; using System.Text; using System.Numerics; using S
 using Acacia.Engine; using Acacia.Engine.Mathematics;
 namespace Acacia.Generated {
 internal static class WindowCodec_0 {
+private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
             private static void WriteField(BinaryWriter writer, string name, Action<BinaryWriter> writeValue)
             {
                 writer.Write(name);
@@ -76,36 +77,36 @@ internal static class WindowCodec_0 {
                 throw new InvalidDataException("Invalid window collection comparer.");
             }
 internal static byte[] Save(global::Acacia.Editor.Windows.EditorWindow instance) {
-using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream, new UTF8Encoding(false, true)); var context = new WriteContext();
+using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream, StrictUtf8); var context = new WriteContext();
 writer.Write(11);
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Count|System.Private.CoreLib:global::System.Int32", fieldWriter => Write_0(fieldWriter, Access_0((global::SnapshotEditor.Inspector)instance), context));
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Cursor|EditorDeclarationFixture:global::SnapshotEditor.Cursor", fieldWriter => Write_1(fieldWriter, Access_3((global::SnapshotEditor.Inspector)instance), context));
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Head|EditorDeclarationFixture:global::SnapshotEditor.Node", fieldWriter => Write_3(fieldWriter, Access_6((global::SnapshotEditor.Inspector)instance), context));
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:History|System.Private.CoreLib:System.Collections.Generic.List`1<System.Private.CoreLib:global::System.String>", fieldWriter => Write_7(fieldWriter, Access_7((global::SnapshotEditor.Inspector)instance), context));
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Open|System.Private.CoreLib:System.Collections.Generic.HashSet`1<EditorDeclarationFixture:global::SnapshotEditor.Tab>", fieldWriter => Write_8(fieldWriter, Access_8((global::SnapshotEditor.Inspector)instance), context));
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Pinned|System.Private.CoreLib:System.Nullable`1<System.Private.CoreLib:global::System.Int32>", fieldWriter => Write_10(fieldWriter, Access_9((global::SnapshotEditor.Inspector)instance), context));
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Recent|System.Private.CoreLib:global::System.Int32[]", fieldWriter => Write_11(fieldWriter, Access_10((global::SnapshotEditor.Inspector)instance), context));
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Selection|System.Private.CoreLib:global::System.Guid", fieldWriter => Write_12(fieldWriter, Access_11((global::SnapshotEditor.Inspector)instance), context));
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Tab|EditorDeclarationFixture:global::SnapshotEditor.Tab", fieldWriter => Write_9(fieldWriter, Access_12((global::SnapshotEditor.Inspector)instance), context));
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Title|System.Private.CoreLib:global::System.String", fieldWriter => Write_4(fieldWriter, Access_13((global::SnapshotEditor.Inspector)instance), context));
-WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Widths|System.Private.CoreLib:System.Collections.Generic.Dictionary`2<System.Private.CoreLib:global::System.String,System.Private.CoreLib:global::System.Int32>", fieldWriter => Write_13(fieldWriter, Access_14((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Count|System.Int32", fieldWriter => Write_0(fieldWriter, Access_0((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Cursor|SnapshotEditor.Cursor", fieldWriter => Write_1(fieldWriter, Access_3((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Head|SnapshotEditor.Node", fieldWriter => Write_3(fieldWriter, Access_6((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:History|System.Collections.Generic.List<System.String>", fieldWriter => Write_7(fieldWriter, Access_7((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Open|System.Collections.Generic.HashSet<SnapshotEditor.Tab>", fieldWriter => Write_8(fieldWriter, Access_8((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Pinned|System.Nullable<System.Int32>", fieldWriter => Write_10(fieldWriter, Access_9((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Recent|System.Int32[]", fieldWriter => Write_11(fieldWriter, Access_10((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Selection|System.Guid", fieldWriter => Write_12(fieldWriter, Access_11((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Tab|SnapshotEditor.Tab", fieldWriter => Write_9(fieldWriter, Access_12((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Title|System.String", fieldWriter => Write_4(fieldWriter, Access_13((global::SnapshotEditor.Inspector)instance), context));
+WriteField(writer, "EditorDeclarationFixture:SnapshotEditor.Inspector:Widths|System.Collections.Generic.Dictionary<System.String,System.Int32>", fieldWriter => Write_13(fieldWriter, Access_14((global::SnapshotEditor.Inspector)instance), context));
 writer.Flush(); return stream.ToArray(); }
 internal static void Load(global::Acacia.Editor.Windows.EditorWindow instance, byte[] payload) {
-using var stream = new MemoryStream(payload, false); using var reader = new BinaryReader(stream, new UTF8Encoding(false, true)); var context = new ReadContext();
+using var stream = new MemoryStream(payload, false); using var reader = new BinaryReader(stream, StrictUtf8); var context = new ReadContext();
 int fieldCount = ReadCount(reader); var seen = new HashSet<string>(StringComparer.Ordinal);
 for (int f = 0; f < fieldCount; f++) { string name = reader.ReadString(); if (!seen.Add(name)) throw new InvalidDataException("Duplicate window field."); int length = ReadCount(reader); var bytes = reader.ReadBytes(length); if (bytes.Length != length) throw new EndOfStreamException();
-using var fieldStream = new MemoryStream(bytes, false); using var r = new BinaryReader(fieldStream, new UTF8Encoding(false, true)); switch (name) {
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:Count|System.Private.CoreLib:global::System.Int32": Access_0((global::SnapshotEditor.Inspector)instance) = Read_0(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:Cursor|EditorDeclarationFixture:global::SnapshotEditor.Cursor": Access_3((global::SnapshotEditor.Inspector)instance) = Read_1(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:Head|EditorDeclarationFixture:global::SnapshotEditor.Node": Access_6((global::SnapshotEditor.Inspector)instance) = Read_3(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:History|System.Private.CoreLib:System.Collections.Generic.List`1<System.Private.CoreLib:global::System.String>": Access_7((global::SnapshotEditor.Inspector)instance) = Read_7(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:Open|System.Private.CoreLib:System.Collections.Generic.HashSet`1<EditorDeclarationFixture:global::SnapshotEditor.Tab>": Access_8((global::SnapshotEditor.Inspector)instance) = Read_8(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:Pinned|System.Private.CoreLib:System.Nullable`1<System.Private.CoreLib:global::System.Int32>": Access_9((global::SnapshotEditor.Inspector)instance) = Read_10(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:Recent|System.Private.CoreLib:global::System.Int32[]": Access_10((global::SnapshotEditor.Inspector)instance) = Read_11(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:Selection|System.Private.CoreLib:global::System.Guid": Access_11((global::SnapshotEditor.Inspector)instance) = Read_12(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:Tab|EditorDeclarationFixture:global::SnapshotEditor.Tab": Access_12((global::SnapshotEditor.Inspector)instance) = Read_9(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:Title|System.Private.CoreLib:global::System.String": Access_13((global::SnapshotEditor.Inspector)instance) = Read_4(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Inspector:Widths|System.Private.CoreLib:System.Collections.Generic.Dictionary`2<System.Private.CoreLib:global::System.String,System.Private.CoreLib:global::System.Int32>": Access_14((global::SnapshotEditor.Inspector)instance) = Read_13(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+using var fieldStream = new MemoryStream(bytes, false); using var r = new BinaryReader(fieldStream, StrictUtf8); switch (name) {
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:Count|System.Int32": Access_0((global::SnapshotEditor.Inspector)instance) = Read_0(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:Cursor|SnapshotEditor.Cursor": Access_3((global::SnapshotEditor.Inspector)instance) = Read_1(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:Head|SnapshotEditor.Node": Access_6((global::SnapshotEditor.Inspector)instance) = Read_3(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:History|System.Collections.Generic.List<System.String>": Access_7((global::SnapshotEditor.Inspector)instance) = Read_7(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:Open|System.Collections.Generic.HashSet<SnapshotEditor.Tab>": Access_8((global::SnapshotEditor.Inspector)instance) = Read_8(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:Pinned|System.Nullable<System.Int32>": Access_9((global::SnapshotEditor.Inspector)instance) = Read_10(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:Recent|System.Int32[]": Access_10((global::SnapshotEditor.Inspector)instance) = Read_11(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:Selection|System.Guid": Access_11((global::SnapshotEditor.Inspector)instance) = Read_12(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:Tab|SnapshotEditor.Tab": Access_12((global::SnapshotEditor.Inspector)instance) = Read_9(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:Title|System.String": Access_13((global::SnapshotEditor.Inspector)instance) = Read_4(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Inspector:Widths|System.Collections.Generic.Dictionary<System.String,System.Int32>": Access_14((global::SnapshotEditor.Inspector)instance) = Read_13(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
 } }
 if (stream.Position != stream.Length) throw new InvalidDataException("Trailing window state data."); }
 private static void Write_0(BinaryWriter tw, int value, WriteContext context) {
@@ -117,16 +118,16 @@ return r.ReadInt32()!;
 }
 private static void Write_1(BinaryWriter tw, global::SnapshotEditor.Cursor value, WriteContext context) {
 tw.Write(2);
-WriteField(tw, "EditorDeclarationFixture:SnapshotEditor.Cursor:Column|System.Private.CoreLib:global::System.Single", fieldWriter => Write_2(fieldWriter, Access_1(ref value), context));
-WriteField(tw, "EditorDeclarationFixture:SnapshotEditor.Cursor:Line|System.Private.CoreLib:global::System.Int32", fieldWriter => Write_0(fieldWriter, Access_2(ref value), context));
+WriteField(tw, "EditorDeclarationFixture:SnapshotEditor.Cursor:Column|System.Single", fieldWriter => Write_2(fieldWriter, Access_1(ref value), context));
+WriteField(tw, "EditorDeclarationFixture:SnapshotEditor.Cursor:Line|System.Int32", fieldWriter => Write_0(fieldWriter, Access_2(ref value), context));
 }
 private static global::SnapshotEditor.Cursor Read_1(BinaryReader reader, ReadContext context) {
 var value = new global::SnapshotEditor.Cursor();
 int fieldCount = ReadCount(reader); var seen = new HashSet<string>(StringComparer.Ordinal);
 for (int f = 0; f < fieldCount; f++) { string name = reader.ReadString(); if (!seen.Add(name)) throw new InvalidDataException("Duplicate window field."); int length = ReadCount(reader); var bytes = reader.ReadBytes(length); if (bytes.Length != length) throw new EndOfStreamException();
-using var fieldStream = new MemoryStream(bytes, false); using var r = new BinaryReader(fieldStream, new UTF8Encoding(false, true)); switch (name) {
-case "EditorDeclarationFixture:SnapshotEditor.Cursor:Column|System.Private.CoreLib:global::System.Single": Access_1(ref value) = Read_2(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Cursor:Line|System.Private.CoreLib:global::System.Int32": Access_2(ref value) = Read_0(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+using var fieldStream = new MemoryStream(bytes, false); using var r = new BinaryReader(fieldStream, StrictUtf8); switch (name) {
+case "EditorDeclarationFixture:SnapshotEditor.Cursor:Column|System.Single": Access_1(ref value) = Read_2(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Cursor:Line|System.Int32": Access_2(ref value) = Read_0(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
 } }
 return value;
 }
@@ -140,8 +141,8 @@ return r.ReadSingle()!;
 private static void Write_3(BinaryWriter tw, global::SnapshotEditor.Node value, WriteContext context) {
 if (!context.Begin(tw, value, typeof(global::SnapshotEditor.Node))) return;
 tw.Write(2);
-WriteField(tw, "EditorDeclarationFixture:SnapshotEditor.Node:Label|System.Private.CoreLib:global::System.String", fieldWriter => Write_4(fieldWriter, Access_4((global::SnapshotEditor.Node)value), context));
-WriteField(tw, "EditorDeclarationFixture:SnapshotEditor.Node:Weights|System.Private.CoreLib:System.Collections.Generic.List`1<System.Private.CoreLib:global::System.Double>", fieldWriter => Write_5(fieldWriter, Access_5((global::SnapshotEditor.Node)value), context));
+WriteField(tw, "EditorDeclarationFixture:SnapshotEditor.Node:Label|System.String", fieldWriter => Write_4(fieldWriter, Access_4((global::SnapshotEditor.Node)value), context));
+WriteField(tw, "EditorDeclarationFixture:SnapshotEditor.Node:Weights|System.Collections.Generic.List<System.Double>", fieldWriter => Write_5(fieldWriter, Access_5((global::SnapshotEditor.Node)value), context));
 }
 private static global::SnapshotEditor.Node Read_3(BinaryReader reader, ReadContext context) {
 int id = reader.ReadInt32(); if (id == 0) return null!; if (id > 0) return context.Find<global::SnapshotEditor.Node>(id);
@@ -149,9 +150,9 @@ var value = new global::SnapshotEditor.Node();
 context.Add(-id, value);
 int fieldCount = ReadCount(reader); var seen = new HashSet<string>(StringComparer.Ordinal);
 for (int f = 0; f < fieldCount; f++) { string name = reader.ReadString(); if (!seen.Add(name)) throw new InvalidDataException("Duplicate window field."); int length = ReadCount(reader); var bytes = reader.ReadBytes(length); if (bytes.Length != length) throw new EndOfStreamException();
-using var fieldStream = new MemoryStream(bytes, false); using var r = new BinaryReader(fieldStream, new UTF8Encoding(false, true)); switch (name) {
-case "EditorDeclarationFixture:SnapshotEditor.Node:Label|System.Private.CoreLib:global::System.String": Access_4((global::SnapshotEditor.Node)value) = Read_4(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
-case "EditorDeclarationFixture:SnapshotEditor.Node:Weights|System.Private.CoreLib:System.Collections.Generic.List`1<System.Private.CoreLib:global::System.Double>": Access_5((global::SnapshotEditor.Node)value) = Read_5(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+using var fieldStream = new MemoryStream(bytes, false); using var r = new BinaryReader(fieldStream, StrictUtf8); switch (name) {
+case "EditorDeclarationFixture:SnapshotEditor.Node:Label|System.String": Access_4((global::SnapshotEditor.Node)value) = Read_4(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
+case "EditorDeclarationFixture:SnapshotEditor.Node:Weights|System.Collections.Generic.List<System.Double>": Access_5((global::SnapshotEditor.Node)value) = Read_5(r, context); if (fieldStream.Position != fieldStream.Length) throw new InvalidDataException("Trailing field data."); break;
 } }
 return value;
 }

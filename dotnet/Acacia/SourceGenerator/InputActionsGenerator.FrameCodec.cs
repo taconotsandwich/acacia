@@ -28,7 +28,9 @@ namespace Acacia.SourceGenerator
         public string Frame { get; }
         /// <summary>The hash of the frame's wire layout.</summary>
         public ulong LayoutHash { get; }
-        public string CodeName => "global::" + Namespace + "." + Controls + "." + Frame;
+        /// <summary>The frame's <see cref="GeneratorTypes.CanonicalName"/>.</summary>
+        public string CanonicalName => Namespace + "." + Controls + "." + Frame;
+        public string CodeName => "global::" + CanonicalName;
     }
 
     public partial class InputActionsGenerator

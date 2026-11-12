@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 using Microsoft.CodeAnalysis;
 
@@ -98,42 +99,68 @@ namespace Acacia.SourceGenerator
 
         /// <summary>
         /// True when <paramref name="symbol"/> is the type <paramref name="name"/> declared in
-        /// <paramref name="containingNamespace"/> by the Acacia.Engine assembly, so a user type
-        /// that reuses the name does not match.
+        /// <paramref name="containingNamespace"/> by the assembly <paramref name="assemblyName"/>,
+        /// so a type from another assembly that reuses the name does not match.
         /// </summary>
-        internal static bool IsEngineType(INamedTypeSymbol? symbol, string containingNamespace, string name) =>
+        internal static bool IsDefinedType(INamedTypeSymbol? symbol, string assemblyName, string containingNamespace, string name) =>
             symbol != null &&
             symbol.Name == name &&
             symbol.ContainingNamespace?.ToDisplayString() == containingNamespace &&
-            symbol.ContainingAssembly?.Name == "Acacia.Engine";
+            symbol.ContainingAssembly?.Name == assemblyName;
+
+        /// <summary>
+        /// True when <paramref name="symbol"/> is the type <paramref name="name"/> declared in
+        /// <paramref name="containingNamespace"/> by the Acacia.Engine assembly.
+        /// </summary>
+        internal static bool IsEngineType(INamedTypeSymbol? symbol, string containingNamespace, string name) =>
+            IsDefinedType(symbol, "Acacia.Engine", containingNamespace, name);
 
         /// <summary>True when <paramref name="symbol"/> is <c>Acacia.Engine.</c><paramref name="name"/>.</summary>
         internal static bool IsExactEngineType(INamedTypeSymbol? symbol, string name) =>
             IsEngineType(symbol, "Acacia.Engine", name);
 
-        /// <summary>True when <paramref name="symbol"/> is <c>System.</c><paramref name="name"/> from a core library.</summary>
-        internal static bool IsExactSystemType(INamedTypeSymbol? symbol, string name)
+        /// <summary>
+        /// True when <paramref name="symbol"/> is the type <paramref name="name"/> declared in
+        /// <paramref name="containingNamespace"/> by a framework core library: the runtime's
+        /// own or one of the reference assemblies that define its types.
+        /// </summary>
+        internal static bool IsCoreLibraryType(INamedTypeSymbol? symbol, string containingNamespace, string name)
         {
             if (symbol == null || symbol.Name != name ||
-                symbol.ContainingNamespace?.ToDisplayString() != "System")
+                symbol.ContainingNamespace?.ToDisplayString() != containingNamespace)
             {
                 return false;
             }
             string? assembly = symbol.ContainingAssembly?.Name;
-            return assembly is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard";
+            return assembly is "System.Private.CoreLib" or "System.Runtime" or "System.Collections" or "mscorlib" or "netstandard";
+        }
+
+        /// <summary>True when <paramref name="symbol"/> is <c>System.</c><paramref name="name"/> from a core library.</summary>
+        internal static bool IsExactSystemType(INamedTypeSymbol? symbol, string name) =>
+            IsCoreLibraryType(symbol, "System", name);
+
+        /// <summary>True when a base type of <paramref name="symbol"/> satisfies <paramref name="isBase"/>.</summary>
+        internal static bool InheritsFrom(INamedTypeSymbol symbol, Func<INamedTypeSymbol, bool> isBase)
+        {
+            for (INamedTypeSymbol? current = symbol.BaseType; current != null; current = current.BaseType)
+            {
+                if (isBase(current))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>True when a base type of <paramref name="symbol"/> is <c>Acacia.Engine.</c><paramref name="baseName"/>.</summary>
-        internal static bool InheritsFrom(INamedTypeSymbol symbol, string baseName)
+        internal static bool InheritsFrom(INamedTypeSymbol symbol, string baseName) =>
+            InheritsFrom(symbol, current => IsExactEngineType(current, baseName));
+
+        /// <summary>True when <paramref name="symbol"/> carries an attribute whose class satisfies <paramref name="isAttribute"/>.</summary>
+        internal static bool HasAttribute(ISymbol symbol, Func<INamedTypeSymbol?, bool> isAttribute)
         {
-            INamedTypeSymbol? current = symbol.BaseType;
-            while (current != null)
+            foreach (AttributeData attribute in symbol.GetAttributes())
             {
-                if (IsExactEngineType(current, baseName))
-                {
+                if (isAttribute(attribute.AttributeClass))
                     return true;
-                }
-                current = current.BaseType;
             }
             return false;
         }
@@ -160,33 +187,15 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>True when <paramref name="symbol"/> carries <c>[System.Serializable]</c>.</summary>
-        internal static bool HasSerializableAttribute(ISymbol symbol)
-        {
-            foreach (AttributeData attr in symbol.GetAttributes())
-            {
-                if (IsExactSystemType(attr.AttributeClass, "SerializableAttribute"))
-                    return true;
-            }
-            return false;
-        }
+        internal static bool HasSerializableAttribute(ISymbol symbol) =>
+            HasAttribute(symbol, attribute => IsExactSystemType(attribute, "SerializableAttribute"));
 
         /// <summary>True for <c>System.Collections.Generic.List&lt;T&gt;</c>, with its element type.</summary>
         internal static bool IsListType(ITypeSymbol type, out ITypeSymbol? elementType)
         {
-            elementType = null;
-            if (type is not INamedTypeSymbol namedType ||
-                !namedType.IsGenericType ||
-                namedType.TypeArguments.Length != 1)
-            {
-                return false;
-            }
-
-            string constructedFrom = namedType.ConstructedFrom.ClrName();
-            if (constructedFrom != "System.Collections.Generic.List<T>")
-                return false;
-
-            elementType = namedType.TypeArguments[0];
-            return true;
+            INamedTypeSymbol? list = CoreCollection(type, "List", 1);
+            elementType = list?.TypeArguments[0];
+            return list != null;
         }
 
         /// <summary>True for <c>System.Collections.Generic.Dictionary&lt;TKey, TValue&gt;</c>, with its key and value types.</summary>
@@ -195,37 +204,26 @@ namespace Acacia.SourceGenerator
             out ITypeSymbol? keyType,
             out ITypeSymbol? valueType)
         {
-            keyType = null;
-            valueType = null;
-            if (type is not INamedTypeSymbol namedType ||
-                !namedType.IsGenericType ||
-                namedType.TypeArguments.Length != 2 ||
-                namedType.ConstructedFrom.ClrName() !=
-                    "System.Collections.Generic.Dictionary<TKey, TValue>")
-            {
-                return false;
-            }
-
-            keyType = namedType.TypeArguments[0];
-            valueType = namedType.TypeArguments[1];
-            return true;
+            INamedTypeSymbol? dictionary = CoreCollection(type, "Dictionary", 2);
+            keyType = dictionary?.TypeArguments[0];
+            valueType = dictionary?.TypeArguments[1];
+            return dictionary != null;
         }
 
         /// <summary>True for <c>System.Collections.Generic.HashSet&lt;T&gt;</c>, with its element type.</summary>
         internal static bool IsHashSetType(ITypeSymbol type, out ITypeSymbol? elementType)
         {
-            elementType = null;
-            if (type is not INamedTypeSymbol namedType ||
-                !namedType.IsGenericType ||
-                namedType.TypeArguments.Length != 1 ||
-                namedType.ConstructedFrom.ClrName() !=
-                    "System.Collections.Generic.HashSet<T>")
-            {
-                return false;
-            }
-
-            elementType = namedType.TypeArguments[0];
-            return true;
+            INamedTypeSymbol? set = CoreCollection(type, "HashSet", 1);
+            elementType = set?.TypeArguments[0];
+            return set != null;
         }
+
+        private static INamedTypeSymbol? CoreCollection(ITypeSymbol type, string name, int arity) =>
+            type is INamedTypeSymbol named &&
+            named.IsGenericType &&
+            named.TypeArguments.Length == arity &&
+            IsCoreLibraryType(named.OriginalDefinition, "System.Collections.Generic", name)
+                ? named
+                : null;
     }
 }

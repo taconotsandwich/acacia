@@ -33,17 +33,7 @@ namespace Acacia.SourceGenerator
             public int Index { get; }
             public string Key => Field.ContainingAssembly.Identity.Name + ":" +
                 MetadataFullName(Field.ContainingType) + ":" + Field.Name;
-            public string Schema => WindowTypeSchema(Field.Type);
-        }
-
-        private static string WindowTypeSchema(ITypeSymbol type)
-        {
-            if (type is IArrayTypeSymbol array)
-                return WindowTypeSchema(array.ElementType) + "[" + new string(',', array.Rank - 1) + "]";
-            if (type is INamedTypeSymbol named && named.IsGenericType)
-                return named.ContainingAssembly.Identity.Name + ":" + MetadataFullName(named.OriginalDefinition) +
-                    "<" + string.Join(",", named.TypeArguments.Select(WindowTypeSchema)) + ">";
-            return type.ContainingAssembly?.Identity.Name + ":" + type.ToDisplayString(GeneratorTypes.ClrTypeFormat);
+            public string Schema => Field.Type.CanonicalName();
         }
 
         private sealed class WindowCodecModel
@@ -99,9 +89,9 @@ namespace Acacia.SourceGenerator
                 else if (full == "System.Guid" || full == "System.Decimal" || full == "System.DateTime" ||
                          full == "System.DateTimeOffset" || full == "System.TimeSpan") kind = full;
                 else if (symbol is IArrayTypeSymbol array && array.Rank == 1) kind = "array";
-                else if (symbol is INamedTypeSymbol named && named.IsGenericType &&
-                    named.ContainingNamespace.ToDisplayString() == "System.Collections.Generic" &&
-                    (named.Name == "List" || named.Name == "Dictionary" || named.Name == "HashSet")) kind = named.Name;
+                else if (GeneratorTypes.IsListType(symbol, out _)) kind = "List";
+                else if (GeneratorTypes.IsDictionaryType(symbol, out _, out _)) kind = "Dictionary";
+                else if (GeneratorTypes.IsHashSetType(symbol, out _)) kind = "HashSet";
                 else if (symbol is INamedTypeSymbol nullable && nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T) kind = "nullable";
                 else if (TryGetAssetRefType(symbol, out _, out _)) { kind = "scalar"; category = "assetRef"; }
                 else if (symbol is INamedTypeSymbol aggregate && GeneratorTypes.HasSerializableAttribute(aggregate)) kind = "aggregate";

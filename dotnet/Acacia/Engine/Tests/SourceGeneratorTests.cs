@@ -481,7 +481,7 @@ public partial class SourceGeneratorTests
                 generated => generated.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument descriptor = JsonDocument.Parse(
-            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
         Assert.Equal(1, descriptor.RootElement.GetProperty("schemaVersion").GetInt32());
         Dictionary<string, JsonElement> descriptorFields = Assert.Single(
                 descriptor.RootElement.GetProperty("components").EnumerateArray())

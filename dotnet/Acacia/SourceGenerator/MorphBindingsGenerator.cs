@@ -226,7 +226,7 @@ namespace Acacia.SourceGenerator
                 .AppendLine(" Bind(SkinnedMeshRenderer3D renderer) => new(renderer);");
             foreach (Target target in descriptor.Targets)
             {
-                string literal = "\"" + Escape(target.Name) + "\"";
+                string literal = GeneratorStrings.Quote(target.Name);
                 source.AppendLine();
                 source.Append("    public float ").Append(target.ManagedName).AppendLine();
                 source.AppendLine("    {");
@@ -255,27 +255,6 @@ namespace Acacia.SourceGenerator
                 schema.Add(0);
             }
             return XxHash64.Hash(schema.ToArray());
-        }
-
-        private static string Escape(string value)
-        {
-            var escaped = new StringBuilder(value.Length);
-            foreach (char character in value)
-            {
-                if (character == '\\' || character == '"')
-                {
-                    escaped.Append('\\').Append(character);
-                }
-                else if (character < ' ' || character == '\u007f')
-                {
-                    escaped.Append("\\u").Append(((int)character).ToString("x4"));
-                }
-                else
-                {
-                    escaped.Append(character);
-                }
-            }
-            return escaped.ToString();
         }
 
         private sealed class ParseResult

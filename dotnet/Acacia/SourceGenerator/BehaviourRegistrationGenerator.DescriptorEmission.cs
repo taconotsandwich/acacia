@@ -17,7 +17,7 @@ namespace Acacia.SourceGenerator
             switch (field.Category)
             {
                 case "enum":
-                    return FieldTypeJson.ForEnum(JsonStringArray(field.EnumVariants));
+                    return FieldTypeJson.ForEnum(GeneratorStrings.JsonStringArray(field.EnumVariants));
                 case "array":
                 case "list":
                 case "hashSet":
@@ -36,12 +36,12 @@ namespace Acacia.SourceGenerator
                 case "assetRefBare":
                     {
                         string key = GeneratorNaming.SimpleName(field.TypeName);
-                        return key.Length > 0 ? FieldTypeJson.ForAssetRef(key, JsonString) : FieldTypeJson.UntypedAssetRef;
+                        return key.Length > 0 ? FieldTypeJson.ForAssetRef(key, GeneratorStrings.JsonString) : FieldTypeJson.UntypedAssetRef;
                     }
                 case "assetRef":
                     {
                         string key = field.AssetTypeDisplayName ?? string.Empty;
-                        return key.Length > 0 ? FieldTypeJson.ForAssetRef(key, JsonString) : FieldTypeJson.UntypedAssetRef;
+                        return key.Length > 0 ? FieldTypeJson.ForAssetRef(key, GeneratorStrings.JsonString) : FieldTypeJson.UntypedAssetRef;
                     }
                 case "nodeRef":
                     return "{\"kind\":\"entityRef\"}";
@@ -233,8 +233,8 @@ namespace Acacia.SourceGenerator
 
         private static string DescriptorRefJson(string key)
         {
-            return "{\"id\":" + JsonString(DescriptorKeys.DescriptorId(key)) +
-                ",\"key\":" + JsonString(key) + "}";
+            return "{\"id\":" + GeneratorStrings.JsonString(DescriptorKeys.DescriptorId(key)) +
+                ",\"key\":" + GeneratorStrings.JsonString(key) + "}";
         }
 
         private static void AppendStringArrayJson(StringBuilder sb, IReadOnlyList<string> values)
@@ -244,7 +244,7 @@ namespace Acacia.SourceGenerator
             {
                 if (i > 0)
                     sb.Append(',');
-                sb.Append(JsonString(values[i]));
+                sb.Append(GeneratorStrings.JsonString(values[i]));
             }
             sb.Append(']');
         }

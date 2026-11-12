@@ -251,7 +251,7 @@ namespace Acacia.SourceGenerator
             int split = path.LastIndexOf('/');
             if (split < 0)
                 return ("\"scripting\"", path);
-            return ("{\"custom\":" + JsonString(path.Substring(0, split)) + "}", path.Substring(split + 1));
+            return ("{\"custom\":" + GeneratorStrings.JsonString(path.Substring(0, split)) + "}", path.Substring(split + 1));
         }
     }
 }

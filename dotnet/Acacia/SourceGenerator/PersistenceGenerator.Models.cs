@@ -196,7 +196,7 @@ namespace Acacia.SourceGenerator
                     return FieldTypeModel.Container(FieldKind.Array, type, element);
                 }
 
-                if (TryGetListElement(type, out ITypeSymbol? listElement))
+                if (GeneratorTypes.IsListType(type, out ITypeSymbol? listElement))
                 {
                     FieldTypeModel? element = BuildFieldType(listElement!, owner);
                     if (element == null)
@@ -291,38 +291,8 @@ namespace Acacia.SourceGenerator
             return ((IFieldSymbol)member).Type;
         }
 
-        private static bool TryGetListElement(ITypeSymbol type, out ITypeSymbol? element)
-        {
-            element = null;
-            if (type is not INamedTypeSymbol named || !named.IsGenericType)
-                return false;
-
-            if (named.Name == "List" &&
-                named.TypeArguments.Length == 1 &&
-                named.ContainingNamespace?.ToDisplayString() == "System.Collections.Generic" &&
-                named.ContainingAssembly?.Name is "System.Private.CoreLib" or "System.Collections" or "mscorlib" or "netstandard")
-            {
-                element = named.TypeArguments[0];
-                return true;
-            }
-
-            return false;
-        }
-
-        private static bool IsEnumerable(ITypeSymbol type)
-        {
-            return type.AllInterfaces.Any(static iface =>
-            {
-                if (iface.Name != "IEnumerable" ||
-                    iface.ContainingNamespace?.ToDisplayString() != "System.Collections")
-                {
-                    return false;
-                }
-
-                string? assemblyName = iface.ContainingAssembly?.Name;
-                return assemblyName is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard";
-            });
-        }
+        private static bool IsEnumerable(ITypeSymbol type) =>
+            type.AllInterfaces.Any(static iface => GeneratorTypes.IsCoreLibraryType(iface, "System.Collections", "IEnumerable"));
 
         private static bool IsAccessible(ISymbol symbol)
         {

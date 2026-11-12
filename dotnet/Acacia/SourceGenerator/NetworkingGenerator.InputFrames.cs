@@ -48,8 +48,8 @@ namespace Acacia.SourceGenerator
             var byName = new Dictionary<string, InputFrameType>(System.StringComparer.Ordinal);
             foreach (InputFrameType frame in frames)
             {
-                if (!byName.ContainsKey(frame.CodeName))
-                    byName[frame.CodeName] = frame;
+                if (!byName.ContainsKey(frame.CanonicalName))
+                    byName[frame.CanonicalName] = frame;
             }
 
             Compilation? withFrames = null;
@@ -136,7 +136,7 @@ namespace Acacia.SourceGenerator
             ITypeSymbol? type = withFrames.GetSemanticModel(syntax.SyntaxTree).GetSymbolInfo(syntax).Symbol as ITypeSymbol;
             if (type == null || type.TypeKind == TypeKind.Error)
                 return null;
-            return byName.TryGetValue(DisplayType(type), out InputFrameType? frame) ? frame : null;
+            return byName.TryGetValue(type.CanonicalName(), out InputFrameType? frame) ? frame : null;
         }
     }
 }

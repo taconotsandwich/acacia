@@ -290,7 +290,7 @@ namespace Acacia.SourceGenerator
                         variants.Add(enumMember.Name);
                     }
                 }
-                return FieldTypeJson.ForEnum(JsonStringArray(variants));
+                return FieldTypeJson.ForEnum(GeneratorStrings.JsonStringArray(variants));
             }
 
             string? scalar = FieldTypeJson.ForScalar(ScalarCategory(type));
@@ -316,7 +316,7 @@ namespace Acacia.SourceGenerator
             {
                 if (named.TypeArguments[0] is not INamedTypeSymbol assetType)
                     return null;
-                return FieldTypeJson.ForAssetRef(DescriptorKeys.AssetKey(assetType), JsonString);
+                return FieldTypeJson.ForAssetRef(DescriptorKeys.AssetKey(assetType), GeneratorStrings.JsonString);
             }
 
             return null;

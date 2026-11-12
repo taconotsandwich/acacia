@@ -322,13 +322,13 @@ partial class ToggleScript : AcaciaScript
     public bool IsActive;
 }
 ";
-        // A bool occupies a 1-byte (u8) fixed slot in the ECS field blob (the JSON
-        // is embedded as a verbatim C# string, so quotes appear doubled).
+        // A bool occupies a 1-byte (u8) fixed slot in the ECS field blob.
         string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
         Assert.NotNull(manifest);
-        Assert.Contains("IsActive", manifest);
-        Assert.Contains("\"\"rustType\"\":\"\"u8\"\"", manifest);
-        Assert.Contains("\"\"size\"\":1", manifest);
+        string json = SourceGeneratorTests.ExtractGeneratedConstString(manifest, "Json");
+        Assert.Contains("IsActive", json);
+        Assert.Contains("\"rustType\":\"u8\"", json);
+        Assert.Contains("\"size\":1", json);
     }
 
     [Fact]
@@ -376,8 +376,9 @@ partial class EnumScript : AcaciaScript
         // An enum occupies its underlying-type slot (int → i32, tag 1) in the blob.
         string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
         Assert.NotNull(manifest);
-        Assert.Contains("State", manifest);
-        Assert.Contains("\"\"rustType\"\":\"\"i32\"\"", manifest);
+        string json = SourceGeneratorTests.ExtractGeneratedConstString(manifest, "Json");
+        Assert.Contains("State", json);
+        Assert.Contains("\"rustType\":\"i32\"", json);
     }
 
     [Fact]
@@ -478,9 +479,10 @@ partial class AssetSpawner : AcaciaScript
         // An AssetRef<T> is a 16-byte GUID fixed slot (tag 17) in the ECS field blob.
         string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
         Assert.NotNull(manifest);
-        Assert.Contains("_node_asset", manifest);
-        Assert.Contains("[u8; 16]", manifest);
-        Assert.Contains("\"\"typeTag\"\":17", manifest);
+        string json = SourceGeneratorTests.ExtractGeneratedConstString(manifest, "Json");
+        Assert.Contains("_node_asset", json);
+        Assert.Contains("[u8; 16]", json);
+        Assert.Contains("\"typeTag\":17", json);
 
         string? accessors = RunGeneratorAndGetSource(source, "ScriptFieldAccessors.g.cs");
         Assert.NotNull(accessors);

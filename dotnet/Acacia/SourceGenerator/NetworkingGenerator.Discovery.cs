@@ -79,11 +79,6 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
-        private static string DisplayType(ITypeSymbol type)
-        {
-            return type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        }
-
         // -----------------------------------------------------------------
         // RPC method / side-restricted class discovery
         // -----------------------------------------------------------------
@@ -193,7 +188,7 @@ namespace Acacia.SourceGenerator
                             : decl.Identifier.GetLocation();
                         string attrName = isServerRpc ? "[ServerRpc]" : "[ClientRpc]";
                         rpcReturnViolations.Add(new RpcMethodViolation(
-                            method.Name, attrName, DisplayType(method.ReturnType), vloc));
+                            method.Name, attrName, method.ReturnType.CanonicalName(), vloc));
                         continue;
                     }
 
@@ -206,7 +201,7 @@ namespace Acacia.SourceGenerator
                     bool hasContext = false;
                     foreach (IParameterSymbol p in method.Parameters)
                     {
-                        if (p.Ordinal == 0 && DisplayType(p.Type) == "global::Acacia.Engine.Networking.RpcContext")
+                        if (p.Ordinal == 0 && p.Type.CanonicalName() == "Acacia.Engine.Networking.RpcContext")
                         {
                             hasContext = true;
                             continue;
@@ -216,7 +211,7 @@ namespace Acacia.SourceGenerator
                             : (method.Locations.Length > 0 ? method.Locations[0] : decl.Identifier.GetLocation());
                         TypeSyntax? typeSyntax = (p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax)?.Type;
                         parameters.Add(new RpcParameterInfo(
-                            p.Name, DisplayType(p.Type), ClassifyNetField(p.Name, p.Type, null), typeSyntax, ploc));
+                            p.Name, p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), ClassifyNetField(p.Name, p.Type, null), typeSyntax, ploc));
                     }
 
                     // Path-hash the dispatch id: "{Namespace}::{Class}::{Method}".
