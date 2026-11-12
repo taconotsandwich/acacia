@@ -76,7 +76,7 @@ impl Resource for PluginLibraryNotifier {}
 impl App {
     /// Load a native plugin dylib and register it in the FunctionRegistry.
     ///
-    /// The shared library must export an `_acacia_manifest` symbol.
+    /// The shared library must export the plugin entry symbol named after it.
     /// Returns the library name on success.
     ///
     /// Loading runs the library's initializers in this process. This is the

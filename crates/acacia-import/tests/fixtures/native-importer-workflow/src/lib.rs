@@ -7,8 +7,8 @@ use acacia_asset::{
     ImporterSettingsSchema,
 };
 use acacia_dylib::{
-    export_lib, release_owned_native_importer_response, NativeBytes, NativeImporterDeclaration,
-    NativeImporterManifest, NativeImporterResponse, ABI_V1,
+    export_plugin, release_owned_native_importer_response, NativeBytes, NativeImporterDeclaration,
+    NativeImporterManifest, NativeImporterResponse, NATIVE_IMPORTER_ABI,
 };
 use acacia_import_protocol::{decode_importer_request, encode_importer_response};
 
@@ -138,14 +138,14 @@ unsafe fn copy_request_bytes(request: NativeBytes) -> Result<Vec<u8>, String> {
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn _acacia_importers() -> NativeImporterManifest {
     NativeImporterManifest {
-        abi_version: ABI_V1,
+        abi_version: NATIVE_IMPORTER_ABI,
         importers: IMPORTERS.as_ptr(),
         importer_count: IMPORTERS.len(),
         release_response: Some(release_owned_native_importer_response),
     }
 }
 
-export_lib! {
+export_plugin! {
     name: "native_importer_workflow",
     version: "0.1.0",
     exports: [_acacia_importers],

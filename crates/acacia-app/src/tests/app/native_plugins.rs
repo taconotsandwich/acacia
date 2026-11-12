@@ -143,7 +143,7 @@ fn reloaded_plugin_notifier_selects_the_same_stateful_image() {
     app.reload_native_plugin("error_plugin", &source).unwrap();
     let first_path = REGISTRATIONS.with_borrow(|log| PathBuf::from(&log.last().unwrap().1));
     assert_ne!(first_path, source.canonicalize().unwrap());
-    // SAFETY: `trigger_error` and the `export_lib!` getter `acacia_plugin_get_last_error` are
+    // SAFETY: `trigger_error` and the `export_plugin!` getter `acacia_plugin_get_last_error` are
     // exported as `extern "C" fn() -> i32` and `extern "C" fn() -> *const u8` (`*const c_char` has
     // the same ABI). `trigger` is called only while the registry still holds that image. `managed`
     // opens `first_path`, the image the registry already mapped, so no initializer runs again and

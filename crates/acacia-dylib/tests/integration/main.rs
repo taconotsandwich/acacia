@@ -11,10 +11,13 @@ use acacia_asset::{
     ImportValidateSettingsRequest, ImporterActionIdentity, ImporterImplementation, ImporterRequest,
     ImporterResponse, ImporterSettings, hash_file,
 };
-use acacia_dylib::{ABI_V1, DylibError, ExportEntry, FunctionRegistry, LibManifest};
+#[cfg(feature = "native-importer")]
+use acacia_dylib::NATIVE_IMPORTER_ABI;
+use acacia_dylib::{DylibError, FunctionRegistry, PLUGIN_ABI, PluginExport, PluginInfo};
 
 #[cfg(feature = "native-importer")]
 mod native_importer_provenance;
+mod plugin_description;
 mod support;
 
 use support::build_fixture;
@@ -32,7 +35,7 @@ fn test_load_and_validate() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     let library = unsafe { registry.load(&dylib_path) }.expect("load should succeed");
     let meta = library.metadata();
 
@@ -76,7 +79,7 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
     let library_sha256 = hash_file(&dylib_path).expect("hash fixture plugin");
 
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     let library = unsafe { registry.load_verified(&dylib_path, &library_sha256) }
         .expect("load verified fixture plugin");
     let importers = library
@@ -218,7 +221,7 @@ fn test_native_importer_capability_rejects_abi_mismatch() {
     let dylib_path = build_fixture("renamed-plugin");
     let library_sha256 = hash_file(&dylib_path).expect("hash fixture plugin");
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     let library = unsafe { registry.load_verified(&dylib_path, &library_sha256) }
         .expect("base plugin manifest is valid");
 
@@ -230,7 +233,7 @@ fn test_native_importer_capability_rejects_abi_mismatch() {
             error,
             DylibError::NativeImporterAbiMismatch {
                 ref library,
-                expected: ABI_V1,
+                expected: NATIVE_IMPORTER_ABI,
                 got: u64::MAX,
             } if library == "renamed_plugin"
         ),
@@ -239,80 +242,14 @@ fn test_native_importer_capability_rejects_abi_mismatch() {
 }
 
 #[test]
-fn test_abi_mismatch() {
-    let _phase_gate_guard = lock_phase_gate();
-    let dylib_path = build_fixture("bad-abi-plugin");
-    let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
-    let err = unsafe { registry.load(&dylib_path) }.expect_err("should fail with ABI mismatch");
-
-    assert!(
-        matches!(
-            err,
-            DylibError::AbiMismatch {
-                expected: acacia_dylib::ABI_V1,
-                got: u64::MAX
-            }
-        ),
-        "expected AbiMismatch, got: {:?}",
-        err,
-    );
-}
-
-#[test]
-fn test_missing_export() {
-    let _phase_gate_guard = lock_phase_gate();
-    let dylib_path = build_fixture("missing-export-plugin");
-    let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
-    let err = unsafe { registry.load(&dylib_path) }.expect_err("should fail with SymbolNotFound");
-
-    assert!(
-        matches!(err, DylibError::SymbolNotFound { .. }),
-        "expected SymbolNotFound, got: {:?}",
-        err,
-    );
-}
-
-#[test]
-fn test_empty_manifest() {
-    let _phase_gate_guard = lock_phase_gate();
-    let dylib_path = build_fixture("empty-manifest-plugin");
-    let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
-    let err = unsafe { registry.load(&dylib_path) }.expect_err("should fail with EmptyManifest");
-
-    assert!(
-        matches!(err, DylibError::EmptyManifest { .. }),
-        "expected EmptyManifest, got: {:?}",
-        err,
-    );
-}
-
-#[test]
-fn test_panicking_manifest() {
-    let _phase_gate_guard = lock_phase_gate();
-    let dylib_path = build_fixture("panicking-manifest-plugin");
-    let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
-    let err = unsafe { registry.load(&dylib_path) }.expect_err("should fail with ManifestPanic");
-
-    assert!(
-        matches!(err, DylibError::ManifestPanic { .. }),
-        "expected ManifestPanic, got: {:?}",
-        err,
-    );
-}
-
-#[test]
 fn test_duplicate_name() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     unsafe { registry.load(&dylib_path) }.expect("first load should succeed");
 
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     let err = unsafe { registry.load(&dylib_path) }
         .expect_err("second load should fail with DuplicateName");
 
@@ -328,7 +265,7 @@ fn test_unload() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     unsafe { registry.load(&dylib_path) }.expect("load should succeed");
 
     registry
@@ -352,7 +289,7 @@ fn test_leak_library_keeps_code_resident_after_registry_drop() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     unsafe { registry.load(&dylib_path) }.expect("load should succeed");
 
     // Grab a raw function pointer into the library while it is loaded - this
@@ -407,10 +344,10 @@ fn test_reload() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     unsafe { registry.load(&dylib_path) }.expect("initial load should succeed");
 
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     let meta =
         unsafe { registry.reload("test_plugin", &dylib_path) }.expect("reload should succeed");
 
@@ -426,7 +363,7 @@ fn test_reload_failure_keeps_old_library() {
     let dylib_path = build_fixture("test-plugin");
     let bad_path = build_fixture("missing-export-plugin");
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     unsafe { registry.load(&dylib_path) }.expect("initial load should succeed");
     // SAFETY: The fixture exports `add` as `extern "C" fn(i32, i32) -> i32`, the exact `T`
     // requested. The copied pointer stays valid for the later calls because a rejected `reload`
@@ -444,7 +381,7 @@ fn test_reload_failure_keeps_old_library() {
         "the original export must be callable before candidate validation"
     );
 
-    // SAFETY: `bad_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `bad_path` is a fixture this workspace built from trusted `export_plugin!` code.
     let err = unsafe { registry.reload("test_plugin", &bad_path) }
         .expect_err("reload should reject invalid candidate");
     assert!(
@@ -492,10 +429,10 @@ fn test_reload_rejects_manifest_name_change() {
     let dylib_path = build_fixture("test-plugin");
     let other_path = build_fixture("renamed-plugin");
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     unsafe { registry.load(&dylib_path) }.expect("initial load should succeed");
 
-    // SAFETY: `other_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `other_path` is a fixture this workspace built from trusted `export_plugin!` code.
     let err = unsafe { registry.reload("test_plugin", &other_path) }
         .expect_err("reload should reject manifest name changes");
 
@@ -536,16 +473,16 @@ fn test_plugin_last_error_across_dylib_boundary() {
     let dylib_path = build_fixture("error-plugin");
 
     // The macro-emitted getter is not a declared export, so loading still
-    // validates cleanly against the manifest's `exports` list.
+    // validates cleanly against the plugin's `exports` list.
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     let library = unsafe { registry.load(&dylib_path) }.expect("load should succeed");
     let meta = library.metadata();
     assert_eq!(meta.name, "error_plugin");
 
     // SAFETY: The registry already mapped `dylib_path`, so this `Library::new` reopens the same
     // image without rerunning initializers and holds its own reference for the block.
-    // `trigger_error` and the `export_lib!` getter are exported as `extern "C" fn() -> i32` and
+    // `trigger_error` and the `export_plugin!` getter are exported as `extern "C" fn() -> i32` and
     // `extern "C" fn() -> *const u8`, the exact types requested. The getter returns the NUL-
     // terminated thread-local message `trigger()` just stored, and nothing on this thread replaces
     // it before `CStr::from_ptr` reads it.
@@ -572,7 +509,7 @@ fn test_symbol_value_present_absent_and_unknown() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     let library = unsafe { registry.load(&dylib_path) }.expect("load should succeed");
     let meta = library.metadata();
     assert_eq!(meta.name, "test_plugin");
@@ -604,16 +541,16 @@ fn test_symbol_value_present_absent_and_unknown() {
 }
 
 #[test]
-fn test_manifest_size_snapshot() {
-    insta::assert_json_snapshot!("lib_manifest_size", std::mem::size_of::<LibManifest>());
+fn test_plugin_info_size_snapshot() {
+    insta::assert_json_snapshot!("plugin_info_size", std::mem::size_of::<PluginInfo>());
 }
 
 #[test]
-fn test_export_entry_size_snapshot() {
-    insta::assert_json_snapshot!("export_entry_size", std::mem::size_of::<ExportEntry>());
+fn test_plugin_export_size_snapshot() {
+    insta::assert_json_snapshot!("plugin_export_size", std::mem::size_of::<PluginExport>());
 }
 
 #[test]
 fn test_abi_version_snapshot() {
-    insta::assert_json_snapshot!("abi_version", ABI_V1);
+    insta::assert_json_snapshot!("abi_version", PLUGIN_ABI);
 }

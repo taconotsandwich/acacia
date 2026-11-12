@@ -13,11 +13,13 @@ use acacia_import_protocol::{
     decode_importer_response, encode_importer_request, validate_operation_match,
 };
 
-use crate::abi::ABI_V1;
 use crate::error::DylibError;
 use crate::registry::LoadedLibrary;
 
 pub const NATIVE_IMPORTER_MANIFEST_SYMBOL: &[u8] = b"_acacia_importers\0";
+
+/// The ABI version a native importer manifest declares.
+pub const NATIVE_IMPORTER_ABI: u64 = 1;
 
 pub const NATIVE_IMPORTER_RESPONSE_OK: u32 = 0;
 pub const NATIVE_IMPORTER_RESPONSE_ERROR: u32 = 1;
@@ -375,10 +377,10 @@ fn validate_manifest(
     library_sha256: Sha256Digest,
 ) -> Result<Vec<LoadedNativeImporter>, DylibError> {
     let library_name = library.metadata().name.clone();
-    if manifest.abi_version != ABI_V1 {
+    if manifest.abi_version != NATIVE_IMPORTER_ABI {
         return Err(DylibError::NativeImporterAbiMismatch {
             library: library_name,
-            expected: ABI_V1,
+            expected: NATIVE_IMPORTER_ABI,
             got: manifest.abi_version,
         });
     }

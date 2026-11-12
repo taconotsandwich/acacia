@@ -325,7 +325,7 @@ fn pe_forwarded_image(is_64: bool, target: &str) -> Vec<u8> {
     u32_at(&mut data, 0x240, 0x1080);
     u32_at(&mut data, 0x244, 0x10c0);
     data[0x280..0x280 + target.len()].copy_from_slice(target.as_bytes());
-    let export_name = b"_acacia_manifest";
+    let export_name = b"acacia_plugin_entry_fixture";
     data[0x2c0..0x2c0 + export_name.len()].copy_from_slice(export_name);
     data
 }

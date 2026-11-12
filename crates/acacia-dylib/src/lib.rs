@@ -32,7 +32,10 @@ pub mod registry;
 #[cfg(feature = "hot-reload")]
 pub mod watcher;
 
-pub use abi::{ABI_V1, ExportEntry, LibManifest, LibMeta, NativePluginEntry};
+pub use abi::{
+    LibMeta, NativePluginEntry, PLUGIN_ABI, PLUGIN_ENTRY_PREFIX, PLUGIN_OK, PluginExport,
+    PluginHost, PluginInfo,
+};
 #[cfg(feature = "library")]
 pub use dynamic::DynamicLibrary;
 pub use entry_point::{EntryPointFault, guard_entry_point};
@@ -43,28 +46,28 @@ pub use host_symbol::main_program_symbol_value;
 pub use last_error::{get_last_error, set_last_error};
 #[cfg(feature = "native-importer")]
 pub use native_importer::{
-    LoadedNativeImporter, NATIVE_IMPORTER_MANIFEST_SYMBOL, NATIVE_IMPORTER_RESPONSE_ERROR,
-    NATIVE_IMPORTER_RESPONSE_OK, NativeBytes, NativeImporterCallback, NativeImporterDeclaration,
-    NativeImporterManifest, NativeImporterManifestCallback, NativeImporterReleaseCallback,
-    NativeImporterResponse, release_owned_native_importer_response,
+    LoadedNativeImporter, NATIVE_IMPORTER_ABI, NATIVE_IMPORTER_MANIFEST_SYMBOL,
+    NATIVE_IMPORTER_RESPONSE_ERROR, NATIVE_IMPORTER_RESPONSE_OK, NativeBytes,
+    NativeImporterCallback, NativeImporterDeclaration, NativeImporterManifest,
+    NativeImporterManifestCallback, NativeImporterReleaseCallback, NativeImporterResponse,
+    release_owned_native_importer_response,
 };
 #[cfg(feature = "loader")]
 pub use registry::{FunctionRegistry, LoadedLibrary};
 #[cfg(feature = "hot-reload")]
 pub use watcher::{LibWatcher, WatchEvent};
 
-/// Declares the plugin manifest and validates that all listed exports exist as symbols.
+/// Declares a Rust plugin: its description, and the entry symbol the engine finds
+/// it by, named after this crate's library.
 ///
-/// In addition to `_acacia_manifest`, this also emits an
-/// `acacia_plugin_get_last_error` C symbol so a C# caller can read the
-/// per-thread error message set by [`set_last_error`] after a failed plugin
-/// call. It is a dlsym-able symbol, not a declared export, so it does not
-/// appear in the manifest's `exports` list.
+/// This also emits an `acacia_plugin_get_last_error` C symbol so a C# caller can
+/// read the per-thread error message set by [`set_last_error`] after a failed
+/// plugin call. It is a dlsym-able symbol, not a declared export.
 ///
 /// # Example
 ///
 /// ```ignore
-/// use acacia_dylib::export_lib;
+/// use acacia_dylib::export_plugin;
 ///
 /// #[unsafe(no_mangle)]
 /// pub extern "C" fn add(a: i32, b: i32) -> i32 { a + b }
@@ -72,53 +75,58 @@ pub use watcher::{LibWatcher, WatchEvent};
 /// #[unsafe(no_mangle)]
 /// pub extern "C" fn get_value() -> i32 { 42 }
 ///
-/// export_lib! {
+/// export_plugin! {
 ///     name: "my_plugin",
 ///     version: "0.1.0",
 ///     exports: [add, get_value],
 /// }
 /// ```
 #[macro_export]
-macro_rules! export_lib {
+macro_rules! export_plugin {
     (
         name: $name:expr,
         version: $version:expr,
         exports: [$($fn_name:ident),* $(,)?],
     ) => {
-        // Build a static array of ExportEntry from the listed names.
-        const _ACACIA_EXPORT_ENTRIES: &[$crate::ExportEntry] = &[
-            $($crate::ExportEntry {
-                name: concat!(stringify!($fn_name), "\0").as_ptr(),
-            },)*
-        ];
+        const _: () = {
+            const EXPORTS: &[$crate::PluginExport] = &[
+                $($crate::PluginExport {
+                    name: concat!(stringify!($fn_name), "\0").as_ptr().cast(),
+                    function: $fn_name as *const (),
+                    signature: ::core::ptr::null(),
+                },)*
+            ];
 
-        /// Plugin manifest entry point. Called by the engine at load time.
-        ///
-        /// The manifest uses `extern "C-unwind"` so the loader can catch
-        /// manifest panics before they cross into engine code.
-        #[unsafe(no_mangle)]
-        pub extern "C-unwind" fn _acacia_manifest() -> $crate::LibManifest {
-            $crate::LibManifest {
-                name: concat!($name, "\0").as_ptr(),
-                version: concat!($version, "\0").as_ptr(),
-                abi_version: $crate::ABI_V1,
-                exports: _ACACIA_EXPORT_ENTRIES.as_ptr(),
-                export_count: _ACACIA_EXPORT_ENTRIES.len(),
+            // A const reference, like `EXPORTS`, not a static: the descriptor holds
+            // raw pointers, so it is not `Sync`, and the referent lives in static
+            // memory for the program's life.
+            const INFO: &$crate::PluginInfo = &$crate::PluginInfo {
+                struct_size: ::core::mem::size_of::<$crate::PluginInfo>() as u32,
+                abi_version: $crate::PLUGIN_ABI,
+                name: concat!($name, "\0").as_ptr().cast(),
+                version: concat!($version, "\0").as_ptr().cast(),
+                exports: EXPORTS.as_ptr(),
+                export_count: EXPORTS.len(),
+                load: None,
+                unload: None,
+            };
+
+            /// The plugin's entry point. Called by the engine at load time.
+            #[unsafe(export_name = concat!("acacia_plugin_entry_", env!("CARGO_CRATE_NAME")))]
+            pub extern "C" fn entry() -> *const $crate::PluginInfo {
+                INFO
             }
-        }
 
-        /// Per-thread last-error getter. Called by the engine (via C#) after a
-        /// failed plugin call to read the message set by `set_last_error`.
-        ///
-        /// Returns a pointer to a NUL-terminated UTF-8 string, or an empty
-        /// string if no error has been set on the calling thread.
-        #[unsafe(no_mangle)]
-        pub extern "C" fn acacia_plugin_get_last_error() -> *const u8 {
-            $crate::get_last_error()
-        }
-
-        // Compile-time verification that each listed name is a function item.
-        $(const _: *const () = $fn_name as *const ();)*
+            /// Per-thread last-error getter. Called by the engine (via C#) after a
+            /// failed plugin call to read the message set by `set_last_error`.
+            ///
+            /// Returns a pointer to a NUL-terminated UTF-8 string, or an empty
+            /// string if no error has been set on the calling thread.
+            #[unsafe(no_mangle)]
+            pub extern "C" fn acacia_plugin_get_last_error() -> *const u8 {
+                $crate::get_last_error()
+            }
+        };
     };
 }
 

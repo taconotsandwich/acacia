@@ -1,0 +1,99 @@
+/* The C ABI between Acacia and a native plugin.
+ *
+ * A plugin exports its functions by name and describes itself once:
+ *
+ *     #include "acacia_plugin.h"
+ *
+ *     ACACIA_PLUGIN_API int32_t step(float dt) { ... }
+ *
+ *     static const acacia_plugin_export exports[] = {
+ *         { "step", (acacia_plugin_fn)step, "status(f32)" },
+ *     };
+ *
+ *     static const acacia_plugin_info info = {
+ *         sizeof(acacia_plugin_info),
+ *         ACACIA_PLUGIN_ABI,
+ *         "my_physics",
+ *         "1.0.0",
+ *         exports,
+ *         1,
+ *         NULL,
+ *         NULL,
+ *     };
+ *
+ *     ACACIA_PLUGIN_ENTRY(my_physics) { return &info; }
+ *
+ * The name given to ACACIA_PLUGIN_ENTRY is the library's own: the file name
+ * without its platform prefix and extension, so libmy_physics.so and
+ * my_physics.dll both use my_physics.
+ *
+ * The entry returns static data and has no side effects. No exception or panic
+ * may leave any function the engine calls.
+ */
+
+#ifndef ACACIA_PLUGIN_H
+#define ACACIA_PLUGIN_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define ACACIA_PLUGIN_ABI 2
+
+/* What load returns on success. Any other value refuses the plugin. */
+#define ACACIA_PLUGIN_OK 0
+
+#if defined(__cplusplus)
+#define ACACIA_PLUGIN_LINKAGE extern "C"
+#else
+#define ACACIA_PLUGIN_LINKAGE
+#endif
+
+#if defined(_WIN32)
+#define ACACIA_PLUGIN_API ACACIA_PLUGIN_LINKAGE __declspec(dllexport)
+#else
+#define ACACIA_PLUGIN_API ACACIA_PLUGIN_LINKAGE __attribute__((visibility("default")))
+#endif
+
+#if defined(__cplusplus)
+extern "C" {
+#endif
+
+typedef void (*acacia_plugin_fn)(void);
+
+typedef struct acacia_plugin_host {
+    uint32_t struct_size;
+    uint32_t abi_version;
+    /* The named service at this version, or NULL if this host has none. */
+    const void* (*get_service)(const char* name, uint32_t version);
+    /* The message reported when load fails, or for C# to read after a call
+     * into the plugin fails. Copied before this returns. */
+    void (*set_error)(const char* message);
+} acacia_plugin_host;
+
+typedef struct acacia_plugin_export {
+    const char* name;
+    acacia_plugin_fn function;
+    /* How to call it, such as "status(f32)". May be NULL. */
+    const char* signature;
+} acacia_plugin_export;
+
+typedef struct acacia_plugin_info {
+    uint32_t struct_size;
+    uint32_t abi_version;
+    const char* name;
+    const char* version;
+    const acacia_plugin_export* exports;
+    size_t export_count;
+    /* Both may be NULL. */
+    int32_t (*load)(const acacia_plugin_host* host);
+    void (*unload)(void);
+} acacia_plugin_info;
+
+#if defined(__cplusplus)
+}
+#endif
+
+#define ACACIA_PLUGIN_ENTRY(library) \
+    ACACIA_PLUGIN_API const acacia_plugin_info* acacia_plugin_entry_##library(void)
+
+#endif

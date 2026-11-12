@@ -1,5 +1,5 @@
 ---
 source: crates/acacia-dylib/tests/integration/main.rs
-expression: "std::mem::size_of::<ExportEntry>()"
+expression: "std::mem::size_of::<PluginExport>()"
 ---
-8
+24

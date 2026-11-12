@@ -1,37 +1,48 @@
 use alloc::string::String;
+use core::ffi::{c_char, c_void};
 
-/// ABI version tag. Plugins must be compiled against the same version.
-pub const ABI_V1: u64 = 1;
+/// The ABI version a plugin declares. `include/acacia_plugin.h`, the contract
+/// these layouts mirror, carries the same value as `ACACIA_PLUGIN_ABI`.
+pub const PLUGIN_ABI: u32 = 2;
 
-/// C-ABI manifest returned by `_acacia_manifest()`.
-///
-/// All pointers reference static data baked into the plugin binary --
-/// no allocation, no lifetime concerns.
-///
-/// The raw pointers keep this type and [`ExportEntry`] `!Send` and `!Sync`, so
-/// a plugin declares its export array as a `const` slice, as [`export_lib!`]
-/// does, rather than a `static`.
-///
-/// [`export_lib!`]: crate::export_lib
+/// What a plugin's `load` returns on success. Any other value refuses the plugin.
+pub const PLUGIN_OK: i32 = 0;
+
+/// A plugin's entry symbol is this prefix followed by its library's name, so
+/// several plugins can link into one executable.
+pub const PLUGIN_ENTRY_PREFIX: &str = "acacia_plugin_entry_";
+
+/// What the engine offers a plugin's `load`.
 #[repr(C)]
-pub struct LibManifest {
-    /// Null-terminated UTF-8 library name.
-    pub name: *const u8,
-    /// Null-terminated UTF-8 semantic version string.
-    pub version: *const u8,
-    /// ABI version tag. Must match engine's `ABI_V1`.
-    pub abi_version: u64,
-    /// Pointer to array of `ExportEntry`.
-    pub exports: *const ExportEntry,
-    /// Number of entries in the exports array.
-    pub export_count: usize,
+pub struct PluginHost {
+    pub struct_size: u32,
+    pub abi_version: u32,
+    /// The named service at this version, or null if this host has none.
+    pub get_service: unsafe extern "C" fn(name: *const c_char, version: u32) -> *const c_void,
+    /// Records the calling thread's error message, copied before this returns.
+    pub set_error: unsafe extern "C" fn(message: *const c_char),
 }
 
-/// A single exported function declaration.
+/// A function a plugin exports by name.
 #[repr(C)]
-pub struct ExportEntry {
-    /// Null-terminated UTF-8 function name matching the actual symbol.
-    pub name: *const u8,
+pub struct PluginExport {
+    pub name: *const c_char,
+    pub function: *const (),
+    /// How to call it, such as `status(f32)`. May be null.
+    pub signature: *const c_char,
+}
+
+/// A plugin's description of itself, returned by its entry symbol.
+#[repr(C)]
+pub struct PluginInfo {
+    pub struct_size: u32,
+    pub abi_version: u32,
+    pub name: *const c_char,
+    pub version: *const c_char,
+    pub exports: *const PluginExport,
+    pub export_count: usize,
+    pub load: Option<unsafe extern "C" fn(host: *const PluginHost) -> i32>,
+    pub unload: Option<unsafe extern "C" fn()>,
 }
 
 /// Safe Rust mirror of a loaded library's metadata.

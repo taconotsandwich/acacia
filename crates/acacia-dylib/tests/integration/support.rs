@@ -1,5 +1,34 @@
 use std::path::{Path, PathBuf};
 
+/// Compile the C fixture against the public header into `directory`. Symbols stay
+/// hidden unless the header's export macro makes them public.
+#[cfg(unix)]
+pub(crate) fn build_c_fixture(directory: &Path) -> PathBuf {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let library = directory.join(acacia_dylib::dylib_filename("c_plugin"));
+    let output = std::process::Command::new("cc")
+        .args([
+            "-shared",
+            "-fPIC",
+            "-fvisibility=hidden",
+            "-Wall",
+            "-Wextra",
+        ])
+        .args(["-Werror", "-I"])
+        .arg(manifest_dir.join("include"))
+        .arg(manifest_dir.join("tests/fixtures/c-plugin/c_plugin.c"))
+        .arg("-o")
+        .arg(&library)
+        .output()
+        .expect("failed to run cc");
+    assert!(
+        output.status.success(),
+        "cc failed for the C fixture:\n{}",
+        String::from_utf8_lossy(&output.stderr),
+    );
+    library
+}
+
 pub(crate) fn build_fixture(name: &str) -> PathBuf {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace = manifest_dir
