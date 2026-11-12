@@ -1,0 +1,12 @@
+hints:
+  FieldMetadata.g.cs
+  GeneratedBehaviorManifest.g.cs
+  GeneratedDescriptorManifest.g.cs
+  GeneratedEcsFieldManifest.g.cs
+  InputProviderRegistration.g.cs
+  ReferenceFactoryRegistration.g.cs
+  ScriptFactory.g.cs
+  ScriptFieldAccessors.g.cs
+  ScriptRegistration.g.cs
+  ScriptSerializer.g.cs
+diagnostics:
