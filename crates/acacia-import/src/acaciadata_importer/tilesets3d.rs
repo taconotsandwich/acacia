@@ -59,11 +59,9 @@ pub(super) fn tileset3d_references(
 
 pub(super) fn import_tileset3d(
     ctx: &ImportExecuteRequest,
+    source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let text = fs::read_to_string(ctx.source_path())?;
-    let mut value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
-    })?;
+    let mut value: acacia_binary::Value = source.deserialize()?;
     tileset3d_references(&value, ctx.source_path())?;
 
     let tiles = value

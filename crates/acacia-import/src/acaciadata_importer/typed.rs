@@ -3,13 +3,9 @@ use super::*;
 pub(super) fn bake_typed_acaciadata(
     ctx: &ImportExecuteRequest,
     type_name: String,
+    source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let source = Path::new(ctx.source_path());
-    let text = fs::read_to_string(source)?;
-    let value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
-    })?;
-    write_typed_acaciadata(ctx, type_name, value)
+    write_typed_acaciadata(ctx, type_name, source.deserialize()?)
 }
 
 pub(super) fn write_typed_acaciadata(

@@ -5,20 +5,18 @@ use acacia_light3d::{LightmapData, ProbeVolumeData, ReflectionProbeData};
 pub(super) fn import(
     request: &ImportExecuteRequest,
     type_name: &str,
+    source: &str,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let source = fs::read_to_string(request.source_path())?;
     let invalid =
         |reason| AssetRegistryError::Import(format!("invalid lighting data source: {reason}"));
     let bytes = match type_name {
-        ReflectionProbeData::TYPE_NAME => ReflectionProbeData::from_source(&source)
+        ReflectionProbeData::TYPE_NAME => ReflectionProbeData::from_source(source)
             .map_err(invalid)?
             .encode(),
-        ProbeVolumeData::TYPE_NAME => ProbeVolumeData::from_source(&source)
+        ProbeVolumeData::TYPE_NAME => ProbeVolumeData::from_source(source)
             .map_err(invalid)?
             .encode(),
-        LightmapData::TYPE_NAME => LightmapData::from_source(&source)
-            .map_err(invalid)?
-            .encode(),
+        LightmapData::TYPE_NAME => LightmapData::from_source(source).map_err(invalid)?.encode(),
         _ => return Err(invalid("unsupported lighting data type".to_owned())),
     };
     typed::write_payload(request, type_name.to_owned(), &bytes)

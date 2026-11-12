@@ -2,11 +2,9 @@ use super::*;
 
 pub(super) fn import_material_shader(
     ctx: &ImportExecuteRequest,
+    source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let text = fs::read_to_string(ctx.source_path())?;
-    let mut value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
-    })?;
+    let mut value: acacia_binary::Value = source.deserialize()?;
     material_shader_references(&value, ctx.source_path())?;
     let reference = required_reference(&value, "shader", "material shader", ctx.source_path())?;
     let shader_id = resolve_import_reference(ctx, &reference, "shader")?;
@@ -56,11 +54,9 @@ pub(super) fn import_material_shader(
 
 pub(super) fn import_material_instance(
     ctx: &ImportExecuteRequest,
+    source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let text = fs::read_to_string(ctx.source_path())?;
-    let mut value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
-    })?;
+    let mut value: acacia_binary::Value = source.deserialize()?;
     material_instance_references(&value, ctx.source_path())?;
 
     let shader_reference =
