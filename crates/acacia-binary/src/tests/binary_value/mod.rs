@@ -210,3 +210,34 @@ fn decode_accepts_value_nested_to_the_depth_limit() {
     bytes.push(1);
     decode(&bytes).expect("nesting at the limit must decode");
 }
+
+/// A root table holding `true` under each of `keys`, in the given order.
+fn table_with_keys(keys: &[&str]) -> Vec<u8> {
+    let mut bytes = header();
+    bytes.push(TAG_TABLE);
+    write_u32(&mut bytes, u32::try_from(keys.len()).unwrap());
+    for key in keys {
+        write_str32(&mut bytes, key).unwrap();
+        bytes.push(TAG_BOOLEAN);
+        bytes.push(1);
+    }
+    bytes
+}
+
+#[test]
+fn decode_rejects_duplicate_table_keys() {
+    let err = decode(&table_with_keys(&["a", "a"])).expect_err("a repeated key must fail");
+    assert_eq!(
+        err.to_string(),
+        "byte 18: table keys are duplicate or not strictly sorted"
+    );
+}
+
+#[test]
+fn decode_rejects_unsorted_table_keys() {
+    let err = decode(&table_with_keys(&["b", "a"])).expect_err("unsorted keys must fail");
+    assert_eq!(
+        err.to_string(),
+        "byte 18: table keys are duplicate or not strictly sorted"
+    );
+}

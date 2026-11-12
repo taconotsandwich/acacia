@@ -59,9 +59,11 @@ pub trait EntryResolver {
     fn resolve(&self, index: u32) -> Result<&[u8], BinaryError>;
 }
 
+/// Decodes one tagged value. Table keys must be strictly ascending by UTF-8
+/// bytes, the order [`encode`] writes, so a duplicate or unsorted key is an
+/// error rather than a silent overwrite.
 pub struct ValueDecode<'r> {
     pub entries: Option<&'r dyn EntryResolver>,
-    pub strict_keys: bool,
 }
 
 impl ValueDecode<'_> {
@@ -104,21 +106,17 @@ impl ValueDecode<'_> {
                 // every key. `clear` + `push_str` reuses one buffer, so this
                 // does not allocate past the longest key.
                 let mut previous = String::new();
-                let mut has_previous = false;
-                for _ in 0..len {
+                for index in 0..len {
                     let key_position = *position;
                     let key = self.read_text(bytes, position)?;
-                    if self.strict_keys && has_previous && key.as_str() <= previous.as_str() {
+                    if index > 0 && key.as_str() <= previous.as_str() {
                         return Err(BinaryError::Deserialize(format!(
                             "byte {key_position}: table keys are duplicate or not strictly sorted"
                         )));
                     }
                     let value = self.decode_at(bytes, position, depth + 1)?;
-                    if self.strict_keys {
-                        previous.clear();
-                        previous.push_str(&key);
-                        has_previous = true;
-                    }
+                    previous.clear();
+                    previous.push_str(&key);
                     table.insert(key, value);
                 }
                 Ok(Value::Table(table))
@@ -174,8 +172,8 @@ pub fn encode(value: &Value) -> Result<Vec<u8>, BinaryError> {
 /// Decode a [`Value`] previously produced by [`encode`].
 ///
 /// Returns [`crate::BinaryError::Deserialize`] on a bad magic, an unsupported version,
-/// an unknown value tag, a truncated payload, or trailing bytes after the
-/// single top-level value.
+/// an unknown value tag, a truncated payload, a duplicate or unsorted table
+/// key, or trailing bytes after the single top-level value.
 pub fn decode(bytes: &[u8]) -> Result<Value, BinaryError> {
     if bytes.len() < 4 || bytes[0..4] != MAGIC {
         return Err(BinaryError::Deserialize(
@@ -191,11 +189,7 @@ pub fn decode(bytes: &[u8]) -> Result<Value, BinaryError> {
         )));
     }
 
-    let value = ValueDecode {
-        entries: None,
-        strict_keys: false,
-    }
-    .decode(bytes, &mut pos)?;
+    let value = ValueDecode { entries: None }.decode(bytes, &mut pos)?;
     if pos != bytes.len() {
         return Err(BinaryError::Deserialize(format!(
             "binary value: {} trailing byte(s) after complete value",
