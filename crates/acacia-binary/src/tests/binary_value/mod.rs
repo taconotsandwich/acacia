@@ -4,6 +4,7 @@ use alloc::borrow::ToOwned;
 use alloc::vec;
 
 mod golden;
+mod tags;
 
 fn round_trip(value: &Value) -> Vec<u8> {
     let bytes = encode(value);

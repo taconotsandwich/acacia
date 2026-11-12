@@ -1,6 +1,7 @@
 use super::*;
 
 mod golden;
+mod tags;
 
 #[test]
 fn field_buffer_round_trips_nested_values() {
