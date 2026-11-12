@@ -8,6 +8,7 @@ namespace Acacia.Engine.Tests;
 /// The reload snapshot through this assembly's generated serializer module: one value
 /// tree per tracked script, under its type name and entity, read back leniently.
 /// </summary>
+[Collection(ScriptReloadCollection.Name)]
 public class ReloadSnapshotTests
 {
     private const string ScriptName = "Acacia.Engine.Tests.TreeScriptRoot";
