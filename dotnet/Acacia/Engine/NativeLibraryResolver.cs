@@ -188,7 +188,13 @@ internal static class NativeLibraryResolver
 
             NativeLibrary.SetDllImportResolver(
                 assembly,
-                static (libraryName, _, searchPath) => Resolve(libraryName, searchPath));
+                static (libraryName, importing, searchPath) =>
+                {
+                    // Before loading, so a refused import holds no reference to
+                    // the library.
+                    NativePluginSignatures.Verify(importing, libraryName);
+                    return Resolve(libraryName, searchPath);
+                });
             InstalledResolvers.Add(assembly, InstalledResolverMarker);
         }
 #endif

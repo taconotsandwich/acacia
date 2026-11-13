@@ -41,6 +41,11 @@ public static partial class EditorPluginBootstrap
     public static unsafe void BindPluginErrors(delegate* unmanaged[Cdecl]<byte*> lastError) =>
         PluginError.BindHost(lastError);
 
+    [UnmanagedCallersOnly(EntryPoint = nameof(BindPluginSignatureCheck))]
+    public static unsafe void BindPluginSignatureCheck(
+        delegate* unmanaged[Cdecl]<byte*, nuint, byte*, nuint, byte*, nuint, int> check) =>
+        NativePluginSignatures.BindHost(check);
+
     [ThreadStatic]
     private static byte[]? windowSnapshot;
 

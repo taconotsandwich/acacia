@@ -139,6 +139,7 @@ files = [
   "NativeLibraryResolver.cs",
   "NativeMethods.cs",
   "NativeMethods.g.cs",
+  "NativePluginSignatures.cs",
   "Node.Hierarchy.cs",
   "Node.cs",
   "NodeAsset.cs",

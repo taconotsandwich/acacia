@@ -122,6 +122,7 @@
     <Compile Include="NativeLibraryResolver.cs" />
     <Compile Include="NativeMethods.cs" />
     <Compile Include="NativeMethods.g.cs" />
+    <Compile Include="NativePluginSignatures.cs" />
     <Compile Include="Node.Hierarchy.cs" />
     <Compile Include="Node.cs" />
     <Compile Include="NodeAsset.cs" />

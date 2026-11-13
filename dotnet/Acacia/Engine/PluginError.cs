@@ -29,7 +29,15 @@ public static class PluginError
     {
         if (!NativeLibraryResolver.TryGetPluginPath(pluginName, out _))
             return null;
+        return ReadLastError();
+    }
 
+    /// <summary>
+    /// The last error the engine recorded for a native plugin on the CURRENT thread,
+    /// or <c>null</c> if none, or if this process has no plugin host.
+    /// </summary>
+    internal static string? ReadLastError()
+    {
         IntPtr export = hostLastError;
         if (export == IntPtr.Zero)
         {
