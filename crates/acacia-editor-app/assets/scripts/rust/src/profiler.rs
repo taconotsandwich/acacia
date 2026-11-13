@@ -9,7 +9,7 @@ use acacia_editor_host::{
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
-    UiStyleValue, UiStyleValueData, UiValueData,
+    UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 
 use crate::{
@@ -260,7 +260,7 @@ impl Profiler {
             commands.set_style(
                 element,
                 acacia_ui::longhand_id(property).unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(*value)),
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(*value)),
             );
             true
         });

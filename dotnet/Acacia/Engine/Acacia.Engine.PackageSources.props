@@ -773,11 +773,11 @@
     <Compile Include="UI/UiMessageBuilder.Collections.cs" />
     <Compile Include="UI/UiMessageBuilder.cs" />
     <Compile Include="UI/UiPropertyId.g.cs" />
+    <Compile Include="UI/UiPropertyValue.Compound.cs" />
+    <Compile Include="UI/UiPropertyValue.Paint.cs" />
+    <Compile Include="UI/UiPropertyValue.cs" />
     <Compile Include="UI/UiStyleOperations.cs" />
     <Compile Include="UI/UiStylePrimitives.cs" />
-    <Compile Include="UI/UiStyleValue.Compound.cs" />
-    <Compile Include="UI/UiStyleValue.Paint.cs" />
-    <Compile Include="UI/UiStyleValue.cs" />
     <Compile Include="UI/UiWire.Direct.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO'))))">

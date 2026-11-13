@@ -20,10 +20,10 @@ fn list<T: AbiType>(arena: &mut Vec<u8>, values: &[T]) -> UiSliceRef<T> {
     UiSliceRef::new(start as u32, values.len() as u32)
 }
 
-fn equivalent(name: &str, data: UiStyleValueData, arena: &[u8], authored: &str) {
+fn equivalent(name: &str, data: UiPropertyValueData, arena: &[u8], authored: &str) {
     let row = descriptor_by_name(name).unwrap();
     let declaration = row
-        .declaration_from_value(&UiStyleValue::new(data), arena)
+        .declaration_from_value(&UiPropertyValue::new(data), arena)
         .unwrap();
     let parsed = row.parse_value(authored).unwrap();
     assert_eq!(declaration, parsed, "{name}");
@@ -53,7 +53,7 @@ fn transforms_and_filters_preserve_order() {
     );
     equivalent(
         "transform",
-        UiStyleValueData::TransformList(UiTransformList { operations }),
+        UiPropertyValueData::TransformList(UiTransformList { operations }),
         &arena,
         "translate(10px, 20%) scale(2, 3) rotate(0.5rad)",
     );
@@ -67,13 +67,13 @@ fn transforms_and_filters_preserve_order() {
     );
     equivalent(
         "filter",
-        UiStyleValueData::FilterList(UiFilterList { items }),
+        UiPropertyValueData::FilterList(UiFilterList { items }),
         &arena,
         "contrast(0.5) brightness(2) blur(3px)",
     );
     equivalent(
         "rotate",
-        UiStyleValueData::Angle(UiAngle { radians: 0.5 }),
+        UiPropertyValueData::Angle(UiAngle { radians: 0.5 }),
         &[],
         "0.5rad",
     );
@@ -92,7 +92,7 @@ fn tracks_timing_and_transition_targets_reach_the_cascade() {
     );
     equivalent(
         "grid-template-columns",
-        UiStyleValueData::TrackList(tracks),
+        UiPropertyValueData::TrackList(tracks),
         &arena,
         "40px 2fr min-content",
     );
@@ -114,7 +114,7 @@ fn tracks_timing_and_transition_targets_reach_the_cascade() {
     );
     equivalent(
         "transition-timing-function",
-        UiStyleValueData::TimingFunctionList(timings),
+        UiPropertyValueData::TimingFunctionList(timings),
         &arena,
         "ease-in, steps(4, jump-both), cubic-bezier(0.2, -0.5, 0.7, 1.5)",
     );
@@ -127,14 +127,14 @@ fn tracks_timing_and_transition_targets_reach_the_cascade() {
     );
     equivalent(
         "transition-property",
-        UiStyleValueData::PropertyIdList(properties),
+        UiPropertyValueData::PropertyIdList(properties),
         &arena,
         "opacity, width",
     );
     for property in ["transition-duration", "animation-duration"] {
         equivalent(
             property,
-            UiStyleValueData::Duration(UiDuration { seconds: 0.25 }),
+            UiPropertyValueData::Duration(UiDuration { seconds: 0.25 }),
             &[],
             "0.25s",
         );
@@ -142,7 +142,9 @@ fn tracks_timing_and_transition_targets_reach_the_cascade() {
             descriptor_by_name(property)
                 .unwrap()
                 .declaration_from_value(
-                    &UiStyleValue::new(UiStyleValueData::Duration(UiDuration { seconds: -1.0 })),
+                    &UiPropertyValue::new(UiPropertyValueData::Duration(UiDuration {
+                        seconds: -1.0
+                    })),
                     &[]
                 ),
             Err(UiValueRefusal::UnsupportedValue)
@@ -151,7 +153,7 @@ fn tracks_timing_and_transition_targets_reach_the_cascade() {
     for property in ["transition-delay", "animation-delay"] {
         equivalent(
             property,
-            UiStyleValueData::Duration(UiDuration { seconds: -0.25 }),
+            UiPropertyValueData::Duration(UiDuration { seconds: -0.25 }),
             &[],
             "-0.25s",
         );
@@ -169,7 +171,7 @@ fn tracks_timing_and_transition_targets_reach_the_cascade() {
     );
     equivalent(
         "animation-name",
-        UiStyleValueData::AnimationNameList(names),
+        UiPropertyValueData::AnimationNameList(names),
         &names_arena,
         "fade, none",
     );
@@ -191,7 +193,7 @@ fn shadows_gradients_and_clip_shapes_resolve_nested_arena_data() {
     );
     equivalent(
         "box-shadow",
-        UiStyleValueData::ShadowList(shadows),
+        UiPropertyValueData::ShadowList(shadows),
         &arena,
         "inset 2px 3px 4px -1px red",
     );
@@ -210,7 +212,7 @@ fn shadows_gradients_and_clip_shapes_resolve_nested_arena_data() {
     );
     equivalent(
         "background-image",
-        UiStyleValueData::Gradient(UiGradient {
+        UiPropertyValueData::Gradient(UiGradient {
             geometry: UiGradientGeometry::new(UiGradientGeometryData::Linear(UiAngle {
                 radians: 0.5,
             })),
@@ -238,7 +240,7 @@ fn shadows_gradients_and_clip_shapes_resolve_nested_arena_data() {
     );
     equivalent(
         "clip-path",
-        UiStyleValueData::ClipPath(UiClipPath::new(UiClipPathData::Polygon(UiClipPolygon {
+        UiPropertyValueData::ClipPath(UiClipPath::new(UiClipPathData::Polygon(UiClipPolygon {
             points,
             fill_rule: UiFillRule::EvenOdd,
         }))),
@@ -255,7 +257,7 @@ fn malformed_compound_payloads_are_refused_before_writing() {
         UiSliceRef::new(0, u32::MAX),
         UiSliceRef::new(4, 0),
     ] {
-        let value = UiStyleValue::new(UiStyleValueData::TransformList(UiTransformList {
+        let value = UiPropertyValue::new(UiPropertyValueData::TransformList(UiTransformList {
             operations: reference,
         }));
         assert_eq!(
@@ -269,7 +271,7 @@ fn malformed_compound_payloads_are_refused_before_writing() {
         descriptor_by_name("transition-property")
             .unwrap()
             .declaration_from_value(
-                &UiStyleValue::new(UiStyleValueData::PropertyIdList(properties)),
+                &UiPropertyValue::new(UiPropertyValueData::PropertyIdList(properties)),
                 &arena
             ),
         Err(UiValueRefusal::UnsupportedValue)
@@ -285,7 +287,7 @@ fn malformed_compound_payloads_are_refused_before_writing() {
         descriptor_by_name("animation-name")
             .unwrap()
             .declaration_from_value(
-                &UiStyleValue::new(UiStyleValueData::AnimationNameList(names)),
+                &UiPropertyValue::new(UiPropertyValueData::AnimationNameList(names)),
                 &arena
             ),
         Err(UiValueRefusal::UnsupportedValue)
@@ -305,7 +307,7 @@ fn malformed_compound_payloads_are_refused_before_writing() {
         descriptor_by_name("animation-timing-function")
             .unwrap()
             .declaration_from_value(
-                &UiStyleValue::new(UiStyleValueData::TimingFunctionList(timing)),
+                &UiPropertyValue::new(UiPropertyValueData::TimingFunctionList(timing)),
                 &arena
             ),
         Err(UiValueRefusal::UnsupportedValue)
@@ -320,7 +322,7 @@ fn typed_inset_keeps_elliptical_corner_radii() {
     };
     equivalent(
         "clip-path",
-        UiStyleValueData::ClipPath(UiClipPath::new(UiClipPathData::Inset(UiClipInset {
+        UiPropertyValueData::ClipPath(UiClipPath::new(UiClipPathData::Inset(UiClipInset {
             edges: UiEdgeSizes {
                 top: UiLengthPercentage::px(2.0),
                 right: UiLengthPercentage::px(2.0),

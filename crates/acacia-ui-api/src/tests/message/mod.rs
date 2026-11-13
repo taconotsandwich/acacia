@@ -286,3 +286,6 @@ fn a_root_of_the_wrong_type_is_refused_rather_than_written() {
         .expect_err("a direct result is not an action batch");
     assert!(matches!(error, AbiError::MalformedHeader { .. }));
 }
+
+#[path = "commands.rs"]
+mod commands;

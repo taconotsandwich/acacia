@@ -5,7 +5,7 @@
 //! the author wrote, so a reload or a second mount of the same document starts
 //! from the authored baseline again.
 
-use acacia_ui_api::{UiElementId, UiPropertyId, UiStateId, UiStyleValue};
+use acacia_ui_api::{UiElementId, UiPropertyId, UiPropertyValue, UiStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiDynamicSourceId;
 use acacia_ui_style::{Declaration, descriptor, presentation_declaration};
@@ -264,7 +264,7 @@ impl MountedUiInstance {
         &mut self,
         element: u32,
         property: UiPropertyId,
-        value: &UiStyleValue,
+        value: &UiPropertyValue,
         arena: &[u8],
     ) -> Result<bool, UiHandleRefusal> {
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
@@ -383,7 +383,7 @@ impl MountedUiInstance {
         &mut self,
         handle: UiElementId,
         property: UiPropertyId,
-        value: &UiStyleValue,
+        value: &UiPropertyValue,
         arena: &[u8],
     ) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;

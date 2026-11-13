@@ -2,7 +2,7 @@
 //!
 //! Every fact about a longhand is written down exactly once, in one row of
 //! [`table`]: its stable identifier, its CSS name, the grammar that parses its
-//! value, the canonical [`UiStyleValueKind`]s that value takes, its initial
+//! value, the canonical [`UiPropertyValueKind`]s that value takes, its initial
 //! value, whether it inherits, what it damages, how it interpolates, and which
 //! editor control edits it. A row's existence is also what makes a property
 //! writable at runtime: the presentation surface accepts exactly the longhands
@@ -39,7 +39,10 @@
 //! because the engine stores exactly one computed value for them: `overflow`
 //! and `transition` have no per-axis or per-part longhands.
 
-use acacia_ui_api::{UiKeywordId, UiPropertyId, UiStyleValue, UiStyleValueKind};
+use acacia_ui_api::{
+    UiKeywordId, UiPropertyAccess, UiPropertyId, UiPropertyValue, UiPropertyValueKind,
+    UiStateProperty,
+};
 use cssparser::Parser;
 
 use crate::animation::AnimatableValue;
@@ -184,7 +187,7 @@ pub struct UiPropertyDescriptor {
     name: &'static str,
     grammar: UiGrammar,
     initial: &'static str,
-    kinds: &'static [UiStyleValueKind],
+    kinds: &'static [UiPropertyValueKind],
     editor: UiEditorControl,
     damage: UiDamage,
     inherit: Option<fn(&mut ComputedStyle, &ComputedStyle)>,
@@ -257,7 +260,7 @@ impl UiPropertyDescriptor {
     /// the payload into the declaration the cascade stores.
     pub fn declaration_from_value(
         &self,
-        value: &UiStyleValue,
+        value: &UiPropertyValue,
         arena: &[u8],
     ) -> Result<CssProperty, UiValueRefusal> {
         if !self.kinds.contains(&value.kind()) {
@@ -288,10 +291,28 @@ impl UiPropertyDescriptor {
     /// The canonical typed payloads this longhand's value takes.
     ///
     /// Empty for the few longhands whose computed value has no
-    /// [`UiStyleValueKind`] yet; those are pinned by test so the set can only
+    /// [`UiPropertyValueKind`] yet; those are pinned by test so the set can only
     /// shrink.
-    pub fn value_kinds(&self) -> &'static [UiStyleValueKind] {
+    pub fn value_kinds(&self) -> &'static [UiPropertyValueKind] {
         self.kinds
+    }
+
+    /// What may be done with this longhand from outside the cascade.
+    ///
+    /// Nothing is declared twice: a longhand whose value has a canonical kind
+    /// can be read and written as that kind, and one the row says how to
+    /// interpolate can be animated. No longhand is driven by a binding.
+    pub fn access(&self) -> UiPropertyAccess {
+        let mut access = UiPropertyAccess::NONE;
+        if !self.kinds.is_empty() {
+            access = access
+                .with(UiPropertyAccess::READ)
+                .with(UiPropertyAccess::WRITE);
+        }
+        if self.animation.is_some() {
+            access = access.with(UiPropertyAccess::ANIMATE);
+        }
+        access
     }
 
     /// The control an editor offers for this longhand.
@@ -373,6 +394,67 @@ pub fn descriptor(id: UiPropertyId) -> Option<&'static UiPropertyDescriptor> {
         .binary_search_by_key(&id.get(), |descriptor| descriptor.id.get())
         .ok()
         .map(|index| &table::DESCRIPTORS[index])
+}
+
+/// One property of an element, whichever half of the identifier space it
+/// sits in: a longhand a stylesheet declares, or element state it does not.
+#[derive(Clone, Copy)]
+pub enum UiProperty {
+    /// A canonical style longhand.
+    Style(&'static UiPropertyDescriptor),
+    /// A piece of element state.
+    State(&'static UiStateProperty),
+}
+
+impl UiProperty {
+    /// The property `id` names, or `None` when no property carries it.
+    pub fn find(id: UiPropertyId) -> Option<Self> {
+        descriptor(id)
+            .map(Self::Style)
+            .or_else(|| UiStateProperty::find(id).map(Self::State))
+    }
+
+    /// The property named `name`, or `None` when nothing is named that.
+    pub fn named(name: &str) -> Option<Self> {
+        descriptor_by_name(name).map(Self::Style).or_else(|| {
+            acacia_ui_api::STATE_PROPERTIES
+                .iter()
+                .find(|row| row.name == name)
+                .map(Self::State)
+        })
+    }
+
+    /// The property's stable identifier.
+    pub fn id(&self) -> UiPropertyId {
+        match self {
+            Self::Style(row) => row.id,
+            Self::State(row) => row.id,
+        }
+    }
+
+    /// The name an author spells the property by.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Style(row) => row.name,
+            Self::State(row) => row.name,
+        }
+    }
+
+    /// The value kinds the property takes.
+    pub fn value_kinds(&self) -> &'static [UiPropertyValueKind] {
+        match self {
+            Self::Style(row) => row.kinds,
+            Self::State(row) => row.kinds,
+        }
+    }
+
+    /// What may be done with the property.
+    pub fn access(&self) -> UiPropertyAccess {
+        match self {
+            Self::Style(row) => row.access(),
+            Self::State(row) => row.access,
+        }
+    }
 }
 
 /// The descriptor for the longhand named `css_name`, or `None` when the name
@@ -482,3 +564,7 @@ mod descriptor_tests;
 #[cfg(test)]
 #[path = "../tests/property/registry/wire.rs"]
 mod wire_tests;
+
+#[cfg(test)]
+#[path = "../tests/property/registry/space.rs"]
+mod space_tests;

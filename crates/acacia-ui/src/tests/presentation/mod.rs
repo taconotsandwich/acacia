@@ -262,7 +262,7 @@ fn a_longhand_takes_only_the_payload_kinds_and_keywords_its_row_declares() {
     let panel = node(&state, "panel");
     let panel_handle = handle(&state, "panel");
     // No row declares an asset payload, so this is the wrong kind everywhere.
-    let asset = crate::UiStyleValue::new(crate::UiStyleValueData::AssetId([7; 16]));
+    let asset = crate::UiPropertyValue::new(crate::UiPropertyValueData::AssetId([7; 16]));
     for row in acacia_ui_style::longhands() {
         let name = row.name();
         assert_eq!(

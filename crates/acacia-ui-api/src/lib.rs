@@ -69,8 +69,8 @@ pub use command::{
     UiCommandResultValueData, UiCommandResultValueKind, UiCommandScrollOffset, UiCommandStateName,
     UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag, UiCommandTargetIndex,
     UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber, UiCommandTargetProperty,
-    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle,
-    UiCommandTargetText, UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow,
+    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetText,
+    UiCommandTargetValue, UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow,
     UiCommandWindowDirection, UiDirectResult, UiPresentationCommand, UiPresentationCommandData,
     UiPresentationCommandKind, UiPresentationCommands,
 };
@@ -95,16 +95,17 @@ pub use option::{
     UiOptionActionReadError, UiOptionCollectionKey, UiOptionCommandError, UiOptionElementId,
     UiOptionElementRect, UiOptionI64, UiOptionLengthPercentage, UiOptionValue,
 };
+pub use property::{STATE_PROPERTIES, UiPropertyAccess, UiStateProperty};
 pub use snapshot::{UiElementSnapshot, UiPresentationSnapshot};
 pub use style::{
     UiAngle, UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath, UiClipPathData, UiClipPathKind,
     UiClipPolygon, UiCornerRadii, UiCubicBezier, UiDuration, UiEdgeSizes, UiFillRule, UiFilterItem,
     UiFilterItemData, UiFilterItemKind, UiFilterList, UiGradient, UiGradientGeometry,
     UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop, UiLengthPercentage,
-    UiLengthPercentageUnit, UiPosition2, UiRadialGradientShape, UiShadow, UiStepPosition, UiSteps,
-    UiStyleValue, UiStyleValueData, UiStyleValueKind, UiTimingFunction, UiTimingFunctionData,
-    UiTimingFunctionKind, UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData,
-    UiTrackRepeatKind, UiTransformList, UiTransformOp, UiTransformOpData, UiTransformOpKind,
-    UiTransformScale,
+    UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData, UiPropertyValueKind,
+    UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps, UiTimingFunction,
+    UiTimingFunctionData, UiTimingFunctionKind, UiTrack, UiTrackKind, UiTrackRepeat,
+    UiTrackRepeatData, UiTrackRepeatKind, UiTransformList, UiTransformOp, UiTransformOpData,
+    UiTransformOpKind, UiTransformScale,
 };
 pub use value::{UiCollectionKey, UiCollectionKeyKind, UiValue, UiValueData, UiValueKind};

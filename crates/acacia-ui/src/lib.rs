@@ -28,8 +28,9 @@ pub use acacia_ui_api::{
     UiCollectionFieldId, UiCollectionId, UiCommandError, UiElementId, UiElementRect, UiEventId,
     UiEventKey, UiEventPhase, UiFocusDirection, UiHitTestResult, UiKeywordId, UiMessage,
     UiOptionElementId, UiOptionValue, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerId, UiPointerType, UiPropertyId, UiScrollAlignment, UiSelectionMode, UiStateId,
-    UiStyleValue, UiStyleValueData, UiStyleValueKind, UiUnitScalar, UiValue, UiValueData,
+    UiPointerId, UiPointerType, UiPropertyId, UiPropertyValue, UiPropertyValueData,
+    UiPropertyValueKind, UiScrollAlignment, UiSelectionMode, UiStateId, UiUnitScalar, UiValue,
+    UiValueData,
 };
 pub use acacia_ui_core::{
     CascadingStyleSheets, CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument,

@@ -1,7 +1,7 @@
 use acacia_ui::script::{UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
-    UiCommandId, UiCommandResultValueData, UiElementId, UiPropertyId, UiStyleValue,
-    UiStyleValueData,
+    UiCommandId, UiCommandResultValueData, UiElementId, UiPropertyId, UiPropertyValue,
+    UiPropertyValueData,
 };
 use std::collections::BTreeMap;
 
@@ -17,16 +17,16 @@ pub struct CollectionElements {
     sent: Sent,
 }
 
-type Sent = BTreeMap<(u64, u32), Vec<(UiPropertyId, UiStyleValue)>>;
+type Sent = BTreeMap<(u64, u32), Vec<(UiPropertyId, UiPropertyValue)>>;
 
 /// Somewhere a style can be written: straight onto the frame's commands, or
 /// onto a collection's elements, which skip a value they already hold.
 pub trait SetStyle {
-    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiStyleValue);
+    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiPropertyValue);
 }
 
 impl SetStyle for UiPresentationCommands {
-    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiStyleValue) {
+    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiPropertyValue) {
         UiPresentationCommands::set_style(self, element, property, value);
     }
 }
@@ -38,7 +38,7 @@ pub struct CollectionCommands<'a> {
 }
 
 impl SetStyle for CollectionCommands<'_> {
-    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiStyleValue) {
+    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiPropertyValue) {
         // A value that names bytes in the frame's arena compares by where they
         // sat, which says nothing about what the same place holds next frame,
         // so only a value that carries everything it says is remembered.
@@ -54,19 +54,19 @@ impl SetStyle for CollectionCommands<'_> {
     }
 }
 
-fn self_contained(value: &UiStyleValue) -> bool {
+fn self_contained(value: &UiPropertyValue) -> bool {
     matches!(
         value.data(),
-        Ok(UiStyleValueData::Keyword(_)
-            | UiStyleValueData::Boolean(_)
-            | UiStyleValueData::Integer(_)
-            | UiStyleValueData::Number(_)
-            | UiStyleValueData::LengthPercentage(_)
-            | UiStyleValueData::Angle(_)
-            | UiStyleValueData::Duration(_)
-            | UiStyleValueData::Color(_)
-            | UiStyleValueData::AssetId(_)
-            | UiStyleValueData::Position2(_))
+        Ok(UiPropertyValueData::Keyword(_)
+            | UiPropertyValueData::Boolean(_)
+            | UiPropertyValueData::Integer(_)
+            | UiPropertyValueData::Number(_)
+            | UiPropertyValueData::LengthPercentage(_)
+            | UiPropertyValueData::Angle(_)
+            | UiPropertyValueData::Duration(_)
+            | UiPropertyValueData::Color(_)
+            | UiPropertyValueData::AssetId(_)
+            | UiPropertyValueData::Position2(_))
     )
 }
 
@@ -181,12 +181,12 @@ impl CollectionElements {
 mod tests {
     use super::*;
     use acacia_ui_api::{
-        UiLengthPercentage, UiStyleValue, UiStyleValueData, UiTransformList, UiTransformOp,
+        UiLengthPercentage, UiPropertyValue, UiPropertyValueData, UiTransformList, UiTransformOp,
         UiTransformOpData, UiTransformScale,
     };
 
-    fn width(percent: f32) -> UiStyleValue {
-        UiStyleValue::new(UiStyleValueData::LengthPercentage(
+    fn width(percent: f32) -> UiPropertyValue {
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
             UiLengthPercentage::percent(percent),
         ))
     }
@@ -196,7 +196,7 @@ mod tests {
     fn update(
         elements: &mut CollectionElements,
         commands: &mut UiPresentationCommands,
-        value: UiStyleValue,
+        value: UiPropertyValue,
     ) -> usize {
         elements.retain(commands, |_, element, commands| {
             commands.set_style(element, acacia_ui::longhand_id("width").unwrap(), value);
@@ -249,7 +249,7 @@ mod tests {
                 let operations = arena.push_slice(&[UiTransformOp::new(UiTransformOpData::Scale(
                     UiTransformScale { x: 2.0, y: 2.0 },
                 ))]);
-                UiStyleValue::new(UiStyleValueData::TransformList(UiTransformList {
+                UiPropertyValue::new(UiPropertyValueData::TransformList(UiTransformList {
                     operations,
                 }))
             });

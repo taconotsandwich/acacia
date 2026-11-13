@@ -28,35 +28,35 @@ pub(crate) fn document(markup: &str) -> crate::CompiledUiDocument {
 // never as CSS text.
 
 /// The canonical value of the keyword `spelling`.
-pub(crate) fn keyword_value(spelling: &str) -> crate::UiStyleValue {
-    crate::UiStyleValue::new(crate::UiStyleValueData::Keyword(
+pub(crate) fn keyword_value(spelling: &str) -> crate::UiPropertyValue {
+    crate::UiPropertyValue::new(crate::UiPropertyValueData::Keyword(
         acacia_ui_style::keyword_identity(spelling),
     ))
 }
 
 /// A canonical integer value.
-pub(crate) fn integer_value(value: i64) -> crate::UiStyleValue {
-    crate::UiStyleValue::new(crate::UiStyleValueData::Integer(value))
+pub(crate) fn integer_value(value: i64) -> crate::UiPropertyValue {
+    crate::UiPropertyValue::new(crate::UiPropertyValueData::Integer(value))
 }
 
 /// A canonical number value.
-pub(crate) fn number_value(value: f64) -> crate::UiStyleValue {
-    crate::UiStyleValue::new(crate::UiStyleValueData::Number(value))
+pub(crate) fn number_value(value: f64) -> crate::UiPropertyValue {
+    crate::UiPropertyValue::new(crate::UiPropertyValueData::Number(value))
 }
 
 /// A canonical length in logical pixels.
-pub(crate) fn px_value(value: f32) -> crate::UiStyleValue {
+pub(crate) fn px_value(value: f32) -> crate::UiPropertyValue {
     length_value(acacia_ui_api::UiLengthPercentage::px(value))
 }
 
 /// A canonical length or percentage.
-pub(crate) fn length_value(value: acacia_ui_api::UiLengthPercentage) -> crate::UiStyleValue {
-    crate::UiStyleValue::new(crate::UiStyleValueData::LengthPercentage(value))
+pub(crate) fn length_value(value: acacia_ui_api::UiLengthPercentage) -> crate::UiPropertyValue {
+    crate::UiPropertyValue::new(crate::UiPropertyValueData::LengthPercentage(value))
 }
 
 /// A canonical linear RGBA color.
-pub(crate) fn color_value(rgba: [f32; 4]) -> crate::UiStyleValue {
-    crate::UiStyleValue::new(crate::UiStyleValueData::Color(rgba))
+pub(crate) fn color_value(rgba: [f32; 4]) -> crate::UiPropertyValue {
+    crate::UiPropertyValue::new(crate::UiPropertyValueData::Color(rgba))
 }
 
 mod compiled_fixture;

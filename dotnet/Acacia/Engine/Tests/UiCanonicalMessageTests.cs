@@ -59,17 +59,17 @@ public class UiCanonicalMessageTests
     [Fact]
     public void CompoundStyleRelocatesNestedStringsWithoutChangingItsOwnedArena()
     {
-        var style = UiStyleValue.AnimationNames(new string?[] { "pulse", null, "fade" });
+        var style = UiPropertyValue.AnimationNames(new string?[] { "pulse", null, "fade" });
         byte[] owned = style.Arena.ToArray();
         for (int padding = 1; padding < 17; padding++)
         {
             using var builder = new UiMessageBuilder();
             builder.Push(new byte[padding], 1);
-            byte[] args = new byte[UiAbi.UiCommandTargetStyle.Size];
+            byte[] args = new byte[UiAbi.UiCommandTargetValue.Size];
             UiMessageBuilder.U64(args, 0, 1);
-            builder.Style(args, UiAbi.UiCommandTargetStyle.value, style);
+            builder.Style(args, UiAbi.UiCommandTargetValue.value, style);
             ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySetStyle, args);
-            int payload = UiAbi.UiCommandTargetStyle.value + UiAbi.UiStyleValue.Payload;
+            int payload = UiAbi.UiCommandTargetValue.value + UiAbi.UiPropertyValue.Payload;
             int list = (int)U32(Arguments(message), payload);
             Assert.Equal(3u, U32(Arguments(message), payload + 4));
             Assert.Equal("pulse", ReadString(message, list));
@@ -109,14 +109,14 @@ public class UiCanonicalMessageTests
         string text = new string('界', 4096) + " status";
         Span<byte> reference = stackalloc byte[UiAbi.UiStringRef.Size];
         builder.Text(reference, 0, text);
-        var style = UiStyleValue.AnimationNames(new string?[] { "pulse", null, new string('a', 4096) });
-        Span<byte> args = stackalloc byte[UiAbi.UiCommandTargetStyle.Size];
+        var style = UiPropertyValue.AnimationNames(new string?[] { "pulse", null, new string('a', 4096) });
+        Span<byte> args = stackalloc byte[UiAbi.UiCommandTargetValue.Size];
         args.Clear();
         UiMessageBuilder.U64(args, 0, 1);
-        builder.Style(args, UiAbi.UiCommandTargetStyle.value, style);
+        builder.Style(args, UiAbi.UiCommandTargetValue.value, style);
         ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySetStyle, args);
         Assert.Equal(text, System.Text.Encoding.UTF8.GetString(message.Slice((int)U32(reference, 0), (int)U32(reference, 4))));
-        int list = (int)U32(Arguments(message), UiAbi.UiCommandTargetStyle.value + UiAbi.UiStyleValue.Payload);
+        int list = (int)U32(Arguments(message), UiAbi.UiCommandTargetValue.value + UiAbi.UiPropertyValue.Payload);
         Assert.Equal("pulse", ReadString(message, list));
         Assert.Equal(new string('a', 4096), ReadString(message, list + 2 * UiAbi.UiStringRef.Size));
 

@@ -8,7 +8,7 @@ use crate::{
 use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel};
 use acacia_editor::state::AssetEntry;
 use acacia_ui::script::{UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiStyleValue, UiStyleValueData};
+use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiPropertyValue, UiPropertyValueData};
 
 /// The in-list Add Component button, which the component picker opens over.
 const ADD: &str = "inspector-add";
@@ -166,7 +166,7 @@ impl Fields {
             commands.set_style(
                 element,
                 acacia_ui::longhand_id("background-color").unwrap(),
-                UiStyleValue::new(UiStyleValueData::Color(
+                UiPropertyValue::new(UiPropertyValueData::Color(
                     [color.red, color.green, color.blue, color.alpha]
                         .map(|channel| f32::from(channel) / 255.0),
                 )),

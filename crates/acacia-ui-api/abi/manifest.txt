@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 158
+types 159
 events 40
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -399,7 +399,12 @@ record UiTrack size=32 align=4 lifetime=inline
   field child_count: u32 offset=20 size=4 align=4 lifetime=inline
   field repeat: UiTrackRepeat offset=24 size=8 align=4 lifetime=inline
 
-enum UiStyleValueKind size=4 align=4 repr=u32 lifetime=inline
+record UiRange size=16 align=4 lifetime=arena
+  field start: u32 offset=0 size=4 align=4 lifetime=inline
+  field end: u32 offset=4 size=4 align=4 lifetime=inline
+  field class: UiStringRef offset=8 size=8 align=4 lifetime=arena
+
+enum UiPropertyValueKind size=4 align=4 repr=u32 lifetime=inline
   variant Keyword = 0
   variant Boolean = 1
   variant Integer = 2
@@ -420,8 +425,13 @@ enum UiStyleValueKind size=4 align=4 repr=u32 lifetime=inline
   variant TimingFunctionList = 17
   variant PropertyIdList = 18
   variant AnimationNameList = 19
+  variant CollectionKey = 20
+  variant CollectionKeyList = 21
+  variant Rect = 22
+  variant Range = 23
+  variant RangeList = 24
 
-union UiStyleValue size=112 align=8 discriminant=UiStyleValueKind payload_offset=8 payload_size=104 lifetime=arena
+union UiPropertyValue size=112 align=8 discriminant=UiPropertyValueKind payload_offset=8 payload_size=104 lifetime=arena
   variant Keyword = 0 payload=UiKeywordId
   variant Boolean = 1 payload=u32
   variant Integer = 2 payload=i64
@@ -442,6 +452,11 @@ union UiStyleValue size=112 align=8 discriminant=UiStyleValueKind payload_offset
   variant TimingFunctionList = 17 payload=UiSliceRef element=UiTimingFunction
   variant PropertyIdList = 18 payload=UiSliceRef element=UiPropertyId
   variant AnimationNameList = 19 payload=UiSliceRef element=UiStringRef
+  variant CollectionKey = 20 payload=UiCollectionKey
+  variant CollectionKeyList = 21 payload=UiSliceRef element=UiCollectionKey
+  variant Rect = 22 payload=UiElementRect
+  variant Range = 23 payload=UiRange
+  variant RangeList = 24 payload=UiSliceRef element=UiRange
 
 record UiOptionI64 size=16 align=8 lifetime=inline
   field present: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
@@ -755,11 +770,11 @@ record UiCommandTargetClass size=40 align=8 lifetime=arena
   field class: UiStringRef offset=24 size=8 align=4 lifetime=arena
   field enabled: u32 offset=32 size=4 align=4 constraint=boolean lifetime=inline
 
-record UiCommandTargetStyle size=144 align=8 lifetime=arena
+record UiCommandTargetValue size=144 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
   field element: UiElementId offset=8 size=16 align=8 lifetime=inline
   field property: UiPropertyId offset=24 size=4 align=4 lifetime=inline
-  field value: UiStyleValue offset=32 size=112 align=8 lifetime=arena
+  field value: UiPropertyValue offset=32 size=112 align=8 lifetime=arena
 
 record UiCommandTargetProperty size=32 align=8 lifetime=inline
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
@@ -888,6 +903,9 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryFocusCollectionItem = 41
   variant TrySetScrollOffset = 42
   variant TryGetFocusWithin = 43
+  variant TryGet = 44
+  variant TrySet = 45
+  variant TryClear = 46
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGetText = 0 payload=UiCommandTarget
@@ -909,7 +927,7 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TryGetState = 16 payload=UiCommandTargetState
   variant TrySetState = 17 payload=UiCommandTargetStateFlag
   variant TrySetClass = 18 payload=UiCommandTargetClass
-  variant TrySetStyle = 19 payload=UiCommandTargetStyle
+  variant TrySetStyle = 19 payload=UiCommandTargetValue
   variant TryClearStyle = 20 payload=UiCommandTargetProperty
   variant TryFocus = 21 payload=UiCommandTarget
   variant ClearFocus = 22 payload=UiCommandWindow
@@ -934,6 +952,9 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TryFocusCollectionItem = 41 payload=UiCommandCollectionFocus
   variant TrySetScrollOffset = 42 payload=UiCommandScrollOffset
   variant TryGetFocusWithin = 43 payload=UiCommandTarget
+  variant TryGet = 44 payload=UiCommandTargetProperty
+  variant TrySet = 45 payload=UiCommandTargetValue
+  variant TryClear = 46 payload=UiCommandTargetProperty
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0
@@ -942,6 +963,8 @@ enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant PropertyNotWritable = 3
   variant TopologyMutation = 4
   variant TransactionRejected = 5
+  variant UnknownProperty = 6
+  variant PropertyNotReadable = 7
 
 enum UiCommandResultValueKind size=4 align=4 repr=u32 lifetime=inline
   variant None = 0
@@ -953,8 +976,9 @@ enum UiCommandResultValueKind size=4 align=4 repr=u32 lifetime=inline
   variant HitTest = 6
   variant State = 7
   variant DocumentInstance = 8
+  variant Property = 9
 
-union UiCommandResultValue size=56 align=8 discriminant=UiCommandResultValueKind payload_offset=8 payload_size=48 lifetime=arena
+union UiCommandResultValue size=120 align=8 discriminant=UiCommandResultValueKind payload_offset=8 payload_size=112 lifetime=arena
   variant None = 0
   variant Value = 1 payload=UiValue
   variant Element = 2 payload=UiElementId
@@ -964,11 +988,12 @@ union UiCommandResultValue size=56 align=8 discriminant=UiCommandResultValueKind
   variant HitTest = 6 payload=UiHitTestResult
   variant State = 7 payload=UiStateId
   variant DocumentInstance = 8 payload=UiDocumentInstanceId
+  variant Property = 9 payload=UiPropertyValue
 
-record UiCommandResult size=80 align=8 lifetime=arena
+record UiCommandResult size=144 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
   field error: UiOptionCommandError offset=8 size=12 align=4 lifetime=inline
-  field value: UiCommandResultValue offset=24 size=56 align=8 lifetime=arena
+  field value: UiCommandResultValue offset=24 size=120 align=8 lifetime=arena
 
 record UiPresentationCommands size=16 align=8 lifetime=arena
   field producing_frame: u64 offset=0 size=8 align=8 lifetime=inline

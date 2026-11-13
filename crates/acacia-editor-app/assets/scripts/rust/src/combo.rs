@@ -1,5 +1,5 @@
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
-use acacia_ui_api::{UiElementId, UiLengthPercentage, UiStyleValue, UiStyleValueData};
+use acacia_ui_api::{UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData};
 
 /// A combo field's option list, which opens under the field as Slint's
 /// combo list does.
@@ -53,9 +53,9 @@ impl ComboList {
             commands.set_style(
                 popup,
                 acacia_ui::longhand_id(name).unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-                    value,
-                ))),
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
+                    UiLengthPercentage::px(value),
+                )),
             );
         }
         commands.set_class(field, "picker-open", true);

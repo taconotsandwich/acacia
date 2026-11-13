@@ -11,7 +11,7 @@ use acacia_ui::script::{
 };
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
-    UiPointerButton, UiStyleValue, UiStyleValueData,
+    UiPointerButton, UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
 use acacia_window::WindowInputFrames;
@@ -414,6 +414,6 @@ fn style(
     commands.set_style(
         element,
         acacia_ui::longhand_id(property).unwrap(),
-        UiStyleValue::new(UiStyleValueData::LengthPercentage(value)),
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(value)),
     );
 }

@@ -5,7 +5,7 @@ use acacia_editor::dock::controller::{DockTab, DockWindow};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
-    UiStyleValue, UiStyleValueData,
+    UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
 
@@ -547,9 +547,9 @@ fn set_rect(commands: &mut impl SetStyle, element: UiElementId, rect: [f32; 4]) 
         commands.set_style(
             element,
             acacia_ui::longhand_id(property).unwrap(),
-            UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-                value,
-            ))),
+            UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
+                UiLengthPercentage::px(value),
+            )),
         );
     }
 }

@@ -1,18 +1,18 @@
-use acacia_ui::{UiStyleValue, UiStyleValueData};
+use acacia_ui::{UiPropertyValue, UiPropertyValueData};
 use acacia_ui_api::UiLengthPercentage;
 
 #[derive(Clone, Debug)]
 pub(crate) struct StyleChange {
     pub local: &'static str,
     pub property: &'static str,
-    pub value: Option<UiStyleValue>,
+    pub value: Option<UiPropertyValue>,
 }
 
 pub(crate) fn length(local: &'static str, property: &'static str, value: f32) -> StyleChange {
     StyleChange {
         local,
         property,
-        value: Some(UiStyleValue::new(UiStyleValueData::LengthPercentage(
+        value: Some(UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
             UiLengthPercentage::px(finite(value)),
         ))),
     }
@@ -22,7 +22,7 @@ pub(crate) fn percent(local: &'static str, property: &'static str, value: f32) -
     StyleChange {
         local,
         property,
-        value: Some(UiStyleValue::new(UiStyleValueData::LengthPercentage(
+        value: Some(UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
             UiLengthPercentage::percent(finite(value)),
         ))),
     }
@@ -36,7 +36,7 @@ pub(crate) fn color(
     StyleChange {
         local,
         property,
-        value: value.map(|rgba| UiStyleValue::new(UiStyleValueData::Color(rgba))),
+        value: value.map(|rgba| UiPropertyValue::new(UiPropertyValueData::Color(rgba))),
     }
 }
 

@@ -55,7 +55,7 @@ impl UiMessage<'_> {
                     self.key(key)?;
                 }
             }
-            C::TrySetStyle(a) => self.style(a.value)?,
+            C::TrySetStyle(a) | C::TrySet(a) => self.property(a.value)?,
             C::TrySetBinding(a) => self.value(a.value)?,
             C::ApplyBindings(a) => {
                 for update in self.list(a.updates)? {
@@ -142,8 +142,8 @@ impl UiMessage<'_> {
         self.fields(record.fields)
     }
 
-    fn style(&self, value: UiStyleValue) -> Result<(), AbiError> {
-        use UiStyleValueData as S;
+    fn property(&self, value: UiPropertyValue) -> Result<(), AbiError> {
+        use UiPropertyValueData as S;
         match value.data()? {
             S::String(text) => {
                 self.string(text)?;
@@ -177,6 +177,20 @@ impl UiMessage<'_> {
             S::AnimationNameList(list) => {
                 for name in self.list(list)? {
                     self.string(name)?;
+                }
+            }
+            S::CollectionKey(key) => self.key(key)?,
+            S::CollectionKeyList(keys) => {
+                for key in self.list(keys)? {
+                    self.key(key)?;
+                }
+            }
+            S::Range(range) => {
+                self.string(range.class)?;
+            }
+            S::RangeList(ranges) => {
+                for range in self.list(ranges)? {
+                    self.string(range.class)?;
                 }
             }
             _ => {}

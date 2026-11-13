@@ -123,24 +123,24 @@ internal sealed partial class UiMessageBuilder : IDisposable
             default: throw new ArgumentOutOfRangeException(nameof(value));
         }
     }
-    internal void Style(Span<byte> target, int offset, UiStyleValue value)
+    internal void Style(Span<byte> target, int offset, UiPropertyValue value)
     {
-        Span<byte> encoded = stackalloc byte[UiAbi.UiStyleValue.Size];
+        Span<byte> encoded = stackalloc byte[UiAbi.UiPropertyValue.Size];
         value.WriteTo(encoded);
         uint start = Push(value.Arena, 8);
         Span<byte> arena = _bytes.AsSpan((int)start, value.Arena.Length);
-        int payload = UiAbi.UiStyleValue.Payload;
+        int payload = UiAbi.UiPropertyValue.Payload;
         int? reference = value.Kind switch
         {
-            UiStyleValueKind.String or UiStyleValueKind.TrackList or UiStyleValueKind.TransformList
-                or UiStyleValueKind.ShadowList or UiStyleValueKind.FilterList or UiStyleValueKind.TimingFunctionList
-                or UiStyleValueKind.PropertyIdList or UiStyleValueKind.AnimationNameList => payload,
-            UiStyleValueKind.Gradient => payload + UiAbi.UiGradient.stops,
-            UiStyleValueKind.ClipPath when BinaryPrimitives.ReadUInt32LittleEndian(encoded[payload..]) == UiAbi.UiClipPath.Polygon =>
+            UiPropertyValueKind.String or UiPropertyValueKind.TrackList or UiPropertyValueKind.TransformList
+                or UiPropertyValueKind.ShadowList or UiPropertyValueKind.FilterList or UiPropertyValueKind.TimingFunctionList
+                or UiPropertyValueKind.PropertyIdList or UiPropertyValueKind.AnimationNameList => payload,
+            UiPropertyValueKind.Gradient => payload + UiAbi.UiGradient.stops,
+            UiPropertyValueKind.ClipPath when BinaryPrimitives.ReadUInt32LittleEndian(encoded[payload..]) == UiAbi.UiClipPath.Polygon =>
                 payload + UiAbi.UiClipPath.Payload + UiAbi.UiClipPolygon.points,
             _ => null,
         };
-        if (value.Kind == UiStyleValueKind.AnimationNameList)
+        if (value.Kind == UiPropertyValueKind.AnimationNameList)
         {
             int at = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(encoded[payload..]));
             int count = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(encoded[(payload + 4)..]));

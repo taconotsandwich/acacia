@@ -157,7 +157,7 @@ macro_rules! animation_fn {
 ///     grammar <grammar>,
 ///     initial "<initial value>",
 ///     [inherit yes,] [animate <kind>,] [apply <fn>,] [changed <fn>,]
-///     kinds [<UiStyleValueKind>...], editor <control>, damage <flags>;
+///     kinds [<UiPropertyValueKind>...], editor <control>, damage <flags>;
 /// ```
 ///
 /// The field the row names is what inheritance copies, what interpolation
@@ -216,7 +216,7 @@ macro_rules! properties {
                 name: $css,
                 grammar: $grammar,
                 initial: $initial,
-                kinds: &[$(::acacia_ui_api::UiStyleValueKind::$kind),*],
+                kinds: &[$(::acacia_ui_api::UiPropertyValueKind::$kind),*],
                 editor: $editor,
                 damage: $crate::property::registry::UiDamage::from_bits_truncate(
                     $($crate::property::registry::UiDamage::$damage.bits())|+

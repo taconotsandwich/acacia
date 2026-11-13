@@ -10,7 +10,7 @@ use acacia_editor::state::FieldRange;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiElementId, UiLengthPercentage, UiPointerButton,
-    UiStyleValue, UiStyleValueData, UiValueData,
+    UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEdit, ValueEvent};
 
@@ -233,7 +233,7 @@ impl Ranges {
             commands.set_style(
                 element,
                 acacia_ui::longhand_id(if part == "fill" { "width" } else { "left" }).unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::percent(fraction * 100.0),
                 )),
             );

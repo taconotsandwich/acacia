@@ -1,7 +1,8 @@
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId,
-    UiLengthPercentage, UiPointerButton, UiStyleValue, UiStyleValueData, UiValue, UiValueData,
+    UiLengthPercentage, UiPointerButton, UiPropertyValue, UiPropertyValueData, UiValue,
+    UiValueData,
 };
 use acacia_ui_controls::{
     pointer::{Effect, Event, PointerGesture, Policy},
@@ -329,7 +330,7 @@ pub fn paint_value(
             commands.set_style(
                 element,
                 acacia_ui::longhand_id(property).unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::percent(fraction * 100.0),
                 )),
             );

@@ -3,8 +3,8 @@ use std::fmt::Write;
 use acacia_editor_host::graph_projection::{GraphRect, MinimapTransform, minimap_transform};
 use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::{
-    UiElementId, UiLengthPercentage, UiPosition2, UiStyleValue, UiStyleValueData, UiTransformList,
-    UiTransformOp, UiTransformOpData, UiTransformScale,
+    UiElementId, UiLengthPercentage, UiPosition2, UiPropertyValue, UiPropertyValueData,
+    UiTransformList, UiTransformOp, UiTransformOpData, UiTransformScale,
 };
 
 pub(super) fn length(
@@ -16,9 +16,9 @@ pub(super) fn length(
     commands.set_style(
         element,
         acacia_ui::longhand_id(name).unwrap(),
-        UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-            value,
-        ))),
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
+            UiLengthPercentage::px(value),
+        )),
     );
 }
 
@@ -31,7 +31,7 @@ pub(super) fn percent(
     commands.set_style(
         element,
         acacia_ui::longhand_id(name).unwrap(),
-        UiStyleValue::new(UiStyleValueData::LengthPercentage(
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
             UiLengthPercentage::percent(value),
         )),
     );
@@ -57,7 +57,7 @@ pub(super) fn color(
     commands.set_style(
         element,
         acacia_ui::longhand_id(name).unwrap(),
-        UiStyleValue::new(UiStyleValueData::Color(
+        UiPropertyValue::new(UiPropertyValueData::Color(
             color.map(|channel| f32::from(channel) / 255.0),
         )),
     );
@@ -80,7 +80,7 @@ pub(super) fn transform(
                 y: zoom,
             })),
         ]);
-        UiStyleValue::new(UiStyleValueData::TransformList(UiTransformList {
+        UiPropertyValue::new(UiPropertyValueData::TransformList(UiTransformList {
             operations,
         }))
     });

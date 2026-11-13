@@ -104,6 +104,10 @@ fn apply_one(
 ) -> Result<UiCommandResultValue, UiCommandError> {
     use UiPresentationCommandData as Command;
     match data {
+        // No property is served by these commands yet.
+        Command::TryGet(_) | Command::TrySet(_) | Command::TryClear(_) => {
+            Err(UiCommandError::UnknownProperty)
+        }
         Command::TryFocusCollectionItem(args) => {
             collection_focus::focus(store, stream, args, arena)
         }

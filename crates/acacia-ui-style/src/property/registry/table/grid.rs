@@ -16,7 +16,7 @@ macro_rules! rows_grid {
             initial "none",
             kinds [Keyword, TrackList], editor control::TEXT, damage LAYOUT;
 
-        // A grid line pair has no canonical `UiStyleValue` payload yet. The initial
+        // A grid line pair has no canonical `UiPropertyValue` payload yet. The initial
         // `auto` is what leaves an item to automatic placement; naming a line is
         // how an author opts out of it for that axis.
         42, "grid-column", GridColumn -> grid_column,

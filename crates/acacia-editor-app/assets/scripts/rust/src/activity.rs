@@ -6,7 +6,7 @@ use acacia_ui::script::{UiActionEvent, UiPresentationCommands, arena_str};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
-    UiStyleValue, UiStyleValueData, UiValueData,
+    UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 use std::collections::BTreeMap;
 
@@ -305,7 +305,7 @@ impl Activity {
             commands.set_style(
                 fill,
                 acacia_ui::longhand_id("width").unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::percent(*share),
                 )),
             );

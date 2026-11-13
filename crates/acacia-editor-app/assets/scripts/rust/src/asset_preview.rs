@@ -11,7 +11,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiLengthPercentage, UiPointerButton,
-    UiStyleValue, UiStyleValueData,
+    UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_controls::preview::{Context, Event, Preview};
 
@@ -256,7 +256,7 @@ impl AssetPreview {
                     commands.set_style(
                         element,
                         acacia_ui::longhand_id(property).unwrap(),
-                        UiStyleValue::new(UiStyleValueData::LengthPercentage(
+                        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                             UiLengthPercentage::px(value),
                         )),
                     );

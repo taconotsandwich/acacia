@@ -9,7 +9,7 @@ use acacia_ui::script::{
 };
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
-    UiStyleValue, UiStyleValueData, UiValueData,
+    UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 
 use crate::{
@@ -126,9 +126,9 @@ impl GameView {
                 Some(shape) => commands.set_style(
                     frame,
                     property,
-                    UiStyleValue::new(UiStyleValueData::Keyword(acacia_ui::keyword_identity(
-                        shape,
-                    ))),
+                    UiPropertyValue::new(UiPropertyValueData::Keyword(
+                        acacia_ui::keyword_identity(shape),
+                    )),
                 ),
                 None => commands.clear_style(frame, property),
             };
@@ -307,9 +307,9 @@ impl GameView {
                 commands.set_style(
                     frame,
                     property,
-                    UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-                        rect[axis],
-                    ))),
+                    UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
+                        UiLengthPercentage::px(rect[axis]),
+                    )),
                 );
             } else {
                 commands.clear_style(frame, property);

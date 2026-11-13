@@ -4,7 +4,7 @@ use crate::abi::{AbiError, AbiType, AbiUnion, UiBool};
 use crate::arena::UiStringRef;
 use crate::command::{
     UiCommandError, UiCommandResult, UiCommandResultValue, UiCommandResultValueData,
-    UiCommandResultValueKind, UiCommandTarget, UiCommandTargetStyle, UiCommandTargetText,
+    UiCommandResultValueKind, UiCommandTarget, UiCommandTargetText, UiCommandTargetValue,
     UiCommandWindowDirection, UiPresentationCommand, UiPresentationCommandData,
     UiPresentationCommandKind,
 };
@@ -12,7 +12,7 @@ use crate::geometry::{UiElementRect, UiHitTestResult};
 use crate::ids::{UiCommandId, UiElementId, UiPropertyId};
 use crate::navigation::UiFocusDirection;
 use crate::option::{UiOptionCommandError, UiOptionElementId};
-use crate::style::{UiStyleValue, UiStyleValueData};
+use crate::style::{UiPropertyValue, UiPropertyValueData};
 use crate::value::UiValue;
 
 fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
@@ -23,13 +23,13 @@ fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
 
 #[test]
 fn the_command_union_covers_the_method_manifest_without_read_actions() {
-    assert_eq!(UiPresentationCommandKind::ALL.len(), 44);
+    assert_eq!(UiPresentationCommandKind::ALL.len(), 47);
     let names: Vec<&str> = <UiPresentationCommand as AbiUnion>::ABI_VARIANTS
         .iter()
         .map(|variant| variant.name)
         .collect();
     assert_eq!(names.first(), Some(&"TryGetText"));
-    assert_eq!(names.last(), Some(&"TryGetFocusWithin"));
+    assert_eq!(names.last(), Some(&"TryClear"));
     assert!(!names.contains(&"ReadActions"));
     for (kind, variant) in UiPresentationCommandKind::ALL
         .iter()
@@ -62,20 +62,20 @@ fn a_command_exposes_its_identity_without_decoding_its_arguments() {
 #[test]
 fn the_widest_command_fits_the_payload_block() {
     let command = UiPresentationCommand::new(UiPresentationCommandData::TrySetStyle(
-        UiCommandTargetStyle {
+        UiCommandTargetValue {
             command: UiCommandId::new(1),
             element: UiElementId::new(9, 2),
             property: UiPropertyId::new(7),
-            value: UiStyleValue::new(UiStyleValueData::Integer(-3)),
+            value: UiPropertyValue::new(UiPropertyValueData::Integer(-3)),
         },
     ));
     assert_eq!(
         command.active_payload_len(),
-        <UiCommandTargetStyle as AbiType>::ABI_SIZE as usize
+        <UiCommandTargetValue as AbiType>::ABI_SIZE as usize
     );
     assert_eq!(
         <UiPresentationCommand as AbiUnion>::ABI_PAYLOAD_SIZE,
-        <UiCommandTargetStyle as AbiType>::ABI_SIZE
+        <UiCommandTargetValue as AbiType>::ABI_SIZE
     );
     assert_eq!(
         UiPresentationCommand::abi_read(&encoded(&command)),
@@ -140,6 +140,7 @@ fn every_result_variant_round_trips() {
             local_x: 0.0,
             local_y: 0.0,
         }),
+        UiCommandResultValueData::Property(UiPropertyValue::new(UiPropertyValueData::Number(0.5))),
     ];
     assert_eq!(results.len(), UiCommandResultValueKind::ALL.len());
     for data in results {

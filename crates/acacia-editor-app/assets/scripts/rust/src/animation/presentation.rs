@@ -2,7 +2,7 @@ use super::{Animation, GUTTER};
 use acacia_editor::{presentation::animation::animation_keys, state::EditorPanelSnapshot};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{
-    UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiStyleValue, UiStyleValueData,
+    UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData,
 };
 use std::collections::BTreeMap;
 
@@ -208,8 +208,8 @@ fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: 
     commands.set_style(
         element,
         acacia_ui::longhand_id(name).unwrap(),
-        UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-            value,
-        ))),
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
+            UiLengthPercentage::px(value),
+        )),
     );
 }

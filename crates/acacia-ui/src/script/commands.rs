@@ -10,10 +10,10 @@ use acacia_ui_api::{
     UiCommandHitTest, UiCommandId, UiCommandPopupAnchor, UiCommandTarget, UiCommandTargetClass,
     UiCommandTargetFlag, UiCommandTargetIndex, UiCommandTargetKey, UiCommandTargetKeys,
     UiCommandTargetNumber, UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState,
-    UiCommandTargetStateFlag, UiCommandTargetStyle, UiCommandTargetText, UiCommandWindow,
+    UiCommandTargetStateFlag, UiCommandTargetText, UiCommandTargetValue, UiCommandWindow,
     UiCommandWindowDirection, UiDocumentInstanceId, UiElementId, UiFocusDirection,
     UiOptionCollectionKey, UiOptionI64, UiPresentationCommand, UiPresentationCommandData,
-    UiPropertyId, UiScrollAlignment, UiStateId, UiStyleValue, UiValue,
+    UiPropertyId, UiPropertyValue, UiScrollAlignment, UiStateId, UiValue,
 };
 
 use super::arena::UiMessageArena;
@@ -396,12 +396,12 @@ impl UiPresentationCommands {
         &mut self,
         element: UiElementId,
         property: UiPropertyId,
-        value: UiStyleValue,
+        value: UiPropertyValue,
     ) -> UiCommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TrySetStyle(UiCommandTargetStyle {
+            UiPresentationCommandData::TrySetStyle(UiCommandTargetValue {
                 command,
                 element,
                 property,

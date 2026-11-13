@@ -898,11 +898,11 @@ files = [
   "UI/UiMessageBuilder.Collections.cs",
   "UI/UiMessageBuilder.cs",
   "UI/UiPropertyId.g.cs",
+  "UI/UiPropertyValue.Compound.cs",
+  "UI/UiPropertyValue.Paint.cs",
+  "UI/UiPropertyValue.cs",
   "UI/UiStyleOperations.cs",
   "UI/UiStylePrimitives.cs",
-  "UI/UiStyleValue.Compound.cs",
-  "UI/UiStyleValue.Paint.cs",
-  "UI/UiStyleValue.cs",
   "UI/UiWire.Direct.cs",
 ]
 

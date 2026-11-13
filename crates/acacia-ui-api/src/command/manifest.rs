@@ -16,7 +16,7 @@ use crate::binding::{UiBindingUpdate, UiCollectionChange, UiCollectionRecord};
 use crate::ids::{UiBindingId, UiCollectionId, UiCommandId, UiElementId, UiPropertyId, UiStateId};
 use crate::navigation::{UiFocusDirection, UiScrollAlignment};
 use crate::option::{UiOptionCollectionKey, UiOptionElementId, UiOptionI64};
-use crate::style::UiStyleValue;
+use crate::style::UiPropertyValue;
 use crate::value::{UiCollectionKey, UiValue};
 
 crate::abi_record! {
@@ -142,27 +142,27 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
-    /// A command writing one style longhand on its target.
-    pub struct UiCommandTargetStyle {
+    /// A command writing one property of its target.
+    pub struct UiCommandTargetValue {
         /// Identity of this command.
         pub command: UiCommandId,
         /// Element the command addresses.
         pub element: UiElementId,
-        /// Longhand to write.
+        /// Property to write.
         pub property: UiPropertyId,
         /// Typed value to write.
-        pub value: UiStyleValue,
+        pub value: UiPropertyValue,
     }
 }
 
 crate::abi_record! {
-    /// A command naming one style longhand on its target.
+    /// A command naming one property of its target.
     pub struct UiCommandTargetProperty {
         /// Identity of this command.
         pub command: UiCommandId,
         /// Element the command addresses.
         pub element: UiElementId,
-        /// Longhand the command addresses.
+        /// Property the command addresses.
         pub property: UiPropertyId,
     }
 }
@@ -350,7 +350,7 @@ crate::abi_union! {
             /// Add or remove one class.
             TrySetClass = 18 (arguments: UiCommandTargetClass),
             /// Write one style longhand.
-            TrySetStyle = 19 (arguments: UiCommandTargetStyle),
+            TrySetStyle = 19 (arguments: UiCommandTargetValue),
             /// Clear one style longhand.
             TryClearStyle = 20 (arguments: UiCommandTargetProperty),
             /// Focus the target.
@@ -393,6 +393,12 @@ crate::abi_union! {
             TrySetScrollOffset = 42 (arguments: UiCommandScrollOffset),
             /// Read whether the target contains keyboard focus.
             TryGetFocusWithin = 43 (arguments: UiCommandTarget),
+            /// Read one property of the target.
+            TryGet = 44 (arguments: UiCommandTargetProperty),
+            /// Write one property of the target.
+            TrySet = 45 (arguments: UiCommandTargetValue),
+            /// Return one property of the target to having no value of its own.
+            TryClear = 46 (arguments: UiCommandTargetProperty),
         }
     }
 }
@@ -426,7 +432,7 @@ const _: () = {
     assert!(starts_with_command(UiCommandTargetState::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetStateFlag::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetClass::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandTargetStyle::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandTargetValue::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetProperty::ABI_FIELDS));
     assert!(starts_with_command(UiCommandWindow::ABI_FIELDS));
     assert!(starts_with_command(UiCommandWindowDirection::ABI_FIELDS));

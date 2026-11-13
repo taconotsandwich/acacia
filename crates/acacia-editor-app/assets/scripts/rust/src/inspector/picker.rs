@@ -14,8 +14,8 @@ use acacia_ui::script::{
     UiPresentationSnapshot,
 };
 use acacia_ui_api::{
-    UiActionKind, UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiStyleValue,
-    UiStyleValueData,
+    UiActionKind, UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiPropertyValue,
+    UiPropertyValueData,
 };
 
 use crate::{
@@ -163,9 +163,9 @@ impl Picker {
             commands.set_style(
                 popup,
                 acacia_ui::longhand_id(name).unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-                    value,
-                ))),
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
+                    UiLengthPercentage::px(value),
+                )),
             );
         }
         commands.set_class(anchor, "picker-open", true);

@@ -61,7 +61,7 @@ public static class UiPresentationProbe
         Require(_secondary.TryFindElement("view", out _view), "collection view lookup");
         Require(_secondary.TrySetText(_note, "managed café 樹"), "UTF-8 text write");
         Require(_secondary.TryGetText(_note, out var text) && text == "managed café 樹", "owned native text result");
-        Require(_secondary.TrySetStyle(_note, UiPropertyId.Width, UiStyleValue.Pixels(137)), "typed length style write");
+        Require(_secondary.TrySetStyle(_note, UiPropertyId.Width, UiPropertyValue.Pixels(137)), "typed length style write");
         Require(_secondary.TrySetBinding(Caption, new UiValue.Text("managed title")), "document binding write");
         Require(_secondary.TryGetBinding(Caption, out var bound) && bound == new UiValue.Text("managed title"), "binding readback");
         Require(_primary.TryGetBinding(Caption, out var untouched) && untouched is UiValue.None, "binding isolation");
@@ -95,7 +95,7 @@ public static class UiPresentationProbe
         Require(ui.TryGetText(_replacement, out var text) && text == "after recycling", "replacement value survived frame");
         Require(!ui.TryFindElement("missing", out _) && ui.LastCommandError == UiCommandError.UnknownElement, "missing authored ID refusal");
         Require(ui.TryGetText(_note, out text) && text == "managed café 樹" && ui.LastCommandError is null, "clear lookup error on text read");
-        Require(!ui.TrySetStyle(_note, UiPropertyId.Width, UiStyleValue.Number(7)) && ui.LastCommandError == UiCommandError.WrongValueKind, "wrong typed style refusal");
+        Require(!ui.TrySetStyle(_note, UiPropertyId.Width, UiPropertyValue.Number(7)) && ui.LastCommandError == UiCommandError.WrongValueKind, "wrong typed style refusal");
         Require(ui.TryClearStyle(_note, UiPropertyId.Width) && ui.LastCommandError is null, "clear typed style override");
     }
 

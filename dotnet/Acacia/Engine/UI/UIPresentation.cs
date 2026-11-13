@@ -124,11 +124,11 @@ public sealed partial class UiPresentation
         enabled = answer.Boolean;
         return answer.Success;
     }
-    public bool TrySetStyle(UiElementId element, UiPropertyId property, UiStyleValue value) =>
-        Call(UiAbi.UiPresentationCommand.TrySetStyle, UiAbi.UiCommandTargetStyle.Size, (b, a) => {
-            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetStyle.element, element);
-            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetStyle.property, (uint)property);
-            b.Style(a, UiAbi.UiCommandTargetStyle.value, value);
+    public bool TrySetStyle(UiElementId element, UiPropertyId property, UiPropertyValue value) =>
+        Call(UiAbi.UiPresentationCommand.TrySetStyle, UiAbi.UiCommandTargetValue.Size, (b, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetValue.element, element);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetValue.property, (uint)property);
+            b.Style(a, UiAbi.UiCommandTargetValue.value, value);
         }).Success;
     public bool TryClearStyle(UiElementId element, UiPropertyId property) =>
         Call(UiAbi.UiPresentationCommand.TryClearStyle, UiAbi.UiCommandTargetProperty.Size, (_, a) => {

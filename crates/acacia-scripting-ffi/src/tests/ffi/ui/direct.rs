@@ -141,13 +141,13 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 .unwrap()
         });
         for followup in [
-            UiPresentationCommandData::TrySetStyle(UiCommandTargetStyle {
+            UiPresentationCommandData::TrySetStyle(UiCommandTargetValue {
                 command: UiCommandId::new(2),
                 element,
                 property: UiPropertyId::new(60),
-                value: UiStyleValue::new(UiStyleValueData::AnimationNameList(UiSliceRef::new(
-                    8, 1,
-                ))),
+                value: UiPropertyValue::new(UiPropertyValueData::AnimationNameList(
+                    UiSliceRef::new(8, 1),
+                )),
             }),
             UiPresentationCommandData::TryFocusCollectionItem(UiCommandCollectionFocus {
                 command: UiCommandId::new(2),

@@ -576,7 +576,15 @@ internal static class UiAbi
         internal const int @child_count = 20;
         internal const int @repeat = 24;
     }
-    internal static class UiStyleValueKind
+    internal static class UiRange
+    {
+        internal const int Size = 16;
+        internal const int Align = 4;
+        internal const int @start = 0;
+        internal const int @end = 4;
+        internal const int @class = 8;
+    }
+    internal static class UiPropertyValueKind
     {
         internal const int Size = 4;
         internal const int Align = 4;
@@ -600,8 +608,13 @@ internal static class UiAbi
         internal const uint TimingFunctionList = 17;
         internal const uint PropertyIdList = 18;
         internal const uint AnimationNameList = 19;
+        internal const uint CollectionKey = 20;
+        internal const uint CollectionKeyList = 21;
+        internal const uint Rect = 22;
+        internal const uint Range = 23;
+        internal const uint RangeList = 24;
     }
-    internal static class UiStyleValue
+    internal static class UiPropertyValue
     {
         internal const int Size = 112;
         internal const int Align = 8;
@@ -626,6 +639,11 @@ internal static class UiAbi
         internal const uint TimingFunctionList = 17;
         internal const uint PropertyIdList = 18;
         internal const uint AnimationNameList = 19;
+        internal const uint CollectionKey = 20;
+        internal const uint CollectionKeyList = 21;
+        internal const uint Rect = 22;
+        internal const uint Range = 23;
+        internal const uint RangeList = 24;
     }
     internal static class UiOptionI64
     {
@@ -1089,7 +1107,7 @@ internal static class UiAbi
         internal const int @class = 24;
         internal const int @enabled = 32;
     }
-    internal static class UiCommandTargetStyle
+    internal static class UiCommandTargetValue
     {
         internal const int Size = 144;
         internal const int Align = 8;
@@ -1273,6 +1291,9 @@ internal static class UiAbi
         internal const uint TryFocusCollectionItem = 41;
         internal const uint TrySetScrollOffset = 42;
         internal const uint TryGetFocusWithin = 43;
+        internal const uint TryGet = 44;
+        internal const uint TrySet = 45;
+        internal const uint TryClear = 46;
     }
     internal static class UiPresentationCommand
     {
@@ -1323,6 +1344,9 @@ internal static class UiAbi
         internal const uint TryFocusCollectionItem = 41;
         internal const uint TrySetScrollOffset = 42;
         internal const uint TryGetFocusWithin = 43;
+        internal const uint TryGet = 44;
+        internal const uint TrySet = 45;
+        internal const uint TryClear = 46;
     }
     internal static class UiCommandError
     {
@@ -1334,6 +1358,8 @@ internal static class UiAbi
         internal const uint PropertyNotWritable = 3;
         internal const uint TopologyMutation = 4;
         internal const uint TransactionRejected = 5;
+        internal const uint UnknownProperty = 6;
+        internal const uint PropertyNotReadable = 7;
     }
     internal static class UiCommandResultValueKind
     {
@@ -1348,10 +1374,11 @@ internal static class UiAbi
         internal const uint HitTest = 6;
         internal const uint State = 7;
         internal const uint DocumentInstance = 8;
+        internal const uint Property = 9;
     }
     internal static class UiCommandResultValue
     {
-        internal const int Size = 56;
+        internal const int Size = 120;
         internal const int Align = 8;
         internal const int Payload = 8;
         internal const uint None = 0;
@@ -1363,10 +1390,11 @@ internal static class UiAbi
         internal const uint HitTest = 6;
         internal const uint State = 7;
         internal const uint DocumentInstance = 8;
+        internal const uint Property = 9;
     }
     internal static class UiCommandResult
     {
-        internal const int Size = 80;
+        internal const int Size = 144;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @error = 8;

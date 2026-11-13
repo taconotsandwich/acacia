@@ -2,43 +2,43 @@ using System.Text;
 
 namespace Acacia.Engine.UI;
 
-public readonly partial struct UiStyleValue
+public readonly partial struct UiPropertyValue
 {
     private delegate void RecordWriter<T>(T value, Span<byte> destination);
 
-    public static UiStyleValue Angle(float radians) => Scalar(UiStyleValueKind.Angle, radians);
-    public static UiStyleValue Duration(float seconds) => Scalar(UiStyleValueKind.Duration, seconds);
+    public static UiPropertyValue Angle(float radians) => Scalar(UiPropertyValueKind.Angle, radians);
+    public static UiPropertyValue Duration(float seconds) => Scalar(UiPropertyValueKind.Duration, seconds);
 
-    private static UiStyleValue Scalar(UiStyleValueKind kind, float value)
+    private static UiPropertyValue Scalar(UiPropertyValueKind kind, float value)
     {
         byte[] payload = new byte[4];
         UiStyleWire.Float(payload, value);
         return new(kind, payload);
     }
 
-    public static UiStyleValue Tracks(ReadOnlySpan<UiTrack> tracks) =>
-        List(UiStyleValueKind.TrackList, tracks, 32, static (value, bytes) => value.WriteTo(bytes));
+    public static UiPropertyValue Tracks(ReadOnlySpan<UiTrack> tracks) =>
+        List(UiPropertyValueKind.TrackList, tracks, 32, static (value, bytes) => value.WriteTo(bytes));
 
-    public static UiStyleValue Transforms(ReadOnlySpan<UiTransformOp> operations) =>
-        List(UiStyleValueKind.TransformList, operations, 20, static (value, bytes) => value.WriteTo(bytes));
+    public static UiPropertyValue Transforms(ReadOnlySpan<UiTransformOp> operations) =>
+        List(UiPropertyValueKind.TransformList, operations, 20, static (value, bytes) => value.WriteTo(bytes));
 
-    public static UiStyleValue Filters(ReadOnlySpan<UiFilterItem> items) =>
-        List(UiStyleValueKind.FilterList, items, 12, static (value, bytes) => value.WriteTo(bytes));
+    public static UiPropertyValue Filters(ReadOnlySpan<UiFilterItem> items) =>
+        List(UiPropertyValueKind.FilterList, items, 12, static (value, bytes) => value.WriteTo(bytes));
 
-    public static UiStyleValue Shadows(ReadOnlySpan<UiShadow> shadows) =>
-        List(UiStyleValueKind.ShadowList, shadows, 52, static (value, bytes) => value.WriteTo(bytes));
+    public static UiPropertyValue Shadows(ReadOnlySpan<UiShadow> shadows) =>
+        List(UiPropertyValueKind.ShadowList, shadows, 52, static (value, bytes) => value.WriteTo(bytes));
 
-    public static UiStyleValue TimingFunctions(ReadOnlySpan<UiTimingFunction> functions) =>
-        List(UiStyleValueKind.TimingFunctionList, functions, 20, static (value, bytes) => value.WriteTo(bytes));
+    public static UiPropertyValue TimingFunctions(ReadOnlySpan<UiTimingFunction> functions) =>
+        List(UiPropertyValueKind.TimingFunctionList, functions, 20, static (value, bytes) => value.WriteTo(bytes));
 
-    public static UiStyleValue Properties(ReadOnlySpan<UiPropertyId> properties) =>
-        List(UiStyleValueKind.PropertyIdList, properties, 4, static (value, bytes) =>
+    public static UiPropertyValue Properties(ReadOnlySpan<UiPropertyId> properties) =>
+        List(UiPropertyValueKind.PropertyIdList, properties, 4, static (value, bytes) =>
         {
             EnumGuards.ThrowIfUndefined(value, nameof(properties));
             UiStyleWire.UInt(bytes, (uint)value);
         });
 
-    public static UiStyleValue AnimationNames(ReadOnlySpan<string?> names)
+    public static UiPropertyValue AnimationNames(ReadOnlySpan<string?> names)
     {
         CheckCount(names.Length);
         byte[][] encoded = new byte[names.Length][];
@@ -60,10 +60,10 @@ public readonly partial struct UiStyleValue
         }
         byte[] payload = new byte[8];
         Reference(payload, 0, names.Length);
-        return new(UiStyleValueKind.AnimationNameList, payload, arena);
+        return new(UiPropertyValueKind.AnimationNameList, payload, arena);
     }
 
-    private static UiStyleValue List<T>(UiStyleValueKind kind, ReadOnlySpan<T> values,
+    private static UiPropertyValue List<T>(UiPropertyValueKind kind, ReadOnlySpan<T> values,
         int recordSize, RecordWriter<T> write)
     {
         byte[] arena = EncodeList(values, recordSize, write);
