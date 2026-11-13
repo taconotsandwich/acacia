@@ -3,7 +3,7 @@
 //! signature, and each peer reads exactly what the other sent.
 use super::*;
 use acacia_net::rpc::generated::method_id;
-use acacia_net::rpc::wire::{Color, Color32, Matrix4x4, NetWire, Rect, RectInt};
+use acacia_net::rpc::wire::{Color, Color32, Flags, Matrix4x4, NetWire, Rect, RectInt};
 use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
 use std::sync::Mutex;
 use uuid::Uuid;
@@ -15,6 +15,17 @@ pub(super) enum Mood {
     Calm = 1,
     Angry = 4,
     Sleepy = 2,
+}
+
+/// The C# `[Flags] Access`.
+#[derive(NetWire, Debug, Clone, Copy, PartialEq)]
+#[net_wire(flags)]
+pub(super) enum Access {
+    None = 0,
+    Read = 1,
+    Write = 2,
+    All = 3,
+    Shared = 128,
 }
 
 #[derive(NetWire, Debug, Clone, PartialEq)]
@@ -33,6 +44,7 @@ pub(super) struct Order {
     plane: Vec4,
     rotation: Quat,
     mood: Mood,
+    rights: Flags<Access>,
     note: String,
     followups: Vec<Order>,
 }
@@ -54,6 +66,7 @@ fn sample() -> Order {
         plane: Vec4::ZERO,
         rotation: Quat::from_xyzw(0.0, 0.0, 0.0, 0.0),
         mood: Mood::Calm,
+        rights: Flags::empty(),
         note: "child".into(),
         followups: Vec::new(),
     };
@@ -72,6 +85,7 @@ fn sample() -> Order {
         plane: Vec4::new(0.0, 1.0, 0.0, -2.0),
         rotation: Quat::from_xyzw(0.0, 0.6, 0.0, 0.8),
         mood: Mood::Angry,
+        rights: Access::Read | Access::Shared,
         note: "order".into(),
         followups: vec![child],
     }

@@ -14,7 +14,18 @@ public enum Mood : byte
     Sleepy = 2,
 }
 
-/// <summary>Every engine type an RPC sends, an enum and a list of itself, which a Rust peer exchanges as a NetWire struct.</summary>
+/// <summary>A [Flags] enum, whose combinations the Rust peer sends as Flags&lt;Access&gt;.</summary>
+[Flags]
+public enum Access : ushort
+{
+    None = 0,
+    Read = 1,
+    Write = 2,
+    All = Read | Write,
+    Shared = 128,
+}
+
+/// <summary>Every engine type an RPC sends, an enum, a [Flags] enum and a list of itself, which a Rust peer exchanges as a NetWire struct.</summary>
 [Serializable]
 public struct Order
 {
@@ -32,6 +43,7 @@ public struct Order
     public Vector4 Plane;
     public Quaternion Rotation;
     public Mood Mood;
+    public Access Rights;
     public string Note;
     public List<Order> Followups;
 
@@ -52,6 +64,7 @@ public struct Order
         Plane = new Vector4(0f, 1f, 0f, -2f),
         Rotation = new Quaternion(0f, 0.6f, 0f, 0.8f),
         Mood = Mood.Angry,
+        Rights = Access.Read | Access.Shared,
         Note = "order",
         Followups = new List<Order> { new() { Mood = Mood.Calm, Note = "child", Followups = new List<Order>() } },
     };
@@ -61,7 +74,8 @@ public struct Order
         && left.Shade == right.Shade && left.Cell == right.Cell && left.Voxel == right.Voxel
         && left.Area == right.Area && left.Tiles == right.Tiles && left.Transform == right.Transform
         && left.Offset == right.Offset && left.Position == right.Position && left.Plane == right.Plane
-        && left.Rotation == right.Rotation && left.Mood == right.Mood && left.Note == right.Note
+        && left.Rotation == right.Rotation && left.Mood == right.Mood && left.Rights == right.Rights
+        && left.Note == right.Note
         && left.Followups.Count == right.Followups.Count
         && left.Followups.Zip(right.Followups).All(pair => Same(pair.First, pair.Second));
 }

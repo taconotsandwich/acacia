@@ -7,7 +7,10 @@
 //! PascalCase, or `#[net_wire(name = "...")]`. A struct that holds itself
 //! through a `Vec` or `Option` names the repeat `back<0>` and stops past
 //! `MAX_RECURSION_DEPTH` levels. An enum encodes as the varint u32 of its
-//! value and names itself `enum<Name=value,...>`, sorted by value.
+//! value and names itself `enum<Name=value,...>`, sorted by value. With
+//! `#[net_wire(flags)]` the enum is a C# `[Flags]` enum instead: it
+//! implements `NetFlags`, names itself `flags<Name=value,...>`, and an RPC
+//! sends a combination of its members as `Flags<Self>`.
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -20,6 +23,13 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
         return Err(syn::Error::new_spanned(
             &input.generics,
             "NetWire types cannot be generic",
+        ));
+    }
+    let flags = is_flags(&input.attrs)?;
+    if flags && !matches!(input.data, Data::Enum(_)) {
+        return Err(syn::Error::new_spanned(
+            &input.ident,
+            "only a fieldless enum can be `#[net_wire(flags)]`",
         ));
     }
     match &input.data {
@@ -84,7 +94,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
                 };
                 members.push((variant.ident.clone(), name, value));
             }
-            Ok(expand_enum(&input.ident, &members))
+            Ok(expand_enum(&input.ident, &members, flags))
         }
         Data::Union(_) => Err(syn::Error::new_spanned(
             &input.ident,
@@ -170,20 +180,43 @@ fn expand_struct(
     })
 }
 
-fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)]) -> TokenStream {
+fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> TokenStream {
     let mut sorted: Vec<_> = members.iter().collect();
     sorted.sort_by_key(|(_, _, value)| *value);
     let signature = format!(
-        "enum<{}>",
+        "{}<{}>",
+        if flags { "flags" } else { "enum" },
         sorted
             .iter()
             .map(|(_, name, value)| format!("{name}={value}"))
             .collect::<Vec<_>>()
             .join(",")
     );
-    let serde = quote!(::acacia_net::rpc::wire::__serde);
     let variants: Vec<_> = members.iter().map(|(variant, _, _)| variant).collect();
     let values: Vec<_> = members.iter().map(|(_, _, value)| value).collect();
+    if flags {
+        let mask = values.iter().fold(0, |mask, value| mask | **value);
+        let name = ident.to_string();
+        return quote! {
+            impl ::acacia_net::rpc::wire::NetFlags for #ident {
+                const SIGNATURE: &'static str = #signature;
+                const MASK: u32 = #mask;
+                const NAME: &'static str = #name;
+                const MEMBERS: &'static [Self] = &[#(Self::#variants),*];
+                fn bits(self) -> u32 {
+                    match self { #(Self::#variants => #values,)* }
+                }
+            }
+
+            impl ::core::ops::BitOr for #ident {
+                type Output = ::acacia_net::rpc::wire::Flags<#ident>;
+                fn bitor(self, other: Self) -> Self::Output {
+                    ::acacia_net::rpc::wire::Flags::from(self) | other
+                }
+            }
+        };
+    }
+    let serde = quote!(::acacia_net::rpc::wire::__serde);
     let undefined = format!("received undefined value {{}} for enum '{ident}'");
     quote! {
         impl ::acacia_net::rpc::wire::NetWire for #ident {
@@ -208,6 +241,25 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)]) -> TokenStream {
             }
         }
     }
+}
+
+/// Whether `#[net_wire(flags)]` marks the type a C# `[Flags]` enum.
+fn is_flags(attributes: &[Attribute]) -> syn::Result<bool> {
+    let mut flags = false;
+    for attribute in attributes
+        .iter()
+        .filter(|attribute| attribute.path().is_ident("net_wire"))
+    {
+        attribute.parse_nested_meta(|meta| {
+            if meta.path.is_ident("flags") {
+                flags = true;
+                Ok(())
+            } else {
+                Err(meta.error("expected `flags`"))
+            }
+        })?;
+    }
+    Ok(flags)
 }
 
 /// The name `#[net_wire(name = "...")]` gives a field or variant.

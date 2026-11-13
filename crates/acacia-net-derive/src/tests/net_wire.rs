@@ -27,6 +27,11 @@ fn types_without_a_c_sharp_layout_are_rejected() {
             "struct Named { #[net_wire(rename = \"X\")] x: u32 }",
             "expected `name",
         ),
+        (
+            "#[net_wire(flags)] struct Bits { value: u32 }",
+            "only a fieldless enum",
+        ),
+        ("#[net_wire(flag)] enum Bits { On = 1 }", "expected `flags`"),
     ] {
         let input = syn::parse_str::<DeriveInput>(source).unwrap();
         let error = expand(input).unwrap_err().to_string();
@@ -72,4 +77,20 @@ fn field_names_become_pascal_case() {
         let ident = syn::parse_str::<Ident>(rust).unwrap();
         assert_eq!(pascal_case(&ident), c_sharp);
     }
+}
+
+#[test]
+fn a_flags_enum_names_its_members_and_mask_as_c_sharp_does() {
+    let access = syn::parse_quote! {
+        #[net_wire(flags)]
+        enum Access { Write = 2, None = 0, Read = 1, #[net_wire(name = "Both")] All = 3, Shared = 128 }
+    };
+    let expanded = expand(access).unwrap().to_string();
+    assert!(
+        expanded.contains("\"flags<None=0,Read=1,Write=2,Both=3,Shared=128>\""),
+        "{expanded}"
+    );
+    assert!(expanded.contains("const MASK : u32 = 131u32"), "{expanded}");
+    assert!(expanded.contains("NetFlags for Access"), "{expanded}");
+    assert!(!expanded.contains("NetWire for Access"), "{expanded}");
 }

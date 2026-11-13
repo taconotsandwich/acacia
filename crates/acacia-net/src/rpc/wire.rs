@@ -2,8 +2,9 @@
 //! [`NetWire`] names its layout in the RPC signature exactly as the C#
 //! generator names the matching C# type, and its serde encoding through
 //! postcard is byte-identical to the C# codec. `#[derive(NetWire)]` covers
-//! structs with named fields and fieldless enums; the engine types C#
-//! scripts send are implemented here.
+//! structs with named fields and fieldless enums, and with
+//! `#[net_wire(flags)]` a fieldless enum C# declares `[Flags]`, sent as
+//! [`Flags`]; the engine types C# scripts send are implemented here.
 //!
 //! A derived struct may hold itself through a `Vec` or `Option`, as a tree
 //! does. The signature names the repeat `back<0>`, and encoding and decoding
@@ -23,6 +24,9 @@ pub use serde as __serde;
 
 /// Re-exported so `#[derive(NetWire)]` works without naming it.
 pub use acacia_net_derive::NetWire;
+
+mod flags;
+pub use flags::{Flags, NetFlags};
 
 /// The deepest a struct that holds itself may nest in one payload; C#
 /// names it `PostcardReader.MaxRecursionDepth`.

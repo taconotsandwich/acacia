@@ -5,7 +5,7 @@ use acacia_net::core::codec::{encode_bounded_into_str, take_bounded_str};
 use acacia_net::replication::NetworkEntityId;
 use acacia_net::rpc::generated::method_id;
 use acacia_net::rpc::wire::{
-    Color, Color32, EntityRef, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, Rect, RectInt,
+    Color, Color32, EntityRef, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, Rect, RectInt,
     RecursionGuard, WireSignature, signature_id, signature_text,
 };
 use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
@@ -44,6 +44,17 @@ struct Order {
     #[net_wire(name = "Label")]
     note: Option<String>,
     path: Vec<Node>,
+}
+
+/// C# `[Flags] enum Access : ushort { None = 0, Read = 1, Write = 2, All = Read | Write, Shared = 128 }`.
+#[derive(NetWire, Debug, Clone, Copy, PartialEq)]
+#[net_wire(flags)]
+enum Access {
+    None = 0,
+    Read = 1,
+    Write = 2,
+    All = 3,
+    Shared = 128,
 }
 
 fn rpc(parts: &'static [WireSignature]) -> (String, u64) {
@@ -189,4 +200,45 @@ fn the_recursion_error_names_the_type() {
     );
     drop(guards);
     assert!(RecursionGuard::enter("game::Node").is_ok());
+}
+
+#[test]
+fn flags_name_and_encode_the_c_sharp_flags_enum() {
+    const ACCESS: &str = "acacia.rpc:flags<None=0,Read=1,Write=2,All=3,Shared=128>";
+    assert_eq!(
+        rpc(&[Flags::<Access>::SIGNATURE]),
+        (ACCESS.to_owned(), method_id(ACCESS))
+    );
+
+    let rights = Access::Read | Access::Shared;
+    assert!(rights.contains(Access::Read) && rights.contains(Access::Shared));
+    assert!(!rights.contains(Access::Write) && !rights.contains(Access::All));
+    assert_eq!(rights.bits(), 129);
+    let mut bytes = Vec::new();
+    encode_bounded_into_str(&rights, &mut bytes).unwrap();
+    assert_eq!(bytes, [0x81, 0x01]);
+    assert_eq!(
+        take_bounded_str::<Flags<Access>>(&mut bytes.as_slice()).unwrap(),
+        rights
+    );
+    bytes.clear();
+    encode_bounded_into_str(&Flags::<Access>::empty(), &mut bytes).unwrap();
+    assert_eq!(bytes, [0]);
+}
+
+#[test]
+fn flags_with_bits_no_member_has_are_rejected() {
+    // C# reads a [Flags] value when every set bit belongs to some member.
+    for (bytes, bits) in [
+        (&[0][..], Some(0)),
+        (&[3], Some(3)),
+        (&[0x83, 0x01], Some(131)),
+        (&[4], None),
+        (&[0x80, 0x02], None),
+    ] {
+        let read = take_bounded_str::<Flags<Access>>(&mut &bytes[..]).ok();
+        assert_eq!(read.map(Flags::bits), bits, "{bytes:?}");
+    }
+    assert_eq!(Flags::<Access>::from_bits(131).map(Flags::bits), Some(131));
+    assert!(Flags::<Access>::from_bits(4).is_none());
 }
