@@ -49,6 +49,7 @@ fn resolves_literal_project_relative_path() {
         &project.path().to_string_lossy(),
         &mut cache,
         "world/hero.acacia",
+        &[],
     )
     .expect("literal path resolves");
     assert_eq!(resolved.header.name, "Hero");
@@ -70,6 +71,7 @@ fn resolves_registered_imported_primary_as_packed_node() {
         &project.path().to_string_lossy(),
         &mut cache,
         "assets/hero.fbx",
+        &[],
     )
     .expect("registered imported primary resolves from packed output");
     assert_eq!(resolved.header.name, "ImportedPrimary");
@@ -90,6 +92,7 @@ fn imported_toml_bytes_are_not_retried_as_authored_source() {
         &project.path().to_string_lossy(),
         &mut cache,
         "assets/wrong-format.fbx",
+        &[],
     )
     .expect_err("imported TOML must not be reparsed as authored source");
     assert!(matches!(error, NodeError::BinaryDe(_)));
@@ -110,6 +113,7 @@ fn resolves_fragment_path_from_project_import_store() {
         &project.path().to_string_lossy(),
         &mut cache,
         "assets/hero.fbx#node.acacia",
+        &[],
     )
     .expect("fragment path resolves from cache");
     assert_eq!(resolved.header.name, "ImportedHero");
@@ -133,8 +137,13 @@ fn fragment_path_requires_exact_registry_spelling() {
         "project:///assets/hero.fbx#node.acacia",
         "other://assets/hero.fbx#node.acacia",
     ] {
-        let error = resolve_node_asset(&project.path().to_string_lossy(), &mut cache, alternate)
-            .expect_err("alternate registry spelling must be rejected");
+        let error = resolve_node_asset(
+            &project.path().to_string_lossy(),
+            &mut cache,
+            alternate,
+            &[],
+        )
+        .expect_err("alternate registry spelling must be rejected");
         assert!(matches!(error, NodeError::Io(_)));
     }
 }
@@ -154,6 +163,7 @@ fn fragment_path_missing_artifact_errors_without_panic() {
         &project.path().to_string_lossy(),
         &mut cache,
         "assets/hero.fbx#node.acacia",
+        &[],
     )
     .expect_err("missing artifact must error");
     assert!(
@@ -170,6 +180,7 @@ fn fragment_path_unknown_subasset_errors() {
         &project.path().to_string_lossy(),
         &mut cache,
         "assets/ghost.fbx#node.acacia",
+        &[],
     )
     .expect_err("unknown sub-asset must error");
     assert!(

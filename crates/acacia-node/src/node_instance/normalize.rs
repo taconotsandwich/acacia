@@ -150,7 +150,7 @@ impl ScriptSchemas<'_> {
 
     fn normalize_node_file(&self, node_file: &mut NodeFile) -> Result<(), NodeError> {
         for node in &mut node_file.nodes {
-            normalize_node_layers(node, &mut |script, table| self.normalize(script, table))?;
+            normalize_node_script_layers(node, &mut |script, table| self.normalize(script, table))?;
         }
         Ok(())
     }
@@ -196,7 +196,7 @@ pub fn normalize_node_data_script_fields(
     node: &mut NodeData,
     field_map: &FieldMapResource,
 ) -> Result<(), NodeError> {
-    normalize_node_layers(node, &mut |script, table| {
+    normalize_node_script_layers(node, &mut |script, table| {
         canonicalize_managed_table(field_map, script, table)
     })
 }
@@ -218,11 +218,15 @@ fn canonicalize_managed_table(
     Ok(())
 }
 
+/// A step applied to one script's authored table, named by the script.
 #[cfg(feature = "scripting")]
-type ScriptTableFn<'a> = dyn FnMut(&str, &mut acacia_binary::Table) -> Result<(), NodeError> + 'a;
+pub type ScriptTableFn<'a> =
+    dyn FnMut(&str, &mut acacia_binary::Table) -> Result<(), NodeError> + 'a;
 
+/// Run `normalize` on every script table `node` authors: its own scripts, each
+/// root or descendant override and each structurally added node, recursively.
 #[cfg(feature = "scripting")]
-fn normalize_node_layers(
+pub fn normalize_node_script_layers(
     node: &mut NodeData,
     normalize: &mut ScriptTableFn<'_>,
 ) -> Result<(), NodeError> {

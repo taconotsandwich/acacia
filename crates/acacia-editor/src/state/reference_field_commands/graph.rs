@@ -16,7 +16,8 @@ impl EditorState {
         script: &str,
         field: &str,
     ) -> Result<bool, EditorStateError> {
-        self.try_revert_instance_reference(entity, ReferenceFieldOwner::Script(script), field)
+        let field = self.canonical_script_reference_path(script, field);
+        self.try_revert_instance_reference(entity, ReferenceFieldOwner::Script(script), &field)
     }
 
     pub(in crate::state) fn component_reference_roles(

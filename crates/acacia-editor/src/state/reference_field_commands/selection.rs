@@ -28,7 +28,7 @@ impl EditorState {
             }
         };
         let meta = self.expansion.get(node_id).cloned();
-        let current_node = if meta.is_some() {
+        let mut current_node = if meta.is_some() {
             self.expanded_nodes
                 .iter()
                 .find(|node| node.id == node_id)
@@ -37,6 +37,7 @@ impl EditorState {
             self.nodes.iter().find(|node| node.id == node_id).cloned()
         }
         .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
+        self.rename_former_owner_keys(&mut current_node, owner);
         let owner_type_id = self.serialized_owner_type_id(owner)?;
         let layout = self
             .reference_owner_layouts

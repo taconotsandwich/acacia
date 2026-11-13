@@ -11,8 +11,8 @@ use super::field_values::{
     invalid_script_field, parse_component_field_value, parse_script_field_value,
 };
 use super::script_field_defaults::{
-    canonicalize_script_path, canonicalize_script_root, find_script_field, materialize_script_path,
-    normalize_script_table,
+    canonicalize_script_path, canonicalize_script_segments, find_script_field,
+    materialize_script_path, normalize_script_table,
 };
 use super::{EditorState, EditorStateError, Node};
 
@@ -71,8 +71,14 @@ impl EditorState {
         script: &str,
         field: &str,
     ) -> Result<FieldType, EditorStateError> {
-        let segments = parse_field_path(field)
+        let mut segments = parse_field_path(field)
             .ok_or_else(|| invalid_script_field(script, field, "", "malformed field path"))?;
+        let behavior =
+            self.find_script_behavior(script)
+                .ok_or_else(|| EditorStateError::UnknownScript {
+                    script: script.to_string(),
+                })?;
+        canonicalize_script_segments(&behavior.descriptor.fields, &mut segments);
         let FieldPathSeg::Key(root) = &segments[0] else {
             return Err(invalid_script_field(
                 script,
@@ -81,11 +87,6 @@ impl EditorState {
                 "field path must start with a field name",
             ));
         };
-        let behavior =
-            self.find_script_behavior(script)
-                .ok_or_else(|| EditorStateError::UnknownScript {
-                    script: script.to_string(),
-                })?;
         let root = find_script_field(&behavior.descriptor.fields, root).ok_or_else(|| {
             EditorStateError::UnknownScriptField {
                 script: script.to_string(),
@@ -126,7 +127,7 @@ impl EditorState {
         let behavior = self
             .find_script_behavior(script)
             .expect("the field type resolved its script");
-        canonicalize_script_root(&behavior.descriptor.fields, &mut segments);
+        canonicalize_script_segments(&behavior.descriptor.fields, &mut segments);
         let value = clamp_to_range(&behavior.descriptor.fields, &segments, build(&ty)?);
         self.write_script_field_edit(
             &node,
@@ -277,7 +278,7 @@ impl EditorState {
             Some((fields, &root.ty))
         });
         if let Some((fields, _)) = descriptor_root {
-            canonicalize_script_root(fields, &mut segments);
+            canonicalize_script_segments(fields, &mut segments);
         }
         let parsed = match descriptor_root {
             Some((fields, root_ty)) => {
@@ -354,14 +355,6 @@ impl EditorState {
     ) -> Result<(), EditorStateError> {
         let mut segments = parse_field_path(path)
             .ok_or_else(|| invalid_script_field(script, path, "", "malformed field path"))?;
-        let FieldPathSeg::Key(root_field) = segments[0].clone() else {
-            return Err(invalid_script_field(
-                script,
-                path,
-                "",
-                "field path must start with a field name",
-            ));
-        };
         let element_ty = {
             let behavior = self.find_script_behavior(script).ok_or_else(|| {
                 invalid_script_field(
@@ -371,7 +364,16 @@ impl EditorState {
                     "array editing needs the script in the manifest",
                 )
             })?;
-            let root_ty = &find_script_field(&behavior.descriptor.fields, &root_field)
+            canonicalize_script_segments(&behavior.descriptor.fields, &mut segments);
+            let FieldPathSeg::Key(root_field) = &segments[0] else {
+                return Err(invalid_script_field(
+                    script,
+                    path,
+                    "",
+                    "field path must start with a field name",
+                ));
+            };
+            let root_ty = &find_script_field(&behavior.descriptor.fields, root_field)
                 .ok_or_else(|| EditorStateError::UnknownScriptField {
                     script: script.to_string(),
                     field: root_field.clone(),

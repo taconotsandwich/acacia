@@ -21,6 +21,7 @@ impl EditorState {
             &project_path,
             &mut sources,
             self.component_manifest.as_ref(),
+            &self.script_behaviors,
         );
         self.node_asset_sources = sources;
         match expansion_result {
@@ -168,6 +169,7 @@ impl EditorState {
             &self.project_path,
             &mut self.node_asset_sources,
             node_asset_path,
+            &self.script_behaviors,
         )
         .ok()?;
         let root = node_file.nodes.iter().find(|node| node.parent.is_none())?;

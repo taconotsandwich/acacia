@@ -27,7 +27,9 @@ use super::node_instance_overrides::{
     set_override_refs, v1_override_delta,
 };
 use super::node_instances::ExpansionMeta;
-use super::script_field_defaults::materialize_script_path;
+use super::script_field_defaults::{
+    canonical_script_field_path, materialize_script_path, rename_former_script_keys,
+};
 use super::{DISABLED_COMPONENT_KEY, EditorState, EditorStateError};
 
 #[path = "reference_field_commands/graph.rs"]
@@ -207,6 +209,30 @@ fn enqueue_editor_reference_root(
     }
     roots.push_back(role.target);
     Ok(())
+}
+
+impl EditorState {
+    /// `path` naming `script`'s renamed fields by their current names.
+    fn canonical_script_reference_path(&self, script: &str, path: &str) -> String {
+        match self.find_script_behavior(script) {
+            Some(behavior) => canonical_script_field_path(&behavior.descriptor.fields, path),
+            None => path.to_string(),
+        }
+    }
+
+    /// Move the values a script owner stores under former field keys to the fields' current
+    /// names, so an edit reads and writes them there.
+    fn rename_former_owner_keys(&self, node: &mut super::Node, owner: ReferenceFieldOwner<'_>) {
+        if let ReferenceFieldOwner::Script(script) = owner
+            && let Some(behavior) = self.find_script_behavior(script)
+            && let Some(table) = node
+                .scripts
+                .get_mut(script)
+                .and_then(acacia_binary::Value::as_table_mut)
+        {
+            rename_former_script_keys(table, &behavior.descriptor.fields);
+        }
+    }
 }
 
 fn owner_table<'a>(
