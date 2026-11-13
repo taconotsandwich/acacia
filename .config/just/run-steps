@@ -2,6 +2,7 @@
 # Runs the verifier steps a justfile declares:
 #
 #   run-steps <justfile> check <tier>... [--only <text>]... [--keep-going] [--jobs <n>] [--log-dir <dir>]
+#       [--timeout <seconds>]
 #   run-steps <justfile> plan <tier>... [--only <text>]... [--json]
 #   run-steps <justfile> tiers
 #
@@ -9,7 +10,8 @@
 # whose host gates do not all hold here is left out, and so is a step whose
 # producer is left out: plan lists them, check counts them, and a selection
 # that leaves out every step is an error. --jobs runs up to that many steps at
-# once, one by default.
+# once, one by default. --timeout gives every selected step that timeout
+# instead of its own.
 #
 # A step is a public recipe with
 # [metadata("id=<id>", "timeout=<seconds>", "host=<gate>[,<gate>]")]. A timeout
@@ -272,6 +274,7 @@ JQ
 usage() {
     printf '%s\n' \
         'usage: run-steps <justfile> check <tier>... [--only <text>]... [--keep-going] [--jobs <n>] [--log-dir <dir>]' \
+        '                                 [--timeout <seconds>]' \
         '       run-steps <justfile> plan <tier>... [--only <text>]... [--json]' \
         '       run-steps <justfile> tiers' >&2
     exit 2
@@ -323,6 +326,7 @@ keep_going=0
 width=1
 json=0
 log_dir=
+timeout=
 add_filter() {
     only=$(jq -c --arg filter "$1" '. + [$filter]' <<<"$only") || die "cannot read the step filters"
 }
@@ -347,12 +351,19 @@ while [ $# -gt 0 ]; do
         shift
         ;;
     "check --log-dir="*) log_dir=${1#--log-dir=} ;;
+    "check --timeout")
+        [ $# -ge 2 ] || usage
+        timeout=$2
+        shift
+        ;;
+    "check --timeout="*) timeout=${1#--timeout=} ;;
     "plan --json") json=1 ;;
     *) usage ;;
     esac
     shift
 done
 case "$width" in '' | *[!0-9]* | 0*) usage ;; esac
+case "$timeout" in *[!0-9]* | 0?*) usage ;; esac
 
 command -v jq >/dev/null || die "jq is not on PATH"
 command -v just >/dev/null || die "just is not on PATH"
@@ -419,7 +430,9 @@ if [ "$mode" = plan ]; then
     exit 0
 fi
 
-jq -r --arg justfile "$justfile" --arg root "$root" "$jq_defs"' .steps | bash_arrays($justfile; $root)' \
+jq -r --arg justfile "$justfile" --arg root "$root" --arg timeout "$timeout" \
+    "$jq_defs"' .steps | map(if $timeout == "" then . else .timeout = ($timeout | tonumber) end)
+      | bash_arrays($justfile; $root)' \
     "$tmp/selection.json" >"$tmp/steps.sh" || die "cannot read the selected steps"
 . "$tmp/steps.sh"
 left_out=$(jq '.left_out | length' "$tmp/selection.json") || die "cannot read the selected steps"

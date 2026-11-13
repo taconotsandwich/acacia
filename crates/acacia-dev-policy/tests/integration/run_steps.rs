@@ -262,6 +262,20 @@ fn a_step_past_its_timeout_is_stopped_with_its_whole_process_group() {
 }
 
 #[test]
+fn timeout_replaces_each_step_timeout_for_the_run() {
+    let catalog = Catalog::new();
+    let output = catalog.run(&["check", "slow", "--timeout", "1"]);
+    assert_exit(&output, 1);
+    assert_step(
+        &output,
+        "slow.sleep",
+        "timed-out",
+        "outlived the 1s timeout)",
+    );
+    assert_exit(&catalog.run(&["check", "slow", "--timeout", "01"]), 2);
+}
+
+#[test]
 fn a_step_without_a_timeout_waits_for_completion() {
     let catalog = Catalog::new();
     let plan = catalog.run(&["plan", "unlimited"]);
