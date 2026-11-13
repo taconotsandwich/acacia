@@ -178,13 +178,21 @@ namespace Acacia.Engine.Networking
     /// </summary>
     public ref partial struct PostcardReader
     {
+        /// <summary>
+        /// The most sequence elements that take no bytes, such as field-less
+        /// structs, one buffer may hold across all its sequences.
+        /// </summary>
+        public const int MaxEmptyElements = 1 << 16;
+
         private readonly ReadOnlySpan<byte> _buffer;
         private int _position;
+        private int _emptyElements;
 
         public PostcardReader(ReadOnlySpan<byte> buffer)
         {
             _buffer = buffer;
             _position = 0;
+            _emptyElements = 0;
         }
 
         public int Position => _position;
@@ -318,6 +326,37 @@ namespace Acacia.Engine.Networking
                 throw new InvalidOperationException(
                     "PostcardReader: sequence length overflows int: " + length);
             return (int)length;
+        }
+
+        /// <summary>
+        /// Reads a sequence length and checks it against what is left: each
+        /// element takes at least <paramref name="minElementBytes"/> bytes, or,
+        /// when that is 0, the elements that end up taking none draw on the
+        /// buffer's <see cref="MaxEmptyElements"/> budget, which the caller
+        /// charges through <see cref="EndElement"/>.
+        /// </summary>
+        public int ReadSeqLen(int minElementBytes)
+        {
+            int length = ReadSeqLen();
+            long room = minElementBytes > 0
+                ? Remaining / minElementBytes
+                : (long)Remaining + MaxEmptyElements - _emptyElements;
+            if (length > room)
+                throw new InvalidOperationException(
+                    "PostcardReader: sequence of " + length + " elements exceeds the remaining payload");
+            return length;
+        }
+
+        /// <summary>
+        /// Ends a sequence element that started at <paramref name="start"/>,
+        /// charging it to the <see cref="MaxEmptyElements"/> budget when it
+        /// took no bytes.
+        /// </summary>
+        public void EndElement(int start)
+        {
+            if (_position == start && ++_emptyElements > MaxEmptyElements)
+                throw new InvalidOperationException(
+                    "PostcardReader: more than " + MaxEmptyElements + " sequence elements take no bytes");
         }
 
         /// <summary>
