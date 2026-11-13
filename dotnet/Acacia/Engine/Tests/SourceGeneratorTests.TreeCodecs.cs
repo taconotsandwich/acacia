@@ -122,8 +122,10 @@ public partial class SourceGeneratorTests
 
     /// <summary>
     /// The Weaver turns a woven list, set or dictionary field into a live view that may only be
-    /// handed on as an interface it implements, so the helpers take collections as read-only
-    /// interfaces, keep a plain field's comparer by a type test, and return a new collection.
+    /// handed on as an interface it implements, and a woven array on a <c>[Reference]</c>
+    /// implementer into a snapshot it hands on as <c>IReadOnlyList&lt;T&gt;</c>. So the helpers
+    /// take collections and arrays as read-only interfaces, keep a plain field's comparer by a
+    /// type test, and return a new collection or array.
     /// A view over a null field is itself not null, so every collection helper asks
     /// <c>TreeWriter.IsNull</c> first.
     /// </summary>
@@ -156,9 +158,11 @@ public partial class SourceGeneratorTests
         foreach (string parameter in new[]
                  {
                      "IReadOnlyList<int>", "IReadOnlySet<string>", "IReadOnlyDictionary<string, int>",
-                     "IReadOnlySet<global::Woven.IAbility>", "int[]",
+                     "IReadOnlySet<global::Woven.IAbility>",
                  })
             Assert.Matches($@"private static object WV_\d+\({Regex.Escape(parameter)} value, TreeWriter w\)", source);
+        Assert.Equal(2, Regex.Matches(source, @"private static object WV_\d+\(IReadOnlyList<int> value, TreeWriter w\)").Count);
+        Assert.DoesNotMatch(@"WV_\d+\(int\[\] value", source);
         Assert.Matches($@"private static {Regex.Escape(Generic)}List<int> RV_\d+\(object v, TreeReader r\)", source);
         Assert.Matches(@"private static int\[\] RV_\d+\(object v, TreeReader r\)", source);
         Assert.Matches(
@@ -180,7 +184,7 @@ public partial class SourceGeneratorTests
             5,
             Regex.Matches(
                 source,
-                @"WV_\d+\((IReadOnly\w+<[^)]*>|int\[\]) value, TreeWriter w\)\s*\{\s*if \(TreeWriter\.IsNull\(value\)\)\s*return TreeWriter\.Null\(\);").Count);
+                @"WV_\d+\(IReadOnly\w+<[^)]*> value, TreeWriter w\)\s*\{\s*if \(TreeWriter\.IsNull\(value\)\)\s*return TreeWriter\.Null\(\);").Count);
     }
 
     [Theory]

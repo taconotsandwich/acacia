@@ -429,12 +429,12 @@ namespace Acacia.Generated
             return DataValueReader.ToInt32(v);
         }
 
-        private static object WV_5(int[] value, TreeWriter w)
+        private static object WV_5(IReadOnlyList<int> value, TreeWriter w)
         {
             if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
-            var items = new List<object>(value.Length);
-            for (int i = 0; i < value.Length; i++)
+            var items = new List<object>(value.Count);
+            for (int i = 0; i < value.Count; i++)
             {
                 try
                 {

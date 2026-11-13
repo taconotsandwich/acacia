@@ -816,12 +816,12 @@ namespace Acacia.Generated
             return result;
         }
 
-        private static object WV_8(global::SnapshotTree.Upgrade[] value, TreeWriter w)
+        private static object WV_8(IReadOnlyList<global::SnapshotTree.Upgrade> value, TreeWriter w)
         {
             if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
-            var items = new List<object>(value.Length);
-            for (int i = 0; i < value.Length; i++)
+            var items = new List<object>(value.Count);
+            for (int i = 0; i < value.Count; i++)
             {
                 try
                 {

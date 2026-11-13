@@ -3,8 +3,8 @@ use super::generic::script_node_file;
 use super::*;
 
 /// `WovenCollectionReferenceScript.AllObserved`: the held object reads its sample through its
-/// views, a tree copy of it reads the sample, a tree with null collections read into it nulls
-/// them, and a tree read into it writes the sample back.
+/// views, a tree copy of it reads the sample, a tree with null collections and arrays read into
+/// it nulls them, and a tree read into it writes the sample back.
 #[cfg(not(target_arch = "wasm32"))]
 const ALL_OBSERVED: i32 = 0b1111;
 #[cfg(not(target_arch = "wasm32"))]
@@ -12,11 +12,11 @@ const SCRIPT: &str = "ScriptTestAssembly.WovenCollectionReferenceScript";
 #[cfg(not(target_arch = "wasm32"))]
 const WOVEN: &str = "ScriptTestAssembly.WovenCollections";
 
-/// A `[Reference]` implementer with list, set, dictionary, aggregate and reference collection
-/// fields builds: the Weaver accepts its tree codec, which takes each woven field as an
-/// interface its live view implements. Held by a script, it round-trips through
-/// `TreeSerializer` with every value, null collections included, attached and detached,
-/// before and after its node is saved, packed and loaded.
+/// A `[Reference]` implementer with list, set, dictionary, array, aggregate and reference
+/// collection fields builds: the Weaver accepts its tree codec, which takes each woven field as
+/// an interface its live view or array snapshot implements. Held by a script, it round-trips
+/// through `TreeSerializer` with every value, null collections and arrays included, attached
+/// and detached, before and after its node is saved, packed and loaded.
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn managed_reference_with_woven_collections_round_trips_through_its_tree_codec() {
@@ -34,7 +34,8 @@ fn managed_reference_with_woven_collections_round_trips_through_its_tree_codec()
         .expect("the woven collection implementation")
         .field_blob;
     for name in [
-        "Levels", "Tags", "Scores", "History", "ByName", "Links", "Peers", "Named",
+        "Levels", "Tags", "Scores", "History", "ByName", "Steps", "Names", "Stats", "Chain",
+        "Links", "Peers", "Named", "Others",
     ] {
         assert!(
             woven_layout

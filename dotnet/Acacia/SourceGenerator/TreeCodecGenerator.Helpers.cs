@@ -10,8 +10,9 @@ namespace Acacia.SourceGenerator
         {
             /// <summary>
             /// <c>WV_k</c> takes a list, set or dictionary as a read-only interface that both the
-            /// collection and the Weaver's live view over a woven field implement, so a woven
-            /// field can be handed to it. <c>RV_k</c> returns a new collection the caller
+            /// collection and the Weaver's live view over a woven field implement, and an array as
+            /// <c>IReadOnlyList&lt;T&gt;</c>, which the Weaver hands a woven array's snapshot to, so
+            /// a woven field can be handed to it. <c>RV_k</c> returns a new collection the caller
             /// assigns; it takes the current value only when it reads into it or keeps its comparer.
             /// </summary>
             private void EmitHelper(Shape shape)
@@ -25,8 +26,8 @@ namespace Acacia.SourceGenerator
                 {
                     case ShapeKind.Object: WriteObject(shape); break;
                     case ShapeKind.Reference: WriteReference(shape); break;
-                    case ShapeKind.Array: WriteSequence(shape, "Length"); break;
-                    case ShapeKind.List: WriteSequence(shape, "Count"); break;
+                    case ShapeKind.Array:
+                    case ShapeKind.List: WriteSequence(shape); break;
                     case ShapeKind.Set: WriteSet(shape); break;
                     case ShapeKind.Dictionary: WriteDictionary(shape); break;
                     case ShapeKind.Nullable: WriteNullable(shape); break;
@@ -63,6 +64,7 @@ namespace Acacia.SourceGenerator
             {
                 switch (shape.Kind)
                 {
+                    case ShapeKind.Array:
                     case ShapeKind.List: return "IReadOnlyList<" + shape.Element!.Code + ">";
                     case ShapeKind.Set: return "IReadOnlySet<" + shape.Element!.Code + ">";
                     case ShapeKind.Dictionary: return "IReadOnlyDictionary<" + shape.KeyCode + ", " + shape.Element!.Code + ">";
@@ -181,12 +183,12 @@ namespace Acacia.SourceGenerator
             private static string NamePair(string shortName, ObjectModel implementer) =>
                 GeneratorStrings.Quote(shortName) + ", " + GeneratorStrings.Quote(implementer.Canonical);
 
-            private void WriteSequence(Shape shape, string count)
+            private void WriteSequence(Shape shape)
             {
                 _sb.AppendLine("            if (TreeWriter.IsNull(value))");
                 _sb.AppendLine("                return TreeWriter.Null();");
-                _sb.Append("            var items = new List<object>(value.").Append(count).AppendLine(");");
-                _sb.Append("            for (int i = 0; i < value.").Append(count).AppendLine("; i++)");
+                _sb.AppendLine("            var items = new List<object>(value.Count);");
+                _sb.AppendLine("            for (int i = 0; i < value.Count; i++)");
                 _sb.AppendLine("            {");
                 AppendWriteElement("items.Add(" + Write(shape.Element!, "value[i]") + ");", "TreeWriter.Index(i)");
                 _sb.AppendLine("            }");

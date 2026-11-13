@@ -27,6 +27,7 @@ public sealed partial class Tier1FieldWeavePass
         MethodReference writeListView,
         MethodReference writeDictionaryView,
         MethodReference writeSetView,
+        ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
         MethodReference valueWriterWriteReferenceAggregateCollectionValue)
@@ -224,6 +225,8 @@ public sealed partial class Tier1FieldWeavePass
             setAllIl.Emit(OpCodes.Ret);
             physicalOwner.Methods.Add(setAll);
             woven.SetAll = setAll;
+            woven.Snapshot = CreateReferenceArraySnapshot(
+                module, plan, fieldPlan, memberName, visibility, isDetached, runtime);
 
             fieldPlan.ValueEncoder = CreateReferenceRoleValueEncoder(
                 module,
