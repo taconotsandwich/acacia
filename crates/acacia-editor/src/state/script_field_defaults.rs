@@ -115,13 +115,75 @@ fn materialize_value_path(
     }
 }
 
+/// The descriptor field stored under `name`: the field of that name, else the field that was
+/// once named `name` (`[FormerlyNamed]`).
+pub(super) fn find_script_field<'a>(
+    fields: &'a [FieldDescriptor],
+    name: &str,
+) -> Option<&'a FieldDescriptor> {
+    fields.iter().find(|field| field.name == name).or_else(|| {
+        fields
+            .iter()
+            .find(|field| field.former_names.iter().any(|former| former == name))
+    })
+}
+
+/// The value `table` stores for `field`: under its current name, else under the first of its
+/// former names that is stored.
+pub(super) fn stored_script_field<'a>(
+    table: &'a Table,
+    field: &FieldDescriptor,
+) -> Option<&'a Value> {
+    table
+        .get(&field.name)
+        .or_else(|| field.former_names.iter().find_map(|name| table.get(name)))
+}
+
+/// Move values stored under a former field name to the field's current name, at every table
+/// level. When both are stored the current one wins; former keys are always dropped.
+pub(super) fn rename_former_script_keys(table: &mut Table, fields: &[FieldDescriptor]) {
+    for field in fields {
+        for former in &field.former_names {
+            if let Some(value) = table.remove(former) {
+                table.entry(field.name.clone()).or_insert(value);
+            }
+        }
+        if let (FieldType::Table { fields }, Some(Value::Table(nested))) =
+            (&field.ty, table.get_mut(&field.name))
+        {
+            rename_former_script_keys(nested, fields);
+        }
+    }
+}
+
+/// Rewrite a field path whose root names a former field to the field's current name.
+pub(super) fn canonicalize_script_root(fields: &[FieldDescriptor], segments: &mut [FieldPathSeg]) {
+    if let Some(FieldPathSeg::Key(root)) = segments.first_mut()
+        && let Some(field) = find_script_field(fields, root)
+    {
+        root.clone_from(&field.name);
+    }
+}
+
+/// Address a script field path at the field's current name in `table`: former keys move to
+/// their current names and the path's root is rewritten the same way.
+pub(super) fn canonicalize_script_path(
+    table: &mut Table,
+    fields: &[FieldDescriptor],
+    segments: &mut [FieldPathSeg],
+) {
+    rename_former_script_keys(table, fields);
+    canonicalize_script_root(fields, segments);
+}
+
 pub(super) fn normalize_script_table(
     table: &mut Table,
     baseline: &Table,
     fields: &[FieldDescriptor],
 ) {
+    rename_former_script_keys(table, fields);
     for field in fields {
-        let source = baseline.get(&field.name);
+        let source = stored_script_field(baseline, field);
         if script_field_value(field, table.get(&field.name)) == script_field_value(field, source) {
             match source {
                 Some(source) => {

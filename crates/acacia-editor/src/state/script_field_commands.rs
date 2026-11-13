@@ -10,7 +10,10 @@ use super::field_path::{
 use super::field_values::{
     invalid_script_field, parse_component_field_value, parse_script_field_value,
 };
-use super::script_field_defaults::{materialize_script_path, normalize_script_table};
+use super::script_field_defaults::{
+    canonicalize_script_path, canonicalize_script_root, find_script_field, materialize_script_path,
+    normalize_script_table,
+};
 use super::{EditorState, EditorStateError, Node};
 
 /// One parsed edit of a script field.
@@ -83,15 +86,12 @@ impl EditorState {
                 .ok_or_else(|| EditorStateError::UnknownScript {
                     script: script.to_string(),
                 })?;
-        let root = behavior
-            .descriptor
-            .fields
-            .iter()
-            .find(|candidate| candidate.name == *root)
-            .ok_or_else(|| EditorStateError::UnknownScriptField {
+        let root = find_script_field(&behavior.descriptor.fields, root).ok_or_else(|| {
+            EditorStateError::UnknownScriptField {
                 script: script.to_string(),
                 field: root.clone(),
-            })?;
+            }
+        })?;
         resolve_leaf_type(&root.ty, &segments[1..])
             .cloned()
             .ok_or_else(|| {
@@ -122,10 +122,11 @@ impl EditorState {
             });
         }
         let ty = self.script_field_type(script, field)?;
-        let segments = parse_field_path(field).expect("the field type resolved its path");
+        let mut segments = parse_field_path(field).expect("the field type resolved its path");
         let behavior = self
             .find_script_behavior(script)
             .expect("the field type resolved its script");
+        canonicalize_script_root(&behavior.descriptor.fields, &mut segments);
         let value = clamp_to_range(&behavior.descriptor.fields, &segments, build(&ty)?);
         self.write_script_field_edit(
             &node,
@@ -144,6 +145,10 @@ impl EditorState {
         edit: ScriptFieldEdit,
         value: &str,
     ) -> Result<(), EditorStateError> {
+        let ScriptFieldEdit {
+            mut segments,
+            value: edit_value,
+        } = edit;
         let mut next_node = node.clone();
         {
             let table = next_node
@@ -151,13 +156,14 @@ impl EditorState {
                 .get_mut(script)
                 .and_then(acacia_binary::Value::as_table_mut)
                 .expect("script sub-table existed when the field was read above");
-            if edit.segments.len() > 1
-                && let Some(behavior) = self.find_script_behavior(script)
-            {
-                materialize_script_path(table, &behavior.descriptor.fields, &edit.segments)
-                    .map_err(|message| invalid_script_field(script, field, value, message))?;
+            if let Some(behavior) = self.find_script_behavior(script) {
+                canonicalize_script_path(table, &behavior.descriptor.fields, &mut segments);
+                if segments.len() > 1 {
+                    materialize_script_path(table, &behavior.descriptor.fields, &segments)
+                        .map_err(|message| invalid_script_field(script, field, value, message))?;
+                }
             }
-            set_field_path_value(table, &edit.segments, edit.value)
+            set_field_path_value(table, &segments, edit_value)
                 .map_err(|message| invalid_script_field(script, field, value, message))?;
         }
         self.commit_script_field_edit(node, next_node, script, field, "Edit")
@@ -252,7 +258,7 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<ScriptFieldEdit, EditorStateError> {
-        let segments = parse_field_path(field)
+        let mut segments = parse_field_path(field)
             .ok_or_else(|| invalid_script_field(script, field, value, "malformed field path"))?;
         let nested = segments.len() > 1;
         let FieldPathSeg::Key(root_field) = segments[0].clone() else {
@@ -267,9 +273,12 @@ impl EditorState {
 
         let descriptor_root = self.find_script_behavior(script).and_then(|behavior| {
             let fields = &behavior.descriptor.fields;
-            let root = fields.iter().find(|f| f.name == root_field)?;
+            let root = find_script_field(fields, &root_field)?;
             Some((fields, &root.ty))
         });
+        if let Some((fields, _)) = descriptor_root {
+            canonicalize_script_root(fields, &mut segments);
+        }
         let parsed = match descriptor_root {
             Some((fields, root_ty)) => {
                 let leaf_ty = resolve_leaf_type(root_ty, &segments[1..]).ok_or_else(|| {
@@ -343,7 +352,7 @@ impl EditorState {
         path: &str,
         op: ComponentArrayOp,
     ) -> Result<(), EditorStateError> {
-        let segments = parse_field_path(path)
+        let mut segments = parse_field_path(path)
             .ok_or_else(|| invalid_script_field(script, path, "", "malformed field path"))?;
         let FieldPathSeg::Key(root_field) = segments[0].clone() else {
             return Err(invalid_script_field(
@@ -362,11 +371,7 @@ impl EditorState {
                     "array editing needs the script in the manifest",
                 )
             })?;
-            let root_ty = &behavior
-                .descriptor
-                .fields
-                .iter()
-                .find(|candidate| candidate.name == root_field)
+            let root_ty = &find_script_field(&behavior.descriptor.fields, &root_field)
                 .ok_or_else(|| EditorStateError::UnknownScriptField {
                     script: script.to_string(),
                     field: root_field.clone(),
@@ -417,6 +422,7 @@ impl EditorState {
             let behavior = self
                 .find_script_behavior(script)
                 .expect("the array type resolved its script");
+            canonicalize_script_path(table, &behavior.descriptor.fields, &mut segments);
             materialize_script_path(table, &behavior.descriptor.fields, &segments)
                 .map_err(|message| invalid_script_field(script, path, "", message))?;
             let array = array_at_path(table, &segments)

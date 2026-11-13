@@ -17,7 +17,7 @@ use super::reference_field_commands::{
     EditorReferenceRole, reference_role_display, reference_role_option_values,
     reference_role_variants,
 };
-use super::script_field_defaults::script_field_value;
+use super::script_field_defaults::{script_field_value, stored_script_field};
 use super::{
     EditorState, Node, ScriptBehaviorEntry, asset_type_for_field, editor_kind_for_descriptor_field,
     editor_kind_for_field, field_label, ordered, place_in_foldouts, reference_picker_display,
@@ -175,7 +175,7 @@ impl EditorState {
             .unwrap_or_default();
         let shown = ordered(behavior.editor_visible_fields());
         for field in shown.iter().copied() {
-            let effective = script_field_value(field, table.get(&field.name));
+            let effective = script_field_value(field, stored_script_field(table, field));
             let stored = Some(&effective);
             let value = reference_picker_display(
                 &field.ty,
