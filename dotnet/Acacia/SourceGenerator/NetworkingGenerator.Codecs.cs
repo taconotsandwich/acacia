@@ -111,24 +111,24 @@ namespace Acacia.SourceGenerator
                     return $"{lhs} = {CodecClass}.Read_{type.Enum!.Name}(ref {reader});";
                 case NetFieldKind.Array:
                     {
+                        int min = MinWireBytes(type.Element!);
                         StringBuilder b = new StringBuilder();
-                        b.Append("{ int __c = ").Append(reader).Append(".ReadSeqLen(); ")
-                            .Append("if (__c > ").Append(reader).Append(".Remaining) throw new global::System.InvalidOperationException(\"Sequence exceeds remaining RPC payload.\"); ")
+                        b.Append("{ int __c = ").Append(reader).Append(".ReadSeqLen(").Append(min).Append("); ")
                             .Append(lhs).Append(" = new ").Append(type.Element!.CodeType).Append("[__c]; ")
                             .Append("for (int __i = 0; __i < __c; __i++) ")
-                            .Append(EmitDecodeStatement(reader, $"{lhs}[__i]", type.Element))
+                            .Append(EmitElementDecode(reader, $"{lhs}[__i]", type.Element, min))
                             .Append(" }");
                         return b.ToString();
                     }
                 case NetFieldKind.List:
                     {
+                        int min = MinWireBytes(type.Element!);
                         StringBuilder b = new StringBuilder();
-                        b.Append("{ int __c = ").Append(reader).Append(".ReadSeqLen(); ")
-                            .Append("if (__c > ").Append(reader).Append(".Remaining) throw new global::System.InvalidOperationException(\"Sequence exceeds remaining RPC payload.\"); ")
+                        b.Append("{ int __c = ").Append(reader).Append(".ReadSeqLen(").Append(min).Append("); ")
                             .Append(lhs).Append(" = new ").Append(type.CodeType).Append("(__c); ")
                             .Append("for (int __i = 0; __i < __c; __i++) { ")
                             .Append(type.Element!.CodeType).Append(" __e = default; ")
-                            .Append(EmitDecodeStatement(reader, "__e", type.Element))
+                            .Append(EmitElementDecode(reader, "__e", type.Element, min))
                             .Append(" ").Append(lhs).Append(".Add(__e); } }");
                         return b.ToString();
                     }
@@ -169,6 +169,71 @@ namespace Acacia.SourceGenerator
                     return $"{lhs} = {type.CodeType}.ReadRpc(ref {reader});";
                 default:
                     throw new InvalidOperationException("No decoder for wire kind " + type.Kind + ".");
+            }
+        }
+
+        /// <summary>
+        /// Reads one sequence element. An element that may take no bytes
+        /// (<paramref name="min"/> is 0) is a struct or a hand-written codec
+        /// read in one call, and the reader charges it to its empty-element
+        /// budget when it took none, so a huge count of them stays bounded.
+        /// </summary>
+        private static string EmitElementDecode(string reader, string lhs, NetWireType element, int min)
+        {
+            string decode = EmitDecodeStatement(reader, lhs, element);
+            return min > 0
+                ? decode
+                : $"{{ int __s = {reader}.Position; {decode} {reader}.EndElement(__s); }}";
+        }
+
+        /// <summary>
+        /// The fewest bytes a value of <paramref name="type"/> takes on the
+        /// wire; 0 when it may take none, as a field-less struct or a
+        /// hand-written codec may. A sequence's length check divides the bytes
+        /// left by its element's minimum.
+        /// </summary>
+        private static int MinWireBytes(NetWireType type)
+        {
+            switch (type.Kind)
+            {
+                case NetFieldKind.F32:
+                case NetFieldKind.Color32:
+                    return 4;
+                case NetFieldKind.F64:
+                case NetFieldKind.Vector2:
+                    return 8;
+                case NetFieldKind.Vector3:
+                    return 12;
+                case NetFieldKind.Vector4:
+                case NetFieldKind.Quaternion:
+                case NetFieldKind.Color:
+                case NetFieldKind.Rect:
+                    return 16;
+                case NetFieldKind.AssetRef:
+                case NetFieldKind.Guid:
+                    return 17;
+                case NetFieldKind.Vector2Int:
+                    return 2;
+                case NetFieldKind.Vector3Int:
+                    return 3;
+                case NetFieldKind.RectInt:
+                    return 4;
+                case NetFieldKind.Matrix4x4:
+                    return 64;
+                case NetFieldKind.NetSerializable:
+                    return 0;
+                case NetFieldKind.Struct:
+                    {
+                        long sum = 0;
+                        foreach (NetStructField field in type.Struct!.Fields)
+                            sum += MinWireBytes(field.Type);
+                        return (int)Math.Min(sum, int.MaxValue);
+                    }
+                default:
+                    // Integers, bool, string, enum, sequence and option
+                    // lengths or tags, entity references and input frames
+                    // start with at least one byte.
+                    return 1;
             }
         }
 
@@ -249,19 +314,60 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
         }
 
+        /// <summary>
+        /// Whether <paramref name="codec"/> holds itself, directly or through other
+        /// structs, so its codec counts how deep it nests and stops at
+        /// <c>PostcardReader.MaxRecursionDepth</c>. The answer depends only on the
+        /// struct, never on which struct the generator met first, so each of two
+        /// structs that hold each other counts, as a Rust peer counts them.
+        /// </summary>
+        private static bool HoldsItself(NetStructCodec codec)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var pending = new Stack<NetStructCodec>();
+            pending.Push(codec);
+            while (pending.Count > 0)
+            {
+                foreach (NetStructField field in pending.Pop().Fields)
+                {
+                    NetWireType type = field.Type;
+                    while (type.Element != null)
+                        type = type.Element;
+                    if (type.Struct == null)
+                        continue;
+                    if (type.Struct.Name == codec.Name)
+                        return true;
+                    if (seen.Add(type.Struct.Name))
+                        pending.Push(type.Struct);
+                }
+            }
+            return false;
+        }
+
         private static void EmitStructCodec(StringBuilder sb, NetStructCodec codec)
         {
+            // A struct that holds its own type counts its levels both ways.
+            bool holdsItself = HoldsItself(codec);
+            string recursive = $"Recursive(\"{GeneratorStrings.LiteralBody(codec.CanonicalName)}\");";
             sb.AppendLine($"        internal static void Write_{codec.Name}(ref PostcardWriter writer, {codec.CodeType} value)");
             sb.AppendLine("        {");
+            if (holdsItself)
+                sb.AppendLine("            writer.Enter" + recursive);
             foreach (NetStructField field in codec.Fields)
                 sb.AppendLine("            " + EmitEncodeStatement("writer", FieldAccess(codec, field), field.Type, field.Name));
+            if (holdsItself)
+                sb.AppendLine("            writer.ExitRecursive();");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine($"        internal static {codec.CodeType} Read_{codec.Name}(ref PostcardReader reader)");
             sb.AppendLine("        {");
             sb.AppendLine($"            {codec.CodeType} value = default;");
+            if (holdsItself)
+                sb.AppendLine("            reader.Enter" + recursive);
             foreach (NetStructField field in codec.Fields)
                 sb.AppendLine("            " + EmitDecodeStatement("reader", FieldAccess(codec, field), field.Type));
+            if (holdsItself)
+                sb.AppendLine("            reader.ExitRecursive();");
             sb.AppendLine("            return value;");
             sb.AppendLine("        }");
             sb.AppendLine();

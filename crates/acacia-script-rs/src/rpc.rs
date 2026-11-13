@@ -19,7 +19,8 @@ pub enum ScriptRpcInvocationError {
 
 /// Implemented by generated native script RPC bindings.
 pub trait ScriptRpcMethods {
-    const RPC_METHODS: &'static [ScriptRpcMethod];
+    /// Every RPC the script declares, built once on first use.
+    fn rpc_methods() -> &'static [ScriptRpcMethod];
     fn invoke_rpc(
         &mut self,
         ctx: &mut ScriptCtx<'_>,

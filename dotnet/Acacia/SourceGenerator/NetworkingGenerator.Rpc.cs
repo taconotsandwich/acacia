@@ -8,20 +8,43 @@ namespace Acacia.SourceGenerator
     {
         /// <summary>
         /// The wire type of a parameter as the RPC signature names it. A
-        /// struct is named by its fields' wire types, since the wire is
-        /// positional: two peers agree when their layouts do.
+        /// struct is named by its fields' names and wire types in order, and
+        /// an enum by its members' names and values, so peers that renamed,
+        /// swapped or renumbered them disagree at the handshake rather than
+        /// misread each other. The type's own name stays out: two peers
+        /// agree when their layouts do. A struct that holds its own type names
+        /// the repeat <c>back&lt;N&gt;</c>, where N counts the enclosing structs
+        /// outward from 0 for the innermost.
         /// </summary>
-        private static string RpcWireType(NetWireType type)
+        private static string RpcWireType(NetWireType type) => RpcWireType(type, new List<NetStructCodec>());
+
+        /// <param name="enclosing">The structs whose fields enclose <paramref name="type"/>, outermost first.</param>
+        private static string RpcWireType(NetWireType type, List<NetStructCodec> enclosing)
         {
             switch (type.Kind)
             {
                 case NetFieldKind.Array:
                 case NetFieldKind.List:
-                    return "seq<" + RpcWireType(type.Element!) + ">";
+                    return "seq<" + RpcWireType(type.Element!, enclosing) + ">";
                 case NetFieldKind.OptionValue:
-                    return "option<" + RpcWireType(type.Element!) + ">";
+                    return "option<" + RpcWireType(type.Element!, enclosing) + ">";
                 case NetFieldKind.Struct:
-                    return "struct<" + string.Join(",", type.Struct!.Fields.Select(field => RpcWireType(field.Type))) + ">";
+                    {
+                        // A struct inside itself names the enclosing one it repeats,
+                        // counted outward from 0, so the signature stays finite.
+                        NetStructCodec codec = type.Struct!;
+                        int index = enclosing.FindIndex(open => open.Name == codec.Name);
+                        if (index >= 0)
+                            return "back<" + (enclosing.Count - 1 - index).ToString(System.Globalization.CultureInfo.InvariantCulture) + ">";
+                        enclosing.Add(codec);
+                        string fields = string.Join(",", codec.Fields.Select(field => field.Name + ":" + RpcWireType(field.Type, enclosing)));
+                        enclosing.RemoveAt(enclosing.Count - 1);
+                        return "struct<" + fields + ">";
+                    }
+                case NetFieldKind.Enum:
+                    return (type.Enum!.IsFlags ? "flags<" : "enum<")
+                        + string.Join(",", type.Enum.Members.Select(member => member.Value + "=" + member.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+                        + ">";
                 case NetFieldKind.InputFrame:
                     return "frame<" + type.LayoutHash.ToString("x16") + ">";
                 case NetFieldKind.NetSerializable:

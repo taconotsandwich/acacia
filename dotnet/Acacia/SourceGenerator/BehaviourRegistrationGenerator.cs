@@ -126,7 +126,7 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor InvalidReplicatedFieldRule = new DiagnosticDescriptor(
             id: "ACACIA015",
             title: "Replicated field must use native ECS storage",
-            messageFormat: "[Replicated] field '{0}' on '{1}' is not an ECS-backed serialized field: {2}",
+            messageFormat: "[Replicated] field '{0}' on '{1}' cannot be replicated: {2}",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -310,7 +310,7 @@ namespace Acacia.SourceGenerator
                 {
                     spc.ReportDiagnostic(Diagnostic.Create(
                         SerializationDiagnostics.UnsupportedFieldRule, violation.Location,
-                        entry.FieldName, violation.ClassName, entry.TypeName, "the ECS data layer",
+                        $"Field '{entry.FieldName}'", violation.ClassName, entry.TypeName, "the ECS data layer",
                         "it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out"));
                 }
             });

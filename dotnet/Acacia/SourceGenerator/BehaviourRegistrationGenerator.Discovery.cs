@@ -61,7 +61,7 @@ namespace Acacia.SourceGenerator
                 referenceBuilder);
             List<AggregateFieldInfo> aggregateFields = CollectAggregateFields(symbol, compilation, referenceBuilder);
             IReadOnlyList<ReplicatedFieldViolation> replicationViolations =
-                ApplyReplicationPolicies(symbol, fixedNativeFields, dynamicFields);
+                ApplyReplicationPolicies(symbol, compilation.Assembly, fixedNativeFields, dynamicFields);
 
             IReadOnlyList<ReferenceTypeInfo> referenceTypes = referenceBuilder.ReferenceTypes;
             var classAttributeViolations = new List<ClassAttributeViolation>();
@@ -73,6 +73,7 @@ namespace Acacia.SourceGenerator
 
         private static IReadOnlyList<ReplicatedFieldViolation> ApplyReplicationPolicies(
             INamedTypeSymbol symbol,
+            IAssemblySymbol consumer,
             IReadOnlyList<FixedNativeFieldInfo> fixedFields,
             IReadOnlyList<SerializableFieldInfo> dynamicFields)
         {
@@ -110,6 +111,21 @@ namespace Acacia.SourceGenerator
                             location));
                         continue;
                     }
+                    string? netSerializable = FindNetSerializable(
+                        consumer,
+                        field.Type,
+                        field.Name,
+                        field.Name,
+                        new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
+                    if (netSerializable != null)
+                    {
+                        violations.Add(new ReplicatedFieldViolation(
+                            field.Name,
+                            netSerializable + ", and INetSerializable types cannot be [Replicated] because " +
+                                "replication copies the field's native storage and never calls Write or Read",
+                            location));
+                        continue;
+                    }
 
                     FixedNativeFieldInfo[] matchingFixed = fixedFields
                         .Where(candidate => candidate.MemberPath.Count > 0 &&
@@ -144,6 +160,53 @@ namespace Acacia.SourceGenerator
                 }
             }
             return violations;
+        }
+
+        /// <summary>
+        /// Names the first type stored under <paramref name="type"/> that implements
+        /// INetSerializable: the type itself, an array, list, set, dictionary or nullable
+        /// element, or a field of a [Serializable] aggregate, which <paramref name="path"/>
+        /// locates below the replicated field <paramref name="root"/>. Null when there is none.
+        /// </summary>
+        private static string? FindNetSerializable(
+            IAssemblySymbol consumer,
+            ITypeSymbol type,
+            string root,
+            string path,
+            HashSet<ITypeSymbol> visited)
+        {
+            if (type is IArrayTypeSymbol array)
+                return FindNetSerializable(consumer, array.ElementType, root, path, visited);
+            if (type is not INamedTypeSymbol named || !visited.Add(named))
+                return null;
+            if (named.AllInterfaces.Any(candidate =>
+                GeneratorTypes.IsEngineType(candidate, "Acacia.Engine.Networking", "INetSerializable")))
+            {
+                string at = path == root ? "" : $" at '{path}'";
+                return $"'{named.CanonicalName()}'{at} implements INetSerializable";
+            }
+            if (named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
+                GeneratorTypes.IsListType(named, out _) ||
+                GeneratorTypes.IsHashSetType(named, out _) ||
+                GeneratorTypes.IsDictionaryType(named, out _, out _))
+            {
+                foreach (ITypeSymbol argument in named.TypeArguments)
+                {
+                    string? found = FindNetSerializable(consumer, argument, root, path, visited);
+                    if (found != null)
+                        return found;
+                }
+                return null;
+            }
+            if (!IsSerializableAggregateType(named))
+                return null;
+            foreach (IFieldSymbol field in GetSerializableAggregateFields(consumer, named))
+            {
+                string? found = FindNetSerializable(consumer, field.Type, root, path + "." + field.Name, visited);
+                if (found != null)
+                    return found;
+            }
+            return null;
         }
 
         private static bool TryGetReplicationPolicy(IFieldSymbol field, out bool predict, out bool interpolate)

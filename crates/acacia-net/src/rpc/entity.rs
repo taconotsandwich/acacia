@@ -99,6 +99,8 @@ pub enum ScriptRpcError {
     Capacity,
     #[error("script RPC sequence space exhausted")]
     SequenceExhausted,
+    #[error("script RPC argument names a live entity without a network identity")]
+    EntityNotNetworked,
 }
 
 impl ScriptRpcInbox {

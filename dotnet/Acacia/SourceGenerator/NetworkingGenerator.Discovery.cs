@@ -197,7 +197,7 @@ namespace Acacia.SourceGenerator
                     // parameter no codec knows stays unclassified: it may be a
                     // generated input frame, which this compilation does not
                     // have yet. ResolveInputFrames binds it once the frames are
-                    // known, and reports ACACIA104 for each that is not one.
+                    // known, and reports ACASER001 for each that is not one.
                     List<RpcParameterInfo> parameters = new List<RpcParameterInfo>();
                     bool hasContext = false;
                     foreach (IParameterSymbol p in method.Parameters)

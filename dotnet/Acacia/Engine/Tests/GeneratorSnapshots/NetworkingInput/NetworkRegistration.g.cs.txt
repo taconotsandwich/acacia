@@ -44,8 +44,8 @@ namespace Acacia.Engine.Generated
             result.Shout = r.ReadBool();
             result.Text = r.ReadString();
             result.Mood = global::Acacia.Engine.Generated.NetworkCodecs.Read_Game_002EMood(ref r);
-            { int __c = r.ReadSeqLen(); if (__c > r.Remaining) throw new global::System.InvalidOperationException("Sequence exceeds remaining RPC payload."); result.Codes = new int[__c]; for (int __i = 0; __i < __c; __i++) result.Codes[__i] = r.ReadI32(); }
-            { int __c = r.ReadSeqLen(); if (__c > r.Remaining) throw new global::System.InvalidOperationException("Sequence exceeds remaining RPC payload."); result.Mentions = new global::System.Collections.Generic.List<int>(__c); for (int __i = 0; __i < __c; __i++) { int __e = default; __e = r.ReadI32(); result.Mentions.Add(__e); } }
+            { int __c = r.ReadSeqLen(1); result.Codes = new int[__c]; for (int __i = 0; __i < __c; __i++) result.Codes[__i] = r.ReadI32(); }
+            { int __c = r.ReadSeqLen(1); result.Mentions = new global::System.Collections.Generic.List<int>(__c); for (int __i = 0; __i < __c; __i++) { int __e = default; __e = r.ReadI32(); result.Mentions.Add(__e); } }
             if (!r.IsExhausted)
                 throw new global::System.InvalidOperationException("PostcardReader: trailing bytes after Game.ChatMessage.");
             return result;

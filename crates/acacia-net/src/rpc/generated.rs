@@ -1,10 +1,12 @@
 use super::{RpcTarget, ScriptRpcError, ScriptRpcInbox, script_commands::ScriptRpcRequest};
 use crate::replication::{
-    EcsIrReplicationStatus, NetworkScriptCommands, NetworkScriptExt, ReplicationBridgeSession,
-    script::NativeScriptReplication,
+    EcsIrReplicationStatus, NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands,
+    NetworkScriptExt, ReplicationBridgeSession, script::NativeScriptReplication,
 };
 use acacia_ecs::Component;
-use acacia_script_rs::{ScriptCtx, lifecycle::NativeScriptStates, rpc::ScriptRpcMethods};
+use acacia_script_rs::rpc::{ScriptRpcInvocationError, ScriptRpcMethods};
+use acacia_script_rs::{ScriptCtx, lifecycle::NativeScriptStates};
+use serde::{Serialize, de::DeserializeOwned};
 
 pub const fn method_id(name: &str) -> u64 {
     xxhash_rust::const_xxh3::xxh3_64(name.as_bytes())
@@ -36,6 +38,47 @@ pub const fn script_type_id(name: &str) -> u64 {
     xxhash_rust::const_xxh64::xxh64(name.as_bytes(), 0)
 }
 
+/// Encodes an RPC's arguments as a C# sender does: an entity an
+/// [`EntityRef`](super::wire::EntityRef) names goes out as its network id
+/// and a dead one as none, while a live entity without a network identity
+/// cannot be named.
+pub fn encode_arguments<T: Serialize>(
+    ctx: &ScriptCtx<'_>,
+    arguments: &T,
+    payload: &mut Vec<u8>,
+) -> Result<(), ScriptRpcError> {
+    super::wire::encode_with_entities(arguments, payload, |entity| {
+        if !ctx.is_alive(entity) {
+            return Ok(None);
+        }
+        ctx.network_identity(entity)
+            .map(|identity| Some(identity.network_id))
+            .ok_or(ScriptRpcError::EntityNotNetworked)
+    })
+}
+
+/// Decodes an RPC's arguments as a C# receiver does: a network id an
+/// [`EntityRef`](super::wire::EntityRef) carries becomes the live local
+/// entity it names, or none. Resolving one needs the replication mappings,
+/// so a host that exposes neither to scripts rejects the call.
+pub fn decode_arguments<T: DeserializeOwned>(
+    ctx: &ScriptCtx<'_>,
+    arguments: &[u8],
+) -> Result<T, ScriptRpcInvocationError> {
+    super::wire::decode_with_entities(arguments, |id| {
+        if ctx.resource::<NetworkEntityRegistry>().is_none()
+            && ctx.resource::<NetworkEntityMappings>().is_none()
+        {
+            tracing::warn!(
+                "an EntityRef RPC argument cannot be resolved: the host exposes neither \
+                 NetworkEntityRegistry nor NetworkEntityMappings to scripts"
+            );
+            return Err(ScriptRpcInvocationError::InvalidArguments);
+        }
+        Ok(ctx.network_entity(id))
+    })
+}
+
 pub fn send<T: Component + ScriptRpcMethods>(
     ctx: &ScriptCtx<'_>,
     method: u64,
@@ -48,7 +91,7 @@ pub fn send<T: Component + ScriptRpcMethods>(
     if !ctx.has::<T>() {
         return Err(ScriptRpcError::UnknownEntity);
     }
-    let expected = T::RPC_METHODS
+    let expected = T::rpc_methods()
         .iter()
         .find(|entry| entry.id == method)
         .ok_or(ScriptRpcError::UnknownMethod)?;

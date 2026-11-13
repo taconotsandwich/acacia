@@ -179,7 +179,9 @@ namespace Game
     [InlineData("[Reference] public IAbility Value;", "[Reference] fields cannot be sent")]
     [InlineData("public Plain Value;", "'Game.Plain' is not marked [Serializable]")]
     [InlineData("public Holder Value;", "field 'Set' of 'Game.Holder' has type 'System.Collections.Generic.HashSet<System.Int32>': HashSet<T> cannot be sent")]
-    [InlineData("public Tree Value;", "'Game.Tree' contains itself")]
+    [InlineData("public Loop Value;", "'Game.Loop' holds itself outside any list or array; a struct cycle must pass through a list or array, as a nullable holds its value inline")]
+    [InlineData("public Chain Value;", "field 'Next' of 'Game.Chain' has type 'System.Nullable<Game.Chain>': 'Game.Chain' holds itself outside any list or array")]
+    [InlineData("public Ping Value;", "field 'Back' of 'Game.Pong' has type 'System.Nullable<Game.Ping>': 'Game.Ping' holds itself outside any list or array")]
     [InlineData("public Grow<int> Value;", "nests generic type arguments more than 8 deep")]
     public void UnsupportedNetworkFieldNamesTheFieldTheTypeAndTheReason(string field, string reason)
     {
@@ -195,7 +197,10 @@ namespace Game
                 public interface IAbility { }
                 public struct Plain { public int A; }
                 [Serializable] public struct Holder { public HashSet<int> Set; }
-                [Serializable] public struct Tree { public List<Tree> Children; }
+                [Serializable] public struct Loop { public Loop Inner; }
+                [Serializable] public struct Chain { public Chain? Next; }
+                [Serializable] public struct Ping { public Pong? Next; }
+                [Serializable] public struct Pong { public Ping? Back; }
                 [Serializable] public struct Grow<T> { public Grow<Grow<T>>[] Next; }
 
                 [NetMessage]
@@ -211,15 +216,16 @@ namespace Game
 
         GeneratorRunResult result = RunNetworkingGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
-        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001");
+        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001" && d.GetMessage().StartsWith("Field ", StringComparison.Ordinal));
         string text = unsupported.GetMessage();
         Assert.StartsWith("Field 'Value' on 'Game.Broken' uses '", text, StringComparison.Ordinal);
         Assert.Contains("which a network message cannot store: ", text, StringComparison.Ordinal);
         Assert.Contains(reason, text, StringComparison.Ordinal);
 
-        Diagnostic parameter = Assert.Single(diagnostics, d => d.Id == "ACACIA104");
-        Assert.Contains("'loadout'", parameter.GetMessage(), StringComparison.Ordinal);
-        Assert.Contains("'Game.Loadout' is a class", parameter.GetMessage(), StringComparison.Ordinal);
+        Diagnostic parameter = Assert.Single(diagnostics, d => d.Id == "ACASER001" && d.GetMessage().StartsWith("Parameter ", StringComparison.Ordinal));
+        Assert.Equal(
+            "Parameter 'loadout' on 'Game.Caster.Cast' uses 'Game.Loadout', which an RPC cannot store: 'Game.Loadout' is a class; the wire sends [Serializable] structs by value",
+            parameter.GetMessage());
         Assert.DoesNotContain(result.GeneratedSources, source => source.SourceText.ToString().Contains("SendCast", StringComparison.Ordinal));
     }
 

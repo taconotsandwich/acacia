@@ -149,7 +149,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         let mut has_context = false;
         let mut args = Vec::new();
         let mut types = Vec::new();
-        let mut wire_types = Vec::new();
+        let mut shapes = Vec::new();
         for (index, input) in inputs.enumerate() {
             let FnArg::Typed(argument) = input else {
                 unreachable!();
@@ -176,7 +176,15 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                     "RPC argument names cannot start with __",
                 ));
             }
-            wire_types.push(wire_type(&argument.ty)?);
+            let ty = &argument.ty;
+            if let Type::Reference(_) = &**ty {
+                return Err(syn::Error::new_spanned(
+                    ty,
+                    "RPC arguments must be owned postcard values",
+                ));
+            }
+            // The argument's own NetWire impl names it, whatever it is called.
+            shapes.push(quote!(<#ty as ::acacia_net::rpc::wire::NetWire>::shape()));
             args.push(pattern.ident.clone());
             types.push(argument.ty.clone());
         }
@@ -188,7 +196,6 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 "generated RPC sender conflicts with an existing method",
             ));
         }
-        let signature = format!("acacia.rpc:{}", wire_types.join(","));
         let direction = if server {
             quote!(Server)
         } else {
@@ -209,7 +216,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 id: #method_id,
                 script_type: ::acacia_net::rpc::generated::script_type_id(
                     concat!(env!("CARGO_CRATE_NAME"), "::", #script_name)),
-                signature: ::acacia_net::rpc::generated::method_id(#signature),
+                signature: ::acacia_net::rpc::wire::rpc_signature_id(&[#(#shapes),*]),
                 direction: ::acacia_script_rs::rpc::ScriptRpcDirection::#direction,
                 require_owner: #require_owner,
                 predict: #predict,
@@ -233,14 +240,8 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         calls.extend(locals.iter().map(|name| quote!(#name)));
         dispatch.push(quote! {
             id if id == #method_id => {
-                let mut __cursor = arguments;
-                #(
-                    let #locals: #types = ::acacia_net::core::codec::take_bounded_str(&mut __cursor)
-                        .map_err(|_| ::acacia_script_rs::rpc::ScriptRpcInvocationError::InvalidArguments)?;
-                )*
-                if !__cursor.is_empty() {
-                    return Err(::acacia_script_rs::rpc::ScriptRpcInvocationError::InvalidArguments);
-                }
+                let (#(#locals,)*): (#(#types,)*) =
+                    ::acacia_net::rpc::generated::decode_arguments(ctx, arguments)?;
                 #context
                 self.#method_name(#(#calls),*);
                 Ok(())
@@ -277,8 +278,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 #recipient
             ) -> Result<(), ::acacia_net::rpc::ScriptRpcError> {
                 let mut __payload = ::std::vec::Vec::new();
-                ::acacia_net::core::codec::encode_bounded_into_str(&(#(#args,)*), &mut __payload)
-                    .map_err(|_| ::acacia_net::rpc::ScriptRpcError::Capacity)?;
+                ::acacia_net::rpc::generated::encode_arguments(__ctx, &(#(#args,)*), &mut __payload)?;
                 ::acacia_net::rpc::generated::send::<Self>(__ctx, #method_id, #target, &__payload)
             }
         });
@@ -292,10 +292,16 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             "network_methods requires at least one RPC handler",
         ));
     }
+    let count = metadata.len();
     Ok(quote! {
         #item
         impl ::acacia_script_rs::rpc::ScriptRpcMethods for #script_type {
-            const RPC_METHODS: &'static [::acacia_script_rs::rpc::ScriptRpcMethod] = &[#(#metadata),*];
+            fn rpc_methods() -> &'static [::acacia_script_rs::rpc::ScriptRpcMethod] {
+                // Each signature id is built from the argument shapes once.
+                static METHODS: ::std::sync::LazyLock<[::acacia_script_rs::rpc::ScriptRpcMethod; #count]> =
+                    ::std::sync::LazyLock::new(|| [#(#metadata),*]);
+                &*METHODS
+            }
             fn invoke_rpc(
                 &mut self, ctx: &mut ::acacia_script_rs::ScriptCtx<'_>, method: u64, arguments: &[u8],
             ) -> Result<(), ::acacia_script_rs::rpc::ScriptRpcInvocationError> {
@@ -312,48 +318,6 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
 fn is_type(ty: &Type, name: &str) -> bool {
     matches!(ty, Type::Path(path) if path.qself.is_none() &&
         path.path.segments.last().is_some_and(|segment| segment.ident == name))
-}
-
-fn wire_type(ty: &Type) -> syn::Result<String> {
-    let Type::Path(path) = ty else {
-        return Err(syn::Error::new_spanned(
-            ty,
-            "RPC arguments must be owned postcard values",
-        ));
-    };
-    let last = path.path.segments.last().unwrap();
-    let name = last.ident.to_string();
-    match name.as_str() {
-        "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64" | "f32" | "f64" | "bool" => {
-            Ok(name)
-        }
-        "String" => Ok("string".into()),
-        "Vec2" => Ok("vector2".into()),
-        "Vec3" => Ok("vector3".into()),
-        "Vec4" => Ok("vector4".into()),
-        "Quat" => Ok("quaternion".into()),
-        "Vec" | "Option" => {
-            let syn::PathArguments::AngleBracketed(arguments) = &last.arguments else {
-                return Err(syn::Error::new_spanned(ty, "expected one RPC element type"));
-            };
-            if arguments.args.len() != 1 {
-                return Err(syn::Error::new_spanned(ty, "expected one RPC element type"));
-            }
-            let Some(syn::GenericArgument::Type(element)) = arguments.args.first() else {
-                return Err(syn::Error::new_spanned(ty, "expected one RPC element type"));
-            };
-            let element = wire_type(element)?;
-            if element.contains('<') || element.starts_with("vector") || element == "quaternion" {
-                return Err(syn::Error::new_spanned(
-                    ty,
-                    "RPC collections contain primitive scalar or string values",
-                ));
-            }
-            let kind = if name == "Vec" { "seq" } else { "option" };
-            Ok(format!("{kind}<{element}>"))
-        }
-        _ => Err(syn::Error::new_spanned(ty, "unsupported RPC wire type")),
-    }
 }
 
 #[cfg(test)]

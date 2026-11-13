@@ -12,12 +12,15 @@ namespace Acacia.SourceGenerator
     {
         private const string Category = "Acacia.Serialization";
 
-        /// <summary>A stored field whose type the storage cannot hold: field path, owner, field type, storage, reason.</summary>
+        /// <summary>
+        /// A stored field or RPC parameter whose type the storage cannot hold: "Field 'path'" or
+        /// "Parameter 'name'", owner, type, storage, reason.
+        /// </summary>
         internal static readonly DiagnosticDescriptor UnsupportedFieldRule =
             new DiagnosticDescriptor(
                 "ACASER001",
                 "Unsupported serialized field type",
-                "Field '{0}' on '{1}' uses '{2}', which {3} cannot store: {4}",
+                "{0} on '{1}' uses '{2}', which {3} cannot store: {4}",
                 Category,
                 DiagnosticSeverity.Error,
                 isEnabledByDefault: true);
@@ -70,7 +73,7 @@ namespace Acacia.SourceGenerator
             string name = owner.ToDisplayString();
             return problem.Path.Length == 0
                 ? Diagnostic.Create(UnstorableTypeRule, location, name, storage, problem.Detail)
-                : Diagnostic.Create(UnsupportedFieldRule, location, problem.Path, name, problem.Type, storage, problem.Detail);
+                : Diagnostic.Create(UnsupportedFieldRule, location, $"Field '{problem.Path}'", name, problem.Type, storage, problem.Detail);
         }
     }
 }

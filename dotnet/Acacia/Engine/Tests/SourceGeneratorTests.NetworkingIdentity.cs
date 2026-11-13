@@ -86,7 +86,7 @@ public partial class SourceGeneratorTests
 
         RunNetworkingGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
-        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACACIA104");
-        Assert.Contains("'context'", unsupported.GetMessage(), StringComparison.Ordinal);
+        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001");
+        Assert.StartsWith("Parameter 'context' on 'Spoof.Pilot.Fire' uses '", unsupported.GetMessage(), StringComparison.Ordinal);
     }
 }

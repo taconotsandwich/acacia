@@ -1,12 +1,17 @@
 use super::*;
+#[path = "entity_ref.rs"]
+mod entity_ref;
 #[path = "interpolation.rs"]
 mod interpolation;
+#[path = "orders.rs"]
+mod orders;
 use acacia_app::App;
 use acacia_ecs::WorldAccess;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{
     EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry,
 };
+use acacia_net::rpc::wire::EntityRef;
 use acacia_net::{NetPlugin, NetworkSession, TransportConfig};
 use acacia_script_rs::rpc::ScriptRpcMethods;
 use acacia_script_rs::{NativeScriptRegistry, ScriptCtx, script};
@@ -38,6 +43,26 @@ impl ActorMirror {
             health
         };
     }
+
+    #[server_rpc(name = "Target")]
+    fn target(&mut self, _ctx: &mut ScriptCtx<'_>, target: EntityRef) {
+        entity_ref::receive(target);
+    }
+
+    #[client_rpc(name = "ShowTarget")]
+    fn show_target(&mut self, _ctx: &mut ScriptCtx<'_>, target: EntityRef) {
+        entity_ref::receive(target);
+    }
+
+    #[server_rpc(name = "Command")]
+    fn command(&mut self, _ctx: &mut ScriptCtx<'_>, order: orders::Order) {
+        orders::receive(order);
+    }
+
+    #[client_rpc(name = "Echo")]
+    fn echo(&mut self, _ctx: &mut ScriptCtx<'_>, order: orders::Order) {
+        orders::receive(order);
+    }
 }
 
 fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
@@ -45,6 +70,8 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
     let mut registry = NativeScriptRegistry::new();
     let mut resources = acacia_script_rs::access::ResourceAccessRegistry::new();
     resources.register::<acacia_net::rpc::ScriptRpcContext>();
+    resources.register::<NetworkEntityRegistry>();
+    resources.register::<acacia_net::replication::NetworkEntityMappings>();
     registry.set_resource_access(resources);
     registry.register_linked(None).unwrap();
     acacia_script_rs::register_script_components(&mut client.world, &mut registry).unwrap();
@@ -138,14 +165,17 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         .resolve_inbound(upstream, id)
         .unwrap()
         .unwrap();
-    let method = ActorMirror::RPC_METHODS[0];
-    let metadata = server
-        .world
-        .resource::<acacia_net::rpc::ScriptRpcInbox>()
-        .method(method.id)
-        .unwrap();
-    assert_ne!(metadata.script_type, method.script_type);
-    assert_eq!(metadata.signature, method.signature);
+    // Every Rust argument list names the layout the C# generator names.
+    for method in ActorMirror::rpc_methods() {
+        let metadata = server
+            .world
+            .resource::<acacia_net::rpc::ScriptRpcInbox>()
+            .method(method.id)
+            .unwrap();
+        assert_ne!(metadata.script_type, method.script_type);
+        assert_eq!(metadata.signature, method.signature, "{method:?}");
+    }
+    let method = ActorMirror::rpc_methods()[0];
     let component = registry
         .get(ScriptTypeId(method.script_type))
         .unwrap()
@@ -175,6 +205,14 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         .unwrap();
         assert_eq!(actor.Health, 55);
     }
+    entity_ref::managed_server(
+        &mut server,
+        &mut client,
+        &registry,
+        probe,
+        (entity, replica),
+        handle,
+    );
     interpolation::managed_server(
         &mut server,
         &mut client,
@@ -183,6 +221,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         (entity, replica),
         handle,
     );
+    orders::managed_server(&mut server, &mut client, &registry, probe, replica, handle);
     for app in [&client, &server] {
         app.world
             .resource::<NetworkSession>()
@@ -238,7 +277,7 @@ fn verify_compiled_client_prediction(
     }
     let peer = server.world.resource::<NetworkSession>().connections()[0];
     let upstream = client.world.resource::<NetworkSession>().connections()[0];
-    let method = ActorMirror::RPC_METHODS[0];
+    let method = ActorMirror::rpc_methods()[0];
     let entry = registry.get(ScriptTypeId(method.script_type)).unwrap();
     let entity = server.world.spawn();
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
@@ -312,6 +351,7 @@ fn verify_compiled_client_prediction(
             .expect("no world is bound");
         }
     }
+    entity_ref::managed_client(server, client, probe, (entity, replica), handle);
     interpolation::managed_client(server, client, registry, probe, (entity, replica), handle);
     for app in [&*client, &*server] {
         app.world
