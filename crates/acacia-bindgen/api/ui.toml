@@ -55,19 +55,6 @@ fields = [
     { name = "element_generation", type = "u32" },
 ]
 
-[[types]]
-name = "UiActionKind"
-kind = "enum"
-repr = "u32"
-public = true
-doc = "Every semantic UI action. Mirrors acacia_ui_api::UiActionKind."
-variants = ["Mounted", "Unmounted", "PointerEnter", "PointerExit", "PointerMove",
-    "PointerDown", "PointerUp", "PointerCancel", "Click", "Tap", "Scroll", "PanStart", "Pan",
-    "PanEnd", "PanCancel", "PinchStart", "Pinch", "PinchEnd", "PinchCancel", "Focus", "Blur",
-    "ValueChanged", "TextChanged", "SelectionChanged", "Submit", "Cancel", "Command",
-    "DragStart", "Drag", "DragEnter", "DragLeave", "DragEnd", "DragCancel", "Drop",
-    "PopupOpened", "PopupClosed"]
-
 [[functions]]
 name = "acacia_ui_canvas_get"
 returns = "StatusCode"

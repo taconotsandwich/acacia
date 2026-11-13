@@ -1547,3 +1547,59 @@ public enum UiEventPhase : uint
     End = 2,
     Cancel = 3,
 }
+
+/// <summary>Why the UI refused a command.</summary>
+public enum UiCommandError : uint
+{
+    UnknownElement = 0,
+    StaleGeneration = 1,
+    WrongValueKind = 2,
+    PropertyNotWritable = 3,
+    TopologyMutation = 4,
+    TransactionRejected = 5,
+    UnknownProperty = 6,
+    PropertyNotReadable = 7,
+}
+
+/// <summary>Which payload a <see cref="UiPropertyValue"/> carries.</summary>
+public enum UiPropertyValueKind : uint
+{
+    Keyword = 0,
+    Boolean = 1,
+    Integer = 2,
+    Number = 3,
+    LengthPercentage = 4,
+    Angle = 5,
+    Duration = 6,
+    Color = 7,
+    AssetId = 8,
+    String = 9,
+    Position2 = 10,
+    TrackList = 11,
+    TransformList = 12,
+    ShadowList = 13,
+    Gradient = 14,
+    ClipPath = 15,
+    FilterList = 16,
+    TimingFunctionList = 17,
+    PropertyIdList = 18,
+    AnimationNameList = 19,
+    CollectionKey = 20,
+    CollectionKeyList = 21,
+    Rect = 22,
+    Range = 23,
+    RangeList = 24,
+}
+
+/// <summary>The unit a length is expressed in. A unit whose meaning depends on the element it lands on is refused by the write rather than resolved later.</summary>
+public enum UiLengthPercentageUnit : uint
+{
+    Px = 0,
+    Percent = 1,
+    Em = 2,
+    Rem = 3,
+    Vw = 4,
+    Vh = 5,
+    Vmin = 6,
+    Vmax = 7,
+}

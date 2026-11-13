@@ -21,22 +21,11 @@ public class UiCommandEncodingBenchmarks
         var rows = Enumerable.Range(0, 100).Select(i => new UiCollectionRecord(new(UiCollectionKeyKind.Integer, i, ""),
             [new(new(1), new UiValue.Text($"Inventory item {i}")), new(new(2), new UiValue.Integer(i))])).ToArray();
         var color = UiPropertyValue.Color(1, 0.25f, 0.5f, 1);
-        _number = new(UiAbi.UiPresentationCommand.TrySetNumber, UiAbi.UiCommandTargetNumber.Size, (_, a) =>
-        {
-            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetNumber.element, new(9, 3));
-            UiMessageBuilder.U64(a, UiAbi.UiCommandTargetNumber.number, BitConverter.DoubleToUInt64Bits(0.75));
-        });
-        _text = new(UiAbi.UiPresentationCommand.TrySetText, UiAbi.UiCommandTargetText.Size, (b, a) =>
-        {
-            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetText.element, new(9, 3));
-            b.Text(a, UiAbi.UiCommandTargetText.text, text);
-        });
-        _style = new(UiAbi.UiPresentationCommand.TrySetStyle, UiAbi.UiCommandTargetValue.Size, (b, a) =>
-        {
-            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetValue.element, new(9, 3));
-            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetValue.property, (uint)UiPropertyId.Color);
-            b.Style(a, UiAbi.UiCommandTargetValue.value, color);
-        });
+        var number = UiPropertyValue.Number(0.75);
+        var label = UiPropertyValue.Text(text);
+        _number = Property(UiPropertyId.Value, number);
+        _text = Property(UiPropertyId.Text, label);
+        _style = Property(UiPropertyId.Color, color);
         _bindings16 = new(UiAbi.UiPresentationCommand.ApplyBindings, UiAbi.UiCommandBindingUpdates.Size, (b, a) =>
         {
             UiMessageBuilder.U64(a, UiAbi.UiCommandBindingUpdates.document_instance, 987);
@@ -87,6 +76,15 @@ public class UiCommandEncodingBenchmarks
         workload.Write(builder, arguments);
         return builder.Finish(workload.Kind, arguments).Length;
     }
+
+    /// <summary>One property write, which is how a script sets text, a number or a style.</summary>
+    private static EncodingCase Property(UiPropertyId property, UiPropertyValue value) =>
+        new(UiAbi.UiPresentationCommand.TrySet, UiAbi.UiCommandTargetValue.Size, (b, a) =>
+        {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetValue.element, new(9, 3));
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetValue.property, (uint)property);
+            b.Style(a, UiAbi.UiCommandTargetValue.value, value);
+        });
 
     private sealed record EncodingCase(
         uint Kind,

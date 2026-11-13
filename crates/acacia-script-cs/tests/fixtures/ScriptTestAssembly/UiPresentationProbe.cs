@@ -61,7 +61,7 @@ public static class UiPresentationProbe
         Require(_secondary.TryFindElement("view", out _view), "collection view lookup");
         Require(_secondary.TrySetText(_note, "managed café 樹"), "UTF-8 text write");
         Require(_secondary.TryGetText(_note, out var text) && text == "managed café 樹", "owned native text result");
-        Require(_secondary.TrySetStyle(_note, UiPropertyId.Width, UiPropertyValue.Pixels(137)), "typed length style write");
+        Require(_secondary.TrySet(_note, UiPropertyId.Width, UiPropertyValue.Pixels(137)), "typed length style write");
         Require(_secondary.TrySetBinding(Caption, new UiValue.Text("managed title")), "document binding write");
         Require(_secondary.TryGetBinding(Caption, out var bound) && bound == new UiValue.Text("managed title"), "binding readback");
         Require(_primary.TryGetBinding(Caption, out var untouched) && untouched is UiValue.None, "binding isolation");
@@ -77,9 +77,9 @@ public static class UiPresentationProbe
     {
         var primary = _primary!;
         var ui = _secondary!;
-        Require(primary.TryGetElementRect(_primaryNote, out var first) && first.Size.X == 180 && first.Window != 27, "1x authored layout");
-        Require(ui.TryGetElementRect(_note, out var second) && second.Size.X == 137 && second.Window == 27, "2x logical typed layout");
-        Require(ui.TryGetElementRect(_focused, out var focused) && focused.Size.Y > 0 && focused.Window == 27, "keyed focus layout");
+        Require(primary.TryGetRect(_primaryNote, out var first) && first.Size.X == 180 && first.Window != 27, "1x authored layout");
+        Require(ui.TryGetRect(_note, out var second) && second.Size.X == 137 && second.Window == 27, "2x logical typed layout");
+        Require(ui.TryGetRect(_focused, out var focused) && focused.Size.Y > 0 && focused.Window == 27, "keyed focus layout");
         Require(ui.TryGetText(_title, out var title) && title == "managed title", "bound title after frame");
         Require(ui.ReplaceCollection(Rows, [Row(100)]), "replace focused collection occupant");
         Require(!ui.TrySetText(_focused, "must not apply") && ui.LastCommandError == UiCommandError.StaleGeneration, "stale generation write refusal");
@@ -95,14 +95,14 @@ public static class UiPresentationProbe
         Require(ui.TryGetText(_replacement, out var text) && text == "after recycling", "replacement value survived frame");
         Require(!ui.TryFindElement("missing", out _) && ui.LastCommandError == UiCommandError.UnknownElement, "missing authored ID refusal");
         Require(ui.TryGetText(_note, out text) && text == "managed café 樹" && ui.LastCommandError is null, "clear lookup error on text read");
-        Require(!ui.TrySetStyle(_note, UiPropertyId.Width, UiPropertyValue.Number(7)) && ui.LastCommandError == UiCommandError.WrongValueKind, "wrong typed style refusal");
-        Require(ui.TryClearStyle(_note, UiPropertyId.Width) && ui.LastCommandError is null, "clear typed style override");
+        Require(!ui.TrySet(_note, UiPropertyId.Width, UiPropertyValue.Number(7)) && ui.LastCommandError == UiCommandError.WrongValueKind, "wrong typed style refusal");
+        Require(ui.TryClear(_note, UiPropertyId.Width) && ui.LastCommandError is null, "clear typed style override");
     }
 
     private static void CheckRestoredLayout()
     {
         var ui = _secondary!;
-        Require(ui.TryGetElementRect(_note, out var rect) && rect.Size.X == 180, "authored width restored after frame");
+        Require(ui.TryGetRect(_note, out var rect) && rect.Size.X == 180, "authored width restored after frame");
         Require(ui.TryGetCollectionCount(Rows, out var count) && count == 1, "replacement collection count");
         Require(_primary!.TryGetText(_primaryNote, out var text) && text == "authored note", "other document still unchanged");
         _primary = null;

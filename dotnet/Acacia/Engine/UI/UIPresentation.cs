@@ -124,14 +124,32 @@ public sealed partial class UiPresentation
         enabled = answer.Boolean;
         return answer.Success;
     }
-    public bool TrySetStyle(UiElementId element, UiPropertyId property, UiPropertyValue value) =>
-        Call(UiAbi.UiPresentationCommand.TrySetStyle, UiAbi.UiCommandTargetValue.Size, (b, a) => {
+    /// <summary>
+    /// Read <paramref name="property"/> of <paramref name="element"/>. A
+    /// property that may hold nothing and does reads as <c>null</c>.
+    /// </summary>
+    public bool TryGet(UiElementId element, UiPropertyId property, out UiPropertyValue? value)
+    {
+        var answer = Call(UiAbi.UiPresentationCommand.TryGet, UiAbi.UiCommandTargetProperty.Size, (_, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetProperty.element, element);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetProperty.property, (uint)property);
+        });
+        value = answer.Property;
+        return answer.Success;
+    }
+    /// <summary>Write <paramref name="property"/> of <paramref name="element"/>.</summary>
+    public bool TrySet(UiElementId element, UiPropertyId property, UiPropertyValue value) =>
+        Call(UiAbi.UiPresentationCommand.TrySet, UiAbi.UiCommandTargetValue.Size, (b, a) => {
             UiMessageBuilder.Element(a, UiAbi.UiCommandTargetValue.element, element);
             UiMessageBuilder.U32(a, UiAbi.UiCommandTargetValue.property, (uint)property);
             b.Style(a, UiAbi.UiCommandTargetValue.value, value);
         }).Success;
-    public bool TryClearStyle(UiElementId element, UiPropertyId property) =>
-        Call(UiAbi.UiPresentationCommand.TryClearStyle, UiAbi.UiCommandTargetProperty.Size, (_, a) => {
+    /// <summary>
+    /// Take back what a script wrote to <paramref name="property"/>: a style
+    /// returns to what the stylesheet says, a selection holds nothing.
+    /// </summary>
+    public bool TryClear(UiElementId element, UiPropertyId property) =>
+        Call(UiAbi.UiPresentationCommand.TryClear, UiAbi.UiCommandTargetProperty.Size, (_, a) => {
             UiMessageBuilder.Element(a, UiAbi.UiCommandTargetProperty.element, element);
             UiMessageBuilder.U32(a, UiAbi.UiCommandTargetProperty.property, (uint)property);
         }).Success;

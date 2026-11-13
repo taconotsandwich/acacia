@@ -321,7 +321,8 @@ public abstract record UiActionPayload
 }
 
 /// <summary>
-/// One published semantic action. <see cref="Frame"/> and <see cref="Sequence"/>
+/// One published semantic action: <see cref="Phase"/> of <see cref="Event"/>
+/// on <see cref="Source"/>. <see cref="Frame"/> and <see cref="Sequence"/>
 /// order actions across the whole presentation, and <see cref="Sequence"/> is
 /// unique and strictly increasing for the life of the retained stream.
 /// </summary>
@@ -330,7 +331,8 @@ public sealed record UiActionEvent(
     ulong Sequence,
     ulong Window,
     UiElementId Source,
-    UiActionKind Kind,
+    UiEventId Event,
+    UiEventPhase Phase,
     UiActionModifiers Modifiers,
     UiActionPayload Payload,
     string AuthoredId,
@@ -343,17 +345,20 @@ public sealed record UiActionEvent(
     /// </summary>
     public UiElementId Origin { get; init; } = Source;
 
-    /// <summary>What the action is about.</summary>
-    public UiEventId Event { get; init; }
-
-    /// <summary>Which stage of the event this record reports.</summary>
-    public UiEventPhase Phase { get; init; }
-
     /// <summary>
     /// What the event names: a property identifier for a change, and zero for
     /// every event that names nothing.
     /// </summary>
     public uint Subject { get; init; }
+
+    /// <summary>
+    /// Whether this record reports <paramref name="phase"/> of
+    /// <paramref name="event"/>. An event that happens at once, such as a
+    /// click or a change, reports only its end, which is what is asked for
+    /// when no phase is named.
+    /// </summary>
+    public bool Is(UiEventId @event, UiEventPhase phase = UiEventPhase.End) =>
+        Event == @event && Phase == phase;
 }
 
 /// <summary>Why an action-stream read could not be served. The hierarchy is closed.</summary>

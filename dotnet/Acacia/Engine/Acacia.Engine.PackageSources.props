@@ -766,19 +766,22 @@
     <Compile Include="UI/UIPresentationFocus.cs" />
     <Compile Include="UI/UIPresentationScroll.cs" />
     <Compile Include="UI/UIPresentationTree.cs" />
-    <Compile Include="UI/UIPresentationValues.cs" />
     <Compile Include="UI/UIWorldPlacement.cs" />
     <Compile Include="UI/UiAbi.g.cs" />
     <Compile Include="UI/UiKeywordId.g.cs" />
     <Compile Include="UI/UiMessageBuilder.Collections.cs" />
     <Compile Include="UI/UiMessageBuilder.cs" />
+    <Compile Include="UI/UiPresentationProperties.g.cs" />
     <Compile Include="UI/UiPropertyId.g.cs" />
     <Compile Include="UI/UiPropertyValue.Compound.cs" />
     <Compile Include="UI/UiPropertyValue.Paint.cs" />
+    <Compile Include="UI/UiPropertyValue.Read.cs" />
     <Compile Include="UI/UiPropertyValue.cs" />
+    <Compile Include="UI/UiPropertyValueLayout.cs" />
     <Compile Include="UI/UiStyleOperations.cs" />
     <Compile Include="UI/UiStylePrimitives.cs" />
     <Compile Include="UI/UiWire.Direct.cs" />
+    <Compile Include="UI/UiWire.Property.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO'))))">
     <Compile Include="Video/VideoAbi.cs" />

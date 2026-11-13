@@ -13,7 +13,3 @@ public readonly record struct UiCollectionFieldId(uint Value)
 {
     public static UiCollectionFieldId From(string name) => new(UiActionId.From(name).Value);
 }
-public enum UiCommandError : uint
-{
-    UnknownElement, StaleGeneration, WrongValueKind, PropertyNotWritable, TopologyMutation, TransactionRejected
-}

@@ -127,26 +127,21 @@ internal sealed partial class UiMessageBuilder : IDisposable
     {
         Span<byte> encoded = stackalloc byte[UiAbi.UiPropertyValue.Size];
         value.WriteTo(encoded);
-        uint start = Push(value.Arena, 8);
-        Span<byte> arena = _bytes.AsSpan((int)start, value.Arena.Length);
-        int payload = UiAbi.UiPropertyValue.Payload;
-        int? reference = value.Kind switch
+        Span<byte> payload = encoded[UiAbi.UiPropertyValue.Payload..];
+        if (UiPropertyValueLayout.Of(value.Kind, payload) is { } layout)
         {
-            UiPropertyValueKind.String or UiPropertyValueKind.TrackList or UiPropertyValueKind.TransformList
-                or UiPropertyValueKind.ShadowList or UiPropertyValueKind.FilterList or UiPropertyValueKind.TimingFunctionList
-                or UiPropertyValueKind.PropertyIdList or UiPropertyValueKind.AnimationNameList => payload,
-            UiPropertyValueKind.Gradient => payload + UiAbi.UiGradient.stops,
-            UiPropertyValueKind.ClipPath when BinaryPrimitives.ReadUInt32LittleEndian(encoded[payload..]) == UiAbi.UiClipPath.Polygon =>
-                payload + UiAbi.UiClipPath.Payload + UiAbi.UiClipPolygon.points,
-            _ => null,
-        };
-        if (value.Kind == UiPropertyValueKind.AnimationNameList)
-        {
-            int at = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(encoded[payload..]));
-            int count = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(encoded[(payload + 4)..]));
-            for (int i = 0; i < count; i++) Relocate(arena, checked(at + i * UiAbi.UiStringRef.Size), start);
+            // The value's references are local to its own arena until here.
+            uint start = Push(value.Arena, 8);
+            if (layout.Text != UiPropertyValueLayout.NoText)
+            {
+                Span<byte> arena = _bytes.AsSpan((int)start, value.Arena.Length);
+                int at = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(payload[layout.Reference..]));
+                int count = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(payload[(layout.Reference + 4)..]));
+                for (int i = 0; i < count; i++)
+                    Relocate(arena, checked(at + i * layout.RecordBytes + layout.Text), start);
+            }
+            Relocate(payload, layout.Reference, start);
         }
-        if (reference is int referenceOffset) Relocate(encoded, referenceOffset, start);
         encoded.CopyTo(target[offset..]);
     }
     private static void Relocate(Span<byte> bytes, int at, uint delta)

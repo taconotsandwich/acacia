@@ -35,12 +35,12 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         content.Load("package://acacia-terrain2d/PointOverlay.html");
         content.OnAction("point-overlay", action =>
         {
-            if (action.Kind == UiActionKind.Mounted)
+            if (action.Is(UiEventId.Mount, UiEventPhase.Start))
             {
                 mounted = true;
                 Refresh(force: true);
             }
-            else if (action.Kind == UiActionKind.Unmounted)
+            else if (action.Is(UiEventId.Mount))
                 mounted = false;
         });
         foreach (string field in Fields)
@@ -50,13 +50,13 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             var mode = (ShapeTangentMode)index;
             content.OnAction(Modes[index], action =>
             {
-                if (action.Kind == UiActionKind.Click && CanEdit(action) is { } current && current.Point.Mode != mode)
+                if (action.Is(UiEventId.Click) && CanEdit(action) is { } current && current.Point.Mode != mode)
                     Apply(current, current.Tool.PointWithMode(current.Index, mode));
             });
         }
         content.OnAction("point-corner", action =>
         {
-            if (action.Kind == UiActionKind.ValueChanged && action.Payload is UiActionPayload.Value { Data: UiValue.Boolean value }
+            if (action.Is(UiEventId.Change) && action.Payload is UiActionPayload.Value { Data: UiValue.Boolean value }
                 && CanEdit(action) is { } current)
                 Apply(current, current.Point with { Corner = value.Value });
         });
@@ -145,12 +145,12 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
     {
         if (CanEdit(action) is not { } current)
             return;
-        if (action.Kind == UiActionKind.TextChanged
+        if (action.Is(UiEventId.Change)
             && action.Payload is UiActionPayload.Value { Data: UiValue.Text text })
             drafts[action.AuthoredId] = text.Value;
-        else if (action.Kind == UiActionKind.Cancel)
+        else if (action.Is(UiEventId.Submit, UiEventPhase.Cancel))
             Refresh(force: true);
-        else if (action.Kind is UiActionKind.Submit or UiActionKind.Blur)
+        else if (action.Is(UiEventId.Submit) || action.Is(UiEventId.Focus))
         {
             if (drafts.Remove(action.AuthoredId, out var draft) && TryEdit(current.Point, action.AuthoredId, draft, out var point))
                 Apply(current, point);

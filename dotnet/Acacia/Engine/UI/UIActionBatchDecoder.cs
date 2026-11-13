@@ -151,8 +151,6 @@ internal static partial class UiWire
         Envelope envelope,
         ReadOnlySpan<byte> record)
     {
-        UiActionKind kind = (UiActionKind)ReadEnum(
-            record, UiAbi.UiActionEvent.kind, (uint)UiActionKind.PopupClosed, "action kind");
         UiEventId @event = (UiEventId)ReadEnum(
             record, UiAbi.UiActionEvent.@event, (uint)UiEventId.Load, "action event");
         UiEventPhase phase = (UiEventPhase)ReadEnum(
@@ -184,7 +182,8 @@ internal static partial class UiWire
             ReadU64(record, 8),
             ReadU64(record, 16),
             ReadElementId(record.Slice(UiAbi.UiActionEvent.source, ElementIdBytes)),
-            kind,
+            @event,
+            phase,
             modifiers,
             payload,
             ReadText(message, envelope, record.Slice(UiAbi.UiActionEvent.authored_id, UiAbi.UiStringRef.Size)),
@@ -192,8 +191,6 @@ internal static partial class UiWire
             key)
         {
             Origin = ReadElementId(record.Slice(UiAbi.UiActionEvent.origin, ElementIdBytes)),
-            Event = @event,
-            Phase = phase,
             Subject = ReadU32(record, UiAbi.UiActionEvent.subject),
         };
     }

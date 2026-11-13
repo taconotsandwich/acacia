@@ -3,54 +3,10 @@ using System.Buffers.Binary;
 namespace Acacia.Engine.UI;
 
 /// <summary>
-/// Which payload a <see cref="UiPropertyValue"/> carries. The numbers are the
-/// engine's own and are fixed by the checked ABI manifest.
-/// </summary>
-public enum UiPropertyValueKind : uint
-{
-    Keyword = 0,
-    Boolean = 1,
-    Integer = 2,
-    Number = 3,
-    LengthPercentage = 4,
-    Angle = 5,
-    Duration = 6,
-    Color = 7,
-    AssetId = 8,
-    String = 9,
-    Position2 = 10,
-    TrackList = 11,
-    TransformList = 12,
-    ShadowList = 13,
-    Gradient = 14,
-    ClipPath = 15,
-    FilterList = 16,
-    TimingFunctionList = 17,
-    PropertyIdList = 18,
-    AnimationNameList = 19,
-}
-
-/// <summary>
-/// The unit a <see cref="UiPropertyValue"/> length is expressed in. The engine
-/// stores logical pixels and percentages; a unit whose meaning depends on the
-/// element it lands on is refused by the write rather than resolved later.
-/// </summary>
-public enum UiLengthPercentageUnit : uint
-{
-    Px = 0,
-    Percent = 1,
-    Em = 2,
-    Rem = 3,
-    Vw = 4,
-    Vh = 5,
-    Vmin = 6,
-    Vmax = 7,
-}
-
-/// <summary>
-/// One canonical typed style value: the payload a longhand takes, named by its
-/// kind. This is the value the engine's own property registry reads, so a
-/// style write composes no CSS and the engine parses none.
+/// One canonical typed value of a property: the payload a style longhand or a
+/// piece of element state takes, named by its kind. This is the value the
+/// engine's own property registry reads and answers with, so a write composes
+/// no CSS and the engine parses none.
 /// </summary>
 public readonly partial struct UiPropertyValue
 {
@@ -95,6 +51,10 @@ public readonly partial struct UiPropertyValue
     /// </summary>
     public static UiPropertyValue Keyword(UiKeywordId keyword) =>
         new(UiPropertyValueKind.Keyword, (uint)keyword, 0);
+
+    /// <summary>A boolean, such as whether a control is checked.</summary>
+    public static UiPropertyValue Boolean(bool value) =>
+        new(UiPropertyValueKind.Boolean, value ? 1u : 0u, 0);
 
     /// <summary>A signed integer, such as a z-index or a repeat count.</summary>
     public static UiPropertyValue Integer(long value) =>
@@ -141,6 +101,23 @@ public readonly partial struct UiPropertyValue
             UiPropertyValueKind.Position2,
             PackLength(x, xUnit),
             PackLength(y, yUnit));
+    }
+
+    /// <summary>A two-axis position.</summary>
+    public static UiPropertyValue Position(UiPosition2 position)
+    {
+        byte[] payload = new byte[UiAbi.UiPosition2.Size];
+        position.WriteTo(payload);
+        return new UiPropertyValue(UiPropertyValueKind.Position2, payload);
+    }
+
+    /// <summary>An asset, such as the image an element shows.</summary>
+    public static UiPropertyValue AssetId(Guid asset)
+    {
+        // Asset identifiers cross the boundary as RFC 4122 big-endian bytes.
+        byte[] payload = new byte[16];
+        asset.TryWriteBytes(payload, bigEndian: true, out _);
+        return new UiPropertyValue(UiPropertyValueKind.AssetId, payload);
     }
 
     /// <summary>

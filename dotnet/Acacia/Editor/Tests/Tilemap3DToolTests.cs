@@ -75,7 +75,7 @@ public sealed class Tilemap3DToolTests
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
         Assert.Equal("package://acacia-tilemap3d/Palette.html", gui.DocumentPath);
-        gui.Dispatch(new UiActionEvent(1, 1, 0, default, UiActionKind.Click, UiActionModifiers.None,
+        gui.Dispatch(new UiActionEvent(1, 1, 0, default, UiEventId.Click, UiEventPhase.End, UiActionModifiers.None,
             new UiActionPayload.Mount(1), "tile", null, new(UiCollectionKeyKind.Integer, 8, string.Empty)));
         Assert.Equal(8, Tilemap3DBrush.Current.TileId);
         Assert.Equal(1, fixture.Activations);

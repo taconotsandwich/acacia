@@ -5,12 +5,6 @@ public readonly record struct UiElementRect(ulong Window, Vector2 Position, Vect
 public sealed partial class UiPresentation
 {
     public bool TryFocus(UiElementId element) => Target(UiAbi.UiPresentationCommand.TryFocus, element).Success;
-    public bool TryGetFocusWithin(UiElementId element, out bool value)
-    {
-        var answer = Target(UiAbi.UiPresentationCommand.TryGetFocusWithin, element);
-        value = answer.Boolean;
-        return answer.Success;
-    }
     public bool ClearFocus(ulong window) => Call(UiAbi.UiPresentationCommand.ClearFocus, UiAbi.UiCommandWindow.Size,
         (_, a) => UiMessageBuilder.U64(a, UiAbi.UiCommandWindow.window, window)).Success;
     public bool MoveFocus(ulong window, UiFocusDirection direction, out UiElementId? focused)
@@ -21,12 +15,6 @@ public sealed partial class UiPresentation
             UiMessageBuilder.U32(a, UiAbi.UiCommandWindowDirection.direction, (uint)direction);
         });
         focused = answer.Element;
-        return answer.Success;
-    }
-    public bool TryGetElementRect(UiElementId element, out UiElementRect rect)
-    {
-        var answer = Target(UiAbi.UiPresentationCommand.TryGetElementRect, element);
-        rect = answer.Rect;
         return answer.Success;
     }
     public bool TryOpenPopup(UiElementId popup, UiElementId? anchor = null) =>

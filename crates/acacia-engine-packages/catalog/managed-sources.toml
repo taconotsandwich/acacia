@@ -891,19 +891,22 @@ files = [
   "UI/UIPresentationFocus.cs",
   "UI/UIPresentationScroll.cs",
   "UI/UIPresentationTree.cs",
-  "UI/UIPresentationValues.cs",
   "UI/UIWorldPlacement.cs",
   "UI/UiAbi.g.cs",
   "UI/UiKeywordId.g.cs",
   "UI/UiMessageBuilder.Collections.cs",
   "UI/UiMessageBuilder.cs",
+  "UI/UiPresentationProperties.g.cs",
   "UI/UiPropertyId.g.cs",
   "UI/UiPropertyValue.Compound.cs",
   "UI/UiPropertyValue.Paint.cs",
+  "UI/UiPropertyValue.Read.cs",
   "UI/UiPropertyValue.cs",
+  "UI/UiPropertyValueLayout.cs",
   "UI/UiStyleOperations.cs",
   "UI/UiStylePrimitives.cs",
   "UI/UiWire.Direct.cs",
+  "UI/UiWire.Property.cs",
 ]
 
 [[projects.groups]]

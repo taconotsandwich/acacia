@@ -24,7 +24,7 @@ public sealed class RangeDrawer : FieldDrawer
         gui.Load("assets/editor/Turret.html");
         gui.OnAction("turret-fire", action =>
         {
-            if (action.Kind != UiActionKind.Click) return;
+            if (!action.Is(UiEventId.Click)) return;
             field.SetValue(PropertyValue.Float(max));
             if (field.GetValue().DoubleValue != max) throw new InvalidOperationException("Rust field did not change");
             if (gui.Presentation.TryFindElement("turret-status", out var status)) gui.Presentation.TrySetText(status, "fired");

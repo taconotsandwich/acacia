@@ -4,12 +4,14 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use acacia_ui_api::STATE_PROPERTIES;
 use acacia_ui_style::{keyword_identity, keyword_spellings, longhands};
 
 use super::{
     CSHARP_KEYWORD_IDS_PATH, CSHARP_PROPERTY_IDS_PATH, emit_csharp_property_surfaces, pascal_case,
 };
 use crate::api_sources::workspace_root;
+use crate::emit_ui_property_accessors::CSHARP_PROPERTY_ACCESSORS_PATH;
 
 /// Set to rewrite the committed enums after a registry row changes.
 const UPDATE: &str = "UPDATE_UI_PROPERTY_SURFACES";
@@ -87,19 +89,29 @@ fn check_surface(path: &Path, emitted: &str) {
     );
 }
 
+/// Every property with the name managed code spells it by: the canonical
+/// longhands, then element state.
+fn registry() -> Vec<(u32, String)> {
+    let style = longhands()
+        .iter()
+        .map(|row| (row.id().get(), pascal_case(row.name())));
+    let state = STATE_PROPERTIES
+        .iter()
+        .map(|row| (row.id.get(), pascal_case(row.name)));
+    style.chain(state).collect()
+}
+
 /// The enum carries the registry's identifiers, in the registry's order, and
 /// nothing else. `acacia-ui-style`'s
-/// `longhand_ids_are_pinned_so_inserting_a_property_renumbers_nothing` pins the
-/// registry itself row for row, so this closes the loop from the managed
-/// surface back to that pinned table; the managed half of the same lock is
+/// `longhand_ids_are_pinned_so_inserting_a_property_renumbers_nothing` and
+/// `element_state_keeps_its_identifiers_and_names` pin the registry itself row
+/// for row, so this closes the loop from the managed surface back to those
+/// pinned tables; the managed half of the same lock is
 /// `UIPresentationApiValidationTests.PropertyIdsPinTheEngineNumbering`.
 #[test]
 fn the_enum_carries_the_registry_identifiers() {
-    let registry: Vec<(u32, String)> = longhands()
-        .iter()
-        .map(|row| (row.id().get(), pascal_case(row.name())))
-        .collect();
-    assert!(!registry.is_empty());
+    let registry = registry();
+    assert!(registry.len() > STATE_PROPERTIES.len());
     assert_eq!(members(&emitted(CSHARP_PROPERTY_IDS_PATH)), registry);
 }
 
@@ -122,7 +134,7 @@ fn the_keyword_enum_carries_one_member_per_spelling() {
 fn the_committed_enum_agrees_with_the_registry_identifiers() {
     let committed =
         fs::read_to_string(committed_path(CSHARP_PROPERTY_IDS_PATH)).expect("read the enum");
-    let ids: Vec<u32> = longhands().iter().map(|row| row.id().get()).collect();
+    let ids: Vec<u32> = registry().into_iter().map(|(id, _)| id).collect();
     assert_eq!(
         members(&committed)
             .into_iter()
@@ -130,6 +142,41 @@ fn the_committed_enum_agrees_with_the_registry_identifiers() {
             .collect::<Vec<_>>(),
         ids
     );
+}
+
+/// A typed accessor exists for exactly what its row allows: a getter when the
+/// state may be read, a setter when it may be written, and a nullable pair
+/// when it may be cleared.
+#[test]
+fn typed_accessors_follow_what_each_row_allows() {
+    let accessors = emitted(CSHARP_PROPERTY_ACCESSORS_PATH);
+    let has = |member: &str| accessors.contains(member);
+    assert!(has(
+        "bool TryGetChecked(UiElementId element, out bool value)"
+    ));
+    assert!(has("bool TrySetChecked(UiElementId element, bool value)"));
+    // A value is a number on a range control and text on a text field.
+    assert!(has(
+        "bool TryGetValue(UiElementId element, out double value)"
+    ));
+    assert!(has(
+        "bool TryGetValue(UiElementId element, out string value)"
+    ));
+    // A selection may hold nothing.
+    assert!(has(
+        "bool TryGetSelectedIndex(UiElementId element, out long? value)"
+    ));
+    assert!(has(
+        "bool TrySetSelectedIndex(UiElementId element, long? value)"
+    ));
+    assert!(has("TryClear(element, UiPropertyId.SelectedIndex)"));
+    // An empty list is how several keys hold nothing.
+    assert!(!has("TryClear(element, UiPropertyId.SelectedKeys)"));
+    // Read-only and write-only state get one half.
+    assert!(has("TryGetRect(") && !has("TrySetRect("));
+    assert!(has("TrySetExpanded(") && !has("TryGetExpanded("));
+    // A class is added and removed by name, not set.
+    assert!(!has("Class("));
 }
 
 #[test]

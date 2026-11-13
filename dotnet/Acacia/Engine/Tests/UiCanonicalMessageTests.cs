@@ -68,7 +68,7 @@ public class UiCanonicalMessageTests
             byte[] args = new byte[UiAbi.UiCommandTargetValue.Size];
             UiMessageBuilder.U64(args, 0, 1);
             builder.Style(args, UiAbi.UiCommandTargetValue.value, style);
-            ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySetStyle, args);
+            ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySet, args);
             int payload = UiAbi.UiCommandTargetValue.value + UiAbi.UiPropertyValue.Payload;
             int list = (int)U32(Arguments(message), payload);
             Assert.Equal(3u, U32(Arguments(message), payload + 4));
@@ -114,7 +114,7 @@ public class UiCanonicalMessageTests
         args.Clear();
         UiMessageBuilder.U64(args, 0, 1);
         builder.Style(args, UiAbi.UiCommandTargetValue.value, style);
-        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySetStyle, args);
+        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySet, args);
         Assert.Equal(text, System.Text.Encoding.UTF8.GetString(message.Slice((int)U32(reference, 0), (int)U32(reference, 4))));
         int list = (int)U32(Arguments(message), UiAbi.UiCommandTargetValue.value + UiAbi.UiPropertyValue.Payload);
         Assert.Equal("pulse", ReadString(message, list));

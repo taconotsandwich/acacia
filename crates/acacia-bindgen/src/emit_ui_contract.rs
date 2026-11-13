@@ -65,6 +65,15 @@ pub fn emit() -> String {
     for (name, summary) in [
         ("UiEventId", "What a semantic UI action is about."),
         ("UiEventPhase", "Which stage of an event an action reports."),
+        ("UiCommandError", "Why the UI refused a command."),
+        (
+            "UiPropertyValueKind",
+            "Which payload a <see cref=\"UiPropertyValue\"/> carries.",
+        ),
+        (
+            "UiLengthPercentageUnit",
+            "The unit a length is expressed in. A unit whose meaning depends on the element it lands on is refused by the write rather than resolved later.",
+        ),
     ] {
         emit_public_enum(&mut text, name, summary);
     }
