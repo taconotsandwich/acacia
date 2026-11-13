@@ -1,4 +1,4 @@
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn load_materializes_forward_reference_cycles_in_one_transaction_and_save_preserves_them() {
     const TYPE_ID: u64 = 0xa100;
@@ -72,7 +72,7 @@ fixed = [1, 0, 0, 0, 0, 0, 0, 0]
     assert_eq!(resaved.nodes[0].scripts, saved.nodes[0].scripts);
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn reusable_node_instantiation_materializes_a_fresh_bound_reference_table() {
     let mut world = setup_world();
@@ -94,7 +94,7 @@ fixed = [1, 0, 0, 0, 0, 0, 0, 0]
     assert_eq!(table.len(), 1);
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn load_then_save_collects_preexisting_orphan_cycle_and_keeps_shared_reachable_cycle() {
     let mut source = valid_reference_node_file();
@@ -149,7 +149,7 @@ fn load_then_save_collects_preexisting_orphan_cycle_and_keeps_shared_reachable_c
     assert!(saved.nodes[0].refs.get(9).is_none());
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn install_generic_reference_component(
     file: &mut crate::file::NodeFile,
     registry: &NodeComponentRegistry,
@@ -169,7 +169,7 @@ fn install_generic_reference_component(
     );
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn generic_component_owner_roots_use_the_authoritative_layout() {
     let registry = setup_reference_component_registry();
@@ -208,7 +208,7 @@ fn generic_component_owner_roots_use_the_authoritative_layout() {
     assert_eq!(saved.nodes[0].refs.len(), 2);
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn generic_component_api_and_field_map_layout_mismatch_fails_before_spawning() {
     let registry = setup_incomplete_reference_component_registry();
@@ -223,7 +223,7 @@ fn generic_component_api_and_field_map_layout_mismatch_fails_before_spawning() {
     assert!(world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn add_orphan_self_cycle(table: &mut acacia_scripting_core::ScriptReferenceTable) -> u64 {
     let initial = surviving_reference_entry(SURVIVING_REFERENCE_TYPE, 0, &[], &[], &[], &[]);
     let id = table
@@ -248,7 +248,7 @@ fn add_orphan_self_cycle(table: &mut acacia_scripting_core::ScriptReferenceTable
     id.get()
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn install_live_existing_native_reference_owner(world: &mut World, entity: acacia_core::Entity) {
     use acacia_scripting_core::{
         CallbackMask, FfiEntity, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot,
@@ -288,7 +288,7 @@ fn install_live_existing_native_reference_owner(world: &mut World, entity: acaci
     world.insert_resource(store);
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn save_roots_from_authored_materialized_and_existing_native_script_owners() {
     for origin in ["authored", "materialized", "existing-native"] {
@@ -336,7 +336,7 @@ fn save_roots_from_authored_materialized_and_existing_native_script_owners() {
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn unknown_reference_owners_fail_load_and_save_transactionally() {
     let mut unknown_script = valid_reference_node_file();
@@ -413,7 +413,7 @@ fn unknown_reference_owners_fail_load_and_save_transactionally() {
         .contains_key("Game.UnknownOwner"));
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn nonempty_reference_save_rejects_hidden_pending_owner_failures() {
     for case in [
@@ -470,7 +470,7 @@ fn nonempty_reference_save_rejects_hidden_pending_owner_failures() {
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn instance_reference_override_is_swept_after_expansion() {
     let source = valid_reference_node_file();

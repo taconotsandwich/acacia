@@ -1,4 +1,4 @@
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 #[test]
 fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map() {
     use acacia_scripting_core::PendingScriptFields;

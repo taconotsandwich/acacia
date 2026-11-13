@@ -1,4 +1,4 @@
-#[cfg(not(feature = "scripting"))]
+#[cfg(not(feature = "managed-scripting"))]
 #[test]
 fn scripting_off_rejects_reference_tables_instead_of_dropping_them() {
     let mut world = setup_world();
@@ -27,12 +27,12 @@ fixed = []
     assert!(world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 const SERIALIZED_REFERENCE_ROOT_SCRIPT: &str = "Game.ReferenceRoot";
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 const SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE: u64 = 0xa102;
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn serialized_reference_field_map() -> acacia_scripting_core::field_map::FieldMapResource {
     use acacia_scripting_core::field_map::{
         seal_field_map_metadata_layout_fingerprints, FieldBlobEntry, FieldEntry, FieldMapMetadata,
@@ -113,7 +113,7 @@ fn serialized_reference_field_map() -> acacia_scripting_core::field_map::FieldMa
     field_map
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn reference_node_toml(refs: &str) -> String {
     format!(
         r#"
@@ -136,20 +136,20 @@ Root = 1
     )
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 const SURVIVING_REFERENCE_TYPE: u64 = 0xa200;
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 const OTHER_REFERENCE_TYPE: u64 = 0xa300;
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 const MISSING_REFERENCE_TYPE: u64 = 0xbeef;
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 const SECOND_MISSING_REFERENCE_TYPE: u64 = 0xbef0;
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 const REFERENCE_SCRIPT_TYPE: u64 = 0x3b05_464c_d96e_ae90;
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 const REFERENCE_SCRIPT_NAME: &str = "Game.ReferenceHolder";
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::FieldMapResource {
     use acacia_scripting_core::field_map::{
         seal_field_map_metadata_layout_fingerprints, AggregateLeaf, DynamicFieldDefault,
@@ -401,7 +401,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
     field_map
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn install_script_field_map(
     world: &mut World,
     field_map: acacia_scripting_core::field_map::FieldMapResource,
@@ -417,7 +417,7 @@ fn install_script_field_map(
     world.insert_resource(field_map);
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn rid_collection(targets: &[u64]) -> Vec<u8> {
     let mut bytes = i32::try_from(targets.len()).unwrap().to_le_bytes().to_vec();
     for target in targets {
@@ -426,7 +426,7 @@ fn rid_collection(targets: &[u64]) -> Vec<u8> {
     bytes
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn aggregate_collection(targets: &[u64], marker: i32) -> Vec<u8> {
     let mut bytes = i32::try_from(targets.len()).unwrap().to_le_bytes().to_vec();
     for target in targets {
@@ -437,7 +437,7 @@ fn aggregate_collection(targets: &[u64], marker: i32) -> Vec<u8> {
     bytes
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn rid_dictionary(entries: &[(i32, u64)]) -> Vec<u8> {
     let mut bytes = i32::try_from(entries.len()).unwrap().to_le_bytes().to_vec();
     for (key, target) in entries {
@@ -447,7 +447,7 @@ fn rid_dictionary(entries: &[(i32, u64)]) -> Vec<u8> {
     bytes
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn surviving_reference_entry(
     type_id: u64,
     next: u64,
@@ -465,7 +465,7 @@ fn surviving_reference_entry(
         .unwrap()
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn reference_script_table() -> acacia_binary::Table {
     let aggregate = |target| {
         let mut value = acacia_binary::Table::new();
@@ -486,7 +486,7 @@ fn reference_script_table() -> acacia_binary::Table {
     table
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn missing_type_node_file() -> crate::file::NodeFile {
     let mut refs = crate::file::SerializedReferenceTable::new();
     refs.insert(
@@ -557,7 +557,7 @@ fn missing_type_node_file() -> crate::file::NodeFile {
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn valid_reference_node_file() -> crate::file::NodeFile {
     let mut file = missing_type_node_file();
     let node = &mut file.nodes[0];

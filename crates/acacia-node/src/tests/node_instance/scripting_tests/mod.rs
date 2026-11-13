@@ -3,7 +3,7 @@ use acacia_core::__private::collections::{HashMap, HashSet};
 use super::test_support::*;
 use super::*;
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn normalizes_node_override_and_added_node_layers_independently() {
     let field_map = canonical_field_map();
@@ -64,7 +64,7 @@ fn normalizes_node_override_and_added_node_layers_independently() {
     );
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn normalizing_nested_fields_preserves_disabled_script_metadata() {
     let field_map = canonical_field_map();
@@ -91,7 +91,7 @@ fn normalizing_nested_fields_preserves_disabled_script_metadata() {
     );
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn field_aware_expansion_normalizes_source_and_override_before_merge() {
     let field_map = canonical_field_map();
@@ -315,7 +315,7 @@ fn expand_all_instances_merges_native_scripts_without_field_map() {
     assert_eq!(script["health"].as_integer(), Some(100));
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn field_map_path_passes_native_scripts_through_verbatim_and_shallow() {
     // The C# field map does not know native (`::`) scripts; they must survive

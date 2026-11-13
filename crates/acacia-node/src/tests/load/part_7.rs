@@ -33,7 +33,7 @@ Speed = 5.0
 /// sibling node in the same asset must rewrite the stored authoring UUID to
 /// the sibling's freshly-spawned NodeId, so the reference resolves inside the
 /// new instance instead of dangling on the unused authoring UUID.
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
     use acacia_scripting_core::field_map::{
@@ -138,7 +138,7 @@ scale = [1.0, 1.0, 1.0]
 
 /// A node ref pointing OUTSIDE the asset (an authoring UUID not present among
 /// the instantiated nodes) is left untouched — there is nothing to remap it to.
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn instantiate_leaves_external_node_ref_untouched() {
     use acacia_scripting_core::field_map::{
@@ -218,7 +218,7 @@ TargetNode = "{external}"
 /// in the dynamic collection to the sibling's freshly-spawned NodeId, while
 /// leaving a ref to a node outside the asset untouched. This is the dynamic-
 /// collection counterpart of the fixed node-ref remap.
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn instantiate_remaps_node_ref_collection_elements() {
     use acacia_scripting_core::field_map::{
@@ -352,7 +352,7 @@ scale = [1.0, 1.0, 1.0]
 /// Remapping covers dotted fixed fields, direct-ref collections and dictionary
 /// shapes, and aggregate element/key/value leaves while leaving external ids,
 /// malformed strings, and tag-17 asset refs intact.
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
     use acacia_scripting_core::field_map::{

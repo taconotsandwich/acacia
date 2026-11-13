@@ -183,7 +183,7 @@ fn save_produces_valid_toml() {
     assert!(parsed.nodes[0].transform_3d.is_some());
     assert!(parsed.nodes[0].transform_2d.is_none());
 }
-#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
+#[cfg(all(feature = "managed-scripting", feature = "dimension-3d"))]
 #[test]
 fn save_scripts_from_active_managed_script_store() {
     let mut world = setup_world();

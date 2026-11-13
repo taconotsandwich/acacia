@@ -1,4 +1,4 @@
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn load_rejects_missing_targets_and_layout_mismatches_before_spawning() {
     let invalid_documents = [
@@ -27,7 +27,7 @@ fixed = []
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn missing_reference_types_are_rejected_before_spawning() {
     let source_file = missing_type_node_file();
@@ -62,7 +62,7 @@ fn missing_reference_types_are_rejected_before_spawning() {
     assert!(packed_world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn reusable_instantiation_rejects_missing_reference_types_before_spawning() {
     let source = missing_type_node_file();
@@ -74,7 +74,7 @@ fn reusable_instantiation_rejects_missing_reference_types_before_spawning() {
     assert!(world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn reference_validation_keeps_other_failures_transactional() {
     let empty_entry = |type_id, next| surviving_reference_entry(type_id, next, &[], &[], &[], &[]);
@@ -163,7 +163,7 @@ fn reference_validation_keeps_other_failures_transactional() {
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn load_never_drops_reference_tables_when_the_field_map_is_missing() {
     let source = reference_node_toml(
@@ -179,9 +179,9 @@ fixed = [0, 0, 0, 0, 0, 0, 0, 0]
     assert!(world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 }
 
-#[cfg(any(feature = "scripting", feature = "dimension-3d"))]
+#[cfg(any(feature = "managed-scripting", feature = "dimension-3d"))]
 struct StaticResolver(NodeFile);
-#[cfg(any(feature = "scripting", feature = "dimension-3d"))]
+#[cfg(any(feature = "managed-scripting", feature = "dimension-3d"))]
 impl crate::node_instance::NodeInstanceResolver for StaticResolver {
     fn resolve(&mut self, _source_path: &str) -> Result<NodeFile, NodeError> {
         Ok(self.0.clone())
@@ -287,7 +287,7 @@ max_hp = 50
     assert_eq!(local.position, Vec3::new(10.0, 0.0, -5.0));
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 #[test]
 fn load_node_with_resolver_rejects_scripted_instances_without_field_map() {
     let mut world = setup_world();

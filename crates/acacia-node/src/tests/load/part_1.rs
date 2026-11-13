@@ -1,9 +1,9 @@
 use super::*;
 use crate::registry::NodeComponentRegistry;
-#[cfg(any(feature = "scripting", feature = "dimension-3d"))]
+#[cfg(any(feature = "managed-scripting", feature = "dimension-3d"))]
 use crate::save::{save_node, to_toml_string};
 use acacia_api_desc::FieldType;
-#[cfg(any(feature = "scripting", feature = "dimension-3d"))]
+#[cfg(any(feature = "managed-scripting", feature = "dimension-3d"))]
 use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::{Tags, Name};
@@ -25,14 +25,14 @@ struct Speed {
     value: f32,
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
 struct GenericReferenceOwner {
     #[serde(rename = "Root")]
     root: i64,
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn canonical_field_blob(
     entry: acacia_scripting_core::field_map::FieldBlobEntry,
 ) -> acacia_scripting_core::field_map::FieldBlobEntry {
@@ -69,7 +69,7 @@ fn setup_registry() -> NodeComponentRegistry {
     registry
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn setup_reference_component_registry() -> NodeComponentRegistry {
     let mut registry = setup_registry();
     let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -124,7 +124,7 @@ fn setup_reference_component_registry() -> NodeComponentRegistry {
     registry
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn setup_incomplete_reference_component_registry() -> NodeComponentRegistry {
     let mut registry = setup_registry();
     let mut descriptor = acacia_api_desc::component_descriptor!(

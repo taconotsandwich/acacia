@@ -16,7 +16,7 @@ mod basic_tests;
 #[cfg(test)]
 #[path = "tests/save/output_tests/mod.rs"]
 mod output_tests;
-#[cfg(all(test, feature = "scripting", feature = "dimension-3d"))]
+#[cfg(all(test, feature = "managed-scripting", feature = "dimension-3d"))]
 #[path = "tests/save/script_tests/mod.rs"]
 mod script_tests;
 #[cfg(test)]
