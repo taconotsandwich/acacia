@@ -86,6 +86,7 @@ fn click(world: &mut World, canvas: Entity, element: UiElementId) {
         delta_x: 0.0,
         delta_y: 0.0,
         pressure: acacia_ui::UiUnitScalar::ZERO,
+        click_count: 1,
     };
     assert!(world.resource_mut::<UiActionStream>().push(
         canvas,

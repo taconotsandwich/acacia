@@ -145,8 +145,9 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
     {
         if (CanEdit(action) is not { } current)
             return;
-        if (action.Kind == UiActionKind.TextChanged && action.Payload is UiActionPayload.Text text)
-            drafts[action.AuthoredId] = text.Data;
+        if (action.Kind == UiActionKind.TextChanged
+            && action.Payload is UiActionPayload.Value { Data: UiValue.Text text })
+            drafts[action.AuthoredId] = text.Value;
         else if (action.Kind == UiActionKind.Cancel)
             Refresh(force: true);
         else if (action.Kind is UiActionKind.Submit or UiActionKind.Blur)

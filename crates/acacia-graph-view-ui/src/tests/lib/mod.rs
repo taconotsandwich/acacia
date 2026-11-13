@@ -480,5 +480,6 @@ fn pointer_facts() -> UiPointerFacts {
         delta_x: 0.0,
         delta_y: 0.0,
         pressure: UiUnitScalar::ZERO,
+        click_count: 1,
     }
 }

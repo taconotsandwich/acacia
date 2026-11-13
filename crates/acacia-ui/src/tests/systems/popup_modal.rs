@@ -87,14 +87,14 @@ fn over(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
 }
 
 /// Every popup this frame said had closed, and why.
-fn closed(world: &World) -> Vec<(u32, acacia_ui_api::UiPopupCloseReason)> {
+fn closed(world: &World) -> Vec<(u32, acacia_ui_api::UiPopupReason)> {
     world
         .resource::<UiActionStream>()
         .current_frame_actions()
         .iter()
         .filter(|record| record.event.kind == UiActionKind::PopupClosed)
         .map(|record| {
-            let acacia_ui_api::UiActionPayloadData::PopupClosed(closed) = record
+            let acacia_ui_api::UiActionPayloadData::Popup(closed) = record
                 .event
                 .payload
                 .data()
@@ -195,7 +195,7 @@ fn a_press_away_from_a_menu_closes_it_and_says_why() {
     );
     assert_eq!(
         closed(&world),
-        vec![(menu, acacia_ui_api::UiPopupCloseReason::ClickAway)],
+        vec![(menu, acacia_ui_api::UiPopupReason::ClickAway)],
         "and the close says it was pressed away from"
     );
 }
@@ -393,7 +393,7 @@ fn escape_closes_the_topmost_popup_that_asked_for_it() {
     hold_keys(&mut world, &["Escape"]);
     assert_eq!(
         closed(&world),
-        vec![(menu, acacia_ui_api::UiPopupCloseReason::Escape)],
+        vec![(menu, acacia_ui_api::UiPopupReason::Escape)],
         "one press of Escape closes the one popup on top"
     );
     assert!(up(&world, canvas, dialog), "and no more than that");
@@ -402,7 +402,7 @@ fn escape_closes_the_topmost_popup_that_asked_for_it() {
     hold_keys(&mut world, &["Escape"]);
     assert_eq!(
         closed(&world),
-        vec![(dialog, acacia_ui_api::UiPopupCloseReason::Escape)],
+        vec![(dialog, acacia_ui_api::UiPopupReason::Escape)],
         "the next press closes what is now on top"
     );
 }

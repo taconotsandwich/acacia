@@ -223,7 +223,7 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
         assert!(!up(&world, canvas, menu));
         assert_eq!(
             closed(&world),
-            vec![(menu, acacia_ui_api::UiPopupCloseReason::ClickAway)]
+            vec![(menu, acacia_ui_api::UiPopupReason::ClickAway)]
         );
     }
 

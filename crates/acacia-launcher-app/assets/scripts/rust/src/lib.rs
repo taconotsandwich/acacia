@@ -2,10 +2,9 @@
 
 use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui::script::{
-    UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot, arena_slice,
-    arena_str,
+    UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot, arena_str,
 };
-use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
+use acacia_ui_api::{UiActionId, UiActionKind, UiActionPayloadData, UiDocumentInstanceId};
 
 mod presentation;
 pub mod state;
@@ -83,8 +82,10 @@ impl Update for LauncherShell {
                         }
                     }
                 }
-                Some(UiActionPayloadData::Text(text)) => {
-                    if let Some(text) = arena_str(event.arena(), text) {
+                Some(UiActionPayloadData::Value(_))
+                    if event.kind() == UiActionKind::TextChanged =>
+                {
+                    if let Some(text) = event.text() {
                         match event.authored_id() {
                             "project-name" => {
                                 state.project_name = text.into();
@@ -100,10 +101,12 @@ impl Update for LauncherShell {
                         state.revision += 1;
                     }
                 }
-                Some(UiActionPayloadData::Selection(selection))
-                    if event.authored_id() == "graphics-backend" =>
+                Some(UiActionPayloadData::Value(_))
+                    if event.kind() == UiActionKind::SelectionChanged
+                        && event.authored_id() == "graphics-backend" =>
                 {
-                    let key = arena_slice(event.arena(), selection.selected_keys)
+                    let key = event
+                        .keys()
                         .and_then(|keys| keys.into_iter().next())
                         .and_then(|key| arena_str(event.arena(), key.text));
                     if let Some(key) = key {

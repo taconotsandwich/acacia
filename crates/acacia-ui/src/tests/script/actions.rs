@@ -21,6 +21,7 @@ fn facts() -> UiPointerFacts {
         delta_x: 0.0,
         delta_y: 0.0,
         pressure: UiUnitScalar::ZERO,
+        click_count: 1,
     }
 }
 
@@ -57,7 +58,7 @@ fn push_text(world: &mut World, canvas: Entity, source: UiElementId, text: &str)
         WINDOW,
         UiActionKind::TextChanged,
         UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Text(text)),
+        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text))),
     );
     assert!(pushed, "the stream accepts a well-formed action");
 }
@@ -92,7 +93,7 @@ fn row_context_survives_retirement_of_the_producing_frame() {
         WINDOW,
         UiActionKind::TextChanged,
         UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Text(text))
+        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text)))
     ));
     ui_script_action_publish_system(&mut world);
     let events = published(&world);

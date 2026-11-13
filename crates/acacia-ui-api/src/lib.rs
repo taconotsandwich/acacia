@@ -35,6 +35,7 @@ pub mod manifest;
 pub mod message;
 pub mod navigation;
 pub mod option;
+mod property;
 pub mod snapshot;
 pub mod style;
 pub mod value;
@@ -44,10 +45,10 @@ pub use abi::{
     AbiVariantDesc, UI_ABI_SCHEMA_VERSION, UiBool, UiBool8, UiExtent, UiReserved32, UiUnitScalar,
 };
 pub use action::{
-    UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag, UiActionEvent,
-    UiActionKind, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind,
-    UiActionPinch, UiActionPopupClosed, UiActionPopupOpened, UiActionReadError,
-    UiActionReadErrorData, UiActionReadErrorKind, UiActionScroll, UiActionSelection,
+    UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag,
+    UiActionEvent, UiActionKind, UiActionMount, UiActionPayload, UiActionPayloadData,
+    UiActionPayloadKind, UiActionPinch, UiActionPopup, UiActionReadError, UiActionReadErrorData,
+    UiActionReadErrorKind, UiActionScroll, UiEventId, UiEventPhase, UiEventRow,
 };
 pub use arena::{UiSliceRef, UiStringRef};
 pub use authoring::{
@@ -87,8 +88,8 @@ pub use message::{
     UiMessage, UiMessageRootKind, UiMessageWriter,
 };
 pub use navigation::{
-    SELECTION_MODE_ATTRIBUTE, UiFocusDirection, UiPopupAlignment, UiPopupCloseReason,
-    UiPopupOpenReason, UiPopupPlacement, UiPopupSide, UiScrollAlignment, UiSelectionMode,
+    SELECTION_MODE_ATTRIBUTE, UiFocusDirection, UiPopupAlignment, UiPopupPlacement, UiPopupReason,
+    UiPopupSide, UiScrollAlignment, UiSelectionMode,
 };
 pub use option::{
     UiOptionActionReadError, UiOptionCollectionKey, UiOptionCommandError, UiOptionElementId,

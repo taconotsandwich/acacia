@@ -204,17 +204,22 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
     let selections = stream
         .iter_with_arena()
         .filter(|(record, _)| {
-            record.event.sequence >= start && record.event.kind == UiActionKind::SelectionChanged
+            record.event.sequence >= start
+                && record.event.kind == UiActionKind::SelectionChanged
+                && record.event.subject == acacia_ui_api::UiPropertyId::SELECTED_KEYS.get()
         })
         .collect::<Vec<_>>();
     assert_eq!(selections.len(), 1);
-    let acacia_ui_api::UiActionPayloadData::Selection(selection) =
+    let acacia_ui_api::UiActionPayloadData::Value(value) =
         selections[0].0.event.payload.data().unwrap()
     else {
         panic!("selection event");
     };
+    let Ok(acacia_ui_api::UiValueData::CollectionKeys(keys)) = value.data() else {
+        panic!("selection keys");
+    };
     assert_eq!(
-        arena_slice(selections[0].1, selection.selected_keys).unwrap(),
+        arena_slice(selections[0].1, keys).unwrap(),
         vec![UiCollectionKey::integer(2)]
     );
 }

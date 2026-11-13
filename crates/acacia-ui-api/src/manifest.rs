@@ -7,6 +7,11 @@
 //! expansion that emits the codec, so the manifest cannot describe a layout
 //! the compiler does not produce.
 //!
+//! The manifest also lists the event table: which `(event, phase)` pairs are
+//! published and the payload shape each carries. That table is data rather
+//! than layout, but a decoder is generated from it, so a row that moves is a
+//! wire change like any other.
+//!
 //! `abi/manifest.txt` is the committed copy. A unit test regenerates the
 //! manifest and fails when the two differ, so no record, field, variant,
 //! element type, discriminant, or integer width can change without the change
@@ -401,9 +406,20 @@ pub fn emit() -> String {
     let _ = writeln!(out, "schema_version {UI_ABI_SCHEMA_VERSION}");
     let _ = writeln!(out, "types {}", entries.len());
 
+    let _ = writeln!(out, "events {}", crate::action::UI_EVENT_TABLE.len());
+
     for desc in &entries {
         out.push('\n');
         write_type(&mut out, desc, &resolved);
+    }
+
+    out.push('\n');
+    for row in crate::action::UI_EVENT_TABLE {
+        let _ = writeln!(
+            out,
+            "event {:?} {:?} payload={:?}",
+            row.id, row.phase, row.payload
+        );
     }
     out
 }

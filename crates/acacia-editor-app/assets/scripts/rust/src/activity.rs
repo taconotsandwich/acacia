@@ -2,7 +2,7 @@ use acacia_editor::presentation::activity::{debugger_rows, task_rows};
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands, arena_slice, arena_str};
+use acacia_ui::script::{UiActionEvent, UiPresentationCommands, arena_str};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
@@ -93,8 +93,10 @@ impl Activity {
                 self.follow.scrolled();
                 return Some(Ok(()));
             }
-            if let Some(UiActionPayloadData::Selection(selection)) = event.payload() {
-                let index = arena_slice(event.arena(), selection.selected_keys)?
+            if event.kind() == UiActionKind::SelectionChanged
+                && let Some(keys) = event.keys()
+            {
+                let index = keys
                     .first()
                     .and_then(|key| arena_str(event.arena(), key.text))?
                     .parse::<i32>()

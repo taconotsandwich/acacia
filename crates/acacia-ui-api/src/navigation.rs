@@ -130,9 +130,12 @@ crate::abi_record! {
 }
 
 crate::abi_enum! {
-    /// Why a popup opened.
-    pub enum UiPopupOpenReason {
-        /// A presentation command opened it.
+    /// Why a popup opened or closed.
+    ///
+    /// A popup opens for one of the first five reasons and closes for the
+    /// first or one of the last seven.
+    pub enum UiPopupReason {
+        /// A presentation command opened or closed it.
         Programmatic = 0,
         /// Its owner was invoked.
         Invoke = 1,
@@ -142,28 +145,20 @@ crate::abi_enum! {
         Focus = 3,
         /// Its owner was hovered.
         Hover = 4,
-    }
-}
-
-crate::abi_enum! {
-    /// Why a popup closed.
-    pub enum UiPopupCloseReason {
-        /// A presentation command closed it.
-        Programmatic = 0,
         /// The popup submitted a result.
-        Submit = 1,
+        Submit = 5,
         /// The popup was cancelled.
-        Cancel = 2,
+        Cancel = 6,
         /// A pointer press landed outside it.
-        ClickAway = 3,
+        ClickAway = 7,
         /// Escape was pressed.
-        Escape = 4,
+        Escape = 8,
         /// Focus left the popup.
-        FocusLost = 5,
+        FocusLost = 9,
         /// Its owner was unmounted.
-        OwnerUnmounted = 6,
+        OwnerUnmounted = 10,
         /// Another popup replaced it.
-        Replaced = 7,
+        Replaced = 11,
     }
 }
 

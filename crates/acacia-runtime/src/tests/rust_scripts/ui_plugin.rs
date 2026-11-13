@@ -82,6 +82,7 @@ fn push_click(app: &mut App) {
             delta_x: 0.0,
             delta_y: 0.0,
             pressure: UiUnitScalar::ZERO,
+            click_count: 1,
         })),
     );
     assert!(pushed, "the stream accepts a well-formed action");

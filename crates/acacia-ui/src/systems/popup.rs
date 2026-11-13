@@ -17,8 +17,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiActionPopupClosed, UiActionPopupOpened,
-    UiPopupCloseReason, UiPopupOpenReason, UiPopupPlacement,
+    UiActionModifiers, UiActionPayloadData, UiActionPopup, UiPopupPlacement, UiPopupReason,
 };
 
 use crate::action_stream::UiActionStream;
@@ -83,7 +82,7 @@ fn reconcile(
                     stream.as_deref_mut(),
                     canvas,
                     node,
-                    UiPopupCloseReason::Programmatic,
+                    UiPopupReason::Programmatic,
                     UiActionModifiers::default(),
                 );
             }
@@ -106,7 +105,7 @@ pub(crate) struct PopupOpening {
     /// The node it was raised from, whose innermost popup owns it.
     pub(crate) within: Option<u32>,
     /// Why it is opening.
-    pub(crate) reason: UiPopupOpenReason,
+    pub(crate) reason: UiPopupReason,
     /// Where it opens relative to its anchor.
     pub(crate) placement: UiPopupPlacement,
     /// What it owns while it is up, and what closes it.
@@ -120,11 +119,7 @@ impl PopupOpening {
     /// itself, which is the only box a popup with no anchor can be placed by.
     /// Collision handling then settles it, so it lands somewhere on screen
     /// rather than nowhere.
-    pub(crate) fn authored(
-        state: &MountedUiInstance,
-        node: u32,
-        reason: UiPopupOpenReason,
-    ) -> Self {
+    pub(crate) fn authored(state: &MountedUiInstance, node: u32, reason: UiPopupReason) -> Self {
         let anchor = authored::anchor(state, node).unwrap_or(UiPopupAnchor::Element(state.root()));
         Self {
             anchor,
@@ -147,7 +142,7 @@ pub(crate) fn open(
     node: u32,
     modifiers: UiActionModifiers,
 ) -> bool {
-    let opening = PopupOpening::authored(state, node, UiPopupOpenReason::Programmatic);
+    let opening = PopupOpening::authored(state, node, UiPopupReason::Programmatic);
     open_as(state, stream, canvas, node, opening, modifiers)
 }
 
@@ -177,7 +172,7 @@ pub(crate) fn open_as(
                 stream.as_deref_mut(),
                 canvas,
                 tooltip,
-                UiPopupCloseReason::Replaced,
+                UiPopupReason::Replaced,
                 modifiers,
             );
         }
@@ -203,7 +198,7 @@ pub(crate) fn open_as(
         state.target_window,
         UiActionKind::PopupOpened,
         modifiers,
-        UiActionPayloadData::PopupOpened(UiActionPopupOpened {
+        UiActionPayloadData::Popup(UiActionPopup {
             popup: element,
             reason: opening.reason,
         }),
@@ -221,7 +216,7 @@ pub(crate) fn close(
     mut stream: Option<&mut UiActionStream>,
     canvas: Entity,
     node: u32,
-    reason: UiPopupCloseReason,
+    reason: UiPopupReason,
     modifiers: UiActionModifiers,
 ) -> bool {
     let window = state.target_window;
@@ -237,7 +232,7 @@ pub(crate) fn close(
         let reason = if *popup == node {
             reason
         } else {
-            UiPopupCloseReason::OwnerUnmounted
+            UiPopupReason::OwnerUnmounted
         };
         push_ui_action(
             stream.as_deref_mut(),
@@ -246,7 +241,7 @@ pub(crate) fn close(
             window,
             UiActionKind::PopupClosed,
             modifiers,
-            UiActionPayloadData::PopupClosed(UiActionPopupClosed {
+            UiActionPayloadData::Popup(UiActionPopup {
                 popup: source.element,
                 reason,
             }),

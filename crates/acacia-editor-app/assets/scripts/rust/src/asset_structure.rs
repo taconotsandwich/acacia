@@ -3,9 +3,7 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, arena_str,
-};
+use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
 
@@ -172,10 +170,10 @@ pub fn publish(
 
 pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
     match (event.authored_id(), event.payload()?) {
-        ("structure-filter", UiActionPayloadData::Text(text))
+        ("structure-filter", UiActionPayloadData::Value(_))
             if event.kind() == UiActionKind::TextChanged =>
         {
-            let text = arena_str(event.arena(), text)?.to_owned();
+            let text = event.text()?.to_owned();
             session.with_session(move |session| {
                 session.presentation_mut().asset_structure.filter = text
             })?;

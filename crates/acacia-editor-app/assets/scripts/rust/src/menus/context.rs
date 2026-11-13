@@ -5,7 +5,7 @@
 
 use acacia_ui::script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton, UiPopupOpenReason,
+    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton, UiPopupReason,
 };
 use acacia_window::WindowMenu;
 
@@ -57,13 +57,13 @@ impl Menus {
         elements: &Elements,
         commands: &mut UiPresentationCommands,
     ) -> bool {
-        let Some(UiActionPayloadData::PopupOpened(opened)) = event.payload() else {
+        if event.kind() != UiActionKind::PopupOpened {
+            return false;
+        }
+        let Some(UiActionPayloadData::Popup(opened)) = event.payload() else {
             return false;
         };
-        if matches!(
-            opened.reason,
-            UiPopupOpenReason::Hover | UiPopupOpenReason::Focus
-        ) {
+        if matches!(opened.reason, UiPopupReason::Hover | UiPopupReason::Focus) {
             return false;
         }
         let Some(root) = CHAINS

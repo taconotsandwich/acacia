@@ -9,7 +9,7 @@ use acacia_core::Entity;
 use acacia_ui_api::{
     AbiError, AbiType, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun,
     UiActionDrag, UiActionEvent, UiActionPayload, UiActionPayloadData, UiActionReadError,
-    UiActionReadErrorData, UiActionSelection, UiCollectionKey, UiMessageRootKind, UiMessageWriter,
+    UiActionReadErrorData, UiCollectionKey, UiMessageRootKind, UiMessageWriter,
     UiOptionActionReadError, UiOptionValue, UiSliceRef, UiStringRef, UiValue, UiValueData,
 };
 
@@ -149,17 +149,8 @@ fn rewrite_payload(
     writer: &mut UiMessageWriter,
 ) -> Result<UiActionPayload, AbiError> {
     let data = match payload.data()? {
-        UiActionPayloadData::Text(text) => {
-            UiActionPayloadData::Text(rewrite_str(text, arena, writer)?)
-        }
         UiActionPayloadData::Value(value) => {
             UiActionPayloadData::Value(rewrite_value(value, arena, writer)?)
-        }
-        UiActionPayloadData::Selection(selection) => {
-            UiActionPayloadData::Selection(UiActionSelection {
-                selected_index: selection.selected_index,
-                selected_keys: rewrite_keys(selection.selected_keys, arena, writer)?,
-            })
         }
         UiActionPayloadData::Command(command) => UiActionPayloadData::Command(UiActionCommand {
             action: command.action,
@@ -171,14 +162,13 @@ fn rewrite_payload(
         }),
         // Every remaining variant is inline: it names no arena bytes, so the
         // encoded payload already travels whole.
-        UiActionPayloadData::Mount(_)
+        UiActionPayloadData::None
+        | UiActionPayloadData::Mount(_)
         | UiActionPayloadData::Pointer(_)
         | UiActionPayloadData::Scroll(_)
-        | UiActionPayloadData::Pan(_)
         | UiActionPayloadData::Pinch(_)
         | UiActionPayloadData::Focus(_)
-        | UiActionPayloadData::PopupOpened(_)
-        | UiActionPayloadData::PopupClosed(_) => return Ok(payload),
+        | UiActionPayloadData::Popup(_) => return Ok(payload),
     };
     Ok(UiActionPayload::new(data))
 }

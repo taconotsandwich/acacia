@@ -2,8 +2,7 @@ use acacia_ui::script::{
     UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
 };
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiPopupCloseReason,
-    UiPopupOpenReason,
+    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiPopupReason,
 };
 use acacia_window::{WindowKeyPress, WindowMenu, WindowMenuEntry};
 
@@ -116,21 +115,23 @@ impl Menus {
             return true;
         }
         match event.payload() {
-            Some(UiActionPayloadData::PopupOpened(opened)) => {
-                if !matches!(
-                    opened.reason,
-                    UiPopupOpenReason::Hover | UiPopupOpenReason::Focus
-                ) && !self.popups.contains(&opened.popup)
+            Some(UiActionPayloadData::Popup(opened))
+                if event.kind() == UiActionKind::PopupOpened =>
+            {
+                if !matches!(opened.reason, UiPopupReason::Hover | UiPopupReason::Focus)
+                    && !self.popups.contains(&opened.popup)
                 {
                     self.popups.push(opened.popup);
                 }
                 false
             }
-            Some(UiActionPayloadData::PopupClosed(closed)) => {
+            Some(UiActionPayloadData::Popup(closed))
+                if event.kind() == UiActionKind::PopupClosed =>
+            {
                 self.popups.retain(|popup| *popup != closed.popup);
                 // The Escape that closes the component picker goes on to the
                 // editor scope and clears the selection, as in Slint.
-                self.escaped |= closed.reason == UiPopupCloseReason::Escape
+                self.escaped |= closed.reason == UiPopupReason::Escape
                     && elements.get("component-picker-popup") != Some(closed.popup);
                 let Some(level) = self
                     .levels

@@ -33,7 +33,6 @@ public sealed class Tilemap3DPaletteOverlay : EditorOverlay
         gui.OnAction("tile-search", action =>
         {
             if (action.Payload is UiActionPayload.Value { Data: UiValue.Text text }) search = text.Value;
-            else if (action.Payload is UiActionPayload.Text textChange) search = textChange.Data;
             else return;
             Refresh();
             if (mounted && content.Presentation.TryFindElement("tiles", out var tiles))

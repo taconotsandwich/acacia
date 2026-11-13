@@ -3,9 +3,7 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, arena_str,
-};
+use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
 
@@ -135,8 +133,10 @@ pub(crate) fn row_tooltip(row: &hierarchy::HierarchyRow) -> String {
 
 pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
     match (event.authored_id(), event.payload()?) {
-        ("hierarchy-filter", UiActionPayloadData::Text(text)) => {
-            let text = arena_str(event.arena(), text)?.to_owned();
+        ("hierarchy-filter", UiActionPayloadData::Value(_))
+            if event.kind() == UiActionKind::TextChanged =>
+        {
+            let text = event.text()?.to_owned();
             session
                 .with_session(move |session| session.presentation_mut().hierarchy.filter = text)?;
         }

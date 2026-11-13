@@ -3,6 +3,7 @@ use acacia_ui_api::{
     UiActionBatch, UiActionCursor, UiActionKind, UiActionModifiers, UiActionMount, UiActionPayload,
     UiActionPayloadData, UiActionReadErrorData, UiActionScroll, UiElementId, UiMessage,
     UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    UiValue, UiValueData,
 };
 
 use super::*;
@@ -26,6 +27,7 @@ fn facts(x: f32, y: f32) -> UiPointerFacts {
         delta_x: 0.0,
         delta_y: 0.0,
         pressure: UiUnitScalar::ZERO,
+        click_count: 1,
     }
 }
 
@@ -58,7 +60,7 @@ fn push_text(stream: &mut UiActionStream, canvas: Entity, node: u32, text: &str)
         0,
         UiActionKind::TextChanged,
         UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Text(text)),
+        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text))),
     )
 }
 
@@ -189,8 +191,11 @@ fn payload_text_is_copied_into_the_message_and_outlives_its_frame() {
     let root = message.root::<UiActionBatch>().expect("the root decodes");
     let events = message.list(root.events).expect("the events decode");
     let text = match events[0].payload.data().expect("the payload decodes") {
-        UiActionPayloadData::Text(text) => text,
-        other => panic!("a text change carries text, got {other:?}"),
+        UiActionPayloadData::Value(value) => match value.data().expect("the value decodes") {
+            UiValueData::Text(text) => text,
+            other => panic!("a text change carries text, got {other:?}"),
+        },
+        other => panic!("a text change carries a value, got {other:?}"),
     };
     assert_eq!(
         message.string(text).expect("the text decodes"),
@@ -257,7 +262,7 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
             0,
             UiActionKind::PanStart,
             UiActionModifiers::EMPTY,
-            UiActionPayload::new(UiActionPayloadData::Pan(UiPointerFacts {
+            UiActionPayload::new(UiActionPayloadData::Pointer(UiPointerFacts {
                 delta_x: 4.0,
                 ..facts(1.0, 1.0)
             })),

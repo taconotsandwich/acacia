@@ -238,7 +238,9 @@ impl Fixture {
             0,
             acacia_ui_api::UiActionKind::TextChanged,
             acacia_ui_api::UiActionModifiers::EMPTY,
-            acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Text(value))
+            acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
+                acacia_ui_api::UiValue::text(value)
+            ))
         ));
         self.settle();
     }

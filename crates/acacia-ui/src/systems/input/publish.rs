@@ -32,6 +32,7 @@ pub(super) fn pointer_facts(
         delta_x: delta[0],
         delta_y: delta[1],
         pressure: pointer.pressure,
+        click_count: 1,
     }
 }
 
@@ -371,6 +372,6 @@ pub(super) fn push_text_changed(
         window,
         UiActionKind::TextChanged,
         modifiers,
-        UiActionPayloadData::Text(text),
+        UiActionPayloadData::Value(UiValue::text(text)),
     );
 }

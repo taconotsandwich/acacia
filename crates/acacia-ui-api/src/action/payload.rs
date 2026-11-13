@@ -1,15 +1,19 @@
 //! The closed payload union carried by every semantic action.
+//!
+//! A payload is a shape, not an identity: what happened is the event and phase
+//! on the envelope, and several events share one shape. Publishing something
+//! new therefore adds a row to the event table and leaves this union alone; a
+//! shape is appended here only when no existing one can carry the facts.
 
 use crate::abi::{AbiError, AbiPayload8};
-use crate::arena::{UiSliceRef, UiStringRef};
 use crate::ids::{UiActionId, UiElementId};
 use crate::input::UiPointerFacts;
-use crate::navigation::{UiPopupCloseReason, UiPopupOpenReason};
-use crate::option::{UiOptionElementId, UiOptionI64, UiOptionValue};
-use crate::value::{UiCollectionKey, UiValue};
+use crate::navigation::UiPopupReason;
+use crate::option::{UiOptionElementId, UiOptionValue};
+use crate::value::UiValue;
 
 crate::abi_record! {
-    /// Mount state carried by `Mounted` and `Unmounted`.
+    /// Mount state carried by the mount events.
     pub struct UiActionMount {
         /// Mount generation the element entered or left.
         pub mounted_generation: u32,
@@ -17,7 +21,7 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
-    /// Wheel or trackpad movement carried by `Scroll`.
+    /// Wheel or trackpad movement carried by the scroll events.
     pub struct UiActionScroll {
         /// Horizontal movement in logical window units.
         pub delta_x: f32,
@@ -27,7 +31,7 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
-    /// Pinch state carried by the pinch actions.
+    /// Pinch state carried by the pinch events.
     pub struct UiActionPinch {
         /// Gesture center, horizontal, in logical window units.
         pub center_x: f32,
@@ -61,17 +65,7 @@ impl UiActionPinch {
 }
 
 crate::abi_record! {
-    /// Selection state carried by `SelectionChanged`.
-    pub struct UiActionSelection {
-        /// Selected index, when the control selects by position.
-        pub selected_index: UiOptionI64,
-        /// Selected keys, when the control selects by collection key.
-        pub selected_keys: UiSliceRef<UiCollectionKey>,
-    }
-}
-
-crate::abi_record! {
-    /// Semantic command carried by `Submit`, `Cancel`, and `Command`.
+    /// Semantic command carried by the command and submit events.
     pub struct UiActionCommand {
         /// Authored action name identifier.
         pub action: UiActionId,
@@ -81,7 +75,7 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
-    /// Drag state carried by every drag and drop action.
+    /// Drag state carried by every drag event.
     pub struct UiActionDrag {
         /// Element the drag started from.
         pub source: UiElementId,
@@ -95,22 +89,12 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
-    /// Popup state carried by `PopupOpened`.
-    pub struct UiActionPopupOpened {
-        /// Popup that opened.
+    /// Popup state carried by the popup events.
+    pub struct UiActionPopup {
+        /// Popup that opened or closed.
         pub popup: UiElementId,
-        /// Why it opened.
-        pub reason: UiPopupOpenReason,
-    }
-}
-
-crate::abi_record! {
-    /// Popup state carried by `PopupClosed`.
-    pub struct UiActionPopupClosed {
-        /// Popup that closed.
-        pub popup: UiElementId,
-        /// Why it closed.
-        pub reason: UiPopupCloseReason,
+        /// Why it did.
+        pub reason: UiPopupReason,
     }
 }
 
@@ -121,39 +105,33 @@ crate::abi_union! {
         kind: UiActionPayloadKind,
         /// Decoded payload of a [`UiActionPayload`].
         data: UiActionPayloadData,
-        payload: AbiPayload8<112>,
+        payload: AbiPayload8<120>,
         variants {
+            /// Nothing beyond the envelope.
+            None = 0,
             /// Mount and unmount state.
-            Mount = 0 (mount: UiActionMount),
-            /// Pointer facts.
-            Pointer = 1 (facts: UiPointerFacts),
+            Mount = 1 (mount: UiActionMount),
+            /// Pointer facts. A pan's start, end, and cancel carry zero delta.
+            Pointer = 2 (facts: UiPointerFacts),
             /// Wheel or trackpad movement.
-            Scroll = 2 (scroll: UiActionScroll),
-            /// Pan facts. Start, end, and cancel carry zero delta.
-            Pan = 3 (facts: UiPointerFacts),
+            Scroll = 3 (scroll: UiActionScroll),
             /// Pinch state.
             Pinch = 4 (pinch: UiActionPinch),
             /// The element focus moved to or from.
             Focus = 5 (related: UiOptionElementId),
-            /// The control's new value.
+            /// The new value of the property the envelope's subject names.
             Value = 6 (value: UiValue),
-            /// The control's new text.
-            Text = 7 (text: UiStringRef),
-            /// The control's new selection.
-            Selection = 8 (selection: UiActionSelection),
             /// A semantic command and its argument.
-            Command = 9 (command: UiActionCommand),
+            Command = 7 (command: UiActionCommand),
             /// Drag and drop state.
-            Drag = 10 (drag: UiActionDrag),
-            /// A popup opening.
-            PopupOpened = 11 (opened: UiActionPopupOpened),
-            /// A popup closing.
-            PopupClosed = 12 (closed: UiActionPopupClosed),
+            Drag = 8 (drag: UiActionDrag),
+            /// A popup opening or closing.
+            Popup = 9 (popup: UiActionPopup),
         }
     }
 }
 
 const _: () = {
-    assert!(core::mem::size_of::<UiActionPayload>() == 120);
+    assert!(core::mem::size_of::<UiActionPayload>() == 128);
     assert!(core::mem::align_of::<UiActionPayload>() == 8);
 };

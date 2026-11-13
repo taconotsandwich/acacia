@@ -303,13 +303,21 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
         })
         .collect();
     assert_eq!(events.len(), 1);
-    let acacia_ui_api::UiActionPayloadData::Selection(selection) =
+    // An emptied selection has no position to report, so its keys are the
+    // one change published.
+    assert_eq!(
+        events[0].0.event.subject,
+        acacia_ui_api::UiPropertyId::SELECTED_KEYS.get()
+    );
+    let acacia_ui_api::UiActionPayloadData::Value(value) =
         events[0].0.event.payload.data().unwrap()
     else {
         panic!("selection event");
     };
-    assert!(selection.selected_keys.is_empty());
-    assert_eq!(selection.selected_index.get(), None);
+    let Ok(acacia_ui_api::UiValueData::CollectionKeys(keys)) = value.data() else {
+        panic!("selection keys");
+    };
+    assert!(keys.is_empty());
 }
 
 #[test]

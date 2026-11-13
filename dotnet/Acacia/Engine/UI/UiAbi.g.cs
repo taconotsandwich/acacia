@@ -176,7 +176,7 @@ internal static class UiAbi
     }
     internal static class UiPointerFacts
     {
-        internal const int Size = 40;
+        internal const int Size = 48;
         internal const int Align = 8;
         internal const int @pointer = 0;
         internal const int @pointer_type = 8;
@@ -187,6 +187,7 @@ internal static class UiAbi
         internal const int @delta_x = 28;
         internal const int @delta_y = 32;
         internal const int @pressure = 36;
+        internal const int @click_count = 40;
     }
     internal static class UiFocusDirection
     {
@@ -241,7 +242,7 @@ internal static class UiAbi
         internal const int @alignment = 4;
         internal const int @offset = 8;
     }
-    internal static class UiPopupOpenReason
+    internal static class UiPopupReason
     {
         internal const int Size = 4;
         internal const int Align = 4;
@@ -250,19 +251,13 @@ internal static class UiAbi
         internal const uint ContextPointer = 2;
         internal const uint Focus = 3;
         internal const uint Hover = 4;
-    }
-    internal static class UiPopupCloseReason
-    {
-        internal const int Size = 4;
-        internal const int Align = 4;
-        internal const uint Programmatic = 0;
-        internal const uint Submit = 1;
-        internal const uint Cancel = 2;
-        internal const uint ClickAway = 3;
-        internal const uint Escape = 4;
-        internal const uint FocusLost = 5;
-        internal const uint OwnerUnmounted = 6;
-        internal const uint Replaced = 7;
+        internal const uint Submit = 5;
+        internal const uint Cancel = 6;
+        internal const uint ClickAway = 7;
+        internal const uint Escape = 8;
+        internal const uint FocusLost = 9;
+        internal const uint OwnerUnmounted = 10;
+        internal const uint Replaced = 11;
     }
     internal static class UiLengthPercentageUnit
     {
@@ -796,13 +791,6 @@ internal static class UiAbi
         internal const int @scale = 8;
         internal const int @rotation_radians = 12;
     }
-    internal static class UiActionSelection
-    {
-        internal const int Size = 24;
-        internal const int Align = 8;
-        internal const int @selected_index = 0;
-        internal const int @selected_keys = 16;
-    }
     internal static class UiActionCommand
     {
         internal const int Size = 48;
@@ -812,21 +800,14 @@ internal static class UiAbi
     }
     internal static class UiActionDrag
     {
-        internal const int Size = 112;
+        internal const int Size = 120;
         internal const int Align = 8;
         internal const int @source = 0;
         internal const int @target = 16;
         internal const int @facts = 40;
-        internal const int @value = 80;
+        internal const int @value = 88;
     }
-    internal static class UiActionPopupOpened
-    {
-        internal const int Size = 24;
-        internal const int Align = 8;
-        internal const int @popup = 0;
-        internal const int @reason = 16;
-    }
-    internal static class UiActionPopupClosed
+    internal static class UiActionPopup
     {
         internal const int Size = 24;
         internal const int Align = 8;
@@ -837,38 +818,32 @@ internal static class UiAbi
     {
         internal const int Size = 4;
         internal const int Align = 4;
-        internal const uint Mount = 0;
-        internal const uint Pointer = 1;
-        internal const uint Scroll = 2;
-        internal const uint Pan = 3;
+        internal const uint None = 0;
+        internal const uint Mount = 1;
+        internal const uint Pointer = 2;
+        internal const uint Scroll = 3;
         internal const uint Pinch = 4;
         internal const uint Focus = 5;
         internal const uint Value = 6;
-        internal const uint Text = 7;
-        internal const uint Selection = 8;
-        internal const uint Command = 9;
-        internal const uint Drag = 10;
-        internal const uint PopupOpened = 11;
-        internal const uint PopupClosed = 12;
+        internal const uint Command = 7;
+        internal const uint Drag = 8;
+        internal const uint Popup = 9;
     }
     internal static class UiActionPayload
     {
-        internal const int Size = 120;
+        internal const int Size = 128;
         internal const int Align = 8;
         internal const int Payload = 8;
-        internal const uint Mount = 0;
-        internal const uint Pointer = 1;
-        internal const uint Scroll = 2;
-        internal const uint Pan = 3;
+        internal const uint None = 0;
+        internal const uint Mount = 1;
+        internal const uint Pointer = 2;
+        internal const uint Scroll = 3;
         internal const uint Pinch = 4;
         internal const uint Focus = 5;
         internal const uint Value = 6;
-        internal const uint Text = 7;
-        internal const uint Selection = 8;
-        internal const uint Command = 9;
-        internal const uint Drag = 10;
-        internal const uint PopupOpened = 11;
-        internal const uint PopupClosed = 12;
+        internal const uint Command = 7;
+        internal const uint Drag = 8;
+        internal const uint Popup = 9;
     }
     internal static class UiActionKind
     {
@@ -911,20 +886,57 @@ internal static class UiAbi
         internal const uint PopupOpened = 34;
         internal const uint PopupClosed = 35;
     }
+    internal static class UiEventId
+    {
+        internal const int Size = 4;
+        internal const int Align = 4;
+        internal const uint Mount = 0;
+        internal const uint Hover = 1;
+        internal const uint Press = 2;
+        internal const uint Click = 3;
+        internal const uint Scroll = 4;
+        internal const uint Pan = 5;
+        internal const uint Pinch = 6;
+        internal const uint Focus = 7;
+        internal const uint Change = 8;
+        internal const uint Command = 9;
+        internal const uint Submit = 10;
+        internal const uint Drag = 11;
+        internal const uint DragOver = 12;
+        internal const uint Popup = 13;
+        internal const uint Key = 14;
+        internal const uint Transition = 15;
+        internal const uint Animation = 16;
+        internal const uint Layout = 17;
+        internal const uint Load = 18;
+    }
+    internal static class UiEventPhase
+    {
+        internal const int Size = 4;
+        internal const int Align = 4;
+        internal const uint Start = 0;
+        internal const uint Update = 1;
+        internal const uint End = 2;
+        internal const uint Cancel = 3;
+    }
     internal static class UiActionEvent
     {
-        internal const int Size = 232;
+        internal const int Size = 272;
         internal const int Align = 8;
         internal const int @frame = 0;
         internal const int @sequence = 8;
         internal const int @window = 16;
         internal const int @source = 24;
-        internal const int @kind = 40;
-        internal const int @modifiers = 44;
-        internal const int @payload = 48;
-        internal const int @authored_id = 168;
-        internal const int @collection_view = 176;
-        internal const int @collection_key = 200;
+        internal const int @origin = 40;
+        internal const int @kind = 56;
+        internal const int @event = 60;
+        internal const int @phase = 64;
+        internal const int @subject = 68;
+        internal const int @modifiers = 72;
+        internal const int @payload = 80;
+        internal const int @authored_id = 208;
+        internal const int @collection_view = 216;
+        internal const int @collection_key = 240;
     }
     internal static class UiActionCursorOverrun
     {
@@ -1425,4 +1437,85 @@ internal static class UiAbi
         internal const int @arena_byte_len = 24;
         internal const int @reserved = 28;
     }
+    /// <summary>The payload an event carries at a phase, when that pair is published.</summary>
+    internal static bool TryEventPayload(uint @event, uint phase, out uint payload)
+    {
+        switch ((@event, phase))
+        {
+            case (0, 0): payload = 1; return true;
+            case (0, 2): payload = 1; return true;
+            case (1, 0): payload = 2; return true;
+            case (1, 1): payload = 2; return true;
+            case (1, 2): payload = 2; return true;
+            case (2, 0): payload = 2; return true;
+            case (2, 2): payload = 2; return true;
+            case (2, 3): payload = 2; return true;
+            case (3, 2): payload = 2; return true;
+            case (4, 1): payload = 3; return true;
+            case (5, 0): payload = 2; return true;
+            case (5, 1): payload = 2; return true;
+            case (5, 2): payload = 2; return true;
+            case (5, 3): payload = 2; return true;
+            case (6, 0): payload = 4; return true;
+            case (6, 1): payload = 4; return true;
+            case (6, 2): payload = 4; return true;
+            case (6, 3): payload = 4; return true;
+            case (7, 0): payload = 5; return true;
+            case (7, 2): payload = 5; return true;
+            case (8, 2): payload = 6; return true;
+            case (9, 2): payload = 7; return true;
+            case (10, 2): payload = 7; return true;
+            case (10, 3): payload = 7; return true;
+            case (11, 0): payload = 8; return true;
+            case (11, 1): payload = 8; return true;
+            case (11, 2): payload = 8; return true;
+            case (11, 3): payload = 8; return true;
+            case (12, 0): payload = 8; return true;
+            case (12, 2): payload = 8; return true;
+            case (12, 3): payload = 8; return true;
+            case (13, 0): payload = 9; return true;
+            case (13, 2): payload = 9; return true;
+            case (15, 0): payload = 0; return true;
+            case (15, 2): payload = 0; return true;
+            case (15, 3): payload = 0; return true;
+            case (16, 0): payload = 0; return true;
+            case (16, 2): payload = 0; return true;
+            case (16, 3): payload = 0; return true;
+            case (17, 2): payload = 0; return true;
+            default: payload = 0; return false;
+        }
+    }
+}
+
+/// <summary>What a semantic UI action is about.</summary>
+public enum UiEventId : uint
+{
+    Mount = 0,
+    Hover = 1,
+    Press = 2,
+    Click = 3,
+    Scroll = 4,
+    Pan = 5,
+    Pinch = 6,
+    Focus = 7,
+    Change = 8,
+    Command = 9,
+    Submit = 10,
+    Drag = 11,
+    DragOver = 12,
+    Popup = 13,
+    Key = 14,
+    Transition = 15,
+    Animation = 16,
+    Layout = 17,
+    Load = 18,
+}
+
+/// <summary>Which stage of an event an action reports.</summary>
+public enum UiEventPhase : uint
+{
+    Start = 0,
+    Update = 1,
+    End = 2,
+    Cancel = 3,
 }

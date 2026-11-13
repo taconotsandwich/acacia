@@ -24,11 +24,11 @@ internal static partial class UiWire
     private const int BatchBytes = 56;
     private const int EventBytes = UiAbi.UiActionEvent.Size;
     private const int ElementIdBytes = 16;
-    private const int PointerFactsBytes = 40;
+    private const int PointerFactsBytes = UiAbi.UiPointerFacts.Size;
     private const int ValueBytes = 32;
     private const int CollectionKeyBytes = 24;
-    private const int PayloadDataOffset = 8;
-    private const int PayloadDataBytes = 112;
+    private const int PayloadDataOffset = UiAbi.UiActionPayload.Payload;
+    private const int PayloadDataBytes = UiAbi.UiActionPayload.Size - PayloadDataOffset;
     private const int ValueDataOffset = 8;
     private const int ValueDataBytes = 24;
 
@@ -151,11 +151,25 @@ internal static partial class UiWire
         Envelope envelope,
         ReadOnlySpan<byte> record)
     {
-        UiActionKind kind = (UiActionKind)ReadEnum(record, 40, (uint)UiActionKind.PopupClosed, "action kind");
-        UiActionModifiers modifiers = (UiActionModifiers)ReadMask(record, 44, 0b1111u, "action modifiers");
-        UiActionPayload payload = ReadPayload(message, envelope, record.Slice(48, 120), kind);
-        if (IsStillPan(kind) && payload is UiActionPayload.Pan pan && pan.Facts.Delta != Vector2.Zero)
-            throw Malformed($"a {kind} action reports movement of its own");
+        UiActionKind kind = (UiActionKind)ReadEnum(
+            record, UiAbi.UiActionEvent.kind, (uint)UiActionKind.PopupClosed, "action kind");
+        UiEventId @event = (UiEventId)ReadEnum(
+            record, UiAbi.UiActionEvent.@event, (uint)UiEventId.Load, "action event");
+        UiEventPhase phase = (UiEventPhase)ReadEnum(
+            record, UiAbi.UiActionEvent.phase, (uint)UiEventPhase.Cancel, "action phase");
+        UiActionModifiers modifiers = (UiActionModifiers)ReadMask(
+            record, UiAbi.UiActionEvent.modifiers, 0b1111u, "action modifiers");
+        UiActionPayload payload = ReadPayload(
+            message,
+            envelope,
+            record.Slice(UiAbi.UiActionEvent.payload, UiAbi.UiActionPayload.Size),
+            @event,
+            phase);
+        if (@event == UiEventId.Pan
+            && phase != UiEventPhase.Update
+            && payload is UiActionPayload.Pointer pan
+            && pan.Facts.Delta != Vector2.Zero)
+            throw Malformed($"a pan {phase} action reports movement of its own");
         UiElementId? view = ReadOptionalElementId(record.Slice(UiAbi.UiActionEvent.collection_view, UiAbi.UiOptionElementId.Size));
         ReadOnlySpan<byte> keyOption = record.Slice(UiAbi.UiActionEvent.collection_key, UiAbi.UiOptionCollectionKey.Size);
         UiCollectionKey? key = null;
@@ -169,58 +183,34 @@ internal static partial class UiWire
             ReadU64(record, 0),
             ReadU64(record, 8),
             ReadU64(record, 16),
-            ReadElementId(record.Slice(24, ElementIdBytes)),
+            ReadElementId(record.Slice(UiAbi.UiActionEvent.source, ElementIdBytes)),
             kind,
             modifiers,
             payload,
             ReadText(message, envelope, record.Slice(UiAbi.UiActionEvent.authored_id, UiAbi.UiStringRef.Size)),
             view,
-            key);
+            key)
+        {
+            Origin = ReadElementId(record.Slice(UiAbi.UiActionEvent.origin, ElementIdBytes)),
+            Event = @event,
+            Phase = phase,
+            Subject = ReadU32(record, UiAbi.UiActionEvent.subject),
+        };
     }
-
-    private static bool IsStillPan(UiActionKind kind) =>
-        kind is UiActionKind.PanStart or UiActionKind.PanEnd or UiActionKind.PanCancel;
-
-    /// <summary>The one payload kind an action kind is allowed to carry.</summary>
-    private static UiActionPayloadKind PayloadKindOf(UiActionKind kind) => kind switch
-    {
-        UiActionKind.Mounted or UiActionKind.Unmounted => UiActionPayloadKind.Mount,
-        UiActionKind.PointerEnter or UiActionKind.PointerExit or UiActionKind.PointerMove
-            or UiActionKind.PointerDown or UiActionKind.PointerUp or UiActionKind.PointerCancel
-            or UiActionKind.Click or UiActionKind.Tap => UiActionPayloadKind.Pointer,
-        UiActionKind.Scroll => UiActionPayloadKind.Scroll,
-        UiActionKind.PanStart or UiActionKind.Pan or UiActionKind.PanEnd
-            or UiActionKind.PanCancel => UiActionPayloadKind.Pan,
-        UiActionKind.PinchStart or UiActionKind.Pinch or UiActionKind.PinchEnd
-            or UiActionKind.PinchCancel => UiActionPayloadKind.Pinch,
-        UiActionKind.Focus or UiActionKind.Blur => UiActionPayloadKind.Focus,
-        UiActionKind.ValueChanged => UiActionPayloadKind.Value,
-        UiActionKind.TextChanged => UiActionPayloadKind.Text,
-        UiActionKind.SelectionChanged => UiActionPayloadKind.Selection,
-        UiActionKind.Submit or UiActionKind.Cancel
-            or UiActionKind.Command => UiActionPayloadKind.Command,
-        UiActionKind.DragStart or UiActionKind.Drag or UiActionKind.DragEnter
-            or UiActionKind.DragLeave or UiActionKind.DragEnd or UiActionKind.DragCancel
-            or UiActionKind.Drop => UiActionPayloadKind.Drag,
-        UiActionKind.PopupOpened => UiActionPayloadKind.PopupOpened,
-        UiActionKind.PopupClosed => UiActionPayloadKind.PopupClosed,
-        _ => throw Malformed($"unknown action kind {(uint)kind}"),
-    };
 
     /// <summary>How many payload bytes one variant occupies; the rest is zero.</summary>
     private static int PayloadBytesOf(UiActionPayloadKind kind) => kind switch
     {
-        UiActionPayloadKind.Mount => 4,
-        UiActionPayloadKind.Pointer or UiActionPayloadKind.Pan => PointerFactsBytes,
-        UiActionPayloadKind.Scroll => 8,
-        UiActionPayloadKind.Pinch => 16,
-        UiActionPayloadKind.Focus => 24,
+        UiActionPayloadKind.None => 0,
+        UiActionPayloadKind.Mount => UiAbi.UiActionMount.Size,
+        UiActionPayloadKind.Pointer => PointerFactsBytes,
+        UiActionPayloadKind.Scroll => UiAbi.UiActionScroll.Size,
+        UiActionPayloadKind.Pinch => UiAbi.UiActionPinch.Size,
+        UiActionPayloadKind.Focus => UiAbi.UiOptionElementId.Size,
         UiActionPayloadKind.Value => ValueBytes,
-        UiActionPayloadKind.Text => 8,
-        UiActionPayloadKind.Selection => 24,
-        UiActionPayloadKind.Command => 48,
-        UiActionPayloadKind.Drag => 112,
-        UiActionPayloadKind.PopupOpened or UiActionPayloadKind.PopupClosed => 24,
+        UiActionPayloadKind.Command => UiAbi.UiActionCommand.Size,
+        UiActionPayloadKind.Drag => UiAbi.UiActionDrag.Size,
+        UiActionPayloadKind.Popup => UiAbi.UiActionPopup.Size,
         _ => throw Malformed($"unknown action payload kind {(uint)kind}"),
     };
 
@@ -228,40 +218,40 @@ internal static partial class UiWire
         ReadOnlySpan<byte> message,
         Envelope envelope,
         ReadOnlySpan<byte> union,
-        UiActionKind kind)
+        UiEventId @event,
+        UiEventPhase phase)
     {
         var payloadKind = (UiActionPayloadKind)ReadEnum(
             union,
             0,
-            (uint)UiActionPayloadKind.PopupClosed,
+            (uint)UiActionPayloadKind.Popup,
             "action payload kind");
-        if (payloadKind != PayloadKindOf(kind))
-            throw Malformed($"a {kind} action cannot carry a {payloadKind} payload");
+        if (!UiAbi.TryEventPayload((uint)@event, (uint)phase, out uint expected))
+            throw Malformed($"no {@event} {phase} action is published");
+        if ((uint)payloadKind != expected)
+            throw Malformed($"a {@event} {phase} action cannot carry a {payloadKind} payload");
         ReadOnlySpan<byte> data = union.Slice(PayloadDataOffset, PayloadDataBytes);
         RequireZero(data[PayloadBytesOf(payloadKind)..], "action payload");
         return payloadKind switch
         {
+            UiActionPayloadKind.None => new UiActionPayload.None(),
             UiActionPayloadKind.Mount => new UiActionPayload.Mount(ReadU32(data, 0)),
             UiActionPayloadKind.Pointer => new UiActionPayload.Pointer(ReadPointerFacts(data)),
             UiActionPayloadKind.Scroll => new UiActionPayload.Scroll(
                 new Vector2(ReadF32(data, 0, "scroll delta"), ReadF32(data, 4, "scroll delta"))),
-            UiActionPayloadKind.Pan => new UiActionPayload.Pan(ReadPointerFacts(data)),
             UiActionPayloadKind.Pinch => ReadPinch(data),
             UiActionPayloadKind.Focus => new UiActionPayload.Focus(
                 ReadOptionalElementId(data.Slice(0, 24))),
             UiActionPayloadKind.Value => new UiActionPayload.Value(
                 ReadValue(message, envelope, data.Slice(0, ValueBytes))),
-            UiActionPayloadKind.Text => new UiActionPayload.Text(
-                ReadText(message, envelope, data.Slice(0, 8))),
-            UiActionPayloadKind.Selection => ReadSelection(message, envelope, data.Slice(0, 24)),
-            UiActionPayloadKind.Command => ReadCommand(message, envelope, data.Slice(0, 48)),
-            UiActionPayloadKind.Drag => ReadDrag(message, envelope, data.Slice(0, 112)),
-            UiActionPayloadKind.PopupOpened => new UiActionPayload.PopupOpened(
-                ReadElementId(data.Slice(0, ElementIdBytes)),
-                (UiPopupOpenReason)ReadEnum(data, 16, (uint)UiPopupOpenReason.Hover, "popup open reason")),
-            _ => new UiActionPayload.PopupClosed(
-                ReadElementId(data.Slice(0, ElementIdBytes)),
-                (UiPopupCloseReason)ReadEnum(data, 16, (uint)UiPopupCloseReason.Replaced, "popup close reason")),
+            UiActionPayloadKind.Command => ReadCommand(
+                message, envelope, data.Slice(0, UiAbi.UiActionCommand.Size)),
+            UiActionPayloadKind.Drag => ReadDrag(
+                message, envelope, data.Slice(0, UiAbi.UiActionDrag.Size)),
+            _ => new UiActionPayload.Popup(
+                ReadElementId(data.Slice(UiAbi.UiActionPopup.popup, ElementIdBytes)),
+                (UiPopupReason)ReadEnum(
+                    data, UiAbi.UiActionPopup.reason, (uint)UiPopupReason.Replaced, "popup reason")),
         };
     }
 
@@ -274,21 +264,6 @@ internal static partial class UiWire
             new Vector2(ReadF32(data, 0, "pinch center"), ReadF32(data, 4, "pinch center")),
             scale,
             ReadF32(data, 12, "pinch rotation"));
-    }
-
-    private static UiActionPayload ReadSelection(
-        ReadOnlySpan<byte> message,
-        Envelope envelope,
-        ReadOnlySpan<byte> record)
-    {
-        long? index = null;
-        if (ReadPresence(record, "selected index"))
-            index = (long)ReadU64(record, 8);
-        else
-            RequireZero(record.Slice(8, 8), "absent selected index");
-        return new UiActionPayload.Selection(
-            index,
-            ReadCollectionKeys(message, envelope, record.Slice(16, 8)));
     }
 
     private static UiActionPayload ReadCommand(
@@ -311,15 +286,16 @@ internal static partial class UiWire
         ReadOnlySpan<byte> record)
     {
         return new UiActionPayload.Drag(
-            ReadElementId(record.Slice(0, ElementIdBytes)),
-            ReadOptionalElementId(record.Slice(16, 24)),
-            ReadPointerFacts(record.Slice(40, PointerFactsBytes)),
-            ReadValue(message, envelope, record.Slice(80, ValueBytes)));
+            ReadElementId(record.Slice(UiAbi.UiActionDrag.source, ElementIdBytes)),
+            ReadOptionalElementId(
+                record.Slice(UiAbi.UiActionDrag.target, UiAbi.UiOptionElementId.Size)),
+            ReadPointerFacts(record.Slice(UiAbi.UiActionDrag.facts, PointerFactsBytes)),
+            ReadValue(message, envelope, record.Slice(UiAbi.UiActionDrag.value, ValueBytes)));
     }
 
     private static UiPointerFacts ReadPointerFacts(ReadOnlySpan<byte> record)
     {
-        float pressure = ReadF32(record, 36, "pointer pressure");
+        float pressure = ReadF32(record, UiAbi.UiPointerFacts.pressure, "pointer pressure");
         if (pressure < 0.0f || pressure > 1.0f)
             throw Malformed("pointer pressure is outside [0, 1]");
         return new UiPointerFacts(
@@ -329,7 +305,8 @@ internal static partial class UiWire
             (UiPointerButtons)ReadMask(record, 16, 0b11111u, "pointer buttons"),
             new Vector2(ReadF32(record, 20, "pointer position"), ReadF32(record, 24, "pointer position")),
             new Vector2(ReadF32(record, 28, "pointer delta"), ReadF32(record, 32, "pointer delta")),
-            pressure);
+            pressure,
+            ReadU32(record, UiAbi.UiPointerFacts.click_count));
     }
 
     private static UiValue ReadValue(

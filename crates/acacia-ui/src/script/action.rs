@@ -5,8 +5,8 @@ use acacia_ecs::{Event, Resource};
 use acacia_ui_api::{
     UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionDrag,
     UiActionEvent as CanonicalAction, UiActionKind, UiActionModifiers, UiActionPayload,
-    UiActionPayloadData, UiActionSelection, UiCollectionKey, UiElementId, UiOptionValue,
-    UiSliceRef, UiStringRef, UiValue, UiValueData,
+    UiActionPayloadData, UiCollectionKey, UiElementId, UiOptionValue, UiSliceRef, UiStringRef,
+    UiValue, UiValueData,
 };
 
 use super::arena::{UiMessageArena, arena_slice, arena_str};
@@ -100,10 +100,25 @@ impl UiActionEvent {
         self.action.payload.data().ok()
     }
 
-    /// The payload's text, for the kinds that carry text.
+    /// The text a change carries, when the property that changed holds text.
     pub fn text(&self) -> Option<&str> {
-        match self.payload()? {
-            UiActionPayloadData::Text(text) => arena_str(self.arena.bytes(), text),
+        let UiActionPayloadData::Value(value) = self.payload()? else {
+            return None;
+        };
+        match value.data().ok()? {
+            UiValueData::Text(text) => arena_str(self.arena.bytes(), text),
+            _ => None,
+        }
+    }
+
+    /// The keys a change carries, when the property that changed holds a key
+    /// list.
+    pub fn keys(&self) -> Option<Vec<UiCollectionKey>> {
+        let UiActionPayloadData::Value(value) = self.payload()? else {
+            return None;
+        };
+        match value.data().ok()? {
+            UiValueData::CollectionKeys(keys) => arena_slice(self.arena.bytes(), keys),
             _ => None,
         }
     }
@@ -137,15 +152,8 @@ fn copy_payload(
         return payload;
     };
     let copied = match data {
-        UiActionPayloadData::Text(text) => UiActionPayloadData::Text(copy_str(text, source, out)),
         UiActionPayloadData::Value(value) => {
             UiActionPayloadData::Value(copy_value(value, source, out))
-        }
-        UiActionPayloadData::Selection(selection) => {
-            UiActionPayloadData::Selection(UiActionSelection {
-                selected_index: selection.selected_index,
-                selected_keys: copy_keys(selection.selected_keys, source, out),
-            })
         }
         UiActionPayloadData::Command(command) => UiActionPayloadData::Command(UiActionCommand {
             action: command.action,

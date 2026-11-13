@@ -74,7 +74,7 @@ fn frame_pan(world: &World, kind: UiActionKind) -> (u32, acacia_ui_api::UiPointe
         .find(|record| record.event.kind == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published, got {:?}", frame_kinds(world)));
     match record.event.payload.data() {
-        Ok(UiActionPayloadData::Pan(facts)) => (record.node, facts),
+        Ok(UiActionPayloadData::Pointer(facts)) => (record.node, facts),
         other => panic!("a pan action must carry pointer facts, got {other:?}"),
     }
 }

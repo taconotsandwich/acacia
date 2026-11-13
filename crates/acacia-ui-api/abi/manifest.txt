@@ -8,7 +8,8 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 159
+types 158
+events 40
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -137,7 +138,7 @@ mask UiActionModifiers size=4 align=4 repr=u32 lifetime=inline
   bit ALT = 0x00000004
   bit META = 0x00000008
 
-record UiPointerFacts size=40 align=8 lifetime=inline
+record UiPointerFacts size=48 align=8 lifetime=inline
   field pointer: UiPointerId offset=0 size=8 align=8 lifetime=inline
   field pointer_type: UiPointerType offset=8 size=4 align=4 lifetime=inline
   field button: UiPointerButton offset=12 size=4 align=4 lifetime=inline
@@ -147,6 +148,7 @@ record UiPointerFacts size=40 align=8 lifetime=inline
   field delta_x: f32 offset=28 size=4 align=4 constraint=finite lifetime=inline
   field delta_y: f32 offset=32 size=4 align=4 constraint=finite lifetime=inline
   field pressure: f32 offset=36 size=4 align=4 constraint=unit_interval lifetime=inline
+  field click_count: u32 offset=40 size=4 align=4 lifetime=inline
 
 enum UiFocusDirection size=4 align=4 repr=u32 lifetime=inline
   variant Next = 0
@@ -183,22 +185,19 @@ record UiPopupPlacement size=16 align=4 lifetime=inline
   field alignment: UiPopupAlignment offset=4 size=4 align=4 lifetime=inline
   field offset: UiLengthPercentage offset=8 size=8 align=4 lifetime=inline
 
-enum UiPopupOpenReason size=4 align=4 repr=u32 lifetime=inline
+enum UiPopupReason size=4 align=4 repr=u32 lifetime=inline
   variant Programmatic = 0
   variant Invoke = 1
   variant ContextPointer = 2
   variant Focus = 3
   variant Hover = 4
-
-enum UiPopupCloseReason size=4 align=4 repr=u32 lifetime=inline
-  variant Programmatic = 0
-  variant Submit = 1
-  variant Cancel = 2
-  variant ClickAway = 3
-  variant Escape = 4
-  variant FocusLost = 5
-  variant OwnerUnmounted = 6
-  variant Replaced = 7
+  variant Submit = 5
+  variant Cancel = 6
+  variant ClickAway = 7
+  variant Escape = 8
+  variant FocusLost = 9
+  variant OwnerUnmounted = 10
+  variant Replaced = 11
 
 enum UiLengthPercentageUnit size=4 align=4 repr=u32 lifetime=inline
   variant Px = 0
@@ -544,57 +543,43 @@ record UiActionPinch size=16 align=4 lifetime=inline
   field scale: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
   field rotation_radians: f32 offset=12 size=4 align=4 constraint=finite lifetime=inline
 
-record UiActionSelection size=24 align=8 lifetime=arena
-  field selected_index: UiOptionI64 offset=0 size=16 align=8 lifetime=inline
-  field selected_keys: UiSliceRef element=UiCollectionKey offset=16 size=8 align=4 lifetime=arena
-
 record UiActionCommand size=48 align=8 lifetime=arena
   field action: UiActionId offset=0 size=4 align=4 lifetime=inline
   field argument: UiOptionValue offset=8 size=40 align=8 lifetime=arena
 
-record UiActionDrag size=112 align=8 lifetime=arena
+record UiActionDrag size=120 align=8 lifetime=arena
   field source: UiElementId offset=0 size=16 align=8 lifetime=inline
   field target: UiOptionElementId offset=16 size=24 align=8 lifetime=inline
-  field facts: UiPointerFacts offset=40 size=40 align=8 lifetime=inline
-  field value: UiValue offset=80 size=32 align=8 lifetime=arena
+  field facts: UiPointerFacts offset=40 size=48 align=8 lifetime=inline
+  field value: UiValue offset=88 size=32 align=8 lifetime=arena
 
-record UiActionPopupOpened size=24 align=8 lifetime=inline
+record UiActionPopup size=24 align=8 lifetime=inline
   field popup: UiElementId offset=0 size=16 align=8 lifetime=inline
-  field reason: UiPopupOpenReason offset=16 size=4 align=4 lifetime=inline
-
-record UiActionPopupClosed size=24 align=8 lifetime=inline
-  field popup: UiElementId offset=0 size=16 align=8 lifetime=inline
-  field reason: UiPopupCloseReason offset=16 size=4 align=4 lifetime=inline
+  field reason: UiPopupReason offset=16 size=4 align=4 lifetime=inline
 
 enum UiActionPayloadKind size=4 align=4 repr=u32 lifetime=inline
-  variant Mount = 0
-  variant Pointer = 1
-  variant Scroll = 2
-  variant Pan = 3
+  variant None = 0
+  variant Mount = 1
+  variant Pointer = 2
+  variant Scroll = 3
   variant Pinch = 4
   variant Focus = 5
   variant Value = 6
-  variant Text = 7
-  variant Selection = 8
-  variant Command = 9
-  variant Drag = 10
-  variant PopupOpened = 11
-  variant PopupClosed = 12
+  variant Command = 7
+  variant Drag = 8
+  variant Popup = 9
 
-union UiActionPayload size=120 align=8 discriminant=UiActionPayloadKind payload_offset=8 payload_size=112 lifetime=arena
-  variant Mount = 0 payload=UiActionMount
-  variant Pointer = 1 payload=UiPointerFacts
-  variant Scroll = 2 payload=UiActionScroll
-  variant Pan = 3 payload=UiPointerFacts
+union UiActionPayload size=128 align=8 discriminant=UiActionPayloadKind payload_offset=8 payload_size=120 lifetime=arena
+  variant None = 0
+  variant Mount = 1 payload=UiActionMount
+  variant Pointer = 2 payload=UiPointerFacts
+  variant Scroll = 3 payload=UiActionScroll
   variant Pinch = 4 payload=UiActionPinch
   variant Focus = 5 payload=UiOptionElementId
   variant Value = 6 payload=UiValue
-  variant Text = 7 payload=UiStringRef
-  variant Selection = 8 payload=UiActionSelection
-  variant Command = 9 payload=UiActionCommand
-  variant Drag = 10 payload=UiActionDrag
-  variant PopupOpened = 11 payload=UiActionPopupOpened
-  variant PopupClosed = 12 payload=UiActionPopupClosed
+  variant Command = 7 payload=UiActionCommand
+  variant Drag = 8 payload=UiActionDrag
+  variant Popup = 9 payload=UiActionPopup
 
 enum UiActionKind size=4 align=4 repr=u32 lifetime=inline
   variant Mounted = 0
@@ -634,17 +619,48 @@ enum UiActionKind size=4 align=4 repr=u32 lifetime=inline
   variant PopupOpened = 34
   variant PopupClosed = 35
 
-record UiActionEvent size=232 align=8 lifetime=arena
+enum UiEventId size=4 align=4 repr=u32 lifetime=inline
+  variant Mount = 0
+  variant Hover = 1
+  variant Press = 2
+  variant Click = 3
+  variant Scroll = 4
+  variant Pan = 5
+  variant Pinch = 6
+  variant Focus = 7
+  variant Change = 8
+  variant Command = 9
+  variant Submit = 10
+  variant Drag = 11
+  variant DragOver = 12
+  variant Popup = 13
+  variant Key = 14
+  variant Transition = 15
+  variant Animation = 16
+  variant Layout = 17
+  variant Load = 18
+
+enum UiEventPhase size=4 align=4 repr=u32 lifetime=inline
+  variant Start = 0
+  variant Update = 1
+  variant End = 2
+  variant Cancel = 3
+
+record UiActionEvent size=272 align=8 lifetime=arena
   field frame: u64 offset=0 size=8 align=8 lifetime=inline
   field sequence: u64 offset=8 size=8 align=8 lifetime=inline
   field window: u64 offset=16 size=8 align=8 lifetime=inline
   field source: UiElementId offset=24 size=16 align=8 lifetime=inline
-  field kind: UiActionKind offset=40 size=4 align=4 lifetime=inline
-  field modifiers: UiActionModifiers offset=44 size=4 align=4 lifetime=inline
-  field payload: UiActionPayload offset=48 size=120 align=8 lifetime=arena
-  field authored_id: UiStringRef offset=168 size=8 align=4 lifetime=arena
-  field collection_view: UiOptionElementId offset=176 size=24 align=8 lifetime=inline
-  field collection_key: UiOptionCollectionKey offset=200 size=32 align=8 lifetime=arena
+  field origin: UiElementId offset=40 size=16 align=8 lifetime=inline
+  field kind: UiActionKind offset=56 size=4 align=4 lifetime=inline
+  field event: UiEventId offset=60 size=4 align=4 lifetime=inline
+  field phase: UiEventPhase offset=64 size=4 align=4 lifetime=inline
+  field subject: u32 offset=68 size=4 align=4 lifetime=inline
+  field modifiers: UiActionModifiers offset=72 size=4 align=4 lifetime=inline
+  field payload: UiActionPayload offset=80 size=128 align=8 lifetime=arena
+  field authored_id: UiStringRef offset=208 size=8 align=4 lifetime=arena
+  field collection_view: UiOptionElementId offset=216 size=24 align=8 lifetime=inline
+  field collection_key: UiOptionCollectionKey offset=240 size=32 align=8 lifetime=arena
 
 record UiActionCursorOverrun size=16 align=8 lifetime=inline
   field oldest_available: UiActionCursor offset=0 size=8 align=8 lifetime=inline
@@ -1000,3 +1016,44 @@ record UiAbiMessageHeader size=32 align=4 lifetime=inline
   field arena_offset: u32 offset=20 size=4 align=4 lifetime=inline
   field arena_byte_len: u32 offset=24 size=4 align=4 lifetime=inline
   field reserved: u32 offset=28 size=4 align=4 constraint=reserved lifetime=inline
+
+event Mount Start payload=Mount
+event Mount End payload=Mount
+event Hover Start payload=Pointer
+event Hover Update payload=Pointer
+event Hover End payload=Pointer
+event Press Start payload=Pointer
+event Press End payload=Pointer
+event Press Cancel payload=Pointer
+event Click End payload=Pointer
+event Scroll Update payload=Scroll
+event Pan Start payload=Pointer
+event Pan Update payload=Pointer
+event Pan End payload=Pointer
+event Pan Cancel payload=Pointer
+event Pinch Start payload=Pinch
+event Pinch Update payload=Pinch
+event Pinch End payload=Pinch
+event Pinch Cancel payload=Pinch
+event Focus Start payload=Focus
+event Focus End payload=Focus
+event Change End payload=Value
+event Command End payload=Command
+event Submit End payload=Command
+event Submit Cancel payload=Command
+event Drag Start payload=Drag
+event Drag Update payload=Drag
+event Drag End payload=Drag
+event Drag Cancel payload=Drag
+event DragOver Start payload=Drag
+event DragOver End payload=Drag
+event DragOver Cancel payload=Drag
+event Popup Start payload=Popup
+event Popup End payload=Popup
+event Transition Start payload=None
+event Transition End payload=None
+event Transition Cancel payload=None
+event Animation Start payload=None
+event Animation End payload=None
+event Animation Cancel payload=None
+event Layout End payload=None

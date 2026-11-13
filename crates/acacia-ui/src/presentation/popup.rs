@@ -11,7 +11,7 @@
 //! anchored to a box that is back in its author's flow.
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiPopupCloseReason};
+use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiPopupReason};
 
 use super::element_of;
 use crate::MountedUiInstance;
@@ -34,7 +34,7 @@ pub fn try_presentation_open_popup(
     let node = element_of(state, element)?;
     let node = crate::systems::controls::select::popup(state.view(), node).unwrap_or(node);
     let mut opening =
-        PopupOpening::authored(state, node, acacia_ui_api::UiPopupOpenReason::Programmatic);
+        PopupOpening::authored(state, node, acacia_ui_api::UiPopupReason::Programmatic);
     if let Some(anchor) = anchor {
         let anchor = element_of(state, anchor)?;
         opening.anchor = UiPopupAnchor::Element(anchor);
@@ -68,7 +68,7 @@ pub fn try_presentation_close_popup(
         stream,
         canvas,
         node,
-        UiPopupCloseReason::Programmatic,
+        UiPopupReason::Programmatic,
         UiActionModifiers::default(),
     ))
 }

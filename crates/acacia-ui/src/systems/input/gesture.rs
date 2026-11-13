@@ -106,6 +106,7 @@ impl Contact {
             delta_x: 0.0,
             delta_y: 0.0,
             pressure: acacia_ui_api::UiUnitScalar::ZERO,
+            click_count: 1,
         }
     }
 }
@@ -432,7 +433,7 @@ fn update_pan(
         state,
         pan.node,
         UiActionKind::Pan,
-        UiActionPayloadData::Pan(pointer_facts(&pointer, UiPointerButton::None, delta)),
+        UiActionPayloadData::Pointer(pointer_facts(&pointer, UiPointerButton::None, delta)),
     );
     Some((pan.node, delta))
 }
@@ -470,7 +471,7 @@ fn start_pan(
         state,
         contact.node,
         UiActionKind::PanStart,
-        UiActionPayloadData::Pan(contact.resting_facts(UiPointerButton::None)),
+        UiActionPayloadData::Pointer(contact.resting_facts(UiPointerButton::None)),
     );
 }
 
@@ -495,7 +496,7 @@ fn finish_pan(
         state,
         pan.node,
         kind,
-        UiActionPayloadData::Pan(contact.resting_facts(UiPointerButton::None)),
+        UiActionPayloadData::Pointer(contact.resting_facts(UiPointerButton::None)),
     );
 }
 

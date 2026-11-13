@@ -22,7 +22,7 @@ pub(super) fn invoke(
                 stream,
                 canvas,
                 popup,
-                acacia_ui_api::UiPopupCloseReason::Cancel,
+                acacia_ui_api::UiPopupReason::Cancel,
                 modifiers,
             );
         } else {
@@ -45,7 +45,7 @@ pub(super) fn invoke(
             stream,
             canvas,
             popup,
-            acacia_ui_api::UiPopupCloseReason::Submit,
+            acacia_ui_api::UiPopupReason::Submit,
             modifiers,
         );
     }
@@ -63,7 +63,7 @@ fn open(
         return;
     };
     let mut opening =
-        PopupOpening::authored(state, popup, acacia_ui_api::UiPopupOpenReason::Programmatic);
+        PopupOpening::authored(state, popup, acacia_ui_api::UiPopupReason::Programmatic);
     opening.anchor = crate::popup::UiPopupAnchor::Element(select);
     opening.within = Some(select);
     manager::open_as(state, stream, canvas, popup, opening, modifiers);
@@ -103,7 +103,7 @@ pub(super) fn keyboard(
             stream,
             canvas,
             popup,
-            acacia_ui_api::UiPopupCloseReason::Cancel,
+            acacia_ui_api::UiPopupReason::Cancel,
             keyboard.modifiers,
         );
         return true;
