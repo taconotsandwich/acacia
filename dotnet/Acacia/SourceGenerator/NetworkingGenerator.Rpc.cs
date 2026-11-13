@@ -32,11 +32,12 @@ namespace Acacia.SourceGenerator
                     {
                         // A struct inside itself names the enclosing one it repeats,
                         // counted outward from 0, so the signature stays finite.
-                        int index = enclosing.FindIndex(codec => codec.Name == type.Struct!.Name);
+                        NetStructCodec codec = type.Struct!;
+                        int index = enclosing.FindIndex(open => open.Name == codec.Name);
                         if (index >= 0)
                             return "back<" + (enclosing.Count - 1 - index).ToString(System.Globalization.CultureInfo.InvariantCulture) + ">";
-                        enclosing.Add(type.Struct!);
-                        string fields = string.Join(",", type.Struct.Fields.Select(field => field.Name + ":" + RpcWireType(field.Type, enclosing)));
+                        enclosing.Add(codec);
+                        string fields = string.Join(",", codec.Fields.Select(field => field.Name + ":" + RpcWireType(field.Type, enclosing)));
                         enclosing.RemoveAt(enclosing.Count - 1);
                         return "struct<" + fields + ">";
                     }
