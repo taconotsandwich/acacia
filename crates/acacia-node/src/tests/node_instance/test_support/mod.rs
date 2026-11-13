@@ -123,3 +123,18 @@ pub(super) fn nested_script(value: i64) -> acacia_binary::Value {
         )])),
     )]))
 }
+
+/// Expand with only the managed field map; no script registers former keys.
+#[cfg(feature = "managed-scripting")]
+pub(super) fn expand_with_field_map(
+    node_file: NodeFile,
+    resolver: &mut dyn NodeInstanceResolver,
+    field_map: &FieldMapResource,
+) -> Result<(NodeFile, Vec<InstanceRootMeta>), NodeError> {
+    let script_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    let schemas = ScriptSchemas {
+        field_map: Some(field_map),
+        script_fields: &script_fields,
+    };
+    expand_all_instances_with_schemas(node_file, resolver, schemas)
+}

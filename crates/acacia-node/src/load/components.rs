@@ -164,27 +164,26 @@ pub fn load_node_with_resolver(
     // override path.
     let explicit_3d = explicit_transform_3d_ids(toml_str);
     let node_file = parse_node_file(toml_str)?;
-    #[cfg(feature = "managed-scripting")]
-    let (mut expanded, metas) = {
-        let field_map = world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>();
-        match field_map {
-            Some(field_map) => crate::node_instance::expand_all_instances_with_field_map(
-                node_file, resolver, &field_map,
-            )?,
-            None => crate::node_instance::expand_all_instances(node_file, resolver)?,
-        }
-    };
-    #[cfg(not(feature = "managed-scripting"))]
-    #[cfg_attr(not(feature = "scripting"), allow(unused_mut))]
-    let (mut expanded, metas) = crate::node_instance::expand_all_instances(node_file, resolver)?;
     #[cfg(feature = "scripting")]
-    {
+    let (expanded, metas) = {
         let references = world
             .get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
             .map(|registry| registry.clone())
             .unwrap_or_default();
+        #[cfg(feature = "managed-scripting")]
+        let field_map = world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>();
+        let schemas = crate::node_instance::ScriptSchemas {
+            #[cfg(feature = "managed-scripting")]
+            field_map: field_map.as_deref(),
+            script_fields: &references,
+        };
+        let (mut expanded, metas) =
+            crate::node_instance::expand_all_instances_with_schemas(node_file, resolver, schemas)?;
         crate::node_instance::remap_expanded_script_references(&mut expanded, &metas, &references)?;
-    }
+        (expanded, metas)
+    };
+    #[cfg(not(feature = "scripting"))]
+    let (expanded, metas) = crate::node_instance::expand_all_instances(node_file, resolver)?;
     #[cfg(not(feature = "scripting"))]
     if let Some((node, script)) = expanded.nodes.iter().find_map(|node| {
         node.scripts

@@ -471,6 +471,16 @@ impl NativeScriptRegistry {
                 .map(|field| ScriptReferenceField::direct(field.name.clone()))
                 .collect();
             references.register_script(script.name().as_str(), fields)?;
+            let renamed = script
+                .fields()
+                .iter()
+                .filter(|field| !field.former_names.is_empty())
+                .map(|field| {
+                    let former = field.former_names.iter().map(|name| (*name).to_owned());
+                    (field.name.clone(), former.collect())
+                })
+                .collect();
+            references.register_former_keys(script.name().as_str(), renamed);
         }
         Ok(references)
     }

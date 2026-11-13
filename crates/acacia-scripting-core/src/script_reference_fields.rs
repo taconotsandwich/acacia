@@ -50,10 +50,12 @@ impl ScriptReferenceField {
 ///
 /// Native manifests and managed field metadata register into this one table.
 /// Node loading uses the table's single remapper and never branches on the
-/// language that supplied an entry.
+/// language that supplied an entry. A host whose node files are merged without
+/// its own schema also records its renamed fields' former keys here.
 #[derive(Clone, Debug, Default)]
 pub struct ScriptReferenceFieldRegistry {
     scripts: HashMap<String, Vec<ScriptReferenceField>>,
+    former_keys: HashMap<String, Vec<(String, Vec<String>)>>,
 }
 
 impl Resource for ScriptReferenceFieldRegistry {}
@@ -82,7 +84,33 @@ impl ScriptReferenceFieldRegistry {
         Ok(())
     }
 
+    /// Record `script_name`'s renamed fields: each field's key and the keys it
+    /// was authored under before, in the order its loader tries them.
+    pub fn register_former_keys(
+        &mut self,
+        script_name: impl Into<String>,
+        renamed: Vec<(String, Vec<String>)>,
+    ) {
+        if !renamed.is_empty() {
+            self.former_keys.insert(script_name.into(), renamed);
+        }
+    }
+
+    /// Move each value `table` stores under one of `script_name`'s former keys
+    /// to the renamed field's key, the way the field reads it: its own key
+    /// wins, else the first former key stored. Every former key is removed.
+    pub fn rename_former_keys(&self, script_name: &str, table: &mut acacia_binary::Table) {
+        for (name, former_keys) in self.former_keys.get(script_name).into_iter().flatten() {
+            for former in former_keys {
+                if let Some(value) = table.remove(former) {
+                    table.entry(name.clone()).or_insert(value);
+                }
+            }
+        }
+    }
+
     pub fn remove_script(&mut self, script_name: &str) -> bool {
+        self.former_keys.remove(script_name);
         self.scripts.remove(script_name).is_some()
     }
 
@@ -93,6 +121,12 @@ impl ScriptReferenceFieldRegistry {
         for (script_name, fields) in scripts {
             merged.register_script(script_name, fields.clone())?;
         }
+        merged.former_keys.extend(
+            other
+                .former_keys
+                .iter()
+                .map(|(script_name, renamed)| (script_name.clone(), renamed.clone())),
+        );
         *self = merged;
         Ok(())
     }

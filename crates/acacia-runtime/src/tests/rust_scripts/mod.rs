@@ -34,6 +34,7 @@ mod events;
 mod exit;
 mod faults;
 mod fixtures;
+mod instances;
 mod registry;
 mod resources;
 mod scene_readiness;

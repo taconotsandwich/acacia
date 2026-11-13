@@ -102,12 +102,12 @@ fn canonical_document_sorts_scripts_and_object_keys() {
 }
 
 /// A document read back from its own text declares exactly the node-reference
-/// fields a loaded plugin would have declared. This is the whole of what the
-/// build needs from a script host, so it is what lets the build read the
-/// document instead of loading the plugin.
+/// fields and former keys a loaded plugin would have declared. This is the whole
+/// of what the build needs from a script host, so it is what lets the build read
+/// the document instead of loading the plugin.
 #[test]
 fn a_parsed_document_projects_the_node_reference_fields() {
-    let scripts = vec![
+    let mut scripts = vec![
         script_json(
             "fixture::Alpha",
             &[
@@ -118,6 +118,7 @@ fn a_parsed_document_projects_the_node_reference_fields() {
         ),
         script_json("fixture::Zulu", &[("label", "string")]),
     ];
+    scripts[0].fields[1].former_names = vec!["pace".into(), "velocity".into()];
     let document = ScriptManifestJson {
         schema: SCRIPT_MANIFEST_JSON_SCHEMA,
         abi_revision: SCRIPT_ABI_REVISION,
@@ -147,6 +148,20 @@ fn a_parsed_document_projects_the_node_reference_fields() {
     // A script without references still owns its (empty) entry, so a node that
     // names it is not mistaken for one no script host owns.
     assert_eq!(references.fields("fixture::Zulu"), Some(&[][..]));
+
+    let mut authored = acacia_binary::Table::from_iter([
+        ("velocity".to_owned(), acacia_binary::Value::Integer(4)),
+        ("label".to_owned(), acacia_binary::Value::Integer(1)),
+    ]);
+    references.rename_former_keys("fixture::Alpha", &mut authored);
+    assert_eq!(
+        authored,
+        acacia_binary::Table::from_iter([
+            ("label".to_owned(), acacia_binary::Value::Integer(1)),
+            ("speed".to_owned(), acacia_binary::Value::Integer(4)),
+        ]),
+        "a value under a renamed field's former key moves to the field's key"
+    );
 }
 
 /// The renderer's own vocabulary and the document's are separate enums, so every

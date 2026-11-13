@@ -149,10 +149,12 @@ fn load_world(
             .world
             .get_resource::<NodeComponentRegistry>()
             .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
+        // Scripts are dropped here, so no script registers former keys.
         world_node::canonicalize_file(
             node_file,
             &registry,
             field_map.as_ref(),
+            &acacia_scripting_core::ScriptReferenceFieldRegistry::default(),
             false,
             project_root,
         )?
