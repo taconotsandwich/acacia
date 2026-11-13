@@ -265,7 +265,7 @@ pub(crate) fn save_node_with_root_policy(
 
         #[cfg(feature = "managed-scripting")]
         let scripts = collect_script_tables(world, entity, uuid)?;
-        // Without the `scripting` feature no managed-script state can exist in
+        // Without the `managed-scripting` feature no managed-script state can exist in
         // the world (the staging component types are not even linked), so the
         // serialized `scripts` table is exactly empty.
         #[cfg(not(feature = "managed-scripting"))]
