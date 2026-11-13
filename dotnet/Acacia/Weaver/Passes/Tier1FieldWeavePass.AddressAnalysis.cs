@@ -331,7 +331,8 @@ public sealed partial class Tier1FieldWeavePass
                         error = "ldfld consumes the managed address in an unproven stack position";
                     }
                     else if (allowWholeValueMutableCalls &&
-                        CanCarryAggregateMutation(loadedField.FieldType))
+                        CanCarryAggregateMutation(loadedField.FieldType) &&
+                        !IsReferenceIdentitySlot(loadedField))
                     {
                         pushedAddress = loadedOwner.Append(loadedField);
                         pushesAddress = true;

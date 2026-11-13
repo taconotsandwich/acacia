@@ -55,6 +55,7 @@ internal static class ManagedTypeNames
     internal const string IUpdate = EngineNamespacePrefix + "IUpdate";
     internal const string Node = EngineNamespacePrefix + "Node";
     internal const string ReferenceAttachment = EngineNamespacePrefix + "ReferenceAttachment";
+    internal const string ReferenceAttribute = EngineNamespacePrefix + "ReferenceAttribute";
     internal const string RequireComponentAttribute =
         EngineNamespacePrefix + "RequireComponentAttribute";
     internal const string ScriptReferenceRuntime =
