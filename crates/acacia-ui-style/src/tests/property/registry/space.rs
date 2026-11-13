@@ -94,6 +94,12 @@ fn a_longhand_is_read_and_written_as_its_kinds_and_animated_as_its_row_says() {
             row.name()
         );
         assert_eq!(
+            access.allows(UiPropertyAccess::CLEAR),
+            valued,
+            "{}",
+            row.name()
+        );
+        assert_eq!(
             access.allows(UiPropertyAccess::ANIMATE),
             row.interpolation() != UiInterpolation::Discrete,
             "{}",
@@ -113,6 +119,15 @@ fn element_state_says_what_may_be_done_with_it() {
     assert_eq!(access(UiPropertyId::RECT), UiPropertyAccess::READ);
     assert!(!access(UiPropertyId::RECT).allows(UiPropertyAccess::WRITE));
     assert!(!access(UiPropertyId::EXPANDED).allows(UiPropertyAccess::READ));
+    // Only state that can hold nothing can be emptied.
+    assert!(!access(UiPropertyId::TEXT).allows(UiPropertyAccess::CLEAR));
+    for selection in [
+        UiPropertyId::SELECTED_INDEX,
+        UiPropertyId::SELECTED_KEY,
+        UiPropertyId::SELECTED_KEYS,
+    ] {
+        assert!(access(selection).allows(UiPropertyAccess::CLEAR));
+    }
     for row in STATE_PROPERTIES {
         assert!(
             !row.access.allows(UiPropertyAccess::ANIMATE),

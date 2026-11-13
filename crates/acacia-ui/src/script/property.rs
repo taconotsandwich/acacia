@@ -242,7 +242,8 @@ fn set_state(
 ///
 /// A longhand goes back to the cascade and a selection goes back to holding
 /// nothing. Other element state has no unwritten value to go back to -- an
-/// element is checked or it is not -- so clearing it is refused.
+/// element is checked or it is not -- so its row does not allow clearing and
+/// the request is refused before the element is looked at.
 pub(super) fn clear(
     store: &mut UiDocumentStore,
     element: UiElementId,
@@ -250,7 +251,7 @@ pub(super) fn clear(
 ) -> Result<bool, UiCommandError> {
     let row = row(
         property,
-        UiPropertyAccess::WRITE,
+        UiPropertyAccess::CLEAR,
         UiCommandError::PropertyNotWritable,
     )?;
     write(store, element, |state| match (row, property) {
@@ -258,6 +259,8 @@ pub(super) fn clear(
         (_, UiPropertyId::SELECTED_INDEX) => set_presentation_selected_index(state, element, None),
         (_, UiPropertyId::SELECTED_KEY) => set_presentation_selected_key(state, element, None),
         (_, UiPropertyId::SELECTED_KEYS) => set_presentation_selected_keys(state, element, &[]),
+        // A row that allows clearing and is not named above was added to
+        // the registry without a way to empty it.
         (UiProperty::State(_), _) => Err(UiCommandError::PropertyNotWritable),
     })
 }

@@ -328,13 +328,16 @@ impl UiPropertyDescriptor {
     /// What may be done with this longhand from outside the cascade.
     ///
     /// Nothing is declared twice: a longhand whose value has a canonical kind
-    /// can be written as that kind, and read as it where the row can say what
-    /// a computed style holds; one the row says how to interpolate can be
-    /// animated. No longhand is driven by a binding.
+    /// can be written as that kind and cleared back to the cascade, and read
+    /// as it where the row can say what a computed style holds; one the row
+    /// says how to interpolate can be animated. No longhand is driven by a
+    /// binding.
     pub fn access(&self) -> UiPropertyAccess {
         let mut access = UiPropertyAccess::NONE;
         if !self.kinds.is_empty() {
-            access = access.with(UiPropertyAccess::WRITE);
+            access = access
+                .with(UiPropertyAccess::WRITE)
+                .with(UiPropertyAccess::CLEAR);
             if self.read.is_some() {
                 access = access.with(UiPropertyAccess::READ);
             }

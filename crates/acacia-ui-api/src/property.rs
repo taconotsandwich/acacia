@@ -20,12 +20,17 @@ impl UiPropertyAccess {
     pub const NONE: Self = Self(0);
     /// Its value may be read back.
     pub const READ: Self = Self(1);
-    /// Its value may be written and cleared.
+    /// Its value may be written.
     pub const WRITE: Self = Self(1 << 1);
     /// An authored binding may drive it.
     pub const BIND: Self = Self(1 << 2);
     /// Its value may move between two values over time.
     pub const ANIMATE: Self = Self(1 << 3);
+    /// Its value may be taken away again, leaving the property holding
+    /// nothing: a longhand falls back to the cascade, and a selection selects
+    /// nothing. State that always holds something, as a checkbox is checked or
+    /// it is not, does not allow it.
+    pub const CLEAR: Self = Self(1 << 4);
 
     /// This access together with `other`.
     pub const fn with(self, other: Self) -> Self {
@@ -86,13 +91,14 @@ state_properties! {
     /// The value a control holds.
     VALUE = 1001, "value", [Number, String], READ | WRITE | BIND;
     /// The position of the selected item.
-    SELECTED_INDEX = 1002, "selected-index", [Integer], READ | WRITE | BIND;
+    SELECTED_INDEX = 1002, "selected-index", [Integer], READ | WRITE | CLEAR | BIND;
     /// The keys of every selected item.
-    SELECTED_KEYS = 1003, "selected-keys", [CollectionKeyList], READ | WRITE | BIND;
+    SELECTED_KEYS = 1003, "selected-keys", [CollectionKeyList],
+        READ | WRITE | CLEAR | BIND;
     /// Whether a two-state control is checked.
     CHECKED = 1004, "checked", [Boolean], READ | WRITE | BIND;
     /// The key of the selected item.
-    SELECTED_KEY = 1005, "selected-key", [CollectionKey], READ | WRITE | BIND;
+    SELECTED_KEY = 1005, "selected-key", [CollectionKey], READ | WRITE | CLEAR | BIND;
     /// Whether the element takes input.
     ENABLED = 1006, "enabled", [Boolean], READ | WRITE | BIND;
     /// Whether the element is shown.
