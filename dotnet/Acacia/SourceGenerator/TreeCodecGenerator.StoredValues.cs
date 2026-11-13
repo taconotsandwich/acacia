@@ -52,9 +52,30 @@ namespace Acacia.SourceGenerator
             }
         }
 
+        /// <summary>
+        /// How a type a <c>StoredFields.TryGet</c> call reads is read: by <see cref="Value"/>, as a
+        /// <c>[Reference]</c> object, or as whichever of the two its node holds.
+        /// </summary>
+        internal sealed class StoredValue
+        {
+            public StoredValue(string code, Shape? value, Shape? reference)
+            {
+                Code = code;
+                Value = value;
+                Reference = reference;
+            }
+
+            public string Code { get; }
+
+            public Shape? Value { get; }
+
+            public Shape? Reference { get; }
+        }
+
         internal sealed partial class ModelBuilder
         {
-            private readonly Dictionary<string, Shape> _storedValues = new Dictionary<string, Shape>(StringComparer.Ordinal);
+            private readonly Dictionary<string, KeyValuePair<ITypeSymbol, Shape>> _storedValues =
+                new Dictionary<string, KeyValuePair<ITypeSymbol, Shape>>(StringComparer.Ordinal);
 
             /// <summary>The shape of each type a <c>StoredFields.TryGet</c> call reads, and the objects it reaches.</summary>
             public void AddStoredValues(IEnumerable<ITypeSymbol> types)
@@ -63,37 +84,77 @@ namespace Acacia.SourceGenerator
                 {
                     Shape shape = ValueShape(type);
                     if (!_storedValues.ContainsKey(shape.Code))
-                        _storedValues.Add(shape.Code, shape);
+                        _storedValues.Add(shape.Code, new KeyValuePair<ITypeSymbol, Shape>(type, shape));
                 }
             }
 
             /// <summary>
-            /// The stored-value shapes with a codec, by code. One without (a type no tree field
-            /// can hold) gets no reader, and its <c>TryGet</c> call fails when it runs.
+            /// The stored values with a reader, by code. One with neither a codec nor a
+            /// <c>[Reference]</c> implementation (a type no tree field can hold) gets no reader,
+            /// and its <c>TryGet</c> call fails when it runs.
             /// </summary>
-            public List<Shape> StoredValues() =>
-                _storedValues
-                    .Where(entry => ProblemOf(entry.Value) == null)
-                    .OrderBy(entry => entry.Key, StringComparer.Ordinal)
-                    .Select(entry => entry.Value)
+            public List<StoredValue> StoredValues()
+            {
+                var values = new List<StoredValue>();
+                foreach (KeyValuePair<string, KeyValuePair<ITypeSymbol, Shape>> entry in _storedValues.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+                {
+                    Shape shape = entry.Value.Value;
+                    Shape? value = ProblemOf(shape) == null ? shape : null;
+                    Shape? reference = StoredReference(entry.Value.Key, shape);
+                    if (value != null || reference != null)
+                        values.Add(new StoredValue(entry.Key, value, reference));
+                }
+                return values;
+            }
+
+            /// <summary>
+            /// The <c>[Reference]</c> shape of a stored class or interface, which a removed
+            /// <c>[Reference]</c> field may have held: the shape of the fields that hold that base,
+            /// or else one over every implementation a <c>[Reference]</c> field holds that converts
+            /// to it. Null for any other type, or when no such implementation has a codec.
+            /// </summary>
+            private Shape? StoredReference(ITypeSymbol type, Shape value)
+            {
+                bool byValue = value.Kind == ShapeKind.Object || (value.Kind == ShapeKind.Leaf && value.Problem != null);
+                if (type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } || !byValue || !IsAccessible(type))
+                    return null;
+                if (_shapes.TryGetValue("r:" + value.Code, out Shape? own))
+                    return ProblemOf(own) == null ? own : null;
+                List<ObjectModel> implementers = _shapes.Values
+                    .Where(shape => shape.Kind == ShapeKind.Reference)
+                    .SelectMany(shape => shape.Implementers)
+                    .Where(model => model.Problem == null && Converts(model.Symbol, type))
+                    .Distinct()
+                    .OrderBy(model => model.Canonical, StringComparer.Ordinal)
                     .ToList();
+                return implementers.Count == 0 ? null : Cached(Shape.Reference(value.Code, type.CanonicalName(), implementers));
+            }
+
+            private bool Converts(ITypeSymbol from, ITypeSymbol to)
+            {
+                Microsoft.CodeAnalysis.Operations.CommonConversion conversion = _compilation.ClassifyCommonConversion(from, to);
+                return conversion.IsIdentity || (conversion.IsImplicit && conversion.IsReference);
+            }
         }
 
         internal sealed partial class Emitter
         {
             /// <summary>
             /// <c>S</c>: the reader of each type a <c>StoredFields.TryGet</c> call in this
-            /// compilation reads, which every <c>Upgrade</c> call here hands its stored fields.
+            /// compilation reads, which every <c>Upgrade</c> call here hands its stored fields. A
+            /// type stored either by value or as a <c>[Reference]</c> reads the one its node holds.
             /// </summary>
-            private void EmitStoredValueReaders(List<Shape> shapes)
+            private void EmitStoredValueReaders(List<StoredValue> values)
             {
                 _sb.AppendLine();
                 _sb.Append("        private static readonly StoredValueReaders S = new StoredValueReaders()");
-                foreach (Shape shape in shapes)
+                foreach (StoredValue stored in values)
                 {
+                    string? value = stored.Value == null ? null : Read(stored.Value, "v", Fresh(stored.Value));
+                    string? reference = stored.Reference == null ? null : Read(stored.Reference, "v", Fresh(stored.Reference));
+                    string read = value == null ? reference! : reference == null ? value : "r.IsReference(v) ? " + reference + " : " + value;
                     _sb.AppendLine();
-                    _sb.Append("            .Add<").Append(shape.Code).Append(">(static (object v, TreeReader r) => ")
-                        .Append(Read(shape, "v", Fresh(shape))).Append(')');
+                    _sb.Append("            .Add<").Append(stored.Code).Append(">(static (object v, TreeReader r) => ").Append(read).Append(')');
                 }
                 _sb.AppendLine(";");
             }

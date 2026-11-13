@@ -14,6 +14,8 @@ public class SaveReferenceOrderTests
         SaveSystem.Register<TargetSaveV1>();
         SaveSystem.Register<TargetSave>();
         SaveSystem.Register<DroppedTargetSave>();
+        SaveSystem.Register<PinnedSaveV1>();
+        SaveSystem.Register<PinnedSave>();
     }
 
     [Fact]
@@ -39,6 +41,38 @@ public class SaveReferenceOrderTests
         SlayQuest wolf = Assert.IsType<SlayQuest>(save.quests[0]);
         Assert.Equal(("wolf", 2), (wolf.target, wolf.stage));
         Assert.Same(wolf, Assert.IsType<DeliverQuest>(save.quests[1]).unlocks);
+    }
+
+    [Fact]
+    public void Upgrade_ReadsRemovedFieldsAsTheInstanceTheSaveShares()
+    {
+        var wolf = new SlayQuest { target = "wolf" };
+        byte[] written = SaveSystem.Encode(new PinnedSaveV1
+        {
+            pinned = wolf,
+            quests = { wolf },
+            recent = wolf,
+            spare = new DeliverQuest { item = "pelt" },
+        });
+
+        PinnedSave save = SaveSystem.Decode<PinnedSave>(written);
+
+        Assert.Equal("wolf", Assert.IsType<SlayQuest>(save.quests[0]).target);
+        Assert.Same(save.quests[0], save.recent);
+        Assert.Same(save.quests[0], save.pinned);
+        Assert.Equal("pelt", Assert.IsType<DeliverQuest>(save.spare).item);
+    }
+
+    [Fact]
+    public void Upgrade_ReadsARemovedRefWhoseFirstOccurrenceIsNotReadYet()
+    {
+        var wolf = new SlayQuest { target = "wolf" };
+        byte[] written = SaveSystem.Encode(new PinnedSaveV1 { pinned = wolf, recent = wolf });
+
+        PinnedSave save = SaveSystem.Decode<PinnedSave>(written);
+
+        Assert.Equal("wolf", Assert.IsType<SlayQuest>(save.recent).target);
+        Assert.Same(save.recent, save.pinned);
     }
 
     private static TargetSaveV1 OldSave()
@@ -76,5 +110,32 @@ public sealed class DroppedTargetSave : IUpgradable
 
     void IUpgradable.Upgrade(int fromVersion, StoredFields stored)
     {
+    }
+}
+
+// What an older build saved: `pinned` holds the `$id`, `recent` a `$ref` to it.
+[Serializable]
+public sealed class PinnedSaveV1
+{
+    [Reference] public QuestState? pinned;
+    [Reference] public List<QuestState> quests = new();
+    [Reference] public QuestState? recent;
+    [Reference] public QuestState? spare;
+}
+
+// `pinned`, `recent` and `spare` dropped; Upgrade reads them, `recent` first.
+[Serializable, Version(2)]
+public sealed class PinnedSave : IUpgradable
+{
+    [Reference] public List<QuestState> quests = new();
+    [NonSerialized] public QuestState? recent;
+    [NonSerialized] public QuestState? pinned;
+    [NonSerialized] public QuestState? spare;
+
+    void IUpgradable.Upgrade(int fromVersion, StoredFields stored)
+    {
+        stored.TryGet("recent", out recent);
+        stored.TryGet("pinned", out pinned);
+        stored.TryGet("spare", out spare);
     }
 }

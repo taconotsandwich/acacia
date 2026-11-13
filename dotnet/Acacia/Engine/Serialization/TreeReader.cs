@@ -128,8 +128,23 @@ public sealed class TreeReader
         }
     }
 
-    /// <summary>A reader with this one's kind of tree that reads strictly, for <see cref="StoredFields.TryGet{T}"/>.</summary>
-    internal TreeReader Strict() => new(TreeLoadMode.Strict, DataAsset, new ReferenceGraph(new Dictionary<string, object>()));
+    /// <summary>
+    /// Reads <paramref name="node"/> strictly for <see cref="StoredFields.TryGet{T}"/>, sharing this
+    /// read's <c>[Reference]</c> objects. A read that fails forgets the objects it registered.
+    /// </summary>
+    internal T ReadStored<T>(object node, Func<object, TreeReader, T> read)
+    {
+        int registered = _graph.Count;
+        try
+        {
+            return read(node, new TreeReader(TreeLoadMode.Strict, DataAsset, _graph));
+        }
+        catch (Exception error) when (IsValueError(error))
+        {
+            _graph.Rollback(registered);
+            throw;
+        }
+    }
 
     private static string? VersionProblem(object stored, int current, out int version)
     {
@@ -258,6 +273,14 @@ public sealed class TreeReader
     }
 
     /// <summary>
+    /// True when <paramref name="node"/> holds a <c>[Reference]</c> object: a <c>$ref</c>, or a
+    /// first occurrence, which names its implementation with <c>$type</c>, or <c>type</c> in a data asset.
+    /// </summary>
+    public bool IsReference(object node) =>
+        node is Dictionary<string, object> table &&
+        (DataAsset ? table.ContainsKey(DataTypeKey) : table.ContainsKey(TreeWriter.RefKey) || table.ContainsKey(TreeWriter.TypeKey));
+
+    /// <summary>
     /// The canonical type name of a <c>[Reference]</c> object's first occurrence. A data asset
     /// names it with <c>type</c>, matched against <paramref name="names"/>: the short and the
     /// canonical name of each implementation, in pairs. A name that matches none is returned
@@ -346,7 +369,11 @@ public sealed class TreeReader
     private sealed class ReferenceGraph(Dictionary<string, object> root)
     {
         private readonly Dictionary<long, (object Value, Dictionary<string, object> Table)> _objects = new();
+        private readonly List<long> _order = new();
         private Dictionary<long, Dictionary<string, object>>? _sites;
+
+        /// <summary>How many objects are registered.</summary>
+        public int Count => _order.Count;
 
         public bool TryGet(long id, [MaybeNullWhen(false)] out object value, [MaybeNullWhen(false)] out Dictionary<string, object> table)
         {
@@ -356,7 +383,21 @@ public sealed class TreeReader
         }
 
         /// <summary>Registers <paramref name="value"/>, read from <paramref name="table"/>; false when the id is taken.</summary>
-        public bool TryAdd(long id, object value, Dictionary<string, object> table) => _objects.TryAdd(id, (value, table));
+        public bool TryAdd(long id, object value, Dictionary<string, object> table)
+        {
+            if (!_objects.TryAdd(id, (value, table)))
+                return false;
+            _order.Add(id);
+            return true;
+        }
+
+        /// <summary>Forgets the objects registered after the first <paramref name="count"/>.</summary>
+        public void Rollback(int count)
+        {
+            for (int index = _order.Count - 1; index >= count; index--)
+                _objects.Remove(_order[index]);
+            _order.RemoveRange(count, _order.Count - count);
+        }
 
         /// <summary>
         /// The table anywhere in the tree whose <c>$id</c> is <paramref name="id"/>, or null.
