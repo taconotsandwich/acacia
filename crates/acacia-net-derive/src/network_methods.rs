@@ -2,8 +2,6 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{FnArg, ImplItem, ItemImpl, LitStr, Pat, ReturnType, Type, spanned::Spanned};
 
-use crate::wire_type::wire_shape;
-
 pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
     if item.trait_.is_some()
         || !item.generics.params.is_empty()
@@ -178,10 +176,15 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                     "RPC argument names cannot start with __",
                 ));
             }
-            shapes.push(wire_shape(
-                &argument.ty,
-                &quote!(::acacia_net::rpc::wire::Top),
-            )?);
+            let ty = &argument.ty;
+            if let Type::Reference(_) = &**ty {
+                return Err(syn::Error::new_spanned(
+                    ty,
+                    "RPC arguments must be owned postcard values",
+                ));
+            }
+            // The argument's own NetWire impl names it, whatever it is called.
+            shapes.push(quote!(<#ty as ::acacia_net::rpc::wire::NetWire>::SHAPE));
             args.push(pattern.ident.clone());
             types.push(argument.ty.clone());
         }

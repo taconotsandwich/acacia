@@ -32,3 +32,26 @@
 //!     N18 N19 N20 N21 N22 N23 N24 N25 N26 N27 N28 N29 N30 N31 N32 N33
 //! );
 //! ```
+//!
+//! A `Vec` directly inside a `Vec`, which C# cannot send either:
+//!
+//! ```compile_fail,E0080
+//! #[derive(acacia_net::rpc::wire::NetWire)]
+//! struct Grid {
+//!     cells: Vec<Vec<u32>>,
+//! }
+//! ```
+//!
+//! A field whose type has no `NetWire` impl, whatever it is called:
+//!
+//! ```compile_fail,E0277
+//! #[derive(serde::Serialize, serde::Deserialize)]
+//! struct Vec2 {
+//!     x: f32,
+//! }
+//!
+//! #[derive(acacia_net::rpc::wire::NetWire)]
+//! struct Plot {
+//!     at: Vec2,
+//! }
+//! ```

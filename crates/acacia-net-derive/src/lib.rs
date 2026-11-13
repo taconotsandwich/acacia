@@ -26,7 +26,6 @@ use syn::{Data, DeriveInput, Fields, parse_macro_input};
 
 mod net_wire;
 mod network_methods;
-mod wire_type;
 
 /// Derive `NetWire` for a struct with named fields or a fieldless enum, so
 /// RPCs can exchange it with C# peers. The derive writes the serde impls;

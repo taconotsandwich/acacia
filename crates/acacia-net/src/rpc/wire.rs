@@ -1,10 +1,12 @@
-//! How Rust RPC argument types meet the C# wire. A type that implements
-//! [`NetWire`] names its layout in the RPC signature exactly as the C#
-//! generator names the matching C# type, and its serde encoding through
-//! postcard is byte-identical to the C# codec. `#[derive(NetWire)]` covers
-//! structs with named fields and fieldless enums, and with
-//! `#[net_wire(flags)]` a fieldless enum C# declares `[Flags]`, sent as
-//! [`Flags`]; the engine types C# scripts send are implemented here.
+//! How Rust RPC argument types meet the C# wire. Every RPC argument and every
+//! field of a derived struct implements [`NetWire`], which names its layout
+//! in the RPC signature exactly as the C# generator names the matching C#
+//! type; its serde encoding through postcard is byte-identical to the C#
+//! codec. `#[derive(NetWire)]` covers structs with named fields and fieldless
+//! enums, and with `#[net_wire(flags)]` a fieldless enum C# declares
+//! `[Flags]`, sent as [`Flags`]. The primitives, `String`, `Vec`, `Option`,
+//! `Box`, the glam types and the engine types C# scripts send are
+//! implemented here, so a type is named by its impl, never by its name.
 //!
 //! Derived structs may hold themselves or each other through a `Vec` or
 //! `Option`, as a tree does. The signature names a repeat `back<N>` as C#
@@ -49,6 +51,11 @@ pub const MAX_SIGNATURE_BYTES: usize = 16 * 1024;
 /// a struct building its fields' shapes at `L`, and every type's shape at
 /// [`Floor`] is [`WireShape::Floor`]. That bounds the shapes of structs that
 /// hold each other; RPCs use [`Top`].
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no C# layout to send in an RPC",
+    label = "does not implement NetWire",
+    note = "derive NetWire for a struct with named fields or a fieldless enum"
+)]
 pub trait NetWire<L = Top>: Serialize + for<'de> Deserialize<'de> {
     const SHAPE: &'static WireShape;
 }
@@ -142,7 +149,7 @@ engine_types! {
     Matrix4x4([f32; 16]) = "matrix4x4";
 }
 
-macro_rules! foreign_types {
+macro_rules! named_types {
     ($($ty:ty = $signature:literal;)*) => {$(
         impl<L> NetWire<Up<L>> for $ty {
             const SHAPE: &'static WireShape = &WireShape::Text($signature);
@@ -150,7 +157,19 @@ macro_rules! foreign_types {
     )*};
 }
 
-foreign_types! {
+named_types! {
+    u8 = "u8";
+    i8 = "i8";
+    u16 = "u16";
+    i16 = "i16";
+    u32 = "u32";
+    i32 = "i32";
+    u64 = "u64";
+    i64 = "i64";
+    f32 = "f32";
+    f64 = "f64";
+    bool = "bool";
+    String = "string";
     acacia_core::AssetId = "assetref";
     uuid::Uuid = "guid";
     glam::Vec2 = "vector2";
@@ -159,4 +178,19 @@ foreign_types! {
     glam::Quat = "quaternion";
     glam::IVec2 = "vector2int";
     glam::IVec3 = "vector3int";
+}
+
+/// A C# array or `List<T>`.
+impl<L, T: NetWire<Up<L>>> NetWire<Up<L>> for Vec<T> {
+    const SHAPE: &'static WireShape = &WireShape::Seq(T::SHAPE);
+}
+
+/// A C# `Nullable<T>`.
+impl<L, T: NetWire<Up<L>>> NetWire<Up<L>> for Option<T> {
+    const SHAPE: &'static WireShape = &WireShape::Option(T::SHAPE);
+}
+
+/// The boxed value, as postcard encodes it.
+impl<L, T: NetWire<Up<L>>> NetWire<Up<L>> for Box<T> {
+    const SHAPE: &'static WireShape = T::SHAPE;
 }

@@ -159,6 +159,10 @@ const fn write(
             false
         }
         WireShape::Seq(element) => {
+            assert!(
+                !matches!(element, WireShape::Seq(_)),
+                "a Vec directly inside a Vec cannot be sent; wrap the inner Vec in a struct"
+            );
             out.push(b"seq<");
             let reaches = write(element, open, indirection + 1, out);
             out.push(b">");

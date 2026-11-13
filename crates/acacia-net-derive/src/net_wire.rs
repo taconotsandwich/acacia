@@ -17,8 +17,6 @@ use proc_macro2::{Group, TokenStream, TokenTree};
 use quote::{format_ident, quote};
 use syn::{Attribute, Data, DeriveInput, Expr, ExprLit, Fields, Ident, Lit, LitStr};
 
-use crate::wire_type::wire_shape;
-
 pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
         return Err(syn::Error::new_spanned(
@@ -126,11 +124,7 @@ fn expand_struct(
         let shapes = fields
             .iter()
             .zip(&types)
-            .map(|((_, name, _), ty)| {
-                let shape = wire_shape(ty, &below)?;
-                Ok(quote!((#name, #shape)))
-            })
-            .collect::<syn::Result<Vec<_>>>()?;
+            .map(|((_, name, _), ty)| quote!((#name, <#ty as #wire::NetWire<#below>>::SHAPE)));
         levels.push(quote! {
             impl #wire::NetWire<#wire::Up<#below>> for #ident {
                 const SHAPE: &'static #wire::WireShape = {

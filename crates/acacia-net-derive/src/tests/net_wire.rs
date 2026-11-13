@@ -12,10 +12,6 @@ fn types_without_a_c_sharp_layout_are_rejected() {
         ("enum Computed { High = 1 << 2 }", "integer literals"),
         ("enum Wide { Max = 4294967295, Past }", "integer literals"),
         (
-            "struct Grid { cells: Vec<Vec<u32>> }",
-            "Vec directly inside a Vec",
-        ),
-        (
             "struct Named { #[net_wire(rename = \"X\")] x: u32 }",
             "expected `name",
         ),
@@ -50,9 +46,9 @@ fn signatures_use_the_c_sharp_names_and_values() {
     // cannot name it.
     assert_eq!(expanded.matches("impl NetWire < Up <").count(), 33);
     for field in [
-        "(\"Value\" , & WireShape :: Text (\"i32\"))",
-        "(\"Kids\" , & WireShape :: Seq (< Node as NetWire < Floor >> :: SHAPE))",
-        "(\"Parent\" , & WireShape :: Option (< Node as NetWire < Floor >> :: SHAPE))",
+        "(\"Value\" , < i32 as NetWire < Floor >> :: SHAPE)",
+        "(\"Kids\" , < Vec < Node > as NetWire < Floor >> :: SHAPE)",
+        "(\"Parent\" , < Option < Box < Node > > as NetWire < Floor >> :: SHAPE)",
     ] {
         assert!(expanded.contains(field), "{field}: {expanded}");
     }

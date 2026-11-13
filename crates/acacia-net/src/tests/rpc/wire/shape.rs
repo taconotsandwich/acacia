@@ -62,3 +62,18 @@ fn a_struct_that_holds_itself_directly_cannot_be_named() {
 fn a_struct_past_the_nesting_cap_cannot_be_named() {
     reaches_itself(holding("deep", &WireShape::Floor));
 }
+
+#[test]
+#[should_panic(expected = "a Vec directly inside a Vec cannot be sent")]
+fn a_sequence_directly_inside_a_sequence_cannot_be_named() {
+    rpc_signature_text(&[seq(seq(UNIT))]);
+}
+
+#[test]
+fn a_sequence_inside_an_option_or_struct_inside_a_sequence_can_be_named() {
+    let text = rpc_signature_text(&[seq(option(seq(UNIT))), seq(holding("grid", seq(UNIT)))]);
+    assert_eq!(
+        text,
+        "acacia.rpc:seq<option<seq<i32>>>,seq<struct<Inner:seq<i32>>>"
+    );
+}
