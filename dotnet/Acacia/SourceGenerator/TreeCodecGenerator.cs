@@ -36,7 +36,7 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// The codecs of <paramref name="compilation"/>, or null when it has none or does not
         /// reference the engine; adds an error to <paramref name="diagnostics"/> for each data
-        /// asset or window without a codec and each old name already in use.
+        /// asset or window without a codec, each version below 1 and each old name already in use.
         /// <paramref name="storedValues"/> are the types the compilation's
         /// <c>StoredFields.TryGet</c> calls read.
         /// </summary>
@@ -53,6 +53,7 @@ namespace Acacia.SourceGenerator
             diagnostics.AddRange(DataAssetDiagnostics(builder.Objects));
             diagnostics.AddRange(DataAssetReferenceDiagnostics(builder.Objects));
             diagnostics.AddRange(WindowDiagnostics(builder.Objects));
+            diagnostics.AddRange(VersionDiagnostics(builder.Objects));
             diagnostics.AddRange(FormerNameDiagnostics(compilation, builder.Objects));
             return objects.Count == 0 ? null : new Emitter().Emit(objects, builder.StoredValues());
         }
