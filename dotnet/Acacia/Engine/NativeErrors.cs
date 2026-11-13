@@ -24,22 +24,29 @@ internal static class NativeErrors
         return string.IsNullOrEmpty(detail) ? message : $"{message} ({detail})";
     }
 
-    internal static string? TakeLastError()
+    internal static unsafe string? TakeLastError() =>
+        TakeLastError(&NativeMethods.acacia_get_last_error, &NativeMethods.acacia_clear_error);
+
+    /// <summary>
+    /// Read and clear a native library's last error; null when none is set.
+    /// <paramref name="read"/> follows <c>acacia_get_last_error</c>: it returns the
+    /// message size including its NUL terminator (1 when no error is set) and writes
+    /// nothing when the buffer is smaller than that.
+    /// </summary>
+    internal static unsafe string? TakeLastError(delegate*<IntPtr, int, int> read, delegate*<void> clear)
     {
-        unsafe
+        Span<byte> buffer = stackalloc byte[1024];
+        int size;
+        while (true)
         {
-            Span<byte> buffer = stackalloc byte[1024];
-            int len;
             fixed (byte* ptr = buffer)
-            {
-                len = NativeMethods.acacia_get_last_error((IntPtr)ptr, buffer.Length);
-            }
-            NativeMethods.acacia_clear_error();
-
-            if (len <= 0)
-                return null;
-
-            return RuntimeReferenceGuards.StrictUtf8.GetString(buffer[..Math.Min(len, buffer.Length)]);
+                size = read((IntPtr)ptr, buffer.Length);
+            if (size <= buffer.Length)
+                break;
+            buffer = new byte[size];
         }
+        clear();
+
+        return size <= 1 ? null : RuntimeReferenceGuards.StrictUtf8.GetString(buffer[..(size - 1)]);
     }
 }
