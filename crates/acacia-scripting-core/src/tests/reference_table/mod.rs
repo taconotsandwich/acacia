@@ -67,6 +67,7 @@ fn fixture_metadata() -> FieldMapMetadata {
     let aggregate_layout = vec![AggregateLeaf {
         path: "Child".to_owned(),
         tag: FIELD_TAG_REFERENCE_RID,
+        former_names: Vec::new(),
     }];
     let dynamic_fields = vec![
         direct_dynamic("Scalar", DynamicFieldKind::Scalar),

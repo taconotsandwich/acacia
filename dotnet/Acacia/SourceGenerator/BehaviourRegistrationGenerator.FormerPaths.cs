@@ -14,14 +14,18 @@ namespace Acacia.SourceGenerator
         /// one, the last segment varying fastest. A former name holding a dot is skipped, since it
         /// would read as a deeper path.
         /// </summary>
-        private static IReadOnlyList<string> FormerPaths(IReadOnlyList<IFieldSymbol> segments)
+        private static IReadOnlyList<string> FormerPaths(IReadOnlyList<IFieldSymbol> segments) =>
+            FormerPaths(segments.Select(segment =>
+                new PathSegment(segment.Name, GeneratorTypes.FormerNames(segment))));
+
+        private static IReadOnlyList<string> FormerPaths(IEnumerable<PathSegment> segments)
         {
             List<string> paths = new List<string> { string.Empty };
             bool renamed = false;
-            foreach (IFieldSymbol segment in segments)
+            foreach (PathSegment segment in segments)
             {
                 string[] names = new[] { segment.Name }
-                    .Concat(GeneratorTypes.FormerNames(segment).Where(name => name.IndexOf('.') < 0))
+                    .Concat(segment.FormerNames.Where(name => name.IndexOf('.') < 0))
                     .Distinct(StringComparer.Ordinal)
                     .ToArray();
                 renamed |= names.Length > 1;
@@ -33,6 +37,20 @@ namespace Acacia.SourceGenerator
                 return Array.Empty<string>();
             paths.RemoveAt(0);
             return paths;
+        }
+
+        /// <summary>One member on a native field path: its current name and its <c>[FormerlyNamed]</c> names.</summary>
+        private readonly struct PathSegment
+        {
+            public PathSegment(string name, IReadOnlyList<string> formerNames)
+            {
+                Name = name;
+                FormerNames = formerNames;
+            }
+
+            public string Name { get; }
+
+            public IReadOnlyList<string> FormerNames { get; }
         }
 
         /// <summary>

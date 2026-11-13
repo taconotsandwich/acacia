@@ -220,9 +220,10 @@ public sealed partial class Tier1FieldWeavePass
         var layout = new List<ManifestLayoutLeaf>();
         foreach (JsonElement leafElement in layoutElement.EnumerateArray())
         {
-            RequireExactProperties(
+            RequireProperties(
                 leafElement,
                 $"ECS {propertyName} leaf in {fullName}",
+                ["formerNames"],
                 "path",
                 "tag",
                 "referenceContract");

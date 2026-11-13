@@ -95,6 +95,8 @@ pub const MAX_REFERENCE_RID: u64 = i64::MAX as u64;
 pub struct AggregateLeaf {
     pub path: String,
     pub tag: u8,
+    /// Dotted paths this leaf was stored under before a `[FormerlyNamed]` rename.
+    pub former_names: Vec<String>,
 }
 
 /// One concrete, factory-eligible implementation accepted by a reference

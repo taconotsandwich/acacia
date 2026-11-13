@@ -40,7 +40,11 @@ internal static partial class ShippedMetadataCanonicalizer
                 tag == ReferenceRidTag,
                 $"dynamic field '{owner}.{field}' {role} leaf '{path}'",
                 contracts);
-            result[index] = new CanonicalAggregateLeaf(path, tag, contract);
+            result[index] = new CanonicalAggregateLeaf(
+                path,
+                tag,
+                contract,
+                leaf.FormerNames ?? Array.Empty<string>());
         }
         return result;
     }

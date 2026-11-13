@@ -123,6 +123,7 @@ pub(super) fn aggregate_layout(path: &str) -> Vec<AggregateLeaf> {
     vec![AggregateLeaf {
         path: path.to_string(),
         tag: DYNAMIC_TAG_I32,
+        former_names: Vec::new(),
     }]
 }
 

@@ -96,10 +96,12 @@ fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
                 AggregateLeaf {
                     path: "Nested.Count".into(),
                     tag: DYNAMIC_TAG_I32,
+                    former_names: Vec::new(),
                 },
                 AggregateLeaf {
                     path: "Nested.Payload".into(),
                     tag: FIELD_TAG_REFERENCE_RID,
+                    former_names: Vec::new(),
                 },
             ],
             key_layout: Vec::new(),
@@ -331,6 +333,7 @@ fn write_layout(data: &mut Vec<u8>, layout: &[AggregateLeaf]) {
         data.extend_from_slice(&u16::MAX.to_le_bytes());
         data.extend_from_slice(&(leaf.path.len() as u16).to_le_bytes());
         data.extend_from_slice(leaf.path.as_bytes());
+        write_test_strings(data, &leaf.former_names);
     }
 }
 
@@ -398,6 +401,7 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
                 element_layout: vec![AggregateLeaf {
                     path: "Ability".into(),
                     tag: FIELD_TAG_REFERENCE_RID,
+                    former_names: Vec::new(),
                 }],
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -539,6 +543,7 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
     data.push(FIELD_TAG_REFERENCE_RID);
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Ability");
+    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
 

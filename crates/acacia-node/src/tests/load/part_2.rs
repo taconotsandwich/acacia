@@ -151,22 +151,41 @@ const REFERENCE_SCRIPT_NAME: &str = "Game.ReferenceHolder";
 
 #[cfg(feature = "scripting")]
 fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::FieldMapResource {
+    reference_holder_field_map(missing_type_reference_metadata())
+}
+
+#[cfg(feature = "scripting")]
+fn reference_holder_field_map(
+    metadata: acacia_scripting_core::field_map::FieldMapMetadata,
+) -> acacia_scripting_core::field_map::FieldMapResource {
+    let mut field_map = acacia_scripting_core::field_map::FieldMapResource::from_metadata(
+        acacia_scripting_core::field_map::seal_field_map_metadata_layout_fingerprints(metadata)
+            .unwrap(),
+    );
+    field_map.register_name(REFERENCE_SCRIPT_NAME.to_string(), REFERENCE_SCRIPT_TYPE);
+    field_map
+}
+
+#[cfg(feature = "scripting")]
+fn missing_type_reference_metadata() -> acacia_scripting_core::field_map::FieldMapMetadata {
     use acacia_scripting_core::field_map::{
-        seal_field_map_metadata_layout_fingerprints, AggregateLeaf, DynamicFieldDefault,
-        DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry,
-        FieldMapMetadata, FieldMapResource, ReferenceBinding, ReferenceContract,
-        ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
-        SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_I32, FIELD_TAG_REFERENCE_RID,
+        AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
+        DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata, ReferenceBinding,
+        ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer,
+        ReferenceTypeEntry, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_I32,
+        FIELD_TAG_REFERENCE_RID,
     };
 
     let aggregate_layout = vec![
         AggregateLeaf {
             path: "Target".to_string(),
             tag: FIELD_TAG_REFERENCE_RID,
+            former_names: Vec::new(),
         },
         AggregateLeaf {
             path: "Marker".to_string(),
             tag: DYNAMIC_TAG_I32,
+            former_names: Vec::new(),
         },
     ];
     let array = DynamicFieldEntry { former_names: Vec::new(),
@@ -235,7 +254,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
     };
     let reference_dynamic = vec![array, list, lookup, set];
     let script_dynamic = vec![aggregate_set, targets];
-    let metadata = FieldMapMetadata {
+    FieldMapMetadata {
         script_types: vec![FieldBlobEntry {
             network_schema_id: 0,
             type_id: REFERENCE_SCRIPT_TYPE,
@@ -393,12 +412,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                 contract_id: ReferenceContractId(1),
             },
         ],
-    };
-    let mut field_map = FieldMapResource::from_metadata(
-        seal_field_map_metadata_layout_fingerprints(metadata).unwrap(),
-    );
-    field_map.register_name(REFERENCE_SCRIPT_NAME.to_string(), REFERENCE_SCRIPT_TYPE);
-    field_map
+    }
 }
 
 #[cfg(feature = "scripting")]

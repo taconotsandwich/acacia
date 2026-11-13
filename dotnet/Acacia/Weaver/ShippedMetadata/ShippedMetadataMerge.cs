@@ -358,6 +358,7 @@ public static partial class ShippedMetadataCompiler
             writer.Write(leaf.Tag);
             WriteContractId(writer, leaf.ReferenceContract, contractIds);
             WriteString(writer, leaf.Path, "aggregate leaf path");
+            WriteFormerNames(writer, leaf.FormerNames, $"aggregate leaf '{leaf.Path}'");
         }
     }
 

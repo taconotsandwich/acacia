@@ -87,6 +87,87 @@ public partial class SourceGeneratorTests
         Assert.False(vitals["Armor"].TryGetProperty("formerNames", out _));
     }
 
+    [Fact]
+    public void NativeFormerNames_ReachAggregateLeavesAndReferenceTypeFields()
+    {
+        const string userCode = """
+            using System;
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace RenamedGame
+            {
+                [Serializable]
+                public struct Inner
+                {
+                    [FormerlyNamed("Amount")] public int Value;
+                }
+
+                [Serializable]
+                public struct Entry
+                {
+                    [FormerlyNamed("Old")] public Inner Nested;
+                    public int Count;
+                    [FormerlyNamed("Count")] public int Total;
+                }
+
+                public interface IAbility
+                {
+                }
+
+                [Serializable]
+                public sealed class Ability : IAbility
+                {
+                    [FormerlyNamed("Strength")] public int Power;
+                    [FormerlyNamed("Charges")] public List<int> Levels = new List<int>();
+                }
+
+                public partial class RenamedListScript : AcaciaScript
+                {
+                    public List<Entry> Entries = new List<Entry>();
+                    [Reference] public IAbility Ability;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        string manifestSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(manifestSource, "Json"));
+        JsonElement script = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
+        Dictionary<string, JsonElement> leaves = script.GetProperty("dynamicFields")
+            .EnumerateArray()
+            .Single(field => field.GetProperty("name").GetString() == "Entries")
+            .GetProperty("elementLayout")
+            .EnumerateArray()
+            .ToDictionary(leaf => leaf.GetProperty("path").GetString()!);
+
+        Assert.Equal(
+            new[] { "Nested.Amount", "Old.Value", "Old.Amount" },
+            JsonStrings(leaves["Nested.Value"], "formerNames"));
+        Assert.False(leaves["Count"].TryGetProperty("formerNames", out _));
+        Assert.False(leaves["Total"].TryGetProperty("formerNames", out _));
+
+        JsonElement ability = Assert.Single(manifest.RootElement.GetProperty("referenceTypes").EnumerateArray());
+        Assert.Equal(
+            new[] { "Strength" },
+            JsonStrings(FieldsByName(ability.GetProperty("fixedFields"))["Power"], "formerNames"));
+        Assert.Equal(
+            new[] { "Charges" },
+            JsonStrings(FieldsByName(ability.GetProperty("dynamicFields"))["Levels"], "formerNames"));
+    }
+
     private static Dictionary<string, JsonElement> FieldsByName(JsonElement fields) =>
         fields.EnumerateArray().ToDictionary(field => field.GetProperty("name").GetString()!);
 }

@@ -43,6 +43,43 @@ fn renamed_native_fields_read_their_former_keys_and_save_the_current_ones() {
         ["Vitals.hp", "OldVitals.Health", "OldVitals.hp"]
     );
     assert_eq!(former("Score"), ["OldScore"]);
+    assert_eq!(former("Points"), ["OldPoints"]);
+    let points = entry
+        .dynamic_fields
+        .iter()
+        .find(|field| field.name == "Points")
+        .expect("woven field map must contain Points");
+    let leaf_former = |path: &str| -> Vec<String> {
+        points
+            .element_layout
+            .iter()
+            .find(|leaf| leaf.path == path)
+            .map(|leaf| leaf.former_names.clone())
+            .unwrap_or_else(|| panic!("Points must lay out the element leaf {path}"))
+    };
+    assert_eq!(leaf_former("X"), ["x"]);
+    assert!(leaf_former("Y").is_empty());
+    let ability = field_map
+        .reference_type_by_name("ScriptTestAssembly.RenamedAbility")
+        .expect("real Weaver output must contain the RenamedAbility reference type");
+    let power = ability
+        .field_blob
+        .fields
+        .iter()
+        .find(|field| field.name == "Power");
+    assert_eq!(
+        power.map(|field| field.former_names.as_slice()),
+        Some(&["Strength".to_string()][..])
+    );
+    let name = ability
+        .field_blob
+        .dynamic_fields
+        .iter()
+        .find(|field| field.name == "Name");
+    assert_eq!(
+        name.map(|field| field.former_names.as_slice()),
+        Some(&["Label".to_string()][..])
+    );
 
     let toml = format!(
         r#"[node_file]
@@ -61,6 +98,7 @@ OldTitle = "old"
 "OldVitals.hp" = 42
 Score = 3
 OldScore = 99
+OldPoints = [{{ x = 5, Y = 6 }}, {{ X = 7, x = 70, Y = 8 }}]
 "#,
         uuid::Uuid::new_v4(),
         uuid::Uuid::new_v4(),
@@ -110,8 +148,14 @@ OldScore = 99
     })
     .expect("no world is bound");
 
-    let saved = acacia_node::save_node(&world, &registry, uuid::Uuid::new_v4(), "Renamed", &[entity])
-        .expect("the renamed script node must save");
+    let saved = acacia_node::save_node(
+        &world,
+        &registry,
+        uuid::Uuid::new_v4(),
+        "Renamed",
+        &[entity],
+    )
+    .expect("the renamed script node must save");
     let script = saved.nodes[0]
         .scripts
         .get(type_name)
@@ -128,8 +172,41 @@ OldScore = 99
         Some(3),
         "the current key wins over a former one"
     );
-    for old in ["OldLevel", "OldTitle", "OldVitals", "OldVitals.hp", "OldScore"] {
-        assert!(!script.contains_key(old), "save must drop the former key {old}");
+    let points = script
+        .get("Points")
+        .and_then(|value| value.as_array())
+        .expect("the saved node must store Points under its current key");
+    let points = points
+        .iter()
+        .map(|point| {
+            let point = point.as_table().expect("a saved Points element is a table");
+            let mut keys = point.keys().map(String::as_str).collect::<Vec<_>>();
+            keys.sort_unstable();
+            assert_eq!(
+                keys,
+                ["X", "Y"],
+                "save writes the current element leaf keys"
+            );
+            (point["X"].as_integer(), point["Y"].as_integer())
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        points,
+        [(Some(5), Some(6)), (Some(7), Some(8))],
+        "a former leaf key fills the renamed leaf, and the current key wins"
+    );
+    for old in [
+        "OldLevel",
+        "OldTitle",
+        "OldVitals",
+        "OldVitals.hp",
+        "OldScore",
+        "OldPoints",
+    ] {
+        assert!(
+            !script.contains_key(old),
+            "save must drop the former key {old}"
+        );
     }
 
     acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {

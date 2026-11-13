@@ -303,38 +303,45 @@ namespace Acacia.SourceGenerator
             sb.Append('[');
             if (category == "serializable" && fields != null)
             {
-                bool first = true;
-                AppendAggregateLayoutLeavesJson(sb, fields, string.Empty, ref first);
+                List<(string Path, PathSegment[] Segments, SerializableFieldInfo Field)> leaves =
+                    new List<(string, PathSegment[], SerializableFieldInfo)>();
+                CollectAggregateLayoutLeaves(fields, Array.Empty<PathSegment>(), leaves);
+                FormerPathClaims formerClaims = new FormerPathClaims(leaves.Select(leaf => leaf.Path));
+                for (int i = 0; i < leaves.Count; i++)
+                {
+                    if (i > 0)
+                        sb.Append(',');
+                    SerializableFieldInfo field = leaves[i].Field;
+                    sb.Append('{');
+                    AppendJsonProperty(sb, "path", leaves[i].Path);
+                    sb.Append(",\"tag\":");
+                    sb.Append(DynamicElementTag(field.Category, field.EnumUnderlyingType)
+                        .ToString(CultureInfo.InvariantCulture));
+                    sb.Append(",\"referenceContract\":");
+                    AppendReferenceContractJson(sb, field.ReferenceContract);
+                    AppendFormerNamesJson(sb, formerClaims.Claim(FormerPaths(leaves[i].Segments)));
+                    sb.Append('}');
+                }
             }
             sb.Append(']');
         }
 
-        private static void AppendAggregateLayoutLeavesJson(
-            StringBuilder sb,
+        private static void CollectAggregateLayoutLeaves(
             List<SerializableFieldInfo> fields,
-            string prefix,
-            ref bool first)
+            PathSegment[] prefix,
+            List<(string Path, PathSegment[] Segments, SerializableFieldInfo Field)> leaves)
         {
             foreach (SerializableFieldInfo field in fields)
             {
-                string path = prefix.Length == 0 ? field.Name : prefix + "." + field.Name;
+                PathSegment[] segments = prefix
+                    .Concat(new[] { new PathSegment(field.Name, field.FormerNames) })
+                    .ToArray();
                 if (field.Category == "serializable" && field.SubFields != null)
                 {
-                    AppendAggregateLayoutLeavesJson(sb, field.SubFields, path, ref first);
+                    CollectAggregateLayoutLeaves(field.SubFields, segments, leaves);
                     continue;
                 }
-
-                if (!first)
-                    sb.Append(',');
-                first = false;
-                sb.Append('{');
-                AppendJsonProperty(sb, "path", path);
-                sb.Append(",\"tag\":");
-                sb.Append(DynamicElementTag(field.Category, field.EnumUnderlyingType)
-                    .ToString(CultureInfo.InvariantCulture));
-                sb.Append(",\"referenceContract\":");
-                AppendReferenceContractJson(sb, field.ReferenceContract);
-                sb.Append('}');
+                leaves.Add((string.Join(".", segments.Select(segment => segment.Name)), segments, field));
             }
         }
 

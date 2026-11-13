@@ -80,6 +80,7 @@ pub(crate) fn write_aggregate_layout(data: &mut Vec<u8>, layout: &[AggregateLeaf
         data.extend_from_slice(&u16::MAX.to_le_bytes());
         data.extend_from_slice(&(leaf.path.len() as u16).to_le_bytes());
         data.extend_from_slice(leaf.path.as_bytes());
+        write_former_names(data, &leaf.former_names);
     }
 }
 

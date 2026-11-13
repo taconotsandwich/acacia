@@ -78,3 +78,69 @@ fn field_map_v1_rejects_former_names_that_collide_with_stored_paths() {
         );
     }
 }
+
+fn aggregate_former_entry(leaf_former: &[&str]) -> FieldBlobEntry {
+    let leaf = |path: &str, former_names: Vec<String>| AggregateLeaf {
+        path: path.into(),
+        tag: DYNAMIC_TAG_I32,
+        former_names,
+    };
+    crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0xF0F1,
+        layout_fingerprint: 0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::List,
+            replication: Default::default(),
+            element_tag: DYNAMIC_TAG_AGGREGATE,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Points".into(),
+            former_names: Vec::new(),
+            element_layout: vec![
+                leaf(
+                    "Point.X",
+                    leaf_former.iter().map(|name| (*name).into()).collect(),
+                ),
+                leaf("Point.Y", Vec::new()),
+            ],
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
+        }],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Points".into(),
+            bytes: 0i32.to_le_bytes().to_vec(),
+        }],
+    })
+    .expect("seal aggregate former-name fixture")
+}
+
+#[test]
+fn field_map_v1_round_trips_aggregate_leaf_former_names_outside_the_layout_identity() {
+    let entry = aggregate_former_entry(&["Point.x", "Spot.X"]);
+    let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
+    let layout = &parsed.script_types[0].dynamic_fields[0].element_layout;
+    assert_eq!(layout[0].former_names, ["Point.x", "Spot.X"]);
+    assert!(layout[1].former_names.is_empty());
+
+    let unnamed = aggregate_former_entry(&[]);
+    assert_eq!(entry.layout_fingerprint, unnamed.layout_fingerprint);
+    assert_eq!(entry.network_schema_id, unnamed.network_schema_id);
+
+    for (former, expected) in [
+        (&["Point.Y"][..], "claimed more than once"),
+        (&["Point"][..], "prefix collision"),
+        (&["Point..x"][..], "invalid canonical path"),
+    ] {
+        let error = parse_field_map(&build_field_map_bin(&[aggregate_former_entry(former)]))
+            .unwrap_err();
+        assert!(
+            error.to_string().contains(expected),
+            "{former:?}: unexpected error {error}"
+        );
+    }
+}

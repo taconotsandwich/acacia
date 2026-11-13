@@ -419,10 +419,12 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                     AggregateLeaf {
                         path: "Target".to_owned(),
                         tag: FIELD_TAG_NODE_REF,
+                        former_names: Vec::new(),
                     },
                     AggregateLeaf {
                         path: "Weight".to_owned(),
                         tag: DYNAMIC_TAG_F32,
+                        former_names: Vec::new(),
                     },
                 ],
                 key_layout: Vec::new(),
@@ -438,6 +440,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 element_layout: vec![AggregateLeaf {
                     path: "Nested.Target".to_owned(),
                     tag: FIELD_TAG_NODE_REF,
+                    former_names: Vec::new(),
                 }],
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -453,10 +456,12 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 key_layout: vec![AggregateLeaf {
                     path: "Target".to_owned(),
                     tag: FIELD_TAG_NODE_REF,
+                    former_names: Vec::new(),
                 }],
                 value_layout: vec![AggregateLeaf {
                     path: "Nested.Target".to_owned(),
                     tag: FIELD_TAG_NODE_REF,
+                    former_names: Vec::new(),
                 }],
             },
         ],

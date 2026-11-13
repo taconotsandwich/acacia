@@ -115,7 +115,8 @@ internal sealed record CanonicalDynamicField(
 internal sealed record CanonicalAggregateLeaf(
     string Path,
     byte Tag,
-    CanonicalReferenceContract? ReferenceContract);
+    CanonicalReferenceContract? ReferenceContract,
+    IReadOnlyList<string> FormerNames);
 
 internal sealed record CanonicalReferenceContract(
     string DeclaredType,
@@ -272,6 +273,9 @@ internal sealed class ManifestAggregateLeaf
 
     [JsonPropertyName("referenceContract")]
     public ManifestReferenceContract? ReferenceContract { get; init; }
+
+    [JsonPropertyName("formerNames")]
+    public string[]? FormerNames { get; init; }
 }
 
 internal sealed class ManifestReferenceContract

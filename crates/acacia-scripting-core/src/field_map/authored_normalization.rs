@@ -15,14 +15,18 @@ pub fn canonicalize_authored_script_table(
     table: &acacia_binary::Table,
     entry: &FieldBlobEntry,
 ) -> Result<acacia_binary::Table, String> {
+    const LABEL: &str = "script field";
     let mut normalized = table.clone();
     for field in &entry.fields {
-        if let Some(value) = take_field_value(&mut normalized, &field.name, &field.former_names)? {
+        if let Some(value) =
+            take_logical_values(&mut normalized, &field.name, &field.former_names, LABEL)?
+        {
             normalized.insert(field.name.clone(), value);
         }
     }
     for field in &entry.dynamic_fields {
-        let Some(mut value) = take_field_value(&mut normalized, &field.name, &field.former_names)?
+        let Some(mut value) =
+            take_logical_values(&mut normalized, &field.name, &field.former_names, LABEL)?
         else {
             continue;
         };
@@ -32,33 +36,22 @@ pub fn canonicalize_authored_script_table(
     Ok(normalized)
 }
 
-/// Take a script field's value out of `table`: the one stored under `canonical`, else
-/// the one under the first former path stored. Every former occurrence is removed.
-fn take_field_value(
+/// Take one logical value out of `table`: the one stored under `canonical`, else the one
+/// under the first former path stored. Every former occurrence is removed.
+fn take_logical_values(
     table: &mut acacia_binary::Table,
     canonical: &str,
     former_names: &[String],
+    label: &str,
 ) -> Result<Option<acacia_binary::Value>, String> {
-    let mut value = take_logical_value(table, canonical, "script field")?;
+    let mut value = take_logical_value(table, canonical, label)?;
     for former in former_names {
-        let stored = take_logical_value(table, former, "script field")?;
+        let stored = take_logical_value(table, former, label)?;
         if value.is_none() {
             value = stored;
         }
     }
     Ok(value)
-}
-
-fn normalize_path(
-    table: &mut acacia_binary::Table,
-    canonical: &str,
-    label: &str,
-) -> Result<(), String> {
-    let Some(value) = take_logical_value(table, canonical, label)? else {
-        return Ok(());
-    };
-    table.insert(canonical.to_owned(), value);
-    Ok(())
 }
 
 fn take_logical_value(
@@ -235,11 +228,12 @@ fn normalize_role(
     };
     let mut normalized = table.clone();
     for leaf in layout {
-        normalize_path(
-            &mut normalized,
-            &leaf.path,
-            &format!("aggregate leaf in {context}"),
-        )?;
+        let label = format!("aggregate leaf in {context}");
+        if let Some(value) =
+            take_logical_values(&mut normalized, &leaf.path, &leaf.former_names, &label)?
+        {
+            normalized.insert(leaf.path.clone(), value);
+        }
     }
     *value = acacia_binary::Value::Table(normalized);
     Ok(())

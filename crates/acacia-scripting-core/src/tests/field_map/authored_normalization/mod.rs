@@ -27,6 +27,7 @@ fn entry() -> FieldBlobEntry {
             element_layout: vec![AggregateLeaf {
                 path: "Node.Id".into(),
                 tag: FIELD_TAG_NODE_REF,
+                former_names: Vec::new(),
             }],
             key_layout: vec![],
             value_layout: vec![],
@@ -85,6 +86,7 @@ fn canonicalizes_aggregate_dictionary_key_value_and_set_roles() {
         vec![AggregateLeaf {
             path: "New.Id".into(),
             tag: DYNAMIC_TAG_I32,
+            former_names: Vec::new(),
         }]
     };
     let mut entry = entry();
@@ -201,5 +203,42 @@ fn keeps_the_current_key_and_drops_former_ones_when_both_are_stored() {
     assert_eq!(
         normalized.keys().map(String::as_str).collect::<Vec<_>>(),
         ["Targets", "Vitals.Count"]
+    );
+}
+
+#[test]
+fn reads_a_renamed_aggregate_leaf_from_its_former_paths() {
+    let mut entry = entry();
+    entry.dynamic_fields[0].element_layout[0].former_names =
+        vec!["Node.Guid".into(), "Target.Id".into()];
+    let table: acacia_binary::Table = toml::from_str(
+        r#"
+            Targets = [
+                { Target = { Id = "00000000-0000-0000-0000-000000000001" }, Extra = 1 },
+                { "Node.Id" = "00000000-0000-0000-0000-000000000002", "Node.Guid" = "00000000-0000-0000-0000-000000000003" },
+            ]
+        "#,
+    )
+    .unwrap();
+    let normalized = canonicalize_authored_script_table(&table, &entry).unwrap();
+    let targets = normalized["Targets"].as_array().unwrap();
+    let first = targets[0].as_table().unwrap();
+    assert_eq!(
+        first["Node.Id"].as_str(),
+        Some("00000000-0000-0000-0000-000000000001")
+    );
+    assert_eq!(
+        first.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["Extra", "Node.Id"]
+    );
+    let second = targets[1].as_table().unwrap();
+    assert_eq!(
+        second["Node.Id"].as_str(),
+        Some("00000000-0000-0000-0000-000000000002"),
+        "the current leaf key wins over a former one"
+    );
+    assert_eq!(
+        second.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["Node.Id"]
     );
 }

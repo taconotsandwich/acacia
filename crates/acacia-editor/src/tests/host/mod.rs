@@ -468,10 +468,12 @@ fn host_reference_metadata(
             AggregateLeaf {
                 path: "Holder.Target".to_string(),
                 tag: FIELD_TAG_REFERENCE_RID,
+                former_names: Vec::new(),
             },
             AggregateLeaf {
                 path: "Weight".to_string(),
                 tag: 1,
+                former_names: Vec::new(),
             },
         ],
     );

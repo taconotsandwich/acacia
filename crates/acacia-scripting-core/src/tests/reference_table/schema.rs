@@ -362,3 +362,37 @@ fn replicated_digest_maps_script_owners_and_excludes_unreachable_private_types()
         ReferenceSchema::empty().canonical_network_digest().unwrap()
     );
 }
+
+#[test]
+fn canonical_payload_moves_a_former_dynamic_key_to_the_renamed_field() {
+    let mut metadata = fixture_metadata();
+    let original_id = FieldMapResource::from_metadata(metadata.clone())
+        .reference_schema()
+        .reference_layout_id(TYPE_A);
+    metadata.reference_types[0]
+        .field_blob
+        .dynamic_fields
+        .iter_mut()
+        .find(|field| field.name == "List")
+        .unwrap()
+        .former_names = vec!["Items".to_owned(), "Entries".to_owned()];
+    let schema = FieldMapResource::from_metadata(metadata).reference_schema();
+    assert_eq!(schema.reference_layout_id(TYPE_A), original_id);
+
+    let current = payload_a(Targets::default());
+    let mut former = current.clone();
+    let list = former.dynamic.remove("List").unwrap();
+    former.dynamic.insert("Items".to_owned(), list);
+    let (_, canonical) = schema
+        .canonicalize_reference_payload(TYPE_A, &former)
+        .unwrap();
+    assert_eq!(canonical, current);
+
+    let mut both = current.clone();
+    both.dynamic.insert("Entries".to_owned(), collection(&[]));
+    both.dynamic.insert("Items".to_owned(), vec![0xff]);
+    let (_, canonical) = schema
+        .canonicalize_reference_payload(TYPE_A, &both)
+        .unwrap();
+    assert_eq!(canonical, current, "the current key wins and former ones are dropped");
+}

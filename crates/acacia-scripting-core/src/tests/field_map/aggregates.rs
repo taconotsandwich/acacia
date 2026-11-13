@@ -20,18 +20,22 @@ fn aggregate_layout() -> Vec<AggregateLeaf> {
         AggregateLeaf {
             path: "Number".to_owned(),
             tag: DYNAMIC_TAG_I32,
+            former_names: Vec::new(),
         },
         AggregateLeaf {
             path: "Nested.Weight".to_owned(),
             tag: DYNAMIC_TAG_F32,
+            former_names: Vec::new(),
         },
         AggregateLeaf {
             path: "Nested.Target".to_owned(),
             tag: FIELD_TAG_NODE_REF,
+            former_names: Vec::new(),
         },
         AggregateLeaf {
             path: "Label".to_owned(),
             tag: DYNAMIC_TAG_STRING,
+            former_names: Vec::new(),
         },
     ]
 }
@@ -57,6 +61,7 @@ fn field_map_v1_round_trips_aggregate_role_layouts_and_defaults() {
         key_layout: vec![AggregateLeaf {
             path: "Code".to_owned(),
             tag: DYNAMIC_TAG_I32,
+            former_names: Vec::new(),
         }],
         value_layout: aggregate_layout(),
         kind: DynamicFieldKind::Dictionary,
@@ -112,6 +117,7 @@ fn field_map_v1_rejects_malformed_aggregate_layout_contracts() {
     let leaf = AggregateLeaf {
         path: "Value".to_owned(),
         tag: DYNAMIC_TAG_I32,
+        former_names: Vec::new(),
     };
     let cases = [
         (
@@ -129,6 +135,7 @@ fn field_map_v1_rejects_malformed_aggregate_layout_contracts() {
             vec![AggregateLeaf {
                 path: "".to_owned(),
                 tag: DYNAMIC_TAG_I32,
+                former_names: Vec::new(),
             }],
             "invalid canonical path",
         ),
@@ -142,6 +149,7 @@ fn field_map_v1_rejects_malformed_aggregate_layout_contracts() {
             vec![AggregateLeaf {
                 path: "Nested".to_owned(),
                 tag: DYNAMIC_TAG_AGGREGATE,
+                former_names: Vec::new(),
             }],
             "unsupported scalar tag 19",
         ),
@@ -151,10 +159,12 @@ fn field_map_v1_rejects_malformed_aggregate_layout_contracts() {
                 AggregateLeaf {
                     path: "Nested".to_owned(),
                     tag: DYNAMIC_TAG_I32,
+                    former_names: Vec::new(),
                 },
                 AggregateLeaf {
                     path: "Nested.Value".to_owned(),
                     tag: DYNAMIC_TAG_F32,
+                    former_names: Vec::new(),
                 },
             ],
             "prefix collision",
@@ -236,6 +246,7 @@ fn aggregate_hash_normalization_canonicalizes_float_zero_and_nan() {
         element_layout: vec![AggregateLeaf {
             path: "Value".to_owned(),
             tag: DYNAMIC_TAG_F32,
+            former_names: Vec::new(),
         }],
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -275,18 +286,22 @@ fn aggregate_wire_validation_rejects_noncanonical_and_malformed_leaves() {
         AggregateLeaf {
             path: "Number".to_owned(),
             tag: DYNAMIC_TAG_F32,
+            former_names: Vec::new(),
         },
         AggregateLeaf {
             path: "Enabled".to_owned(),
             tag: DYNAMIC_TAG_BOOL,
+            former_names: Vec::new(),
         },
         AggregateLeaf {
             path: "Label".to_owned(),
             tag: DYNAMIC_TAG_STRING,
+            former_names: Vec::new(),
         },
         AggregateLeaf {
             path: "CodeUnit".to_owned(),
             tag: DYNAMIC_TAG_CHAR,
+            former_names: Vec::new(),
         },
     ];
     let aggregate = |float_bits: u32, boolean: u8, string_length: i32, text: &[u8]| {
@@ -393,6 +408,7 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
     let layout = vec![AggregateLeaf {
         path: "Nested.Target".to_owned(),
         tag: FIELD_TAG_NODE_REF,
+        former_names: Vec::new(),
     }];
     let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),

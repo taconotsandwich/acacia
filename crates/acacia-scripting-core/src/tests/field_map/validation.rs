@@ -436,6 +436,7 @@ fn strict_field_map_entry() -> FieldBlobEntry {
             element_layout: vec![AggregateLeaf {
                 path: "Current.Value".into(),
                 tag: DYNAMIC_TAG_I32,
+                former_names: Vec::new(),
             }],
             key_layout: vec![],
             value_layout: vec![],

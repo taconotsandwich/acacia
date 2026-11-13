@@ -464,10 +464,12 @@ fn script_packet_layout_signature_goldens() {
             AggregateLeaf {
                 path: "Child".to_owned(),
                 tag: FIELD_TAG_REFERENCE_RID,
+                former_names: Vec::new(),
             },
             AggregateLeaf {
                 path: "Value".to_owned(),
                 tag: DYNAMIC_TAG_I32,
+                former_names: Vec::new(),
             },
         ],
     };

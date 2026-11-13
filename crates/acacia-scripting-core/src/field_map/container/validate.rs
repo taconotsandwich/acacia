@@ -504,6 +504,10 @@ pub(super) fn validate_aggregate_layout(layout: &[AggregateLeaf]) -> Result<(), 
             ));
         }
     }
+    for former in layout.iter().flat_map(|leaf| &leaf.former_names) {
+        validate_path(former, "former aggregate leaf name").map_err(|error| error.to_string())?;
+        paths.push(former.as_str());
+    }
     validate_accepted_paths(&paths, "aggregate layout").map_err(|error| error.to_string())
 }
 

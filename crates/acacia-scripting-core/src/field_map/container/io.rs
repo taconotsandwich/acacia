@@ -13,10 +13,15 @@ pub(super) fn read_aggregate_layout(
         cursor.read_exact(&mut tag)?;
         let contract_id = read_contract_id(cursor, tag[0], contract_count, "aggregate leaf")?;
         let path = read_string(cursor)?;
+        let former_names = read_string_list(cursor)?;
         if let Some(contract_id) = contract_id {
             references.push((path.clone(), contract_id));
         }
-        leaves.push(AggregateLeaf { path, tag: tag[0] });
+        leaves.push(AggregateLeaf {
+            path,
+            tag: tag[0],
+            former_names,
+        });
     }
     Ok((leaves, references))
 }
