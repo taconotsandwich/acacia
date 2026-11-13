@@ -1,194 +1,121 @@
 using Acacia.Engine.Timeline;
-using System.Reflection;
-using System.Reflection.Emit;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-/// <summary>
-/// Tests for the reflection-based <see cref="MethodCallBinder"/>. The binder cannot be invoked
-/// against a live <see cref="EntityRef"/> in unit tests (the entity would require FFI), so the
-/// tests target validation before the FFI boundary: type resolution by simple name, method
-/// binding, rejection of non-void / parameterized methods, and stable cache behavior.
-/// </summary>
-public class MethodCallBinderTests
+/// <summary>A script the generator lists a method table for; the tests use it as a table's type.</summary>
+internal sealed partial class MethodCallTargetScript : AcaciaScript
 {
-    // ---------------------------------------------------------------------
-    // Synthetic component types used by the look-up tests.
-    // ---------------------------------------------------------------------
+    public void Fire() { }
+}
 
-    /// <summary>Component with a valid parameterless void method.</summary>
-    public sealed class TestLevelEvents : Component
-    {
-        public int OnExplosionCount { get; private set; }
-        public void OnExplosion() => OnExplosionCount++;
-    }
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class ScriptMethodTableCollection
+{
+    public const string Name = "Script method tables";
+}
 
-    /// <summary>Component with a method that takes a parameter -- should be rejected.</summary>
-    public sealed class TestWithParam : Component
-    {
-        public void Fire(int _) { }
-    }
+/// <summary>
+/// Tests for <see cref="MethodCallBinder"/> and the script method tables it resolves targets
+/// from. A live entity needs the native runtime, so the binder tests stop at the empty-target
+/// check, which comes right after a target resolves.
+/// </summary>
+[Collection(ScriptMethodTableCollection.Name)]
+public sealed class MethodCallBinderTests : IDisposable
+{
+    private const string SimpleName = "LevelEvents";
+    private const string FullName = "Game.Events.LevelEvents";
 
-    /// <summary>Component with a non-void method -- should be rejected.</summary>
-    public sealed class TestNonVoid : Component
-    {
-        public int Compute() => 42;
-    }
+    public MethodCallBinderTests() => ScriptRuntime.ClearManagedScriptFactories();
 
-    // ---------------------------------------------------------------------
-    // Cache behavior
-    // ---------------------------------------------------------------------
+    public void Dispose() => ScriptRuntime.ClearManagedScriptFactories();
 
-    [Fact]
-    public void Lookup_MissingComponentType_Throws()
-    {
-        MethodCallBinder.ResetCacheForTests();
-        var binder = new MethodCallBinder();
-        var entity = default(EntityRef);
-        var clip = MethodCallClip("missing", 0f, "TypeThatDoesNotExist", "Foo");
+    private static void Register(string fullName, Action<MethodCallTargetScript>? fire = null) =>
+        ScriptRuntime.RegisterScriptMethods<MethodCallTargetScript>(SimpleName, fullName, method => method switch
+        {
+            "Fire" => fire ?? (static _ => { }),
+            _ => null,
+        });
 
-        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(entity, clip));
-        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(entity, clip));
-    }
+    private static InvalidOperationException Enter(string typeName, string methodName) =>
+        Assert.Throws<InvalidOperationException>(() =>
+            new MethodCallBinder().OnClipEnter(default, MethodCallClip("clip", 0f, typeName, methodName)));
 
     [Fact]
-    public void Lookup_NonClipKind_Throws()
+    public void NonMethodCallClip_Throws()
     {
-        MethodCallBinder.ResetCacheForTests();
-        var binder = new MethodCallBinder();
-        var entity = default(EntityRef);
-        var notAMethodCallClip = Clip("not-method", 0f, 1f);
-
-        Assert.Throws<ArgumentException>(() => binder.OnClipEnter(entity, notAMethodCallClip));
-    }
-
-    // ---------------------------------------------------------------------
-    // Reflective method resolution
-    // ---------------------------------------------------------------------
-
-    [Fact]
-    public void Resolver_FindsParameterlessVoidMethodByName()
-    {
-        // We exercise the resolver's logic by mirroring the rules it applies. If the rules in
-        // MethodCallBinder change, this test will need to track them.
-        var componentType = typeof(TestLevelEvents);
-        var method = componentType.GetMethod(
-            nameof(TestLevelEvents.OnExplosion),
-            System.Reflection.BindingFlags.Instance
-                | System.Reflection.BindingFlags.Public
-                | System.Reflection.BindingFlags.NonPublic,
-            binder: null, types: Type.EmptyTypes, modifiers: null);
-
-        Assert.NotNull(method);
-        Assert.Equal(typeof(void), method!.ReturnType);
-        Assert.Empty(method.GetParameters());
+        Assert.Throws<ArgumentException>(() => new MethodCallBinder().OnClipEnter(default, Clip("clip", 0f, 1f)));
     }
 
     [Fact]
-    public void Resolver_RejectsParameterizedMethod()
+    public void UnregisteredScript_IsNotResolvable()
     {
-        // The binder accepts only parameterless methods; a parameterized overload of the same
-        // name must not be picked up.
-        var componentType = typeof(TestWithParam);
-        var method = componentType.GetMethod(
-            nameof(TestWithParam.Fire),
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public,
-            binder: null, types: Type.EmptyTypes, modifiers: null);
-        Assert.Null(method);   // overload-by-exact-signature returns null for empty Types
+        Assert.Contains("is not resolvable", Enter("TypeThatDoesNotExist", "Fire").Message);
     }
 
     [Fact]
-    public void Resolver_RejectsNonVoidReturn()
+    public void UnknownMethod_IsNotResolvable()
     {
-        var componentType = typeof(TestNonVoid);
-        var method = componentType.GetMethod(
-            nameof(TestNonVoid.Compute),
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public,
-            binder: null, types: Type.EmptyTypes, modifiers: null);
-        Assert.NotNull(method);
-        // The binder rejects non-void on the type-matching layer; we pin the behavior here.
-        Assert.NotEqual(typeof(void), method!.ReturnType);
+        Register(FullName);
+
+        Assert.Contains("is not resolvable", Enter(FullName, "Missing").Message);
+    }
+
+    [Theory]
+    [InlineData(FullName)]
+    [InlineData(SimpleName)]
+    public void RegisteredScript_ResolvesByFullOrSimpleName(string typeName)
+    {
+        Register(FullName);
+
+        Assert.Contains("target is empty", Enter(typeName, "Fire").Message);
     }
 
     [Fact]
-    public void ResetCacheForTests_ClearsCachedNegativeResults()
+    public void SharedSimpleName_ResolvesOnlyByFullName()
     {
-        MethodCallBinder.ResetCacheForTests();
-        var binder = new MethodCallBinder();
-        var entity = default(EntityRef);
-        var clip = MethodCallClip("missing", 0f, "NonExistentXYZ", "Fire");
-        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(entity, clip));
-        MethodCallBinder.ResetCacheForTests();        // explicit reset for test isolation
-        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(entity, clip));
-    }
+        Register(FullName);
+        Register("Other.LevelEvents");
 
-    // ---------------------------------------------------------------------
-    // Component type index (built once at module load)
-    // ---------------------------------------------------------------------
-
-    [Fact]
-    public void TypeIndex_BuiltAtModuleLoad_IndexedAtLeastOneAssembly()
-    {
-        // The [ModuleInitializer] fires when the engine assembly first loads, so by the time
-        // tests run, IndexedAssemblyCount should be >= 1.
-        Assert.True(MethodCallBinder.IndexedAssemblyCount >= 1,
-            $"expected the module initializer to have run at least once, got {MethodCallBinder.IndexedAssemblyCount}");
+        Assert.Null(ScriptRuntime.FindScriptMethods(SimpleName));
+        Assert.Equal(FullName, ScriptRuntime.FindScriptMethods(FullName)?.FullName);
+        Assert.Equal("Other.LevelEvents", ScriptRuntime.FindScriptMethods("Other.LevelEvents")?.FullName);
+        Assert.Contains("is not resolvable", Enter(SimpleName, "Fire").Message);
     }
 
     [Fact]
-    public void TypeIndex_ResolvesByFullyQualifiedName()
+    public void ReregisteringFullName_KeepsSimpleName()
     {
-        // The nested test types defined in this fixture are real Component subtypes; their
-        // FQNs unambiguously identify them. Rebuild the index so test ordering doesn't matter.
-        MethodCallBinder.RebuildIndexForTests();
-        MethodCallBinder.ResetCacheForTests();
+        Register(FullName);
+        Register(FullName);
 
-        var fqn = typeof(TestLevelEvents).FullName!;
-        var binder = new MethodCallBinder();
-        var clip = MethodCallClip("fqn", 0f, fqn, nameof(TestLevelEvents.OnExplosion));
-
-        // The lookup succeeds, then the default entity fails before any FFI is touched.
-        var ex = Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, clip));
-        Assert.Contains("target is empty", ex.Message);
+        Assert.Equal(FullName, ScriptRuntime.FindScriptMethods(SimpleName)?.FullName);
     }
 
     [Fact]
-    public void TypeIndex_ResolvesBySimpleNameWhenUnambiguous()
+    public void ClearManagedScriptFactories_DropsTables()
     {
-        // The simple name "TestLevelEvents" exists only in this test fixture's nested types so
-        // it should resolve unambiguously.
-        MethodCallBinder.RebuildIndexForTests();
-        MethodCallBinder.ResetCacheForTests();
+        Register(FullName);
 
-        var binder = new MethodCallBinder();
-        var clip = MethodCallClip("simple", 0f, nameof(TestLevelEvents), nameof(TestLevelEvents.OnExplosion));
-        var ex = Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, clip));
-        Assert.Contains("target is empty", ex.Message);
+        ScriptRuntime.ClearManagedScriptFactories();
+
+        Assert.Null(ScriptRuntime.FindScriptMethods(FullName));
+        Assert.Null(ScriptRuntime.FindScriptMethods(SimpleName));
     }
 
     [Fact]
-    public void PlayExitResetRemovesCollectibleComponentTypesFromIndex()
+    public void Table_InvokesNamedMethodOnScript()
     {
-        string typeName = $"CollectibleComponent_{Guid.NewGuid():N}";
-        AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
-            new AssemblyName($"Acacia.MethodCallBinderTests.{Guid.NewGuid():N}"),
-            AssemblyBuilderAccess.RunAndCollect);
-        ModuleBuilder module = assembly.DefineDynamicModule("Main");
-        TypeBuilder builder = module.DefineType(
-            typeName,
-            TypeAttributes.Public | TypeAttributes.Class,
-            typeof(Component));
-        builder.DefineDefaultConstructor(MethodAttributes.Public);
-        Type componentType = builder.CreateTypeInfo()!.AsType();
+        var fired = new List<MethodCallTargetScript>();
+        Register(FullName, fired.Add);
+        ScriptMethodTable table = ScriptRuntime.FindScriptMethods(FullName)!;
+        var script = new MethodCallTargetScript();
 
-        Assert.True(componentType.Assembly.IsCollectible);
-        MethodCallBinder.RebuildIndexForTests();
-        Assert.True(MethodCallBinder.IsTypeIndexedForTests(componentType));
+        Assert.True(table.HasMethod("Fire"));
+        Assert.False(table.HasMethod("Missing"));
+        table.Invoke(script, "Fire");
 
-        MethodCallBinder.ResetForPlayExit();
-
-        Assert.False(MethodCallBinder.IsTypeIndexedForTests(componentType));
-        Assert.True(MethodCallBinder.IsTypeIndexedForTests(typeof(TestLevelEvents)));
+        Assert.Same(script, Assert.Single(fired));
+        Assert.Throws<InvalidOperationException>(() => table.Invoke(script, "Missing"));
     }
 }

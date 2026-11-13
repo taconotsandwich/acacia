@@ -89,7 +89,6 @@ public class TimelineFailureModeTests
     [Fact]
     public void MethodCallClip_TargetTypeDoesNotExist_Throws()
     {
-        MethodCallBinder.ResetCacheForTests();
         TimelineRegistry.Reset();
         TimelineRegistry.Register<MethodCallBinder>(new TrackTypeId(50001));
 
