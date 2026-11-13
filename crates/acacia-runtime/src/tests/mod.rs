@@ -104,4 +104,6 @@ mod render_2d;
 #[cfg(feature = "acacia-rendering")]
 mod render_pipeline;
 mod runtime_config_cases;
+#[cfg(feature = "scripting")]
+mod scene_assets;
 mod source_layout;
