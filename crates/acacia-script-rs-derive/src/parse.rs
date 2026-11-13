@@ -11,8 +11,8 @@ mod field_args;
 mod presentation;
 pub(crate) use presentation::project_asset_path_error;
 
-use field_args::parse_field_args;
 pub use field_args::{FieldAttr, InspectorAttr, InspectorLit};
+use field_args::{parse_field_args, parse_former_names};
 pub use presentation::Presentation;
 use presentation::PresentationArgs;
 
@@ -73,6 +73,7 @@ struct ScriptArgs {
     network_contract: Option<syn::LitStr>,
     presentation: Presentation,
     requires: Vec<Path>,
+    former_names: Vec<syn::LitStr>,
 }
 
 /// A fully parsed, validated `#[script]` application.
@@ -94,6 +95,10 @@ pub struct ScriptInput {
     /// The scripts and components named in `requires(..)`: attaching the
     /// script adds whichever the node lacks.
     pub requires: Vec<Path>,
+    /// The script's former `<crate>::<Type>` names, from
+    /// `#[script(formerly_named(..))]`: a scene storing it under one of them
+    /// attaches this script.
+    pub former_names: Vec<syn::LitStr>,
     /// Members marked `#[field]`: the authored fields the attach router reads
     /// and assigns from node-file data at attach time.
     pub fields: Vec<FieldSpec>,
@@ -117,6 +122,7 @@ impl ScriptInput {
             network_contract: args.network_contract,
             presentation: args.presentation,
             requires: args.requires,
+            former_names: args.former_names,
             fields: parsed.fields,
         })
     }
@@ -222,6 +228,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
     let mut network_contract = None;
     let mut presentation = PresentationArgs::default();
     let mut requires: Option<Vec<Path>> = None;
+    let mut former_names = Vec::new();
 
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attr)?;
     for meta in metas {
@@ -254,6 +261,10 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                 }
                 requires = Some(parse_requires(&list)?);
             }
+            meta if meta.path().is_ident("formerly_named") => {
+                parse_former_names(&meta, &mut former_names)?;
+                check_former_script_names(&former_names)?;
+            }
             Meta::List(list) if list.path.is_ident("access") => {
                 access = parse_access(list.tokens)?;
             }
@@ -271,7 +282,8 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                     other,
                     "unknown `#[script]` argument; expected `access(..)`, \
                      `execution_order(..)`, `network_contract`, `menu`, `menu_order`, \
-                     `hide_in_menu`, `help_url`, `icon`, `selection_base` or `requires(..)`",
+                     `hide_in_menu`, `help_url`, `icon`, `selection_base`, `requires(..)` or \
+                     `formerly_named(..)`",
                 ));
             }
         }
@@ -282,7 +294,38 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
         network_contract,
         presentation: presentation.finish()?,
         requires: requires.unwrap_or_default(),
+        former_names,
     })
+}
+
+/// Reject a script former name without the `<crate>::<Type>` shape every Rust
+/// script name has.
+fn check_former_script_names(names: &[syn::LitStr]) -> syn::Result<()> {
+    let ident = |segment: &str| {
+        segment
+            .chars()
+            .next()
+            .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+            && segment
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    };
+    match names.iter().find(|name| {
+        !name
+            .value()
+            .split_once("::")
+            .is_some_and(|(krate, ty)| ident(krate) && ident(ty))
+    }) {
+        Some(name) => Err(syn::Error::new_spanned(
+            name,
+            format!(
+                "`formerly_named` takes the script's former names; \"{}\" is not a \
+                 `<crate>::<Type>` name",
+                name.value()
+            ),
+        )),
+        None => Ok(()),
+    }
 }
 
 /// Parse `requires(A, path::B, ..)`: one or more distinct script or component

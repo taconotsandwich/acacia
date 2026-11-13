@@ -93,18 +93,9 @@ fn instantiate_node_file_internal(
         source_path,
         targets,
     } = options;
-    #[cfg(feature = "managed-scripting")]
-    let mut node_file = {
-        let mut node_file = node_file;
-        if let Some(field_map) =
-            world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
-        {
-            crate::node_instance::normalize_node_file_script_fields(&mut node_file, &field_map)?;
-        }
-        node_file
-    };
-    #[cfg(not(feature = "managed-scripting"))]
     let mut node_file = node_file;
+    #[cfg(feature = "scripting")]
+    crate::node_instance::normalize_loaded_script_layers(world, &mut node_file)?;
 
     crate::policy::apply_node_load_policy(world, &mut node_file);
 

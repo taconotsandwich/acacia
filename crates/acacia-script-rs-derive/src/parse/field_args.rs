@@ -142,9 +142,12 @@ pub(super) fn parse_field_args(
     Ok(())
 }
 
-/// `formerly_named("..", ..)`: the keys the field was authored under before, as
-/// C# `[FormerlyNamed]` gives them. Each is non-empty and given once.
-fn parse_former_names(entry: &Meta, former_names: &mut Vec<syn::LitStr>) -> syn::Result<()> {
+/// `formerly_named("..", ..)`: the names a field or script was authored under
+/// before, as C# `[FormerlyNamed]` gives them. Each is non-empty and given once.
+pub(super) fn parse_former_names(
+    entry: &Meta,
+    former_names: &mut Vec<syn::LitStr>,
+) -> syn::Result<()> {
     let Meta::List(list) = entry else {
         return Err(syn::Error::new_spanned(entry, FORMERLY_NAMED_USAGE));
     };
@@ -164,7 +167,7 @@ fn parse_former_names(entry: &Meta, former_names: &mut Vec<syn::LitStr>) -> syn:
         if name.value().is_empty() {
             return Err(syn::Error::new_spanned(
                 &name,
-                "a `formerly_named` key must not be empty",
+                "a `formerly_named` name must not be empty",
             ));
         }
         if former_names

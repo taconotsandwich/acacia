@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xF0A3_7E5D;
+pub const SCRIPT_ABI_REVISION: u32 = 0x5C21_B94E;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -425,6 +425,10 @@ pub struct ScriptRecord {
     /// each entry returns the name a script or engine component registers its
     /// column under. Attaching the script adds whichever the entity lacks.
     pub requires: &'static [fn() -> &'static str],
+    /// The script's former `<crate>::<Type>` names
+    /// (`#[script(formerly_named(..))]`): a scene storing the script under one
+    /// of them attaches this script. Empty when it was never renamed.
+    pub former_names: &'static [&'static str],
 }
 
 /// Pointer width on the target. Every ABI struct size is pinned as a multiple

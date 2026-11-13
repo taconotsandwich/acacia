@@ -124,28 +124,32 @@ pub fn expand_project_node_instances(
     expand_all_instances(node_file, &mut resolver)
 }
 
-/// What brings each authored script layer to the keys its script reads today
-/// before node instance layers merge.
+/// What brings each authored script layer to the scripts and keys it names
+/// today before node instance layers merge.
 #[cfg(feature = "scripting")]
 #[derive(Clone, Copy)]
 pub struct ScriptSchemas<'a> {
-    /// Canonicalizes every managed script table the field map names.
+    /// Renames every managed script stored under a former name and
+    /// canonicalizes every managed script table the field map names.
     #[cfg(feature = "managed-scripting")]
     pub field_map: Option<&'a FieldMapResource>,
-    /// Moves a value stored under a renamed field's former key to the field's
+    /// Renames every script stored under a former name it registered, and
+    /// moves a value stored under a renamed field's former key to the field's
     /// key, for every script that registered its former keys.
     pub script_fields: &'a ScriptReferenceFieldRegistry,
 }
 
 #[cfg(feature = "scripting")]
 impl ScriptLayerNormalizer for ScriptSchemas<'_> {
-    #[cfg_attr(not(feature = "managed-scripting"), expect(unused_variables))]
     fn current_script_name(&self, name: &str) -> Option<&str> {
         #[cfg(feature = "managed-scripting")]
-        if let Some(field_map) = self.field_map {
-            return field_map.current_script_name(name);
+        if let Some(current) = self
+            .field_map
+            .and_then(|field_map| field_map.current_script_name(name))
+        {
+            return Some(current);
         }
-        None
+        self.script_fields.current_script_name(name)
     }
 
     fn normalize_table(
@@ -170,6 +174,25 @@ impl ScriptSchemas<'_> {
         }
         Ok(())
     }
+}
+
+/// Bring every script layer `node_file` authors to the scripts and keys they
+/// name today, by the field map and script reference registry `world` holds.
+#[cfg(feature = "scripting")]
+pub(crate) fn normalize_loaded_script_layers(
+    world: &acacia_ecs::World,
+    node_file: &mut NodeFile,
+) -> Result<(), NodeError> {
+    let script_fields = world.get_resource::<ScriptReferenceFieldRegistry>();
+    let no_script_fields = ScriptReferenceFieldRegistry::new();
+    #[cfg(feature = "managed-scripting")]
+    let field_map = world.get_resource::<FieldMapResource>();
+    ScriptSchemas {
+        #[cfg(feature = "managed-scripting")]
+        field_map: field_map.as_deref(),
+        script_fields: script_fields.as_deref().unwrap_or(&no_script_fields),
+    }
+    .normalize_node_file(node_file)
 }
 
 /// Expand every node instance once each authored script layer (the file's

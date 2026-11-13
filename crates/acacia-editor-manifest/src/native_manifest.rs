@@ -36,6 +36,9 @@ struct NativeBehaviorEntry {
     type_id: u64,
     #[serde(rename = "callbackMask")]
     callback_mask: u16,
+    /// The script's former `<crate>::<Type>` names; omitted when it has none.
+    #[serde(rename = "formerNames", skip_serializing_if = "Vec::is_empty")]
+    former_names: Vec<String>,
     /// The script's whole component descriptor, the same shape a C# script's
     /// descriptor manifest carries: presentation, classification, dimension
     /// and fields.
@@ -139,6 +142,7 @@ fn document_behavior(script: &ScriptJson) -> Result<NativeBehaviorEntry, String>
         full_name,
         type_id: script.type_id,
         callback_mask: script.callback_mask,
+        former_names: script.former_names.clone(),
     })
 }
 

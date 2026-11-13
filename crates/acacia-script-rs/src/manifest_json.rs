@@ -195,6 +195,7 @@ fn script_json(entry: &ScriptTypeEntry) -> ScriptJson {
         icon: entry.presentation().icon.map(str::to_owned),
         selection_base: entry.presentation().selection_base,
         requires: entry.requires().to_vec(),
+        former_names: entry.former_names().to_vec(),
     }
 }
 

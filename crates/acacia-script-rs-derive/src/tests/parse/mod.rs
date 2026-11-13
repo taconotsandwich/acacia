@@ -606,3 +606,5 @@ fn field_former_names_parse() {
         assert!(error.contains(message), "`{body}`: {error}");
     }
 }
+
+mod former_script_names;

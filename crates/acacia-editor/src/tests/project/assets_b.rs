@@ -530,3 +530,58 @@ fn create_2d_template_skips_csharp_scripts() {
     // opens cleanly after scaffolding.
     assert_eq!(state.snapshot().project_name, "two-d-game");
 }
+
+#[test]
+fn native_behavior_manifest_resolves_a_renamed_rust_script_and_saves_its_current_name() {
+    let mut behavior = native_behavior_json(
+        "game::Walker",
+        "Walker",
+        1,
+        0,
+        serde_json::json!([
+            {"name": "speed", "displayName": "speed", "ty": {"kind": "u32"}, "defaultValue": 0, "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}}
+        ]),
+    );
+    behavior["formerNames"] = serde_json::json!(["game::Mover"]);
+    let behaviors = parse_native_script_behaviors(
+        &serde_json::json!({ "schemaVersion": 1, "behaviors": [behavior] }).to_string(),
+    )
+    .unwrap();
+    assert_eq!(behaviors[0].former_names, ["game::Mover"]);
+    assert!(behaviors[0].is_named("game::Mover") && behaviors[0].is_named("game::Walker"));
+
+    let mut state = EditorState::default();
+    let header = NodeHeader {
+        id: Uuid::new_v4(),
+        name: "main".to_string(),
+        format_version: 1,
+        settings: NodeSettings::default(),
+    };
+    state.set_world_document("assets/worlds/main.acacia", &header);
+    let node_id = Uuid::new_v4().to_string();
+    let mut node = Node::new(&node_id, "Walker");
+    node.scripts.insert(
+        "game::Mover".to_string(),
+        acacia_binary::Value::Table(
+            [("speed".to_string(), acacia_binary::Value::Integer(7))]
+                .into_iter()
+                .collect(),
+        ),
+    );
+    state.set_nodes(vec![node]);
+    state.set_script_behavior_manifest(behaviors, None);
+    state
+        .set_node_script_field(&node_id, "game::Mover", "speed", "8")
+        .unwrap();
+
+    let saved = state.to_node_file().unwrap();
+    assert_eq!(
+        saved.nodes[0].scripts.keys().collect::<Vec<_>>(),
+        ["game::Walker"],
+        "a save writes the Rust script's current name"
+    );
+    assert_eq!(
+        saved.nodes[0].scripts["game::Walker"]["speed"].as_integer(),
+        Some(8)
+    );
+}

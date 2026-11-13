@@ -146,10 +146,10 @@ pub static DATA_RECORD_BUILDERS: [fn() -> DataRecord] = [..];
 /// explicit values.
 ///
 /// The record's `execution_order`, published field defaults, layout claims,
-/// menu presentation and requirements start at their neutral values (`0`,
-/// none, none, the default place, none); the `#[script]` derive assigns them
-/// onto the returned record after this call, so hand-built records (tests,
-/// field-less scripts) need not mention them.
+/// menu presentation, requirements and former names start at their neutral
+/// values (`0`, none, none, the default place, none, none); the `#[script]`
+/// derive assigns them onto the returned record after this call, so
+/// hand-built records (tests, field-less scripts) need not mention them.
 pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
     deserialize: DeserializeThunk,
@@ -199,6 +199,7 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         layout_claims: &[],
         presentation: ScriptPresentation::NONE,
         requires: &[],
+        former_names: &[],
     }
 }
 

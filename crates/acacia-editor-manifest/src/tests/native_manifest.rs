@@ -88,16 +88,39 @@ fn mover() -> ScriptJson {
         icon: None,
         selection_base: false,
         requires: Vec::new(),
+        former_names: Vec::new(),
     }
 }
 
-/// The descriptor the native behavior manifest publishes for `script`.
-fn behavior_descriptor(script: ScriptJson) -> Result<serde_json::Value, String> {
+/// The entry the native behavior manifest publishes for `script`.
+fn behavior_entry(script: ScriptJson) -> Result<serde_json::Value, String> {
     let output = tempfile::tempdir().unwrap();
     write_behavior(&[script], output.path())?;
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.path().join(FILE_NAME)).unwrap()).unwrap();
-    Ok(json["behaviors"][0]["descriptor"].take())
+    Ok(json["behaviors"][0].take())
+}
+
+/// The descriptor the native behavior manifest publishes for `script`.
+fn behavior_descriptor(script: ScriptJson) -> Result<serde_json::Value, String> {
+    Ok(behavior_entry(script)?["descriptor"].take())
+}
+
+#[test]
+fn native_script_entry_keeps_its_former_names() {
+    let mut script = mover();
+    script.former_names = vec!["project::Walker".into(), "old_project::Mover".into()];
+    assert_eq!(
+        behavior_entry(script).unwrap()["formerNames"],
+        serde_json::json!(["project::Walker", "old_project::Mover"])
+    );
+    assert!(
+        behavior_entry(mover())
+            .unwrap()
+            .get("formerNames")
+            .is_none(),
+        "a script without former names writes none"
+    );
 }
 
 #[test]

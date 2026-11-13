@@ -65,6 +65,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let execution_order = input.execution_order;
     let presentation = presentation(&input.presentation);
     let (requires_static, requires_assign) = requires(&input.requires);
+    let former_names = &input.former_names;
 
     let (probe_traits, slots) = callback_slots(ident);
 
@@ -134,6 +135,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                 __acacia_record.execution_order = #execution_order;
                 __acacia_record.presentation = #presentation;
                 #requires_assign
+                __acacia_record.former_names = &[#(#former_names),*];
                 __acacia_record.network_type_id =
                     ::acacia_script_rs::ScriptTypeId::from_name(#network_name).0;
                 let (__acacia_rpc_methods, __acacia_rpc_thunk) =

@@ -150,6 +150,9 @@ struct NativeBehaviorManifestEntry {
     type_id: u64,
     #[serde(rename = "callbackMask")]
     callback_mask: u16,
+    /// The script's former `<crate>::<Type>` names; omitted when it has none.
+    #[serde(rename = "formerNames", default)]
+    former_names: Vec<String>,
     descriptor: ComponentDescriptor,
 }
 
@@ -218,7 +221,7 @@ pub(in crate::project) fn parse_native_script_behaviors(
             type_id: entry.type_id,
             callback_mask: entry.callback_mask,
             descriptor: entry.descriptor,
-            former_names: Vec::new(),
+            former_names: entry.former_names,
         });
     }
     behaviors.sort_by(|a, b| {

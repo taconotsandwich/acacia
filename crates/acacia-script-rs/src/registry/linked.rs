@@ -13,8 +13,10 @@
 //! exactly the same records.
 
 use alloc::borrow::ToOwned;
+use alloc::string::String;
+use alloc::vec::Vec;
 
-use acacia_core::__private::collections::HashMap;
+use acacia_core::__private::collections::{HashMap, HashSet};
 
 use acacia_scripting_core::ScriptTypeId;
 
@@ -27,12 +29,9 @@ use super::{
     ScriptTypeEntry,
 };
 
-// The linked-in record slices and the `Vec` the builders are walked into. Both
-// arrive with the producer machinery: a host that only consumes records links
-// this crate without the `plugin` feature and carries no slices to register.
-#[cfg(feature = "plugin")]
-use alloc::vec::Vec;
-
+// The linked-in record slices arrive with the producer machinery: a host that
+// only consumes records links this crate without the `plugin` feature and
+// carries no slices to register.
 #[cfg(feature = "plugin")]
 use crate::__private::{DATA_RECORD_BUILDERS, SCRIPT_RECORD_BUILDERS};
 
@@ -82,7 +81,40 @@ impl NativeScriptRegistry {
             staged.insert(id, entry);
         }
 
+        self.check_former_names(&staged, foreign)?;
         Ok(staged)
+    }
+
+    /// Reject a staged script's former name that a registered, staged or
+    /// foreign script has, or that another Rust script already lists, so a
+    /// scene storing it names one script. Scripts are checked in name order.
+    fn check_former_names(
+        &self,
+        staged: &HashMap<ScriptTypeId, ScriptTypeEntry>,
+        foreign: Option<&dyn ForeignClaims>,
+    ) -> Result<(), RegistryError> {
+        let mut listed: HashSet<&str> = self
+            .iter()
+            .flat_map(ScriptTypeEntry::former_names)
+            .map(String::as_str)
+            .collect();
+        let mut entries: Vec<&ScriptTypeEntry> = staged.values().collect();
+        entries.sort_unstable_by(|left, right| left.name().as_str().cmp(right.name().as_str()));
+        for entry in entries {
+            for former in entry.former_names() {
+                let id = ScriptTypeId::from_name(former);
+                let claimed = self.contains(id)
+                    || staged.contains_key(&id)
+                    || foreign.is_some_and(|foreign| foreign.claimant(id).is_some());
+                if claimed || !listed.insert(former) {
+                    return Err(RegistryError::ClaimedFormerName {
+                        script: entry.name().as_str().to_owned(),
+                        former: former.clone(),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 }
 

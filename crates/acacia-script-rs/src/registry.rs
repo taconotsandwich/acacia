@@ -221,6 +221,7 @@ pub struct ScriptTypeEntry {
     layout_claims: Vec<DeclaredLayoutClaim>,
     presentation: ScriptPresentation,
     requires: Vec<String>,
+    former_names: Vec<String>,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
 }
@@ -261,6 +262,12 @@ impl ScriptTypeEntry {
     /// its entity, in declaration order.
     pub fn requires(&self) -> &[String] {
         &self.requires
+    }
+
+    /// The script's former `<crate>::<Type>` names, which scenes may still
+    /// store it under, in declaration order.
+    pub fn former_names(&self) -> &[String] {
+        &self.former_names
     }
 
     /// `size_of` the script type (blob-column stride).
@@ -481,6 +488,8 @@ impl NativeScriptRegistry {
                 })
                 .collect();
             references.register_former_keys(script.name().as_str(), renamed);
+            references
+                .register_former_script_names(script.name().as_str(), script.former_names.clone());
         }
         Ok(references)
     }

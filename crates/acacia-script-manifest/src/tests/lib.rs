@@ -122,5 +122,6 @@ fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
         icon: None,
         selection_base: false,
         requires: Vec::new(),
+        former_names: Vec::new(),
     }
 }

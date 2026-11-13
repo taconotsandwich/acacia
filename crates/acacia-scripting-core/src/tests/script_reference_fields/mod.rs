@@ -74,3 +74,38 @@ fn rejects_duplicate_script_owners() {
     registry.register_script("game::A", Vec::new()).unwrap();
     assert!(registry.register_script("game::A", Vec::new()).is_err());
 }
+
+#[test]
+fn former_script_names_resolve_merge_once_and_leave_with_their_script() {
+    let mut walker = ScriptReferenceFieldRegistry::new();
+    walker.register_script("game::Walker", Vec::new()).unwrap();
+    walker.register_former_script_names("game::Walker", vec!["game::Mover".to_owned()]);
+    assert_eq!(
+        walker.current_script_name("game::Mover"),
+        Some("game::Walker")
+    );
+    assert_eq!(walker.current_script_name("game::Walker"), None);
+
+    let mut merged = ScriptReferenceFieldRegistry::new();
+    merged.merge(&walker).unwrap();
+    assert_eq!(
+        merged.current_script_name("game::Mover"),
+        Some("game::Walker")
+    );
+
+    let mut runner = ScriptReferenceFieldRegistry::new();
+    runner.register_script("game::Runner", Vec::new()).unwrap();
+    runner.register_former_script_names("game::Runner", vec!["game::Mover".to_owned()]);
+    let error = merged.merge(&runner).unwrap_err();
+    assert!(
+        error.contains("which another script already has or claims"),
+        "{error}"
+    );
+    let mut mover = ScriptReferenceFieldRegistry::new();
+    mover.register_script("game::Mover", Vec::new()).unwrap();
+    assert!(merged.merge(&mover).is_err());
+    assert!(!merged.contains_script("game::Runner") && !merged.contains_script("game::Mover"));
+
+    assert!(merged.remove_script("game::Walker"));
+    assert_eq!(merged.current_script_name("game::Mover"), None);
+}
