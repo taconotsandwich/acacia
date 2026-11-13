@@ -2,7 +2,7 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{FnArg, ImplItem, ItemImpl, LitStr, Pat, ReturnType, Type, spanned::Spanned};
 
-use crate::wire_type::{Fragment, parts, wire_type};
+use crate::wire_type::wire_shape;
 
 pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
     if item.trait_.is_some()
@@ -151,7 +151,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         let mut has_context = false;
         let mut args = Vec::new();
         let mut types = Vec::new();
-        let mut signature = vec![Fragment::Text("acacia.rpc:".into())];
+        let mut shapes = Vec::new();
         for (index, input) in inputs.enumerate() {
             let FnArg::Typed(argument) = input else {
                 unreachable!();
@@ -178,10 +178,10 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                     "RPC argument names cannot start with __",
                 ));
             }
-            if signature.len() > 1 {
-                signature.push(Fragment::Text(",".into()));
-            }
-            wire_type(&argument.ty, None, false, &mut signature)?;
+            shapes.push(wire_shape(
+                &argument.ty,
+                &quote!(::acacia_net::rpc::wire::Top),
+            )?);
             args.push(pattern.ident.clone());
             types.push(argument.ty.clone());
         }
@@ -193,7 +193,6 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 "generated RPC sender conflicts with an existing method",
             ));
         }
-        let signature = parts(&signature);
         let direction = if server {
             quote!(Server)
         } else {
@@ -214,7 +213,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 id: #method_id,
                 script_type: ::acacia_net::rpc::generated::script_type_id(
                     concat!(env!("CARGO_CRATE_NAME"), "::", #script_name)),
-                signature: ::acacia_net::rpc::wire::signature_id(#signature),
+                signature: ::acacia_net::rpc::wire::rpc_signature_id(&[#(#shapes),*]),
                 direction: ::acacia_script_rs::rpc::ScriptRpcDirection::#direction,
                 require_owner: #require_owner,
                 predict: #predict,

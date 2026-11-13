@@ -12,14 +12,6 @@ fn types_without_a_c_sharp_layout_are_rejected() {
         ("enum Computed { High = 1 << 2 }", "integer literals"),
         ("enum Wide { Max = 4294967295, Past }", "integer literals"),
         (
-            "struct Loop { inner: Loop }",
-            "only through a Vec or Option",
-        ),
-        (
-            "struct Loop { inner: Box<Self> }",
-            "only through a Vec or Option",
-        ),
-        (
             "struct Grid { cells: Vec<Vec<u32>> }",
             "Vec directly inside a Vec",
         ),
@@ -49,13 +41,30 @@ fn signatures_use_the_c_sharp_names_and_values() {
             parent: Option<Box<Self>>,
         }
     };
-    let expanded = expand(tree).unwrap().to_string();
+    let expanded = expand(tree)
+        .unwrap()
+        .to_string()
+        .replace(":: acacia_net :: rpc :: wire :: ", "");
+    // One impl per level, each holding the fields one level down, with
+    // `Self` named as the struct, since the static that holds the shape
+    // cannot name it.
+    assert_eq!(expanded.matches("impl NetWire < Up <").count(), 33);
+    for field in [
+        "(\"Value\" , & WireShape :: Text (\"i32\"))",
+        "(\"Kids\" , & WireShape :: Seq (< Node as NetWire < Floor >> :: SHAPE))",
+        "(\"Parent\" , & WireShape :: Option (< Node as NetWire < Floor >> :: SHAPE))",
+    ] {
+        assert!(expanded.contains(field), "{field}: {expanded}");
+    }
+    assert!(expanded.contains("static SHAPE"), "{expanded}");
     assert!(
-        expanded.contains("\"struct<Value:i32,Kids:seq<back<0>>,Parent:option<back<0>>>\""),
+        expanded.contains("const _ : bool = reaches_itself (< Node as NetWire > :: SHAPE)"),
         "{expanded}"
     );
-    assert!(expanded.contains("RecursionGuard"), "{expanded}");
-
+    assert!(
+        expanded.contains("RecursionGuard :: enter_struct :: < Self >"),
+        "{expanded}"
+    );
     let mode = syn::parse_quote! {
         enum Mode { Fast = 4, Slow = 1, #[net_wire(name = "Idle")] Resting, Off = 9 }
     };

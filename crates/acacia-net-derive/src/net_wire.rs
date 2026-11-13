@@ -4,19 +4,20 @@
 //!
 //! A struct encodes as its fields in declaration order and names itself
 //! `struct<Name:type,...>`, each field under its C# name: the Rust name in
-//! PascalCase, or `#[net_wire(name = "...")]`. A struct that holds itself
-//! through a `Vec` or `Option` names the repeat `back<0>` and stops past
-//! `MAX_RECURSION_DEPTH` levels. An enum encodes as the varint u32 of its
+//! PascalCase, or `#[net_wire(name = "...")]`. Its shape holds its fields'
+//! shapes one level down, so structs may hold themselves or each other
+//! through a `Vec` or `Option`; a struct that reaches itself counts its levels
+//! and stops past `MAX_RECURSION_DEPTH`. An enum encodes as the varint u32 of its
 //! value and names itself `enum<Name=value,...>`, sorted by value. With
 //! `#[net_wire(flags)]` the enum is a C# `[Flags]` enum instead: it
 //! implements `NetFlags`, names itself `flags<Name=value,...>`, and an RPC
 //! sends a combination of its members as `Flags<Self>`.
 
-use proc_macro2::TokenStream;
+use proc_macro2::{Group, TokenStream, TokenTree};
 use quote::{format_ident, quote};
 use syn::{Attribute, Data, DeriveInput, Expr, ExprLit, Fields, Ident, Lit, LitStr};
 
-use crate::wire_type::{BACK_REFERENCE, Fragment, parts, wire_type};
+use crate::wire_type::wire_shape;
 
 pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
@@ -107,28 +108,49 @@ fn expand_struct(
     ident: &Ident,
     fields: &[(Ident, String, &syn::Type)],
 ) -> syn::Result<TokenStream> {
-    let mut fragments = vec![Fragment::Text("struct<".into())];
-    for (index, (_, name, ty)) in fields.iter().enumerate() {
-        let separator = if index == 0 { "" } else { "," };
-        fragments.push(Fragment::Text(format!("{separator}{name}:")));
-        wire_type(ty, Some(ident), false, &mut fragments)?;
-    }
-    fragments.push(Fragment::Text(">".into()));
-    let recursive = fragments
+    let wire = quote!(::acacia_net::rpc::wire);
+    // A struct's shape at `Up<L>` holds its fields' shapes at `L`, so it is
+    // implemented level by level from just above `Floor` to `Top`, each
+    // shape in a static. A const whose value points into other consts'
+    // values is hashed whole by incremental compilation, which grows
+    // exponentially with the levels once a struct holds two structs that
+    // reach it; a pointer to a static hashes as the static's path. The
+    // static cannot name `Self`, so field types name the struct instead.
+    let types = fields
         .iter()
-        .any(|fragment| matches!(fragment, Fragment::Text(text) if text == BACK_REFERENCE));
-    let signature = parts(&fragments);
-    let serde = quote!(::acacia_net::rpc::wire::__serde);
-    let guard = |error: TokenStream| {
-        if recursive {
-            quote! {
-                let __guard = ::acacia_net::rpc::wire::RecursionGuard::enter(
-                    concat!(module_path!(), "::", stringify!(#ident)),
-                )
-                .map_err(<#error>::custom)?;
+        .map(|(_, _, ty)| syn::parse2::<syn::Type>(name_self(quote!(#ty), ident)))
+        .collect::<syn::Result<Vec<_>>>()?;
+    let mut levels = Vec::with_capacity(STRUCT_LEVELS);
+    let mut below = quote!(#wire::Floor);
+    for _ in 0..STRUCT_LEVELS {
+        let shapes = fields
+            .iter()
+            .zip(&types)
+            .map(|((_, name, _), ty)| {
+                let shape = wire_shape(ty, &below)?;
+                Ok(quote!((#name, #shape)))
+            })
+            .collect::<syn::Result<Vec<_>>>()?;
+        levels.push(quote! {
+            impl #wire::NetWire<#wire::Up<#below>> for #ident {
+                const SHAPE: &'static #wire::WireShape = {
+                    static SHAPE: #wire::WireShape = #wire::WireShape::Struct(#wire::WireStruct {
+                        path: concat!(module_path!(), "::", stringify!(#ident)),
+                        fields: &[#(#shapes),*],
+                    });
+                    &SHAPE
+                };
             }
-        } else {
-            quote!()
+        });
+        below = quote!(#wire::Up<#below>);
+    }
+    let serde = quote!(#wire::__serde);
+    let guard = |error: TokenStream| {
+        quote! {
+            let __guard = #wire::RecursionGuard::enter_struct::<Self>(
+                concat!(module_path!(), "::", stringify!(#ident)),
+            )
+            .map_err(<#error>::custom)?;
         }
     };
     let serialize_guard = guard(quote!(__S::Error as #serde::ser::Error));
@@ -141,10 +163,10 @@ fn expand_struct(
     let indices = 0..count;
     let expecting = format!("struct {ident}");
     Ok(quote! {
-        impl ::acacia_net::rpc::wire::NetWire for #ident {
-            const SIGNATURE: ::acacia_net::rpc::wire::WireSignature =
-                ::acacia_net::rpc::wire::WireSignature::Parts(#signature);
-        }
+        #(#levels)*
+
+        // Names the shape once, so a layout C# could not name fails here.
+        const _: bool = #wire::reaches_itself(<#ident as #wire::NetWire>::SHAPE);
 
         impl #serde::Serialize for #ident {
             fn serialize<__S: #serde::Serializer>(&self, serializer: __S) -> ::core::result::Result<__S::Ok, __S::Error> {
@@ -219,9 +241,9 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
     let serde = quote!(::acacia_net::rpc::wire::__serde);
     let undefined = format!("received undefined value {{}} for enum '{ident}'");
     quote! {
-        impl ::acacia_net::rpc::wire::NetWire for #ident {
-            const SIGNATURE: ::acacia_net::rpc::wire::WireSignature =
-                ::acacia_net::rpc::wire::WireSignature::Text(#signature);
+        impl<__L> ::acacia_net::rpc::wire::NetWire<::acacia_net::rpc::wire::Up<__L>> for #ident {
+            const SHAPE: &'static ::acacia_net::rpc::wire::WireShape =
+                &::acacia_net::rpc::wire::WireShape::Text(#signature);
         }
 
         impl #serde::Serialize for #ident {
@@ -241,6 +263,26 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
             }
         }
     }
+}
+
+/// How many levels `acacia_net::rpc::wire::Top` is above `Floor`: one per
+/// struct that may nest, `MAX_STRUCT_NESTING`, and one more.
+const STRUCT_LEVELS: usize = 33;
+
+/// `tokens` with each `Self` replaced by `ident`.
+fn name_self(tokens: TokenStream, ident: &Ident) -> TokenStream {
+    tokens
+        .into_iter()
+        .map(|token| match token {
+            TokenTree::Ident(word) if word == "Self" => TokenTree::Ident(ident.clone()),
+            TokenTree::Group(group) => {
+                let mut renamed = Group::new(group.delimiter(), name_self(group.stream(), ident));
+                renamed.set_span(group.span());
+                TokenTree::Group(renamed)
+            }
+            other => other,
+        })
+        .collect()
 }
 
 /// Whether `#[net_wire(flags)]` marks the type a C# `[Flags]` enum.

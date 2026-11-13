@@ -87,11 +87,6 @@ namespace Acacia.SourceGenerator
             /// <summary>The struct's type arguments, outermost containing type first; empty unless generic.</summary>
             public List<string> TypeArguments { get; }
             public List<NetStructField> Fields { get; } = new List<NetStructField>();
-            /// <summary>
-            /// True when a field holds this struct again, so its codec counts how deep
-            /// it nests and stops at <c>PostcardReader.MaxRecursionDepth</c>.
-            /// </summary>
-            public bool IsRecursive { get; set; }
         }
 
         /// <summary>
@@ -366,7 +361,6 @@ namespace Acacia.SourceGenerator
                         reason = $"'{name}' contains itself directly; only a list, array or nullable field can hold its own type";
                         return null;
                     }
-                    open.Codec.IsRecursive = true;
                     return new NetWireType(NetFieldKind.Struct, code, structCodec: open.Codec);
                 }
                 // IsSerializable reads the metadata flag [Serializable] compiles to,

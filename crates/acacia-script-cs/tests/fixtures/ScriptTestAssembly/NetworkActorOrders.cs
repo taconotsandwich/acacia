@@ -25,7 +25,30 @@ public enum Access : ushort
     Shared = 128,
 }
 
-/// <summary>Every engine type an RPC sends, an enum, a [Flags] enum and a list of itself, which a Rust peer exchanges as a NetWire struct.</summary>
+/// <summary>A team whose members may each lead a team: two structs that hold each other.</summary>
+[Serializable]
+public struct Team
+{
+    public string Name;
+    public Member[] Members;
+
+    public static bool Same(Team left, Team right) =>
+        left.Name == right.Name
+        && left.Members.Length == right.Members.Length
+        && left.Members.Zip(right.Members).All(pair => pair.First.Id == pair.Second.Id
+            && pair.First.Lead.HasValue == pair.Second.Lead.HasValue
+            && (!pair.First.Lead.HasValue || Same(pair.First.Lead.Value, pair.Second.Lead!.Value)));
+}
+
+/// <summary>A team member, who may lead a team of their own.</summary>
+[Serializable]
+public struct Member
+{
+    public int Id;
+    public Team? Lead;
+}
+
+/// <summary>Every engine type an RPC sends, an enum, a [Flags] enum, a list of itself and structs that hold each other, which a Rust peer exchanges as a NetWire struct.</summary>
 [Serializable]
 public struct Order
 {
@@ -46,6 +69,7 @@ public struct Order
     public Access Rights;
     public string Note;
     public List<Order> Followups;
+    public Team Crew;
 
     /// <summary>The order both peers send; the Rust test builds the same one.</summary>
     public static Order Sample() => new()
@@ -66,7 +90,19 @@ public struct Order
         Mood = Mood.Angry,
         Rights = Access.Read | Access.Shared,
         Note = "order",
-        Followups = new List<Order> { new() { Mood = Mood.Calm, Note = "child", Followups = new List<Order>() } },
+        Followups = new List<Order>
+        {
+            new() { Mood = Mood.Calm, Note = "child", Followups = new List<Order>(), Crew = new Team { Name = "", Members = Array.Empty<Member>() } },
+        },
+        Crew = new Team
+        {
+            Name = "crew",
+            Members = new[]
+            {
+                new Member { Id = 1, Lead = new Team { Name = "watch", Members = new[] { new Member { Id = 2 } } } },
+                new Member { Id = 3 },
+            },
+        },
     };
 
     public static bool Same(Order left, Order right) =>
@@ -77,7 +113,8 @@ public struct Order
         && left.Rotation == right.Rotation && left.Mood == right.Mood && left.Rights == right.Rights
         && left.Note == right.Note
         && left.Followups.Count == right.Followups.Count
-        && left.Followups.Zip(right.Followups).All(pair => Same(pair.First, pair.Second));
+        && left.Followups.Zip(right.Followups).All(pair => Same(pair.First, pair.Second))
+        && Team.Same(left.Crew, right.Crew);
 }
 
 public partial class NetworkActor

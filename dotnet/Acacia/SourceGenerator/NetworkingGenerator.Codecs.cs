@@ -314,28 +314,59 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
         }
 
+        /// <summary>
+        /// Whether <paramref name="codec"/> holds itself, directly or through other
+        /// structs, so its codec counts how deep it nests and stops at
+        /// <c>PostcardReader.MaxRecursionDepth</c>. The answer depends only on the
+        /// struct, never on which struct the generator met first, so each of two
+        /// structs that hold each other counts, as a Rust peer counts them.
+        /// </summary>
+        private static bool HoldsItself(NetStructCodec codec)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var pending = new Stack<NetStructCodec>();
+            pending.Push(codec);
+            while (pending.Count > 0)
+            {
+                foreach (NetStructField field in pending.Pop().Fields)
+                {
+                    NetWireType type = field.Type;
+                    while (type.Element != null)
+                        type = type.Element;
+                    if (type.Struct == null)
+                        continue;
+                    if (type.Struct.Name == codec.Name)
+                        return true;
+                    if (seen.Add(type.Struct.Name))
+                        pending.Push(type.Struct);
+                }
+            }
+            return false;
+        }
+
         private static void EmitStructCodec(StringBuilder sb, NetStructCodec codec)
         {
             // A struct that holds its own type counts its levels both ways.
+            bool holdsItself = HoldsItself(codec);
             string recursive = $"Recursive(\"{GeneratorStrings.LiteralBody(codec.CanonicalName)}\");";
             sb.AppendLine($"        internal static void Write_{codec.Name}(ref PostcardWriter writer, {codec.CodeType} value)");
             sb.AppendLine("        {");
-            if (codec.IsRecursive)
+            if (holdsItself)
                 sb.AppendLine("            writer.Enter" + recursive);
             foreach (NetStructField field in codec.Fields)
                 sb.AppendLine("            " + EmitEncodeStatement("writer", FieldAccess(codec, field), field.Type, field.Name));
-            if (codec.IsRecursive)
+            if (holdsItself)
                 sb.AppendLine("            writer.ExitRecursive();");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine($"        internal static {codec.CodeType} Read_{codec.Name}(ref PostcardReader reader)");
             sb.AppendLine("        {");
             sb.AppendLine($"            {codec.CodeType} value = default;");
-            if (codec.IsRecursive)
+            if (holdsItself)
                 sb.AppendLine("            reader.Enter" + recursive);
             foreach (NetStructField field in codec.Fields)
                 sb.AppendLine("            " + EmitDecodeStatement("reader", FieldAccess(codec, field), field.Type));
-            if (codec.IsRecursive)
+            if (holdsItself)
                 sb.AppendLine("            reader.ExitRecursive();");
             sb.AppendLine("            return value;");
             sb.AppendLine("        }");

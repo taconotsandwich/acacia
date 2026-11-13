@@ -6,11 +6,11 @@
 //! `#[net_wire(flags)]` a fieldless enum C# declares `[Flags]`, sent as
 //! [`Flags`]; the engine types C# scripts send are implemented here.
 //!
-//! A derived struct may hold itself through a `Vec` or `Option`, as a tree
-//! does. The signature names the repeat `back<0>`, and encoding and decoding
-//! stop past [`MAX_RECURSION_DEPTH`] levels, as C# does, so a deep payload
-//! fails instead of overflowing the stack. Two structs that hold each other
-//! cannot derive `NetWire`: each signature would contain the other's.
+//! Derived structs may hold themselves or each other through a `Vec` or
+//! `Option`, as a tree does. The signature names a repeat `back<N>` as C#
+//! does, and a struct that reaches itself counts its levels as it encodes
+//! and decodes, stopping past [`MAX_RECURSION_DEPTH`], so a deep payload
+//! fails instead of overflowing the stack.
 
 use std::cell::Cell;
 use std::fmt;
@@ -25,8 +25,16 @@ pub use serde as __serde;
 /// Re-exported so `#[derive(NetWire)]` works without naming it.
 pub use acacia_net_derive::NetWire;
 
+#[cfg(doctest)]
+#[path = "../tests/rpc/wire/compile_fail.rs"]
+mod compile_fail;
 mod flags;
+mod shape;
 pub use flags::{Flags, NetFlags};
+pub use shape::{
+    Floor, MAX_STRUCT_NESTING, Top, Up, WireShape, WireStruct, reaches_itself, rpc_signature_id,
+    rpc_signature_text,
+};
 
 /// The deepest a struct that holds itself may nest in one payload; C#
 /// names it `PostcardReader.MaxRecursionDepth`.
@@ -35,64 +43,18 @@ pub const MAX_RECURSION_DEPTH: usize = 64;
 /// The longest RPC signature, in bytes.
 pub const MAX_SIGNATURE_BYTES: usize = 16 * 1024;
 
-/// A piece of an RPC signature: text, or a run of pieces that another
-/// type's signature contributes.
-#[derive(Debug, Clone, Copy)]
-pub enum WireSignature {
-    Text(&'static str),
-    Parts(&'static [WireSignature]),
+/// A type an RPC can send to or receive from a C# peer. `SHAPE` names its
+/// layout as the C# generator names the matching C# type. `L` is the level
+/// the shape is built at: a type implements `NetWire<Up<L>>` for every `L`,
+/// a struct building its fields' shapes at `L`, and every type's shape at
+/// [`Floor`] is [`WireShape::Floor`]. That bounds the shapes of structs that
+/// hold each other; RPCs use [`Top`].
+pub trait NetWire<L = Top>: Serialize + for<'de> Deserialize<'de> {
+    const SHAPE: &'static WireShape;
 }
 
-/// A type an RPC can send to or receive from a C# peer.
-pub trait NetWire: Serialize + for<'de> Deserialize<'de> {
-    /// How the RPC signature names this type, as the C# generator names
-    /// the matching C# type.
-    const SIGNATURE: WireSignature;
-}
-
-/// The RPC signature id of `parts`: the hash C# computes over the same text.
-pub const fn signature_id(parts: &[WireSignature]) -> u64 {
-    let mut buffer = [0; MAX_SIGNATURE_BYTES];
-    let length = write_parts(parts, &mut buffer, 0);
-    let (text, _) = buffer.split_at(length);
-    xxhash_rust::const_xxh3::xxh3_64(text)
-}
-
-/// The signature text of `parts`.
-pub fn signature_text(parts: &[WireSignature]) -> String {
-    let mut buffer = vec![0; MAX_SIGNATURE_BYTES];
-    let length = write_parts(parts, buffer.as_mut_slice().try_into().unwrap(), 0);
-    buffer.truncate(length);
-    String::from_utf8(buffer).unwrap()
-}
-
-const fn write_parts(
-    parts: &[WireSignature],
-    buffer: &mut [u8; MAX_SIGNATURE_BYTES],
-    mut at: usize,
-) -> usize {
-    let mut index = 0;
-    while index < parts.len() {
-        at = match &parts[index] {
-            WireSignature::Text(text) => write_text(text.as_bytes(), buffer, at),
-            WireSignature::Parts(inner) => write_parts(inner, buffer, at),
-        };
-        index += 1;
-    }
-    at
-}
-
-const fn write_text(text: &[u8], buffer: &mut [u8; MAX_SIGNATURE_BYTES], at: usize) -> usize {
-    assert!(
-        at + text.len() <= MAX_SIGNATURE_BYTES,
-        "RPC signature is longer than MAX_SIGNATURE_BYTES"
-    );
-    let mut index = 0;
-    while index < text.len() {
-        buffer[at + index] = text[index];
-        index += 1;
-    }
-    at + text.len()
+impl<T: Serialize + for<'de> Deserialize<'de>> NetWire<Floor> for T {
+    const SHAPE: &'static WireShape = &WireShape::Floor;
 }
 
 thread_local! {
@@ -105,6 +67,19 @@ thread_local! {
 pub struct RecursionGuard(());
 
 impl RecursionGuard {
+    /// Enters a level of the struct `T` when it reaches itself, as C# counts
+    /// only those; any other struct nests as deep as its type allows.
+    pub fn enter_struct<T: NetWire>(
+        type_name: &'static str,
+    ) -> Result<Option<Self>, RecursionTooDeep> {
+        let recursive = const { reaches_itself(T::SHAPE) };
+        if recursive {
+            Self::enter(type_name).map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
     pub fn enter(type_name: &'static str) -> Result<Self, RecursionTooDeep> {
         let depth = DEPTH.with(|depth| {
             depth.set(depth.get() + 1);
@@ -145,8 +120,8 @@ macro_rules! engine_types {
         #[serde(transparent)]
         pub struct $name(pub $inner);
 
-        impl NetWire for $name {
-            const SIGNATURE: WireSignature = WireSignature::Text($signature);
+        impl<L> NetWire<Up<L>> for $name {
+            const SHAPE: &'static WireShape = &WireShape::Text($signature);
         }
     )*};
 }
@@ -169,8 +144,8 @@ engine_types! {
 
 macro_rules! foreign_types {
     ($($ty:ty = $signature:literal;)*) => {$(
-        impl NetWire for $ty {
-            const SIGNATURE: WireSignature = WireSignature::Text($signature);
+        impl<L> NetWire<Up<L>> for $ty {
+            const SHAPE: &'static WireShape = &WireShape::Text($signature);
         }
     )*};
 }

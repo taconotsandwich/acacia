@@ -28,6 +28,20 @@ pub(super) enum Access {
     Shared = 128,
 }
 
+/// The C# `Team`, whose members may each lead a team.
+#[derive(NetWire, Debug, Clone, PartialEq)]
+pub(super) struct Team {
+    name: String,
+    members: Vec<Member>,
+}
+
+/// The C# `Member`.
+#[derive(NetWire, Debug, Clone, PartialEq)]
+pub(super) struct Member {
+    id: i32,
+    lead: Option<Team>,
+}
+
 #[derive(NetWire, Debug, Clone, PartialEq)]
 pub(super) struct Order {
     asset: AssetId,
@@ -47,6 +61,7 @@ pub(super) struct Order {
     rights: Flags<Access>,
     note: String,
     followups: Vec<Order>,
+    crew: Team,
 }
 
 /// The C# `Order.Sample()`.
@@ -69,7 +84,12 @@ fn sample() -> Order {
         rights: Flags::empty(),
         note: "child".into(),
         followups: Vec::new(),
+        crew: Team {
+            name: String::new(),
+            members: Vec::new(),
+        },
     };
+    let member = |id, lead| Member { id, lead };
     Order {
         asset: AssetId::from_uuid(Uuid::from_u128(0x0102_0304_0506_0708_090a_0b0c_0d0e_0f10)),
         tint: Color([1.0, 0.5, 0.25, 1.0]),
@@ -88,6 +108,19 @@ fn sample() -> Order {
         rights: Access::Read | Access::Shared,
         note: "order".into(),
         followups: vec![child],
+        crew: Team {
+            name: "crew".into(),
+            members: vec![
+                member(
+                    1,
+                    Some(Team {
+                        name: "watch".into(),
+                        members: vec![member(2, None)],
+                    }),
+                ),
+                member(3, None),
+            ],
+        },
     }
 }
 

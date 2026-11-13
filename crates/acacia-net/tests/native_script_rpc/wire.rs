@@ -6,7 +6,7 @@ use acacia_net::replication::NetworkEntityId;
 use acacia_net::rpc::generated::method_id;
 use acacia_net::rpc::wire::{
     Color, Color32, EntityRef, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, Rect, RectInt,
-    RecursionGuard, WireSignature, signature_id, signature_text,
+    RecursionGuard, WireShape, rpc_signature_id, rpc_signature_text,
 };
 use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
@@ -15,6 +15,20 @@ use uuid::Uuid;
 struct Node {
     value: i32,
     children: Vec<Node>,
+}
+
+/// C# `struct Branch { string Name; Leaf[] Leaves; }`, which holds itself
+/// through [`Leaf`].
+#[derive(NetWire, Debug, Clone, PartialEq)]
+struct Branch {
+    name: String,
+    leaves: Vec<Leaf>,
+}
+
+/// C# `struct Leaf { Branch? Sub; }`.
+#[derive(NetWire, Debug, Clone, PartialEq)]
+struct Leaf {
+    sub: Option<Branch>,
 }
 
 #[derive(NetWire, Debug, Clone, Copy, PartialEq)]
@@ -57,18 +71,18 @@ enum Access {
     Shared = 128,
 }
 
-fn rpc(parts: &'static [WireSignature]) -> (String, u64) {
-    let all: &[WireSignature] = &[
-        WireSignature::Text("acacia.rpc:"),
-        WireSignature::Parts(parts),
-    ];
-    (signature_text(all), signature_id(all))
+fn shape<T: NetWire>() -> &'static WireShape {
+    T::SHAPE
+}
+
+fn rpc(arguments: &[&WireShape]) -> (String, u64) {
+    (rpc_signature_text(arguments), rpc_signature_id(arguments))
 }
 
 #[test]
 fn derived_signatures_name_the_c_sharp_layout() {
     const NODE: &str = "acacia.rpc:struct<Value:i32,Children:seq<back<0>>>";
-    assert_eq!(rpc(&[Node::SIGNATURE]), (NODE.to_owned(), method_id(NODE)));
+    assert_eq!(rpc(&[shape::<Node>()]), (NODE.to_owned(), method_id(NODE)));
 
     const ORDER: &str = concat!(
         "acacia.rpc:struct<Target:entityref,Asset:assetref,Tint:color,Id:guid,Shade:color32,",
@@ -78,7 +92,7 @@ fn derived_signatures_name_the_c_sharp_layout() {
         "Path:seq<struct<Value:i32,Children:seq<back<0>>>>>",
     );
     assert_eq!(
-        rpc(&[Order::SIGNATURE]),
+        rpc(&[shape::<Order>()]),
         (ORDER.to_owned(), method_id(ORDER))
     );
 }
@@ -206,7 +220,7 @@ fn the_recursion_error_names_the_type() {
 fn flags_name_and_encode_the_c_sharp_flags_enum() {
     const ACCESS: &str = "acacia.rpc:flags<None=0,Read=1,Write=2,All=3,Shared=128>";
     assert_eq!(
-        rpc(&[Flags::<Access>::SIGNATURE]),
+        rpc(&[shape::<Flags<Access>>()]),
         (ACCESS.to_owned(), method_id(ACCESS))
     );
 
@@ -241,4 +255,156 @@ fn flags_with_bits_no_member_has_are_rejected() {
     }
     assert_eq!(Flags::<Access>::from_bits(131).map(Flags::bits), Some(131));
     assert!(Flags::<Access>::from_bits(4).is_none());
+}
+
+#[test]
+fn structs_that_hold_each_other_name_the_repeat_as_c_sharp_does() {
+    // Each argument starts outside every struct, so a repeat counts the
+    // structs between it and the one it repeats; C# asserts the same text
+    // in SourceGeneratorTests.RecursiveStructsRoundTripThroughAListArrayOrNullable.
+    const PLANT: &str = concat!(
+        "acacia.rpc:struct<Value:i32,Children:seq<back<0>>>,",
+        "struct<Name:string,Leaves:seq<struct<Sub:option<back<1>>>>>",
+    );
+    assert_eq!(
+        rpc(&[shape::<Node>(), shape::<Branch>()]),
+        (PLANT.to_owned(), method_id(PLANT))
+    );
+    const LEAF: &str = "acacia.rpc:struct<Sub:option<struct<Name:string,Leaves:seq<back<1>>>>>";
+    assert_eq!(rpc(&[shape::<Leaf>()]), (LEAF.to_owned(), method_id(LEAF)));
+}
+
+#[test]
+fn structs_that_hold_each_other_encode_as_the_c_sharp_codec_does() {
+    // C#'s TreeCodec.Trunk().
+    let trunk = Branch {
+        name: "trunk".into(),
+        leaves: vec![
+            Leaf {
+                sub: Some(Branch {
+                    name: "twig".into(),
+                    leaves: vec![Leaf { sub: None }],
+                }),
+            },
+            Leaf { sub: None },
+        ],
+    };
+    let mut bytes = Vec::new();
+    encode_bounded_into_str(&trunk, &mut bytes).unwrap();
+    let mut expected = vec![5];
+    expected.extend(b"trunk");
+    expected.extend([2, 1, 4]);
+    expected.extend(b"twig");
+    expected.extend([1, 0, 0]);
+    assert_eq!(bytes, expected);
+    assert_eq!(
+        take_bounded_str::<Branch>(&mut bytes.as_slice()).unwrap(),
+        trunk
+    );
+}
+
+/// `count` branches, each but the last with one leaf that holds the next.
+fn branches(count: usize) -> Branch {
+    let mut branch = Branch {
+        name: "b".into(),
+        leaves: vec![],
+    };
+    for _ in 1..count {
+        branch = Branch {
+            name: "b".into(),
+            leaves: vec![Leaf { sub: Some(branch) }],
+        };
+    }
+    branch
+}
+
+/// `branches(count)` as C# writes it.
+fn branch_bytes(count: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for _ in 1..count {
+        bytes.extend([1, b'b', 1, 1]);
+    }
+    bytes.extend([1, b'b', 0]);
+    bytes
+}
+
+#[test]
+fn structs_that_hold_each_other_both_count_toward_the_cap() {
+    // Branch and Leaf each reach themselves, so each enters a level, as C#
+    // counts them: 32 branches and the 31 leaves between them fit in 64
+    // levels, and a 33rd branch passes the cap.
+    let deepest = MAX_RECURSION_DEPTH.div_ceil(2);
+    let mut bytes = Vec::new();
+    encode_bounded_into_str(&branches(deepest), &mut bytes).unwrap();
+    assert_eq!(bytes, branch_bytes(deepest));
+    assert_eq!(
+        take_bounded_str::<Branch>(&mut bytes.as_slice()).unwrap(),
+        branches(deepest)
+    );
+
+    assert!(encode_bounded_into_str(&branches(deepest + 1), &mut Vec::new()).is_err());
+    let deep = branch_bytes(deepest + 1);
+    assert!(take_bounded_str::<Branch>(&mut deep.as_slice()).is_err());
+}
+
+/// Each struct holds a mood and the next; the last holds only a mood.
+macro_rules! nested {
+    ($last:ident) => {
+        #[derive(NetWire)]
+        struct $last {
+            mood: Mood,
+        }
+    };
+    ($outer:ident $inner:ident $($rest:ident)*) => {
+        #[derive(NetWire)]
+        struct $outer {
+            mood: Mood,
+            inner: $inner,
+        }
+        nested!($inner $($rest)*);
+    };
+}
+
+nested!(
+    N01 N02 N03 N04 N05 N06 N07 N08 N09 N10 N11 N12 N13 N14 N15 N16
+    N17 N18 N19 N20 N21 N22 N23 N24 N25 N26 N27 N28 N29 N30 N31 N32
+);
+
+#[test]
+fn as_many_different_structs_as_the_cap_nest_in_one_argument() {
+    assert_eq!(acacia_net::rpc::wire::MAX_STRUCT_NESTING, 32);
+    let mood = "Mood:enum<Calm=1,Sleepy=2,Angry=4>";
+    let expected = format!(
+        "acacia.rpc:{}struct<{mood}>{}",
+        format!("struct<{mood},Inner:").repeat(31),
+        ">".repeat(31)
+    );
+    assert_eq!(rpc(&[shape::<N01>()]).0, expected);
+}
+
+/// A binary tree, whose two fields each hold the struct again.
+#[derive(NetWire, Debug, Clone, PartialEq)]
+struct Fork {
+    left: Option<Box<Fork>>,
+    right: Option<Box<Self>>,
+}
+
+#[test]
+fn a_struct_that_holds_itself_twice_names_both_repeats() {
+    const FORK: &str = "acacia.rpc:struct<Left:option<back<0>>,Right:option<back<0>>>";
+    assert_eq!(rpc(&[shape::<Fork>()]), (FORK.to_owned(), method_id(FORK)));
+    let fork = Fork {
+        left: Some(Box::new(Fork {
+            left: None,
+            right: None,
+        })),
+        right: None,
+    };
+    let mut bytes = Vec::new();
+    encode_bounded_into_str(&fork, &mut bytes).unwrap();
+    assert_eq!(bytes, [1, 0, 0, 0]);
+    assert_eq!(
+        take_bounded_str::<Fork>(&mut bytes.as_slice()).unwrap(),
+        fork
+    );
 }

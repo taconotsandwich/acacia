@@ -123,6 +123,21 @@ namespace Game
             root.Children.Add(root);
             return Encode(root);
         }
+
+        /// <summary><paramref name="count"/> branches, each but the last with one leaf that holds the next.</summary>
+        public static Branch Branches(int count)
+        {
+            var branch = new Branch { Name = "b", Leaves = new Leaf[0] };
+            for (int level = 1; level < count; level++)
+                branch = new Branch { Name = "b", Leaves = new[] { new Leaf { Sub = branch } } };
+            return branch;
+        }
+
+        public static byte[] EncodeTrunk(Branch trunk)
+        {
+            var forest = new Forest { Root = new Node { Value = 1, Children = new List<Node>() }, Trunk = trunk };
+            return Acacia.Engine.Generated.Forest_Net.Encode(in forest);
+        }
     }
 }
 """;
@@ -208,6 +223,64 @@ namespace Game
 
             Assert.StartsWith("1(2(3", Assert.IsType<string>(decode.Invoke(null, new object[] { Chain(cap) })), StringComparison.Ordinal);
             AssertRejected(() => decode.Invoke(null, new object[] { Chain(cap + 1) }));
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    /// <summary>
+    /// Branch and Leaf each reach themselves through the other, so each
+    /// enters a level, whichever the generator classified first; a Rust peer
+    /// counts the same levels and accepts the same payloads.
+    /// </summary>
+    [Fact]
+    public void StructsThatHoldEachOtherBothCountTowardTheCap()
+    {
+        RunNetworkingGenerator(RecursiveNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+
+        var context = new AssemblyLoadContext(nameof(StructsThatHoldEachOtherBothCountTowardTheCap), isCollectible: true);
+        try
+        {
+            Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
+            Type codec = assembly.GetType("Game.TreeCodec", throwOnError: true)!;
+            MethodInfo encode = codec.GetMethod("EncodeTrunk")!;
+            MethodInfo decode = codec.GetMethod("Decode")!;
+            object Branches(int count) => codec.GetMethod("Branches")!.Invoke(null, new object[] { count })!;
+            // 32 branches and the 31 leaves between them fill 63 of the 64 levels.
+            const int deepest = (PostcardReader.MaxRecursionDepth + 1) / 2;
+
+            static void AssertRejected(Action action)
+            {
+                TargetInvocationException thrown = Assert.Throws<TargetInvocationException>(action);
+                InvalidOperationException error = Assert.IsType<InvalidOperationException>(thrown.InnerException);
+                Assert.Contains("'Game.Branch'", error.Message, StringComparison.Ordinal);
+            }
+
+            Assert.IsType<byte[]>(encode.Invoke(null, new[] { Branches(deepest) }));
+            AssertRejected(() => encode.Invoke(null, new[] { Branches(deepest + 1) }));
+
+            // A one-node root, then the branches with one leaf each but the last.
+            static byte[] Trunk(int count)
+            {
+                var writer = new PostcardWriter(4 * count + 2);
+                writer.WriteI32(1);
+                writer.WriteSeqLen(0);
+                for (int level = 1; level < count; level++)
+                {
+                    writer.WriteString("b");
+                    writer.WriteSeqLen(1);
+                    writer.WriteOptionTag(true);
+                }
+                writer.WriteString("b");
+                writer.WriteSeqLen(0);
+                return writer.ToArray();
+            }
+
+            Assert.StartsWith("1|b[b[b", Assert.IsType<string>(decode.Invoke(null, new object[] { Trunk(deepest) })), StringComparison.Ordinal);
+            AssertRejected(() => decode.Invoke(null, new object[] { Trunk(deepest + 1) }));
         }
         finally
         {
