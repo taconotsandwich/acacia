@@ -1,6 +1,6 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
-use acacia_ui_api::{UiActionId, UiActionKind, UiActionPayloadData, UiDocumentInstanceId};
+use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId, UiPropertyId};
 
 use crate::{
     platform::{EditorPlatform, PlatformRequest},
@@ -82,7 +82,7 @@ impl Projects {
             return false;
         }
         match event.payload() {
-            Some(UiActionPayloadData::Value(_)) if event.kind() == UiActionKind::TextChanged => {
+            Some(UiActionPayloadData::Value(_)) if event.changed() == Some(UiPropertyId::TEXT) => {
                 let Some(field) = event.authored_id().strip_prefix("new-project-") else {
                     return false;
                 };

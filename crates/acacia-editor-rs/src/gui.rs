@@ -4,9 +4,10 @@ use crate::{
 };
 use acacia_ui_api::{
     UiActionBatch, UiActionCursor, UiActionEvent, UiCommandCanvas, UiCommandError,
-    UiCommandFindElement, UiCommandId, UiCommandResultValueData, UiCommandTargetText,
+    UiCommandFindElement, UiCommandId, UiCommandResultValueData, UiCommandTargetValue,
     UiDirectResult, UiElementId, UiMessage, UiMessageRootKind, UiMessageWriter,
-    UiPresentationCommand, UiPresentationCommandData,
+    UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiPropertyValue,
+    UiPropertyValueData,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -291,10 +292,12 @@ impl UiPresentation {
     }
     pub fn set_text(&self, element: UiElementId, text: &str) -> Result<bool, String> {
         self.command(|writer| {
-            Ok(UiPresentationCommandData::TrySetText(UiCommandTargetText {
+            let text = writer.push_str(text).map_err(|error| error.to_string())?;
+            Ok(UiPresentationCommandData::TrySet(UiCommandTargetValue {
                 command: UiCommandId::new(1),
                 element,
-                text: writer.push_str(text).map_err(|error| error.to_string())?,
+                property: UiPropertyId::TEXT,
+                value: UiPropertyValue::new(UiPropertyValueData::String(text)),
             }))
         })
         .map(|value| value.is_some())

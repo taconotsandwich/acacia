@@ -1,6 +1,6 @@
 use acacia_ui::{
-    UICanvas, UiActionKind, UiActionModifiers, UiActionPayloadData, UiDocumentStore, UiPointerId,
-    UiPointerType,
+    UICanvas, UiActionModifiers, UiActionPayloadData, UiDocumentStore, UiEventId, UiEventPhase,
+    UiPointerId, UiPointerType, UiPropertyId,
 };
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
@@ -84,7 +84,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
         !fixture
             .actions()
             .iter()
-            .any(|record| record.event.kind == UiActionKind::TextChanged)
+            .any(|record| record.event.changed() == Some(UiPropertyId::TEXT))
     );
     fixture.frame(&[]);
     assert_eq!(fixture.state().composition().unwrap().preedit, "候");
@@ -104,7 +104,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
         fixture
             .actions()
             .iter()
-            .filter(|record| record.event.kind == UiActionKind::TextChanged)
+            .filter(|record| record.event.changed() == Some(UiPropertyId::TEXT))
             .count(),
         1
     );
@@ -158,7 +158,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
         fixture
             .actions()
             .iter()
-            .filter(|record| record.event.kind == UiActionKind::TextChanged)
+            .filter(|record| record.event.changed() == Some(UiPropertyId::TEXT))
             .count(),
         1
     );
@@ -227,7 +227,8 @@ pub fn pointers(fixture: &mut Fixture) {
             .actions()
             .iter()
             .find(|record| {
-                record.event.kind == UiActionKind::PointerDown && record.event.source == handle
+                record.event.what() == (UiEventId::Press, UiEventPhase::Start)
+                    && record.event.source == handle
             })
             .copied()
             .expect("the contact reaches its control");
@@ -245,20 +246,12 @@ pub fn pointers(fixture: &mut Fixture) {
         );
         fixture.key("MetaLeft", false);
         fixture.frame(&[(SECONDARY, button(pointer, kind, false))]);
-        assert!(
-            fixture
-                .actions()
-                .iter()
-                .any(|record| record.event.kind == UiActionKind::PointerUp
-                    && record.event.source == handle)
-        );
-        assert!(
-            fixture
-                .actions()
-                .iter()
-                .any(|record| record.event.kind == UiActionKind::Command
-                    && record.event.source == handle)
-        );
+        assert!(fixture.actions().iter().any(|record| record.event.what()
+            == (UiEventId::Press, UiEventPhase::End)
+            && record.event.source == handle));
+        assert!(fixture.actions().iter().any(|record| record.event.what()
+            == (UiEventId::Command, UiEventPhase::End)
+            && record.event.source == handle));
         fixture.assert_primary_untouched();
     }
 }
@@ -299,7 +292,7 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
         fixture
             .actions()
             .iter()
-            .any(|record| record.event.kind == UiActionKind::ValueChanged
+            .any(|record| record.event.changed() == Some(UiPropertyId::VALUE)
                 && record.event.source == fixture.handle("toggle"))
     );
     let toggle = fixture.handle("toggle");
@@ -319,13 +312,9 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
     );
     assert_eq!(fixture.text(), "accessible");
     fixture.ask("first", WindowAccessibilityRequest::Invoke);
-    assert!(
-        fixture
-            .actions()
-            .iter()
-            .any(|record| record.event.kind == UiActionKind::Command
-                && record.event.source == fixture.handle("first"))
-    );
+    assert!(fixture.actions().iter().any(|record| record.event.what()
+        == (UiEventId::Command, UiEventPhase::End)
+        && record.event.source == fixture.handle("first")));
     fixture.assert_primary_untouched();
 }
 
@@ -364,7 +353,7 @@ pub fn disposal(fixture: &mut Fixture) {
             .actions()
             .iter()
             .any(|record| record.canvas == fixture.secondary
-                && record.event.kind == UiActionKind::Unmounted)
+                && record.event.what() == (UiEventId::Mount, UiEventPhase::End))
     );
     let update = fixture
         .app
@@ -429,8 +418,10 @@ pub fn focus_loss(fixture: &mut Fixture) {
             fixture
                 .actions()
                 .iter()
-                .filter(|record| record.event.kind == UiActionKind::Command
-                    && record.event.source == handle)
+                .filter(
+                    |record| record.event.what() == (UiEventId::Command, UiEventPhase::End)
+                        && record.event.source == handle
+                )
                 .count(),
             1,
             "a new intentional press still activates after focus returns"
@@ -442,8 +433,8 @@ pub fn focus_loss(fixture: &mut Fixture) {
 fn assert_no_activation(fixture: &Fixture) {
     assert!(
         !fixture.actions().iter().any(|record| matches!(
-            record.event.kind,
-            UiActionKind::Command | UiActionKind::Click | UiActionKind::Tap
+            record.event.what(),
+            (UiEventId::Command, UiEventPhase::End) | (UiEventId::Click, UiEventPhase::End)
         )),
         "losing focus cancels a press instead of activating it"
     );

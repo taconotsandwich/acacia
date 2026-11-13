@@ -4,7 +4,7 @@ use acacia_editor_host::{
 use acacia_ui::script::{
     UiActionEvent, UiCollectionRow, UiPresentationCommands, UiPresentationSnapshot,
 };
-use acacia_ui_api::{UiActionKind, UiElementId};
+use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
 use acacia_ui_controls::value_edit::ValueContext;
 use acacia_window::WindowInputFrames;
 
@@ -130,8 +130,8 @@ impl Sliders {
             .is_some_and(|active| active.key == key && active.target.current(graph));
         if !matches {
             if !matches!(
-                event.kind(),
-                UiActionKind::Focus | UiActionKind::PointerDown
+                event.what(),
+                (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
             ) || event.authored_id() != ID
             {
                 return Some(Ok(()));

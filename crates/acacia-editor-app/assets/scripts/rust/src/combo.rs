@@ -50,7 +50,7 @@ impl ComboList {
         }
         let height = (count as f32 * 24.0 + 2.0).min(260.0);
         for (name, value) in [("width", width.max(120.0)), ("height", height)] {
-            commands.set_style(
+            commands.set(
                 popup,
                 acacia_ui::longhand_id(name).unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(

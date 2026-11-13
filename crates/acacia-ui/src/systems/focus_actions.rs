@@ -1,6 +1,6 @@
 use crate::{MountedUiInstance, UiActionStream};
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionKind, UiActionModifiers};
+use acacia_ui_api::{UiActionModifiers, UiEventId, UiEventPhase};
 
 pub(super) fn flush(state: &mut MountedUiInstance, stream: &mut UiActionStream, canvas: Entity) {
     let Some(pending) = state.pending_focus.take() else {
@@ -19,10 +19,14 @@ pub(super) fn flush(state: &mut MountedUiInstance, stream: &mut UiActionStream, 
         .rev()
         .find(|record| {
             record.canvas == canvas
-                && matches!(record.event.kind, UiActionKind::Focus | UiActionKind::Blur)
+                && matches!(
+                    record.event.what(),
+                    (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Focus, UiEventPhase::End)
+                )
         })
         .is_some_and(|record| {
-            record.event.kind == UiActionKind::Focus && Some(record.event.source) == next
+            record.event.what() == (UiEventId::Focus, UiEventPhase::Start)
+                && Some(record.event.source) == next
         })
     {
         return;

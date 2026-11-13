@@ -28,7 +28,7 @@ fn focus_within_queries_and_snapshots_follow_focus_ancestry() {
         commands.get_focus_within(pane)
     });
     frame(&mut world);
-    assert_eq!(served(&world, read), UiCommandResultValueData::Boolean(acacia_ui_api::UiBool::TRUE));
+    assert!(served_bool(&world, read));
     {
         let published = snapshot(&world);
         assert!(published.element(pane).unwrap().focus_within.get());
@@ -40,7 +40,7 @@ fn focus_within_queries_and_snapshots_follow_focus_ancestry() {
         commands.get_focus_within(pane)
     });
     frame(&mut world);
-    assert_eq!(served(&world, read), UiCommandResultValueData::Boolean(acacia_ui_api::UiBool::FALSE));
+    assert!(!served_bool(&world, read));
     assert!(!snapshot(&world).element(pane).unwrap().focus_within.get());
     assert!(snapshot(&world).element(outside).unwrap().focus_within.get());
     queue(&mut world, |commands| commands.clear_focus(WINDOW));
@@ -117,7 +117,7 @@ fn an_element_rect_is_the_box_this_frame_laid_out() {
     let placed = queue(&mut world, |commands| commands.get_element_rect(far));
     frame(&mut world);
 
-    let UiCommandResultValueData::Rect(rect) = served(&world, placed) else {
+    let UiPropertyValueData::Rect(rect) = served_property(&world, placed) else {
         panic!("a rect query answers with a rect");
     };
     assert_eq!(rect.window, WINDOW);

@@ -251,7 +251,7 @@ impl Timeline {
 }
 
 fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: f32) {
-    commands.set_style(
+    commands.set(
         element,
         acacia_ui::longhand_id(name).unwrap(),
         UiPropertyValue::new(UiPropertyValueData::LengthPercentage(

@@ -5,7 +5,7 @@ use acacia_ui::systems::{
 };
 use acacia_ui::{
     CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, MountedUiInstance, RenderMode,
-    UiActionKind, UiActionRecord, UiActionStream, UiDocumentStore,
+    UiActionRecord, UiActionStream, UiDocumentStore, UiEventId, UiEventPhase,
 };
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
 use acacia_window::{
@@ -124,7 +124,8 @@ impl HeadlessCanvas {
             .actions()?
             .iter()
             .filter(|record| {
-                record.event.sequence >= cursor && record.event.kind == UiActionKind::Click
+                record.event.sequence >= cursor
+                    && record.event.what() == (UiEventId::Click, UiEventPhase::End)
             })
             .map(|record| record.node)
             .collect())

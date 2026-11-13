@@ -1,7 +1,9 @@
 use acacia_editor::presentation::{GameViewSettings, GameViewSize};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiValueData};
+use acacia_ui_api::{
+    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
+};
 
 use crate::{
     elements::Elements,
@@ -69,17 +71,19 @@ impl CustomEditor {
         event: &UiActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
-        if event.authored_id() == "game-custom-popup" && event.kind() == UiActionKind::PopupClosed {
+        if event.authored_id() == "game-custom-popup"
+            && event.what() == (UiEventId::Popup, UiEventPhase::End)
+        {
             self.draft = None;
             self.shown = false;
             return Some(Ok(()));
         }
         let draft = self.draft.as_mut()?;
-        match (event.authored_id(), event.kind()) {
+        match (event.authored_id(), event.what()) {
             (
                 "game-custom-label" | "game-custom-width" | "game-custom-height",
-                UiActionKind::TextChanged,
-            ) => {
+                (UiEventId::Change, UiEventPhase::End),
+            ) if event.changed() == Some(UiPropertyId::TEXT) => {
                 let value = event.text()?.to_owned();
                 match event.authored_id() {
                     "game-custom-label" => draft.label = value,
@@ -88,7 +92,9 @@ impl CustomEditor {
                 }
                 draft.error.clear();
             }
-            ("game-custom-aspect", UiActionKind::ValueChanged) => {
+            ("game-custom-aspect", (UiEventId::Change, UiEventPhase::End))
+                if event.changed() == Some(UiPropertyId::VALUE) =>
+            {
                 let Some(UiActionPayloadData::Value(value)) = event.payload() else {
                     return None;
                 };
@@ -98,11 +104,10 @@ impl CustomEditor {
                 draft.aspect = value.get();
                 draft.error.clear();
             }
-            ("game-custom-cancel", UiActionKind::Command) | (_, UiActionKind::Cancel) => {
-                self.draft = None
-            }
-            ("game-custom-save", UiActionKind::Command)
-            | ("game-custom-height", UiActionKind::Submit) => {
+            ("game-custom-cancel", (UiEventId::Command, UiEventPhase::End))
+            | (_, (UiEventId::Submit, UiEventPhase::Cancel)) => self.draft = None,
+            ("game-custom-save", (UiEventId::Command, UiEventPhase::End))
+            | ("game-custom-height", (UiEventId::Submit, UiEventPhase::End)) => {
                 let draft = draft.clone();
                 let result = (|| {
                     let width = draft

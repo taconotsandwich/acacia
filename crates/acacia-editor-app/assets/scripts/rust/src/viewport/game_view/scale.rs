@@ -7,8 +7,8 @@ use acacia_editor_host::{
 };
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiPointerButton, UiValue,
-    UiValueData,
+    UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiEventId, UiEventPhase,
+    UiPointerButton, UiPropertyId, UiValue, UiValueData,
 };
 
 use crate::{elements::Elements, presentation::text};
@@ -62,15 +62,19 @@ impl ScaleControl {
         stage: Option<[f32; 3]>,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
-        match (event.authored_id(), event.kind(), event.payload()) {
-            ("game-scale-fit", UiActionKind::Command, _) => {
+        match (event.authored_id(), event.what(), event.payload()) {
+            ("game-scale-fit", (UiEventId::Command, UiEventPhase::End), _) => {
                 return Some(
                     session
                         .with_session(|session| session.set_game_view_scale(GameViewScale::Fit))
                         .unwrap_or_else(|| Err("Editor session has stopped".into())),
                 );
             }
-            ("game-scale", UiActionKind::ValueChanged, Some(UiActionPayloadData::Value(value))) => {
+            (
+                "game-scale",
+                (UiEventId::Change, UiEventPhase::End),
+                Some(UiActionPayloadData::Value(value)),
+            ) if event.changed() == Some(UiPropertyId::VALUE) => {
                 let Ok(UiValueData::Number(value)) = value.data() else {
                     return None;
                 };
@@ -89,7 +93,9 @@ impl ScaleControl {
             }
             (
                 "game-input",
-                UiActionKind::PointerCancel | UiActionKind::Blur | UiActionKind::Unmounted,
+                (UiEventId::Press, UiEventPhase::Cancel)
+                | (UiEventId::Focus, UiEventPhase::End)
+                | (UiEventId::Mount, UiEventPhase::End),
                 _,
             ) => {
                 self.drag = None;
@@ -98,7 +104,8 @@ impl ScaleControl {
             ("game-input", kind, Some(UiActionPayloadData::Pointer(pointer))) => {
                 let stage = stage?;
                 let point = [pointer.window_x, pointer.window_y];
-                if kind == UiActionKind::PointerDown && pointer.button == UiPointerButton::Auxiliary
+                if kind == (UiEventId::Press, UiEventPhase::Start)
+                    && pointer.button == UiPointerButton::Auxiliary
                 {
                     let snapshot = session.read().snapshot;
                     let frame = geometry(
@@ -111,12 +118,12 @@ impl ScaleControl {
                         return None;
                     }
                     self.drag = Some(point);
-                } else if kind == UiActionKind::PointerUp
+                } else if kind == (UiEventId::Press, UiEventPhase::End)
                     && self.drag.is_some()
                     && pointer.button == UiPointerButton::Auxiliary
                 {
                     self.drag = None;
-                } else if kind == UiActionKind::PointerMove {
+                } else if kind == (UiEventId::Hover, UiEventPhase::Update) {
                     let previous = self.drag?;
                     self.drag = Some(point);
                     return Some(pan(

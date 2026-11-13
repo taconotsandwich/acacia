@@ -1,7 +1,7 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiElementId, UiPointerButton};
+use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_ui_controls::TimeSpanDrag;
 use acacia_window::{WindowId, WindowInputFrames};
 
@@ -95,8 +95,8 @@ impl Timeline {
             return None;
         }
         if matches!(
-            event.kind(),
-            UiActionKind::PointerCancel | UiActionKind::Unmounted
+            event.what(),
+            (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
         ) {
             return Some(self.cancel(session));
         }
@@ -104,7 +104,7 @@ impl Timeline {
         if self.bounds[2] <= 0.0 || self.context != snapshot.timeline_selection.context {
             return Some(self.cancel(session));
         }
-        if event.kind() == UiActionKind::Command {
+        if event.what() == (UiEventId::Command, UiEventPhase::End) {
             let result = match event.authored_id() {
                 "timeline-add-track" => {
                     session.command(|session| session.timeline_add_default_track())
@@ -120,7 +120,9 @@ impl Timeline {
         let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
         };
-        if event.kind() == UiActionKind::PointerDown && pointer.button == UiPointerButton::Primary {
+        if event.what() == (UiEventId::Press, UiEventPhase::Start)
+            && pointer.button == UiPointerButton::Primary
+        {
             let Some(view) = snapshot.timeline_panel.as_ref() else {
                 return Some(Ok(()));
             };
@@ -167,8 +169,8 @@ impl Timeline {
         if capture.source != event.source() || capture.window != event.window() {
             return None;
         }
-        match event.kind() {
-            UiActionKind::PointerMove => {
+        match event.what() {
+            (UiEventId::Hover, UiEventPhase::Update) => {
                 if capture.scrub {
                     self.scrub(session, &snapshot, pointer.window_x);
                 } else {
@@ -177,7 +179,7 @@ impl Timeline {
                 }
                 Some(Ok(()))
             }
-            UiActionKind::PointerUp if pointer.button == UiPointerButton::Primary => {
+            (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
                 let capture = self.capture.take().unwrap();
                 self.access.push((capture.source, false));
                 Some(if capture.scrub {

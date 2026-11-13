@@ -5,8 +5,8 @@ use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, arena_str};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationSnapshot};
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
-    UiPropertyValue, UiPropertyValueData, UiValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
+    UiLengthPercentage, UiPropertyId, UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 use std::collections::BTreeMap;
 
@@ -67,11 +67,13 @@ impl Activity {
     ) -> Option<Result<(), String>> {
         let id = event.authored_id();
         if id == "console-command" {
-            match event.kind() {
-                UiActionKind::TextChanged => {
+            match event.what() {
+                (UiEventId::Change, UiEventPhase::End)
+                    if event.changed() == Some(UiPropertyId::TEXT) =>
+                {
                     self.command = event.text()?.to_owned();
                 }
-                UiActionKind::Submit => {
+                (UiEventId::Submit, UiEventPhase::End) => {
                     let input = std::mem::take(&mut self.command);
                     self.clear_command = true;
                     return Some(
@@ -80,7 +82,7 @@ impl Activity {
                             .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
                     );
                 }
-                UiActionKind::Cancel => {
+                (UiEventId::Submit, UiEventPhase::Cancel) => {
                     self.command.clear();
                     self.clear_command = true;
                 }
@@ -89,12 +91,14 @@ impl Activity {
             return Some(Ok(()));
         }
         if id == "logs" {
-            if event.kind() == UiActionKind::Scroll {
+            if event.what() == (UiEventId::Scroll, UiEventPhase::Update) {
                 self.follow.scrolled();
                 return Some(Ok(()));
             }
-            if event.kind() == UiActionKind::SelectionChanged
-                && let Some(keys) = event.keys()
+            if matches!(
+                event.changed(),
+                Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS)
+            ) && let Some(keys) = event.keys()
             {
                 let index = keys
                     .first()
@@ -132,7 +136,7 @@ impl Activity {
                     .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
             );
         }
-        if event.kind() != UiActionKind::Command {
+        if event.what() != (UiEventId::Command, UiEventPhase::End) {
             return None;
         }
         match id {
@@ -302,7 +306,7 @@ impl Activity {
             let Some(share) = progress.get(key) else {
                 return false;
             };
-            commands.set_style(
+            commands.set(
                 fill,
                 acacia_ui::longhand_id("width").unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(

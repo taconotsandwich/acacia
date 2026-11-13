@@ -13,8 +13,10 @@ pub(super) fn handle(
     session: &SessionHandle,
 ) -> Option<Result<(), String>> {
     if !matches!(
-        event.kind(),
-        UiActionKind::PointerDown | UiActionKind::PointerMove | UiActionKind::PointerUp
+        event.what(),
+        (UiEventId::Press, UiEventPhase::Start)
+            | (UiEventId::Hover, UiEventPhase::Update)
+            | (UiEventId::Press, UiEventPhase::End)
     ) {
         return None;
     }
@@ -22,7 +24,7 @@ pub(super) fn handle(
         return None;
     };
     let rect = snapshot.element(event.source())?.rect.get()?;
-    let kind = event.kind();
+    let kind = event.what();
     let modifiers = event.modifiers();
     let button = match pointer.button {
         UiPointerButton::Primary => "left",
@@ -52,8 +54,8 @@ pub(super) fn handle(
                 );
                 if view == View::Game {
                     let edge = match kind {
-                        UiActionKind::PointerDown => Some((button, "down")),
-                        UiActionKind::PointerUp => Some((button, "up")),
+                        (UiEventId::Press, UiEventPhase::Start) => Some((button, "down")),
+                        (UiEventId::Press, UiEventPhase::End) => Some((button, "up")),
                         _ => None,
                     };
                     services.viewport_input().borrow_mut().forward_game_pointer(
@@ -67,8 +69,8 @@ pub(super) fn handle(
                 // back into the session, so nothing here holds it borrowed.
                 let result = services.world_pointer(WorldPointer {
                     phase: match kind {
-                        UiActionKind::PointerDown => WorldPointerPhase::Down,
-                        UiActionKind::PointerUp => WorldPointerPhase::Up,
+                        (UiEventId::Press, UiEventPhase::Start) => WorldPointerPhase::Down,
+                        (UiEventId::Press, UiEventPhase::End) => WorldPointerPhase::Up,
                         _ => WorldPointerPhase::Move,
                     },
                     button,

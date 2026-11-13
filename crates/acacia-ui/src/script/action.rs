@@ -4,9 +4,9 @@ use acacia_core::Entity;
 use acacia_ecs::{Event, Resource};
 use acacia_ui_api::{
     UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionDrag,
-    UiActionEvent as CanonicalAction, UiActionKind, UiActionModifiers, UiActionPayload,
-    UiActionPayloadData, UiCollectionKey, UiElementId, UiOptionValue, UiSliceRef, UiStringRef,
-    UiValue, UiValueData,
+    UiActionEvent as CanonicalAction, UiActionModifiers, UiActionPayload, UiActionPayloadData,
+    UiCollectionKey, UiElementId, UiEventId, UiEventPhase, UiOptionValue, UiPropertyId, UiSliceRef,
+    UiStringRef, UiValue, UiValueData,
 };
 
 use super::arena::{UiMessageArena, arena_slice, arena_str};
@@ -65,9 +65,19 @@ impl UiActionEvent {
         self.arena.bytes()
     }
 
-    /// What happened.
-    pub fn kind(&self) -> UiActionKind {
-        self.action.kind
+    /// What happened: the event and the stage of it.
+    pub fn what(&self) -> (UiEventId, UiEventPhase) {
+        self.action.what()
+    }
+
+    /// The property that changed, when the action reports a change.
+    pub fn changed(&self) -> Option<UiPropertyId> {
+        self.action.changed()
+    }
+
+    /// What the event names, or zero when it names nothing.
+    pub fn subject(&self) -> u32 {
+        self.action.subject
     }
 
     /// The element the action is addressed to.

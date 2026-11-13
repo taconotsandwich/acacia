@@ -10,8 +10,8 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiLengthPercentage, UiPointerButton,
-    UiPropertyValue, UiPropertyValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiLengthPercentage,
+    UiPointerButton, UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_controls::preview::{Context, Event, Preview};
 
@@ -75,13 +75,13 @@ impl AssetPreview {
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
         if event.authored_id() == "asset-preview-input" {
-            if event.kind() == UiActionKind::PointerEnter {
+            if event.what() == (UiEventId::Hover, UiEventPhase::Start) {
                 self.hovered = Some(event.window());
-            } else if event.kind() == UiActionKind::PointerExit {
+            } else if event.what() == (UiEventId::Hover, UiEventPhase::End) {
                 self.hovered = None;
             }
         }
-        if event.kind() == UiActionKind::Command {
+        if event.what() == (UiEventId::Command, UiEventPhase::End) {
             let mode = match event.authored_id() {
                 "preview-mode-document" => Some(UiDocumentPreviewMode::Document),
                 "preview-mode-overlay" => Some(UiDocumentPreviewMode::Overlay),
@@ -97,7 +97,7 @@ impl AssetPreview {
                 return Some(Ok(()));
             }
         }
-        let transition = if event.kind() == UiActionKind::Command {
+        let transition = if event.what() == (UiEventId::Command, UiEventPhase::End) {
             match event.authored_id() {
                 "preview-zoom-in" => Event::Zoom(1.12),
                 "preview-zoom-out" => Event::Zoom(1.0 / 1.12),
@@ -105,23 +105,30 @@ impl AssetPreview {
                 _ => return None,
             }
         } else if event.authored_id() == "asset-preview-input" {
-            match (event.kind(), event.payload()) {
-                (UiActionKind::PointerCancel | UiActionKind::Blur | UiActionKind::Unmounted, _) => {
-                    Event::Cancel
-                }
+            match (event.what(), event.payload()) {
+                (
+                    (UiEventId::Press, UiEventPhase::Cancel)
+                    | (UiEventId::Focus, UiEventPhase::End)
+                    | (UiEventId::Mount, UiEventPhase::End),
+                    _,
+                ) => Event::Cancel,
                 (kind, Some(UiActionPayloadData::Pointer(pointer))) => {
                     let point = [
                         pointer.window_x - self.bounds[0],
                         pointer.window_y - self.bounds[1],
                     ];
                     match kind {
-                        UiActionKind::PointerDown if pointer.button == UiPointerButton::Primary => {
+                        (UiEventId::Press, UiEventPhase::Start)
+                            if pointer.button == UiPointerButton::Primary =>
+                        {
                             Event::Press(point)
                         }
-                        UiActionKind::PointerUp if pointer.button == UiPointerButton::Primary => {
+                        (UiEventId::Press, UiEventPhase::End)
+                            if pointer.button == UiPointerButton::Primary =>
+                        {
                             Event::Release(point)
                         }
-                        UiActionKind::PointerMove => Event::Move(point),
+                        (UiEventId::Hover, UiEventPhase::Update) => Event::Move(point),
                         _ => return None,
                     }
                 }
@@ -253,7 +260,7 @@ impl AssetPreview {
         for name in ["asset-preview-surface", "asset-preview-overlay"] {
             if let Some(element) = elements.get(name) {
                 for (property, value) in ["left", "top", "width", "height"].into_iter().zip(rect) {
-                    commands.set_style(
+                    commands.set(
                         element,
                         acacia_ui::longhand_id(property).unwrap(),
                         UiPropertyValue::new(UiPropertyValueData::LengthPercentage(

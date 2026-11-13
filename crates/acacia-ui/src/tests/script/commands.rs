@@ -189,8 +189,8 @@ fn a_selected_index_is_written_and_read_back_through_the_queue() {
     });
     frame(&mut world);
     assert_eq!(
-        served_value(&world, cleared),
-        UiValueData::None,
+        served(&world, cleared),
+        UiCommandResultValueData::None,
         "clearing a selection is a selection of nothing, not a refusal"
     );
 }
@@ -211,11 +211,8 @@ fn a_text_selected_key_survives_the_queue_that_carried_it() {
 
     assert_eq!(served(&world, write), UiCommandResultValueData::None);
     let published = snapshot(&world);
-    let UiCommandResultValueData::Value(value) = served(&world, read) else {
-        panic!("a selected key reads back as a value");
-    };
-    let UiValueData::CollectionKey(key) = value.data().expect("the value decodes") else {
-        panic!("the value is a collection key");
+    let UiPropertyValueData::CollectionKey(key) = served_property(&world, read) else {
+        panic!("a selected key reads back as a collection key");
     };
     assert_eq!(
         arena_str(published.arena(), key.text),
@@ -242,11 +239,8 @@ fn selected_keys_round_trip_as_a_set() {
     frame(&mut world);
 
     let published = snapshot(&world);
-    let UiCommandResultValueData::Value(value) = served(&world, read) else {
-        panic!("selected keys read back as a value");
-    };
-    let UiValueData::CollectionKeys(keys) = value.data().expect("the value decodes") else {
-        panic!("the value is a key list");
+    let UiPropertyValueData::CollectionKeyList(keys) = served_property(&world, read) else {
+        panic!("selected keys read back as a key list");
     };
     let keys = arena_slice(published.arena(), keys).expect("the key list decodes");
     let spelled: Vec<String> = keys

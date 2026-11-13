@@ -4,7 +4,7 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
-use acacia_ui_api::{UiActionKind, UiDocumentInstanceId};
+use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
 
 use crate::presentation::{flag, text};
 
@@ -31,14 +31,14 @@ pub(super) fn handle(
     if event.authored_id() != SEARCH {
         return None;
     }
-    match event.kind() {
-        UiActionKind::TextChanged => {
+    match event.what() {
+        (UiEventId::Change, UiEventPhase::End) if event.changed() == Some(UiPropertyId::TEXT) => {
             let text = event.text()?.to_owned();
             session.with_session(move |session| {
                 session.presentation_mut().inspector.settings_search = text
             })?;
         }
-        UiActionKind::Cancel => {
+        (UiEventId::Submit, UiEventPhase::Cancel) => {
             session.with_session(|session| {
                 session.presentation_mut().inspector.settings_search.clear()
             })?;

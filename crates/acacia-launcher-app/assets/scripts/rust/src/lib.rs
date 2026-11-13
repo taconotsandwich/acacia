@@ -4,7 +4,7 @@ use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui::script::{
     UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot, arena_str,
 };
-use acacia_ui_api::{UiActionId, UiActionKind, UiActionPayloadData, UiDocumentInstanceId};
+use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId, UiPropertyId};
 
 mod presentation;
 pub mod state;
@@ -83,7 +83,7 @@ impl Update for LauncherShell {
                     }
                 }
                 Some(UiActionPayloadData::Value(_))
-                    if event.kind() == UiActionKind::TextChanged =>
+                    if event.changed() == Some(UiPropertyId::TEXT) =>
                 {
                     if let Some(text) = event.text() {
                         match event.authored_id() {
@@ -102,8 +102,10 @@ impl Update for LauncherShell {
                     }
                 }
                 Some(UiActionPayloadData::Value(_))
-                    if event.kind() == UiActionKind::SelectionChanged
-                        && event.authored_id() == "graphics-backend" =>
+                    if matches!(
+                        event.changed(),
+                        Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS)
+                    ) && event.authored_id() == "graphics-backend" =>
                 {
                     let key = event
                         .keys()

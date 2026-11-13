@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use acacia_editor::dock::controller::{DockTab, DockWindow};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
-    UiPropertyValue, UiPropertyValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
+    UiLengthPercentage, UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
 
@@ -109,27 +109,27 @@ impl DockView {
             .capture
             .is_some_and(|(source, _)| source == event.source())
             && matches!(
-                event.kind(),
-                UiActionKind::PointerCancel | UiActionKind::Unmounted
+                event.what(),
+                (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
             )
         {
             return self.cancel(dock);
         }
         let action = match (event.authored_id(), event.payload()) {
             ("dock-tab", Some(UiActionPayloadData::Pointer(pointer))) => {
-                let transition = match event.kind() {
-                    UiActionKind::PointerDown
+                let transition = match event.what() {
+                    (UiEventId::Press, UiEventPhase::Start)
                         if pointer.button == acacia_ui_api::UiPointerButton::Primary =>
                     {
                         Event::Press
                     }
-                    UiActionKind::PointerMove => Event::Move,
-                    UiActionKind::PointerUp
+                    (UiEventId::Hover, UiEventPhase::Update) => Event::Move,
+                    (UiEventId::Press, UiEventPhase::End)
                         if pointer.button == acacia_ui_api::UiPointerButton::Primary =>
                     {
                         Event::Release
                     }
-                    UiActionKind::PointerCancel => Event::Cancel,
+                    (UiEventId::Press, UiEventPhase::Cancel) => Event::Cancel,
                     _ => return false,
                 };
                 let Some(panel) = event.item_text_key() else {
@@ -202,8 +202,8 @@ impl DockView {
                 } else {
                     pointer.window_y - origin[1]
                 };
-                match event.kind() {
-                    UiActionKind::PointerDown
+                match event.what() {
+                    (UiEventId::Press, UiEventPhase::Start)
                         if pointer.button == acacia_ui_api::UiPointerButton::Primary =>
                     {
                         self.cancel(dock);
@@ -214,13 +214,13 @@ impl DockView {
                             cursor,
                         })
                     }
-                    UiActionKind::PointerMove
+                    (UiEventId::Hover, UiEventPhase::Update)
                         if self.splitter.is_some()
                             && self.capture == Some((event.source(), event.window())) =>
                     {
                         Some(DockAction::MoveSplitterDrag(cursor))
                     }
-                    UiActionKind::PointerUp
+                    (UiEventId::Press, UiEventPhase::End)
                         if pointer.button == acacia_ui_api::UiPointerButton::Primary
                             && self.capture == Some((event.source(), event.window()))
                             && self.splitter.take().is_some() =>
@@ -544,7 +544,7 @@ fn set_rect(commands: &mut impl SetStyle, element: UiElementId, rect: [f32; 4]) 
     let (left, top) = (x.round(), y.round());
     let rect = [left, top, (x + w).round() - left, (y + h).round() - top];
     for (property, value) in ["left", "top", "width", "height"].into_iter().zip(rect) {
-        commands.set_style(
+        commands.set(
             element,
             acacia_ui::longhand_id(property).unwrap(),
             UiPropertyValue::new(UiPropertyValueData::LengthPercentage(

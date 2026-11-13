@@ -1,7 +1,7 @@
 use acacia_editor::{session::AssetCreation, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiActionEvent;
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiPointerButton};
+use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
 
 use crate::{
     actions,
@@ -52,7 +52,7 @@ impl Hierarchy {
                 .get()
                 .is_some_and(|view| Some(view) == elements.get("hierarchy"));
         if in_tree
-            && event.kind() == UiActionKind::PointerDown
+            && event.what() == (UiEventId::Press, UiEventPhase::Start)
             && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer)) if pointer.button == UiPointerButton::Secondary)
         {
             // The disclosure chevron keeps its secondary press, as Slint's

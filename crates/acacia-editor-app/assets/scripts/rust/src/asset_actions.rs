@@ -1,7 +1,7 @@
 use acacia_editor::{presentation::assets::selected_asset, state::EditorPanelSnapshot};
 use acacia_editor_host::{file_selection::FileSelection, session_thread::SessionHandle};
 use acacia_ui::script::UiActionEvent;
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiPointerButton};
+use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem};
 
 use crate::{actions, authoring, elements::Elements, menus, platform::PlatformRequest};
@@ -49,7 +49,7 @@ impl AssetActions {
                 .get()
                 .is_some_and(|view| Some(view) == elements.get("assets"));
         if in_browser
-            && event.kind() == UiActionKind::PointerDown
+            && event.what() == (UiEventId::Press, UiEventPhase::Start)
             && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer))
                 if pointer.button == UiPointerButton::Secondary)
         {

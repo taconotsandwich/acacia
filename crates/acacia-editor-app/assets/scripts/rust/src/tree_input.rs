@@ -4,11 +4,11 @@
 
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiActionEvent;
-use acacia_ui_api::{UiActionId, UiActionKind, UiActionPayloadData, UiPointerButton};
+use acacia_ui_api::{UiActionId, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
 
 /// A click below the hierarchy rows clears the world selection.
 pub fn blank_click(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
-    if event.kind() != UiActionKind::Click
+    if event.what() != (UiEventId::Click, UiEventPhase::End)
         || event.authored_id() != "hierarchy-blank"
         || !matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer)) if pointer.button == UiPointerButton::Primary)
     {

@@ -43,7 +43,7 @@ fn script_compound_style_payload_lives_in_the_command_queue_arena() {
                 operations: arena.push_slice(&[UiTransformOp::new(UiTransformOpData::Rotate(0.5))]),
             }))
         });
-        commands.set_style(panel, crate::longhand_id("transform").unwrap(), value)
+        commands.set(panel, crate::longhand_id("transform").unwrap(), value)
     });
     frame(&mut world);
     served(&world, write);

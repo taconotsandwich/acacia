@@ -14,8 +14,8 @@ use acacia_ui::script::{
     UiPresentationSnapshot,
 };
 use acacia_ui_api::{
-    UiActionKind, UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiPropertyValue,
-    UiPropertyValueData,
+    UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPropertyId,
+    UiPropertyValue, UiPropertyValueData,
 };
 
 use crate::{
@@ -160,7 +160,7 @@ impl Picker {
         };
         self.fitted = Some(size);
         for (name, value) in [("width", size[0]), ("height", size[1])] {
-            commands.set_style(
+            commands.set(
                 popup,
                 acacia_ui::longhand_id(name).unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
@@ -444,20 +444,22 @@ pub(super) fn handle(
 ) -> Option<Result<(), String>> {
     let current = picker.as_mut()?;
     let id = event.authored_id();
-    if (id == "component-cancel" && event.kind() == UiActionKind::Command)
+    if (id == "component-cancel" && event.what() == (UiEventId::Command, UiEventPhase::End))
         || (matches!(id, "field-picker-popup" | "component-picker-popup")
-            && event.kind() == UiActionKind::PopupClosed)
+            && event.what() == (UiEventId::Popup, UiEventPhase::End))
     {
         *picker = None;
         return Some(Ok(()));
     }
     if matches!(id, "picker-filter" | "component-filter")
-        && event.kind() == UiActionKind::TextChanged
+        && event.changed() == Some(UiPropertyId::TEXT)
     {
         current.view.filter = event.text()?.to_owned();
         return Some(Ok(()));
     }
-    if !matches!(id, "field-option" | "component-option") || event.kind() != UiActionKind::Command {
+    if !matches!(id, "field-option" | "component-option")
+        || event.what() != (UiEventId::Command, UiEventPhase::End)
+    {
         return None;
     }
     let key = event.item_text_key()?;

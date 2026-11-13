@@ -13,7 +13,7 @@ pub(super) fn length(
     name: &str,
     value: f32,
 ) {
-    commands.set_style(
+    commands.set(
         element,
         acacia_ui::longhand_id(name).unwrap(),
         UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
@@ -28,7 +28,7 @@ pub(super) fn percent(
     name: &str,
     value: f32,
 ) {
-    commands.set_style(
+    commands.set(
         element,
         acacia_ui::longhand_id(name).unwrap(),
         UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
@@ -54,7 +54,7 @@ pub(super) fn color(
     name: &str,
     color: [u8; 4],
 ) {
-    commands.set_style(
+    commands.set(
         element,
         acacia_ui::longhand_id(name).unwrap(),
         UiPropertyValue::new(UiPropertyValueData::Color(
@@ -84,7 +84,7 @@ pub(super) fn transform(
             operations,
         }))
     });
-    commands.set_style(element, acacia_ui::longhand_id("transform").unwrap(), value);
+    commands.set(element, acacia_ui::longhand_id("transform").unwrap(), value);
 }
 
 /// Slint's minimap fit: `region` centred in the frame less its 6 px pad,

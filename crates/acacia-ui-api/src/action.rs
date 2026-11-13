@@ -300,6 +300,16 @@ impl UiActionEvent {
             collection_key: UiOptionCollectionKey::none(),
         })
     }
+
+    /// The event this action reports and the stage of it.
+    pub const fn what(&self) -> (UiEventId, UiEventPhase) {
+        (self.event, self.phase)
+    }
+
+    /// The property this action reports a change of, when it reports one.
+    pub fn changed(&self) -> Option<UiPropertyId> {
+        (self.event == UiEventId::Change).then(|| UiPropertyId::new(self.subject))
+    }
 }
 
 crate::abi_record! {

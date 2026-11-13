@@ -10,7 +10,7 @@ use acacia_editor_host::{
     game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle,
 };
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiElementId};
+use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use crate::{actions, elements::Elements};
@@ -122,7 +122,7 @@ impl AssetDrag {
         let UiActionPayloadData::Drag(drag) = event.payload()? else {
             return None;
         };
-        if event.kind() == UiActionKind::DragStart
+        if event.what() == (UiEventId::Drag, UiEventPhase::Start)
             && event.action.collection_view.get() == elements.get("assets")
             && event.authored_id() == "asset-entry"
         {
@@ -150,25 +150,25 @@ impl AssetDrag {
             self.cancel();
             return Some(Ok(()));
         }
-        match event.kind() {
+        match event.what() {
             // A hierarchy row and an asset field light up under the drag;
             // Slint's viewport takes the drop without a highlight.
-            UiActionKind::DragEnter => {
+            (UiEventId::DragOver, UiEventPhase::Start) => {
                 self.hover(
                     (capture.accepts(event, &model) && event.authored_id() != "world-input")
                         .then_some(event.source()),
                 );
                 Some(Ok(()))
             }
-            UiActionKind::DragLeave => {
+            (UiEventId::DragOver, UiEventPhase::Cancel) => {
                 self.hover(None);
                 Some(Ok(()))
             }
-            UiActionKind::DragEnd | UiActionKind::DragCancel => {
+            (UiEventId::Drag, UiEventPhase::End) | (UiEventId::Drag, UiEventPhase::Cancel) => {
                 self.cancel();
                 Some(Ok(()))
             }
-            UiActionKind::Drop => {
+            (UiEventId::DragOver, UiEventPhase::End) => {
                 let accepted = capture.accepts(event, &model);
                 let capture = self.capture.take().unwrap();
                 self.hover(None);

@@ -163,7 +163,7 @@ impl Fields {
                 return false;
             };
             let color = row.swatch_color;
-            commands.set_style(
+            commands.set(
                 element,
                 acacia_ui::longhand_id("background-color").unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::Color(

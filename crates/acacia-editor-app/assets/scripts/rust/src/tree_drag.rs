@@ -5,7 +5,7 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{
-    UiActionKind, UiActionModifiers, UiActionPayloadData, UiElementId, UiPointerButton,
+    UiActionModifiers, UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
 };
 use acacia_ui_controls::{
     TreeDropTarget, TreeDropZone,
@@ -146,8 +146,8 @@ impl TreeDrag {
             .as_ref()
             .is_some_and(|capture| capture.element == event.source())
             && matches!(
-                event.kind(),
-                UiActionKind::PointerCancel | UiActionKind::Unmounted
+                event.what(),
+                (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
             )
         {
             self.cancel(session);
@@ -158,7 +158,9 @@ impl TreeDrag {
         };
         let point = [pointer.window_x, pointer.window_y];
         let model = session.read().snapshot;
-        if event.kind() == UiActionKind::PointerDown && pointer.button == UiPointerButton::Primary {
+        if event.what() == (UiEventId::Press, UiEventPhase::Start)
+            && pointer.button == UiPointerButton::Primary
+        {
             // The disclosure chevron and the inline rename field keep their
             // own presses, as they do in Slint.
             if event.authored_id().ends_with("-disclosure")
@@ -195,9 +197,11 @@ impl TreeDrag {
         if capture.element != event.source() {
             return None;
         }
-        let transition = match event.kind() {
-            UiActionKind::PointerMove => Event::Move,
-            UiActionKind::PointerUp if pointer.button == UiPointerButton::Primary => Event::Release,
+        let transition = match event.what() {
+            (UiEventId::Hover, UiEventPhase::Update) => Event::Move,
+            (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
+                Event::Release
+            }
             _ => return None,
         };
         let key = self.gesture.target.clone();

@@ -10,7 +10,7 @@ mod quit;
 pub(crate) use quit::script_ui_plugin_quit_count;
 
 /// "No such observation": distinct from every real code, since a refusal code
-/// and an action kind are both small.
+/// and an event id are both small.
 const NONE: u32 = u32::MAX;
 
 /// The element the driver addresses. Nothing mounts that slot, so the host's
@@ -25,7 +25,7 @@ static SNAPSHOT_RESULTS: AtomicUsize = AtomicUsize::new(0);
 static RESULT_COMMAND: AtomicU64 = AtomicU64::new(0);
 static RESULT_ERROR: AtomicU32 = AtomicU32::new(NONE);
 static ACTION_COUNT: AtomicUsize = AtomicUsize::new(0);
-static ACTION_KIND: AtomicU32 = AtomicU32::new(NONE);
+static ACTION_EVENT: AtomicU32 = AtomicU32::new(NONE);
 static ACTION_WINDOW: AtomicU64 = AtomicU64::new(0);
 static DRIVER_UPDATES: AtomicUsize = AtomicUsize::new(0);
 static QUEUED: AtomicUsize = AtomicUsize::new(0);
@@ -48,11 +48,11 @@ impl Update for Reader {
         ACTION_COUNT.store(actions.len(), Ordering::SeqCst);
         match actions.first() {
             Some(action) => {
-                ACTION_KIND.store(action.kind().to_u32(), Ordering::SeqCst);
+                ACTION_EVENT.store(action.what().0.to_u32(), Ordering::SeqCst);
                 ACTION_WINDOW.store(action.window(), Ordering::SeqCst);
             }
             None => {
-                ACTION_KIND.store(NONE, Ordering::SeqCst);
+                ACTION_EVENT.store(NONE, Ordering::SeqCst);
                 ACTION_WINDOW.store(0, Ordering::SeqCst);
             }
         }
@@ -136,9 +136,10 @@ pub(crate) fn script_ui_plugin_action_count() -> usize {
     ACTION_COUNT.load(Ordering::SeqCst)
 }
 
-/// The first of those actions' kind, or `u32::MAX` when there was none.
-pub(crate) fn script_ui_plugin_action_kind() -> u32 {
-    ACTION_KIND.load(Ordering::SeqCst)
+/// The event the first of those actions reports, or `u32::MAX` when there
+/// was none.
+pub(crate) fn script_ui_plugin_action_event() -> u32 {
+    ACTION_EVENT.load(Ordering::SeqCst)
 }
 
 /// The window that action names.
@@ -176,7 +177,7 @@ pub(crate) fn script_ui_plugin_reset() {
     RESULT_COMMAND.store(0, Ordering::SeqCst);
     RESULT_ERROR.store(NONE, Ordering::SeqCst);
     ACTION_COUNT.store(0, Ordering::SeqCst);
-    ACTION_KIND.store(NONE, Ordering::SeqCst);
+    ACTION_EVENT.store(NONE, Ordering::SeqCst);
     ACTION_WINDOW.store(0, Ordering::SeqCst);
     DRIVER_UPDATES.store(0, Ordering::SeqCst);
     QUEUED.store(0, Ordering::SeqCst);

@@ -129,7 +129,7 @@ fn an_action_produced_this_frame_is_readable_in_this_frame() {
 
     let events = published(&world);
     assert_eq!(events.len(), 1, "the frame's own action is readable in it");
-    assert_eq!(events[0].kind(), UiActionKind::Click);
+    assert_eq!(events[0].what(), (UiEventId::Click, UiEventPhase::End));
     assert_eq!(events[0].source(), go);
     assert_eq!(events[0].canvas, canvas);
     assert_eq!(events[0].window(), WINDOW);

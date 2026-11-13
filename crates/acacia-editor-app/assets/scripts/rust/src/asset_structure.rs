@@ -4,7 +4,10 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
+use acacia_ui_api::{
+    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton,
+    UiPropertyId,
+};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
 
 use crate::presentation;
@@ -171,7 +174,7 @@ pub fn publish(
 pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
     match (event.authored_id(), event.payload()?) {
         ("structure-filter", UiActionPayloadData::Value(_))
-            if event.kind() == UiActionKind::TextChanged =>
+            if event.changed() == Some(UiPropertyId::TEXT) =>
         {
             let text = event.text()?.to_owned();
             session.with_session(move |session| {
@@ -180,7 +183,7 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
         }
         // The chevron folds its row, as Slint's DisclosureChevron does.
         ("structure-disclosure", UiActionPayloadData::Pointer(pointer))
-            if event.kind() == UiActionKind::Click
+            if event.what() == (UiEventId::Click, UiEventPhase::End)
                 && pointer.button == UiPointerButton::Primary =>
         {
             let key = event.item_text_key()?.to_owned();
@@ -197,7 +200,8 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
 /// Slint's `FlatField` does: it puts back its bound text, which its own
 /// edits set.
 pub fn cancel(event: &UiActionEvent, commands: &mut UiPresentationCommands) -> bool {
-    let cancel = event.kind() == UiActionKind::Cancel && event.authored_id() == "structure-filter";
+    let cancel = event.what() == (UiEventId::Submit, UiEventPhase::Cancel)
+        && event.authored_id() == "structure-filter";
     if cancel {
         commands.clear_focus(event.window());
     }

@@ -22,12 +22,12 @@ type Sent = BTreeMap<(u64, u32), Vec<(UiPropertyId, UiPropertyValue)>>;
 /// Somewhere a style can be written: straight onto the frame's commands, or
 /// onto a collection's elements, which skip a value they already hold.
 pub trait SetStyle {
-    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiPropertyValue);
+    fn set(&mut self, element: UiElementId, property: UiPropertyId, value: UiPropertyValue);
 }
 
 impl SetStyle for UiPresentationCommands {
-    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiPropertyValue) {
-        UiPresentationCommands::set_style(self, element, property, value);
+    fn set(&mut self, element: UiElementId, property: UiPropertyId, value: UiPropertyValue) {
+        UiPresentationCommands::set(self, element, property, value);
     }
 }
 
@@ -38,7 +38,7 @@ pub struct CollectionCommands<'a> {
 }
 
 impl SetStyle for CollectionCommands<'_> {
-    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiPropertyValue) {
+    fn set(&mut self, element: UiElementId, property: UiPropertyId, value: UiPropertyValue) {
         // A value that names bytes in the frame's arena compares by where they
         // sat, which says nothing about what the same place holds next frame,
         // so only a value that carries everything it says is remembered.
@@ -50,7 +50,7 @@ impl SetStyle for CollectionCommands<'_> {
                 None => sent.push((property, value)),
             }
         }
-        self.commands.set_style(element, property, value);
+        self.commands.set(element, property, value);
     }
 }
 
@@ -199,7 +199,7 @@ mod tests {
         value: UiPropertyValue,
     ) -> usize {
         elements.retain(commands, |_, element, commands| {
-            commands.set_style(element, acacia_ui::longhand_id("width").unwrap(), value);
+            commands.set(element, acacia_ui::longhand_id("width").unwrap(), value);
             true
         });
         commands.take().0.len()
@@ -254,7 +254,7 @@ mod tests {
                 }))
             });
             elements.retain(&mut commands, |_, element, commands| {
-                commands.set_style(element, transform, value);
+                commands.set(element, transform, value);
                 true
             });
             assert_eq!(commands.take().0.len(), 1);

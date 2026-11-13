@@ -6,9 +6,9 @@ use acacia_ui::script::{
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use acacia_ui::{
-    UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionStream,
-    UiCommandError, UiDocumentStore, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
-    UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionStream, UiCommandError,
+    UiDocumentStore, UiElementId, UiEventId, UiEventPhase, UiPointerButton, UiPointerButtons,
+    UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
 };
 
 #[path = "fixtures/ui/mod.rs"]
@@ -126,8 +126,8 @@ fn a_linked_script_drives_the_presentation_surface() {
         "the linked script must read the action published by the host"
     );
     assert_eq!(
-        script_fixture::script_ui_plugin_action_kind(),
-        UiActionKind::Click.to_u32(),
+        script_fixture::script_ui_plugin_action_event(),
+        UiEventId::Click.to_u32(),
         "the script read an action, but not the one the host pushed"
     );
     assert_eq!(

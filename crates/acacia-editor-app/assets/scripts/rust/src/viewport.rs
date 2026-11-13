@@ -1,7 +1,7 @@
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
-use acacia_ui_api::{UiActionKind, UiElementId};
+use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
 
 use crate::elements::Elements;
 
@@ -115,7 +115,7 @@ impl Viewport {
         // Only another element taking focus ends the claim: a press on
         // something that takes no focus, such as the tool pill or a
         // hierarchy row, leaves the World View its keys, as in Slint.
-        if matches!(event.kind(), UiActionKind::Focus)
+        if matches!(event.what(), (UiEventId::Focus, UiEventPhase::Start))
             && self
                 .focus
                 .as_ref()
@@ -124,8 +124,10 @@ impl Viewport {
             self.release(session);
         }
         if matches!(
-            event.kind(),
-            UiActionKind::Blur | UiActionKind::Unmounted | UiActionKind::PointerCancel
+            event.what(),
+            (UiEventId::Focus, UiEventPhase::End)
+                | (UiEventId::Mount, UiEventPhase::End)
+                | (UiEventId::Press, UiEventPhase::Cancel)
         ) && self
             .focus
             .as_ref()
@@ -141,12 +143,12 @@ impl Viewport {
         if Some(event.source()) != elements.get(view.input()) {
             return Some(Ok(()));
         }
-        match event.kind() {
-            UiActionKind::PointerEnter => {
+        match event.what() {
+            (UiEventId::Hover, UiEventPhase::Start) => {
                 self.hovered = Some((view, event.window(), event.source()))
             }
-            UiActionKind::PointerExit => self.hovered = None,
-            UiActionKind::Focus | UiActionKind::PointerDown => {
+            (UiEventId::Hover, UiEventPhase::End) => self.hovered = None,
+            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start) => {
                 self.focus(view, event, owner?.clone(), session);
                 self.hovered = Some((view, event.window(), event.source()));
             }

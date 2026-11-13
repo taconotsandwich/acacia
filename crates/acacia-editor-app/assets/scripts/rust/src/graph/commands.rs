@@ -1,14 +1,14 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiActionEvent;
-use acacia_ui_api::{UiActionId, UiActionKind};
+use acacia_ui_api::{UiActionId, UiEventId, UiEventPhase};
 
 use super::Graph;
 
 impl Graph {
     pub fn observe_event(&mut self, event: &UiActionEvent) -> bool {
         if matches!(
-            event.kind(),
-            UiActionKind::Focus | UiActionKind::PointerDown
+            event.what(),
+            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
         ) && !matches!(
             event.authored_id(),
             "graph-canvas" | "graph-node" | "graph-port" | "graph-minimap"
