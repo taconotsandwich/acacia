@@ -160,7 +160,7 @@ public partial class SerializationGoldenTests
     {
         // Null is the one-key table; with another key it is an object whose `$null` is unknown.
         { "null_extra_key", "child.$null", "unknown key." },
-        { "ref_unresolved", "first", "'$ref' 9 names no object read before it." },
+        { "ref_unresolved", "first", "'$ref' 9 names no object in the tree." },
         { "ref_unknown_type", "first", "'Acacia.Engine.Tests.Missing' is not a known [Reference] implementation of 'Acacia.Engine.Tests.ITreeAbility'." },
         { "ref_with_fields", "first", "A '$ref' table holds no other keys." },
         { "id_duplicate", "second", "'$id' 1 appears twice." },

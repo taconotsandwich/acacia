@@ -98,7 +98,8 @@ namespace Acacia.SourceGenerator
             }
 
             /// <summary>
-            /// A <c>$ref</c> resolves to an object read before it. Otherwise <c>$type</c> picks the
+            /// A <c>$ref</c> resolves to the object it names, read first from the table that holds
+            /// its <c>$id</c> when that comes later in the tree. Otherwise <c>$type</c> picks the
             /// implementation, by its canonical name or an old one <c>[FormerlyNamed]</c> gives,
             /// and it is registered under its <c>$id</c> before its fields are read, so a cycle
             /// back to it resolves. A data asset names it with <c>type</c> instead, by a full
@@ -110,7 +111,7 @@ namespace Acacia.SourceGenerator
                 string contract = GeneratorStrings.Quote(shape.Contract);
                 _sb.AppendLine("            Dictionary<string, object> table = TreeReader.TableOf(v);");
                 _sb.Append("            ").Append(shape.Code).AppendLine(" target;");
-                _sb.Append("            if (r.TryResolve<").Append(shape.Code).Append(">(table, ").Append(contract).AppendLine(", out target))");
+                _sb.Append("            if (r.TryResolve<").Append(shape.Code).Append(">(ref table, ").Append(contract).AppendLine(", out target))");
                 _sb.AppendLine("                return target;");
                 _sb.Append("            string type = r.TypeName(table, N_").Append(_helpers[shape.Key]).AppendLine(");");
                 _sb.AppendLine("            switch (type)");

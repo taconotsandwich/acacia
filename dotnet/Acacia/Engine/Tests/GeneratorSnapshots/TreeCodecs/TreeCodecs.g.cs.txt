@@ -551,7 +551,7 @@ namespace Acacia.Generated
                 return null;
             Dictionary<string, object> table = TreeReader.TableOf(v);
             global::SnapshotTree.IEffect target;
-            if (r.TryResolve<global::SnapshotTree.IEffect>(table, "SnapshotTree.IEffect", out target))
+            if (r.TryResolve<global::SnapshotTree.IEffect>(ref table, "SnapshotTree.IEffect", out target))
                 return target;
             string type = r.TypeName(table, N_0);
             switch (type)

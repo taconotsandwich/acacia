@@ -99,7 +99,7 @@ public partial class TreeSerializerTests
     }
 
     [Theory]
-    [InlineData("second", "'$ref' 7 names no object read before it.")]
+    [InlineData("second", "'$ref' 7 names no object in the tree.")]
     [InlineData("first", "A [Reference] object needs a '$type' key.")]
     public void Strict_ABrokenGraphNamesItsPath(string path, string detail)
     {
@@ -123,6 +123,22 @@ public partial class TreeSerializerTests
         var error = Assert.Throws<TreeValueException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
 
         Assert.Equal("second", error.Path);
+        Assert.Equal("'$id' 1 appears twice.", error.Detail);
+    }
+
+    [Fact]
+    public void Strict_ARefBeforeAReusedIdIsAnError()
+    {
+        var table = new Dictionary<string, object>
+        {
+            ["all"] = new List<object> { Ref(1) },
+            ["first"] = Object(1, DashType),
+            ["second"] = Object(1, DashType),
+        };
+
+        var error = Assert.Throws<TreeValueException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
+
+        Assert.Equal("all[0]", error.Path);
         Assert.Equal("'$id' 1 appears twice.", error.Detail);
     }
 
