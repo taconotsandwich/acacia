@@ -39,7 +39,7 @@ fn border_image_longhands_flow_into_computed_style() {
     );
     registry::apply(
         &mut style,
-        &CssProperty::BorderImageSlice(Sides::all(BorderImageSliceValue::Number(16.0)), true),
+        &CssProperty::BorderImageSlice((Sides::all(BorderImageSliceValue::Number(16.0)), true)),
     );
     registry::apply(
         &mut style,

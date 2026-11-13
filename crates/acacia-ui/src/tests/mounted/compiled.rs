@@ -20,9 +20,9 @@ use crate::mounted::compiled::{UiBinding, UiBindingSlot, UiTextSlot};
 use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_core::compiled::{
-    CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
-    CompiledBindingTarget, CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId,
-    CompiledNodeKind, CompiledPackageRequirement, CompiledSource, CompiledStringId,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledAttribute, CompiledBinding, CompiledBindingKind,
+    CompiledBindingSlot, CompiledBindingTarget, CompiledDeclaration, CompiledElement, CompiledNode,
+    CompiledNodeId, CompiledNodeKind, CompiledPackageRequirement, CompiledSource, CompiledStringId,
     CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
     CompiledUiDocumentParts,
 };
@@ -377,7 +377,7 @@ fn bytes_from_another_schema_version_do_not_load() {
     };
     assert!(
         error.to_string().contains(&format!(
-            "compiled ui document: unsupported version {}; expected 1",
+            "compiled ui document: unsupported version {}; expected {COMPILED_UI_DOCUMENT_SCHEMA_VERSION}",
             u32::MAX
         )),
         "the refusal names the version: {error}"

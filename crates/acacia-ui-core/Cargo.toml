@@ -22,6 +22,8 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+# The declaration manifest pins the bytes a declaration is stored as.
+postcard = { workspace = true }
 # The loader's refusal is asserted through a capture layer, not read off a
 # log by eye.
 tracing-subscriber.workspace = true

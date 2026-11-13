@@ -42,7 +42,7 @@ fn parse_border_color_shorthand_one_value_fills_all_sides() {
 #[test]
 fn parse_border_image_slice_single_number_fills_all_sides() {
     match single_property(".x { border-image-slice: 30; }") {
-        CssProperty::BorderImageSlice(sides, fill) => {
+        CssProperty::BorderImageSlice((sides, fill)) => {
             assert!(!fill);
             for v in [sides.top, sides.right, sides.bottom, sides.left] {
                 assert_eq!(v, BorderImageSliceValue::Number(30.0));
@@ -55,7 +55,7 @@ fn parse_border_image_slice_single_number_fills_all_sides() {
 #[test]
 fn parse_border_image_slice_percent_and_fill() {
     match single_property(".x { border-image-slice: 25% fill; }") {
-        CssProperty::BorderImageSlice(sides, fill) => {
+        CssProperty::BorderImageSlice((sides, fill)) => {
             assert!(fill);
             assert_eq!(sides.top, BorderImageSliceValue::Percent(25.0));
         }
@@ -66,7 +66,7 @@ fn parse_border_image_slice_percent_and_fill() {
 #[test]
 fn parse_border_image_slice_fill_before_values() {
     match single_property(".x { border-image-slice: fill 10 20; }") {
-        CssProperty::BorderImageSlice(sides, fill) => {
+        CssProperty::BorderImageSlice((sides, fill)) => {
             assert!(fill);
             assert_eq!(sides.top, BorderImageSliceValue::Number(10.0));
             assert_eq!(sides.right, BorderImageSliceValue::Number(20.0));
@@ -80,7 +80,7 @@ fn parse_border_image_slice_fill_before_values() {
 #[test]
 fn parse_border_image_slice_four_values() {
     match single_property(".x { border-image-slice: 1 2 3 4; }") {
-        CssProperty::BorderImageSlice(sides, _) => {
+        CssProperty::BorderImageSlice((sides, _)) => {
             assert_eq!(sides.top, BorderImageSliceValue::Number(1.0));
             assert_eq!(sides.right, BorderImageSliceValue::Number(2.0));
             assert_eq!(sides.bottom, BorderImageSliceValue::Number(3.0));
@@ -119,7 +119,7 @@ fn parse_border_image_source_url_and_none() {
 fn parse_border_image_repeat_accepts_stretch_only() {
     assert!(matches!(
         single_property(".x { border-image-repeat: stretch; }"),
-        CssProperty::BorderImageRepeat
+        CssProperty::BorderImageRepeat(BorderImageRepeat::Stretch)
     ));
 
     let (sheet, diagnostics) =
@@ -137,12 +137,12 @@ fn border_image(css: &str) -> BorderImage {
     for property in props {
         match property {
             CssProperty::BorderImageSource(source) => value.source = source,
-            CssProperty::BorderImageSlice(sides, fill) => {
+            CssProperty::BorderImageSlice((sides, fill)) => {
                 value.slice = sides;
                 value.fill = fill;
             }
             CssProperty::BorderImageWidth(sides) => value.width = sides,
-            CssProperty::BorderImageRepeat => {}
+            CssProperty::BorderImageRepeat(BorderImageRepeat::Stretch) => {}
             other => panic!("expected a border-image longhand, got {other:?}"),
         }
     }

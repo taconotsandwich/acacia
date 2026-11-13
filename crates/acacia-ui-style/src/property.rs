@@ -464,6 +464,13 @@ pub enum BorderImageWidthValue {
     Auto,
 }
 
+/// How a border image's edges fill the space between its corners. `stretch` is
+/// the only mode this runtime paints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BorderImageRepeat {
+    Stretch,
+}
+
 /// Resolved `border-image` properties. `source` empty means no border image is
 /// set and nine-slice painting is skipped.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

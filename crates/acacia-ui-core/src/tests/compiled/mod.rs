@@ -14,6 +14,7 @@ use crate::authoring::core_authoring_fragment;
 
 mod binding_targets;
 mod conditions;
+mod declaration_shapes;
 mod selectors;
 
 const BODY: CompiledNodeId = CompiledNodeId::new(0);
@@ -364,7 +365,7 @@ fn bytes_from_another_schema_version_are_refused() {
     assert_eq!(
         error.to_string(),
         format!(
-            "compiled ui document: unsupported version {}; expected 1",
+            "compiled ui document: unsupported version {}; expected {COMPILED_UI_DOCUMENT_SCHEMA_VERSION}",
             u32::MAX
         )
     );

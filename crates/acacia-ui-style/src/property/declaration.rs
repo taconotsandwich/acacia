@@ -4,15 +4,18 @@
 //! a grammar produces, what the cascade stores, and what a registry row writes
 //! onto a [`crate::computed::ComputedStyle`]. One variant per longhand, named
 //! after it, so a declaration can never name a property the registry lacks.
-
-use serde::{Deserialize, Serialize};
+//!
+//! Every variant holds exactly one payload. That is what lets the registry
+//! write a declaration as its property identifier followed by that payload,
+//! so the bytes of a stored declaration never depend on where its variant
+//! sits in this list.
 
 use super::*;
 use crate::dimension::Angle;
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum CssProperty {
     Display(Display),
     FlexDirection(FlexDirection),
@@ -237,10 +240,9 @@ pub enum CssProperty {
 
     BorderImageSource(String),
     /// Sides plus the `fill` keyword.
-    BorderImageSlice(Sides<BorderImageSliceValue>, bool),
+    BorderImageSlice((Sides<BorderImageSliceValue>, bool)),
     BorderImageWidth(Sides<BorderImageWidthValue>),
-    /// V1's supported `border-image-repeat` value, `stretch`.
-    BorderImageRepeat,
+    BorderImageRepeat(BorderImageRepeat),
 
     /// `outline-width`: how thick the outline is drawn, in pixels.
     OutlineWidth(f32),

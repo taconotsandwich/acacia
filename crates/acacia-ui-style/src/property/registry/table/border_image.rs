@@ -15,12 +15,11 @@ macro_rules! rows_border_image {
         // an edge-inset quadruple nor its fill flag has a canonical payload yet.
         141, "border-image-slice", BorderImageSlice -> border_image.slice,
             grammar UiGrammar::new(|input| {
-                parse_border_image_slice(input)
-                    .map(|(sides, fill)| CssProperty::BorderImageSlice(sides, fill))
+                parse_border_image_slice(input).map(CssProperty::BorderImageSlice)
             }),
             initial "100%",
             apply |style: &mut ComputedStyle, declaration: &CssProperty| {
-                if let CssProperty::BorderImageSlice(sides, fill) = declaration {
+                if let CssProperty::BorderImageSlice((sides, fill)) = declaration {
                     style.border_image.slice = Clone::clone(sides);
                     style.border_image.fill = *fill;
                 }
@@ -39,7 +38,9 @@ macro_rules! rows_border_image {
         // `stretch` is the only repeat mode this runtime paints, so the computed
         // style stores no value for it and a declaration changes nothing.
         143, "border-image-repeat", BorderImageRepeat -> border_image,
-            grammar keywords!({ "stretch" => CssProperty::BorderImageRepeat }),
+            grammar keywords!(CssProperty::BorderImageRepeat {
+                "stretch" => BorderImageRepeat::Stretch,
+            }),
             initial "stretch",
             apply |_: &mut ComputedStyle, _: &CssProperty| {},
             changed |_: &ComputedStyle, _: &ComputedStyle| false,

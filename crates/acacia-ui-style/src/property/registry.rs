@@ -478,3 +478,7 @@ mod id_tests;
 #[cfg(test)]
 #[path = "../tests/property/registry/descriptors.rs"]
 mod descriptor_tests;
+
+#[cfg(test)]
+#[path = "../tests/property/registry/wire.rs"]
+mod wire_tests;

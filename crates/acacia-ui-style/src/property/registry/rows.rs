@@ -239,5 +239,64 @@ macro_rules! properties {
                 }
             }
         }
+
+        // A stored declaration is its property identifier followed by that
+        // property's payload. The identifier is the row's own number, so the
+        // bytes of a declaration do not move when a longhand is added, and
+        // bytes naming an identifier no row carries are refused.
+        impl ::serde::Serialize for $crate::property::CssProperty {
+            fn serialize<S: ::serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> ::core::result::Result<S::Ok, S::Error> {
+                use ::serde::ser::SerializeTuple;
+                let mut pair = serializer.serialize_tuple(2)?;
+                pair.serialize_element(&self.id().get())?;
+                match self {
+                    $(Self::$variant(value) => pair.serialize_element(value)?,)*
+                }
+                pair.end()
+            }
+        }
+
+        impl<'de> ::serde::Deserialize<'de> for $crate::property::CssProperty {
+            fn deserialize<D: ::serde::Deserializer<'de>>(
+                deserializer: D,
+            ) -> ::core::result::Result<Self, D::Error> {
+                struct Pair;
+
+                impl<'de> ::serde::de::Visitor<'de> for Pair {
+                    type Value = $crate::property::CssProperty;
+
+                    fn expecting(
+                        &self,
+                        formatter: &mut ::core::fmt::Formatter<'_>,
+                    ) -> ::core::fmt::Result {
+                        formatter.write_str("a property identifier and that property's value")
+                    }
+
+                    fn visit_seq<A: ::serde::de::SeqAccess<'de>>(
+                        self,
+                        mut pair: A,
+                    ) -> ::core::result::Result<Self::Value, A::Error> {
+                        use ::serde::de::Error;
+                        let id: u32 = pair
+                            .next_element()?
+                            .ok_or_else(|| A::Error::invalid_length(0, &self))?;
+                        match id {
+                            $($id => pair
+                                .next_element()?
+                                .map($crate::property::CssProperty::$variant)
+                                .ok_or_else(|| A::Error::invalid_length(1, &self)),)*
+                            unknown => Err(A::Error::custom(format_args!(
+                                "no longhand carries property identifier {unknown}"
+                            ))),
+                        }
+                    }
+                }
+
+                deserializer.deserialize_tuple(2, Pair)
+            }
+        }
     };
 }
