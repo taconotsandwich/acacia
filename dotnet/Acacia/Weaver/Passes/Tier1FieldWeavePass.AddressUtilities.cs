@@ -31,6 +31,34 @@ public sealed partial class Tier1FieldWeavePass
                 HashSetOpenTypeFullName;
     }
 
+    // A direct [Reference] slot holds the identity of a separately stored reference
+    // object. A mutation through the loaded object lands in the referent's own
+    // storage, never in the aggregate the address points into, so loading the slot
+    // ends the aggregate's mutation region. A [Reference] collection is still owned
+    // by the aggregate and keeps carrying mutations.
+    private static bool IsReferenceIdentitySlot(FieldReference field)
+    {
+        if (field.FieldType is ArrayType ||
+            field.FieldType is GenericInstanceType collection &&
+            collection.ElementType.FullName is ListOpenTypeFullName or
+                DictionaryOpenTypeFullName or HashSetOpenTypeFullName)
+        {
+            return false;
+        }
+        FieldDefinition? definition;
+        try
+        {
+            definition = field.Resolve();
+        }
+        catch (AssemblyResolutionException)
+        {
+            return false;
+        }
+        return definition?.CustomAttributes.Any(attribute => IsExactEngineType(
+            attribute.AttributeType,
+            ManagedTypeNames.ReferenceAttribute)) == true;
+    }
+
     private static bool IsKnownNonMutatingAggregateCall(MethodReference method)
     {
         if (IsProvablyReadOnlyAggregateGetter(method))
