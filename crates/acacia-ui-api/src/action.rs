@@ -16,188 +16,8 @@ pub use payload::{
 use crate::abi::{AbiError, AbiPayload8, AbiType};
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::ids::{UiActionCursor, UiElementId, UiPropertyId};
-use crate::input::{UiActionModifiers, UiPointerType};
+use crate::input::UiActionModifiers;
 use crate::option::{UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId};
-
-crate::abi_enum! {
-    /// Every semantic action the UI publishes.
-    pub enum UiActionKind {
-        /// The element entered the mounted tree.
-        Mounted = 0,
-        /// The element left the mounted tree.
-        Unmounted = 1,
-        /// A pointer entered the element.
-        PointerEnter = 2,
-        /// A pointer left the element.
-        PointerExit = 3,
-        /// A pointer moved over the element.
-        PointerMove = 4,
-        /// A pointer button went down on the element.
-        PointerDown = 5,
-        /// A pointer button came up on the element.
-        PointerUp = 6,
-        /// A pointer interaction was cancelled by the platform.
-        PointerCancel = 7,
-        /// An indirect pointer completed a click.
-        Click = 8,
-        /// A direct pointer completed a tap.
-        Tap = 9,
-        /// A wheel or trackpad scrolled over the element.
-        Scroll = 10,
-        /// A pan gesture started.
-        PanStart = 11,
-        /// A pan gesture moved.
-        Pan = 12,
-        /// A pan gesture finished.
-        PanEnd = 13,
-        /// A pan gesture was cancelled.
-        PanCancel = 14,
-        /// A pinch gesture started.
-        PinchStart = 15,
-        /// A pinch gesture moved.
-        Pinch = 16,
-        /// A pinch gesture finished.
-        PinchEnd = 17,
-        /// A pinch gesture was cancelled.
-        PinchCancel = 18,
-        /// The element received focus.
-        Focus = 19,
-        /// The element lost focus.
-        Blur = 20,
-        /// The control's value changed.
-        ValueChanged = 21,
-        /// The control's text changed.
-        TextChanged = 22,
-        /// The control's selection changed.
-        SelectionChanged = 23,
-        /// The element submitted.
-        Submit = 24,
-        /// The element cancelled.
-        Cancel = 25,
-        /// An authored semantic command fired.
-        Command = 26,
-        /// A drag started from the element.
-        DragStart = 27,
-        /// A drag moved.
-        Drag = 28,
-        /// A drag entered the element.
-        DragEnter = 29,
-        /// A drag left the element.
-        DragLeave = 30,
-        /// A drag finished.
-        DragEnd = 31,
-        /// A drag was cancelled.
-        DragCancel = 32,
-        /// A drag dropped on the element.
-        Drop = 33,
-        /// A popup owned by the element opened.
-        PopupOpened = 34,
-        /// A popup owned by the element closed.
-        PopupClosed = 35,
-    }
-}
-
-impl UiActionKind {
-    /// The event and phase this kind is published as.
-    pub const fn event(self) -> (UiEventId, UiEventPhase) {
-        use UiEventId as Id;
-        use UiEventPhase::{Cancel, End, Start, Update};
-        match self {
-            Self::Mounted => (Id::Mount, Start),
-            Self::Unmounted => (Id::Mount, End),
-            Self::PointerEnter => (Id::Hover, Start),
-            Self::PointerMove => (Id::Hover, Update),
-            Self::PointerExit => (Id::Hover, End),
-            Self::PointerDown => (Id::Press, Start),
-            Self::PointerUp => (Id::Press, End),
-            Self::PointerCancel => (Id::Press, Cancel),
-            Self::Click | Self::Tap => (Id::Click, End),
-            Self::Scroll => (Id::Scroll, Update),
-            Self::PanStart => (Id::Pan, Start),
-            Self::Pan => (Id::Pan, Update),
-            Self::PanEnd => (Id::Pan, End),
-            Self::PanCancel => (Id::Pan, Cancel),
-            Self::PinchStart => (Id::Pinch, Start),
-            Self::Pinch => (Id::Pinch, Update),
-            Self::PinchEnd => (Id::Pinch, End),
-            Self::PinchCancel => (Id::Pinch, Cancel),
-            Self::Focus => (Id::Focus, Start),
-            Self::Blur => (Id::Focus, End),
-            Self::ValueChanged | Self::TextChanged | Self::SelectionChanged => (Id::Change, End),
-            Self::Submit => (Id::Submit, End),
-            Self::Cancel => (Id::Submit, Cancel),
-            Self::Command => (Id::Command, End),
-            Self::DragStart => (Id::Drag, Start),
-            Self::Drag => (Id::Drag, Update),
-            Self::DragEnd => (Id::Drag, End),
-            Self::DragCancel => (Id::Drag, Cancel),
-            Self::DragEnter => (Id::DragOver, Start),
-            Self::Drop => (Id::DragOver, End),
-            Self::DragLeave => (Id::DragOver, Cancel),
-            Self::PopupOpened => (Id::Popup, Start),
-            Self::PopupClosed => (Id::Popup, End),
-        }
-    }
-
-    /// The kind an action published as `key` is still read as.
-    ///
-    /// A click and a tap are one event told apart by the pointer that made it,
-    /// and the three change kinds are one event told apart by its subject.
-    /// A pair that never had a kind has none.
-    fn of(key: UiEventKey, payload: &UiActionPayload) -> Option<Self> {
-        use UiEventId as Id;
-        use UiEventPhase::{Cancel, End, Start, Update};
-        Some(match (key.id, key.phase) {
-            (Id::Mount, Start) => Self::Mounted,
-            (Id::Mount, End) => Self::Unmounted,
-            (Id::Hover, Start) => Self::PointerEnter,
-            (Id::Hover, Update) => Self::PointerMove,
-            (Id::Hover, End) => Self::PointerExit,
-            (Id::Press, Start) => Self::PointerDown,
-            (Id::Press, End) => Self::PointerUp,
-            (Id::Press, Cancel) => Self::PointerCancel,
-            (Id::Click, End) => match payload.data() {
-                Ok(UiActionPayloadData::Pointer(facts))
-                    if facts.pointer_type != UiPointerType::Mouse =>
-                {
-                    Self::Tap
-                }
-                _ => Self::Click,
-            },
-            (Id::Scroll, Update) => Self::Scroll,
-            (Id::Pan, Start) => Self::PanStart,
-            (Id::Pan, Update) => Self::Pan,
-            (Id::Pan, End) => Self::PanEnd,
-            (Id::Pan, Cancel) => Self::PanCancel,
-            (Id::Pinch, Start) => Self::PinchStart,
-            (Id::Pinch, Update) => Self::Pinch,
-            (Id::Pinch, End) => Self::PinchEnd,
-            (Id::Pinch, Cancel) => Self::PinchCancel,
-            (Id::Focus, Start) => Self::Focus,
-            (Id::Focus, End) => Self::Blur,
-            (Id::Change, End) => match UiPropertyId::new(key.subject) {
-                UiPropertyId::TEXT => Self::TextChanged,
-                UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS => {
-                    Self::SelectionChanged
-                }
-                _ => Self::ValueChanged,
-            },
-            (Id::Command, End) => Self::Command,
-            (Id::Submit, End) => Self::Submit,
-            (Id::Submit, Cancel) => Self::Cancel,
-            (Id::Drag, Start) => Self::DragStart,
-            (Id::Drag, Update) => Self::Drag,
-            (Id::Drag, End) => Self::DragEnd,
-            (Id::Drag, Cancel) => Self::DragCancel,
-            (Id::DragOver, Start) => Self::DragEnter,
-            (Id::DragOver, End) => Self::Drop,
-            (Id::DragOver, Cancel) => Self::DragLeave,
-            (Id::Popup, Start) => Self::PopupOpened,
-            (Id::Popup, End) => Self::PopupClosed,
-            _ => return None,
-        })
-    }
-}
 
 crate::abi_record! {
     /// One published semantic action.
@@ -217,8 +37,6 @@ crate::abi_record! {
         /// Deepest element the action happened on. It is `source` itself unless
         /// the record is the copy an ancestor asked for.
         pub origin: UiElementId,
-        /// Which action this is.
-        pub kind: UiActionKind,
         /// What the action is about.
         pub event: UiEventId,
         /// Which stage of the event this record reports.
@@ -241,9 +59,6 @@ crate::abi_record! {
     validate(this) {
         if this.collection_view.is_present() != this.collection_key.is_present() {
             return Err(AbiError::OutOfRange { record: "UiActionEvent", field: "collection_key" });
-        }
-        if this.kind.event() != (this.event, this.phase) {
-            return Err(AbiError::OutOfRange { record: "UiActionEvent", field: "kind" });
         }
         if this.event.payload_kind(this.phase) != Some(this.payload.kind()) {
             return Err(AbiError::PayloadKindMismatch {
@@ -289,7 +104,6 @@ impl UiActionEvent {
             window,
             source,
             origin: source,
-            kind: UiActionKind::of(key, &payload)?,
             event: key.id,
             phase: key.phase,
             subject: key.subject,

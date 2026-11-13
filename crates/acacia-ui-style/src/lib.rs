@@ -46,9 +46,9 @@ pub use parser::{
     parse_media_condition, parse_style_rule, parse_stylesheet, parse_stylesheet_with_diagnostics,
 };
 pub use property::registry::{
-    UiDamage, UiEditorControl, UiInterpolation, UiProperty, UiPropertyDescriptor,
-    UiPropertyParseError, damage_between, descriptor, descriptor_by_name, descriptor_of,
-    is_shorthand, longhand_css_name, longhand_id, longhands, shorthand_css_names,
+    UI_PROPERTY_BLOCKS, UiDamage, UiEditorControl, UiInterpolation, UiProperty, UiPropertyBlock,
+    UiPropertyDescriptor, UiPropertyParseError, damage_between, descriptor, descriptor_by_name,
+    descriptor_of, is_shorthand, longhand_css_name, longhand_id, longhands, shorthand_css_names,
     shorthand_longhands,
 };
 pub use property::{

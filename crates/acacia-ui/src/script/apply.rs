@@ -21,29 +21,23 @@ mod property;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiBindingId, UiBindingReadback, UiBindingUpdate, UiCollectionKey, UiCommandError,
-    UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDocumentInstanceId,
-    UiElementId, UiElementRect, UiFocusDirection, UiHitTestResult, UiOptionCollectionKey,
-    UiPresentationCommand, UiPresentationCommandData, UiSliceRef, UiValue, UiValueData,
+    UiBindingId, UiBindingReadback, UiBindingUpdate, UiCommandError, UiCommandResult,
+    UiCommandResultValue, UiCommandResultValueData, UiDocumentInstanceId, UiElementId,
+    UiFocusDirection, UiHitTestResult, UiPresentationCommand, UiPresentationCommandData,
+    UiSliceRef, UiValue,
 };
 
 use super::arena::{UiMessageArena, arena_slice};
 use super::collection::{apply_collection_diff, replace_collection};
-use super::value::{arena_text, binding_value, collection_key, selection_key, wire_value};
+use super::value::{arena_text, binding_value, selection_key, wire_value};
 use crate::action_stream::UiActionStream;
-use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal, UiSelectionKey};
+use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal};
 pub(super) use crate::presentation::element_owner as owner;
 use crate::presentation::{
-    UiBindingWrite, apply_presentation_bindings, clear_presentation_focus,
-    clear_presentation_style, move_presentation_focus, presentation_binding, presentation_checked,
-    presentation_element_rect, presentation_enabled, presentation_focus_within,
-    presentation_hit_test, presentation_number, presentation_selected_index,
-    presentation_selected_key, presentation_selected_keys, presentation_text, presentation_visible,
-    set_presentation_binding, set_presentation_checked, set_presentation_class,
-    set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
-    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_style,
-    set_presentation_text, set_presentation_visible, try_presentation_close_popup,
-    try_presentation_focus, try_presentation_open_popup, try_presentation_scroll_into_view,
+    UiBindingWrite, apply_presentation_bindings, clear_presentation_focus, move_presentation_focus,
+    presentation_binding, presentation_hit_test, set_presentation_binding, set_presentation_class,
+    try_presentation_close_popup, try_presentation_focus, try_presentation_open_popup,
+    try_presentation_scroll_into_view,
 };
 
 /// Apply `commands` and answer one result per command, in the same order.
@@ -130,66 +124,6 @@ fn apply_one(
         | Command::TryFindCollectionItem(_)
         | Command::TryGetCollectionCount(_)
         | Command::ResolveState(_) => super::query::apply(store, arena, data),
-        Command::TryGetText(args) => text_value(
-            read(store, args.element, |state| {
-                presentation_text(state, args.element)
-            }),
-            out,
-        ),
-        Command::TrySetText(args) => changed(write(store, args.element, |state| {
-            set_presentation_text(state, args.element, arena_text(arena, args.text)?)
-        })),
-        Command::TryGetNumber(args) => number_value(read(store, args.element, |state| {
-            presentation_number(state, args.element)
-        })),
-        Command::TrySetNumber(args) => changed(write(store, args.element, |state| {
-            set_presentation_number(state, args.element, args.number)
-        })),
-        Command::TryGetChecked(args) => boolean_value(read(store, args.element, |state| {
-            presentation_checked(state, args.element)
-        })),
-        Command::TrySetChecked(args) => changed(write(store, args.element, |state| {
-            set_presentation_checked(state, args.element, args.enabled.get())
-        })),
-        Command::TryGetSelectedIndex(args) => index_value(read(store, args.element, |state| {
-            presentation_selected_index(state, args.element)
-        })),
-        Command::TrySetSelectedIndex(args) => changed(write(store, args.element, |state| {
-            set_presentation_selected_index(state, args.element, args.index.get())
-        })),
-        Command::TryGetSelectedKey(args) => key_value(
-            read(store, args.element, |state| {
-                presentation_selected_key(state, args.element)
-            }),
-            out,
-        ),
-        Command::TrySetSelectedKey(args) => changed(write(store, args.element, |state| {
-            set_presentation_selected_key(state, args.element, optional_key(args.key, arena)?)
-        })),
-        Command::TryGetSelectedKeys(args) => keys_value(
-            read(store, args.element, |state| {
-                presentation_selected_keys(state, args.element)
-            }),
-            out,
-        ),
-        Command::TrySetSelectedKeys(args) => changed(write(store, args.element, |state| {
-            set_presentation_selected_keys(state, args.element, &decode_keys(args.keys, arena)?)
-        })),
-        Command::TryGetEnabled(args) => boolean_value(read(store, args.element, |state| {
-            presentation_enabled(state, args.element)
-        })),
-        Command::TrySetEnabled(args) => changed(write(store, args.element, |state| {
-            set_presentation_enabled(state, args.element, args.enabled.get())
-        })),
-        Command::TryGetVisible(args) => boolean_value(read(store, args.element, |state| {
-            presentation_visible(state, args.element)
-        })),
-        Command::TryGetFocusWithin(args) => {
-            boolean_value(presentation_focus_within(store, args.element))
-        }
-        Command::TrySetVisible(args) => changed(write(store, args.element, |state| {
-            set_presentation_visible(state, args.element, args.enabled.get())
-        })),
         Command::TryGetState(args) => boolean_value(read(store, args.element, |state| {
             state
                 .custom_state(args.element, args.state)
@@ -208,18 +142,9 @@ fn apply_one(
                 args.enabled.get(),
             )
         })),
-        Command::TrySetStyle(args) => changed(write(store, args.element, |state| {
-            set_presentation_style(state, args.element, args.property, &args.value, arena)
-        })),
-        Command::TryClearStyle(args) => changed(write(store, args.element, |state| {
-            clear_presentation_style(state, args.element, args.property)
-        })),
         Command::TryFocus(args) => focus_element(store, stream, args.element),
         Command::ClearFocus(args) => clear_window_focus(store, stream, args.window),
         Command::MoveFocus(args) => move_window_focus(store, stream, args.window, args.direction),
-        Command::TryGetElementRect(args) => rect_value(read(store, args.element, |state| {
-            presentation_element_rect(world, state, args.element)
-        })),
         Command::TrySetBinding(args) => set_binding(
             store,
             args.document_instance,
@@ -255,19 +180,6 @@ fn apply_one(
             args.changes,
             arena,
         ),
-        Command::TrySetScrollOffset(args) => {
-            let canvas = owner(store, args.element)?;
-            let state = store
-                .get_mut(canvas)
-                .ok_or(UiCommandError::UnknownElement)?;
-            changed(crate::presentation::try_presentation_set_scroll_offset(
-                state,
-                stream,
-                canvas,
-                args.element,
-                [args.x, args.y],
-            ))
-        }
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;
             let state = store
@@ -525,26 +437,6 @@ fn apply_binding_batch(
     apply_presentation_bindings(state, &writes).map(|_| UiCommandResultValue::none())
 }
 
-/// The mounted key an optional wire key names.
-fn optional_key(
-    key: UiOptionCollectionKey,
-    arena: &[u8],
-) -> Result<Option<UiSelectionKey>, UiCommandError> {
-    key.get().map(|key| selection_key(key, arena)).transpose()
-}
-
-/// The mounted keys a wire key list names.
-fn decode_keys(
-    keys: UiSliceRef<UiCollectionKey>,
-    arena: &[u8],
-) -> Result<Vec<UiSelectionKey>, UiCommandError> {
-    arena_slice(arena, keys)
-        .ok_or(UiCommandError::WrongValueKind)?
-        .into_iter()
-        .map(|key| selection_key(key, arena))
-        .collect()
-}
-
 /// A write's result: whether it changed anything is not what the command asked,
 /// so the result carries nothing.
 fn changed(outcome: Result<bool, UiCommandError>) -> Result<UiCommandResultValue, UiCommandError> {
@@ -557,60 +449,8 @@ fn boolean_value(
     outcome.map(|value| UiCommandResultValue::new(UiCommandResultValueData::Boolean(value.into())))
 }
 
-fn number_value(
-    outcome: Result<f64, UiCommandError>,
-) -> Result<UiCommandResultValue, UiCommandError> {
-    outcome.map(|value| value_result(UiValue::number(value)))
-}
-
-fn text_value(
-    outcome: Result<String, UiCommandError>,
-    out: &mut UiMessageArena,
-) -> Result<UiCommandResultValue, UiCommandError> {
-    outcome.map(|text| value_result(UiValue::text(out.push_str(&text))))
-}
-
-fn index_value(
-    outcome: Result<Option<i64>, UiCommandError>,
-) -> Result<UiCommandResultValue, UiCommandError> {
-    outcome.map(|index| value_result(index.map_or_else(UiValue::none, UiValue::integer)))
-}
-
-fn key_value(
-    outcome: Result<Option<UiSelectionKey>, UiCommandError>,
-    out: &mut UiMessageArena,
-) -> Result<UiCommandResultValue, UiCommandError> {
-    outcome.map(|key| {
-        value_result(key.map_or_else(UiValue::none, |key| {
-            UiValue::new(UiValueData::CollectionKey(collection_key(&key, out)))
-        }))
-    })
-}
-
-fn keys_value(
-    outcome: Result<Vec<UiSelectionKey>, UiCommandError>,
-    out: &mut UiMessageArena,
-) -> Result<UiCommandResultValue, UiCommandError> {
-    outcome.map(|keys| {
-        let keys: Vec<UiCollectionKey> = keys.iter().map(|key| collection_key(key, out)).collect();
-        value_result(UiValue::new(UiValueData::CollectionKeys(
-            out.push_slice(&keys),
-        )))
-    })
-}
-
-fn rect_value(
-    outcome: Result<UiElementRect, UiCommandError>,
-) -> Result<UiCommandResultValue, UiCommandError> {
-    outcome.map(|rect| UiCommandResultValue::new(UiCommandResultValueData::Rect(rect)))
-}
-
 fn hit_value(
     outcome: Result<UiHitTestResult, UiCommandError>,
 ) -> Result<UiCommandResultValue, UiCommandError> {
     outcome.map(|hit| UiCommandResultValue::new(UiCommandResultValueData::HitTest(hit)))
-}
-
-fn value_result(value: UiValue) -> UiCommandResultValue {
-    UiCommandResultValue::new(UiCommandResultValueData::Value(value))
 }

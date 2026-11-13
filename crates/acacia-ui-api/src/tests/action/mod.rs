@@ -1,20 +1,20 @@
 //! Semantic action envelope and payload rules.
 
 use crate::abi::{AbiError, AbiType, UiUnitScalar};
-use crate::arena::{UiSliceRef, UiStringRef};
-use crate::ids::{UiActionCursor, UiActionId, UiElementId, UiPointerId, UiPropertyId};
+use crate::arena::UiSliceRef;
+use crate::ids::{UiActionCursor, UiActionId, UiElementId, UiPointerId};
 use crate::input::{
     UiActionModifiers, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType,
 };
 use crate::navigation::UiPopupReason;
 use crate::option::{UiOptionActionReadError, UiOptionElementId, UiOptionValue};
-use crate::value::{UiValue, UiValueData};
+use crate::value::UiValue;
 
 use crate::action::{
     UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag,
-    UiActionEvent, UiActionKind, UiActionMount, UiActionPayload, UiActionPayloadData,
-    UiActionPayloadKind, UiActionPinch, UiActionPopup, UiActionReadError, UiActionReadErrorData,
-    UiActionScroll, UiEventId, UiEventKey, UiEventPhase,
+    UiActionEvent, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind,
+    UiActionPinch, UiActionPopup, UiActionReadError, UiActionReadErrorData, UiActionScroll,
+    UiEventId, UiEventKey, UiEventPhase,
 };
 
 fn facts(delta_x: f32, delta_y: f32) -> UiPointerFacts {
@@ -48,30 +48,6 @@ fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
     let mut bytes = vec![0u8; T::ABI_SIZE as usize];
     value.abi_write(&mut bytes);
     bytes
-}
-
-#[test]
-fn every_action_kind_is_published_as_a_pair_the_table_carries() {
-    for kind in UiActionKind::ALL {
-        let (id, phase) = kind.event();
-        assert!(
-            id.payload_kind(phase).is_some(),
-            "{kind:?} is published as {id:?} {phase:?}, which has no row"
-        );
-    }
-    assert_eq!(
-        UiActionKind::Mounted.event(),
-        (UiEventId::Mount, UiEventPhase::Start)
-    );
-    assert_eq!(UiActionKind::Tap.event(), UiActionKind::Click.event());
-    assert_eq!(
-        UiActionKind::Drop.event(),
-        (UiEventId::DragOver, UiEventPhase::End)
-    );
-    assert_eq!(
-        UiActionKind::Cancel.event(),
-        (UiEventId::Submit, UiEventPhase::Cancel)
-    );
 }
 
 #[test]
@@ -115,81 +91,6 @@ fn every_payload_kind_is_carried_by_some_row() {
 }
 
 #[test]
-fn an_action_is_still_read_as_the_kind_it_had() {
-    let kind = |key, data| {
-        event(key, UiActionPayload::new(data))
-            .expect("the pair carries the payload")
-            .kind
-    };
-    let text = UiValue::text(UiStringRef {
-        offset: 64,
-        byte_len: 3,
-    });
-    let keys = UiValue::new(UiValueData::CollectionKeys(UiSliceRef::EMPTY));
-    let change = |property, value| {
-        kind(
-            UiEventKey::change(property),
-            UiActionPayloadData::Value(value),
-        )
-    };
-    assert_eq!(change(UiPropertyId::TEXT, text), UiActionKind::TextChanged);
-    assert_eq!(
-        change(UiPropertyId::VALUE, UiValue::integer(3)),
-        UiActionKind::ValueChanged
-    );
-    assert_eq!(
-        change(UiPropertyId::SELECTED_INDEX, UiValue::integer(2)),
-        UiActionKind::SelectionChanged
-    );
-    assert_eq!(
-        change(UiPropertyId::SELECTED_KEYS, keys),
-        UiActionKind::SelectionChanged
-    );
-
-    let click = UiEventId::Click.at(UiEventPhase::End);
-    assert_eq!(
-        kind(click, UiActionPayloadData::Pointer(facts(0.0, 0.0))),
-        UiActionKind::Click
-    );
-    let touch = UiPointerFacts {
-        pointer_type: UiPointerType::Touch,
-        ..facts(0.0, 0.0)
-    };
-    assert_eq!(
-        kind(click, UiActionPayloadData::Pointer(touch)),
-        UiActionKind::Tap
-    );
-}
-
-#[test]
-fn every_kind_is_the_one_its_own_pair_is_read_as() {
-    for kind in UiActionKind::ALL {
-        let (id, phase) = kind.event();
-        let key = match kind {
-            UiActionKind::TextChanged => UiEventKey::change(UiPropertyId::TEXT),
-            UiActionKind::SelectionChanged => UiEventKey::change(UiPropertyId::SELECTED_KEYS),
-            UiActionKind::ValueChanged => UiEventKey::change(UiPropertyId::VALUE),
-            _ => id.at(phase),
-        };
-        let pointer = match kind {
-            UiActionKind::Tap => UiPointerType::Touch,
-            _ => UiPointerType::Mouse,
-        };
-        let facts = UiPointerFacts {
-            pointer_type: pointer,
-            ..facts(0.0, 0.0)
-        };
-        let payload = UiActionPayload::new(UiActionPayloadData::Pointer(facts));
-        assert_eq!(UiActionKind::of(key, &payload), Some(*kind));
-    }
-    let layout = UiEventId::Layout.at(UiEventPhase::End);
-    assert_eq!(
-        UiActionKind::of(layout, &UiActionPayload::new(UiActionPayloadData::None)),
-        None
-    );
-}
-
-#[test]
 fn an_action_round_trips_with_its_declared_payload() {
     let payload = UiActionPayload::new(UiActionPayloadData::Pointer(facts(1.0, 2.0)));
     let action = event(UiEventId::Click.at(UiEventPhase::End), payload)
@@ -201,7 +102,7 @@ fn an_action_round_trips_with_its_declared_payload() {
         (action.event, action.phase),
         (UiEventId::Click, UiEventPhase::End)
     );
-    assert_eq!(<UiActionEvent as AbiType>::ABI_SIZE, 272);
+    assert_eq!(<UiActionEvent as AbiType>::ABI_SIZE, 264);
 }
 
 #[test]
@@ -220,8 +121,7 @@ fn a_mismatched_pair_is_rejected_on_decode() {
     }));
     let mut action = event(UiEventId::Mount.at(UiEventPhase::Start), payload)
         .expect("mount payload is accepted");
-    action.kind = UiActionKind::Click;
-    (action.event, action.phase) = UiActionKind::Click.event();
+    (action.event, action.phase) = (UiEventId::Click, UiEventPhase::End);
     let bytes = encoded(&action);
     assert!(matches!(
         UiActionEvent::abi_read(&bytes),
@@ -237,8 +137,18 @@ fn a_pair_the_table_does_not_carry_is_rejected_on_decode() {
     action.phase = UiEventPhase::Start;
     assert!(matches!(
         UiActionEvent::abi_read(&encoded(&action)),
-        Err(AbiError::OutOfRange { field: "kind", .. })
+        Err(AbiError::PayloadKindMismatch { .. })
     ));
+}
+
+#[test]
+fn a_row_of_the_table_is_all_an_event_needs_to_be_published() {
+    let nothing = UiActionPayload::new(UiActionPayloadData::None);
+    let layout = event(UiEventId::Layout.at(UiEventPhase::End), nothing)
+        .expect("the table carries the pair");
+    assert_eq!(layout.what(), (UiEventId::Layout, UiEventPhase::End));
+    assert_eq!(UiActionEvent::abi_read(&encoded(&layout)), Ok(layout));
+    assert!(event(UiEventId::Load.at(UiEventPhase::End), nothing).is_none());
 }
 
 #[test]

@@ -81,27 +81,29 @@ fn direct_commands_resolve_handles_and_own_result_text() {
         let response = call(
             writer,
             &[
-                UiPresentationCommand::new(UiPresentationCommandData::TrySetText(
-                    UiCommandTargetText {
+                UiPresentationCommand::new(UiPresentationCommandData::TrySet(
+                    UiCommandTargetValue {
                         command: UiCommandId::new(1),
                         element,
-                        text,
+                        property: UiPropertyId::TEXT,
+                        value: UiPropertyValue::new(UiPropertyValueData::String(text)),
                     },
                 )),
-                UiPresentationCommand::new(UiPresentationCommandData::TryGetText(
-                    UiCommandTarget {
+                UiPresentationCommand::new(UiPresentationCommandData::TryGet(
+                    UiCommandTargetProperty {
                         command: UiCommandId::new(2),
                         element,
+                        property: UiPropertyId::TEXT,
                     },
                 )),
             ],
         );
         let answer = results(&response);
         assert!(answer.iter().all(|a| a.error.get().is_none()));
-        let UiCommandResultValueData::Value(value) = answer[1].value.data().unwrap() else {
+        let UiCommandResultValueData::Property(value) = answer[1].value.data().unwrap() else {
             panic!("value");
         };
-        let UiValueData::Text(text) = value.data().unwrap() else {
+        let UiPropertyValueData::String(text) = value.data().unwrap() else {
             panic!("text");
         };
         assert_eq!(
@@ -116,9 +118,10 @@ fn direct_commands_resolve_handles_and_own_result_text() {
         let stale = call(
             UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
             &[UiPresentationCommand::new(
-                UiPresentationCommandData::TryGetText(UiCommandTarget {
+                UiPresentationCommandData::TryGet(UiCommandTargetProperty {
                     command: UiCommandId::new(1),
                     element,
+                    property: UiPropertyId::TEXT,
                 }),
             )],
         );
@@ -141,7 +144,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 .unwrap()
         });
         for followup in [
-            UiPresentationCommandData::TrySetStyle(UiCommandTargetValue {
+            UiPresentationCommandData::TrySet(UiCommandTargetValue {
                 command: UiCommandId::new(2),
                 element,
                 property: UiPropertyId::new(60),
@@ -172,11 +175,12 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
             let text = writer.push_str("must not apply").unwrap();
             let commands = writer
                 .push_list(&[
-                    UiPresentationCommand::new(UiPresentationCommandData::TrySetText(
-                        UiCommandTargetText {
+                    UiPresentationCommand::new(UiPresentationCommandData::TrySet(
+                        UiCommandTargetValue {
                             command: UiCommandId::new(1),
                             element,
-                            text,
+                            property: UiPropertyId::TEXT,
+                            value: UiPropertyValue::new(UiPropertyValueData::String(text)),
                         },
                     )),
                     UiPresentationCommand::new(followup),
@@ -335,10 +339,11 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
                         value: UiValue::new(UiValueData::CollectionKeys(selected)),
                     },
                 )),
-                UiPresentationCommand::new(UiPresentationCommandData::TryGetSelectedKeys(
-                    UiCommandTarget {
+                UiPresentationCommand::new(UiPresentationCommandData::TryGet(
+                    UiCommandTargetProperty {
                         command: UiCommandId::new(3),
                         element: view,
+                        property: UiPropertyId::SELECTED_KEYS,
                     },
                 )),
                 UiPresentationCommand::new(UiPresentationCommandData::TryFindCollectionItem(
@@ -364,10 +369,10 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
             "{answers:?}"
         );
         let message = UiMessage::parse(&response).unwrap();
-        let UiCommandResultValueData::Value(value) = answers[2].value.data().unwrap() else {
+        let UiCommandResultValueData::Property(value) = answers[2].value.data().unwrap() else {
             panic!("selection value")
         };
-        let UiValueData::CollectionKeys(selected) = value.data().unwrap() else {
+        let UiPropertyValueData::CollectionKeyList(selected) = value.data().unwrap() else {
             panic!("key list")
         };
         let selected = message.list(selected).unwrap();
@@ -378,16 +383,18 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
         let text = call(
             UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
             &[UiPresentationCommand::new(
-                UiPresentationCommandData::TryGetText(UiCommandTarget {
+                UiPresentationCommandData::TryGet(UiCommandTargetProperty {
                     command: UiCommandId::new(1),
                     element: option,
+                    property: UiPropertyId::TEXT,
                 }),
             )],
         );
-        let UiCommandResultValueData::Value(value) = results(&text)[0].value.data().unwrap() else {
-            panic!("option text")
+        let UiCommandResultValueData::Property(value) = results(&text)[0].value.data().unwrap()
+        else {
+            panic!("option text");
         };
-        let UiValueData::Text(text_ref) = value.data().unwrap() else {
+        let UiPropertyValueData::String(text_ref) = value.data().unwrap() else {
             panic!("text")
         };
         assert_eq!(
@@ -441,10 +448,11 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     let written = call(
         writer,
         &[UiPresentationCommand::new(
-            UiPresentationCommandData::TrySetText(UiCommandTargetText {
+            UiPresentationCommandData::TrySet(UiCommandTargetValue {
                 command: UiCommandId::new(1),
                 element: label,
-                text,
+                property: UiPropertyId::TEXT,
+                value: UiPropertyValue::new(UiPropertyValueData::String(text)),
             }),
         )],
     );
@@ -456,9 +464,10 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
     let commands = writer
         .push_list(&[UiPresentationCommand::new(
-            UiPresentationCommandData::TryGetText(UiCommandTarget {
+            UiPresentationCommandData::TryGet(UiCommandTargetProperty {
                 command: UiCommandId::new(2),
                 element: label,
+                property: UiPropertyId::TEXT,
             }),
         )])
         .unwrap();

@@ -14,24 +14,8 @@
 //!
 //! Identifiers are explicit numbers, never declaration positions, so inserting
 //! a property adds one row and renumbers nothing. They are grouped into
-//! reserved ranges by concern, each with spare numbers:
-//!
-//! | range     | concern            | range     | concern              |
-//! |-----------|--------------------|-----------|----------------------|
-//! | 1-19      | box and stacking   | 110-119   | border width         |
-//! | 20-39     | flex               | 120-129   | border color         |
-//! | 40-59     | grid               | 130-139   | border radius        |
-//! | 60-79     | sizing             | 140-149   | border image         |
-//! | 80-89     | inset              | 150-169   | background           |
-//! | 90-99     | margin             | 170-189   | text and font        |
-//! | 100-109   | padding            | 190-209   | effects and animation|
-//! |           |                    | 210-219   | image presentation   |
-//! |           |                    | 220-229   | generated content    |
-//! |           |                    | 230-239   | transform            |
-//! |           |                    | 240-249   | outline              |
-//! |           |                    | 250-259   | clip                 |
-//! |           |                    | 260-269   | mask                 |
-//! |           |                    | 270-279   | filter               |
+//! reserved ranges by concern, each with spare numbers; [`UI_PROPERTY_BLOCKS`]
+//! lists them.
 //!
 //! Shorthands are absent on purpose. A shorthand is expanded into longhands
 //! before the cascade sees it, so it has no identifier and can never be a
@@ -407,8 +391,11 @@ impl UiPropertyDescriptor {
 // Row expansion
 // ---------------------------------------------------------------------------
 
+mod blocks;
 #[macro_use]
 mod rows;
+
+pub use blocks::{UI_PROPERTY_BLOCKS, UiPropertyBlock};
 
 mod table;
 

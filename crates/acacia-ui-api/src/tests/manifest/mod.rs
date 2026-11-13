@@ -108,16 +108,92 @@ fn block<'a>(manifest: &'a str, header: &str) -> Vec<&'a str> {
         .collect::<Vec<_>>()
 }
 
+/// Every identity a manifest publishes: each variant and mask bit with its
+/// owner, number and payload, and each event row with its payload.
+///
+/// These are what compiled documents and built scripts are written against,
+/// so a manifest may gain identities and never lose or change one.
+fn identities(manifest: &str) -> BTreeSet<String> {
+    let mut owner = "";
+    let mut found = BTreeSet::new();
+    for line in manifest.lines() {
+        let mut words = line.split_whitespace();
+        match words.next() {
+            Some("enum" | "union" | "mask") if !line.starts_with(' ') => {
+                owner = words.next().unwrap_or_default();
+            }
+            Some("variant" | "bit") if line.starts_with("  ") => {
+                let identity: Vec<&str> = words.collect();
+                found.insert(format!("{owner}::{}", identity.join(" ")));
+            }
+            Some("event") if !line.starts_with(' ') => {
+                found.insert(line.to_owned());
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// The identities `committed` publishes that `emitted` no longer does.
+fn withdrawn(committed: &str, emitted: &str) -> Vec<String> {
+    let kept = identities(emitted);
+    identities(committed)
+        .into_iter()
+        .filter(|identity| !kept.contains(identity))
+        .collect()
+}
+
+#[test]
+fn an_identity_that_is_removed_or_renumbered_is_reported_as_withdrawn() {
+    let committed = "enum Kind size=4\n  variant First = 0\n  variant Second = 1\n\n\
+                     union Value size=8\n  variant First = 0 payload=u32\n\n\
+                     mask Bits size=4\n  bit LOW = 0x00000001\n\n\
+                     record Pair size=8\n  field first offset=0\n\n\
+                     event Click End payload=Pointer\n";
+    assert_eq!(identities(committed).len(), 5);
+    assert!(withdrawn(committed, committed).is_empty());
+
+    let grown = format!("{committed}event Click Start payload=Pointer\n")
+        .replace(
+            "  variant Second = 1\n",
+            "  variant Second = 1\n  variant Third = 2\n",
+        )
+        .replace("field first offset=0", "field second offset=4");
+    assert!(withdrawn(committed, &grown).is_empty());
+
+    let renumbered = committed.replace("variant Second = 1", "variant Second = 2");
+    assert_eq!(withdrawn(committed, &renumbered), ["Kind::Second = 1"]);
+    let removed = committed.replace("  bit LOW = 0x00000001\n", "");
+    assert_eq!(withdrawn(committed, &removed), ["Bits::LOW = 0x00000001"]);
+    let reshaped = committed.replace("payload=Pointer", "payload=None");
+    assert_eq!(
+        withdrawn(committed, &reshaped),
+        ["event Click End payload=Pointer"]
+    );
+    let reused = committed.replace("payload=u32", "payload=u64");
+    assert_eq!(
+        withdrawn(committed, &reused),
+        ["Value::First = 0 payload=u32"]
+    );
+}
+
 #[test]
 fn committed_manifest_matches_the_declared_layout() {
     let emitted = emit();
     let path = crate_root().join(MANIFEST_PATH);
+    let committed = fs::read_to_string(&path).expect("the committed manifest is readable");
+    let withdrawn = withdrawn(&committed, &emitted);
+    assert!(
+        withdrawn.is_empty(),
+        "{MANIFEST_PATH} publishes identities the declared ABI no longer has. \
+         An identity is permanent: it is never removed, renumbered or reused.\n  {}",
+        withdrawn.join("\n  ")
+    );
     if std::env::var_os("UPDATE_UI_ABI_MANIFEST").is_some() {
         fs::write(&path, &emitted).expect("the committed manifest is writable");
         return;
     }
-
-    let committed = fs::read_to_string(&path).expect("the committed manifest is readable");
     if emitted == committed {
         return;
     }
@@ -216,7 +292,7 @@ fn arena_bound_types_are_marked_and_inline_ones_are_not() {
     // Pure inline records, identities, and discriminants.
     assert_eq!(resolved.get("UiElementId"), Some(&AbiLifetime::Inline));
     assert_eq!(resolved.get("UiElementRect"), Some(&AbiLifetime::Inline));
-    assert_eq!(resolved.get("UiActionKind"), Some(&AbiLifetime::Inline));
+    assert_eq!(resolved.get("UiEventId"), Some(&AbiLifetime::Inline));
     assert_eq!(resolved.get("u32"), Some(&AbiLifetime::Inline));
 }
 

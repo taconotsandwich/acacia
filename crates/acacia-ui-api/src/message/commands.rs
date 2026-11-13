@@ -39,23 +39,10 @@ impl UiMessage<'_> {
                 self.key(a.key)?;
                 self.string(a.local_id)?;
             }
-            C::TrySetText(a) => {
-                self.string(a.text)?;
-            }
             C::TrySetClass(a) => {
                 self.string(a.class)?;
             }
-            C::TrySetSelectedKey(a) => {
-                if let Some(key) = a.key.get() {
-                    self.key(key)?;
-                }
-            }
-            C::TrySetSelectedKeys(a) => {
-                for key in self.list(a.keys)? {
-                    self.key(key)?;
-                }
-            }
-            C::TrySetStyle(a) | C::TrySet(a) => self.property(a.value)?,
+            C::TrySet(a) => self.property(a.value)?,
             C::TrySetBinding(a) => self.value(a.value)?,
             C::ApplyBindings(a) => {
                 for update in self.list(a.updates)? {

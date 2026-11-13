@@ -11,18 +11,20 @@ public class UiCanonicalMessageTests
     public void SelectedKeysKeepIntegerZeroAndEmptyTextDistinct()
     {
         using var builder = new UiMessageBuilder();
-        byte[] arguments = new byte[UiAbi.UiCommandTargetKeys.Size];
+        byte[] arguments = new byte[UiAbi.UiCommandTargetValue.Size];
         UiMessageBuilder.U64(arguments, 0, 1);
-        UiMessageBuilder.Element(arguments, UiAbi.UiCommandTargetKeys.element, new(9, 3));
-        builder.Keys(arguments, UiAbi.UiCommandTargetKeys.keys, new[] {
+        UiMessageBuilder.Element(arguments, UiAbi.UiCommandTargetValue.element, new(9, 3));
+        UiMessageBuilder.U32(arguments, UiAbi.UiCommandTargetValue.property, (uint)UiPropertyId.SelectedKeys);
+        builder.Style(arguments, UiAbi.UiCommandTargetValue.value, UiPropertyValue.Keys(new[] {
             new UiCollectionKey(UiCollectionKeyKind.Integer, 0, string.Empty),
             new UiCollectionKey(UiCollectionKeyKind.Text, 0, string.Empty),
             new UiCollectionKey(UiCollectionKeyKind.Text, 0, "typed key"),
-        });
-        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySetSelectedKeys, arguments);
+        }));
+        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySet, arguments);
         var args = Arguments(message);
-        int keys = (int)U32(args, UiAbi.UiCommandTargetKeys.keys);
-        Assert.Equal(3u, U32(args, UiAbi.UiCommandTargetKeys.keys + 4));
+        int list = UiAbi.UiCommandTargetValue.value + UiAbi.UiPropertyValue.Payload;
+        int keys = (int)U32(args, list);
+        Assert.Equal(3u, U32(args, list + 4));
         Assert.Equal((uint)UiCollectionKeyKind.Integer, U32(message, keys));
         Assert.Equal((uint)UiCollectionKeyKind.Text, U32(message, keys + UiAbi.UiCollectionKey.Size));
         Assert.Equal(0u, U32(message, keys + UiAbi.UiCollectionKey.Size + UiAbi.UiCollectionKey.text));
@@ -87,12 +89,13 @@ public class UiCanonicalMessageTests
         System.Buffers.ArrayPool<byte>.Shared.Return(dirty);
 
         using var builder = new UiMessageBuilder();
-        Span<byte> args = stackalloc byte[UiAbi.UiCommandTargetText.Size];
+        Span<byte> args = stackalloc byte[UiAbi.UiCommandTargetClass.Size];
         args.Clear();
         UiMessageBuilder.U64(args, 0, 1);
-        UiMessageBuilder.Element(args, UiAbi.UiCommandTargetText.element, new(9, 3));
-        builder.Text(args, UiAbi.UiCommandTargetText.text, "x");
-        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySetText, args);
+        UiMessageBuilder.Element(args, UiAbi.UiCommandTargetClass.element, new(9, 3));
+        builder.Text(args, UiAbi.UiCommandTargetClass.@class, "x");
+        UiMessageBuilder.U32(args, UiAbi.UiCommandTargetClass.enabled, 1);
+        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySetClass, args);
         int command = (int)U32(message, 32 + UiAbi.UiPresentationCommands.commands);
         Assert.Equal(new byte[4], message.Slice(28, 4).ToArray());
         Assert.Equal(new byte[8], message.Slice(32 + UiAbi.UiPresentationCommands.producing_frame, 8).ToArray());
@@ -129,17 +132,13 @@ public class UiCanonicalMessageTests
         System.Text.Encoding.UTF8.GetString(message.Slice((int)U32(message, reference), (int)U32(message, reference + 4)));
 
     [Fact]
-    public void DirectResultRejectsInactivePayloadBytesAndNegativeRectExtents()
+    public void DirectResultRejectsInactivePayloadBytes()
     {
         byte[] message = ResultMessage(UiAbi.UiCommandResultValue.Boolean);
         int payload = 40 + UiAbi.UiCommandResult.value + UiAbi.UiCommandResultValue.Payload;
         UiMessageBuilder.U32(message, payload, 1);
         Assert.True(UiWire.DecodeResult(message).Boolean);
         message[payload + 4] = 1;
-        Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(message));
-
-        message = ResultMessage(UiAbi.UiCommandResultValue.Rect);
-        UiMessageBuilder.F32(message, payload + UiAbi.UiElementRect.width, -1);
         Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(message));
     }
 

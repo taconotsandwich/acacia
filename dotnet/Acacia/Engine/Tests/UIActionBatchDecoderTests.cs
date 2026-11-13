@@ -15,7 +15,7 @@ public class UIActionBatchDecoderTests
 {
     private const int HeaderBytes = 32;
     private const int BatchBytes = 56;
-    private const int EventBytes = 272;
+    private const int EventBytes = 264;
     private const int ArenaStart = HeaderBytes + BatchBytes;
 
     [Fact]
@@ -40,7 +40,7 @@ public class UIActionBatchDecoderTests
             WriteU32(data, 8, (uint)(ArenaStart + (2 * EventBytes)));
             WriteU32(data, 12, (uint)text.Length);
         });
-        WriteU32(changed, 68, 1000);
+        WriteU32(changed, 64, 1000);
         byte[] message = Message(9, 11, new[] { moved, changed }, text);
 
         UiActionBatch batch = UiActionBatch.Decode(message);
@@ -88,20 +88,20 @@ public class UIActionBatchDecoderTests
         byte[] context = Encoding.UTF8.GetBytes("field-valueoriginal-row");
         byte[] action = ActionRecord(2, 5, UiEventId.Mount, UiEventPhase.Start,
             UiActionPayloadKind.Mount, data => WriteU32(data, 0, 1));
-        WriteU32(action, 208, ArenaStart + EventBytes);
-        WriteU32(action, 212, 11);
-        WriteU32(action, 216, 1);
-        WriteU64(action, 224, 42);
-        WriteU32(action, 232, 3);
+        WriteU32(action, 200, ArenaStart + EventBytes);
+        WriteU32(action, 204, 11);
+        WriteU32(action, 208, 1);
+        WriteU64(action, 216, 42);
+        WriteU32(action, 224, 3);
+        WriteU32(action, 232, 1);
         WriteU32(action, 240, 1);
-        WriteU32(action, 248, 1);
-        WriteU32(action, 264, ArenaStart + EventBytes + 11);
-        WriteU32(action, 268, 12);
+        WriteU32(action, 256, ArenaStart + EventBytes + 11);
+        WriteU32(action, 260, 12);
         UiActionEvent decoded = UiActionBatch.Decode(Message(5, 6, new[] { action }, context)).Events[0];
         Assert.Equal("field-value", decoded.AuthoredId);
         Assert.Equal(new UiElementId(42, 3), decoded.CollectionView);
         Assert.Equal(new UiCollectionKey(UiCollectionKeyKind.Text, 0, "original-row"), decoded.CollectionKey);
-        WriteU32(action, 268, 4096);
+        WriteU32(action, 260, 4096);
         Assert.Throws<InvalidDataException>(() => UiActionBatch.Decode(Message(5, 6, new[] { action }, context)));
     }
 
@@ -208,7 +208,7 @@ public class UIActionBatchDecoderTests
         WriteU32(message, 0, uint.MaxValue);
 
         var error = Assert.Throws<InvalidDataException>(() => UiActionBatch.Decode(message));
-        Assert.Equal($"UI message header: unsupported version {uint.MaxValue}; expected 1.", error.Message);
+        Assert.Equal($"UI message header: unsupported version {uint.MaxValue}; expected {UiAbi.Schema}.", error.Message);
     }
 
     /// <summary>One action record addressed to element 3, generation 1.</summary>
@@ -228,12 +228,12 @@ public class UIActionBatchDecoderTests
         WriteU32(record, 32, 1);
         WriteU64(record, 40, 3);
         WriteU32(record, 48, 1);
-        WriteU32(record, 60, (uint)@event);
-        WriteU32(record, 64, (uint)phase);
-        WriteU32(record, 80, (uint)payloadKind);
+        WriteU32(record, 56, (uint)@event);
+        WriteU32(record, 60, (uint)phase);
+        WriteU32(record, 72, (uint)payloadKind);
         byte[] payload = new byte[120];
         writePayload(payload);
-        payload.CopyTo(record, 88);
+        payload.CopyTo(record, 80);
         return record;
     }
 

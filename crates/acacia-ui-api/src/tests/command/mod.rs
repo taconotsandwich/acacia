@@ -4,11 +4,11 @@ use crate::abi::{AbiError, AbiType, AbiUnion, UiBool};
 use crate::arena::UiStringRef;
 use crate::command::{
     UiCommandError, UiCommandResult, UiCommandResultValue, UiCommandResultValueData,
-    UiCommandResultValueKind, UiCommandTarget, UiCommandTargetText, UiCommandTargetValue,
+    UiCommandResultValueKind, UiCommandTarget, UiCommandTargetClass, UiCommandTargetValue,
     UiCommandWindowDirection, UiPresentationCommand, UiPresentationCommandData,
     UiPresentationCommandKind,
 };
-use crate::geometry::{UiElementRect, UiHitTestResult};
+use crate::geometry::UiHitTestResult;
 use crate::ids::{UiCommandId, UiElementId, UiPropertyId};
 use crate::navigation::UiFocusDirection;
 use crate::option::{UiOptionCommandError, UiOptionElementId};
@@ -23,13 +23,11 @@ fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
 
 #[test]
 fn the_command_union_covers_the_method_manifest_without_read_actions() {
-    assert_eq!(UiPresentationCommandKind::ALL.len(), 47);
     let names: Vec<&str> = <UiPresentationCommand as AbiUnion>::ABI_VARIANTS
         .iter()
         .map(|variant| variant.name)
         .collect();
-    assert_eq!(names.first(), Some(&"TryGetText"));
-    assert_eq!(names.last(), Some(&"TryClear"));
+    assert_eq!(names.len(), UiPresentationCommandKind::ALL.len());
     assert!(!names.contains(&"ReadActions"));
     for (kind, variant) in UiPresentationCommandKind::ALL
         .iter()
@@ -42,17 +40,19 @@ fn the_command_union_covers_the_method_manifest_without_read_actions() {
 
 #[test]
 fn a_command_exposes_its_identity_without_decoding_its_arguments() {
-    let command =
-        UiPresentationCommand::new(UiPresentationCommandData::TrySetText(UiCommandTargetText {
+    let command = UiPresentationCommand::new(UiPresentationCommandData::TrySetClass(
+        UiCommandTargetClass {
             command: UiCommandId::new(41),
             element: UiElementId::new(2, 1),
-            text: UiStringRef {
+            class: UiStringRef {
                 offset: 64,
                 byte_len: 3,
             },
-        }));
+            enabled: UiBool::TRUE,
+        },
+    ));
     assert_eq!(command.command(), Ok(UiCommandId::new(41)));
-    assert_eq!(command.kind(), UiPresentationCommandKind::TrySetText);
+    assert_eq!(command.kind(), UiPresentationCommandKind::TrySetClass);
     assert_eq!(
         UiPresentationCommand::abi_read(&encoded(&command)),
         Ok(command)
@@ -61,14 +61,13 @@ fn a_command_exposes_its_identity_without_decoding_its_arguments() {
 
 #[test]
 fn the_widest_command_fits_the_payload_block() {
-    let command = UiPresentationCommand::new(UiPresentationCommandData::TrySetStyle(
-        UiCommandTargetValue {
+    let command =
+        UiPresentationCommand::new(UiPresentationCommandData::TrySet(UiCommandTargetValue {
             command: UiCommandId::new(1),
             element: UiElementId::new(9, 2),
             property: UiPropertyId::new(7),
             value: UiPropertyValue::new(UiPropertyValueData::Integer(-3)),
-        },
-    ));
+        }));
     assert_eq!(
         command.active_payload_len(),
         <UiCommandTargetValue as AbiType>::ABI_SIZE as usize
@@ -90,7 +89,6 @@ fn commands_sharing_an_argument_shape_share_one_payload_record() {
         element: UiElementId::new(1, 1),
     };
     for data in [
-        UiPresentationCommandData::TryGetText(target),
         UiPresentationCommandData::TryFocus(target),
         UiPresentationCommandData::TryClosePopup(target),
     ] {
@@ -124,7 +122,6 @@ fn every_result_variant_round_trips() {
         UiCommandResultValueData::None,
         UiCommandResultValueData::Value(UiValue::integer(2)),
         UiCommandResultValueData::Element(UiElementId::new(4, 1)),
-        UiCommandResultValueData::Rect(UiElementRect::empty(1)),
         UiCommandResultValueData::Boolean(UiBool::TRUE),
         UiCommandResultValueData::State(crate::ids::UiStateId::new(7)),
         UiCommandResultValueData::DocumentInstance(crate::ids::UiDocumentInstanceId::new(8)),
