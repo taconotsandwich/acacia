@@ -1,6 +1,6 @@
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use acacia_ecs::{LogicalAccessKey, Resource, World};
 use acacia_scripting_core::ffi::world_ptr;
@@ -23,6 +23,8 @@ static CALLS: Mutex<Vec<ObservedCall>> = Mutex::new(Vec::new());
 static SEQUENCE: AtomicUsize = AtomicUsize::new(0);
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 pub(super) static MAX_ACTIVE: AtomicUsize = AtomicUsize::new(0);
+/// The script types whose callbacks wait for a second running callback; see [`holds`].
+pub(super) static HOLD_TYPES: AtomicU64 = AtomicU64::new(0);
 pub(super) static REENTER_ATTACHMENT: AtomicBool = AtomicBool::new(false);
 pub(super) static NESTED_DEFERRED: AtomicBool = AtomicBool::new(false);
 pub(super) static ADVANCE_FALLBACK_EPOCH: AtomicBool = AtomicBool::new(false);
@@ -66,6 +68,9 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
     let started = SEQUENCE.fetch_add(1, Ordering::AcqRel) + 1;
     let active = ACTIVE.fetch_add(1, Ordering::AcqRel) + 1;
     MAX_ACTIVE.fetch_max(active, Ordering::AcqRel);
+    if !world_available && holds(&HOLD_TYPES, observations.iter().map(|(_, id, _)| *id)) {
+        hold_until_overlap(&MAX_ACTIVE);
+    }
 
     if REENTER_ATTACHMENT.swap(false, Ordering::AcqRel) {
         let deferred = world_ptr::with_world_mut(|world| {
@@ -123,6 +128,30 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
     .encode(packet)
     .expect("test response header");
     u32::from(PacketStatus::Ok)
+}
+
+/// The bits [`holds`] reads for `type_ids` (each below 64).
+pub(super) fn hold_bits(type_ids: impl IntoIterator<Item = u64>) -> u64 {
+    type_ids.into_iter().fold(0, |bits, id| bits | 1 << id)
+}
+
+/// Whether a mock callback without world access for `type_ids` waits in
+/// [`hold_until_overlap`]: one of them is in `hold_types` ([`hold_bits`]). A test asserting
+/// that declared callbacks overlap holds at least two types the schedule makes ready together;
+/// the first of them to start then waits, and the next one starting releases it, however late
+/// the pool picks either up.
+pub(super) fn holds(hold_types: &AtomicU64, mut type_ids: impl Iterator<Item = u64>) -> bool {
+    let bits = hold_types.load(Ordering::Acquire);
+    type_ids.any(|id| id < 64 && bits & 1 << id != 0)
+}
+
+/// Keeps a mock callback running until a second one has started. Bounded, so a schedule that
+/// never runs two callbacks at once fails the overlap assertion instead of hanging.
+pub(super) fn hold_until_overlap(max_active: &AtomicUsize) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while max_active.load(Ordering::Acquire) < 2 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_micros(100));
+    }
 }
 
 fn decode_observations(packet: &[u8]) -> Option<Vec<(ScriptDispatchControl, u64, u64)>> {
@@ -193,6 +222,7 @@ pub(super) fn reset_capture() {
     SEQUENCE.store(0, Ordering::Release);
     ACTIVE.store(0, Ordering::Release);
     MAX_ACTIVE.store(0, Ordering::Release);
+    HOLD_TYPES.store(0, Ordering::Release);
     REENTER_ATTACHMENT.store(false, Ordering::Release);
     NESTED_DEFERRED.store(false, Ordering::Release);
     ADVANCE_FALLBACK_EPOCH.store(false, Ordering::Release);

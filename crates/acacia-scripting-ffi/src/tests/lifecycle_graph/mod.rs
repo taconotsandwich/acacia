@@ -1,7 +1,7 @@
 mod clock;
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use acacia_app::App;
@@ -25,12 +25,15 @@ use acacia_scripting_core::{
     ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptTypeMap,
 };
 
+use super::event_test_support::{hold_bits, hold_until_overlap, holds};
 use super::*;
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 static CALLS: Mutex<Vec<(u64, u32, bool)>> = Mutex::new(Vec::new());
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 static MAX_ACTIVE: AtomicUsize = AtomicUsize::new(0);
+/// The script types whose callbacks wait for a second running callback; see [`holds`].
+static HOLD_TYPES: AtomicU64 = AtomicU64::new(0);
 
 /// Execution-order log: one marker per managed dispatch and per native probe,
 /// appended as each runs, so a single run of the schedule yields the observed
@@ -83,6 +86,14 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
         let world_available = world_ptr::with_world(|_| ()).is_some();
         let active = ACTIVE.fetch_add(1, Ordering::AcqRel) + 1;
         MAX_ACTIVE.fetch_max(active, Ordering::AcqRel);
+        if !world_available
+            && holds(
+                &HOLD_TYPES,
+                entries.iter().map(|entry| entry.script_type_id),
+            )
+        {
+            hold_until_overlap(&MAX_ACTIVE);
+        }
         std::thread::sleep(Duration::from_millis(2));
         {
             let mut calls = CALLS.lock().unwrap_or_else(|error| error.into_inner());
@@ -126,6 +137,7 @@ fn reset_capture() {
         .clear();
     ACTIVE.store(0, Ordering::Release);
     MAX_ACTIVE.store(0, Ordering::Release);
+    HOLD_TYPES.store(0, Ordering::Release);
 }
 
 /// The marker a managed dispatch of `phase` leaves in [`ORDER`].
@@ -266,6 +278,7 @@ fn start_wave_precedes_update_and_declared_nodes_overlap() {
     register_type(&mut app, ScriptTypeId(1), mask, true);
     register_type(&mut app, ScriptTypeId(2), mask, true);
     register_type(&mut app, ScriptTypeId(3), mask, false);
+    HOLD_TYPES.store(hold_bits([1, 2]), Ordering::Release);
     attach(&mut app, ScriptTypeId(1), 11);
     attach(&mut app, ScriptTypeId(2), 22);
     attach(&mut app, ScriptTypeId(3), 33);
@@ -376,6 +389,7 @@ fn declared_graph_sustains_many_type_batches_without_world_access() {
         }
     }
     reconcile_managed_lifecycle_graph(&mut app);
+    HOLD_TYPES.store(hold_bits([1, 2]), Ordering::Release);
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(4)
         .build()

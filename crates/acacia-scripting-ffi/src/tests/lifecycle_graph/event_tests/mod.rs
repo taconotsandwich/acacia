@@ -20,6 +20,8 @@ fn lifecycle_event_graph_enforces_waves_orders_and_access_modes() {
     register_type(&mut world, 2, 0, &callbacks, true);
     register_type(&mut world, 3, 0, &callbacks, true);
     register_type(&mut world, 4, 10, &callbacks, false);
+    // Types 2 and 3 share an order and run beside each other; type 1 runs alone in its order.
+    HOLD_TYPES.store(hold_bits([2, 3]), Ordering::Release);
     let waves = [
         ManagedLifecycleEventWave::new(
             (1..=4)
