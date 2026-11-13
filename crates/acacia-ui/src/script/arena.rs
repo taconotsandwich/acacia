@@ -72,6 +72,18 @@ impl UiMessageArena {
     }
 }
 
+/// Reading a style value back writes what it refers to into the message that
+/// will carry it, which is this arena.
+impl acacia_ui_style::property::to_value::UiValueArena for UiMessageArena {
+    fn push_str(&mut self, text: &str) -> UiStringRef {
+        Self::push_str(self, text)
+    }
+
+    fn push_slice<T: AbiType>(&mut self, items: &[T]) -> UiSliceRef<T> {
+        Self::push_slice(self, items)
+    }
+}
+
 /// The text `reference` names in `arena`, or `None` when it names bytes the
 /// arena does not hold or bytes that are not UTF-8.
 pub fn arena_str(arena: &[u8], reference: UiStringRef) -> Option<&str> {

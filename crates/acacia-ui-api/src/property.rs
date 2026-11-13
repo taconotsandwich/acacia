@@ -105,8 +105,9 @@ state_properties! {
     DIGITS_ONLY = 1010, "digits-only", [Boolean], WRITE | BIND;
     /// The element's image source.
     IMAGE = 1011, "image", [AssetId], WRITE | BIND;
-    /// The element's bound class name.
-    CLASS = 1012, "class", [String], WRITE | BIND;
+    /// The class name a binding puts on the element. A class is added and
+    /// removed by name, which is a verb of its own rather than a value to set.
+    CLASS = 1012, "class", [String], BIND;
     /// The stroke geometry of a vector-path element.
     PATH_DATA = 1013, "path", [String], WRITE | BIND;
     /// The keys the focused element handles itself.

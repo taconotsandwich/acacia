@@ -18,6 +18,7 @@ use acacia_ui_api::{
 
 use super::arena::UiMessageArena;
 mod collection_focus;
+mod property;
 mod scroll;
 mod tree;
 

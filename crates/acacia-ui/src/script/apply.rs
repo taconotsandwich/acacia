@@ -15,6 +15,8 @@
 
 #[path = "collection_focus.rs"]
 mod collection_focus;
+#[path = "property.rs"]
+mod property;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -104,10 +106,16 @@ fn apply_one(
 ) -> Result<UiCommandResultValue, UiCommandError> {
     use UiPresentationCommandData as Command;
     match data {
-        // No property is served by these commands yet.
-        Command::TryGet(_) | Command::TrySet(_) | Command::TryClear(_) => {
-            Err(UiCommandError::UnknownProperty)
-        }
+        Command::TryGet(args) => property::get(world, store, args.element, args.property, out),
+        Command::TrySet(args) => changed(property::set(
+            store,
+            stream,
+            args.element,
+            args.property,
+            &args.value,
+            arena,
+        )),
+        Command::TryClear(args) => changed(property::clear(store, args.element, args.property)),
         Command::TryFocusCollectionItem(args) => {
             collection_focus::focus(store, stream, args, arena)
         }

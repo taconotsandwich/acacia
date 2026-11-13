@@ -11,7 +11,8 @@
 
 use acacia_ui_api::{
     UiActionKind, UiBindingId, UiBindingUpdate, UiCollectionKey, UiCommandError, UiCommandId,
-    UiCommandResultValueData, UiElementId, UiFocusDirection, UiValue, UiValueData,
+    UiCommandResultValueData, UiElementId, UiFocusDirection, UiLengthPercentage, UiPosition2,
+    UiPropertyValue, UiPropertyValueData, UiValue, UiValueData,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -43,6 +44,7 @@ include!("keyed.rs");
 include!("frame_demand.rs");
 include!("proxy.rs");
 include!("visibility.rs");
+include!("properties.rs");
 
 /// The window every canvas here is placed on.
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
