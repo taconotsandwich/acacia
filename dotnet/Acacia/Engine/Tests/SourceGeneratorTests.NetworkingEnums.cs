@@ -74,8 +74,10 @@ namespace Game
     [Fact]
     public void EnumCollectionsTravelAsDiscriminantsAndRejectUndefinedValues()
     {
-        RunNetworkingGenerator(EnumNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunNetworkingGenerator(EnumNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        ulong signature = XxHash3.HashUtf8("acacia.rpc:seq<enum<Calm=0,Angry=2,Happy=5>>,flags<None=0,Read=1,Write=2,Admin=16>");
+        Assert.Contains($"0x{signature:X16}UL", Assert.Single(result.GeneratedSources).SourceText.ToString(), StringComparison.Ordinal);
 
         var context = new AssemblyLoadContext(nameof(EnumCollectionsTravelAsDiscriminantsAndRejectUndefinedValues), isCollectible: true);
         try

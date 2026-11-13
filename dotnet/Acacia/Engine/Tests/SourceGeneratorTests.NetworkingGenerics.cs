@@ -98,7 +98,7 @@ namespace Game
         {
             Assert.Contains($"internal static void Write_{codec}(", registration, StringComparison.Ordinal);
         }
-        ulong signature = XxHash3.HashUtf8("acacia.rpc:struct<i16,i16>,seq<struct<string,i32>>");
+        ulong signature = XxHash3.HashUtf8("acacia.rpc:struct<Min:i16,max:i16>,seq<struct<Tag:string,Value:i32>>");
         Assert.Contains($"0x{signature:X16}UL", registration, StringComparison.Ordinal);
 
         var message = new PostcardWriter(64);

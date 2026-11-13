@@ -8,8 +8,11 @@ namespace Acacia.SourceGenerator
     {
         /// <summary>
         /// The wire type of a parameter as the RPC signature names it. A
-        /// struct is named by its fields' wire types, since the wire is
-        /// positional: two peers agree when their layouts do.
+        /// struct is named by its fields' names and wire types in order, and
+        /// an enum by its members' names and values, so peers that renamed,
+        /// swapped or renumbered them disagree at the handshake rather than
+        /// misread each other. The type's own name stays out: two peers
+        /// agree when their layouts do.
         /// </summary>
         private static string RpcWireType(NetWireType type)
         {
@@ -21,7 +24,11 @@ namespace Acacia.SourceGenerator
                 case NetFieldKind.OptionValue:
                     return "option<" + RpcWireType(type.Element!) + ">";
                 case NetFieldKind.Struct:
-                    return "struct<" + string.Join(",", type.Struct!.Fields.Select(field => RpcWireType(field.Type))) + ">";
+                    return "struct<" + string.Join(",", type.Struct!.Fields.Select(field => field.Name + ":" + RpcWireType(field.Type))) + ">";
+                case NetFieldKind.Enum:
+                    return (type.Enum!.IsFlags ? "flags<" : "enum<")
+                        + string.Join(",", type.Enum.Members.Select(member => member.Value + "=" + member.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+                        + ">";
                 case NetFieldKind.InputFrame:
                     return "frame<" + type.LayoutHash.ToString("x16") + ">";
                 case NetFieldKind.NetSerializable:
