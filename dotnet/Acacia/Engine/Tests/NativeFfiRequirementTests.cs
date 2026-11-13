@@ -341,7 +341,7 @@ public sealed class NativeFfiRequirementTests
             10,
             Count(sources, @"if \(!NativeFfiFixture\.IsAvailable\("));
         Assert.Equal(
-            2,
+            1,
             Count(sources, @"if \(!NativePluginFixture\.TryPrepare\("));
         Assert.Equal(
             1,
