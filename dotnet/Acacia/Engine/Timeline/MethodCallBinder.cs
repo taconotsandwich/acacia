@@ -49,6 +49,7 @@ public sealed class MethodCallBinder : ITrackBinder
         = new(StringComparer.Ordinal);
 
     private static readonly object IndexGate = new();
+    private static readonly ConcurrentQueue<WeakReference<Assembly>> PendingAssemblies = new();
     private static int _indexedAssemblyCount;
 
 #pragma warning disable CA2255   // ModuleInitializer is the right tool: the engine assembly
@@ -58,9 +59,27 @@ public sealed class MethodCallBinder : ITrackBinder
     [ModuleInitializer]
     internal static void BuildIndex()
     {
-        AppDomain.CurrentDomain.AssemblyLoad += (_, args) => IndexAssembly(args.LoadedAssembly);
+        // The handler runs inside the runtime's assembly load, so it only queues: taking
+        // IndexGate or loading types there deadlocks against a thread that holds the gate
+        // while its own type load waits on this assembly. The queue holds the assembly
+        // weakly so a collectible context still unloads before any dispatch indexes it.
+        AppDomain.CurrentDomain.AssemblyLoad += (_, args) =>
+            PendingAssemblies.Enqueue(new WeakReference<Assembly>(args.LoadedAssembly));
         foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
             IndexAssembly(asm);
+    }
+
+    private static void IndexPendingAssemblies()
+    {
+        if (PendingAssemblies.IsEmpty) return;
+        lock (IndexGate)
+        {
+            while (PendingAssemblies.TryDequeue(out var pending))
+            {
+                if (pending.TryGetTarget(out var asm))
+                    IndexAssembly(asm);
+            }
+        }
     }
 
     private static void IndexAssembly(Assembly asm)
@@ -114,6 +133,7 @@ public sealed class MethodCallBinder : ITrackBinder
     {
         lock (IndexGate)
         {
+            PendingAssemblies.Clear();
             NameIndex.Clear();
             foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
                 IndexAssembly(asm);
@@ -125,6 +145,7 @@ public sealed class MethodCallBinder : ITrackBinder
         lock (IndexGate)
         {
             Cache.Clear();
+            PendingAssemblies.Clear();
             NameIndex.Clear();
             Interlocked.Exchange(ref _indexedAssemblyCount, 0);
 
@@ -141,6 +162,8 @@ public sealed class MethodCallBinder : ITrackBinder
 
     /// <summary>Test helper: count of indexed assemblies. Surface for sanity checks.</summary>
     internal static int IndexedAssemblyCount => _indexedAssemblyCount;
+
+    internal static object IndexGateForTests => IndexGate;
 
     // ---------------------------------------------------------------------
     // ITrackBinder
@@ -191,6 +214,7 @@ public sealed class MethodCallBinder : ITrackBinder
 
     private static MethodLookup ResolveLookup(string componentTypeName, string methodName)
     {
+        IndexPendingAssemblies();
         var componentType = NameIndex.TryGetValue(componentTypeName, out var indexed) ? indexed : null;
         if (componentType is null) return new MethodLookup(null, null);
 

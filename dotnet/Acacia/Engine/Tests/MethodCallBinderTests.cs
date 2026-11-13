@@ -1,6 +1,7 @@
 using Acacia.Engine.Timeline;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.Loader;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -190,5 +191,55 @@ public class MethodCallBinderTests
 
         Assert.False(MethodCallBinder.IsTypeIndexedForTests(componentType));
         Assert.True(MethodCallBinder.IsTypeIndexedForTests(typeof(TestLevelEvents)));
+    }
+
+    [Fact]
+    public void AComponentInAnAssemblyLoadedAfterStartupResolvesAtDispatch()
+    {
+        string typeName = $"LateComponent_{Guid.NewGuid():N}";
+        AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName($"Acacia.MethodCallBinderTests.{Guid.NewGuid():N}"),
+            AssemblyBuilderAccess.Run);
+        TypeBuilder builder = assembly.DefineDynamicModule("Main").DefineType(
+            typeName,
+            TypeAttributes.Public | TypeAttributes.Class,
+            typeof(Component));
+        builder.DefineDefaultConstructor(MethodAttributes.Public);
+        builder.DefineMethod("Fire", MethodAttributes.Public, typeof(void), Type.EmptyTypes)
+            .GetILGenerator().Emit(OpCodes.Ret);
+        builder.CreateTypeInfo();
+        MethodCallBinder.ResetCacheForTests();
+
+        var clip = MethodCallClip("late", 0f, typeName, "Fire");
+        var ex = Assert.Throws<InvalidOperationException>(() => new MethodCallBinder().OnClipEnter(default, clip));
+        Assert.Contains("target is empty", ex.Message);
+    }
+
+    [Fact]
+    public void AnAssemblyLoadDoesNotWaitForTheIndexGate()
+    {
+        // AssemblyLoad runs inside the runtime's assembly load. A handler that took the index
+        // gate there deadlocked against a thread holding the gate while its type load waited
+        // on that assembly.
+        var context = new AssemblyLoadContext($"MethodCallBinderTests.{Guid.NewGuid():N}", isCollectible: true);
+        var load = new Thread(() => context.LoadFromAssemblyPath(typeof(Assert).Assembly.Location))
+        {
+            IsBackground = true,
+        };
+        try
+        {
+            bool loadedWhileGateHeld;
+            lock (MethodCallBinder.IndexGateForTests)
+            {
+                load.Start();
+                loadedWhileGateHeld = load.Join(TimeSpan.FromSeconds(5));
+            }
+            load.Join();
+            Assert.True(loadedWhileGateHeld, "the assembly load waited for the index gate");
+        }
+        finally
+        {
+            context.Unload();
+        }
     }
 }
