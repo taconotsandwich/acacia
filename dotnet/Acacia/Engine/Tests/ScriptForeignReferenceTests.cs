@@ -6,8 +6,9 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// A reference implementation from another assembly is stored through a storage object linked
 /// to it: every store, and the end of a callback for an attached storage, copies into the
-/// storage the fields changed since the last copy, and reading the storage back gives the one
-/// foreign object linked to it, created from the stored fields when there is none.
+/// storage the fields the script changed since the last copy and into the foreign object the
+/// fields only storage changed, and reading the storage back gives the one foreign object linked
+/// to it, created from the stored fields when there is none.
 /// The tests run alone: the end of any callback copies into every attached storage. Each test
 /// registers the storage again, as a reload clears every registration.
 /// </summary>
@@ -30,10 +31,28 @@ public sealed class ScriptForeignReferenceTests
                     synced.Power = foreign.Power;
                     storage.Power = foreign.Power;
                 }
+                else
+                {
+                    var stored = storage.Power;
+                    if (ScriptReferenceRuntime.ForeignBitsChanged(stored, synced.Power))
+                    {
+                        synced.Power = stored;
+                        foreign.Power = stored;
+                    }
+                }
                 if (ScriptReferenceRuntime.ForeignValueChanged(foreign.Label, synced.Label))
                 {
                     synced.Label = foreign.Label;
                     storage.Label = foreign.Label;
+                }
+                else
+                {
+                    var stored = storage.Label;
+                    if (ScriptReferenceRuntime.ForeignValueChanged(stored, synced.Label))
+                    {
+                        synced.Label = stored;
+                        foreign.Label = stored;
+                    }
                 }
             },
             static (storage, foreign, synced) =>
@@ -103,7 +122,62 @@ public sealed class ScriptForeignReferenceTests
     }
 
     [Fact]
-    public void A_copy_that_fails_at_the_end_of_a_callback_discards_its_batch_once()
+    public void The_end_of_a_callback_copies_an_outside_storage_change_into_the_foreign_object()
+    {
+        var storage = new Storage { Label = "loaded", Attachment = Attached };
+        Foreign foreign = Assert.IsType<Foreign>(ScriptReferenceRuntime.ReadReferenceValue(storage));
+
+        storage.Power = -0f;
+        storage.Label = "edited";
+        Assert.False(float.IsNegative(foreign.Power));
+        Assert.Equal("loaded", foreign.Label);
+        ScriptOwnerCache.BeginImplicitWriteBatch();
+        ScriptOwnerCache.EndImplicitWriteBatch();
+
+        Assert.True(float.IsNegative(foreign.Power));
+        Assert.Equal("edited", foreign.Label);
+        Assert.Equal((1, 2), (storage.PowerWrites, storage.LabelWrites));
+
+        foreign.Power = 6;
+        ScriptOwnerCache.BeginImplicitWriteBatch();
+        ScriptOwnerCache.EndImplicitWriteBatch();
+        Assert.Equal((6f, "edited"), (storage.Power, storage.Label));
+    }
+
+    [Fact]
+    public void A_script_change_and_an_outside_change_to_other_fields_both_survive_a_callback()
+    {
+        var storage = new Storage { Power = 4, Label = "loaded", Attachment = Attached };
+        Foreign foreign = Assert.IsType<Foreign>(ScriptReferenceRuntime.ReadReferenceValue(storage));
+
+        foreign.Label = "scripted";
+        storage.Power = 8;
+        ScriptOwnerCache.BeginImplicitWriteBatch();
+        ScriptOwnerCache.EndImplicitWriteBatch();
+
+        Assert.Equal((8f, "scripted"), (foreign.Power, foreign.Label));
+        Assert.Equal((8f, "scripted"), (storage.Power, storage.Label));
+    }
+
+    [Fact]
+    public void The_script_wins_a_field_both_it_and_storage_changed()
+    {
+        var storage = new Storage { Power = 4, Attachment = Attached };
+        Foreign foreign = Assert.IsType<Foreign>(ScriptReferenceRuntime.ReadReferenceValue(storage));
+
+        foreign.Power = 5;
+        storage.Power = 8;
+        ScriptOwnerCache.BeginImplicitWriteBatch();
+        ScriptOwnerCache.EndImplicitWriteBatch();
+
+        Assert.Equal((5f, 5f), (foreign.Power, storage.Power));
+        ScriptOwnerCache.BeginImplicitWriteBatch();
+        ScriptOwnerCache.EndImplicitWriteBatch();
+        Assert.Equal((5f, 5f), (foreign.Power, storage.Power));
+    }
+
+    [Fact]
+    public void A_copy_that_fails_discards_its_batch_once_and_the_next_callback_restores_the_stored_value()
     {
         var storage = new Storage { Attachment = Attached };
         Foreign foreign = Assert.IsType<Foreign>(ScriptReferenceRuntime.ReadReferenceValue(storage));
@@ -117,7 +191,7 @@ public sealed class ScriptForeignReferenceTests
         storage.FailWrites = false;
         ScriptOwnerCache.BeginImplicitWriteBatch();
         ScriptOwnerCache.EndImplicitWriteBatch();
-        Assert.Equal(0f, storage.Power);
+        Assert.Equal((0f, 0f), (storage.Power, foreign.Power));
 
         foreign.Power = 4;
         ScriptOwnerCache.BeginImplicitWriteBatch();

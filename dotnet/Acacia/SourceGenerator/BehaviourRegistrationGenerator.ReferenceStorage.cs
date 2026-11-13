@@ -59,8 +59,10 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// Registers the storage of a reference implementation from another assembly with the
         /// copies between the two. The sync copies each field in which the object differs from
-        /// the last copy into the storage and the last copy; the load copies a loaded storage's
-        /// fields into a new object of the implementation type and the last copy.
+        /// the last copy into the storage and the last copy, and each other field in which the
+        /// storage differs from the last copy into the object and the last copy; the load copies
+        /// a loaded storage's fields into a new object of the implementation type and the last
+        /// copy.
         /// </summary>
         private static void AppendForeignReferenceRegistration(StringBuilder sb, ReferenceTypeInfo referenceType)
         {
@@ -74,15 +76,22 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>
-        /// Compares an unmanaged field bit for bit, so a change such as 0 to -0 is not lost, and
-        /// any other field by its type's equality. The last copy is updated first, so a storage
-        /// write that throws is reported once rather than retried at the end of every callback.
+        /// A field the script changed since the last copy goes to storage, so the script wins
+        /// when both changed; a field only storage changed, by an inspector edit, replication or
+        /// an undo, comes back to the object. Compares an unmanaged field bit for bit, so a
+        /// change such as 0 to -0 is not lost, and any other field by its type's equality. The
+        /// last copy is updated first, so a storage write that throws is reported once rather
+        /// than retried at the end of every callback.
         /// </summary>
         private static string SyncField(ForeignStoredField field)
         {
-            string changed = field.IsUnmanaged ? "ForeignBitsChanged" : "ForeignValueChanged";
-            return $"if (ScriptReferenceRuntime.{changed}(foreign.{field.Name}, synced.{field.Name})) " +
-                $"{{ synced.{field.Name} = foreign.{field.Name}; storage.{field.Name} = foreign.{field.Name}; }}";
+            string changed = "ScriptReferenceRuntime." +
+                (field.IsUnmanaged ? "ForeignBitsChanged" : "ForeignValueChanged");
+            string name = field.Name;
+            return $"if ({changed}(foreign.{name}, synced.{name})) " +
+                $"{{ synced.{name} = foreign.{name}; storage.{name} = foreign.{name}; }} " +
+                $"else {{ var stored = storage.{name}; if ({changed}(stored, synced.{name})) " +
+                $"{{ synced.{name} = stored; foreign.{name} = stored; }} }}";
         }
 
         private static string LoadField(ForeignStoredField field) =>

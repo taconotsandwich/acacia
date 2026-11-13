@@ -9,9 +9,10 @@ namespace Acacia.Engine;
 /// weave them, so the consumer generates a storage class with the same public fields, which it
 /// weaves instead. A foreign object and its storage are linked for as long as either lives: a
 /// store of the foreign object, and the end of each script callback for an attached storage,
-/// copies into the storage every public field the script changed since the last copy, and
-/// every read of the storage returns the one foreign object linked to it, created from the
-/// stored fields after a load.
+/// copies into the storage every public field the script changed since the last copy, and into
+/// the foreign object every other field storage changed since then, such as by an inspector
+/// edit, replication or an undo. Every read of the storage returns the one foreign object
+/// linked to it, created from the stored fields after a load.
 /// </summary>
 public static partial class ScriptReferenceRuntime
 {
@@ -37,9 +38,9 @@ public static partial class ScriptReferenceRuntime
 
     /// <summary>
     /// A foreign object and its storage, with a second, never-attached storage that holds the
-    /// field values last copied between the two. A sync compares the foreign object with that
-    /// copy, so it writes the storage only where the script changed a field, and leaves a
-    /// field the script did not touch as storage holds it.
+    /// field values last copied between the two. A sync compares both sides with that copy, so
+    /// it writes the storage only where the script changed a field, and the foreign object only
+    /// where storage changed a field the script did not; the script wins a field both changed.
     /// </summary>
     private sealed class ForeignLink
     {
@@ -75,8 +76,10 @@ public static partial class ScriptReferenceRuntime
     /// another assembly. Every consumer registers its own storage; the first registration for a
     /// foreign type stores it, and every registered storage reads back as the foreign type.
     /// <paramref name="sync"/> copies each field in which the foreign object differs from the
-    /// last copy into the storage and the last copy; <paramref name="load"/> copies every
-    /// stored field into the foreign object and the last copy.
+    /// last copy into the storage and the last copy, and each other field in which the storage
+    /// differs from the last copy into the foreign object and the last copy;
+    /// <paramref name="load"/> copies every stored field into the foreign object and the last
+    /// copy.
     /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void RegisterForeignReference<TForeign, TStorage>(
@@ -111,8 +114,8 @@ public static partial class ScriptReferenceRuntime
     }
 
     /// <summary>
-    /// True when an unmanaged foreign field's current value is not, bit for bit, the one last
-    /// copied, so a change such as 0 to -0 reaches storage.
+    /// True when an unmanaged field's value, on the foreign object or in storage, is not, bit
+    /// for bit, the one last copied, so a change such as 0 to -0 is copied.
     /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static bool ForeignBitsChanged<T>(T current, T synced)
@@ -121,7 +124,8 @@ public static partial class ScriptReferenceRuntime
             .SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in synced)));
 
     /// <summary>
-    /// True when any other foreign field's current value is not equal to the one last copied.
+    /// True when any other field's value, on the foreign object or in storage, is not equal to
+    /// the one last copied.
     /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static bool ForeignValueChanged<T>(T current, T synced) =>
@@ -129,8 +133,7 @@ public static partial class ScriptReferenceRuntime
 
     /// <summary>
     /// The value a serialized reference field stores for <paramref name="value"/>: the storage
-    /// of a registered foreign object, with the fields the script changed copied into it, or
-    /// <paramref name="value"/> itself.
+    /// of a registered foreign object, synced with it, or <paramref name="value"/> itself.
     /// </summary>
     internal static object? StoredReferenceValue(object? value)
     {
@@ -180,9 +183,11 @@ public static partial class ScriptReferenceRuntime
     }
 
     /// <summary>
-    /// Copies into every attached storage the fields the script changed on its foreign object.
-    /// Runs where a script callback's woven field writes commit, so those changes reach native
-    /// storage, and every save, with them. A detached storage is copied when it is stored.
+    /// Syncs every attached storage with its foreign object: the fields the script changed go
+    /// to storage, and the fields only storage changed come back to the foreign object, which
+    /// the script sees from its next callback. Runs where a script callback's woven field
+    /// writes commit, so the script's changes reach native storage, and every save, with them.
+    /// A detached storage is synced when it is stored.
     /// </summary>
     internal static void SyncAttachedForeignReferences()
     {
