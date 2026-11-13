@@ -1,10 +1,10 @@
 //! Compiling binding attributes into the named slots a consumer writes.
 
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiSelectionMode};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiPropertyId, UiSelectionMode};
 use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface,
-    CompiledBindingTarget, CompiledItemBinding, CompiledItemSource, CompiledNodeId,
-    INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE,
+    CompiledItemBinding, CompiledItemSource, CompiledNodeId, INDEX_REFERENCE, ITEM_REFERENCE,
+    KEY_REFERENCE, binding_selection_mode, bound_property,
 };
 
 use crate::compile::{DocumentBuilder, is_authoring_identity};
@@ -48,9 +48,9 @@ impl DocumentBuilder<'_> {
                 multiple.as_deref(),
             ),
         };
-        let mut declared: Vec<CompiledBindingTarget> = Vec::new();
+        let mut declared: Vec<UiPropertyId> = Vec::new();
         for (name, value) in &element.attributes {
-            let Some(target) = CompiledBindingTarget::from_attribute(name) else {
+            let Some(target) = bound_property(name) else {
                 continue;
             };
             if declared.contains(&target) {
@@ -83,7 +83,7 @@ impl DocumentBuilder<'_> {
                 );
                 continue;
             }
-            if target == CompiledBindingTarget::Text && !has_text_slot {
+            if target == UiPropertyId::TEXT && !has_text_slot {
                 self.error(
                     range,
                     UiCompileErrorKind::TextSlotRequired {
@@ -93,7 +93,7 @@ impl DocumentBuilder<'_> {
                 );
                 continue;
             }
-            let Some(kind) = target.kind_on(&surface) else {
+            let Some(kind) = surface.kind_of(target) else {
                 self.error(range, unbindable(target, name, &element.tag));
                 continue;
             };
@@ -114,7 +114,7 @@ impl DocumentBuilder<'_> {
     fn record_slot_binding(
         &mut self,
         id: CompiledNodeId,
-        target: CompiledBindingTarget,
+        target: UiPropertyId,
         attribute: &str,
         value: &str,
         kind: CompiledBindingKind,
@@ -151,7 +151,7 @@ impl DocumentBuilder<'_> {
         &mut self,
         template: u32,
         id: CompiledNodeId,
-        target: CompiledBindingTarget,
+        target: UiPropertyId,
         attribute: &str,
         value: &str,
         kind: CompiledBindingKind,
@@ -287,8 +287,8 @@ impl DocumentBuilder<'_> {
 }
 
 /// Why `attribute` binds nothing on this element.
-fn unbindable(target: CompiledBindingTarget, attribute: &str, tag: &str) -> UiCompileErrorKind {
-    match target.selection_mode().authored() {
+fn unbindable(target: UiPropertyId, attribute: &str, tag: &str) -> UiCompileErrorKind {
+    match binding_selection_mode(target).authored() {
         Some(mode) => UiCompileErrorKind::SelectionModeRequired {
             attribute: attribute.to_owned(),
             mode,

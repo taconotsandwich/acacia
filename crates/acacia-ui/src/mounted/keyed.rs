@@ -1,5 +1,5 @@
 use super::{MountedSelection, MountedUiInstance, UiSelectionKey};
-use acacia_ui_api::{UiCommandError, UiSelectionMode};
+use acacia_ui_api::{UiCommandError, UiPropertyId, UiSelectionMode};
 
 #[derive(Clone, Debug)]
 pub(crate) struct PendingSelection {
@@ -11,21 +11,20 @@ impl MountedUiInstance {
     pub(crate) fn validate_selection_binding(
         &self,
         element: u32,
-        target: acacia_ui_core::CompiledBindingTarget,
+        target: UiPropertyId,
         value: &crate::UiBindingValue,
     ) -> Result<(), UiCommandError> {
         use crate::UiBindingValue as Value;
-        use acacia_ui_core::CompiledBindingTarget as Target;
         let selection = match (target, value) {
-            (Target::SelectedIndex, Value::Integer(index)) => MountedSelection {
+            (UiPropertyId::SELECTED_INDEX, Value::Integer(index)) => MountedSelection {
                 index: Some(*index),
                 keys: Vec::new(),
             },
-            (Target::SelectedKey, Value::CollectionKey(key)) => MountedSelection {
+            (UiPropertyId::SELECTED_KEY, Value::CollectionKey(key)) => MountedSelection {
                 index: None,
                 keys: vec![key.clone()],
             },
-            (Target::SelectedKeys, Value::CollectionKeys(keys)) => MountedSelection {
+            (UiPropertyId::SELECTED_KEYS, Value::CollectionKeys(keys)) => MountedSelection {
                 index: None,
                 keys: keys.clone(),
             },

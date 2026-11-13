@@ -1,7 +1,7 @@
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_api::{UiAuthoringDigest, UiBindingId, merge_authoring_fragments};
+use acacia_ui_api::{UiAuthoringDigest, UiBindingId, UiPropertyId, merge_authoring_fragments};
 use acacia_ui_style::{
     CssProperty, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style,
     parse_media_condition, parse_stylesheet,
@@ -21,8 +21,8 @@ use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_core::compiled::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledAttribute, CompiledBinding, CompiledBindingKind,
-    CompiledBindingSlot, CompiledBindingTarget, CompiledDeclaration, CompiledElement, CompiledNode,
-    CompiledNodeId, CompiledNodeKind, CompiledPackageRequirement, CompiledSource, CompiledStringId,
+    CompiledBindingSlot, CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId,
+    CompiledNodeKind, CompiledPackageRequirement, CompiledSource, CompiledStringId,
     CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
     CompiledUiDocumentParts,
 };
@@ -499,7 +499,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
     }];
     parts.bindings = vec![CompiledBinding {
         element: PANEL,
-        target: CompiledBindingTarget::Class,
+        target: UiPropertyId::CLASS,
         slot: 0,
     }];
     let projected = mount(&document(parts));
@@ -523,7 +523,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
         projected.bindings_of(0).collect::<Vec<_>>(),
         [&UiBinding {
             element: PANEL.index(),
-            target: CompiledBindingTarget::Class,
+            target: UiPropertyId::CLASS,
             slot: 0,
         }],
         "the binding names the node the projection put the element at"
@@ -588,7 +588,7 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     });
     parts.bindings.push(CompiledBinding {
         element: PANEL,
-        target: CompiledBindingTarget::Enabled,
+        target: UiPropertyId::ENABLED,
         slot: 0,
     });
     let before = document(parts.clone());

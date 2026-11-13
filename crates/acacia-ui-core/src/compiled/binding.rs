@@ -1,152 +1,63 @@
 //! Compiled binding slots: which authored attribute binds what, to which name.
 
-use acacia_ui_api::{UiBindingId, UiSelectionMode};
+use std::sync::LazyLock;
+
+use acacia_ui_api::{
+    STATE_PROPERTIES, UiBindingId, UiPropertyAccess, UiPropertyId, UiSelectionMode,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::compiled::node::CompiledNodeId;
 use crate::compiled::strings::CompiledStringId;
 
-/// What one authored binding attribute drives.
+/// What an authored binding attribute starts with; the rest is the name of
+/// the property it drives.
+const BINDING_ATTRIBUTE_PREFIX: &str = "data-bind-";
+
+/// Every property a binding may drive beside the attribute that binds it.
 ///
-/// Each target is a distinct typed slot. Nothing converts between them at
-/// runtime: an author who wants a selected key writes the selected-key
-/// attribute, and a document that binds the wrong one fails to compile.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum CompiledBindingTarget {
-    /// The element's writable text slot.
-    Text,
-    /// A control's value.
-    Value,
-    /// A control's checked state.
-    Checked,
-    /// The element's visibility.
-    Visible,
-    /// The element's enabled state.
-    Enabled,
-    /// Whether a disclosure or split pane is expanded.
-    Expanded,
-    /// A single indexed selection.
-    SelectedIndex,
-    /// A single keyed selection.
-    SelectedKey,
-    /// A multiple keyed selection.
-    SelectedKeys,
-    /// The element's image source.
-    Image,
-    /// The element's bound class name.
-    Class,
-    /// Whether a text field accepts edits while retaining focus and selection.
-    ReadOnly,
-    /// Whether a text field restricts its draft to ASCII digits.
-    DigitsOnly,
-    /// SVG stroke geometry of a vector-path element.
-    PathData,
-    /// Width of a vector-path stroke, in local pixels.
-    StrokeWidth,
-    /// Keys the focused element handles itself; `*` claims every key.
-    KeyClaims,
+/// What a binding drives is a property, and whether one may is that
+/// property's own `bind` access, so this is read from the property table
+/// rather than kept as a second list beside it.
+static BINDABLE: LazyLock<Vec<(UiPropertyId, String)>> = LazyLock::new(|| {
+    STATE_PROPERTIES
+        .iter()
+        .filter(|row| row.access.allows(UiPropertyAccess::BIND))
+        .map(|row| (row.id, format!("{BINDING_ATTRIBUTE_PREFIX}{}", row.name)))
+        .collect()
+});
+
+/// Every property an authored binding may drive, with the attribute that
+/// binds it, ordered by identifier.
+pub fn binding_attributes() -> impl Iterator<Item = (UiPropertyId, &'static str)> {
+    BINDABLE
+        .iter()
+        .map(|(property, attribute)| (*property, attribute.as_str()))
 }
 
-impl CompiledBindingTarget {
-    /// Every target, in declaration order.
-    pub const ALL: [Self; 16] = [
-        Self::Text,
-        Self::Value,
-        Self::Checked,
-        Self::Visible,
-        Self::Enabled,
-        Self::Expanded,
-        Self::SelectedIndex,
-        Self::SelectedKey,
-        Self::SelectedKeys,
-        Self::Image,
-        Self::Class,
-        Self::ReadOnly,
-        Self::DigitsOnly,
-        Self::PathData,
-        Self::StrokeWidth,
-        Self::KeyClaims,
-    ];
+/// The authored attribute that binds `property`, or `None` when no binding
+/// may drive it.
+pub fn binding_attribute(property: UiPropertyId) -> Option<&'static str> {
+    binding_attributes()
+        .find(|(bound, _)| *bound == property)
+        .map(|(_, attribute)| attribute)
+}
 
-    /// The authored attribute that declares this target.
-    pub const fn attribute(self) -> &'static str {
-        match self {
-            Self::Text => "data-bind-text",
-            Self::Value => "data-bind-value",
-            Self::Checked => "data-bind-checked",
-            Self::Visible => "data-bind-visible",
-            Self::Enabled => "data-bind-enabled",
-            Self::Expanded => "data-bind-expanded",
-            Self::SelectedIndex => "data-bind-selected-index",
-            Self::SelectedKey => "data-bind-selected-key",
-            Self::SelectedKeys => "data-bind-selected-keys",
-            Self::Image => "data-bind-image",
-            Self::Class => "data-bind-class",
-            Self::ReadOnly => "data-bind-readonly",
-            Self::DigitsOnly => "data-bind-digits-only",
-            Self::PathData => "data-bind-path",
-            Self::StrokeWidth => "data-bind-stroke-width",
-            Self::KeyClaims => "data-bind-key-claims",
-        }
-    }
+/// The property `attribute` binds, or `None` when it is not a binding
+/// attribute.
+pub fn bound_property(attribute: &str) -> Option<UiPropertyId> {
+    binding_attributes()
+        .find(|(_, name)| *name == attribute)
+        .map(|(property, _)| property)
+}
 
-    /// The target `attribute` declares, or `None` when it is not a binding
-    /// attribute.
-    pub fn from_attribute(attribute: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|target| target.attribute() == attribute)
-    }
-
-    /// The selection an element must declare to carry this target, which is
-    /// `UiSelectionMode::None` for a target that is not a selection.
-    pub const fn selection_mode(self) -> UiSelectionMode {
-        match self {
-            Self::SelectedIndex | Self::SelectedKey => UiSelectionMode::Single,
-            Self::SelectedKeys => UiSelectionMode::Multiple,
-            _ => UiSelectionMode::None,
-        }
-    }
-
-    /// The kind of value this target carries on `element`, or `None` when the
-    /// element has no such slot to drive.
-    ///
-    /// This is the engine's own statement of what an element offers a binding,
-    /// so the compiler rejects a binding no runtime could apply rather than
-    /// mounting a document that silently drops it.
-    pub fn kind_on(self, element: &CompiledBindingSurface<'_>) -> Option<CompiledBindingKind> {
-        let selects = self.selection_mode();
-        if selects != UiSelectionMode::None && element.selection_mode != selects {
-            return None;
-        }
-        match self {
-            Self::Text | Self::Class | Self::KeyClaims => Some(CompiledBindingKind::Text),
-            Self::PathData => (element.tag == "vector-path").then_some(CompiledBindingKind::Text),
-            Self::StrokeWidth => {
-                (element.tag == "vector-path").then_some(CompiledBindingKind::Number)
-            }
-            Self::Visible | Self::Enabled => Some(CompiledBindingKind::Boolean),
-            Self::ReadOnly | Self::DigitsOnly => {
-                matches!(element.tag, "input" | "textarea").then_some(CompiledBindingKind::Boolean)
-            }
-            Self::Value => match element.tag {
-                "input" if element.input_type == Some("number") => {
-                    Some(CompiledBindingKind::Number)
-                }
-                "input" | "textarea" => Some(CompiledBindingKind::Text),
-                "slider" | "progress" | "split-view" => Some(CompiledBindingKind::Number),
-                _ => None,
-            },
-            Self::Checked => {
-                matches!(element.tag, "toggle" | "radio").then_some(CompiledBindingKind::Boolean)
-            }
-            Self::Expanded => matches!(element.tag, "foldout" | "split-view")
-                .then_some(CompiledBindingKind::Boolean),
-            Self::Image => (element.tag == "img").then_some(CompiledBindingKind::Asset),
-            Self::SelectedIndex => Some(CompiledBindingKind::Integer),
-            Self::SelectedKey => Some(CompiledBindingKind::CollectionKey),
-            Self::SelectedKeys => Some(CompiledBindingKind::CollectionKeys),
-        }
+/// The selection an element must declare for a binding to drive `property`,
+/// which is `UiSelectionMode::None` for a property that is not a selection.
+pub const fn binding_selection_mode(property: UiPropertyId) -> UiSelectionMode {
+    match property {
+        UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEY => UiSelectionMode::Single,
+        UiPropertyId::SELECTED_KEYS => UiSelectionMode::Multiple,
+        _ => UiSelectionMode::None,
     }
 }
 
@@ -166,9 +77,50 @@ pub struct CompiledBindingSurface<'a> {
     pub selection_mode: UiSelectionMode,
 }
 
+impl CompiledBindingSurface<'_> {
+    /// The kind of value a binding carries when it drives `property` on this
+    /// element, or `None` when the element has no such slot to drive.
+    ///
+    /// This is the engine's own statement of what an element offers a binding,
+    /// so the compiler rejects a binding no runtime could apply rather than
+    /// mounting a document that silently drops it.
+    pub fn kind_of(&self, property: UiPropertyId) -> Option<CompiledBindingKind> {
+        use CompiledBindingKind as Kind;
+        let selects = binding_selection_mode(property);
+        if selects != UiSelectionMode::None && self.selection_mode != selects {
+            return None;
+        }
+        let tag = self.tag;
+        match property {
+            UiPropertyId::TEXT | UiPropertyId::CLASS | UiPropertyId::KEY_CLAIMS => Some(Kind::Text),
+            UiPropertyId::PATH_DATA => (tag == "vector-path").then_some(Kind::Text),
+            UiPropertyId::STROKE_WIDTH => (tag == "vector-path").then_some(Kind::Number),
+            UiPropertyId::VISIBLE | UiPropertyId::ENABLED => Some(Kind::Boolean),
+            UiPropertyId::READ_ONLY | UiPropertyId::DIGITS_ONLY => {
+                matches!(tag, "input" | "textarea").then_some(Kind::Boolean)
+            }
+            UiPropertyId::VALUE => match tag {
+                "input" if self.input_type == Some("number") => Some(Kind::Number),
+                "input" | "textarea" => Some(Kind::Text),
+                "slider" | "progress" | "split-view" => Some(Kind::Number),
+                _ => None,
+            },
+            UiPropertyId::CHECKED => matches!(tag, "toggle" | "radio").then_some(Kind::Boolean),
+            UiPropertyId::EXPANDED => {
+                matches!(tag, "foldout" | "split-view").then_some(Kind::Boolean)
+            }
+            UiPropertyId::IMAGE => (tag == "img").then_some(Kind::Asset),
+            UiPropertyId::SELECTED_INDEX => Some(Kind::Integer),
+            UiPropertyId::SELECTED_KEY => Some(Kind::CollectionKey),
+            UiPropertyId::SELECTED_KEYS => Some(Kind::CollectionKeys),
+            _ => None,
+        }
+    }
+}
+
 /// The kind of value one binding slot carries.
 ///
-/// A slot's kind is decided at compile time by the target and the element
+/// A slot's kind is decided at compile time by the property and the element
 /// declaring it, so applying a value is a check against one number rather than
 /// a look at the authored markup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -219,14 +171,14 @@ pub struct CompiledBindingSlot {
     pub kind: CompiledBindingKind,
 }
 
-/// One compiled binding: an element, the typed target it drives, and the slot
+/// One compiled binding: an element, the property it drives, and the slot
 /// that supplies the value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledBinding {
     /// The element that carries the binding attribute.
     pub element: CompiledNodeId,
-    /// The typed slot the binding drives.
-    pub target: CompiledBindingTarget,
+    /// The property the binding drives.
+    pub target: UiPropertyId,
     /// Which of the document's binding slots supplies the value.
     pub slot: u32,
 }

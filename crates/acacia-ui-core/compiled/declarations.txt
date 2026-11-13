@@ -5,7 +5,7 @@
 # COMPILED_UI_DOCUMENT_SCHEMA_VERSION; a new row does not.
 #
 # <property id> <css name> <stored bytes> <authored value>
-schema_version 3
+schema_version 4
 1 display 0102 block
 1 display 0100 flex
 1 display 0101 grid

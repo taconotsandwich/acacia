@@ -1,11 +1,9 @@
 //! The check every compiled document passes before it exists.
 
-use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId, UiPropertyId};
 
 use crate::compiled::CompiledUiDocumentParts;
-use crate::compiled::binding::{
-    CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget,
-};
+use crate::compiled::binding::{CompiledBindingKind, CompiledBindingSurface, binding_attribute};
 use crate::compiled::collection::CompiledItemSource;
 use crate::compiled::component::CompiledInstanceId;
 use crate::compiled::error::CompiledUiDocumentError;
@@ -409,20 +407,19 @@ impl Checker<'_> {
         Ok(())
     }
 
-    fn invalid_binding(
-        node: CompiledNodeId,
-        target: CompiledBindingTarget,
-    ) -> CompiledUiDocumentError {
+    fn invalid_binding(node: CompiledNodeId, target: UiPropertyId) -> CompiledUiDocumentError {
         CompiledUiDocumentError::InvalidBindingTarget {
             node: node.index(),
-            target: target.attribute().to_owned(),
+            // A property no binding may drive has no attribute to name it by.
+            target: binding_attribute(target)
+                .map_or_else(|| format!("property {}", target.get()), str::to_owned),
         }
     }
 
     fn binding_kind(
         &self,
         node: CompiledNodeId,
-        target: CompiledBindingTarget,
+        target: UiPropertyId,
     ) -> Result<CompiledBindingKind, CompiledUiDocumentError> {
         let CompiledNodeKind::Element(element) = &self.parts.nodes[node.index() as usize].kind
         else {
@@ -445,10 +442,10 @@ impl Checker<'_> {
                 attribute("multiple"),
             ),
         };
-        let kind = target
-            .kind_on(&surface)
+        let kind = surface
+            .kind_of(target)
             .ok_or_else(|| Self::invalid_binding(node, target))?;
-        if target == CompiledBindingTarget::Text
+        if target == UiPropertyId::TEXT
             && !self
                 .parts
                 .text_slots

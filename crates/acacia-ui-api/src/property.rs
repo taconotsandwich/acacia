@@ -117,4 +117,6 @@ state_properties! {
     RECT = 1016, "rect", [Rect], READ;
     /// Whether the element contains keyboard focus.
     FOCUS_WITHIN = 1017, "focus-within", [Boolean], READ;
+    /// The width of a vector-path stroke, in local pixels.
+    STROKE_WIDTH = 1018, "stroke-width", [Number], WRITE | BIND;
 }

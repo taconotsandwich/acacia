@@ -40,6 +40,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
+use acacia_ui_api::UiPropertyId;
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
@@ -430,7 +431,7 @@ impl MountedUiInstance {
         // An unwritten visibility slot must never expose its element, even
         // on the first frame of a new or replacement mount.
         for binding in &instance.bound_elements {
-            if binding.target == acacia_ui_core::CompiledBindingTarget::Visible {
+            if binding.target == UiPropertyId::VISIBLE {
                 instance.nodes[binding.element as usize].visible = false;
             }
         }

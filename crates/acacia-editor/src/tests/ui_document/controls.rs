@@ -1,9 +1,7 @@
 //! The controls an inspector offers, and the edits they apply.
 
-use acacia_ui_api::UiAuthoringEntryKind;
-use acacia_ui_compiler::{
-    CompiledBindingTarget, UiAuthoredElementRole, UiDocumentDescription, authored_element_role,
-};
+use acacia_ui_api::{UiAuthoringEntryKind, UiPropertyId};
+use acacia_ui_compiler::{UiAuthoredElementRole, UiDocumentDescription, authored_element_role};
 
 use super::{
     UiAuthoringControl, UiControlSubject, ui_element_controls, ui_element_slots,
@@ -70,7 +68,7 @@ fn use_sites(description: &UiDocumentDescription) -> Vec<u32> {
 fn binding(
     description: &UiDocumentDescription,
     element: u32,
-    target: CompiledBindingTarget,
+    target: UiPropertyId,
 ) -> Option<UiAuthoringControl> {
     ui_element_controls(description, element)
         .into_iter()
@@ -125,24 +123,24 @@ fn an_element_offers_exactly_the_bindings_the_engine_lets_it_carry() {
     let title = element(&description, "title");
 
     assert!(matches!(
-        binding(&description, volume, CompiledBindingTarget::Value),
+        binding(&description, volume, UiPropertyId::VALUE),
         Some(UiAuthoringControl::Number { .. })
     ));
     assert_eq!(
-        binding(&description, mute, CompiledBindingTarget::Checked),
+        binding(&description, mute, UiPropertyId::CHECKED),
         Some(UiAuthoringControl::Boolean)
     );
     assert_eq!(
-        binding(&description, avatar, CompiledBindingTarget::Image),
+        binding(&description, avatar, UiPropertyId::IMAGE),
         Some(UiAuthoringControl::Asset)
     );
     assert_eq!(
-        binding(&description, title, CompiledBindingTarget::Value),
+        binding(&description, title, UiPropertyId::VALUE),
         None,
         "a label has no value to drive, so no control offers one"
     );
     assert_eq!(
-        binding(&description, title, CompiledBindingTarget::Text),
+        binding(&description, title, UiPropertyId::TEXT),
         Some(UiAuthoringControl::Text)
     );
 }
@@ -161,28 +159,28 @@ fn a_selection_offers_the_keyed_bindings_the_authored_mode_declares() {
     let plain = element(&description, "plain");
 
     assert_eq!(
-        binding(&description, one, CompiledBindingTarget::SelectedIndex),
+        binding(&description, one, UiPropertyId::SELECTED_INDEX),
         Some(UiAuthoringControl::Integer)
     );
     assert_eq!(
-        binding(&description, one, CompiledBindingTarget::SelectedKey),
+        binding(&description, one, UiPropertyId::SELECTED_KEY),
         Some(UiAuthoringControl::CollectionKey)
     );
     assert_eq!(
-        binding(&description, one, CompiledBindingTarget::SelectedKeys),
+        binding(&description, one, UiPropertyId::SELECTED_KEYS),
         None,
         "one selection is not several"
     );
     assert_eq!(
-        binding(&description, many, CompiledBindingTarget::SelectedKeys),
+        binding(&description, many, UiPropertyId::SELECTED_KEYS),
         Some(UiAuthoringControl::CollectionKeys)
     );
     assert_eq!(
-        binding(&description, many, CompiledBindingTarget::SelectedIndex),
+        binding(&description, many, UiPropertyId::SELECTED_INDEX),
         None
     );
     assert_eq!(
-        binding(&description, plain, CompiledBindingTarget::SelectedKey),
+        binding(&description, plain, UiPropertyId::SELECTED_KEY),
         None,
         "an element declaring no selection holds none"
     );
@@ -195,7 +193,7 @@ fn a_binding_control_carries_the_name_the_author_wrote() {
 
     let control = ui_element_controls(&description, title)
         .into_iter()
-        .find(|control| control.subject == UiControlSubject::Binding(CompiledBindingTarget::Text))
+        .find(|control| control.subject == UiControlSubject::Binding(UiPropertyId::TEXT))
         .expect("a label offers a text binding");
 
     assert_eq!(control.field, "attr:data-bind-text");
@@ -338,7 +336,7 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
     let volume = element(&description, "volume");
     let control = ui_element_controls(&description, volume)
         .into_iter()
-        .find(|control| control.subject == UiControlSubject::Binding(CompiledBindingTarget::Value))
+        .find(|control| control.subject == UiControlSubject::Binding(UiPropertyId::VALUE))
         .expect("a slider offers a value binding");
 
     let edited = edit_ui_element_field(None, SURFACES, "volume", &control.field, "level")
@@ -347,11 +345,7 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
 
     assert!(after.compiles(), "the edit leaves an importable document");
     assert_eq!(
-        binding(
-            &after,
-            element(&after, "volume"),
-            CompiledBindingTarget::Value
-        ),
+        binding(&after, element(&after, "volume"), UiPropertyId::VALUE),
         Some(control.control),
         "the control the element offers does not change with its value"
     );
@@ -359,7 +353,7 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
         after
             .bindings()
             .iter()
-            .filter(|binding| binding.target == CompiledBindingTarget::Value)
+            .filter(|binding| binding.target == UiPropertyId::VALUE)
             .map(|binding| binding.name.as_str())
             .collect::<Vec<_>>(),
         ["level"],

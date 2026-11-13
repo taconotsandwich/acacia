@@ -2,9 +2,11 @@
 //! as.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId};
+use acacia_ui_api::{
+    UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId, UiPropertyId,
+};
 use acacia_ui_core::UiAuthoredElementRole;
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget};
+use acacia_ui_core::compiled::CompiledBindingKind;
 
 use super::{UiAttributeRole, UiDocumentDescription, UiElementDescription, describe_ui_document};
 use crate::diagnostic::UiCompileErrorKind;
@@ -189,7 +191,7 @@ fn an_attribute_is_described_as_identity_binding_or_authored() {
             ("class", UiAttributeRole::Authored),
             (
                 "data-bind-text",
-                UiAttributeRole::Binding(CompiledBindingTarget::Text)
+                UiAttributeRole::Binding(UiPropertyId::TEXT)
             ),
         ]
     );
@@ -295,19 +297,19 @@ fn a_binding_describes_the_facet_it_drives_and_the_identity_it_derives() {
             (
                 "score",
                 "data-bind-text",
-                CompiledBindingTarget::Text,
+                UiPropertyId::TEXT,
                 Some(CompiledBindingKind::Text)
             ),
             (
                 "score",
                 "data-bind-value",
-                CompiledBindingTarget::Value,
+                UiPropertyId::VALUE,
                 Some(CompiledBindingKind::Text)
             ),
             (
                 "ready",
                 "data-bind-enabled",
-                CompiledBindingTarget::Enabled,
+                UiPropertyId::ENABLED,
                 Some(CompiledBindingKind::Boolean)
             ),
         ],
@@ -332,7 +334,7 @@ fn a_binding_an_element_offers_nothing_to_drive_is_described_and_rejected() {
     let [binding] = description.bindings() else {
         panic!("the div authors one binding");
     };
-    assert_eq!(binding.target, CompiledBindingTarget::Checked);
+    assert_eq!(binding.target, UiPropertyId::CHECKED);
     assert_eq!(
         binding.kind, None,
         "a div has no checked state, so nothing here would be driven"
@@ -450,7 +452,7 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
             .into_iter()
             .collect::<Vec<_>>()
     };
-    let carries = |tag: &str, target: CompiledBindingTarget| {
+    let carries = |tag: &str, target: UiPropertyId| {
         bindable(tag)
             .into_iter()
             .find(|(offered, _)| *offered == target)
@@ -458,34 +460,34 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
     };
 
     assert_eq!(
-        carries("slider", CompiledBindingTarget::Value),
+        carries("slider", UiPropertyId::VALUE),
         Some(CompiledBindingKind::Number),
         "a slider's value is the number it holds"
     );
     assert_eq!(
-        carries("label", CompiledBindingTarget::Value),
+        carries("label", UiPropertyId::VALUE),
         None,
         "a label has no value, so nothing offers to drive one"
     );
     assert_eq!(
-        carries("panel", CompiledBindingTarget::SelectedKeys),
+        carries("panel", UiPropertyId::SELECTED_KEYS),
         Some(CompiledBindingKind::CollectionKeys),
         "the authored selection mode decides which keyed binding is offered"
     );
-    assert_eq!(carries("panel", CompiledBindingTarget::SelectedKey), None);
+    assert_eq!(carries("panel", UiPropertyId::SELECTED_KEY), None);
     assert_eq!(
         bindable("label")
             .into_iter()
             .map(|(target, _)| target)
             .collect::<Vec<_>>(),
         [
-            CompiledBindingTarget::Text,
-            CompiledBindingTarget::Visible,
-            CompiledBindingTarget::Enabled,
-            CompiledBindingTarget::Class,
-            CompiledBindingTarget::KeyClaims,
+            UiPropertyId::TEXT,
+            UiPropertyId::ENABLED,
+            UiPropertyId::VISIBLE,
+            UiPropertyId::CLASS,
+            UiPropertyId::KEY_CLAIMS,
         ],
-        "what an element offers is answered in declaration order"
+        "what an element offers is answered in property id order"
     );
 }
 
@@ -505,7 +507,7 @@ fn field_variants_offer_the_same_value_kinds_the_compiler_records() {
         assert!(
             element(&description, tag)
                 .bindable()
-                .contains(&(CompiledBindingTarget::Value, expected))
+                .contains(&(UiPropertyId::VALUE, expected))
         );
     }
 }

@@ -1,9 +1,7 @@
 //! Item templates: what one record looks like, and which element repeats it.
 
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
-use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUiDocument,
-};
+use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiPropertyId};
+use acacia_ui_core::compiled::{CompiledBindingKind, CompiledItemSource, CompiledUiDocument};
 
 use super::{body_children, compile, document, kinds};
 use crate::diagnostic::UiCompileErrorKind;
@@ -132,7 +130,7 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
     assert_eq!(compiled.string(field.name), "label");
     assert_eq!(field.kind, CompiledBindingKind::Text);
     let root = compiled.item_bindings()[2];
-    assert_eq!(root.target, CompiledBindingTarget::Class);
+    assert_eq!(root.target, UiPropertyId::CLASS);
     assert_eq!(root.element, compiled.item_templates()[0].root);
 }
 

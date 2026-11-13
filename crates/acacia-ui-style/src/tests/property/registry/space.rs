@@ -27,6 +27,7 @@ const PINNED_STATE: &[(u32, &str)] = &[
     (1015, "scroll-offset"),
     (1016, "rect"),
     (1017, "focus-within"),
+    (1018, "stroke-width"),
 ];
 
 #[test]

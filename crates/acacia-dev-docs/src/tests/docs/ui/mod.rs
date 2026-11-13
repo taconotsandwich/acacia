@@ -149,8 +149,8 @@ fn only_a_tag_that_mounts_lists_bindings() {
 fn an_element_and_its_bindings_link_both_ways() {
     let entries = entries_from(&engine_manifest());
     for element in entries.iter().filter(|entry| entry.kind == "element") {
-        for target in CompiledBindingTarget::ALL {
-            let attribute = page(&entries, Kind::Attribute, target.attribute());
+        for (_, spelling) in binding_attributes() {
+            let attribute = page(&entries, Kind::Attribute, spelling);
             let attribute_entry = entries
                 .iter()
                 .find(|entry| entry.page == attribute)
@@ -160,7 +160,7 @@ fn an_element_and_its_bindings_link_both_ways() {
                 linked_pages(attribute_entry).contains(&element.page),
                 "{} and {}",
                 element.name,
-                target.attribute()
+                spelling
             );
         }
     }
@@ -170,14 +170,13 @@ fn an_element_and_its_bindings_link_both_ways() {
 fn a_binding_says_what_selection_it_needs() {
     let entries = entries_from(&engine_manifest());
     let pages = pages_by_key(&entries);
-    for target in CompiledBindingTarget::ALL {
-        let docs = &pages[&("attribute", target.attribute())].content.docs;
+    for (target, attribute) in binding_attributes() {
+        let docs = &pages[&("attribute", attribute)].content.docs;
         assert!(docs.contains("**Binding:**"));
         assert_eq!(
             docs.contains(SELECTION_MODE_ATTRIBUTE),
-            target.selection_mode() != UiSelectionMode::None,
-            "{}",
-            target.attribute()
+            binding_selection_mode(target) != UiSelectionMode::None,
+            "{attribute}"
         );
     }
 }

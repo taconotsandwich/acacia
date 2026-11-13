@@ -25,7 +25,8 @@ pub mod source;
 // reason: compiling returns one, and a caller that depends on the compiler
 // alone could not otherwise name what it was handed.
 pub use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget, CompiledUiDocument,
+    CompiledBindingKind, CompiledBindingSurface, CompiledUiDocument, binding_attribute,
+    binding_attributes, bound_property,
 };
 pub use acacia_ui_core::{UiAuthoredElementRole, authored_element_is_void, authored_element_role};
 pub use compile::{

@@ -7,9 +7,9 @@ mod select;
 #[path = "table.rs"]
 mod table;
 use acacia_ui_core::compiled::{
-    CompiledAttribute, CompiledBindingTarget, CompiledElement, CompiledLocalId, CompiledNode,
-    CompiledNodeId, CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement,
-    CompiledStringId, CompiledTextSlot, writable_text_slot,
+    CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId,
+    CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement, CompiledStringId,
+    CompiledTextSlot, bound_property, writable_text_slot,
 };
 use acacia_ui_core::dom::is_inline_text_element;
 
@@ -262,7 +262,7 @@ impl DocumentBuilder<'_> {
                         self.error(range, UiCompileErrorKind::ItemKeyOutsideTemplate);
                     }
                 }
-                _ if CompiledBindingTarget::from_attribute(name).is_some() => {}
+                _ if bound_property(name).is_some() => {}
                 _ => {
                     let name = self.strings.intern(name);
                     let value = self.strings.intern(value);
