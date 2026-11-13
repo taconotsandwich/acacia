@@ -240,14 +240,8 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         calls.extend(locals.iter().map(|name| quote!(#name)));
         dispatch.push(quote! {
             id if id == #method_id => {
-                let mut __cursor = arguments;
-                #(
-                    let #locals: #types = ::acacia_net::core::codec::take_bounded_str(&mut __cursor)
-                        .map_err(|_| ::acacia_script_rs::rpc::ScriptRpcInvocationError::InvalidArguments)?;
-                )*
-                if !__cursor.is_empty() {
-                    return Err(::acacia_script_rs::rpc::ScriptRpcInvocationError::InvalidArguments);
-                }
+                let (#(#locals,)*): (#(#types,)*) =
+                    ::acacia_net::rpc::generated::decode_arguments(ctx, arguments)?;
                 #context
                 self.#method_name(#(#calls),*);
                 Ok(())
@@ -284,8 +278,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 #recipient
             ) -> Result<(), ::acacia_net::rpc::ScriptRpcError> {
                 let mut __payload = ::std::vec::Vec::new();
-                ::acacia_net::core::codec::encode_bounded_into_str(&(#(#args,)*), &mut __payload)
-                    .map_err(|_| ::acacia_net::rpc::ScriptRpcError::Capacity)?;
+                ::acacia_net::rpc::generated::encode_arguments(__ctx, &(#(#args,)*), &mut __payload)?;
                 ::acacia_net::rpc::generated::send::<Self>(__ctx, #method_id, #target, &__payload)
             }
         });

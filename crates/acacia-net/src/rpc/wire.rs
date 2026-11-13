@@ -7,6 +7,9 @@
 //! `[Flags]`, sent as [`Flags`]. The primitives, `String`, `Vec`, `Option`,
 //! `Box`, the glam types and the engine types C# scripts send are
 //! implemented here, so a type is named by its impl, never by its name.
+//! An [`EntityRef`] names a local entity and travels as its network id, so
+//! RPC arguments are encoded with [`encode_with_entities`] and decoded with
+//! [`decode_with_entities`].
 //!
 //! Derived structs may hold themselves or each other through a `Vec` or
 //! `Option`, as a tree does. The signature names a repeat `back<N>` as C#
@@ -19,8 +22,6 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::replication::NetworkEntityId;
-
 #[doc(hidden)]
 pub use serde as __serde;
 
@@ -30,8 +31,10 @@ pub use acacia_net_derive::NetWire;
 #[cfg(doctest)]
 #[path = "../tests/rpc/wire/compile_fail.rs"]
 mod compile_fail;
+mod entity;
 mod flags;
 mod shape;
+pub use entity::{EntityRef, decode_with_entities, encode_with_entities};
 pub use flags::{Flags, NetFlags};
 pub use shape::{
     Floor, MAX_STRUCT_NESTING, Top, Up, WireShape, WireStruct, reaches_itself, rpc_signature_id,
@@ -134,9 +137,6 @@ macro_rules! engine_types {
 }
 
 engine_types! {
-    /// A C# `EntityRef`: the network id of a replicated entity, or none.
-    /// Resolve it with [`crate::replication::network_entity`].
-    EntityRef(Option<NetworkEntityId>) = "entityref";
     /// A C# `Color`: R, G, B then A.
     Color([f32; 4]) = "color";
     /// A C# `Color32`: R, G, B then A.

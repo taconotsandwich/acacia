@@ -139,9 +139,9 @@ pub(crate) fn rpc_error(error: ScriptRpcError) -> u32 {
         | ScriptRpcError::SequenceExhausted
         | ScriptRpcError::Replay => super::net_status::Conflict,
         ScriptRpcError::UnknownEntity => StatusCode::EntityDead as u32,
-        ScriptRpcError::InvalidMethod | ScriptRpcError::UnknownMethod => {
-            StatusCode::InvalidArgument as u32
-        }
+        ScriptRpcError::InvalidMethod
+        | ScriptRpcError::UnknownMethod
+        | ScriptRpcError::EntityNotNetworked => StatusCode::InvalidArgument as u32,
     }
 }
 

@@ -70,6 +70,8 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
     let mut registry = NativeScriptRegistry::new();
     let mut resources = acacia_script_rs::access::ResourceAccessRegistry::new();
     resources.register::<acacia_net::rpc::ScriptRpcContext>();
+    resources.register::<NetworkEntityRegistry>();
+    resources.register::<acacia_net::replication::NetworkEntityMappings>();
     registry.set_resource_access(resources);
     registry.register_linked(None).unwrap();
     acacia_script_rs::register_script_components(&mut client.world, &mut registry).unwrap();

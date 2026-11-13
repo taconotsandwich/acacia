@@ -6,7 +6,8 @@ use acacia_net::replication::NetworkEntityId;
 use acacia_net::rpc::generated::method_id;
 use acacia_net::rpc::wire::{
     Color, Color32, EntityRef, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, Rect, RectInt,
-    RecursionGuard, WireShape, rpc_signature_id, rpc_signature_text,
+    RecursionGuard, WireShape, decode_with_entities, encode_with_entities, rpc_signature_id,
+    rpc_signature_text,
 };
 use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
@@ -99,8 +100,9 @@ fn derived_signatures_name_the_c_sharp_layout() {
 
 #[test]
 fn derived_types_encode_as_the_c_sharp_codec_does() {
+    let entity = acacia_core::Entity::new(4, 1);
     let order = Order {
-        target: EntityRef(NetworkEntityId::new(300)),
+        target: EntityRef(Some(entity)),
         asset: AssetId::from_uuid(Uuid::from_u128(0x0102_0304_0506_0708_090a_0b0c_0d0e_0f10)),
         tint: Color([1.0, 0.5, 0.0, 1.0]),
         id: Uuid::nil(),
@@ -122,7 +124,14 @@ fn derived_types_encode_as_the_c_sharp_codec_does() {
         }],
     };
     let mut bytes = Vec::new();
-    encode_bounded_into_str(&order, &mut bytes).unwrap();
+    encode_with_entities(&order, &mut bytes, |named| {
+        assert_eq!(named, entity);
+        Ok(NetworkEntityId::new(300))
+    })
+    .unwrap();
+    // An entity is sent as the network id the sender's mappings give it, so
+    // it has no encoding without them.
+    assert!(encode_bounded_into_str(&order, &mut Vec::new()).is_err());
 
     let mut expected = vec![1, 0xac, 0x02, 16];
     expected.extend(1_u8..=16);
@@ -141,9 +150,12 @@ fn derived_types_encode_as_the_c_sharp_codec_does() {
     expected.extend([4, 1, 2, b'h', b'i', 1, 5, 0]);
     assert_eq!(bytes, expected);
 
-    let mut cursor = bytes.as_slice();
-    assert_eq!(take_bounded_str::<Order>(&mut cursor).unwrap(), order);
-    assert!(cursor.is_empty());
+    let received = decode_with_entities::<Order>(&bytes, |id| {
+        assert_eq!(Some(id), NetworkEntityId::new(300));
+        Ok(Some(entity))
+    });
+    assert_eq!(received.unwrap(), order);
+    assert!(take_bounded_str::<Order>(&mut bytes.as_slice()).is_err());
 }
 
 #[test]
