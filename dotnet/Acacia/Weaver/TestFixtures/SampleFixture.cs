@@ -280,6 +280,22 @@ public sealed class StatefulReferencePayload : IReferencePayload
     public void WriteAggregateReferenceArray(int index, ReferenceHolder value) =>
         AggregateReferenceArray![index] = value;
 
+    public void WriteAggregateReferenceArrayWhole(ReferenceHolder[]? value) =>
+        AggregateReferenceArray = value;
+
+    // A whole woven array handed on as IReadOnlyList<T>, the way a tree codec reads it.
+    public int NumberSnapshotCount() => SnapshotCount(Numbers);
+
+    public int LinkSnapshotCount() => SnapshotCount(Links);
+
+    public int AggregateReferenceSnapshotCount() => SnapshotCount(AggregateReferenceArray);
+
+    private static int SnapshotCount(IReadOnlyList<int>? values) => values?.Count ?? -1;
+
+    private static int SnapshotCount(IReadOnlyList<IReferencePayload>? values) => values?.Count ?? -1;
+
+    private static int SnapshotCount(IReadOnlyList<ReferenceHolder>? values) => values?.Count ?? -1;
+
     public void AddAggregateReferenceList(ReferenceHolder value) =>
         AggregateReferenceList!.Add(value);
 

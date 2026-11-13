@@ -6,7 +6,8 @@ namespace Acacia.Engine;
 public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
     IDictionary<TKey, TValue>,
     IReadOnlyDictionary<TKey, TValue>,
-    IDictionary
+    IDictionary,
+    IScriptCollectionView
     where TKey : notnull
 {
     private readonly IScriptCollectionStorageBackend _storage;
@@ -52,6 +53,9 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
     }
 
     public int Count => _storage.GetDictionaryCount(_fieldId, _name, _keyCodec, _valueCodec);
+
+    bool IScriptCollectionView.IsFieldNull =>
+        _storage.IsDictionaryNull(_fieldId, _name, _keyCodec, _valueCodec);
 
     public bool IsReadOnly => false;
 

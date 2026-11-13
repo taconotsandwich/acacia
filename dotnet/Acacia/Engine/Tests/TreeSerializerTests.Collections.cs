@@ -28,6 +28,7 @@ public partial class TreeSerializerTests
         Assert.Equal(source.numbers.Order(), copy.numbers.Order());
         Assert.Equal(source.damages.Order(), copy.damages.Order());
         Assert.Equal(source.costs, copy.costs);
+        Assert.Same(StringComparer.OrdinalIgnoreCase, copy.costs.Comparer);
         Assert.Equal(source.resist, copy.resist);
         Assert.Equal(source.slots, copy.slots);
         Assert.Equal(source.flags, copy.flags);
@@ -128,5 +129,54 @@ public partial class TreeSerializerTests
         Assert.Null(copy.names);
         Assert.Null(copy.tags);
         Assert.Null(copy.costs);
+    }
+
+    [Fact]
+    public void Collections_IsNullSeesAWovenViewOverANullField()
+    {
+        ScriptThread.MarkCurrent();
+        var owner = new DetachedReference();
+        AcaciaScriptList<int> list = ScriptReferenceRuntime.CreateReferenceObjectListView<int>(
+            owner, 1, "List", IntTag, null, null, managedScratch: null);
+        AcaciaScriptHashSet<int> set = ScriptReferenceRuntime.CreateReferenceObjectHashSetView<int>(
+            owner, 2, "Set", IntTag, null, null, managedScratch: null);
+        AcaciaScriptDictionary<int, int> map = ScriptReferenceRuntime.CreateReferenceObjectDictionaryView<int, int>(
+            owner, 3, "Map", IntTag, IntTag, null, null, null, null, managedScratch: null);
+
+        Assert.True(TreeWriter.IsNull(null));
+        Assert.False(TreeWriter.IsNull(new List<int>()));
+        Assert.Equal((true, true, true), (TreeWriter.IsNull(list), TreeWriter.IsNull(set), TreeWriter.IsNull(map)));
+
+        ScriptReferenceRuntime.WriteReferenceObjectListView(owner, "List", list, new List<int> { 4 });
+        ScriptReferenceRuntime.WriteReferenceObjectHashSetView(owner, "Set", set, new HashSet<int>());
+        ScriptReferenceRuntime.WriteReferenceObjectDictionaryView(owner, "Map", map, new Dictionary<int, int> { [1] = 2 });
+        Assert.Equal((false, false, false), (TreeWriter.IsNull(list), TreeWriter.IsNull(set), TreeWriter.IsNull(map)));
+
+        ScriptReferenceRuntime.WriteReferenceObjectListView(owner, "List", list, null);
+        ScriptReferenceRuntime.WriteReferenceObjectHashSetView(owner, "Set", set, null);
+        ScriptReferenceRuntime.WriteReferenceObjectDictionaryView(owner, "Map", map, null);
+        Assert.Equal((true, true, true), (TreeWriter.IsNull(list), TreeWriter.IsNull(set), TreeWriter.IsNull(map)));
+    }
+
+    private const byte IntTag = 1;
+
+    private sealed class DetachedReference : IAcaciaReferenceObject
+    {
+        public ulong AcaciaReferenceTypeId => 1;
+
+        public ulong AcaciaReferenceLayoutId => 1;
+
+        public ReferenceAttachment AcaciaReferenceAttachment => default;
+
+        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) =>
+            throw new NotSupportedException();
+
+        public void ClearAcaciaReferenceScratch() => throw new NotSupportedException();
+
+        public void BindAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) =>
+            throw new NotSupportedException();
+
+        public void InvalidateAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) =>
+            throw new NotSupportedException();
     }
 }

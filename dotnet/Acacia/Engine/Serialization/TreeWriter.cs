@@ -81,6 +81,13 @@ public sealed class TreeWriter
     /// <summary>Null, for a reference, a string, a collection or a <see cref="Nullable{T}"/>.</summary>
     public static Dictionary<string, object> Null() => new(1) { [NullKey] = true };
 
+    /// <summary>
+    /// Whether a collection value is null: a null reference, or a woven live view whose field
+    /// is null. A woven collection field always holds its view, so the field's own null shows
+    /// only through the view.
+    /// </summary>
+    public static bool IsNull(object? value) => value is null or IScriptCollectionView { IsFieldNull: true };
+
     /// <summary>A value error: the rule-breaking exceptions a leaf encoding or decoding throws.</summary>
     public static bool IsValueError(Exception error) => error is FormatException or OverflowException;
 

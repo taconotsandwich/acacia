@@ -269,6 +269,9 @@ public sealed partial class Tier1FieldWeavePass
         Set,
         Length,
         Address,
+
+        /// <summary>The whole array handed on as an <c>IReadOnlyList&lt;T&gt;</c> argument.</summary>
+        Snapshot,
     }
 
     /// <summary>
@@ -281,7 +284,10 @@ public sealed partial class Tier1FieldWeavePass
     /// reference as the forwarder-call receiver) and the consumer becomes the
     /// forwarder call, so nested and cross-instance accesses stay correct. A
     /// whole-array <c>stfld</c> becomes the set-all forwarder (or is dropped in a
-    /// constructor, like a scalar field initializer). Proven bounded
+    /// constructor, like a scalar field initializer). On a <c>[Reference]</c>
+    /// implementer, the whole array passed as an <c>IReadOnlyList&lt;T&gt;</c> argument
+    /// (a tree codec reading it) becomes a call to the per-field snapshot getter,
+    /// which keeps a null field null. Proven bounded
     /// <c>ldelema</c> regions are reserved and lowered before this pass; any other
     /// shape — the whole array escaping or the reference living across control flow
     /// — is a loud, actionable error naming the type, field, method, and IL offset.
@@ -317,6 +323,7 @@ public sealed partial class Tier1FieldWeavePass
 
             var fusions = new List<(Instruction Ldfld, Instruction Consumer, MethodReference Target)>();
             var setAlls = new List<(Instruction Stfld, MethodReference Target)>();
+            var snapshots = new List<(Instruction Ldfld, MethodReference Target)>();
             var ctorDrops = new List<Instruction>();
 
             foreach (Instruction instruction in method.Body.Instructions.ToArray())
@@ -336,7 +343,11 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     (Instruction? consumer, ArrayAccess access) =
                         FindArrayConsumer(method, instruction, branchTargets, escapes, woven);
-                    if (consumer is not null)
+                    if (consumer is not null && access == ArrayAccess.Snapshot)
+                    {
+                        snapshots.Add((instruction, woven.Snapshot!));
+                    }
+                    else if (consumer is not null)
                     {
                         MethodReference target = access switch
                         {
@@ -382,6 +393,13 @@ public sealed partial class Tier1FieldWeavePass
                 consumer.Operand = target;
             }
 
+            foreach ((Instruction ldfld, MethodReference target) in snapshots)
+            {
+                // The getter takes the same receiver the ldfld popped and pushes the array.
+                ldfld.OpCode = OpCodes.Call;
+                ldfld.Operand = target;
+            }
+
             foreach ((Instruction stfld, MethodReference target) in setAlls)
             {
                 stfld.OpCode = OpCodes.Call;
@@ -405,7 +423,8 @@ public sealed partial class Tier1FieldWeavePass
                 "a woven serialized array field is used in a shape the element-level rewrite cannot weave: " +
                 "the whole array reference escapes, an element is taken by address, or the reference lives " +
                 "across control flow. Read or assign individual elements, use a bounded value-element " +
-                "read/modify/write, read the array's Length, or replace the whole array (arr = new T[n]). " +
+                "read/modify/write, read the array's Length, replace the whole array (arr = new T[n]), or on a [Reference] " +
+                "implementer pass the whole array as an IReadOnlyList<T> argument. " +
                 "Sites:\n" +
                 string.Join("\n", escapes));
         }
@@ -468,6 +487,12 @@ public sealed partial class Tier1FieldWeavePass
                     return (cur, ArrayAccess.Address);
                 }
 
+                if (woven.Snapshot is not null &&
+                    IsReadOnlyListArgument(cur, pops, depth, woven.ElementType))
+                {
+                    return (cur, ArrayAccess.Snapshot);
+                }
+
                 escapes.Add(EscapeMessage(woven, method, cur,
                     "the whole array reference escapes to a non-element operation"));
                 return (null, default);
@@ -486,6 +511,29 @@ public sealed partial class Tier1FieldWeavePass
         escapes.Add(EscapeMessage(woven, method, ldfld,
             "the array reference is never consumed by an element or length access"));
         return (null, default);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="consumer"/> takes the tracked array as an argument whose
+    /// parameter is exactly <c>IReadOnlyList&lt;T&gt;</c> over the array's element type.
+    /// The array sits <paramref name="depth"/> items from the top of the
+    /// <paramref name="pops"/> the call takes, after the receiver of an instance call.
+    /// </summary>
+    private static bool IsReadOnlyListArgument(
+        Instruction consumer, int pops, int depth, TypeReference elementType)
+    {
+        if (consumer.OpCode.Code is not (Code.Call or Code.Callvirt or Code.Newobj) ||
+            consumer.Operand is not MethodReference called)
+        {
+            return false;
+        }
+
+        int parameter = pops - depth -
+            (called.HasThis && consumer.OpCode.Code != Code.Newobj ? 1 : 0);
+        return parameter >= 0 && parameter < called.Parameters.Count &&
+               called.Parameters[parameter].ParameterType is GenericInstanceType list &&
+               list.ElementType.FullName == "System.Collections.Generic.IReadOnlyList`1" &&
+               list.GenericArguments[0].FullName == elementType.FullName;
     }
 
     private static string EscapeMessage(

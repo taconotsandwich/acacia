@@ -425,7 +425,7 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Effects = RV_5(v, value.Effects, r);
+                    value.Effects = RV_5(v, r);
                 }
                 catch (Exception e) when (TreeReader.IsValueError(e))
                 {
@@ -449,7 +449,7 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.History = RV_7(v, value.History, r);
+                    value.History = RV_7(v, r);
                 }
                 catch (Exception e) when (TreeReader.IsValueError(e))
                 {
@@ -473,7 +473,7 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Upgrades = RV_8(v, value.Upgrades, r);
+                    value.Upgrades = RV_8(v, r);
                 }
                 catch (Exception e) when (TreeReader.IsValueError(e))
                 {
@@ -610,9 +610,9 @@ namespace Acacia.Generated
             return current;
         }
 
-        private static object WV_3(global::System.Collections.Generic.Dictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade> value, TreeWriter w)
+        private static object WV_3(IReadOnlyDictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var entries = new List<KeyValuePair<string, global::SnapshotTree.Upgrade>>(value.Count);
             foreach (KeyValuePair<global::SnapshotTree.Element, global::SnapshotTree.Upgrade> pair in value)
@@ -633,12 +633,12 @@ namespace Acacia.Generated
             return table;
         }
 
-        private static global::System.Collections.Generic.Dictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade> RV_3(object v, global::System.Collections.Generic.Dictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade> current, TreeReader r)
+        private static global::System.Collections.Generic.Dictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade> RV_3(object v, IReadOnlyDictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade> current, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
             Dictionary<string, object> table = TreeReader.TableOf(v);
-            var result = current is null ? new global::System.Collections.Generic.Dictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade>(table.Count) : new global::System.Collections.Generic.Dictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade>(table.Count, current.Comparer);
+            var result = current is global::System.Collections.Generic.Dictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade> existing ? new global::System.Collections.Generic.Dictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade>(table.Count, existing.Comparer) : new global::System.Collections.Generic.Dictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade>(table.Count);
             foreach (KeyValuePair<string, object> entry in table)
             {
                 try
@@ -653,9 +653,9 @@ namespace Acacia.Generated
             return result;
         }
 
-        private static object WV_4(global::System.Collections.Generic.Dictionary<string, int> value, TreeWriter w)
+        private static object WV_4(IReadOnlyDictionary<string, int> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var entries = new List<KeyValuePair<string, int>>(value.Count);
             foreach (KeyValuePair<string, int> pair in value)
@@ -676,12 +676,12 @@ namespace Acacia.Generated
             return table;
         }
 
-        private static global::System.Collections.Generic.Dictionary<string, int> RV_4(object v, global::System.Collections.Generic.Dictionary<string, int> current, TreeReader r)
+        private static global::System.Collections.Generic.Dictionary<string, int> RV_4(object v, IReadOnlyDictionary<string, int> current, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
             Dictionary<string, object> table = TreeReader.TableOf(v);
-            var result = current is null ? new global::System.Collections.Generic.Dictionary<string, int>(table.Count) : new global::System.Collections.Generic.Dictionary<string, int>(table.Count, current.Comparer);
+            var result = current is global::System.Collections.Generic.Dictionary<string, int> existing ? new global::System.Collections.Generic.Dictionary<string, int>(table.Count, existing.Comparer) : new global::System.Collections.Generic.Dictionary<string, int>(table.Count);
             foreach (KeyValuePair<string, object> entry in table)
             {
                 try
@@ -696,9 +696,9 @@ namespace Acacia.Generated
             return result;
         }
 
-        private static object WV_5(global::System.Collections.Generic.List<global::SnapshotTree.IEffect> value, TreeWriter w)
+        private static object WV_5(IReadOnlyList<global::SnapshotTree.IEffect> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)
@@ -715,7 +715,7 @@ namespace Acacia.Generated
             return items;
         }
 
-        private static global::System.Collections.Generic.List<global::SnapshotTree.IEffect> RV_5(object v, global::System.Collections.Generic.List<global::SnapshotTree.IEffect> current, TreeReader r)
+        private static global::System.Collections.Generic.List<global::SnapshotTree.IEffect> RV_5(object v, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
@@ -735,9 +735,9 @@ namespace Acacia.Generated
             return result;
         }
 
-        private static object WV_6(global::System.Collections.Generic.HashSet<global::SnapshotTree.Element> value, TreeWriter w)
+        private static object WV_6(IReadOnlySet<global::SnapshotTree.Element> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             int i = 0;
@@ -757,12 +757,12 @@ namespace Acacia.Generated
             return items;
         }
 
-        private static global::System.Collections.Generic.HashSet<global::SnapshotTree.Element> RV_6(object v, global::System.Collections.Generic.HashSet<global::SnapshotTree.Element> current, TreeReader r)
+        private static global::System.Collections.Generic.HashSet<global::SnapshotTree.Element> RV_6(object v, IReadOnlySet<global::SnapshotTree.Element> current, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
             List<object> items = TreeReader.ArrayOf(v);
-            var result = current is null ? new global::System.Collections.Generic.HashSet<global::SnapshotTree.Element>() : new global::System.Collections.Generic.HashSet<global::SnapshotTree.Element>(current.Comparer);
+            var result = current is global::System.Collections.Generic.HashSet<global::SnapshotTree.Element> existing ? new global::System.Collections.Generic.HashSet<global::SnapshotTree.Element>(existing.Comparer) : new global::System.Collections.Generic.HashSet<global::SnapshotTree.Element>();
             for (int i = 0; i < items.Count; i++)
             {
                 try
@@ -777,9 +777,9 @@ namespace Acacia.Generated
             return result;
         }
 
-        private static object WV_7(global::System.Collections.Generic.List<global::SnapshotTree.Stats> value, TreeWriter w)
+        private static object WV_7(IReadOnlyList<global::SnapshotTree.Stats> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)
@@ -796,7 +796,7 @@ namespace Acacia.Generated
             return items;
         }
 
-        private static global::System.Collections.Generic.List<global::SnapshotTree.Stats> RV_7(object v, global::System.Collections.Generic.List<global::SnapshotTree.Stats> current, TreeReader r)
+        private static global::System.Collections.Generic.List<global::SnapshotTree.Stats> RV_7(object v, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
@@ -816,12 +816,12 @@ namespace Acacia.Generated
             return result;
         }
 
-        private static object WV_8(global::SnapshotTree.Upgrade[] value, TreeWriter w)
+        private static object WV_8(IReadOnlyList<global::SnapshotTree.Upgrade> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
-            var items = new List<object>(value.Length);
-            for (int i = 0; i < value.Length; i++)
+            var items = new List<object>(value.Count);
+            for (int i = 0; i < value.Count; i++)
             {
                 try
                 {
@@ -835,7 +835,7 @@ namespace Acacia.Generated
             return items;
         }
 
-        private static global::SnapshotTree.Upgrade[] RV_8(object v, global::SnapshotTree.Upgrade[] current, TreeReader r)
+        private static global::SnapshotTree.Upgrade[] RV_8(object v, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
@@ -883,12 +883,12 @@ namespace Acacia.Generated
         }
 
         private static readonly StoredValueReaders S = new StoredValueReaders()
-            .Add<global::System.Collections.Generic.List<string>>(static (object v, TreeReader r) => RV_11(v, default, r))
+            .Add<global::System.Collections.Generic.List<string>>(static (object v, TreeReader r) => RV_11(v, r))
             .Add<int>(static (object v, TreeReader r) => DataValueReader.ToInt32(v));
 
-        private static object WV_11(global::System.Collections.Generic.List<string> value, TreeWriter w)
+        private static object WV_11(IReadOnlyList<string> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)
@@ -905,7 +905,7 @@ namespace Acacia.Generated
             return items;
         }
 
-        private static global::System.Collections.Generic.List<string> RV_11(object v, global::System.Collections.Generic.List<string> current, TreeReader r)
+        private static global::System.Collections.Generic.List<string> RV_11(object v, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;

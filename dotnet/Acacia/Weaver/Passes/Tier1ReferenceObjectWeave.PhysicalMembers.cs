@@ -85,6 +85,7 @@ public sealed partial class Tier1FieldWeavePass
             }
         }
 
+        var runtime = new ReferenceAggregateRuntimeApi(module, runtimeDefinition);
         var arrays = new Dictionary<FieldDefinition, ReferenceArrayFieldPlan>();
         var lists = new Dictionary<FieldDefinition, ReferenceListFieldPlan>();
         var dictionaries = new Dictionary<FieldDefinition, ReferenceDictionaryFieldPlan>();
@@ -181,6 +182,7 @@ public sealed partial class Tier1FieldWeavePass
                 writeListView,
                 writeDictionaryView,
                 writeSetView,
+                runtime,
                 valueWriterType,
                 valueWriterWriteCollectionValue,
                 valueWriterWriteReferenceAggregateCollectionValue);
@@ -231,6 +233,7 @@ public sealed partial class Tier1FieldWeavePass
         destination.Woven.Setter = source.Woven.Setter;
         destination.Woven.Length = source.Woven.Length;
         destination.Woven.SetAll = source.Woven.SetAll;
+        destination.Woven.Snapshot = source.Woven.Snapshot;
         destination.ValueEncoder = source.ValueEncoder;
     }
 

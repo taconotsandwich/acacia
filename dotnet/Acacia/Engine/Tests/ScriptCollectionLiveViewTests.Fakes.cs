@@ -35,6 +35,9 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
     public int GetListCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec) =>
         throw new NotSupportedException();
 
+    public bool IsListNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec) =>
+        throw new NotSupportedException();
+
     public T GetListElement<T>(
         uint fieldId,
         string fieldName,
@@ -87,6 +90,17 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
     {
         RequireField(fieldId, fieldName, 2, "Values");
         return _dictionary.Count;
+    }
+
+    public bool IsDictionaryNull<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec)
+        where TKey : notnull
+    {
+        RequireField(fieldId, fieldName, 2, "Values");
+        return false;
     }
 
     public bool TryGetDictionaryValue<TKey, TValue>(
@@ -195,6 +209,15 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
     {
         RequireField(fieldId, fieldName, 3, "Tags");
         return _set.Count;
+    }
+
+    public bool IsHashSetNull<T>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<T> codec)
+    {
+        RequireField(fieldId, fieldName, 3, "Tags");
+        return false;
     }
 
     public bool HashSetContains<T>(

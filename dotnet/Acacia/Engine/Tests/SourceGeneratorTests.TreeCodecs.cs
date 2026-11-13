@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -117,6 +118,73 @@ public partial class SourceGeneratorTests
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.DoesNotContain("SnapshotTree.Opaque", source, StringComparison.Ordinal);
         Assert.Contains("TreeSerializer.Register<global::SnapshotTree.Range<int>>", source, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The Weaver turns a woven list, set or dictionary field into a live view that may only be
+    /// handed on as an interface it implements, and a woven array on a <c>[Reference]</c>
+    /// implementer into a snapshot it hands on as <c>IReadOnlyList&lt;T&gt;</c>. So the helpers
+    /// take collections and arrays as read-only interfaces, keep a plain field's comparer by a
+    /// type test, and return a new collection or array.
+    /// A view over a null field is itself not null, so every collection helper asks
+    /// <c>TreeWriter.IsNull</c> first.
+    /// </summary>
+    [Fact]
+    public void TreeCodecs_TakeCollectionsAsInterfacesALiveViewImplements()
+    {
+        GeneratorRunResult result = RunTreeCodecGenerator("""
+            using System;
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace Woven;
+
+            public interface IAbility { }
+
+            [Serializable]
+            public sealed class Ability : IAbility
+            {
+                public List<int> Levels = new();
+                public HashSet<string> Tags = new();
+                public Dictionary<string, int> Scores = new();
+                public int[] Steps = Array.Empty<int>();
+                [Reference] public HashSet<IAbility>? Peers;
+            }
+            """, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        const string Generic = "global::System.Collections.Generic.";
+        foreach (string parameter in new[]
+                 {
+                     "IReadOnlyList<int>", "IReadOnlySet<string>", "IReadOnlyDictionary<string, int>",
+                     "IReadOnlySet<global::Woven.IAbility>",
+                 })
+            Assert.Matches($@"private static object WV_\d+\({Regex.Escape(parameter)} value, TreeWriter w\)", source);
+        Assert.Equal(2, Regex.Matches(source, @"private static object WV_\d+\(IReadOnlyList<int> value, TreeWriter w\)").Count);
+        Assert.DoesNotMatch(@"WV_\d+\(int\[\] value", source);
+        Assert.Matches($@"private static {Regex.Escape(Generic)}List<int> RV_\d+\(object v, TreeReader r\)", source);
+        Assert.Matches(@"private static int\[\] RV_\d+\(object v, TreeReader r\)", source);
+        Assert.Matches(
+            $@"private static {Regex.Escape(Generic)}HashSet<string> RV_\d+\(object v, IReadOnlySet<string> current, TreeReader r\)",
+            source);
+        Assert.Matches(
+            $@"private static {Regex.Escape(Generic)}Dictionary<string, int> RV_\d+\(object v, IReadOnlyDictionary<string, int> current, TreeReader r\)",
+            source);
+        Assert.Contains(
+            $"var result = current is {Generic}HashSet<string> existing ? new {Generic}HashSet<string>(existing.Comparer) : new {Generic}HashSet<string>();",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            $"var result = current is {Generic}Dictionary<string, int> existing ? new {Generic}Dictionary<string, int>(table.Count, existing.Comparer) : new {Generic}Dictionary<string, int>(table.Count);",
+            source,
+            StringComparison.Ordinal);
+        Assert.DoesNotMatch($@"(WV_\d+\(|RV_\d+\(object v, ){Regex.Escape(Generic)}", source);
+        Assert.Equal(
+            5,
+            Regex.Matches(
+                source,
+                @"WV_\d+\(IReadOnly\w+<[^)]*> value, TreeWriter w\)\s*\{\s*if \(TreeWriter\.IsNull\(value\)\)\s*return TreeWriter\.Null\(\);").Count);
     }
 
     [Theory]

@@ -345,6 +345,55 @@ public sealed partial class Tier1FieldWeavePass
                 : runtime.ReadSetSnapshot);
     }
 
+    /// <summary>
+    /// The whole woven array a tree codec reads as an <c>IReadOnlyList&lt;T&gt;</c>: the scratch
+    /// array itself while detached, a copy of native storage while attached, and null for a
+    /// null field either way.
+    /// </summary>
+    private static MethodDefinition CreateReferenceArraySnapshot(
+        ModuleDefinition module,
+        ReferenceObjectWeavePlan plan,
+        ReferenceArrayFieldPlan fieldPlan,
+        string memberName,
+        MethodAttributes visibility,
+        MethodReference isDetached,
+        ReferenceAggregateRuntimeApi runtime)
+    {
+        WovenArrayField woven = fieldPlan.Woven;
+        bool referenceAggregate = woven.AggregateCodec?.ContainsSerializedReferences == true;
+        var snapshot = new MethodDefinition(
+            $"<{memberName}>k__ReferenceArraySnapshot",
+            visibility | MethodAttributes.HideBySig,
+            module.ImportReference(woven.Field.FieldType));
+        ILProcessor il = snapshot.Body.GetILProcessor();
+        Instruction attached = il.Create(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldflda, plan.AttachmentField);
+        il.Emit(OpCodes.Call, isDetached);
+        il.Emit(OpCodes.Brfalse, attached);
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldfld, woven.Field);
+        il.Emit(OpCodes.Ret);
+        il.Append(attached);
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
+        il.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
+        if (referenceAggregate)
+        {
+            EmitReferenceAggregateCodecDelegates(module, il, woven.AggregateCodec!, woven.ElementType);
+        }
+        else
+        {
+            il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.AggregateCodec, woven.ElementType);
+        }
+        il.Emit(OpCodes.Call, GenericMethodOver(
+            referenceAggregate ? runtime.ReadReferenceAggregateArraySnapshot : runtime.ReadArraySnapshot,
+            woven.ElementType));
+        il.Emit(OpCodes.Ret);
+        woven.DeclaringType.Methods.Add(snapshot);
+        return snapshot;
+    }
+
     private static MethodDefinition CreateReferenceAggregateSequenceSnapshotGetter(
         ModuleDefinition module,
         TypeDefinition owner,

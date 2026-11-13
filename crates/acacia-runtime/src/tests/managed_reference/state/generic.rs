@@ -40,8 +40,12 @@ fn managed_reference_holds_a_generic_implementation_closed_from_the_field_type()
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
-    let load = acacia_node::load::load_node_file(&mut app.world, &registry, &generic_node_file())
-        .expect("load generic reference node");
+    let load = acacia_node::load::load_node_file(
+        &mut app.world,
+        &registry,
+        &script_node_file(SCRIPT, "GenericReference"),
+    )
+    .expect("load generic reference node");
     let source = load.root_entities[0];
     assert!(
         crate::setup_managed_play(&mut app, scripts_dir.path())
@@ -96,23 +100,24 @@ fn managed_reference_holds_a_generic_implementation_closed_from_the_field_type()
     );
 }
 
+/// A node file of one node named `name` that holds a default `script`.
 #[cfg(not(target_arch = "wasm32"))]
-fn generic_node_file() -> acacia_node::file::NodeFile {
+pub(super) fn script_node_file(script: &str, name: &str) -> acacia_node::file::NodeFile {
     let mut scripts = acacia_binary::Table::new();
     scripts.insert(
-        SCRIPT.to_string(),
+        script.to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     acacia_node::file::NodeFile {
         header: acacia_node::file::NodeHeader {
             id: uuid::Uuid::new_v4(),
-            name: "generic-reference".to_string(),
+            name: name.to_string(),
             format_version: 1,
             settings: acacia_node::file::NodeSettings::default(),
         },
         nodes: vec![acacia_node::file::NodeData {
             id: uuid::Uuid::new_v4(),
-            name: "GenericReference".into(),
+            name: name.into(),
             order: 0,
             parent: None,
             dimension: Some("general".into()),

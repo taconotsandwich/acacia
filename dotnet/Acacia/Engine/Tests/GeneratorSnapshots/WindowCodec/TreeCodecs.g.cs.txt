@@ -160,7 +160,7 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.History = RV_2(v, value.History, r);
+                    value.History = RV_2(v, r);
                 }
                 catch (Exception e) when (TreeReader.IsValueError(e))
                 {
@@ -196,7 +196,7 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Recent = RV_5(v, value.Recent, r);
+                    value.Recent = RV_5(v, r);
                 }
                 catch (Exception e) when (TreeReader.IsValueError(e))
                 {
@@ -299,7 +299,7 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Weights = RV_7(v, value.Weights, r);
+                    value.Weights = RV_7(v, r);
                 }
                 catch (Exception e) when (TreeReader.IsValueError(e))
                 {
@@ -336,9 +336,9 @@ namespace Acacia.Generated
             return value;
         }
 
-        private static object WV_2(global::System.Collections.Generic.List<string> value, TreeWriter w)
+        private static object WV_2(IReadOnlyList<string> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)
@@ -355,7 +355,7 @@ namespace Acacia.Generated
             return items;
         }
 
-        private static global::System.Collections.Generic.List<string> RV_2(object v, global::System.Collections.Generic.List<string> current, TreeReader r)
+        private static global::System.Collections.Generic.List<string> RV_2(object v, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
@@ -375,9 +375,9 @@ namespace Acacia.Generated
             return result;
         }
 
-        private static object WV_3(global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab> value, TreeWriter w)
+        private static object WV_3(IReadOnlySet<global::SnapshotEditor.Tab> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             int i = 0;
@@ -397,12 +397,12 @@ namespace Acacia.Generated
             return items;
         }
 
-        private static global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab> RV_3(object v, global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab> current, TreeReader r)
+        private static global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab> RV_3(object v, IReadOnlySet<global::SnapshotEditor.Tab> current, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
             List<object> items = TreeReader.ArrayOf(v);
-            var result = current is null ? new global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab>() : new global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab>(current.Comparer);
+            var result = current is global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab> existing ? new global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab>(existing.Comparer) : new global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab>();
             for (int i = 0; i < items.Count; i++)
             {
                 try
@@ -429,12 +429,12 @@ namespace Acacia.Generated
             return DataValueReader.ToInt32(v);
         }
 
-        private static object WV_5(int[] value, TreeWriter w)
+        private static object WV_5(IReadOnlyList<int> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
-            var items = new List<object>(value.Length);
-            for (int i = 0; i < value.Length; i++)
+            var items = new List<object>(value.Count);
+            for (int i = 0; i < value.Count; i++)
             {
                 try
                 {
@@ -448,7 +448,7 @@ namespace Acacia.Generated
             return items;
         }
 
-        private static int[] RV_5(object v, int[] current, TreeReader r)
+        private static int[] RV_5(object v, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
@@ -468,9 +468,9 @@ namespace Acacia.Generated
             return result;
         }
 
-        private static object WV_6(global::System.Collections.Generic.Dictionary<string, int> value, TreeWriter w)
+        private static object WV_6(IReadOnlyDictionary<string, int> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var entries = new List<KeyValuePair<string, int>>(value.Count);
             foreach (KeyValuePair<string, int> pair in value)
@@ -491,12 +491,12 @@ namespace Acacia.Generated
             return table;
         }
 
-        private static global::System.Collections.Generic.Dictionary<string, int> RV_6(object v, global::System.Collections.Generic.Dictionary<string, int> current, TreeReader r)
+        private static global::System.Collections.Generic.Dictionary<string, int> RV_6(object v, IReadOnlyDictionary<string, int> current, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
             Dictionary<string, object> table = TreeReader.TableOf(v);
-            var result = current is null ? new global::System.Collections.Generic.Dictionary<string, int>(table.Count) : new global::System.Collections.Generic.Dictionary<string, int>(table.Count, current.Comparer);
+            var result = current is global::System.Collections.Generic.Dictionary<string, int> existing ? new global::System.Collections.Generic.Dictionary<string, int>(table.Count, existing.Comparer) : new global::System.Collections.Generic.Dictionary<string, int>(table.Count);
             foreach (KeyValuePair<string, object> entry in table)
             {
                 try
@@ -511,9 +511,9 @@ namespace Acacia.Generated
             return result;
         }
 
-        private static object WV_7(global::System.Collections.Generic.List<double> value, TreeWriter w)
+        private static object WV_7(IReadOnlyList<double> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)
@@ -530,7 +530,7 @@ namespace Acacia.Generated
             return items;
         }
 
-        private static global::System.Collections.Generic.List<double> RV_7(object v, global::System.Collections.Generic.List<double> current, TreeReader r)
+        private static global::System.Collections.Generic.List<double> RV_7(object v, TreeReader r)
         {
             if (TreeReader.IsNull(v))
                 return null;
