@@ -236,7 +236,7 @@ impl Fixture {
             self.canvas,
             source,
             0,
-            acacia_ui_api::UiActionKind::TextChanged,
+            acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::TEXT),
             acacia_ui_api::UiActionModifiers::EMPTY,
             acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
                 acacia_ui_api::UiValue::text(value)

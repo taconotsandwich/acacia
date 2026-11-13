@@ -23,6 +23,7 @@ include!("window_views.rs");
 include!("window_routing.rs");
 mod canvas_mount;
 mod caret_blink;
+mod event_delivery;
 mod key_claims;
 mod key_order;
 mod key_repeat;

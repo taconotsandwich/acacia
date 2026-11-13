@@ -3,7 +3,9 @@ use std::sync::Arc;
 
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer, HandleState};
-use acacia_ui_api::{UiActionKind, UiActionModifiers, UiActionMount, UiActionPayloadData};
+use acacia_ui_api::{
+    UiActionModifiers, UiActionMount, UiActionPayloadData, UiEventId, UiEventPhase,
+};
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_window::WindowId;
 
@@ -14,7 +16,7 @@ use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use crate::packages::UiPackageRegistry;
 
 use super::mount::CanvasMount;
-use super::{UiActionSource, push_ui_action};
+use super::{UiActionSource, push_ui_event};
 
 mod mount_cycles;
 
@@ -323,12 +325,12 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 // live, so the generation it was born with is what the action
                 // reports.
                 let source = UiActionSource::new(&state, state.root());
-                push_ui_action(
+                push_ui_event(
                     stream.as_deref_mut(),
                     entity,
                     source,
                     state.target_window,
-                    UiActionKind::Mounted,
+                    UiEventId::Mount.at(UiEventPhase::Start),
                     UiActionModifiers::EMPTY,
                     UiActionPayloadData::Mount(UiActionMount {
                         mounted_generation: state.generation(),
@@ -359,12 +361,12 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             // what retires the identities it handed out: nothing else holds
             // them.
             let source = UiActionSource::new(&state, state.root());
-            push_ui_action(
+            push_ui_event(
                 stream.as_deref_mut(),
                 entity,
                 source,
                 state.target_window,
-                UiActionKind::Unmounted,
+                UiEventId::Mount.at(UiEventPhase::End),
                 UiActionModifiers::EMPTY,
                 UiActionPayloadData::Mount(UiActionMount {
                     mounted_generation: state.generation(),

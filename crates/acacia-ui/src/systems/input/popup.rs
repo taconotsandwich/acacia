@@ -564,16 +564,16 @@ pub(super) fn submit_or_cancel(
     let Some(popup) = state.innermost_popup(target) else {
         return false;
     };
-    let Some((kind, reason)) = submission(state, popup, target) else {
+    let Some((key, reason)) = submission(state, popup, target) else {
         return false;
     };
     let source = UiActionSource::new(state, popup);
-    push_ui_action(
+    push_ui_event(
         stream.as_deref_mut(),
         canvas,
         source,
         state.target_window,
-        kind,
+        key,
         modifiers,
         UiActionPayloadData::Command(UiActionCommand {
             // The button may also stand for a named command, which is what a
@@ -592,13 +592,23 @@ fn submission(
     state: &MountedUiInstance,
     popup: u32,
     target: u32,
-) -> Option<(UiActionKind, UiPopupReason)> {
+) -> Option<(UiEventKey, UiPopupReason)> {
     let view = state.view();
     let mut current = Some(target);
     while let Some(node) = current {
         match view.value(node, SUBMISSION_TYPE).map(str::trim) {
-            Some("submit") => return Some((UiActionKind::Submit, UiPopupReason::Submit)),
-            Some("cancel") => return Some((UiActionKind::Cancel, UiPopupReason::Cancel)),
+            Some("submit") => {
+                return Some((
+                    UiEventId::Submit.at(UiEventPhase::End),
+                    UiPopupReason::Submit,
+                ));
+            }
+            Some("cancel") => {
+                return Some((
+                    UiEventId::Submit.at(UiEventPhase::Cancel),
+                    UiPopupReason::Cancel,
+                ));
+            }
             _ => {}
         }
         if node == popup {

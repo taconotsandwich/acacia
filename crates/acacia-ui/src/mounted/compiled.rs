@@ -261,6 +261,8 @@ pub(crate) fn push_compiled_node(
                 // A compiled declaration is the specified declaration the style
                 // parser produced, so the runtime takes it as it is.
                 dom.inline_style = element.inline_style.clone();
+                dom.on_events = element.on_events;
+                dom.stop_events = element.stop_events;
                 dom
             }
         };

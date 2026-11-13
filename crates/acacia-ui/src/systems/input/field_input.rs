@@ -98,12 +98,12 @@ pub(super) fn keyboard(
             );
             escape_consumed = state.direct_text_content(focused) != before;
         } else if key(keyboard, "Escape") {
-            push_ui_action(
+            push_ui_event(
                 stream.as_deref_mut(),
                 canvas,
                 UiActionSource::new(state, focused),
                 window,
-                UiActionKind::Cancel,
+                UiEventId::Submit.at(UiEventPhase::Cancel),
                 modifiers,
                 UiActionPayloadData::Command(UiActionCommand {
                     action: crate::action_id_for_node(state.dom(), focused)
@@ -212,12 +212,12 @@ fn submit(
     let Some(text) = stream.push_text(&value) else {
         return;
     };
-    push_ui_action(
+    push_ui_event(
         Some(stream),
         canvas,
         UiActionSource::new(state, focused),
         window,
-        UiActionKind::Submit,
+        UiEventId::Submit.at(UiEventPhase::End),
         modifiers,
         UiActionPayloadData::Command(UiActionCommand {
             action: crate::action_id_for_node(state.dom(), focused)

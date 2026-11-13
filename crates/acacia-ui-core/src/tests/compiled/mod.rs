@@ -107,6 +107,8 @@ fn element(tag: CompiledStringId, children: Vec<CompiledNodeId>) -> CompiledElem
         local_id: None,
         attributes: Vec::new(),
         inline_style: Vec::new(),
+        on_events: 0,
+        stop_events: 0,
         children,
     }
 }

@@ -101,6 +101,8 @@ fn fixture() -> Fixture {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
+                    on_events: 0,
+                    stop_events: 0,
                     children: vec![PANEL],
                 }),
             },
@@ -117,6 +119,8 @@ fn fixture() -> Fixture {
                         value: play,
                     }],
                     inline_style: declarations("color: red"),
+                    on_events: acacia_ui_api::UiEventId::Click.bit(),
+                    stop_events: acacia_ui_api::UiEventId::Scroll.bit(),
                     children: vec![TEXT],
                 }),
             },
@@ -257,6 +261,8 @@ fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
     assert_eq!(panel.attribute("class"), None);
     assert_eq!(panel.attribute("style"), None);
     assert_eq!(panel.attributes.len(), 1);
+    assert_eq!(panel.on_events, acacia_ui_api::UiEventId::Click.bit());
+    assert_eq!(panel.stop_events, acacia_ui_api::UiEventId::Scroll.bit());
     assert_eq!(projected.dom.node(2).text(), Some("hi"));
     assert_eq!(projected.dom.nodes[1].children, vec![2]);
     assert_eq!(projected.dom.nodes[2].parent, Some(1));

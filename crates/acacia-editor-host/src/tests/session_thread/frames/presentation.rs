@@ -5,7 +5,9 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui::script::{UiPresentationProxy, apply_presentation_messages};
-use acacia_ui::{UiActionKind, UiActionStream, UiDocumentStore, UiElementId};
+use acacia_ui::{
+    UiActionKind, UiActionStream, UiDocumentStore, UiElementId, UiEventId, UiEventPhase,
+};
 use acacia_ui_api as api;
 
 use super::*;
@@ -96,7 +98,7 @@ fn click(world: &mut World, canvas: Entity, element: UiElementId) {
             ..Default::default()
         },
         1,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         acacia_ui::UiActionModifiers::EMPTY,
         acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Pointer(pointer)),
     ));

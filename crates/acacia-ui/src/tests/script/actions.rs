@@ -3,8 +3,9 @@
 // -----------------------------------------------------------------------
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiPointerButton, UiPointerButtons,
-    UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase,
+    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiPropertyId,
+    UiUnitScalar,
 };
 
 use crate::action_stream::UI_RETAINED_ACTION_FRAMES;
@@ -35,7 +36,7 @@ fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
             ..Default::default()
         },
         WINDOW,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Pointer(facts())),
     );
@@ -56,7 +57,7 @@ fn push_text(world: &mut World, canvas: Entity, source: UiElementId, text: &str)
             ..Default::default()
         },
         WINDOW,
-        UiActionKind::TextChanged,
+        UiEventKey::change(UiPropertyId::TEXT),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text))),
     );
@@ -89,9 +90,10 @@ fn row_context_survives_retirement_of_the_producing_frame() {
                 source,
                 crate::UiSelectionKey::Text("row-before-recycle".to_owned())
             )),
+            ..Default::default()
         },
         WINDOW,
-        UiActionKind::TextChanged,
+        UiEventKey::change(UiPropertyId::TEXT),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text)))
     ));
@@ -320,7 +322,7 @@ fn the_publish_pass_is_quiet_in_a_world_that_never_registered_the_event() {
             ..Default::default()
         },
         WINDOW,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Pointer(facts())),
     );

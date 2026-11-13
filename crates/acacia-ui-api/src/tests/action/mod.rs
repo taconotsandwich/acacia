@@ -14,7 +14,7 @@ use crate::action::{
     UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag,
     UiActionEvent, UiActionKind, UiActionMount, UiActionPayload, UiActionPayloadData,
     UiActionPayloadKind, UiActionPinch, UiActionPopup, UiActionReadError, UiActionReadErrorData,
-    UiActionScroll, UiEventId, UiEventPhase,
+    UiActionScroll, UiEventId, UiEventKey, UiEventPhase,
 };
 
 fn facts(delta_x: f32, delta_y: f32) -> UiPointerFacts {
@@ -32,13 +32,13 @@ fn facts(delta_x: f32, delta_y: f32) -> UiPointerFacts {
     }
 }
 
-fn event(kind: UiActionKind, payload: UiActionPayload) -> Option<UiActionEvent> {
+fn event(key: UiEventKey, payload: UiActionPayload) -> Option<UiActionEvent> {
     UiActionEvent::new(
         7,
         9,
         1,
         UiElementId::new(3, 1),
-        kind,
+        key,
         UiActionModifiers::SHIFT,
         payload,
     )
@@ -115,56 +115,85 @@ fn every_payload_kind_is_carried_by_some_row() {
 }
 
 #[test]
-fn a_change_names_the_property_that_changed() {
-    let subject = |kind, data| {
-        event(kind, UiActionPayload::new(data))
-            .expect("a change carries a value")
-            .subject
+fn an_action_is_still_read_as_the_kind_it_had() {
+    let kind = |key, data| {
+        event(key, UiActionPayload::new(data))
+            .expect("the pair carries the payload")
+            .kind
     };
     let text = UiValue::text(UiStringRef {
         offset: 64,
         byte_len: 3,
     });
+    let keys = UiValue::new(UiValueData::CollectionKeys(UiSliceRef::EMPTY));
+    let change = |property, value| {
+        kind(
+            UiEventKey::change(property),
+            UiActionPayloadData::Value(value),
+        )
+    };
+    assert_eq!(change(UiPropertyId::TEXT, text), UiActionKind::TextChanged);
     assert_eq!(
-        subject(UiActionKind::TextChanged, UiActionPayloadData::Value(text)),
-        UiPropertyId::TEXT.get()
+        change(UiPropertyId::VALUE, UiValue::integer(3)),
+        UiActionKind::ValueChanged
     );
     assert_eq!(
-        subject(
-            UiActionKind::ValueChanged,
-            UiActionPayloadData::Value(UiValue::integer(3))
-        ),
-        UiPropertyId::VALUE.get()
+        change(UiPropertyId::SELECTED_INDEX, UiValue::integer(2)),
+        UiActionKind::SelectionChanged
     );
     assert_eq!(
-        subject(
-            UiActionKind::SelectionChanged,
-            UiActionPayloadData::Value(UiValue::integer(2))
-        ),
-        UiPropertyId::SELECTED_INDEX.get()
+        change(UiPropertyId::SELECTED_KEYS, keys),
+        UiActionKind::SelectionChanged
     );
+
+    let click = UiEventId::Click.at(UiEventPhase::End);
     assert_eq!(
-        subject(
-            UiActionKind::SelectionChanged,
-            UiActionPayloadData::Value(UiValue::new(UiValueData::CollectionKeys(
-                UiSliceRef::EMPTY
-            )))
-        ),
-        UiPropertyId::SELECTED_KEYS.get()
+        kind(click, UiActionPayloadData::Pointer(facts(0.0, 0.0))),
+        UiActionKind::Click
     );
+    let touch = UiPointerFacts {
+        pointer_type: UiPointerType::Touch,
+        ..facts(0.0, 0.0)
+    };
     assert_eq!(
-        subject(
-            UiActionKind::Click,
-            UiActionPayloadData::Pointer(facts(0.0, 0.0))
-        ),
-        0
+        kind(click, UiActionPayloadData::Pointer(touch)),
+        UiActionKind::Tap
+    );
+}
+
+#[test]
+fn every_kind_is_the_one_its_own_pair_is_read_as() {
+    for kind in UiActionKind::ALL {
+        let (id, phase) = kind.event();
+        let key = match kind {
+            UiActionKind::TextChanged => UiEventKey::change(UiPropertyId::TEXT),
+            UiActionKind::SelectionChanged => UiEventKey::change(UiPropertyId::SELECTED_KEYS),
+            UiActionKind::ValueChanged => UiEventKey::change(UiPropertyId::VALUE),
+            _ => id.at(phase),
+        };
+        let pointer = match kind {
+            UiActionKind::Tap => UiPointerType::Touch,
+            _ => UiPointerType::Mouse,
+        };
+        let facts = UiPointerFacts {
+            pointer_type: pointer,
+            ..facts(0.0, 0.0)
+        };
+        let payload = UiActionPayload::new(UiActionPayloadData::Pointer(facts));
+        assert_eq!(UiActionKind::of(key, &payload), Some(*kind));
+    }
+    let layout = UiEventId::Layout.at(UiEventPhase::End);
+    assert_eq!(
+        UiActionKind::of(layout, &UiActionPayload::new(UiActionPayloadData::None)),
+        None
     );
 }
 
 #[test]
 fn an_action_round_trips_with_its_declared_payload() {
     let payload = UiActionPayload::new(UiActionPayloadData::Pointer(facts(1.0, 2.0)));
-    let action = event(UiActionKind::Click, payload).expect("the payload should be accepted");
+    let action = event(UiEventId::Click.at(UiEventPhase::End), payload)
+        .expect("the payload should be accepted");
     let bytes = encoded(&action);
     assert_eq!(UiActionEvent::abi_read(&bytes), Ok(action));
     assert_eq!(action.origin, action.source);
@@ -181,7 +210,7 @@ fn an_action_carrying_the_wrong_payload_is_refused() {
         delta_x: 1.0,
         delta_y: 0.0,
     }));
-    assert!(event(UiActionKind::Click, payload).is_none());
+    assert!(event(UiEventId::Click.at(UiEventPhase::End), payload).is_none());
 }
 
 #[test]
@@ -189,7 +218,8 @@ fn a_mismatched_pair_is_rejected_on_decode() {
     let payload = UiActionPayload::new(UiActionPayloadData::Mount(UiActionMount {
         mounted_generation: 2,
     }));
-    let mut action = event(UiActionKind::Mounted, payload).expect("mount payload is accepted");
+    let mut action = event(UiEventId::Mount.at(UiEventPhase::Start), payload)
+        .expect("mount payload is accepted");
     action.kind = UiActionKind::Click;
     (action.event, action.phase) = UiActionKind::Click.event();
     let bytes = encoded(&action);
@@ -202,7 +232,8 @@ fn a_mismatched_pair_is_rejected_on_decode() {
 #[test]
 fn a_pair_the_table_does_not_carry_is_rejected_on_decode() {
     let payload = UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0)));
-    let mut action = event(UiActionKind::Click, payload).expect("click payload is accepted");
+    let mut action =
+        event(UiEventId::Click.at(UiEventPhase::End), payload).expect("click payload is accepted");
     action.phase = UiEventPhase::Start;
     assert!(matches!(
         UiActionEvent::abi_read(&encoded(&action)),
@@ -213,7 +244,8 @@ fn a_pair_the_table_does_not_carry_is_rejected_on_decode() {
 #[test]
 fn a_still_pan_must_report_no_movement() {
     let moving = UiActionPayload::new(UiActionPayloadData::Pointer(facts(3.0, 0.0)));
-    let action = event(UiActionKind::PanStart, moving).expect("the payload kind matches");
+    let action =
+        event(UiEventId::Pan.at(UiEventPhase::Start), moving).expect("the payload kind matches");
     let bytes = encoded(&action);
     assert!(matches!(
         UiActionEvent::abi_read(&bytes),
@@ -221,10 +253,12 @@ fn a_still_pan_must_report_no_movement() {
     ));
 
     let still = UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0)));
-    let action = event(UiActionKind::PanEnd, still).expect("the payload kind matches");
+    let action =
+        event(UiEventId::Pan.at(UiEventPhase::End), still).expect("the payload kind matches");
     assert!(UiActionEvent::abi_read(&encoded(&action)).is_ok());
     let moving = UiActionPayload::new(UiActionPayloadData::Pointer(facts(3.0, 0.0)));
-    let action = event(UiActionKind::Pan, moving).expect("the payload kind matches");
+    let action =
+        event(UiEventId::Pan.at(UiEventPhase::Update), moving).expect("the payload kind matches");
     assert!(UiActionEvent::abi_read(&encoded(&action)).is_ok());
 }
 

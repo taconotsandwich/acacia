@@ -7,7 +7,7 @@
 mod event;
 mod payload;
 
-pub use event::{UI_EVENT_TABLE, UiEventId, UiEventPhase, UiEventRow};
+pub use event::{UI_EVENT_TABLE, UiEventId, UiEventKey, UiEventPhase, UiEventRow};
 pub use payload::{
     UiActionCommand, UiActionDrag, UiActionMount, UiActionPayload, UiActionPayloadData,
     UiActionPayloadKind, UiActionPinch, UiActionPopup, UiActionScroll,
@@ -16,9 +16,8 @@ pub use payload::{
 use crate::abi::{AbiError, AbiPayload8, AbiType};
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::ids::{UiActionCursor, UiElementId, UiPropertyId};
-use crate::input::UiActionModifiers;
+use crate::input::{UiActionModifiers, UiPointerType};
 use crate::option::{UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId};
-use crate::value::UiValueKind;
 
 crate::abi_enum! {
     /// Every semantic action the UI publishes.
@@ -140,23 +139,63 @@ impl UiActionKind {
         }
     }
 
-    /// The property a change of this kind is about, read off what it carries.
+    /// The kind an action published as `key` is still read as.
     ///
-    /// A selection is published once per property it moved, so the value it
-    /// carries is what tells its position from its keys.
-    fn subject(self, payload: &UiActionPayload) -> u32 {
-        let property = match self {
-            Self::ValueChanged => UiPropertyId::VALUE,
-            Self::TextChanged => UiPropertyId::TEXT,
-            Self::SelectionChanged => match payload.data() {
-                Ok(UiActionPayloadData::Value(value)) if value.kind() == UiValueKind::Integer => {
-                    UiPropertyId::SELECTED_INDEX
+    /// A click and a tap are one event told apart by the pointer that made it,
+    /// and the three change kinds are one event told apart by its subject.
+    /// A pair that never had a kind has none.
+    fn of(key: UiEventKey, payload: &UiActionPayload) -> Option<Self> {
+        use UiEventId as Id;
+        use UiEventPhase::{Cancel, End, Start, Update};
+        Some(match (key.id, key.phase) {
+            (Id::Mount, Start) => Self::Mounted,
+            (Id::Mount, End) => Self::Unmounted,
+            (Id::Hover, Start) => Self::PointerEnter,
+            (Id::Hover, Update) => Self::PointerMove,
+            (Id::Hover, End) => Self::PointerExit,
+            (Id::Press, Start) => Self::PointerDown,
+            (Id::Press, End) => Self::PointerUp,
+            (Id::Press, Cancel) => Self::PointerCancel,
+            (Id::Click, End) => match payload.data() {
+                Ok(UiActionPayloadData::Pointer(facts))
+                    if facts.pointer_type != UiPointerType::Mouse =>
+                {
+                    Self::Tap
                 }
-                _ => UiPropertyId::SELECTED_KEYS,
+                _ => Self::Click,
             },
-            _ => return 0,
-        };
-        property.get()
+            (Id::Scroll, Update) => Self::Scroll,
+            (Id::Pan, Start) => Self::PanStart,
+            (Id::Pan, Update) => Self::Pan,
+            (Id::Pan, End) => Self::PanEnd,
+            (Id::Pan, Cancel) => Self::PanCancel,
+            (Id::Pinch, Start) => Self::PinchStart,
+            (Id::Pinch, Update) => Self::Pinch,
+            (Id::Pinch, End) => Self::PinchEnd,
+            (Id::Pinch, Cancel) => Self::PinchCancel,
+            (Id::Focus, Start) => Self::Focus,
+            (Id::Focus, End) => Self::Blur,
+            (Id::Change, End) => match UiPropertyId::new(key.subject) {
+                UiPropertyId::TEXT => Self::TextChanged,
+                UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS => {
+                    Self::SelectionChanged
+                }
+                _ => Self::ValueChanged,
+            },
+            (Id::Command, End) => Self::Command,
+            (Id::Submit, End) => Self::Submit,
+            (Id::Submit, Cancel) => Self::Cancel,
+            (Id::Drag, Start) => Self::DragStart,
+            (Id::Drag, Update) => Self::Drag,
+            (Id::Drag, End) => Self::DragEnd,
+            (Id::Drag, Cancel) => Self::DragCancel,
+            (Id::DragOver, Start) => Self::DragEnter,
+            (Id::DragOver, End) => Self::Drop,
+            (Id::DragOver, Cancel) => Self::DragLeave,
+            (Id::Popup, Start) => Self::PopupOpened,
+            (Id::Popup, End) => Self::PopupClosed,
+            _ => return None,
+        })
     }
 }
 
@@ -230,18 +269,18 @@ impl UiActionEvent {
     /// One action that happened on `source` and is delivered there, carrying
     /// `payload`.
     ///
-    /// Returns `None` when the payload does not belong to the kind.
+    /// Returns `None` when the event table has no row for the pair `key`
+    /// names, or the row carries a different payload.
     pub fn new(
         frame: u64,
         sequence: u64,
         window: u64,
         source: UiElementId,
-        kind: UiActionKind,
+        key: UiEventKey,
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> Option<Self> {
-        let (event, phase) = kind.event();
-        if event.payload_kind(phase) != Some(payload.kind()) {
+        if key.id.payload_kind(key.phase) != Some(payload.kind()) {
             return None;
         }
         Some(Self {
@@ -250,10 +289,10 @@ impl UiActionEvent {
             window,
             source,
             origin: source,
-            kind,
-            event,
-            phase,
-            subject: kind.subject(&payload),
+            kind: UiActionKind::of(key, &payload)?,
+            event: key.id,
+            phase: key.phase,
+            subject: key.subject,
             modifiers,
             payload,
             authored_id: UiStringRef::EMPTY,

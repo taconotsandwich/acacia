@@ -334,7 +334,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
                     ..Default::default()
                 },
                 0,
-                acacia_ui::UiActionKind::Command,
+                acacia_ui::UiEventId::Command.at(acacia_ui::UiEventPhase::End),
                 acacia_ui::UiActionModifiers::EMPTY,
                 acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Command(
                     acacia_ui::UiActionCommand {
@@ -387,7 +387,7 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
                     ..Default::default()
                 },
                 0,
-                acacia_ui::UiActionKind::Command,
+                acacia_ui::UiEventId::Command.at(acacia_ui::UiEventPhase::End),
                 acacia_ui::UiActionModifiers::EMPTY,
                 acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Command(
                     acacia_ui::UiActionCommand {

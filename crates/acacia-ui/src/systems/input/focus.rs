@@ -279,12 +279,12 @@ pub(super) fn drop_disabled(
     state.logical_focus = None;
     state.pending_paste = None;
     state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
-    push_ui_action(
+    push_ui_event(
         stream,
         canvas,
         source,
         window,
-        UiActionKind::Blur,
+        UiEventId::Focus.at(UiEventPhase::End),
         modifiers,
         UiActionPayloadData::Focus(UiOptionElementId::none()),
     );

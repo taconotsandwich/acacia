@@ -7,8 +7,8 @@ use acacia_ui::script::{
 };
 use acacia_ui::{
     UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionStream,
-    UiCommandError, UiDocumentStore, UiElementId, UiPointerButton, UiPointerButtons,
-    UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    UiCommandError, UiDocumentStore, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
+    UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
 };
 
 #[path = "fixtures/ui/mod.rs"]
@@ -70,7 +70,7 @@ fn push_click(app: &mut App) {
             ..Default::default()
         },
         WINDOW,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Pointer(UiPointerFacts {
             pointer: UiPointerId::new(1),

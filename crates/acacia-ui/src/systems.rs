@@ -2,11 +2,11 @@ use std::collections::HashMap;
 use std::ops::Deref;
 
 use acacia_ecs::{Borrow, Resource, World};
-use acacia_ui_api::{UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData};
+use acacia_ui_api::{UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventKey};
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
-use crate::action_stream::{UiActionSource, UiActionStream};
+use crate::action_stream::{UiActionListener, UiActionSource, UiActionStream};
 use crate::mounted::MountedDom;
 
 mod accessibility;
@@ -280,14 +280,15 @@ pub(crate) fn canvas_window_frame(
 
 /// Publish one semantic action, when the world holds an action stream.
 ///
-/// The payload must be the one the kind names; the stream refuses any other
-/// pair rather than encoding a record no decoder would accept.
-pub(super) fn push_ui_action(
+/// The payload must be the one the event's table row names; the stream
+/// refuses any other pair rather than encoding a record no decoder would
+/// accept.
+pub(super) fn push_ui_event(
     stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,
     source: UiActionSource,
     window: WindowId,
-    kind: UiActionKind,
+    key: UiEventKey,
     modifiers: UiActionModifiers,
     payload: UiActionPayloadData,
 ) {
@@ -298,15 +299,34 @@ pub(super) fn push_ui_action(
         canvas,
         source,
         window.0,
-        kind,
+        key,
         modifiers,
         UiActionPayload::new(payload),
     );
 }
 
 impl UiActionSource {
-    /// The source `node` of `instance` is.
+    /// The source `node` of `instance` is, and the ancestors that hear its
+    /// events or end their way up.
     pub fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+        let nodes = &instance.dom.nodes;
+        let mut source = Self::addressed(instance, node);
+        let mut ancestor = nodes[node as usize].parent;
+        while let Some(index) = ancestor {
+            let authored = &nodes[index as usize];
+            if authored.on_events != 0 || authored.stop_events != 0 {
+                source.listeners.push(UiActionListener {
+                    hears: authored.on_events,
+                    source: Self::addressed(instance, index),
+                });
+            }
+            ancestor = authored.parent;
+        }
+        source
+    }
+
+    /// `node` of `instance` as the element a record is addressed to.
+    fn addressed(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
         let authored = &instance.dom.nodes[node as usize];
         let collection = instance.projected_item(node).and_then(|(view, item)| {
             let projection = instance.collections.projection(view)?;
@@ -326,6 +346,8 @@ impl UiActionSource {
                 .cloned()
                 .unwrap_or_default(),
             collection,
+            stop: authored.stop_events,
+            listeners: Vec::new(),
         }
     }
 }

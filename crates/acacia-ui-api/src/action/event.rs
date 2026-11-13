@@ -6,6 +6,7 @@
 //! here; no record changes its layout for it.
 
 use super::payload::UiActionPayloadKind;
+use crate::ids::UiPropertyId;
 
 crate::abi_enum! {
     /// What a semantic action is about.
@@ -139,7 +140,44 @@ pub const UI_EVENT_TABLE: &[UiEventRow] = {
     ]
 };
 
+/// What one action reports: an event, the stage of it, and what it names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UiEventKey {
+    /// What the action is about.
+    pub id: UiEventId,
+    /// Which stage of the event the action reports.
+    pub phase: UiEventPhase,
+    /// What the event names, or zero when it names nothing.
+    pub subject: u32,
+}
+
+impl UiEventKey {
+    /// The change of `property`.
+    pub const fn change(property: UiPropertyId) -> Self {
+        Self {
+            id: UiEventId::Change,
+            phase: UiEventPhase::End,
+            subject: property.get(),
+        }
+    }
+}
+
 impl UiEventId {
+    /// This event's bit in a set of events, such as the set an element asks
+    /// to hear from the elements below it.
+    pub const fn bit(self) -> u32 {
+        1 << self as u32
+    }
+
+    /// This event at `phase`, naming nothing.
+    pub const fn at(self, phase: UiEventPhase) -> UiEventKey {
+        UiEventKey {
+            id: self,
+            phase,
+            subject: 0,
+        }
+    }
+
     /// The payload shape this event carries at `phase`, when the pair is
     /// published at all.
     pub const fn payload_kind(self, phase: UiEventPhase) -> Option<UiActionPayloadKind> {

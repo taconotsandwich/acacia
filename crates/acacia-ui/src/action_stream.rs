@@ -18,8 +18,8 @@ use std::collections::VecDeque;
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ui_api::{
-    AbiType, UI_ABI_MAX_ACTION_COUNT, UiActionEvent, UiActionKind, UiActionModifiers,
-    UiActionPayload, UiStringRef,
+    AbiType, UI_ABI_MAX_ACTION_COUNT, UiActionEvent, UiActionModifiers, UiActionPayload,
+    UiElementId, UiEventKey, UiStringRef,
 };
 
 /// How many frames of semantic actions the stream retains.
@@ -51,18 +51,35 @@ pub struct UiActionRecord {
 #[derive(Clone, Debug)]
 pub struct UiActionSource {
     pub node: u32,
-    pub element: acacia_ui_api::UiElementId,
+    pub element: UiElementId,
     pub authored_id: String,
-    pub collection: Option<(acacia_ui_api::UiElementId, crate::UiSelectionKey)>,
+    pub collection: Option<(UiElementId, crate::UiSelectionKey)>,
+    /// The events that go no further up than this element, one bit per event
+    /// id.
+    pub stop: u32,
+    /// The ancestors that hear this element's events or end their way up,
+    /// nearest first.
+    pub listeners: Vec<UiActionListener>,
+}
+
+/// An ancestor on the way up from the element an action happened at.
+#[derive(Clone, Debug)]
+pub struct UiActionListener {
+    /// The events this ancestor asked to hear, one bit per event id.
+    pub hears: u32,
+    /// The ancestor, as the source its copy of an action is addressed to.
+    pub source: UiActionSource,
 }
 
 impl Default for UiActionSource {
     fn default() -> Self {
         Self {
             node: 0,
-            element: acacia_ui_api::UiElementId::NONE,
+            element: UiElementId::NONE,
             authored_id: String::new(),
             collection: None,
+            stop: 0,
+            listeners: Vec::new(),
         }
     }
 }
@@ -212,25 +229,58 @@ impl UiActionStream {
     /// Publish one action.
     ///
     /// `source` is the identity the mounted instance gave the element the
-    /// action is addressed to. The stream retains what it is handed: who a
-    /// handle names is the instance's to say, not the stream's.
+    /// action happened at, and the ancestors on its way up. The stream
+    /// retains what it is handed: who a handle names is the instance's to
+    /// say, not the stream's.
     ///
-    /// Returns whether it was published. A malformed record is refused rather
-    /// than retained: a payload that does not belong to the kind, a payload
-    /// that breaks a field constraint (a non-finite coordinate, a pressure
-    /// outside `[0, 1]`, a still pan carrying movement), and a frame already
-    /// holding the ABI's per-frame maximum. Everything the stream retains
-    /// therefore decodes, so a later read can never fail on data this runtime
-    /// produced.
+    /// The element the action happened at always receives it. Each ancestor
+    /// that asked to hear the event then receives a copy addressed to itself,
+    /// nearest first, until an element the event stops at.
+    ///
+    /// Returns whether the element the action happened at received it. A
+    /// malformed record is refused rather than retained: a payload that does
+    /// not belong to the event, a payload that breaks a field constraint (a
+    /// non-finite coordinate, a pressure outside `[0, 1]`, a still pan
+    /// carrying movement), and a frame already holding the ABI's per-frame
+    /// maximum. Everything the stream retains therefore decodes, so a later
+    /// read can never fail on data this runtime produced.
     pub fn push(
         &mut self,
         canvas: Entity,
         source: UiActionSource,
         window: u64,
-        kind: UiActionKind,
+        key: UiEventKey,
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> bool {
+        let action = UiAction {
+            canvas,
+            window,
+            key,
+            modifiers,
+            payload,
+            origin: source.element,
+        };
+        if !self.deliver(&source, &action) {
+            return false;
+        }
+        let bit = key.id.bit();
+        if source.stop & bit != 0 {
+            return true;
+        }
+        for listener in &source.listeners {
+            if listener.hears & bit != 0 && !self.deliver(&listener.source, &action) {
+                break;
+            }
+            if listener.source.stop & bit != 0 {
+                break;
+            }
+        }
+        true
+    }
+
+    /// Retain one record of `action`, addressed to `source`.
+    fn deliver(&mut self, source: &UiActionSource, action: &UiAction) -> bool {
         let Some(authored_id) = self.push_text(&source.authored_id) else {
             return false;
         };
@@ -267,14 +317,15 @@ impl UiActionStream {
         let Some(mut event) = UiActionEvent::new(
             frame.frame,
             sequence,
-            window,
+            action.window,
             source.element,
-            kind,
-            modifiers,
-            payload,
+            action.key,
+            action.modifiers,
+            action.payload,
         ) else {
             return false;
         };
+        event.origin = action.origin;
         event.authored_id = authored_id;
         event.collection_view = collection_view;
         event.collection_key = collection_key;
@@ -282,13 +333,25 @@ impl UiActionStream {
             return false;
         }
         frame.records.push(UiActionRecord {
-            canvas,
+            canvas: action.canvas,
             node: source.node,
             event,
         });
         self.next_sequence += 1;
         true
     }
+}
+
+/// What one publish reports, whichever element a record of it is addressed
+/// to.
+struct UiAction {
+    canvas: Entity,
+    window: u64,
+    key: UiEventKey,
+    modifiers: UiActionModifiers,
+    payload: UiActionPayload,
+    /// The element the action happened at.
+    origin: UiElementId,
 }
 
 /// Whether one action survives a round trip through its own wire encoding.

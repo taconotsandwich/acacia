@@ -17,14 +17,15 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiActionPopup, UiPopupPlacement, UiPopupReason,
+    UiActionModifiers, UiActionPayloadData, UiActionPopup, UiEventId, UiEventPhase,
+    UiPopupPlacement, UiPopupReason,
 };
 
 use crate::action_stream::UiActionStream;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::popup::{UiPopupAnchor, UiPopupBehavior, authored};
 
-use super::{UiActionKind, UiActionSource, push_ui_action};
+use super::{UiActionSource, push_ui_event};
 
 /// Open and close the popups the document says are open or closed.
 ///
@@ -191,12 +192,12 @@ pub(crate) fn open_as(
     }
     let source = UiActionSource::new(state, node);
     let element = source.element;
-    push_ui_action(
+    push_ui_event(
         stream,
         canvas,
         source,
         state.target_window,
-        UiActionKind::PopupOpened,
+        UiEventId::Popup.at(UiEventPhase::Start),
         modifiers,
         UiActionPayloadData::Popup(UiActionPopup {
             popup: element,
@@ -234,12 +235,12 @@ pub(crate) fn close(
         } else {
             UiPopupReason::OwnerUnmounted
         };
-        push_ui_action(
+        push_ui_event(
             stream.as_deref_mut(),
             canvas,
             source.clone(),
             window,
-            UiActionKind::PopupClosed,
+            UiEventId::Popup.at(UiEventPhase::End),
             modifiers,
             UiActionPayloadData::Popup(UiActionPopup {
                 popup: source.element,

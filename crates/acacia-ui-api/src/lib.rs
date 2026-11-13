@@ -48,7 +48,7 @@ pub use action::{
     UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag,
     UiActionEvent, UiActionKind, UiActionMount, UiActionPayload, UiActionPayloadData,
     UiActionPayloadKind, UiActionPinch, UiActionPopup, UiActionReadError, UiActionReadErrorData,
-    UiActionReadErrorKind, UiActionScroll, UiEventId, UiEventPhase, UiEventRow,
+    UiActionReadErrorKind, UiActionScroll, UiEventId, UiEventKey, UiEventPhase, UiEventRow,
 };
 pub use arena::{UiSliceRef, UiStringRef};
 pub use authoring::{

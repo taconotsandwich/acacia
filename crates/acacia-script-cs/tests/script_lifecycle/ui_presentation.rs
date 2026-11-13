@@ -258,7 +258,7 @@ fn click(app: &mut App, canvas: Entity, element: acacia_ui::UiElementId) {
             ..Default::default()
         },
         SECONDARY.0,
-        acacia_ui::UiActionKind::Click,
+        acacia_ui::UiEventId::Click.at(acacia_ui::UiEventPhase::End),
         acacia_ui::UiActionModifiers::EMPTY,
         acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Pointer(facts)),
     ));

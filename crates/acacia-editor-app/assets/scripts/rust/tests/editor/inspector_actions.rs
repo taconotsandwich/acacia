@@ -194,7 +194,7 @@ fn inspector_asset_labels_commit_cancel_and_follow_a_locked_target() {
         &mut app,
         entity,
         source,
-        acacia_ui_api::UiActionKind::Cancel,
+        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
     );
     assert_eq!(fields::panel(&thread).target.asset_labels, "featured, ui");
     thread

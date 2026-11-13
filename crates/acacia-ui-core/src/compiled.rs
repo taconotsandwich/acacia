@@ -60,7 +60,7 @@ pub use text::{CompiledTextSlot, writable_text_slot};
 /// property identifier, so documents written before the longhand existed still
 /// read. Changing how an existing declaration is stored does, and
 /// `compiled/declarations.txt` is what notices.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 2;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 3;
 
 /// The tables a compiled document is made of.
 ///

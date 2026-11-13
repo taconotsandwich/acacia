@@ -450,7 +450,12 @@ fn hierarchy_inline_rename_commits_and_cancels_without_changing_node_identity() 
     command(&mut app, entity, "hierarchy-rename");
     let input = source(&app, entity, &first, "hierarchy-rename-input");
     type_field(&mut app, entity, &input, "discarded");
-    finish_field(&mut app, entity, input, acacia_ui_api::UiActionKind::Cancel);
+    finish_field(
+        &mut app,
+        entity,
+        input,
+        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
+    );
     assert_eq!(
         thread
             .handle()
