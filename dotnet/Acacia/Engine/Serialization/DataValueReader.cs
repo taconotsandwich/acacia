@@ -130,6 +130,17 @@ public static partial class DataValueReader
     internal static TEnum ParseEnum<TEnum>(string text, string field) where TEnum : struct, Enum =>
         (TEnum)ToEnum(typeof(TEnum), text, field);
 
+    /// <summary>
+    /// <see cref="ParseEnum{TEnum}"/> for callers that word their own error: false unless
+    /// <paramref name="text"/> is a member name as declared or in snake_case.
+    /// </summary>
+    internal static bool TryParseEnum<TEnum>(string text, out TEnum value) where TEnum : struct, Enum
+    {
+        bool found = EnumMembers.For(typeof(TEnum)).ByName.TryGetValue(text, out object? member);
+        value = found ? (TEnum)member! : default;
+        return found;
+    }
+
     /// <summary>The enum rule for a type known only at run time; <paramref name="field"/> names the value in errors.</summary>
     internal static object ToEnum(Type enumType, object value, string? field)
     {

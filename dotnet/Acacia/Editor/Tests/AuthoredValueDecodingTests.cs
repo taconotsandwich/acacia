@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Terrain2D;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -166,6 +167,21 @@ public sealed class AuthoredValueDecodingTests
         Assert.Equal("Field 'Mode': 99 is not a declared AuthoredValuesMode member, so it cannot be stored.", error.Message);
         Assert.Equal(AuthoredValuesMode.OnDemand, target.Get(s => s.Mode));
     }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData(" Linear")]
+    [InlineData("Linear, Continuous")]
+    public void NativeEditorHost_ReadsAShapePointModeByTheReaderRule(string mode)
+    {
+        Assert.EndsWith($"Field 'mode': '{mode}' is not a ShapeTangentMode member.", DecodeError<ShapePoint[]>(ShapePoints(mode)));
+
+        Assert.Equal(ShapeTangentMode.Broken, Decode<ShapePoint[]>(ShapePoints("Broken"))[0].Mode);
+        Assert.Equal(ShapeTangentMode.Continuous, Decode<ShapePoint[]>(ShapePoints("continuous"))[0].Mode);
+    }
+
+    private static string ShapePoints(string mode) =>
+        $$"""[{"position":[0,0],"left_tangent":[0,0],"right_tangent":[0,0],"mode":"{{mode}}","height":1.0,"sprite_variant":0,"corner":true}]""";
 
     internal static T Decode<T>(string value)
     {

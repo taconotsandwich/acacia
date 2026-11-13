@@ -4,6 +4,7 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.World;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor;
 
@@ -179,7 +180,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         {
             "playModeChanged" => (
                 EditorEventKind.PlayModeChanged,
-                Enum.Parse<PlayModeState>(root.GetProperty("state").GetString() ?? string.Empty)),
+                DataValueReader.ParseEnum<PlayModeState>(root.GetProperty("state").GetString() ?? string.Empty, "state")),
             "selectionChanged" => (
                 EditorEventKind.SelectionChanged,
                 new SelectionChangedEvent(Nodes(root.GetProperty("previous")), Nodes(root.GetProperty("current")))),

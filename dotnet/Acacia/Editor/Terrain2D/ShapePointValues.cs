@@ -1,6 +1,7 @@
 using System.Numerics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
+using Acacia.Engine.Serialization;
 using Acacia.Engine.Terrain2D;
 
 namespace Acacia.Editor;
@@ -24,7 +25,7 @@ internal static class ShapePointValues
         var fields = value.Fields ?? throw new InvalidOperationException("A terrain point must be a table.");
         Vector2 Vector(string name) => new((float)fields[name + "X"].DoubleValue, (float)fields[name + "Y"].DoubleValue);
         var point = new ShapePoint(Vector("Position"), Vector("LeftTangent"), Vector("RightTangent"),
-            Enum.Parse<ShapeTangentMode>(fields["Mode"].TextValue!),
+            DataValueReader.ParseEnum<ShapeTangentMode>(fields["Mode"].TextValue!, "Mode"),
             (float)fields["Height"].DoubleValue, checked((int)fields["SpriteVariant"].Int64Value),
             fields["Corner"].BoolValue);
         _ = point.ToNative();

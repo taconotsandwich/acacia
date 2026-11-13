@@ -32,6 +32,19 @@ public sealed class EditorEventsTests
         }
     }
 
+    [Theory]
+    [InlineData("2")]
+    [InlineData(" Playing")]
+    [InlineData("Edit, Playing")]
+    public void A_play_mode_state_must_be_a_member_name(string state)
+    {
+        var events = new ManagedEditorEventHost();
+
+        var error = Assert.ThrowsAny<FormatException>(() =>
+            events.Raise($$"""{"kind":"playModeChanged","state":"{{state}}"}"""));
+        Assert.Equal($"Field 'state': '{state}' is not a PlayModeState member.", error.Message);
+    }
+
     [Fact]
     public void A_reload_drops_the_old_handlers_before_the_old_code_unloads()
     {

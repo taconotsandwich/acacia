@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Serialization;
 using Acacia.Engine.Terrain2D;
 
 namespace Acacia.Editor;
@@ -24,7 +25,7 @@ internal static partial class NativeEditorHostWire
             Vector2Value(fields["position"]),
             Vector2Value(fields["left_tangent"]),
             Vector2Value(fields["right_tangent"]),
-            Enum.Parse<ShapeTangentMode>(fields["mode"].AsString()),
+            DataValueReader.ParseEnum<ShapeTangentMode>(fields["mode"].AsString(), "mode"),
             checked((float)fields["height"].AsF64()),
             checked((int)fields["sprite_variant"].AsI64()),
             fields["corner"].AsBool());
