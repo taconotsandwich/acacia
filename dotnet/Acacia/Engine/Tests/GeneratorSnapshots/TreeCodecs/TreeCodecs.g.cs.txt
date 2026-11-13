@@ -46,6 +46,8 @@ namespace Acacia.Generated
 
         private static void R_0(ref global::SnapshotTree.Burn value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
+            if (!r.Version(table, 1, out _))
+                return;
             int found = reserved;
             object v;
             if (table.TryGetValue("Next", out v))
@@ -75,7 +77,7 @@ namespace Acacia.Generated
             r.EndTable(table, found, K_0, reserved != 0);
         }
 
-        private static readonly string[] K_1 = { "Turns", "$version" };
+        private static readonly string[] K_1 = { "Turns" };
 
         private static Dictionary<string, object> W_1(global::SnapshotTree.Freeze value, TreeWriter w)
         {
@@ -143,6 +145,8 @@ namespace Acacia.Generated
 
         private static void R_2(ref global::SnapshotTree.Range<int> value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
+            if (!r.Version(table, 1, out _))
+                return;
             int found = reserved;
             object v;
             if (table.TryGetValue("Max", out v))
@@ -209,6 +213,8 @@ namespace Acacia.Generated
 
         private static void R_3(ref global::SnapshotTree.Stats value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
+            if (!r.Version(table, 1, out _))
+                return;
             int found = reserved;
             object v;
             if (table.TryGetValue("Health", out v))
@@ -267,6 +273,8 @@ namespace Acacia.Generated
 
         private static void R_4(ref global::SnapshotTree.Upgrade value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
+            if (!r.Version(table, 1, out _))
+                return;
             int found = reserved;
             object v;
             if (table.TryGetValue("Element", out v))
@@ -360,6 +368,8 @@ namespace Acacia.Generated
 
         private static void R_5(ref global::SnapshotTree.WeaponData value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
+            if (!r.Version(table, 1, out _))
+                return;
             int found = reserved;
             object v;
             if (table.TryGetValue("ByElement", out v))

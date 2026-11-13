@@ -60,10 +60,10 @@ public sealed class TreeReader
         where T : IUpgradable => value.Upgrade(fromVersion, new StoredFields(table, this, readers, reference));
 
     /// <summary>
-    /// The version a versioned type's <paramref name="table"/> was stored at: its
-    /// <c>$version</c>, or 1 when none is stored. A version that is not a positive integer, or
-    /// one newer than <paramref name="current"/>, fails a strict read at <c>$version</c>; a
-    /// lenient read returns false, and the value keeps what it held.
+    /// The version a type's <paramref name="table"/> was stored at: its <c>$version</c>, or 1
+    /// when none is stored. A version that is not a positive integer, or one newer than
+    /// <paramref name="current"/>, fails a strict read at <c>$version</c>; a lenient read
+    /// returns false, and the value keeps what it held.
     /// </summary>
     public bool Version(Dictionary<string, object> table, int current, out int version)
     {
@@ -106,8 +106,8 @@ public sealed class TreeReader
 
     /// <summary>
     /// Ends an object's table. <paramref name="found"/> counts the keys the read used; any
-    /// other key is unknown, an error in strict mode and dropped in lenient mode. On a type
-    /// that reads no <c>$version</c>, a stored one must be 1.
+    /// other key is unknown, an error in strict mode and dropped in lenient mode, except
+    /// <c>$version</c>, which <see cref="Version"/> has read.
     /// <paramref name="reference"/> marks a <c>[Reference]</c> object, whose <c>$id</c> and
     /// <c>$type</c> keys, or <c>type</c> key in a data asset, are counted in <paramref name="found"/>.
     /// </summary>
@@ -119,12 +119,11 @@ public sealed class TreeReader
         {
             if (Array.IndexOf(known, key) >= 0)
                 continue;
+            if (key == TreeWriter.VersionKey)
+                continue;
             if (reference && (DataAsset ? key == DataTypeKey : key is TreeWriter.IdKey or TreeWriter.TypeKey))
                 continue;
-            if (key != TreeWriter.VersionKey)
-                throw new TreeValueException(key, "unknown key.");
-            if (VersionProblem(table[key], 1, out _) is { } problem)
-                throw new TreeValueException(key, problem);
+            throw new TreeValueException(key, "unknown key.");
         }
     }
 

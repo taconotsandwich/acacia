@@ -214,9 +214,6 @@ namespace Acacia.SourceGenerator
             public bool Upgradable =>
                 Symbol.AllInterfaces.Any(type => GeneratorTypes.IsExactEngineType(type, "IUpgradable"));
 
-            /// <summary>Reads its stored <c>$version</c>: its version is not 1, or it upgrades.</summary>
-            public bool Versioned => Version != 1 || Upgradable;
-
             public List<FieldModel> Fields { get; } = new List<FieldModel>();
 
             public Problem? Problem { get; set; }

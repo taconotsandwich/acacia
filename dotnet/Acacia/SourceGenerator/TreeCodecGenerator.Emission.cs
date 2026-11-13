@@ -85,8 +85,6 @@ namespace Acacia.SourceGenerator
                 if (checkKeys)
                 {
                     List<string> known = fields.Select(field => field.Name).Concat(former.SelectMany(keys => keys)).ToList();
-                    if (model.Versioned)
-                        known.Add(VersionKey);
                     _sb.AppendLine();
                     _sb.Append("        private static readonly string[] K_").Append(n).Append(" = ");
                     if (known.Count == 0)
@@ -132,12 +130,9 @@ namespace Acacia.SourceGenerator
                 _sb.Append("        private static void R_").Append(n).Append("(ref ").Append(model.Code)
                     .AppendLine(" value, Dictionary<string, object> table, TreeReader r, int reserved)");
                 _sb.AppendLine("        {");
-                if (model.Versioned)
-                {
-                    _sb.Append("            if (!r.Version(table, ").Append(model.Version).Append(", out ")
-                        .Append(model.Upgradable ? "int version" : "_").AppendLine("))");
-                    _sb.AppendLine("                return;");
-                }
+                _sb.Append("            if (!r.Version(table, ").Append(model.Version).Append(", out ")
+                    .Append(model.Upgradable ? "int version" : "_").AppendLine("))");
+                _sb.AppendLine("                return;");
                 if (checkKeys)
                     _sb.AppendLine("            int found = reserved;");
                 if (fields.Count > 0)
