@@ -4,7 +4,7 @@
 // this generator is given. Discovery leaves such a parameter unclassified;
 // here it is bound again in that compilation plus a stand-in for each frame
 // the input assets generate. A frame takes the codec the input generator
-// emits on it and its layout hash; any other type is unsupported (ACACIA104).
+// emits on it and its layout hash; any other type is unsupported (ACASER001).
 
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -38,7 +38,7 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// The scripts with every unclassified parameter bound: a frame
         /// parameter takes the frame's codec, and an RPC with a parameter of
-        /// any other type leaves the RPC table with ACACIA104.
+        /// any other type leaves the RPC table with ACASER001.
         /// </summary>
         private static List<NetworkScriptInfo> ResolveInputFrames(
             List<NetworkScriptInfo> scripts,
@@ -87,7 +87,7 @@ namespace Acacia.SourceGenerator
                             // Every unsupported parameter is reported, not just the first.
                             supported = false;
                             violations.Add(new RpcParamViolation(
-                                parameter.Name, method.MethodName, parameter.CodeType, parameter.UnsupportedReason, parameter.Location));
+                                parameter.Name, method.MethodName, parameter.CodeType.Replace("global::", string.Empty), parameter.UnsupportedReason, parameter.Location));
                             continue;
                         }
 

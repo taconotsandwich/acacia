@@ -23,7 +23,6 @@ ACASER004 | Acacia.Serialization | Error | Data asset [Reference] implementation
 ACASER005 | Acacia.Serialization | Error | Serialized type cannot be stored
 ACACIA102 | Acacia.Networking | Error | [ServerRpc] / [ClientRpc] methods must return void
 ACACIA103 | Acacia.Networking | Warning | [ServerOnly] / [ClientOnly] requires AcaciaScript
-ACACIA104 | Acacia.Networking | Error | Unsupported [ServerRpc] / [ClientRpc] parameter type
 ACACIA105 | Acacia.Networking | Error | [NetMessage] payload must be a struct
 ACACIA106 | Acacia.Networking | Error | [NetMessage] struct must implement INetMessage
 ACACIA107 | Acacia.Networking | Error | Invalid script RPC declaration

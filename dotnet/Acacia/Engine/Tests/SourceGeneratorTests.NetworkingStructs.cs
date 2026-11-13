@@ -211,15 +211,16 @@ namespace Game
 
         GeneratorRunResult result = RunNetworkingGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
-        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001");
+        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001" && d.GetMessage().StartsWith("Field ", StringComparison.Ordinal));
         string text = unsupported.GetMessage();
         Assert.StartsWith("Field 'Value' on 'Game.Broken' uses '", text, StringComparison.Ordinal);
         Assert.Contains("which a network message cannot store: ", text, StringComparison.Ordinal);
         Assert.Contains(reason, text, StringComparison.Ordinal);
 
-        Diagnostic parameter = Assert.Single(diagnostics, d => d.Id == "ACACIA104");
-        Assert.Contains("'loadout'", parameter.GetMessage(), StringComparison.Ordinal);
-        Assert.Contains("'Game.Loadout' is a class", parameter.GetMessage(), StringComparison.Ordinal);
+        Diagnostic parameter = Assert.Single(diagnostics, d => d.Id == "ACASER001" && d.GetMessage().StartsWith("Parameter ", StringComparison.Ordinal));
+        Assert.Equal(
+            "Parameter 'loadout' on 'Game.Caster.Cast' uses 'Game.Loadout', which an RPC cannot store: 'Game.Loadout' is a class; the wire sends [Serializable] structs by value",
+            parameter.GetMessage());
         Assert.DoesNotContain(result.GeneratedSources, source => source.SourceText.ToString().Contains("SendCast", StringComparison.Ordinal));
     }
 

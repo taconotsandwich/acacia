@@ -310,7 +310,7 @@ namespace Acacia.SourceGenerator
                 {
                     spc.ReportDiagnostic(Diagnostic.Create(
                         SerializationDiagnostics.UnsupportedFieldRule, violation.Location,
-                        entry.FieldName, violation.ClassName, entry.TypeName, "the ECS data layer",
+                        $"Field '{entry.FieldName}'", violation.ClassName, entry.TypeName, "the ECS data layer",
                         "it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out"));
                 }
             });

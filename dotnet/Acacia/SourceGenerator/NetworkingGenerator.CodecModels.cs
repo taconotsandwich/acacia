@@ -341,7 +341,7 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        // An RPC parameter whose type the wire cannot send, surfaced as ACACIA104.
+        // An RPC parameter whose type the wire cannot send, surfaced as ACASER001.
         private sealed class RpcParamViolation
         {
             public string ParamName { get; }

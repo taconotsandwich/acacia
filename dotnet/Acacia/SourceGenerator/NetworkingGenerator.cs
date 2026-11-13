@@ -54,14 +54,6 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true);
 
-        private static readonly DiagnosticDescriptor UnsupportedRpcParamRule = new DiagnosticDescriptor(
-            id: "ACACIA104",
-            title: "Unsupported [ServerRpc] / [ClientRpc] parameter type",
-            messageFormat: "Parameter '{0}' on RPC '{1}.{2}' has type '{3}', which the network wire cannot send: {4}",
-            category: "Acacia.Networking",
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
-
         private static readonly DiagnosticDescriptor NetMessageTargetRule = new DiagnosticDescriptor(
             id: "ACACIA105",
             title: "[NetMessage] payloads must be structs",
@@ -146,7 +138,7 @@ namespace Acacia.SourceGenerator
                     {
                         spc.ReportDiagnostic(Diagnostic.Create(
                             SerializationDiagnostics.UnsupportedFieldRule, v.Location,
-                            v.FieldName, message.FullyQualifiedName, v.TypeDisplay, "a network message", v.Reason));
+                            $"Field '{v.FieldName}'", message.FullyQualifiedName, v.TypeDisplay, "a network message", v.Reason));
                     }
                 }
 
@@ -169,8 +161,8 @@ namespace Acacia.SourceGenerator
                     foreach (RpcParamViolation v in script.RpcParamViolations)
                     {
                         spc.ReportDiagnostic(Diagnostic.Create(
-                            UnsupportedRpcParamRule, v.Location,
-                            v.ParamName, script.FullyQualifiedName, v.MethodName, v.TypeDisplay, v.Reason));
+                            SerializationDiagnostics.UnsupportedFieldRule, v.Location,
+                            $"Parameter '{v.ParamName}'", script.FullyQualifiedName + "." + v.MethodName, v.TypeDisplay, "an RPC", v.Reason));
                     }
                 }
 
