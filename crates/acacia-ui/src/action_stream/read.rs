@@ -173,7 +173,7 @@ fn rewrite_payload(
     Ok(UiActionPayload::new(data))
 }
 
-fn rewrite_str(
+pub(crate) fn rewrite_str(
     text: UiStringRef,
     arena: &[u8],
     writer: &mut UiMessageWriter,
@@ -218,7 +218,7 @@ fn rewrite_option_value(
     }
 }
 
-fn rewrite_key(
+pub(crate) fn rewrite_key(
     key: UiCollectionKey,
     arena: &[u8],
     writer: &mut UiMessageWriter,
@@ -229,7 +229,7 @@ fn rewrite_key(
     })
 }
 
-fn rewrite_keys(
+pub(crate) fn rewrite_keys(
     keys: UiSliceRef<UiCollectionKey>,
     arena: &[u8],
     writer: &mut UiMessageWriter,

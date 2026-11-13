@@ -303,3 +303,34 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
     }
     assert_eq!(refused(&world, gone), UiCommandError::UnknownElement);
 }
+
+#[test]
+fn a_direct_answer_owns_what_the_property_it_carries_names() {
+    let (world, canvas) = world(PRESENTED);
+    let note = element(&world, canvas, "note");
+    let read = batch(|_| {
+        vec![acacia_ui_api::UiPresentationCommandData::TryGet(
+            acacia_ui_api::UiCommandTargetProperty {
+                command: UiCommandId::new(1),
+                element: note,
+                property: UiPropertyId::TEXT,
+            },
+        )]
+    });
+    let answer = crate::execute_presentation_message(&world, &read).expect("the batch decodes");
+    let message = acacia_ui_api::UiMessage::parse(&answer).expect("the answer is a message");
+    let root: acacia_ui_api::UiDirectResult = message.root().expect("a direct result");
+    let result = message.element(root.results, 0).expect("one result");
+    let UiCommandResultValueData::Property(value) = result.value.data().expect("a value decodes")
+    else {
+        panic!("expected a property value");
+    };
+    let UiPropertyValueData::String(text) = value.data().expect("a property decodes") else {
+        panic!("expected a string");
+    };
+    assert_eq!(
+        message.string(text),
+        Ok("old"),
+        "the text is in the answer itself, not in the arena the command ran with"
+    );
+}
