@@ -1,4 +1,4 @@
-use acacia_editor_rs::{custom_field_drawer, FieldDrawer, FieldHandle, EditorGui, PropertyValue, ui::UiEventId, UiEventPhase};
+use acacia_editor_rs::{custom_field_drawer, FieldDrawer, FieldHandle, EditorGui, PropertyValue, ui::{UiEventId, UiEventPhase}};
 
 #[derive(Default)]
 struct RangeSlider;

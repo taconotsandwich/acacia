@@ -1,4 +1,4 @@
-use acacia_editor_rs::{settings_page, SettingsPage, EditorGui, ui::UiEventId, UiEventPhase};
+use acacia_editor_rs::{settings_page, SettingsPage, EditorGui, ui::{UiEventId, UiEventPhase}};
 fn log(line: &str) -> Result<(), String> {
     use std::io::Write;
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(MARKER).map_err(|error| error.to_string())?;

@@ -1,4 +1,4 @@
-use acacia_editor_rs::{component_editor, ComponentEditor, InspectorGui, InspectorTarget, EditorContext, json, ui::UiEventId, UiEventPhase};
+use acacia_editor_rs::{component_editor, ComponentEditor, InspectorGui, InspectorTarget, EditorContext, json, ui::{UiEventId, UiEventPhase}};
 use std::cell::Cell;
 #[derive(Default)]
 struct TurretEditor { changes: Cell<u32> }

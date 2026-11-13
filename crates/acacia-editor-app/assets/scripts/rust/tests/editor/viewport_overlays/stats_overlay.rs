@@ -1,4 +1,4 @@
-use acacia_editor_rs::{overlay, EditorOverlay, EditorGui, EditorContext, json, ui::UiEventId, UiEventPhase};
+use acacia_editor_rs::{overlay, EditorOverlay, EditorGui, EditorContext, json, ui::{UiEventId, UiEventPhase}};
 #[derive(Default)]
 struct Stats;
 #[overlay(id = "fixture.stats", title = "Stats", default_display = true)]

@@ -1,4 +1,4 @@
-use acacia_editor_rs::{editor_window, EditorGui, EditorWindow, EditorWindows, WindowHandle, ui::UiEventId, UiEventPhase};
+use acacia_editor_rs::{editor_window, EditorGui, EditorWindow, EditorWindows, WindowHandle, ui::{UiEventId, UiEventPhase}};
 
 #[derive(Default)]
 struct Palette { applied: u32 }
