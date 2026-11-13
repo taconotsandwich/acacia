@@ -316,17 +316,27 @@ namespace Acacia.SourceGenerator
 
         private static void EmitStructCodec(StringBuilder sb, NetStructCodec codec)
         {
+            // A struct that holds its own type counts its levels both ways.
+            string recursive = $"Recursive(\"{GeneratorStrings.LiteralBody(codec.CanonicalName)}\");";
             sb.AppendLine($"        internal static void Write_{codec.Name}(ref PostcardWriter writer, {codec.CodeType} value)");
             sb.AppendLine("        {");
+            if (codec.IsRecursive)
+                sb.AppendLine("            writer.Enter" + recursive);
             foreach (NetStructField field in codec.Fields)
                 sb.AppendLine("            " + EmitEncodeStatement("writer", FieldAccess(codec, field), field.Type, field.Name));
+            if (codec.IsRecursive)
+                sb.AppendLine("            writer.ExitRecursive();");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine($"        internal static {codec.CodeType} Read_{codec.Name}(ref PostcardReader reader)");
             sb.AppendLine("        {");
             sb.AppendLine($"            {codec.CodeType} value = default;");
+            if (codec.IsRecursive)
+                sb.AppendLine("            reader.Enter" + recursive);
             foreach (NetStructField field in codec.Fields)
                 sb.AppendLine("            " + EmitDecodeStatement("reader", FieldAccess(codec, field), field.Type));
+            if (codec.IsRecursive)
+                sb.AppendLine("            reader.ExitRecursive();");
             sb.AppendLine("            return value;");
             sb.AppendLine("        }");
             sb.AppendLine();

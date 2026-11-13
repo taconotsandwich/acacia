@@ -5,8 +5,10 @@
 // closed generic ones included, that has its own codec in the generated
 // NetworkCodecs class. A struct's fields come
 // in declaration order through GeneratorFields, so a struct from another
-// assembly contributes its public fields only. A type the wire cannot send
-// classifies to null with the reason the diagnostic names.
+// assembly contributes its public fields only. A struct may hold its own
+// type through a list, array or nullable, as a tree does: the field shares
+// the struct's codec, which then bounds how deep it nests. A type the wire
+// cannot send classifies to null with the reason the diagnostic names.
 
 using System;
 using System.Collections.Generic;
@@ -85,6 +87,11 @@ namespace Acacia.SourceGenerator
             /// <summary>The struct's type arguments, outermost containing type first; empty unless generic.</summary>
             public List<string> TypeArguments { get; }
             public List<NetStructField> Fields { get; } = new List<NetStructField>();
+            /// <summary>
+            /// True when a field holds this struct again, so its codec counts how deep
+            /// it nests and stops at <c>PostcardReader.MaxRecursionDepth</c>.
+            /// </summary>
+            public bool IsRecursive { get; set; }
         }
 
         /// <summary>
@@ -136,7 +143,17 @@ namespace Acacia.SourceGenerator
             private readonly Compilation _compilation;
             private readonly Dictionary<string, NetStructCodec> _structs = new Dictionary<string, NetStructCodec>(StringComparer.Ordinal);
             private readonly Dictionary<string, NetEnumCodec> _enums = new Dictionary<string, NetEnumCodec>(StringComparer.Ordinal);
-            private readonly HashSet<string> _open = new HashSet<string>(StringComparer.Ordinal);
+            /// <summary>
+            /// The structs whose fields are being classified, each with how many lists,
+            /// arrays and nullables enclosed it, so a field that holds one again through
+            /// at least one more is a back-reference to its codec.
+            /// </summary>
+            private readonly Dictionary<string, (NetStructCodec Codec, int Indirection)> _open =
+                new Dictionary<string, (NetStructCodec Codec, int Indirection)>(StringComparer.Ordinal);
+            /// <summary>The structs classified so far, in the order their codecs completed.</summary>
+            private readonly List<string> _completed = new List<string>();
+            /// <summary>How many lists, arrays and nullables enclose the type being classified.</summary>
+            private int _indirection;
 
             public NetTypeClassifier(Compilation compilation)
             {
@@ -183,7 +200,9 @@ namespace Acacia.SourceGenerator
                 if (type is INamedTypeSymbol nullable
                     && nullable.ConstructedFrom.SpecialType == SpecialType.System_Nullable_T)
                 {
+                    _indirection++;
                     NetWireType? inner = Classify(nullable.TypeArguments[0], false, out reason);
+                    _indirection--;
                     return inner == null ? null : new NetWireType(NetFieldKind.OptionValue, code, inner);
                 }
 
@@ -313,7 +332,9 @@ namespace Acacia.SourceGenerator
                     reason = ListInListReason;
                     return null;
                 }
+                _indirection++;
                 NetWireType? element = Classify(elementType, true, out reason);
+                _indirection--;
                 return element == null ? null : new NetWireType(kind, code, element);
             }
 
@@ -338,10 +359,15 @@ namespace Acacia.SourceGenerator
                 string name = type.CanonicalName();
                 if (_structs.TryGetValue(name, out NetStructCodec? known))
                     return new NetWireType(NetFieldKind.Struct, code, structCodec: known);
-                if (_open.Contains(name))
+                if (_open.TryGetValue(name, out (NetStructCodec Codec, int Indirection) open))
                 {
-                    reason = $"'{name}' contains itself, which the wire cannot bound";
-                    return null;
+                    if (_indirection == open.Indirection)
+                    {
+                        reason = $"'{name}' contains itself directly; only a list, array or nullable field can hold its own type";
+                        return null;
+                    }
+                    open.Codec.IsRecursive = true;
+                    return new NetWireType(NetFieldKind.Struct, code, structCodec: open.Codec);
                 }
                 // IsSerializable reads the metadata flag [Serializable] compiles to,
                 // which a struct from another assembly carries in place of the attribute.
@@ -373,7 +399,8 @@ namespace Acacia.SourceGenerator
                     .Select(argument => argument.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))
                     .ToList();
                 var codec = new NetStructCodec(name, code, OverParameters(type.OriginalDefinition, parameters), arguments);
-                _open.Add(name);
+                _open.Add(name, (codec, _indirection));
+                int completed = _completed.Count;
                 try
                 {
                     foreach (IFieldSymbol field in GeneratorFields.Collect(type, _compilation.Assembly))
@@ -382,6 +409,11 @@ namespace Acacia.SourceGenerator
                         if (fieldType == null)
                         {
                             reason = $"field '{field.Name}' of '{name}' has type '{field.Type.CanonicalName()}': {fieldReason}";
+                            // A struct completed inside this one may hold it again, so
+                            // none of them keeps a codec that names this failed one.
+                            for (int index = completed; index < _completed.Count; index++)
+                                _structs.Remove(_completed[index]);
+                            _completed.RemoveRange(completed, _completed.Count - completed);
                             return null;
                         }
                         string accessorType = OverParameters(field.OriginalDefinition.Type, parameters);
@@ -393,6 +425,7 @@ namespace Acacia.SourceGenerator
                     _open.Remove(name);
                 }
                 _structs[name] = codec;
+                _completed.Add(name);
                 return new NetWireType(NetFieldKind.Struct, code, structCodec: codec);
             }
 

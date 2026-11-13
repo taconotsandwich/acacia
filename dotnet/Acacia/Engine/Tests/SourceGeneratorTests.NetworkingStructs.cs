@@ -179,7 +179,7 @@ namespace Game
     [InlineData("[Reference] public IAbility Value;", "[Reference] fields cannot be sent")]
     [InlineData("public Plain Value;", "'Game.Plain' is not marked [Serializable]")]
     [InlineData("public Holder Value;", "field 'Set' of 'Game.Holder' has type 'System.Collections.Generic.HashSet<System.Int32>': HashSet<T> cannot be sent")]
-    [InlineData("public Tree Value;", "'Game.Tree' contains itself")]
+    [InlineData("public Loop Value;", "'Game.Loop' contains itself directly; only a list, array or nullable field can hold its own type")]
     [InlineData("public Grow<int> Value;", "nests generic type arguments more than 8 deep")]
     public void UnsupportedNetworkFieldNamesTheFieldTheTypeAndTheReason(string field, string reason)
     {
@@ -195,7 +195,7 @@ namespace Game
                 public interface IAbility { }
                 public struct Plain { public int A; }
                 [Serializable] public struct Holder { public HashSet<int> Set; }
-                [Serializable] public struct Tree { public List<Tree> Children; }
+                [Serializable] public struct Loop { public Loop Inner; }
                 [Serializable] public struct Grow<T> { public Grow<Grow<T>>[] Next; }
 
                 [NetMessage]

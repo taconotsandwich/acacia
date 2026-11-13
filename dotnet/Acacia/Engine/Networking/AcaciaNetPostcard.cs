@@ -26,12 +26,31 @@ namespace Acacia.Engine.Networking
     {
         private byte[] _buffer;
         private int _position;
+        private int _depth;
 
         public PostcardWriter(int initialCapacity)
         {
             _buffer = new byte[initialCapacity > 0 ? initialCapacity : 16];
             _position = 0;
+            _depth = 0;
         }
+
+        /// <summary>
+        /// Enters one level of a struct that holds its own type, which generated
+        /// codecs call before its fields. A value nested deeper than
+        /// <see cref="PostcardReader.MaxRecursionDepth"/> levels, such as a list
+        /// that holds the struct it belongs to, throws instead of overflowing the stack.
+        /// </summary>
+        public void EnterRecursive(string typeName)
+        {
+            if (++_depth > PostcardReader.MaxRecursionDepth)
+                throw new InvalidOperationException(
+                    "PostcardWriter: '" + typeName + "' nests deeper than " + PostcardReader.MaxRecursionDepth +
+                    " levels; a value that contains itself cannot be sent");
+        }
+
+        /// <summary>Leaves the level <see cref="EnterRecursive"/> entered.</summary>
+        public void ExitRecursive() => _depth--;
 
         public int Length => _position;
 
@@ -184,16 +203,39 @@ namespace Acacia.Engine.Networking
         /// </summary>
         public const int MaxEmptyElements = 1 << 16;
 
+        /// <summary>
+        /// The deepest a struct that holds its own type, as a tree node holds a list
+        /// of nodes, may nest in one payload. Rust peers apply the same cap.
+        /// </summary>
+        public const int MaxRecursionDepth = 64;
+
         private readonly ReadOnlySpan<byte> _buffer;
         private int _position;
         private int _emptyElements;
+        private int _depth;
 
         public PostcardReader(ReadOnlySpan<byte> buffer)
         {
             _buffer = buffer;
             _position = 0;
             _emptyElements = 0;
+            _depth = 0;
         }
+
+        /// <summary>
+        /// Enters one level of a struct that holds its own type, which generated
+        /// codecs call before its fields, so a payload nested deeper than
+        /// <see cref="MaxRecursionDepth"/> levels throws instead of overflowing the stack.
+        /// </summary>
+        public void EnterRecursive(string typeName)
+        {
+            if (++_depth > MaxRecursionDepth)
+                throw new InvalidOperationException(
+                    "PostcardReader: '" + typeName + "' nests deeper than " + MaxRecursionDepth + " levels");
+        }
+
+        /// <summary>Leaves the level <see cref="EnterRecursive"/> entered.</summary>
+        public void ExitRecursive() => _depth--;
 
         public int Position => _position;
         public int Remaining => _buffer.Length - _position;
