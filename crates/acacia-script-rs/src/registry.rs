@@ -89,6 +89,10 @@ pub struct ScriptFieldInfo {
     /// registration: a range is finite with its minimum at most its maximum,
     /// and no argument repeats.
     pub attributes: &'static [crate::registry::records::FieldAttribute],
+    /// The keys the field was authored under before, in the order an authored
+    /// read tries them, validated at registration: non-empty, unreserved, and
+    /// claimed by no other field's name or former key.
+    pub former_names: &'static [&'static str],
 }
 
 /// A registered script's layout claim on one declared access name: the

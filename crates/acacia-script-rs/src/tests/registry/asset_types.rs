@@ -11,6 +11,7 @@ fn field_meta(kind: FieldKind, asset_type: Option<&'static str>) -> FieldMeta {
         kind,
         list: false,
         attributes: &[],
+        former_names: &[],
     }
 }
 

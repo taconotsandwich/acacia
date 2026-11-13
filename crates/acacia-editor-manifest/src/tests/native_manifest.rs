@@ -18,6 +18,7 @@ fn document(kind: &str) -> ScriptManifestJson {
                 asset_type: Some("acacia.image.texture".into()),
                 default: Some(serde_json::json!(["texture-id"])),
                 attributes: Vec::new(),
+                former_names: Vec::new(),
             }],
         }],
     }
@@ -77,6 +78,7 @@ fn mover() -> ScriptJson {
             asset_type: None,
             default: Some(serde_json::json!(2.0)),
             attributes: Vec::new(),
+            former_names: Vec::new(),
         }],
         layout_claims: Vec::new(),
         menu: None,
@@ -119,6 +121,23 @@ fn native_script_entry_carries_its_classification() {
     let parsed: acacia_api_desc::ComponentDescriptor =
         serde_json::from_value(descriptor.clone()).unwrap();
     parsed.validate().unwrap();
+}
+
+#[test]
+fn native_script_field_keeps_its_former_names() {
+    let mut script = mover();
+    script.fields[0].former_names = vec!["velocity".into(), "pace".into()];
+    let descriptor = behavior_descriptor(script).unwrap();
+    assert_eq!(
+        descriptor["fields"][0]["formerNames"],
+        serde_json::json!(["velocity", "pace"])
+    );
+    assert!(
+        behavior_descriptor(mover()).unwrap()["fields"][0]
+            .get("formerNames")
+            .is_none(),
+        "a field without former names writes none"
+    );
 }
 
 #[test]

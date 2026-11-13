@@ -286,6 +286,8 @@ pub(super) fn collect_script_tables(
                         }
                     })?;
                 value = acacia_binary::Value::Table(normalized);
+            } else if let Some(table) = value.as_table_mut() {
+                super::native_scripts::rename_native_former_keys(world, script_name, table);
             }
             if let Some(active) = scripts.get_mut(script_name) {
                 if let (Some(active), Some(authored)) = (active.as_table_mut(), value.as_table()) {

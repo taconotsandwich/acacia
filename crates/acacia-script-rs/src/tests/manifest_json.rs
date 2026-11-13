@@ -214,6 +214,7 @@ fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
                 asset_type: None,
                 default: None,
                 attributes: Vec::new(),
+                former_names: Vec::new(),
             })
             .collect(),
         layout_claims: Vec::new(),

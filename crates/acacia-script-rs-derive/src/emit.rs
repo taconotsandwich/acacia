@@ -393,7 +393,8 @@ fn bound_assertions(
 
 /// Emit one `FieldMeta` per authored field, in declaration order. The metadata
 /// uses the field type's element kind and independent list flag, and carries
-/// the field's `#[field(..)]` inspector arguments in the order written.
+/// the field's `#[field(..)]` inspector arguments in the order written and its
+/// former keys.
 fn field_metadata(
     field_keys: &[String],
     field_types: &[&syn::Type],
@@ -413,6 +414,10 @@ fn field_metadata(
         let attributes = field.attributes.iter().map(field_attribute);
         quote!(&[ #(#attributes),* ])
     });
+    let former_names = fields.iter().map(|field| {
+        let former = &field.former_names;
+        quote!(&[ #(#former),* ])
+    });
     quote! {
         static __ACACIA_FIELDS:
             [::acacia_script_rs::__private::FieldMeta; #field_count] = [
@@ -424,6 +429,7 @@ fn field_metadata(
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::ASSET_TYPE,
                     #policies,
                     #attributes,
+                    #former_names,
                 )
             ),*
         ];

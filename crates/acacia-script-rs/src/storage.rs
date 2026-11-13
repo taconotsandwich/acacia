@@ -79,6 +79,15 @@ pub fn register_script_components(
             on_disable: entry.callback(Callback::OnDisable),
             field_access: entry.field_access(),
             has_fields: !entry.fields().is_empty(),
+            former_names: entry
+                .fields()
+                .iter()
+                .filter(|field| !field.former_names.is_empty())
+                .map(|field| {
+                    let former = field.former_names.iter().map(|&name| name.to_owned());
+                    (field.name.clone(), former.collect())
+                })
+                .collect(),
         });
     }
 
@@ -117,6 +126,7 @@ pub fn register_script_components(
             id,
             NativeScriptFieldReader {
                 name: name.to_owned(),
+                former_names: item.former_names,
                 capture: Arc::new(move |world, entity, component| match item.field_access {
                     Some(access) => (access.capture)(world, entity, component)
                         .map_err(|error| format!("native field capture failed: {error:?}")),
@@ -140,6 +150,7 @@ struct Pending {
     on_disable: Option<CallbackThunk>,
     field_access: Option<crate::ScriptFieldAccess>,
     has_fields: bool,
+    former_names: Vec<(String, Vec<String>)>,
 }
 
 #[cfg(test)]

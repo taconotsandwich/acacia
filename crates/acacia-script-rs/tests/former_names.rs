@@ -66,3 +66,29 @@ fn a_renamed_field_without_any_stored_key_keeps_its_default() {
     value.acacia_deserialize_fields(&authored(&[])).unwrap();
     assert_eq!(value.level, 5);
 }
+
+#[test]
+fn the_manifest_lists_each_renamed_field_s_former_keys() {
+    let manifest = acacia_script_rs::render_manifest_from_registry().unwrap();
+    let script = manifest
+        .scripts
+        .iter()
+        .find(|script| script.name.ends_with("::Renamed"))
+        .unwrap();
+    let former: Vec<(&str, Vec<&str>)> = script
+        .fields
+        .iter()
+        .map(|field| {
+            let names = field.former_names.iter().map(String::as_str).collect();
+            (field.name.as_str(), names)
+        })
+        .collect();
+    assert_eq!(
+        former,
+        [
+            ("level", vec!["old_level", "older_level"]),
+            ("score", vec!["old_score"]),
+            ("title", vec![]),
+        ]
+    );
+}

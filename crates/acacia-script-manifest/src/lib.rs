@@ -140,6 +140,10 @@ pub struct FieldJson {
     /// The field's inspector attributes, in the order written.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attributes: Vec<FieldAttributeJson>,
+    /// The keys the field was authored under before, in the order an authored
+    /// read tries them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former_names: Vec<String>,
 }
 
 /// One inspector attribute of an authored `#[field]`, in the shape a C#

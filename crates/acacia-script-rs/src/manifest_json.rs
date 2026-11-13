@@ -209,6 +209,11 @@ fn field_json(field: &ScriptFieldInfo) -> FieldJson {
         asset_type: field.asset_type.clone(),
         default: field.default.as_ref().map(authored_json),
         attributes: field.attributes.iter().map(attribute_json).collect(),
+        former_names: field
+            .former_names
+            .iter()
+            .map(|&name| name.to_owned())
+            .collect(),
     }
 }
 

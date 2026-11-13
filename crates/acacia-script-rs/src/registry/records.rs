@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x1A5F_A77E;
+pub const SCRIPT_ABI_REVISION: u32 = 0xF0A3_7E5D;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -158,6 +158,10 @@ pub struct FieldMeta {
     pub list: bool,
     /// The field's `#[field(..)]` inspector arguments, in the order written.
     pub attributes: &'static [FieldAttribute],
+    /// The keys `#[field(formerly_named(..))]` lists: the field was authored
+    /// under these before, and an authored read tries them in this order when
+    /// [`Self::name`] is not stored.
+    pub former_names: &'static [&'static str],
 }
 
 /// One inspector argument of an authored `#[field]`. Nothing at runtime reads
