@@ -40,7 +40,8 @@ fn arguments_are_named_by_their_net_wire_impl_not_their_name() {
     };
     let expanded = expand(input).unwrap().to_string();
     for argument in ["Vec2", "u32"] {
-        let shape = format!("< {argument} as :: acacia_net :: rpc :: wire :: NetWire > :: SHAPE");
+        let shape =
+            format!("< {argument} as :: acacia_net :: rpc :: wire :: NetWire > :: shape ()");
         assert!(expanded.contains(&shape), "{shape}: {expanded}");
     }
     assert!(!expanded.contains("vector2"), "{expanded}");

@@ -5,8 +5,11 @@
 //! codec. `#[derive(NetWire)]` covers structs with named fields and fieldless
 //! enums, and with `#[net_wire(flags)]` a fieldless enum C# declares
 //! `[Flags]`, sent as [`Flags`]. The primitives, `String`, `Vec`, `Option`,
-//! `Box`, the glam types and the engine types C# scripts send are
-//! implemented here, so a type is named by its impl, never by its name.
+//! the glam types and the engine types C# scripts send are implemented here,
+//! so a type is named by its impl, never by its name. A layout C# cannot
+//! name has no impl: a `Vec` holds only a [`VecElement`] and an `Option`
+//! only an [`OptionElement`], so neither holds itself or a `Vec` directly,
+//! and a `Box` goes only inside an `Option`.
 //! An [`EntityRef`] names a local entity and travels as its network id, so
 //! RPC arguments are encoded with [`encode_with_entities`] and decoded with
 //! [`decode_with_entities`].
@@ -36,35 +39,44 @@ mod flags;
 mod shape;
 pub use entity::{EntityRef, decode_with_entities, encode_with_entities};
 pub use flags::{Flags, NetFlags};
-pub use shape::{
-    Floor, MAX_STRUCT_NESTING, Top, Up, WireShape, WireStruct, reaches_itself, rpc_signature_id,
-    rpc_signature_text,
-};
+pub use shape::{WireField, WireShape, WireStruct, rpc_signature_id, rpc_signature_text};
 
 /// The deepest a struct that holds itself may nest in one payload; C#
 /// names it `PostcardReader.MaxRecursionDepth`.
 pub const MAX_RECURSION_DEPTH: usize = 64;
 
-/// The longest RPC signature, in bytes.
-pub const MAX_SIGNATURE_BYTES: usize = 16 * 1024;
-
-/// A type an RPC can send to or receive from a C# peer. `SHAPE` names its
-/// layout as the C# generator names the matching C# type. `L` is the level
-/// the shape is built at: a type implements `NetWire<Up<L>>` for every `L`,
-/// a struct building its fields' shapes at `L`, and every type's shape at
-/// [`Floor`] is [`WireShape::Floor`]. That bounds the shapes of structs that
-/// hold each other; RPCs use [`Top`].
+/// A type an RPC can send to or receive from a C# peer, named in the RPC
+/// signature as the C# generator names the matching C# type.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` has no C# layout to send in an RPC",
     label = "does not implement NetWire",
-    note = "derive NetWire for a struct with named fields or a fieldless enum"
+    note = "derive NetWire for a struct with named fields or a fieldless enum",
+    note = "a Box is sent only inside an Option, as a struct that holds itself is"
 )]
-pub trait NetWire<L = Top>: Serialize + for<'de> Deserialize<'de> {
-    const SHAPE: &'static WireShape;
+pub trait NetWire: Serialize + for<'de> Deserialize<'de> {
+    /// How the RPC signature names the type.
+    fn shape() -> WireShape;
 }
 
-impl<T: Serialize + for<'de> Deserialize<'de>> NetWire<Floor> for T {
-    const SHAPE: &'static WireShape = &WireShape::Floor;
+/// A [`NetWire`] type a C# list or array can hold: any but a `Vec`.
+#[diagnostic::on_unimplemented(
+    message = "a Vec of `{Self}` cannot be sent in an RPC",
+    label = "not a C# list element",
+    note = "a Vec holds a NetWire type other than a Vec or a Box; C# cannot send a list directly inside a list, so wrap the inner Vec in a struct that derives NetWire"
+)]
+pub trait VecElement: NetWire {}
+
+/// A type a C# `Nullable<T>` can wrap: a [`NetWire`] type other than an
+/// `Option` or a `Vec`, or a `Box` of one, as a struct that holds itself
+/// through an `Option` needs.
+#[diagnostic::on_unimplemented(
+    message = "an Option of `{Self}` cannot be sent in an RPC",
+    label = "not a C# Nullable element",
+    note = "an Option holds a NetWire type other than an Option or a Vec, or a Box of one; C# has no Nullable of a Nullable or of a list"
+)]
+pub trait OptionElement: Serialize + for<'de> Deserialize<'de> {
+    /// The type named inside `option<...>`: `Self`, or what a `Box` holds.
+    type Value: NetWire;
 }
 
 thread_local! {
@@ -77,14 +89,11 @@ thread_local! {
 pub struct RecursionGuard(());
 
 impl RecursionGuard {
-    /// Enters a level of the struct `T` when it reaches itself, as C# counts
-    /// only those; any other struct nests as deep as its type allows.
-    pub fn enter_struct<T: NetWire>(
-        type_name: &'static str,
-    ) -> Result<Option<Self>, RecursionTooDeep> {
-        let recursive = const { reaches_itself(T::SHAPE) };
-        if recursive {
-            Self::enter(type_name).map(Some)
+    /// Enters a level of the struct `shape` when it reaches itself, as C#
+    /// counts only those; any other struct nests as deep as its type allows.
+    pub fn enter_struct(shape: &'static WireStruct) -> Result<Option<Self>, RecursionTooDeep> {
+        if shape.reaches_itself() {
+            Self::enter(shape.path()).map(Some)
         } else {
             Ok(None)
         }
@@ -123,6 +132,25 @@ impl fmt::Display for RecursionTooDeep {
     }
 }
 
+/// Implements [`NetWire`], [`VecElement`] and [`OptionElement`] for a type
+/// the signature names with fixed text.
+macro_rules! text_types {
+    ($($ty:ty = $signature:expr;)*) => {$(
+        impl NetWire for $ty {
+            fn shape() -> WireShape {
+                WireShape::Text($signature)
+            }
+        }
+
+        impl VecElement for $ty {}
+
+        impl OptionElement for $ty {
+            type Value = Self;
+        }
+    )*};
+}
+pub(crate) use text_types;
+
 macro_rules! engine_types {
     ($($(#[$doc:meta])* $name:ident($inner:ty) = $signature:literal;)*) => {$(
         $(#[$doc])*
@@ -130,9 +158,7 @@ macro_rules! engine_types {
         #[serde(transparent)]
         pub struct $name(pub $inner);
 
-        impl<L> NetWire<Up<L>> for $name {
-            const SHAPE: &'static WireShape = &WireShape::Text($signature);
-        }
+        text_types! { $name = $signature; }
     )*};
 }
 
@@ -149,15 +175,7 @@ engine_types! {
     Matrix4x4([f32; 16]) = "matrix4x4";
 }
 
-macro_rules! named_types {
-    ($($ty:ty = $signature:literal;)*) => {$(
-        impl<L> NetWire<Up<L>> for $ty {
-            const SHAPE: &'static WireShape = &WireShape::Text($signature);
-        }
-    )*};
-}
-
-named_types! {
+text_types! {
     u8 = "u8";
     i8 = "i8";
     u16 = "u16";
@@ -181,16 +199,22 @@ named_types! {
 }
 
 /// A C# array or `List<T>`.
-impl<L, T: NetWire<Up<L>>> NetWire<Up<L>> for Vec<T> {
-    const SHAPE: &'static WireShape = &WireShape::Seq(T::SHAPE);
+impl<T: VecElement> NetWire for Vec<T> {
+    fn shape() -> WireShape {
+        WireShape::Seq(T::shape)
+    }
 }
 
 /// A C# `Nullable<T>`.
-impl<L, T: NetWire<Up<L>>> NetWire<Up<L>> for Option<T> {
-    const SHAPE: &'static WireShape = &WireShape::Option(T::SHAPE);
+impl<T: OptionElement> NetWire for Option<T> {
+    fn shape() -> WireShape {
+        WireShape::Option(<T::Value as NetWire>::shape)
+    }
 }
 
+impl<T: OptionElement> VecElement for Option<T> {}
+
 /// The boxed value, as postcard encodes it.
-impl<L, T: NetWire<Up<L>>> NetWire<Up<L>> for Box<T> {
-    const SHAPE: &'static WireShape = T::SHAPE;
+impl<T: OptionElement> OptionElement for Box<T> {
+    type Value = T::Value;
 }

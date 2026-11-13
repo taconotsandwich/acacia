@@ -91,7 +91,7 @@ pub fn send<T: Component + ScriptRpcMethods>(
     if !ctx.has::<T>() {
         return Err(ScriptRpcError::UnknownEntity);
     }
-    let expected = T::RPC_METHODS
+    let expected = T::rpc_methods()
         .iter()
         .find(|entry| entry.id == method)
         .ok_or(ScriptRpcError::UnknownMethod)?;

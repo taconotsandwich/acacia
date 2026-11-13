@@ -14,7 +14,7 @@ use acacia_script_rs::rpc::ScriptRpcInvocationError;
 use serde::de::{self, DeserializeOwned};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, ser};
 
-use super::{NetWire, Up, WireShape};
+use super::{NetWire, OptionElement, VecElement, WireShape, text_types};
 use crate::core::codec::{encode_bounded_into_str, take_bounded_str};
 use crate::replication::NetworkEntityId;
 use crate::rpc::ScriptRpcError;
@@ -25,9 +25,7 @@ use crate::rpc::ScriptRpcError;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct EntityRef(pub Option<Entity>);
 
-impl<L> NetWire<Up<L>> for EntityRef {
-    const SHAPE: &'static WireShape = &WireShape::Text("entityref");
-}
+text_types! { EntityRef = "entityref"; }
 
 const OUTSIDE: &str = "an EntityRef is encoded and decoded only as an RPC argument";
 

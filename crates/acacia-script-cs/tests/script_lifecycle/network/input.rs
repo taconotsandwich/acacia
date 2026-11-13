@@ -166,7 +166,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         .unwrap()
         .unwrap();
     // Every Rust argument list names the layout the C# generator names.
-    for method in ActorMirror::RPC_METHODS {
+    for method in ActorMirror::rpc_methods() {
         let metadata = server
             .world
             .resource::<acacia_net::rpc::ScriptRpcInbox>()
@@ -175,7 +175,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         assert_ne!(metadata.script_type, method.script_type);
         assert_eq!(metadata.signature, method.signature, "{method:?}");
     }
-    let method = ActorMirror::RPC_METHODS[0];
+    let method = ActorMirror::rpc_methods()[0];
     let component = registry
         .get(ScriptTypeId(method.script_type))
         .unwrap()
@@ -277,7 +277,7 @@ fn verify_compiled_client_prediction(
     }
     let peer = server.world.resource::<NetworkSession>().connections()[0];
     let upstream = client.world.resource::<NetworkSession>().connections()[0];
-    let method = ActorMirror::RPC_METHODS[0];
+    let method = ActorMirror::rpc_methods()[0];
     let entry = registry.get(ScriptTypeId(method.script_type)).unwrap();
     let entity = server.world.spawn();
     let mut pending = acacia_scripting_core::PendingScriptFields::default();

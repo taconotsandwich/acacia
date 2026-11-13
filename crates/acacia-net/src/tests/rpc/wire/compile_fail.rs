@@ -1,44 +1,40 @@
 //! Layouts C# cannot name fail to compile.
 //!
-//! A struct that holds itself other than through a `Vec` or `Option`:
+//! A struct that holds itself through a bare `Box`, which only an `Option`
+//! may hold:
 //!
-//! ```compile_fail,E0080
+//! ```compile_fail,E0277
 //! #[derive(acacia_net::rpc::wire::NetWire)]
 //! struct Loop {
 //!     inner: Box<Loop>,
 //! }
 //! ```
 //!
-//! More different structs nested in one another than `MAX_STRUCT_NESTING`:
-//!
-//! ```compile_fail,E0080
-//! macro_rules! nested {
-//!     ($last:ident) => {
-//!         #[derive(acacia_net::rpc::wire::NetWire)]
-//!         struct $last {
-//!             value: acacia_net::rpc::wire::Color,
-//!         }
-//!     };
-//!     ($outer:ident $inner:ident $($rest:ident)*) => {
-//!         #[derive(acacia_net::rpc::wire::NetWire)]
-//!         struct $outer {
-//!             inner: $inner,
-//!         }
-//!         nested!($inner $($rest)*);
-//!     };
-//! }
-//! nested!(
-//!     N01 N02 N03 N04 N05 N06 N07 N08 N09 N10 N11 N12 N13 N14 N15 N16 N17
-//!     N18 N19 N20 N21 N22 N23 N24 N25 N26 N27 N28 N29 N30 N31 N32 N33
-//! );
-//! ```
-//!
 //! A `Vec` directly inside a `Vec`, which C# cannot send either:
 //!
-//! ```compile_fail,E0080
+//! ```compile_fail,E0277
 //! #[derive(acacia_net::rpc::wire::NetWire)]
 //! struct Grid {
 //!     cells: Vec<Vec<u32>>,
+//! }
+//! ```
+//!
+//! An `Option` directly inside an `Option`, as C# has no `Nullable` of a
+//! `Nullable`:
+//!
+//! ```compile_fail,E0277
+//! #[derive(acacia_net::rpc::wire::NetWire)]
+//! struct Maybe {
+//!     value: Option<Option<u32>>,
+//! }
+//! ```
+//!
+//! An `Option` of a `Vec`, as C# has no `Nullable` of a list:
+//!
+//! ```compile_fail,E0277
+//! #[derive(acacia_net::rpc::wire::NetWire)]
+//! struct Roster {
+//!     names: Option<Vec<u32>>,
 //! }
 //! ```
 //!

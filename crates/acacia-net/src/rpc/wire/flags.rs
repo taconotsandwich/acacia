@@ -10,7 +10,7 @@ use std::ops::{BitOr, BitOrAssign};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use super::{NetWire, Up, WireShape};
+use super::{NetWire, OptionElement, VecElement, WireShape};
 
 /// A fieldless enum that `#[derive(NetWire)]` with `#[net_wire(flags)]`
 /// names as a C# `[Flags]` enum. An RPC sends a combination of its members
@@ -147,6 +147,14 @@ impl<'de, T: NetFlags> Deserialize<'de> for Flags<T> {
     }
 }
 
-impl<T: NetFlags, L> NetWire<Up<L>> for Flags<T> {
-    const SHAPE: &'static WireShape = &WireShape::Text(T::SIGNATURE);
+impl<T: NetFlags> NetWire for Flags<T> {
+    fn shape() -> WireShape {
+        WireShape::Text(T::SIGNATURE)
+    }
+}
+
+impl<T: NetFlags> VecElement for Flags<T> {}
+
+impl<T: NetFlags> OptionElement for Flags<T> {
+    type Value = Self;
 }

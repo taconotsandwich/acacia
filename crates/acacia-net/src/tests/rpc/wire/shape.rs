@@ -1,79 +1,64 @@
 use super::*;
 
-/// The struct `path` with the one field `Inner`.
-fn holding(path: &'static str, inner: &'static WireShape) -> &'static WireShape {
-    let fields = Box::leak(Box::new([("Inner", inner)]));
-    Box::leak(Box::new(WireShape::Struct(WireStruct { path, fields })))
-}
+const I32: fn() -> WireShape = || WireShape::Text("i32");
 
-fn seq(element: &'static WireShape) -> &'static WireShape {
-    Box::leak(Box::new(WireShape::Seq(element)))
-}
+// a { Inner: seq<b> }, b { Inner: option<a> }.
+static A: WireStruct = WireStruct::new(
+    "a",
+    &[("Inner", || WireShape::Seq(|| WireShape::Struct(&B)))],
+);
+static B: WireStruct = WireStruct::new(
+    "b",
+    &[("Inner", || WireShape::Option(|| WireShape::Struct(&A)))],
+);
 
-fn option(element: &'static WireShape) -> &'static WireShape {
-    Box::leak(Box::new(WireShape::Option(element)))
-}
+// outer { Inner: tree }, tree { Inner: seq<tree> }.
+static OUTER: WireStruct = WireStruct::new("outer", &[("Inner", || WireShape::Struct(&TREE))]);
+static TREE: WireStruct = WireStruct::new(
+    "tree",
+    &[("Inner", || WireShape::Seq(|| WireShape::Struct(&TREE)))],
+);
 
-const UNIT: &WireShape = &WireShape::Text("i32");
+// grid { Inner: seq<i32> }.
+static GRID: WireStruct = WireStruct::new("grid", &[("Inner", || WireShape::Seq(I32))]);
 
 #[test]
 fn a_repeat_counts_the_structs_between_it_and_the_one_it_repeats() {
-    // a { Inner: seq<b { Inner: option<a> }> }, as C# names it.
-    let a = holding("a", seq(holding("b", option(holding("a", UNIT)))));
     assert_eq!(
-        rpc_signature_text(&[a]),
+        rpc_signature_text(&[WireShape::Struct(&A)]),
         "acacia.rpc:struct<Inner:seq<struct<Inner:option<back<1>>>>>"
     );
-    assert!(reaches_itself(a));
-
-    // Twelve structs deep the count takes two digits.
-    let mut shape = option(holding("s0", UNIT));
-    for index in (0..12).rev() {
-        shape = holding(String::leak(format!("s{index}")), shape);
-    }
-    let text = rpc_signature_text(&[shape]);
-    assert!(
-        text.ends_with(&format!("option<back<11>>{}", ">".repeat(12))),
-        "{text}"
+    assert_eq!(
+        rpc_signature_text(&[WireShape::Struct(&B)]),
+        "acacia.rpc:struct<Inner:option<struct<Inner:seq<back<1>>>>>"
     );
-    assert!(reaches_itself(shape));
+    assert!(A.reaches_itself());
+    assert!(B.reaches_itself());
 }
 
 #[test]
 fn a_repeat_of_an_inner_struct_does_not_reach_the_outer_one() {
-    let outer = holding("outer", holding("tree", seq(holding("tree", UNIT))));
     assert_eq!(
-        rpc_signature_text(&[outer]),
+        rpc_signature_text(&[WireShape::Struct(&OUTER)]),
         "acacia.rpc:struct<Inner:struct<Inner:seq<back<0>>>>"
     );
-    assert!(!reaches_itself(outer));
-    assert!(!reaches_itself(holding("flat", UNIT)));
+    assert!(!OUTER.reaches_itself());
+    assert!(TREE.reaches_itself());
+    assert!(!GRID.reaches_itself());
 }
 
 #[test]
-#[should_panic(expected = "only through a Vec or Option")]
-fn a_struct_that_holds_itself_directly_cannot_be_named() {
-    // What `struct Loop { inner: Box<Loop> }` builds.
-    reaches_itself(holding("loop", holding("loop", UNIT)));
-}
-
-#[test]
-#[should_panic(expected = "more than 32 different NetWire structs")]
-fn a_struct_past_the_nesting_cap_cannot_be_named() {
-    reaches_itself(holding("deep", &WireShape::Floor));
-}
-
-#[test]
-#[should_panic(expected = "a Vec directly inside a Vec cannot be sent")]
-fn a_sequence_directly_inside_a_sequence_cannot_be_named() {
-    rpc_signature_text(&[seq(seq(UNIT))]);
-}
-
-#[test]
-fn a_sequence_inside_an_option_or_struct_inside_a_sequence_can_be_named() {
-    let text = rpc_signature_text(&[seq(option(seq(UNIT))), seq(holding("grid", seq(UNIT)))]);
+fn each_argument_starts_outside_every_struct() {
+    let text = rpc_signature_text(&[
+        WireShape::Struct(&TREE),
+        WireShape::Seq(|| WireShape::Option(|| WireShape::Struct(&GRID))),
+    ]);
     assert_eq!(
         text,
-        "acacia.rpc:seq<option<seq<i32>>>,seq<struct<Inner:seq<i32>>>"
+        "acacia.rpc:struct<Inner:seq<back<0>>>,seq<option<struct<Inner:seq<i32>>>>"
+    );
+    assert_eq!(
+        rpc_signature_id(&[WireShape::Struct(&TREE)]),
+        crate::rpc::generated::method_id("acacia.rpc:struct<Inner:seq<back<0>>>")
     );
 }

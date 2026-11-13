@@ -72,11 +72,11 @@ enum Access {
     Shared = 128,
 }
 
-fn shape<T: NetWire>() -> &'static WireShape {
-    T::SHAPE
+fn shape<T: NetWire>() -> WireShape {
+    T::shape()
 }
 
-fn rpc(arguments: &[&WireShape]) -> (String, u64) {
+fn rpc(arguments: &[WireShape]) -> (String, u64) {
     (rpc_signature_text(arguments), rpc_signature_id(arguments))
 }
 
@@ -359,37 +359,40 @@ fn structs_that_hold_each_other_both_count_toward_the_cap() {
     assert!(take_bounded_str::<Branch>(&mut deep.as_slice()).is_err());
 }
 
-/// Each struct holds a mood and the next; the last holds only a mood.
+/// Each struct holds a mood and the next; the last holds a mood and the
+/// first again, through a `Vec`.
 macro_rules! nested {
-    ($last:ident) => {
+    ($first:ident; $last:ident) => {
         #[derive(NetWire)]
         struct $last {
             mood: Mood,
+            first: Vec<$first>,
         }
     };
-    ($outer:ident $inner:ident $($rest:ident)*) => {
+    ($first:ident; $outer:ident $inner:ident $($rest:ident)*) => {
         #[derive(NetWire)]
         struct $outer {
             mood: Mood,
             inner: $inner,
         }
-        nested!($inner $($rest)*);
+        nested!($first; $inner $($rest)*);
     };
 }
 
 nested!(
+    N01;
     N01 N02 N03 N04 N05 N06 N07 N08 N09 N10 N11 N12 N13 N14 N15 N16
     N17 N18 N19 N20 N21 N22 N23 N24 N25 N26 N27 N28 N29 N30 N31 N32
+    N33 N34 N35 N36 N37 N38 N39 N40
 );
 
 #[test]
-fn as_many_different_structs_as_the_cap_nest_in_one_argument() {
-    assert_eq!(acacia_net::rpc::wire::MAX_STRUCT_NESTING, 32);
+fn structs_nest_without_a_cap_and_a_repeat_counts_every_struct_between() {
     let mood = "Mood:enum<Calm=1,Sleepy=2,Angry=4>";
     let expected = format!(
-        "acacia.rpc:{}struct<{mood}>{}",
-        format!("struct<{mood},Inner:").repeat(31),
-        ">".repeat(31)
+        "acacia.rpc:{}struct<{mood},First:seq<back<39>>>{}",
+        format!("struct<{mood},Inner:").repeat(39),
+        ">".repeat(39)
     );
     assert_eq!(rpc(&[shape::<N01>()]).0, expected);
 }
@@ -458,7 +461,7 @@ fn a_user_type_named_like_an_engine_type_names_its_own_layout() {
         rpc_signature_text(&[shape::<user::Plot>()]),
         "acacia.rpc:struct<At:struct<X:i32>>"
     );
-    let plot = Plotter::RPC_METHODS
+    let plot = Plotter::rpc_methods()
         .iter()
         .find(|method| method.id == method_id("Game.Plotter::Plot"))
         .unwrap();

@@ -381,7 +381,7 @@ impl<T: crate::rpc::ScriptRpcMethods + 'static> RpcSlot for Probe<T> {
         &'static [crate::rpc::ScriptRpcMethod],
         Option<crate::rpc::RpcThunk>,
     ) {
-        (T::RPC_METHODS, Some(rpc_thunk::<T>))
+        (T::rpc_methods(), Some(rpc_thunk::<T>))
     }
 }
 

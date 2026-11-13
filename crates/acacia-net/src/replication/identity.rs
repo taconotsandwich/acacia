@@ -47,7 +47,7 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
         if !self.has::<T>() {
             return None;
         }
-        let script_type = T::RPC_METHODS.first()?.script_type;
+        let script_type = T::rpc_methods().first()?.script_type;
         let entity = self.entity();
         let component = self
             .resource::<super::script::NativeScriptReplication>()?

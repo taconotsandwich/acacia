@@ -305,7 +305,7 @@ fn ready_pair() -> (Fixture, Fixture, Entity, Entity) {
 #[test]
 fn generated_rpc_metadata_and_postcard_arguments_match_the_managed_contract() {
     use acacia_script_rs::rpc::ScriptRpcMethods;
-    let method = Player::RPC_METHODS
+    let method = Player::rpc_methods()
         .iter()
         .find(|method| method.id == method_id("Game.Player::Apply"))
         .unwrap();

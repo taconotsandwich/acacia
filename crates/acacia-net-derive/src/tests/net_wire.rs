@@ -41,24 +41,22 @@ fn signatures_use_the_c_sharp_names_and_values() {
         .unwrap()
         .to_string()
         .replace(":: acacia_net :: rpc :: wire :: ", "");
-    // One impl per level, each holding the fields one level down, with
-    // `Self` named as the struct, since the static that holds the shape
-    // cannot name it.
-    assert_eq!(expanded.matches("impl NetWire < Up <").count(), 33);
+    // One impl, whose static names each field's shape by its function,
+    // with `Self` named as the struct, since the static cannot name it.
+    assert_eq!(expanded.matches("impl NetWire for Node").count(), 1);
     for field in [
-        "(\"Value\" , < i32 as NetWire < Floor >> :: SHAPE)",
-        "(\"Kids\" , < Vec < Node > as NetWire < Floor >> :: SHAPE)",
-        "(\"Parent\" , < Option < Box < Node > > as NetWire < Floor >> :: SHAPE)",
+        "(\"Value\" , < i32 as NetWire > :: shape)",
+        "(\"Kids\" , < Vec < Node > as NetWire > :: shape)",
+        "(\"Parent\" , < Option < Box < Node > > as NetWire > :: shape)",
     ] {
         assert!(expanded.contains(field), "{field}: {expanded}");
     }
-    assert!(expanded.contains("static SHAPE"), "{expanded}");
     assert!(
-        expanded.contains("const _ : bool = reaches_itself (< Node as NetWire > :: SHAPE)"),
+        expanded.contains("static __SHAPE : WireStruct = WireStruct :: new"),
         "{expanded}"
     );
     assert!(
-        expanded.contains("RecursionGuard :: enter_struct :: < Self >"),
+        expanded.contains("RecursionGuard :: enter_struct (& __SHAPE)"),
         "{expanded}"
     );
     let mode = syn::parse_quote! {

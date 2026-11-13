@@ -184,7 +184,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 ));
             }
             // The argument's own NetWire impl names it, whatever it is called.
-            shapes.push(quote!(<#ty as ::acacia_net::rpc::wire::NetWire>::SHAPE));
+            shapes.push(quote!(<#ty as ::acacia_net::rpc::wire::NetWire>::shape()));
             args.push(pattern.ident.clone());
             types.push(argument.ty.clone());
         }
@@ -292,10 +292,16 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             "network_methods requires at least one RPC handler",
         ));
     }
+    let count = metadata.len();
     Ok(quote! {
         #item
         impl ::acacia_script_rs::rpc::ScriptRpcMethods for #script_type {
-            const RPC_METHODS: &'static [::acacia_script_rs::rpc::ScriptRpcMethod] = &[#(#metadata),*];
+            fn rpc_methods() -> &'static [::acacia_script_rs::rpc::ScriptRpcMethod] {
+                // Each signature id is built from the argument shapes once.
+                static METHODS: ::std::sync::LazyLock<[::acacia_script_rs::rpc::ScriptRpcMethod; #count]> =
+                    ::std::sync::LazyLock::new(|| [#(#metadata),*]);
+                &*METHODS
+            }
             fn invoke_rpc(
                 &mut self, ctx: &mut ::acacia_script_rs::ScriptCtx<'_>, method: u64, arguments: &[u8],
             ) -> Result<(), ::acacia_script_rs::rpc::ScriptRpcInvocationError> {
