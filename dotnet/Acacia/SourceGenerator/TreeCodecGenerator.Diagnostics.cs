@@ -17,5 +17,20 @@ namespace Acacia.SourceGenerator
                 .Where(model => model.DataAsset && model.Owned && model.Problem != null)
                 .OrderBy(model => model.Canonical, StringComparer.Ordinal)
                 .Select(model => SerializationDiagnostics.For(model.Problem!, model.Symbol, "a data asset"));
+
+        /// <summary>
+        /// One error per type declared in the compilation whose <c>[Version]</c> is below 1: its
+        /// codec would store a <c>$version</c> that no read accepts.
+        /// </summary>
+        private static IEnumerable<Diagnostic> VersionDiagnostics(IEnumerable<ObjectModel> objects) =>
+            objects
+                .Where(model => model.Owned && model.Version < 1)
+                .OrderBy(model => model.Canonical, StringComparer.Ordinal)
+                .Select(model => Diagnostic.Create(
+                    SerializationDiagnostics.UnstorableTypeRule,
+                    model.Symbol.Locations.FirstOrDefault() ?? Location.None,
+                    model.Symbol.ToDisplayString(),
+                    model.DataAsset ? "a data asset" : IsWindow(model.Symbol) ? "editor window state" : "a value tree",
+                    "the type's [Version] must be at least 1"));
     }
 }

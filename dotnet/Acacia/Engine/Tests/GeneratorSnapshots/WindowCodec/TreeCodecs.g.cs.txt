@@ -42,6 +42,8 @@ namespace Acacia.Generated
 
         private static void R_0(ref global::SnapshotEditor.Cursor value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
+            if (!r.Version(table, 1, out _))
+                return;
             int found = reserved;
             object v;
             if (table.TryGetValue("Column", out v))
@@ -113,6 +115,8 @@ namespace Acacia.Generated
 
         private static void R_1(ref global::SnapshotEditor.Inspector value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
+            if (!r.Version(table, 1, out _))
+                return;
             int found = reserved;
             object v;
             if (table.TryGetValue("Count", out v))
@@ -274,6 +278,8 @@ namespace Acacia.Generated
 
         private static void R_2(ref global::SnapshotEditor.Node value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
+            if (!r.Version(table, 1, out _))
+                return;
             int found = reserved;
             object v;
             if (table.TryGetValue("Label", out v))

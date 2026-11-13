@@ -44,6 +44,10 @@ public static class BinaryValueReader
     internal const byte TagArray = 5;
     internal const byte TagTable = 6;
 
+    // The string length bit a packed scene entry sets to index its string table instead, as
+    // acacia_binary::binary_value::VALUE_REFERENCE_BIT.
+    private const uint StringTableReferenceBit = 1u << 31;
+
     /// <summary>Whether <paramref name="payload"/> begins with the binary <c>AVAL</c> value magic.</summary>
     public static bool StartsWithMagic(ReadOnlySpan<byte> payload) => payload.StartsWith(Magic);
 
@@ -148,7 +152,11 @@ public static class BinaryValueReader
 
     private static ReadOnlySpan<byte> ReadStr32Bytes(ReadOnlySpan<byte> bytes, ref int pos)
     {
+        int lengthPosition = pos;
         uint length = ReadU32(bytes, ref pos);
+        if ((length & StringTableReferenceBit) != 0)
+            throw new FormatException(
+                $"Binary value: byte {lengthPosition}: string table references are only valid inside packed scene entries.");
         if (length > (uint)(bytes.Length - pos))
             throw new FormatException("Binary value: string length exceeds buffer.");
 

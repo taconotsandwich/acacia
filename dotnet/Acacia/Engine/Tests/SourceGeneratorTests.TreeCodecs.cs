@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -116,6 +117,31 @@ public partial class SourceGeneratorTests
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.DoesNotContain("SnapshotTree.Opaque", source, StringComparison.Ordinal);
         Assert.Contains("TreeSerializer.Register<global::SnapshotTree.Range<int>>", source, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("[Serializable, Version(0)] public sealed class Stat { public int value; }", "Stat", "a value tree")]
+    [InlineData("[Version(-2)] public sealed class Weapon : AcaciaData { public int Level; }", "Weapon", "a data asset")]
+    public void TreeCodecs_AVersionBelowOneIsAnErrorAtTheType(string declaration, string type, string storage)
+    {
+        string source = $$"""
+            using System;
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                {{declaration}}
+            }
+            """;
+
+        RunTreeCodecGenerator(source, out _, out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic error = Assert.Single(diagnostics);
+        Assert.Equal(("ACASER005", DiagnosticSeverity.Error), (error.Id, error.Severity));
+        Assert.Equal(
+            $"'Game.{type}' cannot be stored as {storage}: the type's [Version] must be at least 1",
+            error.GetMessage(CultureInfo.InvariantCulture));
+        Assert.Equal(type, LocationText(error));
     }
 
     [Fact]

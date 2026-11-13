@@ -48,14 +48,26 @@ public sealed class ReloadStateAfter
     [Reference] public ITreeAbility? Second;
 }
 
+/// <summary>Script state the snapshot stores at version 2.</summary>
+[Serializable, Version(2)]
+public sealed class ReloadNewerStateBefore
+{
+    public int Kept;
+}
+
+/// <summary>The same state after a rebuild that went back to version 1.</summary>
+[Serializable]
+public sealed class ReloadNewerStateAfter
+{
+    public int Kept = 5;
+}
+
 internal partial class ReloadMoverBefore : AcaciaScript
 {
-    internal ReloadStateBefore State { get; } = new();
 }
 
 internal partial class ReloadMoverAfter : AcaciaScript
 {
-    internal ReloadStateAfter State { get; } = new();
 }
 
 /// <summary>
@@ -153,27 +165,44 @@ public class ReloadLenientTests
         Assert.Same(head, tail.next);
     }
 
+    [Fact]
+    public void Reload_KeepsTheInitializersOfAStateStoredAtANewerVersion()
+    {
+        ReloadNewerStateAfter state = Reload<ReloadNewerStateBefore, ReloadNewerStateAfter>(before => before.Kept = 11);
+
+        Assert.Equal(5, state.Kept);
+    }
+
+    private static ReloadStateAfter Reload(Action<ReloadStateBefore> arrange) =>
+        Reload<ReloadStateBefore, ReloadStateAfter>(arrange);
+
     /// <summary>
-    /// Snapshots a <see cref="ReloadMoverBefore"/> through the bridge, swaps the old module for
-    /// the rebuilt one as an assembly reload does, and reads the snapshot into a fresh
+    /// Snapshots a <see cref="ReloadMoverBefore"/> holding a <typeparamref name="TBefore"/>
+    /// through the bridge, swaps the old module for the rebuilt one as an assembly reload does,
+    /// and reads the snapshot into the <typeparamref name="TAfter"/> of a fresh
     /// <see cref="ReloadMoverAfter"/> on the same entity.
     /// </summary>
-    private static ReloadStateAfter Reload(Action<ReloadStateBefore> arrange)
+    private static TAfter Reload<TBefore, TAfter>(Action<TBefore> arrange)
+        where TBefore : class, new()
+        where TAfter : class, new()
     {
         ScriptSerializer.ClearGeneratedBindings();
         try
         {
-            Register<ReloadMoverBefore, ReloadStateBefore>("BeforeRebuild", mover => mover.State);
+            var beforeState = new TBefore();
+            Register<ReloadMoverBefore, TBefore>("BeforeRebuild", beforeState);
             ReloadMoverBefore before = Bind(new ReloadMoverBefore());
-            arrange(before.State);
+            arrange(beforeState);
             byte[] snapshot = SerializeThroughBridge();
             GC.KeepAlive(before);
 
             ScriptSerializer.ClearGeneratedBindings();
-            Register<ReloadMoverAfter, ReloadStateAfter>("AfterRebuild", mover => mover.State);
+            var afterState = new TAfter();
+            Register<ReloadMoverAfter, TAfter>("AfterRebuild", afterState);
             ReloadMoverAfter after = Bind(new ReloadMoverAfter());
             DeserializeThroughBridge(snapshot);
-            return after.State;
+            GC.KeepAlive(after);
+            return afterState;
         }
         finally
         {
@@ -181,16 +210,16 @@ public class ReloadLenientTests
         }
     }
 
-    private static void Register<TMover, TState>(string module, Func<TMover, TState> state)
+    private static void Register<TMover, TState>(string module, TState state)
         where TMover : AcaciaScript
         where TState : class =>
         ScriptSerializer.RegisterGeneratedModule(
             module,
             new[] { MoverName },
-            script => TreeSerializer.WriteTable(state((TMover)script)),
-            (script, table, mode) =>
+            _ => TreeSerializer.WriteTable(state),
+            (_, table, mode) =>
             {
-                TState value = state((TMover)script);
+                TState value = state;
                 TreeSerializer.ReadInto(ref value, table, mode);
             },
             script => script is TMover ? MoverName : null);

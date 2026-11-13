@@ -38,7 +38,8 @@ public readonly ref struct StoredFields
     /// <typeparamref name="T"/> field uses. False when the key is missing or its value does not
     /// convert. <typeparamref name="T"/> is a type a tree field can hold; the source generator
     /// emits a reader for each type a call names, and a type argument left open at the call
-    /// reads only a type with a registered tree codec.
+    /// reads only a type with a registered tree codec. A <c>[Reference]</c> object, stored in
+    /// full or as a <c>$ref</c>, reads as the one instance the rest of the tree shares.
     /// </summary>
     /// <exception cref="InvalidOperationException">No reader exists for <typeparamref name="T"/>.</exception>
     public bool TryGet<T>(string name, [MaybeNullWhen(false)] out T value)
@@ -52,7 +53,7 @@ public readonly ref struct StoredFields
         }
         try
         {
-            value = read(node, _reader.Strict());
+            value = _reader.ReadStored(node, read);
             return true;
         }
         catch (Exception error) when (TreeReader.IsValueError(error))

@@ -10,8 +10,9 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// ACASER003 for each old name <c>[FormerlyNamed]</c> gives that something else already
         /// has, or that an earlier declaration claims: on a stored field, another stored field of
-        /// the type; on a type, another type declared in the compilation; on an enum member,
-        /// another member. A read leaves such a name out, so the trees it names would not load.
+        /// the type; on a type, another type declared in the compilation or in an assembly it
+        /// references; on an enum member, another member. A read leaves such a name out, so the
+        /// trees it names would not load.
         /// </summary>
         private static IEnumerable<Diagnostic> FormerNameDiagnostics(Compilation compilation, IEnumerable<ObjectModel> objects)
         {
@@ -33,7 +34,20 @@ namespace Acacia.SourceGenerator
             List<INamedTypeSymbol> types = BehaviourRegistrationGenerator.TreeReferenceModel.CompilationTypes(compilation)
                 .OrderBy(type => type.CanonicalName(), StringComparer.Ordinal)
                 .ToList();
-            CheckClaims(types, Head, (type, name) => diagnostics.Add(FormerNameInUse(type, Location.None, name)));
+            var claimed = new HashSet<string>(StringComparer.Ordinal);
+            CheckClaims(types, Head, (type, name) =>
+            {
+                claimed.Add(type.ToDisplayString() + "\u001f" + name);
+                diagnostics.Add(FormerNameInUse(type, Location.None, name));
+            });
+            foreach (INamedTypeSymbol type in types)
+            {
+                foreach (string name in GeneratorTypes.FormerNames(type.OriginalDefinition).Distinct(StringComparer.Ordinal))
+                {
+                    if (!claimed.Contains(type.ToDisplayString() + "\u001f" + name) && IsReferencedTypeName(compilation, name))
+                        diagnostics.Add(FormerNameInUse(type, Location.None, name));
+                }
+            }
             foreach (INamedTypeSymbol type in types.Where(type => type.TypeKind == TypeKind.Enum))
             {
                 CheckClaims(
@@ -64,10 +78,34 @@ namespace Acacia.SourceGenerator
             }
         }
 
+        /// <summary>
+        /// True when a type in an assembly <paramref name="compilation"/> references has the full
+        /// name <paramref name="name"/>, of any generic arity.
+        /// </summary>
+        private static bool IsReferencedTypeName(Compilation compilation, string name)
+        {
+            string[] parts = name.Split('.');
+            IEnumerable<INamespaceOrTypeSymbol> scopes = new INamespaceOrTypeSymbol[] { compilation.GlobalNamespace };
+            for (int i = 0; i < parts.Length - 1; i++)
+            {
+                string part = parts[i];
+                scopes = scopes.SelectMany(scope => scope.GetMembers(part).OfType<INamespaceOrTypeSymbol>()).ToList();
+            }
+            return scopes
+                .SelectMany(scope => scope.GetTypeMembers(parts[parts.Length - 1]))
+                .Any(type => !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly));
+        }
+
         private static Diagnostic FormerNameInUse(ISymbol symbol, Location fallback, string name)
         {
             Location location = SourceLocation(symbol);
-            return Diagnostic.Create(SerializationDiagnostics.FormerNameInUseRule, location == Location.None ? fallback : location, name);
+            string kind = symbol switch
+            {
+                INamedTypeSymbol => "type",
+                IFieldSymbol { ContainingType: { TypeKind: TypeKind.Enum } } => "enum member",
+                _ => "field",
+            };
+            return Diagnostic.Create(SerializationDiagnostics.FormerNameInUseRule, location == Location.None ? fallback : location, name, kind);
         }
 
         /// <summary>The full name of <paramref name="type"/> without type arguments, as an old full name gives one.</summary>

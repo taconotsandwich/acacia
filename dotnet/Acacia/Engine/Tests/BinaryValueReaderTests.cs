@@ -204,6 +204,23 @@ public class BinaryValueReaderTests
     }
 
     [Fact]
+    public void Parse_AStringTableReferenceIsAnError()
+    {
+        // A packed scene entry may store a string as an index into its string table, with the
+        // top bit of the length word set; a value tree has no string table.
+        byte[] payload = Header()
+            .Concat(new byte[] { TagTable }).Concat(U32(1))
+            .Concat(Str32("type")).Concat(new byte[] { TagString }).Concat(U32(0x8000_0003))
+            .ToArray();
+
+        var error = Assert.Throws<FormatException>(() => BinaryValueReader.Parse(payload));
+
+        Assert.Equal(
+            $"Binary value: byte {payload.Length - 4}: string table references are only valid inside packed scene entries.",
+            error.Message);
+    }
+
+    [Fact]
     public void Parse_DatetimeTagReadsItsTextAsRustEncodesIt()
     {
         // Rust stores a datetime as its text; the reader keeps it apart from a string so it

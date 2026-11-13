@@ -35,7 +35,7 @@ namespace Acacia.SourceGenerator
             new DiagnosticDescriptor(
                 "ACASER003",
                 "[FormerlyNamed] name is already in use",
-                "'[FormerlyNamed]' name '{0}' is already used by another field or type",
+                "'[FormerlyNamed]' name '{0}' is already used by another {1}",
                 Category,
                 DiagnosticSeverity.Error,
                 isEnabledByDefault: true);

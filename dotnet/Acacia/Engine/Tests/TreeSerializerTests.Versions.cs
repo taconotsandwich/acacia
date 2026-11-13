@@ -45,6 +45,13 @@ public struct TreeStat
     public int bonus;
 }
 
+/// <summary>Version 1 and drops the keys it does not know, but not a newer <c>$version</c>.</summary>
+[Serializable, IgnoreUnknownKeys]
+public sealed class TreeLoose
+{
+    public int value = 7;
+}
+
 /// <summary>Version 1 with <see cref="IUpgradable"/>, upgraded in place as a struct root.</summary>
 [Serializable]
 public struct TreeKeeper : IUpgradable
@@ -162,6 +169,25 @@ public partial class TreeSerializerTests
         var error = Assert.Throws<TreeValueException>(() => Read<TreeQuiet>(table, TreeLoadMode.Strict));
 
         Assert.Equal(("$version", "version 2 is newer than 1, the newest this build reads."), (error.Path, error.Detail));
+    }
+
+    [Fact]
+    public void Versions_ATypeThatIgnoresUnknownKeysStillRejectsANewerStoredVersion()
+    {
+        var table = new Dictionary<string, object> { ["$version"] = 2L, ["value"] = 1L };
+
+        var error = Assert.Throws<TreeValueException>(() => Read<TreeLoose>(table, TreeLoadMode.Strict));
+
+        Assert.Equal(("$version", "version 2 is newer than 1, the newest this build reads."), (error.Path, error.Detail));
+    }
+
+    [Fact]
+    public void Versions_ANewerStoredVersionKeepsAnUnversionedTypesInitializersInLenientMode()
+    {
+        var table = new Dictionary<string, object> { ["$version"] = 2L, ["value"] = 3L };
+
+        Assert.Equal(1, Read<TreeQuiet>(table, TreeLoadMode.Lenient).value);
+        Assert.Equal(7, Read<TreeLoose>(table, TreeLoadMode.Lenient).value);
     }
 
     [Fact]

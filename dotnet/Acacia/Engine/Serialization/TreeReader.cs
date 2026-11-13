@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace Acacia.Engine.Serialization;
@@ -19,12 +20,20 @@ public sealed class TreeReader
     /// <summary>The key that names a <c>[Reference]</c> object's implementation in a data asset.</summary>
     internal const string DataTypeKey = "type";
 
-    private readonly Dictionary<long, object> _objects = new();
+    private readonly ReferenceGraph _graph;
 
-    internal TreeReader(TreeLoadMode mode) => Mode = mode;
+    /// <summary>A read of the tree <paramref name="root"/>, where a <c>$ref</c> may name an object stored anywhere in it.</summary>
+    internal TreeReader(TreeLoadMode mode, Dictionary<string, object> root, bool dataAsset = false)
+        : this(mode, dataAsset, new ReferenceGraph(root))
+    {
+    }
 
-    internal TreeReader(TreeLoadMode mode, bool dataAsset)
-        : this(mode) => DataAsset = dataAsset;
+    private TreeReader(TreeLoadMode mode, bool dataAsset, ReferenceGraph graph)
+    {
+        Mode = mode;
+        DataAsset = dataAsset;
+        _graph = graph;
+    }
 
     public TreeLoadMode Mode { get; }
 
@@ -51,10 +60,10 @@ public sealed class TreeReader
         where T : IUpgradable => value.Upgrade(fromVersion, new StoredFields(table, this, readers, reference));
 
     /// <summary>
-    /// The version a versioned type's <paramref name="table"/> was stored at: its
-    /// <c>$version</c>, or 1 when none is stored. A version that is not a positive integer, or
-    /// one newer than <paramref name="current"/>, fails a strict read at <c>$version</c>; a
-    /// lenient read returns false, and the value keeps what it held.
+    /// The version a type's <paramref name="table"/> was stored at: its <c>$version</c>, or 1
+    /// when none is stored. A version that is not a positive integer, or one newer than
+    /// <paramref name="current"/>, fails a strict read at <c>$version</c>; a lenient read
+    /// returns false, and the value keeps what it held.
     /// </summary>
     public bool Version(Dictionary<string, object> table, int current, out int version)
     {
@@ -97,8 +106,8 @@ public sealed class TreeReader
 
     /// <summary>
     /// Ends an object's table. <paramref name="found"/> counts the keys the read used; any
-    /// other key is unknown, an error in strict mode and dropped in lenient mode. On a type
-    /// that reads no <c>$version</c>, a stored one must be 1.
+    /// other key is unknown, an error in strict mode and dropped in lenient mode, except
+    /// <c>$version</c>, which <see cref="Version"/> has read.
     /// <paramref name="reference"/> marks a <c>[Reference]</c> object, whose <c>$id</c> and
     /// <c>$type</c> keys, or <c>type</c> key in a data asset, are counted in <paramref name="found"/>.
     /// </summary>
@@ -110,17 +119,31 @@ public sealed class TreeReader
         {
             if (Array.IndexOf(known, key) >= 0)
                 continue;
+            if (key == TreeWriter.VersionKey)
+                continue;
             if (reference && (DataAsset ? key == DataTypeKey : key is TreeWriter.IdKey or TreeWriter.TypeKey))
                 continue;
-            if (key != TreeWriter.VersionKey)
-                throw new TreeValueException(key, "unknown key.");
-            if (VersionProblem(table[key], 1, out _) is { } problem)
-                throw new TreeValueException(key, problem);
+            throw new TreeValueException(key, "unknown key.");
         }
     }
 
-    /// <summary>A reader with this one's kind of tree that reads strictly, for <see cref="StoredFields.TryGet{T}"/>.</summary>
-    internal TreeReader Strict() => new(TreeLoadMode.Strict, DataAsset);
+    /// <summary>
+    /// Reads <paramref name="node"/> strictly for <see cref="StoredFields.TryGet{T}"/>, sharing this
+    /// read's <c>[Reference]</c> objects. A read that fails forgets the objects it registered.
+    /// </summary>
+    internal T ReadStored<T>(object node, Func<object, TreeReader, T> read)
+    {
+        int registered = _graph.Count;
+        try
+        {
+            return read(node, new TreeReader(TreeLoadMode.Strict, DataAsset, _graph));
+        }
+        catch (Exception error) when (IsValueError(error))
+        {
+            _graph.Rollback(registered);
+            throw;
+        }
+    }
 
     private static string? VersionProblem(object stored, int current, out int version)
     {
@@ -201,34 +224,60 @@ public sealed class TreeReader
 
     // [Reference] graphs. The first occurrence of an object is a table with `$type`, the
     // canonical name of its runtime type, and `$id`, optional when nothing refers back to it;
-    // a later occurrence is `{"$ref": id}`.
+    // a later occurrence is `{"$ref": id}`. Ids count in the writer's field order, which an
+    // older build may not share, so a `$ref` may come before its `$id` in this build's order.
 
     /// <summary>
-    /// Resolves a <c>$ref</c> table to the object it names. False when the table is not a
-    /// <c>$ref</c>. An unknown id, or an object that is not a <typeparamref name="T"/>, is an
-    /// error in strict mode and null in lenient mode. A data asset holds a tree, so there a
-    /// <c>$ref</c> or <c>$id</c> key is an error.
+    /// Resolves a <c>[Reference]</c> table that names an object already read: a <c>$ref</c>, or
+    /// the first occurrence a <c>$ref</c> before it was read from. False when the table is to be
+    /// read; a <c>$ref</c> to an object not read yet sets <paramref name="table"/> to the first
+    /// occurrence that holds its <c>$id</c>, anywhere in the tree. An id the tree does not hold,
+    /// or an object that is not a <typeparamref name="T"/>, is an error in strict mode and null
+    /// in lenient mode. A data asset holds a tree, so there a <c>$ref</c> or <c>$id</c> key is an error.
     /// </summary>
-    public bool TryResolve<T>(Dictionary<string, object> table, string contract, out T? target) where T : class
+    public bool TryResolve<T>(ref Dictionary<string, object> table, string contract, out T? target) where T : class
     {
         target = null;
         if (DataAsset)
             return RequireTree(table);
         if (!table.TryGetValue(TreeWriter.RefKey, out object? idValue))
-            return false;
+        {
+            return table.TryGetValue(TreeWriter.IdKey, out object? own) && own is long ownId &&
+                _graph.TryGet(ownId, out object? read, out Dictionary<string, object>? source) &&
+                ReferenceEquals(source, table) &&
+                Resolved(read, TreeWriter.IdKey, ownId, contract, out target);
+        }
         if (table.Count != 1)
             throw new FormatException("A '$ref' table holds no other keys.");
         long id = DataValueReader.ToInt64(idValue);
-        if (!_objects.TryGetValue(id, out object? found))
-            return Mode == TreeLoadMode.Lenient
-                ? true
-                : throw new FormatException($"'$ref' {id.ToString(CultureInfo.InvariantCulture)} names no object read before it.");
+        if (_graph.TryGet(id, out object? found, out _))
+            return Resolved(found, TreeWriter.RefKey, id, contract, out target);
+        if (_graph.Site(id) is { } site)
+        {
+            table = site;
+            return false;
+        }
+        return Mode == TreeLoadMode.Lenient
+            ? true
+            : throw new FormatException($"'$ref' {id.ToString(CultureInfo.InvariantCulture)} names no object in the tree.");
+    }
+
+    private bool Resolved<T>(object found, string key, long id, string contract, out T? target) where T : class
+    {
         target = found as T;
         if (target is null && Mode == TreeLoadMode.Strict)
             throw new FormatException(
-                $"'$ref' {id.ToString(CultureInfo.InvariantCulture)} names a '{found.GetType().FullName}', which is not a '{contract}'.");
+                $"'{key}' {id.ToString(CultureInfo.InvariantCulture)} names a '{found.GetType().FullName}', which is not a '{contract}'.");
         return true;
     }
+
+    /// <summary>
+    /// True when <paramref name="node"/> holds a <c>[Reference]</c> object: a <c>$ref</c>, or a
+    /// first occurrence, which names its implementation with <c>$type</c>, or <c>type</c> in a data asset.
+    /// </summary>
+    public bool IsReference(object node) =>
+        node is Dictionary<string, object> table &&
+        (DataAsset ? table.ContainsKey(DataTypeKey) : table.ContainsKey(TreeWriter.RefKey) || table.ContainsKey(TreeWriter.TypeKey));
 
     /// <summary>
     /// The canonical type name of a <c>[Reference]</c> object's first occurrence. A data asset
@@ -269,7 +318,7 @@ public sealed class TreeReader
         long id = DataValueReader.ToInt64(idValue);
         if (id <= 0)
             throw new FormatException($"'$id' must be positive, found {id.ToString(CultureInfo.InvariantCulture)}.");
-        if (!_objects.TryAdd(id, value))
+        if (!_graph.TryAdd(id, value, table))
             throw new FormatException($"'$id' {id.ToString(CultureInfo.InvariantCulture)} appears twice.");
         return 2;
     }
@@ -310,4 +359,75 @@ public sealed class TreeReader
         Dictionary<string, object> => "a table",
         _ => value.GetType().Name,
     };
+
+    /// <summary>
+    /// The <c>[Reference]</c> objects of one value-tree read, shared by every reader of that tree:
+    /// each object read so far under its <c>$id</c>, with the table it was read from, and, built on
+    /// the first <c>$ref</c> that names no object read yet, the table that holds each <c>$id</c>.
+    /// </summary>
+    private sealed class ReferenceGraph(Dictionary<string, object> root)
+    {
+        private readonly Dictionary<long, (object Value, Dictionary<string, object> Table)> _objects = new();
+        private readonly List<long> _order = new();
+        private Dictionary<long, Dictionary<string, object>>? _sites;
+
+        /// <summary>How many objects are registered.</summary>
+        public int Count => _order.Count;
+
+        public bool TryGet(long id, [MaybeNullWhen(false)] out object value, [MaybeNullWhen(false)] out Dictionary<string, object> table)
+        {
+            bool found = _objects.TryGetValue(id, out (object Value, Dictionary<string, object> Table) entry);
+            (value, table) = entry;
+            return found;
+        }
+
+        /// <summary>Registers <paramref name="value"/>, read from <paramref name="table"/>; false when the id is taken.</summary>
+        public bool TryAdd(long id, object value, Dictionary<string, object> table)
+        {
+            if (!_objects.TryAdd(id, (value, table)))
+                return false;
+            _order.Add(id);
+            return true;
+        }
+
+        /// <summary>Forgets the objects registered after the first <paramref name="count"/>.</summary>
+        public void Rollback(int count)
+        {
+            for (int index = _order.Count - 1; index >= count; index--)
+                _objects.Remove(_order[index]);
+            _order.RemoveRange(count, _order.Count - count);
+        }
+
+        /// <summary>
+        /// The table anywhere in the tree whose <c>$id</c> is <paramref name="id"/>, or null.
+        /// Two tables with one <c>$id</c> are an error.
+        /// </summary>
+        public Dictionary<string, object>? Site(long id)
+        {
+            if (_sites is null)
+            {
+                var sites = new Dictionary<long, Dictionary<string, object>>();
+                Collect(root, sites);
+                _sites = sites;
+            }
+            return _sites.TryGetValue(id, out Dictionary<string, object>? site) ? site : null;
+        }
+
+        private static void Collect(object node, Dictionary<long, Dictionary<string, object>> sites)
+        {
+            switch (node)
+            {
+                case Dictionary<string, object> table:
+                    if (table.TryGetValue(TreeWriter.IdKey, out object? id) && id is long number && !sites.TryAdd(number, table))
+                        throw new FormatException($"'$id' {number.ToString(CultureInfo.InvariantCulture)} appears twice.");
+                    foreach (object value in table.Values)
+                        Collect(value, sites);
+                    break;
+                case List<object> items:
+                    foreach (object item in items)
+                        Collect(item, sites);
+                    break;
+            }
+        }
+    }
 }

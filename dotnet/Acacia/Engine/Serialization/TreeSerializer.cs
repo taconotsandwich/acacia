@@ -70,7 +70,7 @@ public static class TreeSerializer
         Codec<T> codec = For<T>();
         if (value is null)
             value = Create(codec);
-        codec.Read(ref value, table, new TreeReader(TreeLoadMode.Strict, dataAsset: true));
+        codec.Read(ref value, table, new TreeReader(TreeLoadMode.Strict, table, dataAsset: true));
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public static class TreeSerializer
     {
         if (value is null)
             value = Create(codec);
-        codec.Read(ref value, table, new TreeReader(mode));
+        codec.Read(ref value, table, new TreeReader(mode, table));
     }
 
     private static T Create<T>(Codec<T> codec) =>
