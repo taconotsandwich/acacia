@@ -8,7 +8,8 @@ namespace ScriptTestAssembly;
 /// Calls the acacia-dylib <c>test-plugin</c> fixture from a game script, both with
 /// hand-written imports and through its generated bindings, so each resolves through
 /// whatever the host registered for the plugin. Also reads back the error the plugin
-/// reports through the engine.
+/// reports through the engine, and checks that the engine refuses bindings from
+/// another version of the plugin's API file.
 /// </summary>
 public partial class NativePluginImportProbe : AcaciaScript, IAwake
 {
@@ -20,9 +21,18 @@ public partial class NativePluginImportProbe : AcaciaScript, IAwake
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int record_error();
 
+    // Bindings from another version of the plugin's API file, under an import key
+    // of their own so the check refuses only them.
+    [LibraryImport(MismatchedLibrary, EntryPoint = "add")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial long mismatched_add(int a, int b);
+
+    private const string MismatchedLibrary = "test_plugin_mismatched";
+
     public int Sum;
     public int GeneratedValue;
     public int ErrorRead;
+    public int MismatchRefused;
 
     /// <summary>
     /// Calls the plugin's <c>add</c> for a host that reaches this assembly directly
@@ -50,5 +60,20 @@ public partial class NativePluginImportProbe : AcaciaScript, IAwake
             && PluginError.GetLastError("test_plugin") == "test-plugin failure"
             ? 1
             : 0;
+
+        NativePluginSignatures.Require(
+            typeof(NativePluginImportProbe).Assembly,
+            MismatchedLibrary,
+            "test_plugin",
+            ("add", "i64(i32,i32)"));
+        try
+        {
+            mismatched_add(2, 3);
+        }
+        catch (System.InvalidOperationException error)
+            when (error.Message.Contains("call it as `i64(i32,i32)`"))
+        {
+            MismatchRefused = 1;
+        }
     }
 }

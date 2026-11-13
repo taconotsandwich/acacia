@@ -96,6 +96,11 @@ fn managed_play_imports_a_plugin_loaded_before_scripting() {
         1,
         "PluginError should read what the plugin reported"
     );
+    assert_eq!(
+        probe_field(&app, source, &layout, "MismatchRefused"),
+        1,
+        "the import resolver should refuse bindings whose signature the plugin doesn't export"
+    );
 
     crate::reload_managed_play(&mut app).unwrap();
     let clone = app
@@ -110,6 +115,7 @@ fn managed_play_imports_a_plugin_loaded_before_scripting() {
         "the reloaded assembly's Awake should reach the plugin too"
     );
     assert_eq!(probe_field(&app, clone, &layout, "ErrorRead"), 1);
+    assert_eq!(probe_field(&app, clone, &layout, "MismatchRefused"), 1);
 
     crate::teardown_managed_play(&mut app.world).unwrap();
 }
