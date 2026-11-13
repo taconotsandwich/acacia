@@ -426,32 +426,6 @@ fn a_struct_that_holds_itself_twice_names_both_repeats() {
     );
 }
 
-/// Holds itself through an `Option` alone, which compiles in Rust but not in
-/// C#, where a struct holds a `Nullable` inline. Its signature id is what
-/// a script's `rpc_methods` builds for an RPC that sends it, so registering
-/// that script panics too.
-#[derive(NetWire, Debug, Clone, PartialEq)]
-struct Chain {
-    next: Option<Box<Chain>>,
-}
-
-#[test]
-fn a_cycle_through_options_alone_has_no_signature_and_no_encoding() {
-    let signature = std::panic::catch_unwind(|| rpc_signature_id(&[shape::<Chain>()]));
-    let encoding = std::panic::catch_unwind(|| {
-        encode_bounded_into_str(&Chain { next: None }, &mut Vec::new())
-    });
-    for panic in [signature.unwrap_err(), encoding.unwrap_err()] {
-        let message = panic.downcast_ref::<String>().unwrap();
-        assert!(
-            message.contains(
-                "wire::Chain` holds itself through an Option alone; a struct cycle must pass through a Vec"
-            ),
-            "{message}"
-        );
-    }
-}
-
 /// A user type that shares glam's name.
 mod user {
     use acacia_net::rpc::wire::NetWire;

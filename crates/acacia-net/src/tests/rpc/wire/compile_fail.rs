@@ -1,12 +1,21 @@
 //! Layouts C# cannot name fail to compile.
 //!
-//! A struct that holds itself through a bare `Box`, which only an `Option`
-//! may hold:
+//! A `Box`, which no NetWire type holds, so a struct holds itself only
+//! through a `Vec`, as every C# struct cycle passes through a list:
 //!
 //! ```compile_fail,E0277
 //! #[derive(acacia_net::rpc::wire::NetWire)]
 //! struct Loop {
 //!     inner: Box<Loop>,
+//! }
+//! ```
+//!
+//! A `Box` inside an `Option` either, as C# holds a `Nullable` inline:
+//!
+//! ```compile_fail,E0277
+//! #[derive(acacia_net::rpc::wire::NetWire)]
+//! struct Chain {
+//!     next: Option<Box<Chain>>,
 //! }
 //! ```
 //!

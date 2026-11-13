@@ -8,8 +8,8 @@
 //! names each field's shape by the function that builds it, so structs may
 //! hold themselves or each other through a `Vec`; a struct that reaches
 //! itself counts its levels and stops past `MAX_RECURSION_DEPTH`. A field
-//! type C# cannot name fails its `NetWire` bound, and a cycle through
-//! `Option`s alone fails as its signature is built. An enum encodes
+//! type C# cannot name, a `Box` among them, fails its `NetWire` bound, so
+//! a struct cannot hold itself any other way. An enum encodes
 //! as the varint u32 of its value and names itself `enum<Name=value,...>`,
 //! sorted by value. With
 //! `#[net_wire(flags)]` the enum is a C# `[Flags]` enum instead: it
@@ -150,9 +150,7 @@ fn expand_struct(
 
             impl #wire::VecElement for #ident {}
 
-            impl #wire::OptionElement for #ident {
-                type Value = Self;
-            }
+            impl #wire::OptionElement for #ident {}
 
             impl #serde::Serialize for #ident {
                 fn serialize<__S: #serde::Serializer>(&self, serializer: __S) -> ::core::result::Result<__S::Ok, __S::Error> {
@@ -236,9 +234,7 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
 
         impl ::acacia_net::rpc::wire::VecElement for #ident {}
 
-        impl ::acacia_net::rpc::wire::OptionElement for #ident {
-            type Value = Self;
-        }
+        impl ::acacia_net::rpc::wire::OptionElement for #ident {}
 
         impl #serde::Serialize for #ident {
             fn serialize<__S: #serde::Serializer>(&self, serializer: __S) -> ::core::result::Result<__S::Ok, __S::Error> {

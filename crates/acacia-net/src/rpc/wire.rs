@@ -10,16 +10,15 @@
 //! name has no impl: a `Vec` holds only a [`VecElement`] and an `Option`
 //! only an [`OptionElement`], so neither holds itself or a `Vec` directly,
 //! an `Option` holds no `String`, as a C# string carries no null on the
-//! wire, and a `Box` goes only inside an `Option`.
+//! wire, and nothing holds a `Box`.
 //! An [`EntityRef`] names a local entity and travels as its network id, so
 //! RPC arguments are encoded with [`encode_with_entities`] and decoded with
 //! [`decode_with_entities`].
 //!
-//! Derived structs may hold themselves or each other, as a tree does, when
-//! the cycle passes through a `Vec`: C# holds a `Nullable` inline, so a
-//! cycle through `Option`s alone is a C# struct layout cycle. No trait bound
-//! sees a cycle, so building the signature panics on one, naming the
-//! struct. The signature names a repeat `back<N>` as C# does, and a struct
+//! Derived structs may hold themselves or each other, as a tree does,
+//! through a `Vec`: with no `Box`, Rust rejects a struct that holds itself
+//! inline, as C# rejects one that holds itself through `Nullable`s alone.
+//! The signature names a repeat `back<N>` as C# does, and a struct
 //! that reaches itself counts its levels as it encodes and decodes, stopping
 //! past [`MAX_RECURSION_DEPTH`], so a deep payload fails instead of
 //! overflowing the stack.
@@ -55,7 +54,7 @@ pub const MAX_RECURSION_DEPTH: usize = 64;
     message = "`{Self}` has no C# layout to send in an RPC",
     label = "does not implement NetWire",
     note = "derive NetWire for a struct with named fields or a fieldless enum",
-    note = "a Box is sent only inside an Option"
+    note = "a Box is never sent: send the value inline; a struct cycle goes through a Vec"
 )]
 pub trait NetWire: Serialize + for<'de> Deserialize<'de> {
     /// How the RPC signature names the type.
@@ -66,22 +65,21 @@ pub trait NetWire: Serialize + for<'de> Deserialize<'de> {
 #[diagnostic::on_unimplemented(
     message = "a Vec of `{Self}` cannot be sent in an RPC",
     label = "not a C# list element",
-    note = "a Vec holds a NetWire type other than a Vec or a Box; C# cannot send a list directly inside a list, so wrap the inner Vec in a struct that derives NetWire"
+    note = "a Vec holds a NetWire type other than a Vec; C# cannot send a list directly inside a list, so wrap the inner Vec in a struct that derives NetWire",
+    note = "a Box is never sent: send the value inline; a struct cycle goes through a Vec"
 )]
 pub trait VecElement: NetWire {}
 
-/// A type a C# `Nullable<T>` can wrap: a [`NetWire`] type other than an
-/// `Option`, a `Vec` or a `String`, or a `Box` of one.
+/// A [`NetWire`] type a C# `Nullable<T>` can wrap: any but an `Option`, a
+/// `Vec` or a `String`.
 #[diagnostic::on_unimplemented(
     message = "an Option of `{Self}` cannot be sent in an RPC",
     label = "not a C# Nullable element",
-    note = "an Option holds a NetWire type other than an Option, a Vec or a String, or a Box of one; C# has no Nullable of a Nullable or of a list",
-    note = "a C# string carries no null on the wire, so an Option<String> has no C# layout; send a String, empty for none"
+    note = "an Option holds a NetWire type other than an Option, a Vec or a String; C# has no Nullable of a Nullable or of a list",
+    note = "a C# string carries no null on the wire, so an Option<String> has no C# layout; send a String, empty for none",
+    note = "a Box is never sent: send the value inline; a struct cycle goes through a Vec"
 )]
-pub trait OptionElement: Serialize + for<'de> Deserialize<'de> {
-    /// The type named inside `option<...>`: `Self`, or what a `Box` holds.
-    type Value: NetWire;
-}
+pub trait OptionElement: NetWire {}
 
 thread_local! {
     static DEPTH: Cell<usize> = const { Cell::new(0) };
@@ -148,9 +146,7 @@ macro_rules! text_types {
 
         impl VecElement for $ty {}
 
-        impl OptionElement for $ty {
-            type Value = Self;
-        }
+        impl OptionElement for $ty {}
     )*};
 }
 pub(crate) use text_types;
@@ -220,13 +216,8 @@ impl<T: VecElement> NetWire for Vec<T> {
 /// A C# `Nullable<T>`.
 impl<T: OptionElement> NetWire for Option<T> {
     fn shape() -> WireShape {
-        WireShape::Option(<T::Value as NetWire>::shape)
+        WireShape::Option(T::shape)
     }
 }
 
 impl<T: OptionElement> VecElement for Option<T> {}
-
-/// The boxed value, as postcard encodes it.
-impl<T: OptionElement> OptionElement for Box<T> {
-    type Value = T::Value;
-}

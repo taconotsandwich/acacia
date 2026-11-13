@@ -9,7 +9,8 @@
 //! exactly as C# does, so it stops at the first repeat.
 //!
 //! C# holds a `Nullable` inline, so a C# struct cycle must pass through a
-//! list or array. No trait bound sees a cycle, so the walk checks that a
+//! list or array. A derived struct can reach itself only through a `Vec`,
+//! but a hand-written shape is not bound by that, so the walk checks that a
 //! `Vec` lies between each repeat and the struct it repeats, and panics
 //! naming the struct when only `Option`s do: an RPC that sends it fails
 //! when its script registers, and the struct fails as it first encodes.

@@ -155,6 +155,4 @@ impl<T: NetFlags> NetWire for Flags<T> {
 
 impl<T: NetFlags> VecElement for Flags<T> {}
 
-impl<T: NetFlags> OptionElement for Flags<T> {
-    type Value = Self;
-}
+impl<T: NetFlags> OptionElement for Flags<T> {}
