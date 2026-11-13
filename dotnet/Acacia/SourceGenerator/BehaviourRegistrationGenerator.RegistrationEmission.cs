@@ -222,6 +222,7 @@ namespace Acacia.SourceGenerator
                 string runtimeName = b.FullyQualifiedName;
                 sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {JsonString(runtimeName)}, 0x{b.CallbackMask:X4}, static () => new {b.CodeQualifiedName}());");
             }
+            AppendScriptMethodTables(sb, behaviours);
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        internal static void RegisterAll()");

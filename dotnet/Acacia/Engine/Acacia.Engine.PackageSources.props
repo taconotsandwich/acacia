@@ -191,6 +191,7 @@
     <Compile Include="ScriptReferenceTransaction.cs" />
     <Compile Include="ScriptRuntime.FieldMap.cs" />
     <Compile Include="ScriptRuntime.Lifecycle.cs" />
+    <Compile Include="ScriptRuntime.Methods.cs" />
     <Compile Include="ScriptRuntime.Registration.cs" />
     <Compile Include="ScriptRuntime.cs" />
     <Compile Include="ScriptThread.cs" />

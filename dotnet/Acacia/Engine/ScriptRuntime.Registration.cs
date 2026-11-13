@@ -208,6 +208,7 @@ public static partial class ScriptRuntime
         s_factoriesById.Clear();
         s_factoriesByName.Clear();
         s_typeIdsByManagedType.Clear();
+        ClearScriptMethods();
         _registrationBatchStarted = false;
     }
 }

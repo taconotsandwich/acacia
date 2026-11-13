@@ -182,7 +182,6 @@ public static partial class PlayModeRuntime
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE
         succeeded &= RunAdministrativeReset(Timeline.TimelineBlendCoordinator.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(Timeline.TimelineRegistry.ResetForPlayExit);
-        succeeded &= RunAdministrativeReset(Timeline.MethodCallBinder.ResetForPlayExit);
 #endif
         succeeded &= RunAdministrativeReset(ScriptRuntime.ClearManagedScriptFactories);
         succeeded &= RunAdministrativeReset(ScriptReferenceRuntime.ResetForReload);
