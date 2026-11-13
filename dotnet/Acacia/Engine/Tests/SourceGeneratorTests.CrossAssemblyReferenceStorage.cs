@@ -9,8 +9,8 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// A reference implementation from another assembly is not woven by its own assembly, so the
 /// consumer generates a storage class with its public stored fields, creates that from the
-/// factory, and registers the copies between the two: a sync of the fields that changed since
-/// the last copy, and a load of every stored field.
+/// factory, and registers the copies between the two: a sync of the fields either side changed
+/// since the last copy, and a load of every stored field.
 /// </summary>
 public partial class SourceGeneratorTests
 {
@@ -49,8 +49,14 @@ public partial class SourceGeneratorTests
             "static (foreign, storage, synced) => { " +
             "if (ScriptReferenceRuntime.ForeignBitsChanged(foreign.Damage, synced.Damage)) " +
             "{ synced.Damage = foreign.Damage; storage.Damage = foreign.Damage; } " +
+            "else { var stored = storage.Damage; " +
+            "if (ScriptReferenceRuntime.ForeignBitsChanged(stored, synced.Damage)) " +
+            "{ synced.Damage = stored; foreign.Damage = stored; } } " +
             "if (ScriptReferenceRuntime.ForeignBitsChanged(foreign.Weight, synced.Weight)) " +
-            "{ synced.Weight = foreign.Weight; storage.Weight = foreign.Weight; } },",
+            "{ synced.Weight = foreign.Weight; storage.Weight = foreign.Weight; } " +
+            "else { var stored = storage.Weight; " +
+            "if (ScriptReferenceRuntime.ForeignBitsChanged(stored, synced.Weight)) " +
+            "{ synced.Weight = stored; foreign.Weight = stored; } } },",
             registration,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -89,7 +95,10 @@ public partial class SourceGeneratorTests
         string registration = GeneratedSource(result, "ReferenceFactoryRegistration.g.cs");
         Assert.Contains(
             "if (ScriptReferenceRuntime.ForeignValueChanged(foreign.Title, synced.Title)) " +
-            "{ synced.Title = foreign.Title; storage.Title = foreign.Title; }",
+            "{ synced.Title = foreign.Title; storage.Title = foreign.Title; } " +
+            "else { var stored = storage.Title; " +
+            "if (ScriptReferenceRuntime.ForeignValueChanged(stored, synced.Title)) " +
+            "{ synced.Title = stored; foreign.Title = stored; } }",
             registration,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -97,7 +106,15 @@ public partial class SourceGeneratorTests
             registration,
             StringComparison.Ordinal);
         Assert.Contains(
+            "ScriptReferenceRuntime.ForeignBitsChanged(stored, synced.Kind)",
+            registration,
+            StringComparison.Ordinal);
+        Assert.Contains(
             "ScriptReferenceRuntime.ForeignValueChanged(foreign.Target, synced.Target)",
+            registration,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ScriptReferenceRuntime.ForeignValueChanged(stored, synced.Target)",
             registration,
             StringComparison.Ordinal);
     }

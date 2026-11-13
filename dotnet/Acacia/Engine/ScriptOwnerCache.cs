@@ -270,8 +270,9 @@ internal sealed partial class ScriptOwnerCache
 
     /// <summary>
     /// Stages the changes scripts made to reference objects from other assemblies with the
-    /// callback's woven writes, which a save reads once they commit. A failed copy discards
-    /// the batch, as a failed callback does.
+    /// callback's woven writes, which a save reads once they commit, and copies into those
+    /// objects the changes made to their storage from outside. A failed copy discards the
+    /// batch, as a failed callback does.
     /// </summary>
     private static void StageForeignReferenceChanges()
     {

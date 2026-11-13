@@ -30,7 +30,11 @@ fn managed_reference_from_another_assembly_round_trips_through_its_public_fields
                 .map(|field| field.name.as_str()),
         )
         .collect();
-    assert_eq!(stored_names, vec!["Power"], "only public fields are stored");
+    assert_eq!(
+        stored_names,
+        vec!["Power", "Bonus", "Offset"],
+        "only public fields are stored"
+    );
 
     let source = play.source;
     assert_eq!(play.state(source), (COMPLETE_OBSERVATION, 1, STORED_POWER));
@@ -87,6 +91,54 @@ fn managed_reference_from_another_assembly_saves_changes_made_after_its_store() 
     );
 
     play.finish(&[source, reloaded, reloaded_again]);
+}
+
+/// An outside write to the stored ability's storage, such as an inspector edit or replication
+/// makes, reaches the ability at the end of the next callback, so the script reads it from the
+/// callback after that. A script write to another field in that callback is kept, and the
+/// script wins a field both it and the outside write changed.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn managed_reference_from_another_assembly_reads_outside_storage_edits() {
+    const BONUS: i32 = 40;
+    const OFFSET: [f32; 3] = [1.5, -2.0, 3.25];
+    const OUTSIDE_POWER: i32 = 100;
+
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    let mut play = ForeignPlay::start();
+    let source = play.source;
+
+    play.edit_native(source, |fixed, layout| {
+        put_i32(fixed, field_offset(layout, "Bonus"), BONUS);
+        put_vec3(fixed, field_offset(layout, "Offset"), OFFSET);
+    });
+    play.app.update();
+    let raised = STORED_POWER + POWER_STEP;
+    assert_eq!(
+        play.observed(source),
+        (0, [0.0; 3]),
+        "the callback that ends with the edit still read the old fields"
+    );
+    assert_eq!(play.native_power(source), raised);
+    assert_eq!(play.native_i32(source, "Bonus"), BONUS);
+
+    play.app.update();
+    let raised_again = raised + POWER_STEP;
+    assert_eq!(play.observed(source), (BONUS, OFFSET));
+    assert_eq!(play.native_power(source), raised_again);
+    assert_eq!(play.native_i32(source, "Bonus"), BONUS);
+
+    play.edit_native(source, |fixed, layout| {
+        put_i32(fixed, field_offset(layout, "Power"), OUTSIDE_POWER);
+    });
+    play.app.update();
+    let script_power = raised_again + POWER_STEP;
+    assert_eq!(play.native_power(source), script_power, "the script wins");
+    play.app.update();
+    assert_eq!(play.native_power(source), script_power + POWER_STEP);
+    assert_eq!(play.observed(source), (BONUS, OFFSET));
+
+    play.finish(&[source]);
 }
 
 /// A managed play app with one `ForeignReferenceScript` node, after its first Awake stored
@@ -160,19 +212,73 @@ impl ForeignPlay {
         )
     }
 
-    /// The ability's power in `entity`'s native reference table.
-    fn native_power(&self, entity: acacia_core::Entity) -> i32 {
-        let snapshot = managed_reference_table_snapshot(&self.app.world, entity);
-        assert_eq!(snapshot.entries.len(), 1);
-        let id = acacia_scripting_core::ReferenceId::new(snapshot.entries[0].0)
-            .expect("valid reference ID");
-        let table = self
+    /// The script's `(ObservedBonus, ObservedOffset)`: what its last Update read.
+    fn observed(&self, entity: acacia_core::Entity) -> (i32, [f32; 3]) {
+        let store = self
             .app
             .world
-            .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
-            .expect("entity must carry a script reference table");
-        let fixed = table.get(id).expect("reference entry must exist").fixed();
-        i32_at(fixed, field_offset(&self.reference_layout, "Power"))
+            .resource::<acacia_scripting_core::ManagedScriptStore>();
+        let entry = store
+            .get(
+                entity,
+                acacia_scripting_core::ScriptTypeId(self.script_layout.type_id),
+            )
+            .expect("ForeignReferenceScript managed storage");
+        let fixed = entry.fixed_fields();
+        (
+            i32_at(fixed, field_offset(&self.script_layout, "ObservedBonus")),
+            vec3_at(fixed, field_offset(&self.script_layout, "ObservedOffset")),
+        )
+    }
+
+    /// The ability's power in `entity`'s native reference table.
+    fn native_power(&self, entity: acacia_core::Entity) -> i32 {
+        self.native_i32(entity, "Power")
+    }
+
+    /// The ability's `name` field in `entity`'s native reference table.
+    fn native_i32(&self, entity: acacia_core::Entity, name: &str) -> i32 {
+        let snapshot = managed_reference_table_snapshot(&self.app.world, entity);
+        assert_eq!(snapshot.entries.len(), 1);
+        i32_at(
+            &snapshot.entries[0].3,
+            field_offset(&self.reference_layout, name),
+        )
+    }
+
+    /// Rewrites the ability's fixed fields in `entity`'s native reference table outside any
+    /// script callback and publishes the change, as an inspector edit or replication does.
+    fn edit_native(
+        &mut self,
+        entity: acacia_core::Entity,
+        edit: impl FnOnce(&mut [u8], &acacia_scripting_core::field_map::FieldBlobEntry),
+    ) {
+        let snapshot = managed_reference_table_snapshot(&self.app.world, entity);
+        assert_eq!(snapshot.entries.len(), 1);
+        let (reference_bits, type_id, layout_id, mut fixed, _, _) = snapshot.entries[0].clone();
+        edit(&mut fixed, &self.reference_layout);
+        let id =
+            acacia_scripting_core::ReferenceId::new(reference_bits).expect("valid reference ID");
+        self.app
+            .world
+            .get_component_mut::<acacia_scripting_core::ScriptReferenceTable>(entity)
+            .expect("entity must carry a script reference table")
+            .replace_fixed(id, fixed)
+            .expect("rewrite the ability's fixed fields");
+        let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+        let owner = acacia_scripting_core::script_packet::OwnerKey::reference(
+            entity_bits,
+            type_id,
+            layout_id,
+            snapshot.owner,
+            reference_bits,
+        )
+        .expect("valid reference owner key");
+        acacia_scripting_core::publish_script_storage_mutations(
+            &mut self.app.world,
+            &[acacia_scripting_core::ScriptStorageMutation::updated(owner)],
+        )
+        .expect("publish the outside edit");
     }
 
     /// The ability's power in a saved node.
@@ -247,6 +353,27 @@ pub(super) fn field_offset(
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn i32_at(bytes: &[u8], offset: usize) -> i32 {
     i32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn put_i32(bytes: &mut [u8], offset: usize, value: i32) {
+    bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn vec3_at(bytes: &[u8], offset: usize) -> [f32; 3] {
+    std::array::from_fn(|axis| {
+        let start = offset + axis * 4;
+        f32::from_le_bytes(bytes[start..start + 4].try_into().unwrap())
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn put_vec3(bytes: &mut [u8], offset: usize, value: [f32; 3]) {
+    for (axis, component) in value.iter().enumerate() {
+        let start = offset + axis * 4;
+        bytes[start..start + 4].copy_from_slice(&component.to_le_bytes());
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]

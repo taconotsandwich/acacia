@@ -15,6 +15,10 @@ public sealed class ForeignAbility : IForeignAbility
 {
     public int Power;
 
+    public int Bonus;
+
+    public System.Numerics.Vector3 Offset;
+
     private int _charge;
 
     public int Charge
