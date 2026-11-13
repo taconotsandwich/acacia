@@ -9,6 +9,15 @@ public static unsafe partial class TestPluginBindings
 {
     private const string Library = "test_plugin";
 
+    [ModuleInitializer]
+    internal static void RequireSignatures() =>
+        global::Acacia.Engine.NativePluginSignatures.Require(
+            typeof(TestPluginBindings).Assembly,
+            Library,
+            "test_plugin",
+            ("get_value", "i32()"),
+            ("add", "i32(i32,i32)"));
+
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     public static partial int get_value();

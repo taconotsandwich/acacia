@@ -102,7 +102,9 @@ pub struct EditorV1 {
 pub struct PluginExport {
     pub name: *const c_char,
     pub function: *const (),
-    /// How to call it, such as `status(f32)`. May be null.
+    /// How to call it, as acacia-bindgen writes it from the plugin's API file,
+    /// such as `i32(f32)`. Generated bindings refuse to call an export whose
+    /// signature is null or another.
     pub signature: *const c_char,
 }
 

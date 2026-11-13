@@ -177,7 +177,12 @@ fn write_plugin_bindings(
     let source = std::fs::read_to_string(api_file)?;
     let bindings = acacia_bindgen::emit_plugin::emit(&source, import_key)?;
     std::fs::create_dir_all(out_dir)?;
-    for (name, content) in [&bindings.c_header, &bindings.csharp, &bindings.rust] {
+    for (name, content) in [
+        &bindings.c_header,
+        &bindings.csharp,
+        &bindings.rust,
+        &bindings.rust_exports,
+    ] {
         let path = out_dir.join(name);
         std::fs::write(&path, content)?;
         eprintln!("Wrote {}", path.display());

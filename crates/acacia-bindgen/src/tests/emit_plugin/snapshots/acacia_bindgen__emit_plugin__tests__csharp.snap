@@ -27,6 +27,16 @@ public static unsafe partial class MyPhysicsBindings
 {
     private const string Library = "my_physics";
 
+    [ModuleInitializer]
+    internal static void RequireSignatures() =>
+        global::Acacia.Engine.NativePluginSignatures.Require(
+            typeof(MyPhysicsBindings).Assembly,
+            Library,
+            "my_physics",
+            ("step", "i32(f32)"),
+            ("read_body", "bool(u32,*mut {f32,u8,*const u8})"),
+            ("reset", "void()"));
+
     /// <summary>Advance the simulation.</summary>
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

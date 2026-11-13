@@ -78,6 +78,8 @@ type HostReportFn = unsafe extern "C" fn(i32, *const u8, i32);
 /// The reader the managed `PluginError` reads plugin errors through, since the
 /// editor does not export the engine's symbols.
 type PluginLastErrorFn = extern "C" fn() -> *const u8;
+type PluginCheckExportFn =
+    unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32;
 
 pub(super) fn bind(
     runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
@@ -105,6 +107,13 @@ pub(super) fn bind(
     // SAFETY: `acacia_plugin_last_error` is the reader the managed `PluginError`
     // calls, with the signature the binding declares.
     unsafe { bind_plugin_errors(acacia_dylib::acacia_plugin_last_error) };
+    // SAFETY: `EditorPluginBootstrap.BindPluginSignatureCheck` takes the plugin
+    // signature check as a `delegate* unmanaged[Cdecl]` of exactly this signature.
+    let bind_signature_check: unsafe extern "C" fn(PluginCheckExportFn) =
+        unsafe { runtime.get_function_pointer(assembly, bootstrap, "BindPluginSignatureCheck") }?;
+    // SAFETY: `acacia_plugin_check_export` is the check the managed
+    // `NativePluginSignatures` calls, with the signature the binding declares.
+    unsafe { bind_signature_check(acacia_dylib::acacia_plugin_check_export) };
     Ok(())
 }
 

@@ -1,5 +1,6 @@
 use acacia_dylib::{
-    DylibError, FunctionRegistry, PLUGIN_ABI, PluginExport, PluginFault, PluginHost, PluginInfo,
+    DylibError, FunctionRegistry, PLUGIN_ABI, PluginExport, PluginFault, PluginFunctionError,
+    PluginHost, PluginInfo,
 };
 
 use crate::lock_phase_gate;
@@ -110,6 +111,19 @@ fn test_c_plugin_loads_through_the_public_header() {
     assert_eq!(library.metadata().name, "c_plugin");
     assert_eq!(library.metadata().version, "1.2.3");
     assert_eq!(registry.exports("c_plugin").unwrap(), ["c_add"]);
+
+    // The header generated from the API file signs each export, so bindings from
+    // the same file find it and bindings from another don't.
+    assert!(acacia_dylib::plugin_function("c_plugin", "c_add", "i32(i32,i32)").is_ok());
+    assert_eq!(
+        acacia_dylib::plugin_function("c_plugin", "c_add", "i64(i32,i32)"),
+        Err(PluginFunctionError::Mismatch {
+            plugin: "c_plugin".into(),
+            function: "c_add".into(),
+            expected: "i64(i32,i32)".into(),
+            found: "i32(i32,i32)".into(),
+        })
+    );
 
     // SAFETY: the fixture exports these with exactly these signatures.
     unsafe {

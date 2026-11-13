@@ -31,7 +31,7 @@ ACACIA_PLUGIN_API void reset(void);
 /* This API's entries for the plugin's acacia_plugin_export table. */
 #define MY_PHYSICS_EXPORTS \
     {"step", (acacia_plugin_fn)step, "i32(f32)"}, \
-    {"read_body", (acacia_plugin_fn)read_body, "bool(u32,*mut BodyInfo)"}, \
+    {"read_body", (acacia_plugin_fn)read_body, "bool(u32,*mut {f32,u8,*const u8})"}, \
     {"reset", (acacia_plugin_fn)reset, "void()"},
 
 #endif

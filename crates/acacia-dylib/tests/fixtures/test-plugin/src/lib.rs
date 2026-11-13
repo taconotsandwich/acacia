@@ -11,6 +11,8 @@ use acacia_dylib::{
 };
 use acacia_import_protocol::{decode_importer_request, encode_importer_response};
 
+include!("test_plugin_exports.rs");
+
 #[unsafe(no_mangle)]
 pub extern "C" fn add(a: i32, b: i32) -> i32 {
     a + b
@@ -146,5 +148,5 @@ pub extern "C-unwind" fn _acacia_importers() -> NativeImporterManifest {
 export_plugin! {
     name: "test_plugin",
     version: "0.1.0",
-    exports: [add, get_value],
+    exports: TEST_PLUGIN_EXPORTS,
 }

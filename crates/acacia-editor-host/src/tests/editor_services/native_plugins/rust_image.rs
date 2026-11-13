@@ -9,18 +9,32 @@ use acacia_script_rs::editor::menu_item;
 
 #[menu_item("Fixture/Native Value")]
 fn native_value() {
-    let function =
-        acacia_dylib::plugin_function("native_editor_plugin", "native_editor_plugin_value")
-            .unwrap();
-    // SAFETY: the plugin exports this with exactly this signature.
+    let function = acacia_dylib::plugin_function(
+        "native_editor_plugin",
+        "native_editor_plugin_value",
+        "i32()",
+    )
+    .unwrap();
+    // SAFETY: `plugin_function` checked that the plugin signs this export `i32()`.
     let function: extern "C" fn() -> i32 = unsafe { std::mem::transmute(function) };
     std::fs::write(__LOG_PATH__, function().to_string()).unwrap();
 }
 
-#[menu_item("Fixture/Missing Plugin")]
-fn missing_plugin() {
-    let missing = acacia_dylib::plugin_function("no_such_plugin", "anything").is_err();
-    std::fs::write(__LOG_PATH__, missing.to_string()).unwrap();
+#[menu_item("Fixture/Refused Calls")]
+fn refused_calls() {
+    let missing = matches!(
+        acacia_dylib::plugin_function("no_such_plugin", "anything", "i32()"),
+        Err(acacia_dylib::PluginFunctionError::Missing { .. })
+    );
+    let mismatched = matches!(
+        acacia_dylib::plugin_function(
+            "native_editor_plugin",
+            "native_editor_plugin_value",
+            "i64()",
+        ),
+        Err(acacia_dylib::PluginFunctionError::Mismatch { .. })
+    );
+    std::fs::write(__LOG_PATH__, format!("{missing} {mismatched}")).unwrap();
 }
 "#;
 
@@ -80,9 +94,9 @@ fn rust_editor_code_calls_the_plugins_running_for_it() {
         .unwrap();
     assert_eq!(std::fs::read_to_string(&log).unwrap(), "7");
     services
-        .execute_extension_command("menu:Fixture/Missing Plugin")
+        .execute_extension_command("menu:Fixture/Refused Calls")
         .unwrap();
-    assert_eq!(std::fs::read_to_string(&log).unwrap(), "true");
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "true true");
 
     services.shutdown_with_host();
     fixture.reports();

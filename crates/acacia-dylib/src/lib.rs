@@ -57,8 +57,10 @@ pub use entry_point::{EntryPointFault, guard_entry_point};
 pub use entry_point::{no_plugin_load, run_plugin_load, run_plugin_unload};
 #[cfg(feature = "library")]
 pub use error::{DylibError, format_error_chain};
+#[cfg(all(feature = "std", any(feature = "loader", feature = "host-symbol")))]
+pub use exports::acacia_plugin_check_export;
 #[cfg(feature = "std")]
-pub use exports::{PluginFunctionMissing, plugin_function};
+pub use exports::{ExportedFunction, PluginFunctionError, find_export, plugin_function};
 #[cfg(feature = "host")]
 pub use host::register_service;
 #[cfg(feature = "host-symbol")]
@@ -104,6 +106,21 @@ pub use watcher::{LibWatcher, WatchEvent};
 /// }
 /// ```
 ///
+/// A list like that exports the functions without signatures, so generated
+/// bindings refuse to call them. A plugin with an API file instead names the table
+/// acacia-bindgen generates from it, which carries each signature and doesn't
+/// compile unless each function has the type the API file gives it:
+///
+/// ```ignore
+/// include!("my_plugin_exports.rs");
+///
+/// export_plugin! {
+///     name: "my_plugin",
+///     version: "0.1.0",
+///     exports: MY_PLUGIN_EXPORTS,
+/// }
+/// ```
+///
 /// `load` and `unload` are optional. `load` takes `&PluginHost` and returns
 /// `Result<(), String>`, and `unload` takes nothing. A panic in either stays inside
 /// the plugin, and in `load` it refuses the plugin like an `Err`:
@@ -126,14 +143,29 @@ macro_rules! export_plugin {
         $(load: $load:path,)?
         $(unload: $unload:path,)?
     ) => {
-        const _: () = {
-            const EXPORTS: &[$crate::PluginExport] = &[
+        $crate::export_plugin! {
+            name: $name,
+            version: $version,
+            exports: &[
                 $($crate::PluginExport {
                     name: concat!(stringify!($fn_name), "\0").as_ptr().cast(),
                     function: $fn_name as *const (),
                     signature: ::core::ptr::null(),
                 },)*
-            ];
+            ],
+            $(load: $load,)?
+            $(unload: $unload,)?
+        }
+    };
+    (
+        name: $name:expr,
+        version: $version:expr,
+        exports: $exports:expr,
+        $(load: $load:path,)?
+        $(unload: $unload:path,)?
+    ) => {
+        const _: () = {
+            const EXPORTS: &[$crate::PluginExport] = $exports;
 
             // A const reference, like `EXPORTS`, not a static: the descriptor holds
             // raw pointers, so it is not `Sync`, and the referent lives in static

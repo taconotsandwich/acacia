@@ -42,9 +42,11 @@ fn sample_bindings_snapshot() {
     assert_eq!(bindings.c_header.0, "my_physics_api.h");
     assert_eq!(bindings.csharp.0, "MyPhysicsBindings.g.cs");
     assert_eq!(bindings.rust.0, "my_physics_bindings.rs");
+    assert_eq!(bindings.rust_exports.0, "my_physics_exports.rs");
     insta::assert_snapshot!("c_header", bindings.c_header.1);
     insta::assert_snapshot!("csharp", bindings.csharp.1);
     insta::assert_snapshot!("rust", bindings.rust.1);
+    insta::assert_snapshot!("rust_exports", bindings.rust_exports.1);
 }
 
 #[test]
@@ -61,6 +63,33 @@ fn csharp_imports_by_the_project_key_and_rust_by_the_plugin_name() {
             .rust
             .1
             .contains("const PLUGIN: &str = \"my_physics\";")
+    );
+}
+
+#[test]
+fn every_binding_signs_a_function_with_its_types_layouts() {
+    let bindings = emit(SAMPLE, None).unwrap();
+    let signature = "\"bool(u32,*mut {f32,u8,*const u8})\"";
+    assert!(bindings.c_header.1.contains(signature));
+    assert!(bindings.rust.1.contains(signature));
+    assert!(bindings.rust_exports.1.contains(signature));
+    assert!(bindings.csharp.1.contains(signature));
+}
+
+#[test]
+fn a_struct_that_points_to_itself_is_named_inside_its_own_layout() {
+    let source = "plugin = \"p\"\n[[types]]\nname = \"Node\"\nkind = \"struct\"\n\
+                  fields = [{ name = \"value\", type = \"i32\" }, { name = \"next\", type = \"*mut Node\" }]\n\
+                  [[functions]]\nname = \"head\"\nreturns = \"i32\"\n\
+                  params = [{ name = \"list\", type = \"*const Node\" }]\n";
+    let bindings = emit(source, None).unwrap();
+    assert!(
+        bindings
+            .c_header
+            .1
+            .contains("\"i32(*const {i32,*mut Node})\""),
+        "{}",
+        bindings.c_header.1
     );
 }
 
@@ -150,8 +179,26 @@ fn generated_fixtures_match_their_api_files() {
         linked.rust.1,
         "{hint}"
     );
+    assert_eq!(
+        read(
+            &fixtures
+                .join("linked-host/linked-plugin-b/src")
+                .join(&linked.rust_exports.0)
+        ),
+        linked.rust_exports.1,
+        "{hint}"
+    );
 
     let managed = emit(&read(&fixtures.join("test-plugin/test_plugin.toml")), None).unwrap();
+    assert_eq!(
+        read(
+            &fixtures
+                .join("test-plugin/src")
+                .join(&managed.rust_exports.0)
+        ),
+        managed.rust_exports.1,
+        "{hint}"
+    );
     assert_eq!(
         read(
             &crates

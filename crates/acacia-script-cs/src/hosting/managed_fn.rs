@@ -42,10 +42,14 @@ managed_fn! {
     extern "C" fn() -> i32,
     // Play-mode result release.
     unsafe extern "C" fn(*mut u8),
-    // Editor live-host binding: the dispatch, report and plugin error callbacks.
+    // Editor live-host binding: the dispatch, report, plugin error and plugin
+    // signature check callbacks.
     unsafe extern "C" fn(unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32),
     unsafe extern "C" fn(unsafe extern "C" fn(i32, *const u8, i32)),
     unsafe extern "C" fn(extern "C" fn() -> *const u8),
+    unsafe extern "C" fn(
+        unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32,
+    ),
     // Error and handler readers that copy into a caller buffer.
     unsafe extern "C" fn(*mut u8, i32) -> i32,
     // Terrain probe results in the script-cs tests.

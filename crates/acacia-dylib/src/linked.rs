@@ -61,7 +61,7 @@ impl Drop for LinkedPlugins {
                     .exports
                     .iter()
                     .map(String::as_str)
-                    .zip(plugin.addresses.iter().copied()),
+                    .zip(&plugin.functions),
             );
             if let Some(unload) = plugin.unload {
                 // SAFETY: its `load` succeeded, and this is the only `unload` call.

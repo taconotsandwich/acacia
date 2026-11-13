@@ -23,8 +23,9 @@ use serde::Deserialize;
 use crate::schema::{ApiFile, FunctionDesc, TypeDef, TypeKind};
 
 mod names;
+mod rust;
 
-use names::{C_KEYWORDS, RUST_UNESCAPABLE, csharp_ident, rust_ident};
+use names::{C_KEYWORDS, RUST_UNESCAPABLE, csharp_ident};
 
 const DEFAULT_NAMESPACE: &str = "AcaciaPlugins";
 
@@ -34,6 +35,8 @@ pub struct PluginBindings {
     pub c_header: (String, String),
     pub csharp: (String, String),
     pub rust: (String, String),
+    /// The plugin's own export table, for a plugin written in Rust.
+    pub rust_exports: (String, String),
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -188,18 +191,6 @@ impl Plugin<'_> {
         }
     }
 
-    fn rust_type(&self, ty: Ty<'_>) -> String {
-        match ty {
-            Ty::Void => "()".to_owned(),
-            Ty::Primitive(name) | Ty::Named(name) => name.to_owned(),
-            Ty::Pointer { mutable, to } => {
-                let to = Ty::parse(to, self.types, "").expect("a parsed pointee");
-                let qualifier = if mutable { "mut" } else { "const" };
-                format!("*{qualifier} {}", self.rust_type(to))
-            }
-        }
-    }
-
     fn validate(&self) -> Result<(), PluginBindingsError> {
         require_identifier(self.name)?;
         for ty in self.types {
@@ -265,14 +256,64 @@ impl Plugin<'_> {
         (returns, params)
     }
 
-    fn signature(function: &FunctionDesc) -> String {
-        let params = function
-            .params
+    /// How the plugin's description signs `function`, which every binding checks
+    /// before it calls, such as `bool(u32,*mut {f32,u8,*const u8})`. It spells
+    /// types as the C ABI sees them, so changing a layout changes the signature:
+    /// an enum is its repr, and a struct its fields in braces.
+    fn signature(&self, function: &FunctionDesc) -> String {
+        let (returns, params) = self.function_types(function);
+        let params = params
             .iter()
-            .map(|param| param.ty.as_str())
+            .map(|(_, ty)| self.abi_type(*ty, &mut Vec::new()))
             .collect::<Vec<_>>()
             .join(",");
-        format!("{}({params})", function.returns)
+        format!("{}({params})", self.abi_type(returns, &mut Vec::new()))
+    }
+
+    /// `ty` as [`signature`](Self::signature) spells it. `open` holds the structs
+    /// being spelled out, so a struct that points to itself names itself there
+    /// instead of recursing.
+    fn abi_type(&self, ty: Ty<'_>, open: &mut Vec<String>) -> String {
+        match ty {
+            Ty::Void => "void".to_owned(),
+            Ty::Primitive(name) => name.to_owned(),
+            Ty::Pointer { mutable, to } => {
+                let to = Ty::parse(to, self.types, "").expect("a parsed pointee");
+                let qualifier = if mutable { "mut" } else { "const" };
+                format!("*{qualifier} {}", self.abi_type(to, open))
+            }
+            Ty::Named(name) => {
+                let defined = self
+                    .types
+                    .iter()
+                    .find(|defined| defined.name == name)
+                    .expect("a parsed type");
+                match defined.kind {
+                    TypeKind::Enum => defined.repr.clone(),
+                    TypeKind::Struct if open.iter().any(|open| open == name) => name.to_owned(),
+                    TypeKind::Struct => {
+                        open.push(name.to_owned());
+                        let fields = defined
+                            .fields
+                            .iter()
+                            .map(|field| {
+                                let ty = Ty::parse(&field.ty, self.types, "").expect("validated");
+                                self.abi_type(ty, open)
+                            })
+                            .collect::<Vec<_>>()
+                            .join(",");
+                        open.pop();
+                        format!("{{{fields}}}")
+                    }
+                    TypeKind::Primitive => unreachable!("rejected by validation"),
+                }
+            }
+        }
+    }
+
+    /// The name of this API's export table in C and Rust.
+    fn exports_table(&self) -> String {
+        format!("{}_EXPORTS", self.name.to_uppercase())
     }
 
     fn emit_c_header(&self) -> String {
@@ -335,13 +376,13 @@ impl Plugin<'_> {
             "\n/* This API's entries for the plugin's acacia_plugin_export table. */"
         )
         .unwrap();
-        write!(out, "#define {}_EXPORTS", self.name.to_uppercase()).unwrap();
+        write!(out, "#define {}", self.exports_table()).unwrap();
         for function in self.functions {
             write!(
                 out,
                 " \\\n    {{\"{name}\", (acacia_plugin_fn){name}, \"{signature}\"}},",
                 name = function.name,
-                signature = Self::signature(function),
+                signature = self.signature(function),
             )
             .unwrap();
         }
@@ -398,6 +439,29 @@ impl Plugin<'_> {
             self.import_key
         )
         .unwrap();
+        // The engine refuses to bind these imports unless the plugin exports each
+        // function with this file's signature for it.
+        write!(
+            out,
+            "\n    [ModuleInitializer]\n    \
+             internal static void RequireSignatures() =>\n        \
+             global::Acacia.Engine.NativePluginSignatures.Require(\n            \
+             typeof({class}).Assembly,\n            \
+             Library,\n            \
+             \"{name}\"",
+            name = self.name,
+        )
+        .unwrap();
+        for function in self.functions {
+            write!(
+                out,
+                ",\n            (\"{}\", \"{}\")",
+                function.name,
+                self.signature(function)
+            )
+            .unwrap();
+        }
+        out.push_str(");\n");
         for function in self.functions {
             let (returns, params) = self.function_types(function);
             let params = params
@@ -436,110 +500,6 @@ impl Plugin<'_> {
         out.push_str("}\n");
         out
     }
-
-    fn emit_rust(&self) -> String {
-        let mut out = format!(
-            "// Generated by acacia-bindgen from {name}'s API file. Do not edit.\n\n\
-             use acacia_dylib::{{plugin_function, PluginFunctionMissing}};\n\n\
-             const PLUGIN: &str = \"{name}\";\n",
-            name = self.name,
-        );
-        for ty in self.types {
-            out.push('\n');
-            match ty.kind {
-                TypeKind::Enum => {
-                    // A struct rather than an enum: C can return a value this file
-                    // doesn't list, which a Rust enum can't hold.
-                    writeln!(
-                        out,
-                        "#[repr(transparent)]\n#[derive(Clone, Copy, Debug, Eq, PartialEq)]\n\
-                         pub struct {name}(pub {repr});\n\nimpl {name} {{",
-                        name = ty.name,
-                        repr = ty.repr,
-                    )
-                    .unwrap();
-                    for (value, variant) in ty.variants.iter().enumerate() {
-                        let variant = snake_case(variant).to_uppercase();
-                        writeln!(out, "    pub const {variant}: Self = Self({value});").unwrap();
-                    }
-                    out.push_str("}\n");
-                }
-                TypeKind::Struct => {
-                    writeln!(
-                        out,
-                        "#[repr(C)]\n#[derive(Clone, Copy, Debug)]\npub struct {} {{",
-                        ty.name
-                    )
-                    .unwrap();
-                    for field in &ty.fields {
-                        let field_ty = Ty::parse(&field.ty, self.types, "").expect("validated");
-                        writeln!(
-                            out,
-                            "    pub {}: {},",
-                            rust_ident(&field.name),
-                            self.rust_type(field_ty)
-                        )
-                        .unwrap();
-                    }
-                    out.push_str("}\n");
-                }
-                TypeKind::Primitive => unreachable!("rejected by validation"),
-            }
-        }
-        for function in self.functions {
-            let (returns, params) = self.function_types(function);
-            let has_pointer = params
-                .iter()
-                .any(|(_, ty)| matches!(ty, Ty::Pointer { .. }));
-            let declared = params
-                .iter()
-                .map(|(name, ty)| format!("{}: {}", rust_ident(name), self.rust_type(*ty)))
-                .collect::<Vec<_>>()
-                .join(", ");
-            let types = params
-                .iter()
-                .map(|(_, ty)| self.rust_type(*ty))
-                .collect::<Vec<_>>()
-                .join(", ");
-            let names = params
-                .iter()
-                .map(|(name, _)| rust_ident(name))
-                .collect::<Vec<_>>()
-                .join(", ");
-            let returns = self.rust_type(returns);
-            out.push('\n');
-            if !function.doc.is_empty() {
-                writeln!(out, "/// {}", function.doc).unwrap();
-                if has_pointer {
-                    out.push_str("///\n");
-                }
-            }
-            if has_pointer {
-                out.push_str(
-                    "/// # Safety\n/// The pointers must be valid for what this function does with them.\n",
-                );
-            }
-            let qualifier = if has_pointer {
-                "pub unsafe fn"
-            } else {
-                "pub fn"
-            };
-            writeln!(
-                out,
-                "{qualifier} {ident}({declared}) -> Result<{returns}, PluginFunctionMissing> {{\n    \
-                 let __address = plugin_function(PLUGIN, \"{name}\")?;\n    \
-                 // SAFETY: the plugin exports this function with this signature, by its API file.\n    \
-                 let __function = unsafe {{\n        \
-                 core::mem::transmute::<*const (), extern \"C\" fn({types}) -> {returns}>(__address)\n    \
-                 }};\n    \
-                 Ok(__function({names}))\n}}",
-                ident = rust_ident(&function.name),
-                name = function.name,
-            )
-            .unwrap();
-        }
-        out
-    }
 }
 
 /// Generate a plugin's bindings from the text of its API file. `import_key` is the
@@ -567,6 +527,7 @@ pub fn emit(source: &str, import_key: Option<&str>) -> Result<PluginBindings, Pl
             plugin.emit_csharp(),
         ),
         rust: (format!("{name}_bindings.rs"), plugin.emit_rust()),
+        rust_exports: (format!("{name}_exports.rs"), plugin.emit_rust_exports()),
     })
 }
 

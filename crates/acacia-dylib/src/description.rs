@@ -4,6 +4,7 @@
 use core::ffi::{CStr, c_char};
 
 use crate::abi::{LibMeta, PLUGIN_ABI, PLUGIN_OK, PluginHost, PluginInfo};
+use crate::exports::ExportedFunction;
 use crate::host::HOST;
 
 #[derive(Debug, thiserror::Error)]
@@ -32,8 +33,8 @@ pub enum PluginFault {
 pub(crate) struct DescribedPlugin {
     pub(crate) meta: LibMeta,
     pub(crate) exports: Vec<String>,
-    /// Each export's function, in the order of `exports`.
-    pub(crate) addresses: Vec<usize>,
+    /// Each export's function and signature, in the order of `exports`.
+    pub(crate) functions: Vec<ExportedFunction>,
     load: Option<unsafe extern "C" fn(*const PluginHost) -> i32>,
     pub(crate) unload: Option<unsafe extern "C" fn()>,
 }
@@ -67,10 +68,7 @@ impl DescribedPlugin {
         }
         crate::exports::publish(
             &self.meta.name,
-            self.exports
-                .iter()
-                .map(String::as_str)
-                .zip(self.addresses.iter().copied()),
+            self.exports.iter().map(String::as_str).zip(&self.functions),
         );
         Ok(())
     }
@@ -139,7 +137,7 @@ pub(crate) unsafe fn read_description(
     };
 
     let mut export_names = Vec::with_capacity(exports.len());
-    let mut addresses = Vec::with_capacity(exports.len());
+    let mut functions = Vec::with_capacity(exports.len());
     for export in exports {
         // SAFETY: each export's `name` comes from the table read above: null or a
         // NUL-terminated static string in the plugin, as `read_c_str` requires.
@@ -148,14 +146,27 @@ pub(crate) unsafe fn read_description(
         if export.function.is_null() {
             return Err(invalid("an export has a null function"));
         }
+        let signature = if export.signature.is_null() {
+            None
+        } else {
+            // SAFETY: a non-null signature is, like the name, a NUL-terminated
+            // static string in the plugin.
+            Some(
+                unsafe { read_c_str(export.signature) }
+                    .ok_or_else(|| invalid("an export's signature is not UTF-8"))?,
+            )
+        };
         export_names.push(export_name);
-        addresses.push(export.function as usize);
+        functions.push(ExportedFunction {
+            address: export.function as usize,
+            signature,
+        });
     }
 
     Ok(DescribedPlugin {
         meta: LibMeta { name, version },
         exports: export_names,
-        addresses,
+        functions,
         load: info.load,
         unload: info.unload,
     })

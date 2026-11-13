@@ -227,15 +227,28 @@ fn a_loaded_plugins_exports_can_be_found_by_name_until_it_unloads() {
     // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
     let library = unsafe { registry.load(&fixture.dylib) }.expect("load should succeed");
 
-    let address = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT).unwrap();
+    let address = acacia_dylib::find_export("lifecycle_plugin", EXPORT)
+        .unwrap()
+        .address as *const ();
     // SAFETY: the fixture exports this with exactly this signature.
     let load_calls = unsafe { std::mem::transmute::<*const (), extern "C" fn() -> i32>(address) };
     assert_eq!(load_calls(), 1);
-    assert!(acacia_dylib::plugin_function("lifecycle_plugin", "no_such_export").is_err());
+    assert!(acacia_dylib::find_export("lifecycle_plugin", "no_such_export").is_none());
+    assert!(
+        matches!(
+            acacia_dylib::plugin_function("lifecycle_plugin", EXPORT, "i32()"),
+            Err(acacia_dylib::PluginFunctionError::Unsigned { .. })
+        ),
+        "generated bindings refuse an export listed without a signature"
+    );
 
     registry.unload("lifecycle_plugin").unwrap();
     drop(library);
-    let missing = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT).unwrap_err();
+    let missing = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT, "i32()").unwrap_err();
+    assert!(matches!(
+        missing,
+        acacia_dylib::PluginFunctionError::Missing { .. }
+    ));
     assert!(missing.to_string().contains(EXPORT));
 }
 
@@ -248,7 +261,7 @@ fn a_reload_leaves_the_new_images_exports_published() {
     let mut registry = FunctionRegistry::new();
     // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
     drop(unsafe { registry.load(&fixture.dylib) }.expect("load should succeed"));
-    let before = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT).unwrap();
+    let before = acacia_dylib::find_export("lifecycle_plugin", EXPORT).unwrap();
 
     // SAFETY: as above.
     drop(
@@ -256,9 +269,9 @@ fn a_reload_leaves_the_new_images_exports_published() {
             .expect("reload should succeed"),
     );
 
-    let after = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT)
+    let after = acacia_dylib::find_export("lifecycle_plugin", EXPORT)
         .expect("retiring the old image must not remove the new one's exports");
-    assert_ne!(before, after);
+    assert_ne!(before.address, after.address);
 }
 
 #[test]

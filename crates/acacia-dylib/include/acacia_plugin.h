@@ -7,7 +7,7 @@
  *     ACACIA_PLUGIN_API int32_t step(float dt) { ... }
  *
  *     static const acacia_plugin_export exports[] = {
- *         { "step", (acacia_plugin_fn)step, "status(f32)" },
+ *         { "step", (acacia_plugin_fn)step, "i32(f32)" },
  *     };
  *
  *     static const acacia_plugin_info info = {
@@ -136,7 +136,9 @@ typedef struct acacia_editor_v1 {
 typedef struct acacia_plugin_export {
     const char* name;
     acacia_plugin_fn function;
-    /* How to call it, such as "status(f32)". May be NULL. */
+    /* How to call it, as acacia-bindgen writes it from the plugin's API file,
+     * such as "i32(f32)". Generated bindings refuse to call an export whose
+     * signature is NULL or another. */
     const char* signature;
 } acacia_plugin_export;
 

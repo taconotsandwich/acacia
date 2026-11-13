@@ -111,11 +111,15 @@ fn execute(request: HostRequest, provider: ExtensionProvider) -> EditorHostRespo
             canvas,
             operation,
         } => presentation(&services, provider, &owner, instance, canvas, operation),
-        HostRequest::PluginFunction { plugin, function } => {
-            acacia_dylib::plugin_function(&plugin, &function)
-                .map(|address| serde_json::Value::from(address as usize as u64))
-                .map_err(|error| error.to_string())
-        }
+        HostRequest::PluginFunction { plugin, function } => Ok(acacia_dylib::find_export(
+            &plugin, &function,
+        )
+        .map_or(serde_json::Value::Null, |export| {
+            serde_json::json!({
+                "address": export.address as u64,
+                "signature": export.signature,
+            })
+        })),
     };
     match result {
         Ok(value) => EditorHostResponse::success(Some(EditorHostValue::from_json(value))),

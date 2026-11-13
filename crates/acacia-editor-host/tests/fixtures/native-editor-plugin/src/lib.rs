@@ -160,7 +160,18 @@ pub extern "C" fn native_editor_plugin_fail() -> i32 {
 export_plugin! {
     name: "native_editor_plugin",
     version: "0.1.0",
-    exports: [native_editor_plugin_value, native_editor_plugin_fail],
+    exports: &[
+        acacia_dylib::PluginExport {
+            name: c"native_editor_plugin_value".as_ptr(),
+            function: native_editor_plugin_value as *const (),
+            signature: c"i32()".as_ptr(),
+        },
+        acacia_dylib::PluginExport {
+            name: c"native_editor_plugin_fail".as_ptr(),
+            function: native_editor_plugin_fail as *const (),
+            signature: c"i32()".as_ptr(),
+        },
+    ],
     load: on_load,
     unload: on_unload,
 }
