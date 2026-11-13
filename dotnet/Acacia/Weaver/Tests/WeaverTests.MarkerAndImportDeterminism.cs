@@ -83,12 +83,14 @@ public sealed partial class WeaverTests
     public void Weave_self_defined_marker_is_deterministic_across_runs()
     {
         // Weave a fresh copy of the same synthesized assembly at one fixed path
-        // twice; the byte images must match (MVID preserved, no wall-clock stamp).
+        // twice, a clock second apart; the byte images must match (MVID and PE
+        // timestamp preserved, no wall-clock stamp).
         var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-self-det-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var dll = Path.Combine(dir, "Acacia.Engine.dll");
 
         var first = WeaveFreshSelfDefinedAt(dll);
+        WaitForTheNextClockSecond();
         var second = WeaveFreshSelfDefinedAt(dll);
 
         Assert.Equal(first.Dll, second.Dll);
@@ -107,6 +109,17 @@ public sealed partial class WeaverTests
         return (dllBytes, pdbBytes);
     }
 
+    /// The PE header and the portable PDB id carry the module timestamp in whole
+    /// seconds, so two writes inside one second cannot show a wall-clock stamp.
+    private static void WaitForTheNextClockSecond()
+    {
+        long start = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        while (DateTimeOffset.UtcNow.ToUnixTimeSeconds() == start)
+        {
+            Thread.Sleep(10);
+        }
+    }
+
     private static string BuildSelfDefinedAssembly()
     {
         var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-self-" + Guid.NewGuid().ToString("N"));
@@ -116,16 +129,22 @@ public sealed partial class WeaverTests
         return dll;
     }
 
+    private const uint SelfDefinedTimestamp = 0x5F5E1000;
+
     /// Synthesize an assembly named "Acacia.Engine" that DEFINES
     /// Acacia.Engine.AcaciaWeavedAttribute itself (a single-int-arg attribute) and
     /// a method carrying sequence points, then write it with a portable PDB. This
     /// mirrors the real engine assembly's self-defined marker: the type lives in
-    /// the module, and the module carries no Acacia.Engine reference. A fixed MVID
-    /// and document path keep the write reproducible for the determinism test.
+    /// the module, and the module carries no Acacia.Engine reference. A fixed MVID,
+    /// timestamp and document path keep the write reproducible for the determinism
+    /// test; Cecil otherwise stamps the module with the wall clock.
     private static void WriteSelfDefinedAssembly(string dll)
     {
         var name = new AssemblyNameDefinition("Acacia.Engine", new Version(1, 0, 0, 0));
-        using var assembly = AssemblyDefinition.CreateAssembly(name, "Acacia.Engine", ModuleKind.Dll);
+        using var assembly = AssemblyDefinition.CreateAssembly(
+            name,
+            "Acacia.Engine",
+            new ModuleParameters { Kind = ModuleKind.Dll, Timestamp = SelfDefinedTimestamp });
         var module = assembly.MainModule;
         module.Mvid = new Guid("1a2b3c4d-5e6f-7081-92a3-b4c5d6e7f809");
 
