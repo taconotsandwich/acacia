@@ -1,10 +1,8 @@
-#[cfg(feature = "scripting")]
 use acacia_scripting_core::field_map::DYNAMIC_TAG_AGGREGATE;
 
 use super::test_support::*;
 use super::*;
 
-#[cfg(feature = "scripting")]
 #[test]
 fn save_rejects_live_store_entries_without_authoritative_metadata() {
     let mut world = setup_world();
@@ -52,7 +50,6 @@ fn save_rejects_live_store_entries_without_authoritative_metadata() {
     assert!(error.to_string().contains("field map is absent"));
 }
 
-#[cfg(feature = "scripting")]
 #[test]
 fn save_rejects_unencodable_pending_scripts_without_reference_tables() {
     for case in [
@@ -123,7 +120,6 @@ fn save_rejects_unencodable_pending_scripts_without_reference_tables() {
     }
 }
 
-#[cfg(feature = "scripting")]
 #[test]
 fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
     let mut world = setup_world();
@@ -207,7 +203,6 @@ fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
     );
 }
 
-#[cfg(feature = "scripting")]
 #[test]
 fn save_rejects_fixed_fields_that_cannot_be_encoded() {
     let mut world = setup_world();
@@ -267,7 +262,6 @@ fn save_rejects_fixed_fields_that_cannot_be_encoded() {
     );
 }
 
-#[cfg(feature = "scripting")]
 #[test]
 fn save_active_aggregate_and_list_keep_unknowns_at_live_values_only() {
     let fields = vec![
@@ -328,7 +322,6 @@ fn save_active_aggregate_and_list_keep_unknowns_at_live_values_only() {
     assert!(!script.contains_key("Removed"));
 }
 
-#[cfg(feature = "scripting")]
 #[test]
 fn save_active_dictionary_and_set_match_unknowns_by_live_identity() {
     let fields = vec![
@@ -441,7 +434,6 @@ fn save_active_dictionary_and_set_match_unknowns_by_live_identity() {
     assert!(set_four.get("Future").is_none());
 }
 
-#[cfg(feature = "scripting")]
 #[test]
 fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
     let mut world = setup_world();

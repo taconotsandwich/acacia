@@ -2,7 +2,7 @@ use acacia_core::__private::collections::HashMap;
 
 use super::*;
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 use acacia_scripting_core::field_map::{FieldBlobEntry, FieldEntry, FieldMapResource};
 
 pub(super) fn header() -> crate::file::NodeHeader {
@@ -81,7 +81,7 @@ pub(super) fn instance_of(path: &str, id: u128) -> NodeData {
     node
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn canonical_field_map() -> FieldMapResource {
     let mut map = FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
@@ -106,7 +106,7 @@ pub(super) fn canonical_field_map() -> FieldMapResource {
     map
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn nested_script(value: i64) -> acacia_binary::Value {
     acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
         "Settings".into(),

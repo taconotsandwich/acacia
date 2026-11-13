@@ -5,14 +5,14 @@ pub(super) use acacia_ecs::World;
 pub(super) use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "dimension-3d")]
 pub(super) use acacia_ecs::transform3d::LocalTransform3D;
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) use acacia_scripting_core::field_map::{
     AggregateLeaf, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind,
     FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, dynamic_value_to_binary,
 };
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) use acacia_scripting_core::{
     DynamicFieldValue, DynamicScriptFields, FfiEntity, GCHandle, ManagedScriptEntry,
     ManagedScriptStore, ScriptSlot,
@@ -40,12 +40,12 @@ pub(super) fn setup_world() -> World {
     world
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn canonical_field_blob(entry: FieldBlobEntry) -> FieldBlobEntry {
     acacia_scripting_core::field_map::seal_script_layout_fingerprint(entry).unwrap()
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn insert_managed_script(
     world: &mut World,
     entity: Entity,
@@ -82,7 +82,7 @@ pub(super) fn spawn_3d(world: &mut World, transform: LocalTransform3D) -> Entity
     entity
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn aggregate_value(known_name: &str, known_value: i64) -> acacia_binary::Value {
     acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
         known_name.to_string(),
@@ -90,7 +90,7 @@ pub(super) fn aggregate_value(known_name: &str, known_value: i64) -> acacia_bina
     )]))
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn aggregate_value_with_unknown(
     known_name: &str,
     known_value: i64,
@@ -110,7 +110,7 @@ pub(super) fn aggregate_value_with_unknown(
     acacia_binary::Value::Table(value)
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn dictionary_row(key: i64, value: acacia_binary::Value) -> acacia_binary::Value {
     acacia_binary::Value::Table(acacia_binary::Table::from_iter([
         ("Key".to_string(), acacia_binary::Value::Integer(key)),
@@ -118,7 +118,7 @@ pub(super) fn dictionary_row(key: i64, value: acacia_binary::Value) -> acacia_bi
     ]))
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn aggregate_layout(path: &str) -> Vec<AggregateLeaf> {
     vec![AggregateLeaf {
         path: path.to_string(),
@@ -126,7 +126,7 @@ pub(super) fn aggregate_layout(path: &str) -> Vec<AggregateLeaf> {
     }]
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn dynamic_field(kind: DynamicFieldKind, name: &str) -> DynamicFieldEntry {
     DynamicFieldEntry {
         replication: Default::default(),
@@ -141,7 +141,7 @@ pub(super) fn dynamic_field(kind: DynamicFieldKind, name: &str) -> DynamicFieldE
     }
 }
 
-#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
+#[cfg(all(feature = "managed-scripting", feature = "dimension-3d"))]
 pub(super) fn save_active_dynamic_script(
     fields: Vec<DynamicFieldEntry>,
     live: acacia_binary::Table,

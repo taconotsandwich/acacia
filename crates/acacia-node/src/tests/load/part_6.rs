@@ -312,7 +312,7 @@ value = 3.5
     assert_eq!(world.alive_count(), 0);
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 #[test]
 fn load_attaches_pending_script_fields() {
     let registry = setup_registry();
@@ -375,7 +375,7 @@ Ranges = []
     assert_eq!(fields.read_list::<f32>("Absent"), Ok(None));
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 #[test]
 fn load_stages_disabled_pending_script_fields_without_losing_attachment_state() {
     let registry = setup_registry();
@@ -430,7 +430,7 @@ enabled = false
     assert!(!parsed.contains_key(crate::file::COMPONENT_METADATA_TABLE));
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 #[test]
 fn load_no_scripts_no_pending_component() {
     let registry = setup_registry();
@@ -463,7 +463,7 @@ scale = [1.0, 1.0, 1.0]
     );
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "managed-scripting", feature = "dimension-3d"))]
 #[test]
 fn save_preserves_pending_script_fields() {
     let registry = setup_registry();
@@ -516,7 +516,7 @@ Speed = 5.0
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 fn scripted_node_toml(script: &str) -> String {
     format!(
         r#"
@@ -542,7 +542,7 @@ Speed = 5.0
     )
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 fn world_with_reference_registry(owned: &[&str]) -> World {
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
@@ -556,7 +556,7 @@ fn world_with_reference_registry(owned: &[&str]) -> World {
     world
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 fn staged_speed(world: &World, entity: acacia_core::Entity, script: &str) -> acacia_binary::Value {
     let pending = world
         .get_component::<PendingScriptFields>(entity)
@@ -568,7 +568,7 @@ fn staged_speed(world: &World, entity: acacia_core::Entity, script: &str) -> aca
     acacia_scripting_core::field_tlv::decode_value_table(blob).unwrap()["Speed"].clone()
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 #[test]
 fn load_warns_for_managed_script_absent_from_the_reference_registry() {
     let registry = setup_registry();
@@ -593,7 +593,7 @@ fn load_warns_for_managed_script_absent_from_the_reference_registry() {
     );
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 #[test]
 fn load_does_not_warn_for_managed_script_present_in_the_reference_registry() {
     let registry = setup_registry();
@@ -609,7 +609,7 @@ fn load_does_not_warn_for_managed_script_present_in_the_reference_registry() {
     );
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 #[test]
 fn load_leaves_unowned_native_script_names_to_the_runtime_router() {
     let registry = setup_registry();
