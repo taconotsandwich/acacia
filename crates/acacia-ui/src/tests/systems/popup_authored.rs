@@ -349,7 +349,7 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
         hold_keys(&mut world, &["Enter"]);
         settle(&mut world);
         assert!(!up(&world, canvas, dialog));
-        assert!(addressed(&world, UiActionKind::Submit).contains(&(canvas, dialog)));
+        assert!(addressed(&world, (UiEventId::Submit, UiEventPhase::End)).contains(&(canvas, dialog)));
         assert_eq!(
             world
                 .resource::<UiDocumentStore>()
@@ -395,7 +395,7 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
         hold_keys(&mut world, &["Space"]);
         settle(&mut world);
         assert!(!up(&world, canvas, dialog));
-        assert!(addressed(&world, UiActionKind::Cancel).contains(&(canvas, dialog)));
+        assert!(addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)).contains(&(canvas, dialog)));
         assert_eq!(
             world
                 .resource::<UiDocumentStore>()

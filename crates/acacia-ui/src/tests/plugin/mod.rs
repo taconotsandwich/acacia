@@ -5,8 +5,8 @@ use acacia_ecs::{Resource, World};
 use acacia_input::InputResource;
 use acacia_loader::Handle;
 use acacia_ui_api::{
-    UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionKind, UiActionPayloadData,
-    UiMessage, UiOptionValue,
+    UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionPayloadData, UiEventId,
+    UiEventPhase, UiMessage, UiOptionValue,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
@@ -41,7 +41,7 @@ fn plugin_installs_the_image_seam_paint_owns() {
 /// one entry per frame.
 #[derive(Default)]
 struct UpdateActionProbe {
-    frames: Vec<Vec<UiActionKind>>,
+    frames: Vec<Vec<(UiEventId, UiEventPhase)>>,
 }
 
 impl Resource for UpdateActionProbe {}
@@ -95,7 +95,7 @@ fn action_probe_app() -> (App, Entity) {
             .resource::<UiActionStream>()
             .current_frame_actions()
             .iter()
-            .map(|record| record.event.kind)
+            .map(|record| record.event.what())
             .collect::<Vec<_>>();
         world.resource_mut::<UpdateActionProbe>().frames.push(kinds);
     });
@@ -144,9 +144,9 @@ fn input_publishes_actions_before_gameplay_update() {
     assert_eq!(
         probe.frames[1],
         vec![
-            UiActionKind::PointerEnter,
-            UiActionKind::PointerMove,
-            UiActionKind::PointerDown
+            (UiEventId::Hover, UiEventPhase::Start),
+            (UiEventId::Hover, UiEventPhase::Update),
+            (UiEventId::Press, UiEventPhase::Start)
         ],
         "the press frame must publish enter, the motion that caused it, and \
          down before gameplay Update"
@@ -154,9 +154,9 @@ fn input_publishes_actions_before_gameplay_update() {
     assert_eq!(
         probe.frames[2],
         vec![
-            UiActionKind::PointerUp,
-            UiActionKind::Click,
-            UiActionKind::Command
+            (UiEventId::Press, UiEventPhase::End),
+            (UiEventId::Click, UiEventPhase::End),
+            (UiEventId::Command, UiEventPhase::End)
         ],
         "the release frame must publish up, click, and the authored command \
          before gameplay Update, without carrying the previous frame's actions"
@@ -183,13 +183,13 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
     let stream = app.world.resource::<UiActionStream>();
     let click = stream
         .iter()
-        .find(|record| record.event.kind == UiActionKind::Click)
+        .find(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
         .expect("the click must still be readable after the frame's Update");
     assert_eq!(click.canvas, canvas);
     assert_eq!(click.node, hit);
     let command = stream
         .iter()
-        .find(|record| record.event.kind == UiActionKind::Command)
+        .find(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .expect("the authored data-action must publish its own command");
     assert_eq!(
         command
@@ -238,7 +238,7 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
         .world
         .resource::<UiActionStream>()
         .iter()
-        .filter(|record| record.event.kind == UiActionKind::Mounted)
+        .filter(|record| record.event.what() == (UiEventId::Mount, UiEventPhase::Start))
         .count();
     assert_eq!(mounted, 1, "the canvas mounts once");
 
@@ -269,9 +269,9 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
     assert!(
         events
             .iter()
-            .any(|event| event.kind == UiActionKind::Mounted),
+            .any(|event| event.what() == (UiEventId::Mount, UiEventPhase::Start)),
         "the previous frame's mount must still be readable, got {:?}",
-        events.iter().map(|event| event.kind).collect::<Vec<_>>()
+        events.iter().map(|event| event.what()).collect::<Vec<_>>()
     );
     assert!(
         cursor <= batch.next_cursor.get(),

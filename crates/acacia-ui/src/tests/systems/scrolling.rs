@@ -207,7 +207,7 @@ fn frame_scrolls(world: &World) -> Vec<(u32, [f32; 2])> {
         .resource::<UiActionStream>()
         .current_frame_actions()
         .iter()
-        .filter(|record| record.event.kind == UiActionKind::Scroll)
+        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
         .map(|record| match record.event.payload.data() {
             Ok(UiActionPayloadData::Scroll(scroll)) => {
                 (record.node, [scroll.delta_x, scroll.delta_y])

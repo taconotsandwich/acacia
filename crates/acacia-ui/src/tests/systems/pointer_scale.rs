@@ -40,14 +40,14 @@ fn retina_window_pointer_routes_physical_input_as_logical_canvas_coordinates() {
 
     let stream = world.resource::<UiActionStream>();
     for kind in [
-        UiActionKind::PointerEnter,
-        UiActionKind::PointerDown,
-        UiActionKind::PointerUp,
-        UiActionKind::Click,
+        (UiEventId::Hover, UiEventPhase::Start),
+        (UiEventId::Press, UiEventPhase::Start),
+        (UiEventId::Press, UiEventPhase::End),
+        (UiEventId::Click, UiEventPhase::End),
     ] {
         let record = stream
             .iter()
-            .find(|record| record.event.kind == kind)
+            .find(|record| record.event.what() == kind)
             .unwrap_or_else(|| panic!("{kind:?} should be published"));
         assert_eq!(
             record.node, near,
@@ -100,7 +100,7 @@ fn unscaled_window_pointer_keeps_physical_and_logical_coordinates_aligned() {
     let stream = world.resource::<UiActionStream>();
     let down = stream
         .iter()
-        .find(|record| record.event.kind == UiActionKind::PointerDown)
+        .find(|record| record.event.what() == (UiEventId::Press, UiEventPhase::Start))
         .expect("the pointer press should be published");
     assert_eq!(down.node, far);
     assert_eq!(pointer_window_position(down), [20.0, 20.0]);

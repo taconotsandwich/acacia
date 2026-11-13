@@ -1,6 +1,6 @@
 use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
 use crate::{MountedUiInstance, UiCollectionRecord, UiSelectionKey};
-use acacia_ui_api::{UiActionKind, UiCollectionId};
+use acacia_ui_api::{UiCollectionId, UiEventId, UiEventPhase, UiPropertyId};
 
 fn markup(mode: &str) -> String {
     format!(
@@ -101,19 +101,22 @@ fn removing_a_focused_record_publishes_its_replacement_once() {
         .iter_with_arena()
         .filter(|(record, _)| {
             record.event.sequence >= cursor
-                && matches!(record.event.kind, UiActionKind::Focus | UiActionKind::Blur)
+                && matches!(
+                    record.event.what(),
+                    (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Focus, UiEventPhase::End)
+                )
         })
-        .map(|(record, _)| (record.event.kind, record.event.collection_key.get()))
+        .map(|(record, _)| (record.event.what(), record.event.collection_key.get()))
         .collect();
     assert_eq!(
         changes,
         vec![
             (
-                UiActionKind::Blur,
+                (UiEventId::Focus, UiEventPhase::End),
                 Some(acacia_ui_api::UiCollectionKey::integer(1))
             ),
             (
-                UiActionKind::Focus,
+                (UiEventId::Focus, UiEventPhase::Start),
                 Some(acacia_ui_api::UiCollectionKey::integer(2))
             ),
         ]
@@ -299,7 +302,11 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
     let events: Vec<_> = stream
         .iter_with_arena()
         .filter(|(record, _)| {
-            record.event.sequence >= start && record.event.kind == UiActionKind::SelectionChanged
+            record.event.sequence >= start
+                && matches!(
+                    record.event.changed(),
+                    Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS)
+                )
         })
         .collect();
     assert_eq!(events.len(), 1);

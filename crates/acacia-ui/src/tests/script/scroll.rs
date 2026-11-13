@@ -21,7 +21,7 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
         assert_eq!(state.focused_node, Some(state.resolve(input).unwrap()));
     }
     let scrolls = world.resource::<UiActionStream>().iter()
-        .filter(|record| record.event.kind == UiActionKind::Scroll).count();
+        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update)).count();
     assert_eq!(scrolls, 1);
     let (again, gone, stale) = queue(&mut world, |commands| (
         commands.set_scroll_offset(viewport, [0.0, 200.0]),
@@ -33,7 +33,7 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
     assert_eq!(refused(&world, gone), UiCommandError::UnknownElement);
     assert_eq!(refused(&world, stale), UiCommandError::StaleGeneration);
     assert_eq!(world.resource::<UiActionStream>().iter()
-        .filter(|record| record.event.kind == UiActionKind::Scroll).count(), scrolls);
+        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update)).count(), scrolls);
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
     let scrolls = world
         .resource::<UiActionStream>()
         .iter()
-        .filter(|record| record.event.kind == UiActionKind::Scroll)
+        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
         .count();
     assert_eq!(scrolls, 1);
 
@@ -86,7 +86,7 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
         world
             .resource::<UiActionStream>()
             .iter()
-            .filter(|record| record.event.kind == UiActionKind::Scroll)
+            .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
             .count(),
         scrolls
     );

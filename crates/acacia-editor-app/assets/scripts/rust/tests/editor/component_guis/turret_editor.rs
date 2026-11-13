@@ -1,4 +1,4 @@
-use acacia_editor_rs::{component_editor, ComponentEditor, InspectorGui, InspectorTarget, EditorContext, json, ui::UiActionKind};
+use acacia_editor_rs::{component_editor, ComponentEditor, InspectorGui, InspectorTarget, EditorContext, json, ui::UiEventId, UiEventPhase};
 use std::cell::Cell;
 #[derive(Default)]
 struct TurretEditor { changes: Cell<u32> }
@@ -7,7 +7,7 @@ impl ComponentEditor for TurretEditor {
     fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
         gui.load("assets/editor/Turret.html")?;
         gui.on_action("turret-fire", |editor, gui, action| {
-            if action.event.kind == UiActionKind::Click {
+            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 EditorContext::current()?.invoke("Acacia.Editor.Inspection.Inspector.SetValue", json!({
                     "node": gui.node(), "componentType": "script://GameAssembly/Game.Turret", "path": "Count", "value": 1
                 }))?;

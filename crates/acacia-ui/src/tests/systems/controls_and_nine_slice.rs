@@ -392,7 +392,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let clicked = world
         .resource::<UiActionStream>()
         .iter()
-        .any(|record| record.event.kind == UiActionKind::Click && record.node == b);
+        .any(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End) && record.node == b);
     assert!(
         clicked,
         "a native button click should publish a Click action"

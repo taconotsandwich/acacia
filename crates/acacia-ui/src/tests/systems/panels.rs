@@ -72,7 +72,7 @@ header, button { height:20px; }
         hold_keys(&mut world, &["ArrowRight"]);
         assert_eq!(focused(&world, entity), Some(a));
         assert_eq!(
-            addressed(&world, UiActionKind::ValueChanged),
+            addressed_change(&world, UiPropertyId::VALUE),
             vec![(entity, tabs)]
         );
         hold_keys(&mut world, &[]);
@@ -173,7 +173,7 @@ header, button { height:20px; }
             fold
         ));
         assert_eq!(
-            addressed(&world, UiActionKind::ValueChanged),
+            addressed_change(&world, UiPropertyId::VALUE),
             vec![(entity, fold)]
         );
         hold_keys(&mut world, &[]);

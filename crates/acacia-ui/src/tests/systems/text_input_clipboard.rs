@@ -100,7 +100,7 @@ fn text_changes(world: &World, cursor: u64) -> usize {
         .resource::<UiActionStream>()
         .iter()
         .filter(|record| record.event.sequence >= cursor)
-        .filter(|record| matches!(record.event.kind, UiActionKind::TextChanged))
+        .filter(|record| record.event.changed() == Some(UiPropertyId::TEXT))
         .count()
 }
 

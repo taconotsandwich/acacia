@@ -267,19 +267,19 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
 
     // Every change published the action an ordinary interaction publishes, and
     // no action of its own.
-    let kinds: Vec<UiActionKind> = world
+    let published: Vec<_> = world
         .resource::<UiActionStream>()
         .iter()
         .filter(|record| record.event.sequence >= cursor)
-        .map(|record| record.event.kind)
+        .map(|record| (record.event.what(), record.event.changed()))
         .collect();
     assert_eq!(
-        kinds,
+        published,
         vec![
-            UiActionKind::Focus,
-            UiActionKind::Command,
-            UiActionKind::ValueChanged,
-            UiActionKind::TextChanged,
+            ((UiEventId::Focus, UiEventPhase::Start), None),
+            ((UiEventId::Command, UiEventPhase::End), None),
+            ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE)),
+            ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT)),
         ]
     );
 }

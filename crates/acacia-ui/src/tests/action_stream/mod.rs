@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ui_api::{
-    UiActionBatch, UiActionCursor, UiActionKind, UiActionModifiers, UiActionMount, UiActionPayload,
+    UiActionBatch, UiActionCursor, UiActionModifiers, UiActionMount, UiActionPayload,
     UiActionPayloadData, UiActionReadErrorData, UiActionScroll, UiElementId, UiEventId, UiEventKey,
     UiEventPhase, UiMessage, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
     UiPointerType, UiPropertyId, UiUnitScalar, UiValue, UiValueData,
@@ -319,7 +319,7 @@ fn mount_actions_stay_readable_from_a_later_frame() {
     let (error, events, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
     assert!(error.is_none());
     assert_eq!(events.len(), 1);
-    assert_eq!(events[0].kind, UiActionKind::Mounted);
+    assert_eq!(events[0].what(), (UiEventId::Mount, UiEventPhase::Start));
     assert_eq!(
         events[0].payload.data().expect("the payload decodes"),
         UiActionPayloadData::Mount(UiActionMount {

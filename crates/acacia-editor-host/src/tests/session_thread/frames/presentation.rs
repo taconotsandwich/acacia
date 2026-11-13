@@ -5,9 +5,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui::script::{UiPresentationProxy, apply_presentation_messages};
-use acacia_ui::{
-    UiActionKind, UiActionStream, UiDocumentStore, UiElementId, UiEventId, UiEventPhase,
-};
+use acacia_ui::{UiActionStream, UiDocumentStore, UiElementId, UiEventId, UiEventPhase};
 use acacia_ui_api as api;
 
 use super::*;
@@ -187,7 +185,7 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
         .list(batch.events)
         .unwrap()
         .into_iter()
-        .filter(|event| event.kind == UiActionKind::Click && event.source == go)
+        .filter(|event| event.what() == (UiEventId::Click, UiEventPhase::End) && event.source == go)
         .count();
     assert_eq!(clicks, 1);
     thread.stop().unwrap();

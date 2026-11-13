@@ -5,7 +5,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 use super::*;
 use crate::action_stream::UiActionStream;
 use crate::tests::{color_value, integer_value, keyword_value, number_value, px_value};
-use crate::{UiActionKind, UiBindingId, UiFocusDirection, UiSelectionKey};
+use crate::{UiBindingId, UiEventId, UiEventPhase, UiFocusDirection, UiSelectionKey};
 
 /// One document, mounted on a constant-pixel overlay canvas. Every test here
 /// addresses what it mounted by identity, so what the canvas is never varies.

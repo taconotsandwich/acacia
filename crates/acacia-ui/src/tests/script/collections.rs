@@ -205,7 +205,7 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
         .iter_with_arena()
         .filter(|(record, _)| {
             record.event.sequence >= start
-                && record.event.kind == UiActionKind::SelectionChanged
+                && matches!(record.event.changed(), Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS))
                 && record.event.subject == acacia_ui_api::UiPropertyId::SELECTED_KEYS.get()
         })
         .collect::<Vec<_>>();

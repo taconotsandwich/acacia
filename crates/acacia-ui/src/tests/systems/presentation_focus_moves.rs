@@ -196,16 +196,16 @@ fn a_named_move_publishes_the_pair_and_records_that_no_key_made_it() {
     );
     assert_eq!(
         focus_kinds(&world),
-        vec![UiActionKind::Blur, UiActionKind::Focus],
+        vec![(UiEventId::Focus, UiEventPhase::End), (UiEventId::Focus, UiEventPhase::Start)],
         "the move should be published as the pair it is"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::Focus),
+        addressed(&world, (UiEventId::Focus, UiEventPhase::Start)),
         vec![(canvas, three)],
         "the focus should name the element the command reached"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::Blur),
+        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
         vec![(canvas, one)],
         "the blur should name the element the command left"
     );

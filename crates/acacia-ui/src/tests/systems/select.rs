@@ -50,14 +50,15 @@ option:active { background-color: red; }
         hold_keys(&mut world, &["ArrowDown"]);
         assert_eq!(selection(&world, canvas).index, Some(2));
         // The position and the keys each report their own change.
-        assert_eq!(addressed(&world, UiActionKind::SelectionChanged).len(), 2);
+        assert_eq!(addressed_change(&world, UiPropertyId::SELECTED_INDEX).len(), 1);
+        assert_eq!(addressed_change(&world, UiPropertyId::SELECTED_KEYS).len(), 1);
         {
             let stream = world.resource::<UiActionStream>();
             let changed = |subject: acacia_ui_api::UiPropertyId| {
                 let (record, arena) = stream
                     .iter_with_arena()
                     .find(|(record, _)| {
-                        record.event.kind == UiActionKind::SelectionChanged
+                        matches!(record.event.changed(), Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS))
                             && record.event.subject == subject.get()
                     })
                     .unwrap();
@@ -105,7 +106,8 @@ option:active { background-color: red; }
         hold_keys(&mut world, &["Enter"]);
         assert_eq!(selection(&world, canvas).index, Some(0));
         assert!(!opened(&world, canvas));
-        assert_eq!(addressed(&world, UiActionKind::SelectionChanged).len(), 2);
+        assert_eq!(addressed_change(&world, UiPropertyId::SELECTED_INDEX).len(), 1);
+        assert_eq!(addressed_change(&world, UiPropertyId::SELECTED_KEYS).len(), 1);
     }
 
     #[test]

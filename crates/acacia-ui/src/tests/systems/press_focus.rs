@@ -66,13 +66,13 @@ fn a_press_on_a_button_or_a_toggle_leaves_focus_where_it_was() {
         "a button takes no focus from a press, so the field keeps it"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::Blur),
+        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
         Vec::new(),
         "nothing lost focus"
     );
     release_at(&mut world, ON_BUTTON);
     assert_eq!(
-        addressed(&world, UiActionKind::Click),
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
         vec![(canvas, button)],
         "the button is still clicked"
     );
@@ -96,7 +96,10 @@ fn a_press_on_what_holds_no_focus_leaves_focus_where_it_was() {
             Some(field),
             "a press nothing takes focus from does not clear it"
         );
-        assert_eq!(addressed(&world, UiActionKind::Blur), Vec::new());
+        assert_eq!(
+            addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+            Vec::new()
+        );
         release_at(&mut world, at);
     }
 }
@@ -110,7 +113,7 @@ fn a_press_on_a_slider_or_an_element_written_focusable_takes_focus() {
     press_at(&mut world, ON_SLIDER);
     assert_eq!(focused(&world, canvas), Some(slider));
     assert_eq!(
-        addressed(&world, UiActionKind::Blur),
+        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
         vec![(canvas, field)],
         "the field is told it lost focus"
     );
@@ -134,7 +137,7 @@ fn a_press_on_an_element_written_to_take_no_focus_focuses_nothing_it_sits_in() {
 
     press_at(&mut world, ON_QUIET);
     assert_eq!(
-        addressed(&world, UiActionKind::PointerDown),
+        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
         vec![(canvas, quiet)],
         "the press lands on the element"
     );
@@ -143,7 +146,10 @@ fn a_press_on_an_element_written_to_take_no_focus_focuses_nothing_it_sits_in() {
         Some(field),
         "the element takes the press, so the focusable element it sits in does not take focus"
     );
-    assert_eq!(addressed(&world, UiActionKind::Blur), Vec::new());
+    assert_eq!(
+        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+        Vec::new()
+    );
     release_at(&mut world, ON_QUIET);
 }
 
@@ -169,7 +175,7 @@ fn a_press_on_an_open_menu_focuses_nothing_it_was_written_inside() {
     // Opened below `#plain`, the menu's row sits at 100,20.
     press_at(&mut world, [120.0, 30.0]);
     assert_eq!(
-        addressed(&world, UiActionKind::PointerDown),
+        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
         vec![(canvas, row)],
         "the press lands on the menu's row"
     );

@@ -72,12 +72,15 @@ fn pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
 }
 
 /// The canvas and node of every action of `kind` this frame published.
-pub(super) fn sent(world: &World, kind: UiActionKind) -> Vec<(acacia_core::Entity, u32)> {
+pub(super) fn sent(
+    world: &World,
+    kind: (UiEventId, UiEventPhase),
+) -> Vec<(acacia_core::Entity, u32)> {
     world
         .resource::<UiActionStream>()
         .current_frame_actions()
         .iter()
-        .filter(|record| record.event.kind == kind)
+        .filter(|record| record.event.what() == kind)
         .map(|record| (record.canvas, record.node))
         .collect()
 }
@@ -85,7 +88,7 @@ pub(super) fn sent(world: &World, kind: UiActionKind) -> Vec<(acacia_core::Entit
 /// Press at `position`, report where the press went, and let go.
 pub(super) fn press(world: &mut World, position: [f32; 2]) -> Vec<(acacia_core::Entity, u32)> {
     pointer(world, position, &["LeftButton"]);
-    let pressed = sent(world, UiActionKind::PointerDown);
+    let pressed = sent(world, (UiEventId::Press, UiEventPhase::Start));
     pointer(world, position, &[]);
     pressed
 }
@@ -182,7 +185,7 @@ fn a_pointer_a_mounted_canvas_took_stays_its_own_outside_the_mount() {
     pointer(&mut world, PAST_PANEL, &["LeftButton"]);
     pointer(&mut world, PAST_PANEL, &[]);
     assert_eq!(
-        sent(&world, UiActionKind::PointerUp),
+        sent(&world, (UiEventId::Press, UiEventPhase::End)),
         vec![(child, target)],
         "the element that took the press hears it lift wherever it went"
     );

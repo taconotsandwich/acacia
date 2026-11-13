@@ -209,7 +209,7 @@ fn an_action_carries_its_text_in_an_arena_of_its_own() {
         !world
             .resource::<UiActionStream>()
             .iter()
-            .any(|record| record.event.kind == UiActionKind::TextChanged),
+            .any(|record| record.event.changed() == Some(UiPropertyId::TEXT)),
         "the producing frame has left the retained window"
     );
     assert_eq!(

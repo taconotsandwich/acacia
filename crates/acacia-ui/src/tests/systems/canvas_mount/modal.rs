@@ -123,12 +123,18 @@ fn a_host_modal_keeps_the_chords_of_a_canvas_mounted_outside_it_from_answering()
     let child = mount_doc(&mut world, host, panel, &markup);
     let target = node_index(&world, child, "#target");
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
-    assert_eq!(sent(&world, UiActionKind::Command), vec![(child, target)]);
+    assert_eq!(
+        sent(&world, (UiEventId::Command, UiEventPhase::End)),
+        vec![(child, target)]
+    );
     hold_keys(&mut world, &[]);
 
     open_host_modal(&mut world, host);
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
-    assert_eq!(sent(&world, UiActionKind::Command), vec![]);
+    assert_eq!(
+        sent(&world, (UiEventId::Command, UiEventPhase::End)),
+        vec![]
+    );
 }
 
 #[test]

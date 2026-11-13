@@ -1,4 +1,4 @@
-use acacia_editor_rs::{settings_page, SettingsPage, EditorGui, ui::UiActionKind};
+use acacia_editor_rs::{settings_page, SettingsPage, EditorGui, ui::UiEventId, UiEventPhase};
 fn log(line: &str) -> Result<(), String> {
     use std::io::Write;
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(MARKER).map_err(|error| error.to_string())?;
@@ -14,7 +14,7 @@ impl SettingsPage for Acme {
         log(&format!("acme:create {}", self.get_value("grid/size")?))?;
         gui.load("assets/editor/Acme.html")?;
         gui.on_action("acme-apply", |page, gui, action| {
-            if action.event.kind == UiActionKind::Click {
+            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 page.set_value("grid/size", "32")?;
                 let presentation = gui.presentation()?;
                 if let Some(size) = presentation.find_element("acme-size")? {

@@ -1,4 +1,4 @@
-use acacia_editor_rs::{custom_field_drawer, FieldDrawer, FieldHandle, EditorGui, PropertyValue, ui::UiActionKind};
+use acacia_editor_rs::{custom_field_drawer, FieldDrawer, FieldHandle, EditorGui, PropertyValue, ui::UiEventId, UiEventPhase};
 
 #[derive(Default)]
 struct RangeSlider;
@@ -12,7 +12,7 @@ impl FieldDrawer for RangeSlider {
         let field = field.clone();
         gui.load("assets/editor/Turret.html")?;
         gui.on_action("turret-fire", move |_, gui, action| {
-            if action.event.kind == UiActionKind::Click {
+            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 field.set_value(PropertyValue::Int64 { value: min.into() })?;
                 if field.get_value()? != (PropertyValue::Int64 { value: min.into() }) { return Err("The drawer field value did not change".into()); }
                 let presentation = gui.presentation()?;

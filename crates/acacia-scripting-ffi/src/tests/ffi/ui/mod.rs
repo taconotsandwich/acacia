@@ -5,6 +5,7 @@ use acacia_ecs::world::World;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
+use acacia_ui::{UiEventId, UiEventPhase};
 use std::sync::{Arc, Mutex};
 
 mod direct;
@@ -347,7 +348,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
 
         let (events, next) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
         assert_eq!(events.len(), 1);
-        assert_eq!(events[0].kind, acacia_ui::UiActionKind::Command);
+        assert_eq!(events[0].what(), (UiEventId::Command, UiEventPhase::End));
         assert_eq!(
             events[0].source, source,
             "an action is addressed by element identity, never by a DOM index"
@@ -489,7 +490,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     let (mut app, canvas) = action_app();
 
     // `None` for a frame whose `Update` found no mounted canvas to read.
-    let reads: Arc<Mutex<Vec<Option<Vec<acacia_ui::UiActionKind>>>>> =
+    let reads: Arc<Mutex<Vec<Option<Vec<(UiEventId, UiEventPhase)>>>>> =
         Arc::new(Mutex::new(Vec::new()));
     let cursor = Arc::new(Mutex::new(0u64));
     let sink = Arc::clone(&reads);
@@ -512,7 +513,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
             *cursor = next;
             sink.lock()
                 .unwrap()
-                .push(Some(events.iter().map(|event| event.kind).collect()));
+                .push(Some(events.iter().map(|event| event.what()).collect()));
         })
         .expect("the scripting runtime owns the world pointer during Update");
     });
@@ -526,7 +527,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     app.run_frame(FrameExecution::UpdateOnly);
 
     let reads = reads.lock().unwrap();
-    let kinds = |frame: &Option<Vec<acacia_ui::UiActionKind>>| {
+    let kinds = |frame: &Option<Vec<(UiEventId, UiEventPhase)>>| {
         frame
             .as_ref()
             .expect("the canvas should be mounted")
@@ -540,10 +541,10 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     assert_eq!(
         kinds(&reads[1]),
         vec![
-            acacia_ui::UiActionKind::Mounted,
-            acacia_ui::UiActionKind::PointerEnter,
-            acacia_ui::UiActionKind::PointerMove,
-            acacia_ui::UiActionKind::PointerDown,
+            (UiEventId::Mount, UiEventPhase::Start),
+            (UiEventId::Hover, UiEventPhase::Start),
+            (UiEventId::Hover, UiEventPhase::Update),
+            (UiEventId::Press, UiEventPhase::Start),
         ],
         "the press must reach a managed Update in its own frame, behind the \
          mount the previous frame published after Update"
@@ -551,9 +552,9 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     assert_eq!(
         kinds(&reads[2]),
         vec![
-            acacia_ui::UiActionKind::PointerUp,
-            acacia_ui::UiActionKind::Click,
-            acacia_ui::UiActionKind::Command,
+            (UiEventId::Press, UiEventPhase::End),
+            (UiEventId::Click, UiEventPhase::End),
+            (UiEventId::Command, UiEventPhase::End),
         ],
         "the click must reach a managed Update in its own frame, with no \
          actions carried over from the press frame"
@@ -565,7 +566,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
         assert!(
             events
                 .iter()
-                .filter(|event| event.kind == acacia_ui::UiActionKind::Command)
+                .filter(|event| event.what() == (UiEventId::Command, UiEventPhase::End))
                 .all(|event| matches!(
                     event.payload.data(),
                     Ok(acacia_ui::UiActionPayloadData::Command(command)) if command.action == play

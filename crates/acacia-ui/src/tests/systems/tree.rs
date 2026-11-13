@@ -88,7 +88,7 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         let action = actions
             .iter()
             .rev()
-            .find(|action| action.kind == acacia_ui_api::UiActionKind::ValueChanged)
+            .find(|action| action.changed() == Some(acacia_ui_api::UiPropertyId::VALUE))
             .unwrap();
         assert_eq!(action.collection_view.get(), state.element_handle("tree"));
         assert_eq!(
