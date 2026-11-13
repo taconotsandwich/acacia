@@ -44,6 +44,7 @@ macro_rules! rows_border_image {
             initial "stretch",
             apply |_: &mut ComputedStyle, _: &CssProperty| {},
             changed |_: &ComputedStyle, _: &ComputedStyle| false,
+            read |_: &ComputedStyle| CssProperty::BorderImageRepeat(BorderImageRepeat::Stretch),
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
         }

@@ -34,6 +34,11 @@ macro_rules! rows_text_and_font {
                     };
                 }
             },
+            // A percentage is spent against the parent's size as it is
+            // written, so what is stored, and so what is read, is pixels.
+            read |style: &ComputedStyle| {
+                CssProperty::FontSize(LengthPercentage::Px(style.font_size))
+            },
             kinds [LengthPercentage], editor control::LENGTH, damage LAYOUT | PAINT;
 
         173, "font-weight", FontWeight -> font_weight,

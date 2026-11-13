@@ -49,6 +49,7 @@ use crate::animation::AnimatableValue;
 use crate::computed::ComputedStyle;
 use crate::property::CssProperty;
 use crate::property::from_value::TypedValue;
+use crate::property::to_value::UiValueArena;
 
 bitflags::bitflags! {
     /// What must be redone when a property's computed value changes.
@@ -139,6 +140,10 @@ pub struct UiGrammar {
     /// Builds this longhand's declaration from a canonical typed value, which
     /// is how a runtime surface writes it without composing CSS text.
     from_value: fn(&TypedValue<'_>) -> Option<CssProperty>,
+    /// The canonical typed value that says what a declaration of this longhand
+    /// holds: the inverse of `from_value`, and `None` for a declaration no
+    /// canonical value describes.
+    to_value: for<'a> fn(&'a CssProperty) -> Option<TypedValue<'a>>,
 }
 
 impl UiGrammar {
@@ -152,6 +157,7 @@ impl UiGrammar {
             parse,
             keywords: &[],
             from_value: |_| None,
+            to_value: |_| None,
         }
     }
 }
@@ -194,6 +200,10 @@ pub struct UiPropertyDescriptor {
     animation: Option<UiAnimation>,
     apply: fn(&mut ComputedStyle, &CssProperty),
     changed: fn(&ComputedStyle, &ComputedStyle) -> bool,
+    /// The declaration that would write what a computed style holds for this
+    /// longhand: the inverse of `apply`, absent where the style keeps nothing
+    /// a declaration could be rebuilt from.
+    read: Option<fn(&ComputedStyle) -> CssProperty>,
 }
 
 impl UiPropertyDescriptor {
@@ -283,6 +293,24 @@ impl UiPropertyDescriptor {
         Ok(declaration)
     }
 
+    /// What `style` holds for this longhand, as a canonical typed value.
+    ///
+    /// The inverse of [`Self::declaration_from_value`]: a value this answers,
+    /// written back, leaves the style as it was. Anything the value refers to
+    /// is pushed into `out`. `None` where the row cannot be read at all, and
+    /// where what the style holds has no canonical form -- a transition that
+    /// names `all`, a gradient aimed at a corner -- because the typed surface
+    /// has no way to say it, in either direction.
+    pub fn value_of(
+        &self,
+        style: &ComputedStyle,
+        out: &mut impl UiValueArena,
+    ) -> Option<UiPropertyValue> {
+        let declaration = (self.read?)(style);
+        let value = (self.grammar.to_value)(&declaration)?.write(out)?;
+        self.kinds.contains(&value.kind()).then_some(value)
+    }
+
     /// This longhand's initial value, in the syntax its own grammar accepts.
     pub fn initial(&self) -> &'static str {
         self.initial
@@ -300,14 +328,16 @@ impl UiPropertyDescriptor {
     /// What may be done with this longhand from outside the cascade.
     ///
     /// Nothing is declared twice: a longhand whose value has a canonical kind
-    /// can be read and written as that kind, and one the row says how to
-    /// interpolate can be animated. No longhand is driven by a binding.
+    /// can be written as that kind, and read as it where the row can say what
+    /// a computed style holds; one the row says how to interpolate can be
+    /// animated. No longhand is driven by a binding.
     pub fn access(&self) -> UiPropertyAccess {
         let mut access = UiPropertyAccess::NONE;
         if !self.kinds.is_empty() {
-            access = access
-                .with(UiPropertyAccess::READ)
-                .with(UiPropertyAccess::WRITE);
+            access = access.with(UiPropertyAccess::WRITE);
+            if self.read.is_some() {
+                access = access.with(UiPropertyAccess::READ);
+            }
         }
         if self.animation.is_some() {
             access = access.with(UiPropertyAccess::ANIMATE);
@@ -568,3 +598,7 @@ mod wire_tests;
 #[cfg(test)]
 #[path = "../tests/property/registry/space.rs"]
 mod space_tests;
+
+#[cfg(test)]
+#[path = "../tests/property/registry/read.rs"]
+mod read_tests;

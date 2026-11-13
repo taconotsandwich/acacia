@@ -14,12 +14,13 @@ macro_rules! rows_outline {
         // whole difference between an outline and a border, and it is why a
         // focus ring can appear without reflowing the page under it.
         240, "outline-width", OutlineWidth -> outline_width,
-            grammar grammar!(parse_outline_width => CssProperty::OutlineWidth),
+            grammar pixels!(parse_outline_width => CssProperty::OutlineWidth, at least 0.0),
             initial "0px",
             kinds [LengthPercentage], editor control::LENGTH, damage PAINT;
 
         241, "outline-color", OutlineColor -> outline_color,
-            grammar grammar!(parse_color_or_current => CssProperty::OutlineColor),
+            grammar grammar!(parse_color_or_current => CssProperty::OutlineColor,
+                values ["currentcolor"]),
             initial "currentcolor",
             kinds [Keyword, Color], editor control::COLOR, damage PAINT;
 
@@ -30,7 +31,7 @@ macro_rules! rows_outline {
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
         243, "outline-offset", OutlineOffset -> outline_offset,
-            grammar grammar!(parse_outline_offset => CssProperty::OutlineOffset),
+            grammar pixels!(parse_outline_offset => CssProperty::OutlineOffset, at least f32::MIN),
             initial "0px",
             kinds [LengthPercentage], editor control::LENGTH, damage PAINT;
 

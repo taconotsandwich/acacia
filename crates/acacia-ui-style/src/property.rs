@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 pub mod declaration;
 pub(crate) mod from_value;
 pub mod registry;
+pub mod to_value;
 
 pub use declaration::CssProperty;
 

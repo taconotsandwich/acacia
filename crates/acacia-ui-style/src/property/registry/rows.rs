@@ -28,6 +28,14 @@ macro_rules! keywords {
                 )+
                 None
             },
+            to_value: |declaration| {
+                $(
+                    if *declaration == $wrap($value) {
+                        return Some($crate::property::to_value::keyword($css));
+                    }
+                )+
+                None
+            },
         }
     };
     ({ $($css:literal => $value:expr),+ $(,)? }) => {
@@ -44,6 +52,14 @@ macro_rules! keywords {
                 $(
                     if value.is_keyword($css) {
                         return Some($value);
+                    }
+                )+
+                None
+            },
+            to_value: |declaration| {
+                $(
+                    if *declaration == $value {
+                        return Some($crate::property::to_value::keyword($css));
                     }
                 )+
                 None
@@ -68,6 +84,10 @@ macro_rules! grammar {
                     $crate::property::from_value::FromStyleValue::from_typed_value(value)?,
                 ))
             },
+            to_value: |declaration| match declaration {
+                $wrap(value) => $crate::property::to_value::ToStyleValue::to_typed_value(value),
+                _ => None,
+            },
         }
     };
     ($parse:path => $wrap:path, values [$($css:literal),+ $(,)?]) => {
@@ -78,6 +98,32 @@ macro_rules! grammar {
                 Some($wrap(
                     $crate::property::from_value::FromStyleValue::from_typed_value(value)?,
                 ))
+            },
+            to_value: |declaration| match declaration {
+                $wrap(value) => $crate::property::to_value::ToStyleValue::to_typed_value(value),
+                _ => None,
+            },
+        }
+    };
+}
+
+/// A grammar whose declaration stores a pixel count rather than a length.
+///
+/// The row still takes a length, because that is what an author writes; this
+/// states that only `px` is one the declaration can hold, and the least value
+/// the row's own parser accepts, so a typed write is refused exactly where the
+/// authored one is.
+macro_rules! pixels {
+    ($parse:path => $wrap:path, at least $least:expr) => {
+        $crate::property::registry::UiGrammar {
+            parse: |input| $parse(input).map($wrap),
+            keywords: &[],
+            from_value: |value| value.pixels().filter(|px| *px >= $least).map($wrap),
+            to_value: |declaration| match declaration {
+                $wrap(px) => Some($crate::property::from_value::TypedValue::Length(
+                    ::acacia_ui_api::UiLengthPercentage::px(*px),
+                )),
+                _ => None,
             },
         }
     };
@@ -108,6 +154,27 @@ macro_rules! changed_fn {
     };
     ([$($field:ident).+] $custom:expr) => {
         $custom
+    };
+}
+
+/// The read half of a row: the declaration that would write the field's
+/// current value. A row that states how it is written has to state how it is
+/// read too, or it is not read at all.
+macro_rules! read_fn {
+    ([$variant:ident, $($field:ident).+] [$($apply:expr)?] $read:expr) => {
+        Some($read as fn(&$crate::computed::ComputedStyle) -> $crate::property::CssProperty)
+    };
+    ([$variant:ident, $($field:ident).+] []) => {
+        Some(
+            (|style: &$crate::computed::ComputedStyle| {
+                $crate::property::CssProperty::$variant(::core::clone::Clone::clone(
+                    &style.$($field).+,
+                ))
+            }) as fn(&$crate::computed::ComputedStyle) -> $crate::property::CssProperty,
+        )
+    };
+    ([$variant:ident, $($field:ident).+] [$apply:expr]) => {
+        None
     };
 }
 
@@ -156,13 +223,14 @@ macro_rules! animation_fn {
 /// <id>, "<css name>", <CssProperty variant> -> <ComputedStyle field>,
 ///     grammar <grammar>,
 ///     initial "<initial value>",
-///     [inherit yes,] [animate <kind>,] [apply <fn>,] [changed <fn>,]
+///     [inherit yes,] [animate <kind>,] [apply <fn>,] [changed <fn>,] [read <fn>,]
 ///     kinds [<UiPropertyValueKind>...], editor <control>, damage <flags>;
 /// ```
 ///
 /// The field the row names is what inheritance copies, what interpolation
-/// moves, what a declaration writes, and what a restyle compares; a row states
-/// `apply` or `changed` only where the value is not one plain field.
+/// moves, what a declaration writes, what a restyle compares, and what a read
+/// answers; a row states `apply`, `changed` or `read` only where the value is
+/// not one plain field.
 ///
 /// The rows themselves live one module per reserved identifier range, so this
 /// is invoked with the list of those groups rather than with the rows:
@@ -205,6 +273,7 @@ macro_rules! properties {
             $(animate $animate:tt,)?
             $(apply $apply:expr,)?
             $(changed $changed:expr,)?
+            $(read $read:expr,)?
             kinds [ $($kind:ident),* ],
             editor $editor:expr,
             damage $($damage:ident)|+ ;
@@ -225,6 +294,7 @@ macro_rules! properties {
                 animation: animation_fn!([$($field).+] $($animate)?),
                 apply: apply_fn!([$variant, $($field).+] $($apply)?),
                 changed: changed_fn!([$($field).+] $($changed)?),
+                read: read_fn!([$variant, $($field).+] [$($apply)?] $($read)?),
             },)*
         ];
 

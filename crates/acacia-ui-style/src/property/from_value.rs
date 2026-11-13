@@ -112,7 +112,7 @@ impl<'a> TypedValue<'a> {
     }
 
     /// This value as a pixel length, for a property that stores no percentage.
-    fn pixels(&self) -> Option<f32> {
+    pub(crate) fn pixels(&self) -> Option<f32> {
         match self.length()? {
             LengthPercentage::Px(value) => Some(value),
             LengthPercentage::Percent(_) => None,
