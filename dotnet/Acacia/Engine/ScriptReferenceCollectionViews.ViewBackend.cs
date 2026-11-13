@@ -31,6 +31,15 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
             : RequireHashSetScratch<T>().Count;
     }
 
+    public bool IsHashSetNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
+    {
+        RequireFieldIdentity(fieldId, fieldName);
+        RequireHashSet<T>(fieldName);
+        return State() == ReferenceAttachmentState.Attached
+            ? _attached.IsHashSetNull(fieldId, fieldName, codec)
+            : IsScratchNull();
+    }
+
     public bool HashSetContains<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
         RequireFieldIdentity(fieldId, fieldName);
@@ -256,6 +265,12 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
         RequireRole(fieldName, ScriptReferenceCollectionViewKind.HashSet);
         if (_primaryType != typeof(T))
             throw new InvalidOperationException("A serialized reference set was used with a colliding element type.");
+    }
+
+    private bool IsScratchNull()
+    {
+        RequireScratchAvailable();
+        return _scratch is null;
     }
 
     private List<T> RequireListScratch<T>()

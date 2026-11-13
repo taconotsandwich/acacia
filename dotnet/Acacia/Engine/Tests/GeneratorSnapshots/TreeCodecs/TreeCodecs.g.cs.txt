@@ -612,7 +612,7 @@ namespace Acacia.Generated
 
         private static object WV_3(IReadOnlyDictionary<global::SnapshotTree.Element, global::SnapshotTree.Upgrade> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var entries = new List<KeyValuePair<string, global::SnapshotTree.Upgrade>>(value.Count);
             foreach (KeyValuePair<global::SnapshotTree.Element, global::SnapshotTree.Upgrade> pair in value)
@@ -655,7 +655,7 @@ namespace Acacia.Generated
 
         private static object WV_4(IReadOnlyDictionary<string, int> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var entries = new List<KeyValuePair<string, int>>(value.Count);
             foreach (KeyValuePair<string, int> pair in value)
@@ -698,7 +698,7 @@ namespace Acacia.Generated
 
         private static object WV_5(IReadOnlyList<global::SnapshotTree.IEffect> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)
@@ -737,7 +737,7 @@ namespace Acacia.Generated
 
         private static object WV_6(IReadOnlySet<global::SnapshotTree.Element> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             int i = 0;
@@ -779,7 +779,7 @@ namespace Acacia.Generated
 
         private static object WV_7(IReadOnlyList<global::SnapshotTree.Stats> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)
@@ -818,7 +818,7 @@ namespace Acacia.Generated
 
         private static object WV_8(global::SnapshotTree.Upgrade[] value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Length);
             for (int i = 0; i < value.Length; i++)
@@ -888,7 +888,7 @@ namespace Acacia.Generated
 
         private static object WV_11(IReadOnlyList<string> value, TreeWriter w)
         {
-            if (value is null)
+            if (TreeWriter.IsNull(value))
                 return TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)

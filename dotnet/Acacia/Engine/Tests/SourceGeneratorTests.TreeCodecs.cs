@@ -124,6 +124,8 @@ public partial class SourceGeneratorTests
     /// The Weaver turns a woven list, set or dictionary field into a live view that may only be
     /// handed on as an interface it implements, so the helpers take collections as read-only
     /// interfaces, keep a plain field's comparer by a type test, and return a new collection.
+    /// A view over a null field is itself not null, so every collection helper asks
+    /// <c>TreeWriter.IsNull</c> first.
     /// </summary>
     [Fact]
     public void TreeCodecs_TakeCollectionsAsInterfacesALiveViewImplements()
@@ -174,6 +176,11 @@ public partial class SourceGeneratorTests
             source,
             StringComparison.Ordinal);
         Assert.DoesNotMatch($@"(WV_\d+\(|RV_\d+\(object v, ){Regex.Escape(Generic)}", source);
+        Assert.Equal(
+            5,
+            Regex.Matches(
+                source,
+                @"WV_\d+\((IReadOnly\w+<[^)]*>|int\[\]) value, TreeWriter w\)\s*\{\s*if \(TreeWriter\.IsNull\(value\)\)\s*return TreeWriter\.Null\(\);").Count);
     }
 
     [Theory]

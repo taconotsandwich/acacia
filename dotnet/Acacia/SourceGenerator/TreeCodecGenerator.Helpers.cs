@@ -183,7 +183,7 @@ namespace Acacia.SourceGenerator
 
             private void WriteSequence(Shape shape, string count)
             {
-                _sb.AppendLine("            if (value is null)");
+                _sb.AppendLine("            if (TreeWriter.IsNull(value))");
                 _sb.AppendLine("                return TreeWriter.Null();");
                 _sb.Append("            var items = new List<object>(value.").Append(count).AppendLine(");");
                 _sb.Append("            for (int i = 0; i < value.").Append(count).AppendLine("; i++)");
@@ -226,7 +226,7 @@ namespace Acacia.SourceGenerator
             {
                 Shape element = shape.Element!;
                 bool references = element.Kind == ShapeKind.Reference;
-                _sb.AppendLine("            if (value is null)");
+                _sb.AppendLine("            if (TreeWriter.IsNull(value))");
                 _sb.AppendLine("                return TreeWriter.Null();");
                 _sb.AppendLine("            var items = new List<object>(value.Count);");
                 _sb.AppendLine("            int i = 0;");
@@ -264,7 +264,7 @@ namespace Acacia.SourceGenerator
             {
                 Shape value = shape.Element!;
                 string entry = "KeyValuePair<string, " + value.Code + ">";
-                _sb.AppendLine("            if (value is null)");
+                _sb.AppendLine("            if (TreeWriter.IsNull(value))");
                 _sb.AppendLine("                return TreeWriter.Null();");
                 _sb.Append("            var entries = new List<").Append(entry).AppendLine(">(value.Count);");
                 _sb.Append("            foreach (KeyValuePair<").Append(shape.KeyCode).Append(", ").Append(value.Code).AppendLine("> pair in value)");

@@ -43,7 +43,7 @@ namespace Acacia.Engine;
 /// <typeparam name="T">
 /// The element type: a fixed-width unmanaged scalar or <see cref="string"/>.
 /// </typeparam>
-public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
+public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList, IScriptCollectionView
 {
     private readonly IScriptCollectionStorageBackend _storage;
     private readonly uint _fieldId;
@@ -124,6 +124,8 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 
     /// <summary>The element count, or a <see cref="NullReferenceException"/> for a null list.</summary>
     public int Count => _storage.GetListCount(_fieldId, _name, _codec);
+
+    bool IScriptCollectionView.IsFieldNull => _storage.IsListNull(_fieldId, _name, _codec);
 
     public bool IsReadOnly => false;
 

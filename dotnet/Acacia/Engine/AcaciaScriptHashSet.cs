@@ -3,7 +3,7 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollection
+public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollection, IScriptCollectionView
 {
     private readonly IScriptCollectionStorageBackend _storage;
     private readonly uint _fieldId;
@@ -39,6 +39,8 @@ public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollecti
     }
 
     public int Count => _storage.GetHashSetCount(_fieldId, _name, _codec);
+
+    bool IScriptCollectionView.IsFieldNull => _storage.IsHashSetNull(_fieldId, _name, _codec);
 
     public bool IsReadOnly => false;
 

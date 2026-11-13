@@ -139,6 +139,9 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
     public int GetListCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
         => RequirePresent(ParseSequence(fieldId, fieldName, codec)).Count;
 
+    public bool IsListNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
+        => ParseSequence(fieldId, fieldName, codec).IsNull;
+
     public T GetListElement<T>(
         uint fieldId,
         string fieldName,
@@ -240,6 +243,14 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ScriptCollectionCodec<TValue> valueCodec)
         where TKey : notnull
         => RequirePresent(ParseDictionary(fieldId, fieldName, keyCodec, valueCodec)).Count;
+
+    public bool IsDictionaryNull<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec)
+        where TKey : notnull
+        => ParseDictionary(fieldId, fieldName, keyCodec, valueCodec).IsNull;
 
     public bool TryGetDictionaryValue<TKey, TValue>(
         uint fieldId,
@@ -375,6 +386,12 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         string fieldName,
         ScriptCollectionCodec<T> codec)
         => RequirePresent(ParseSet(fieldId, fieldName, codec)).Count;
+
+    public bool IsHashSetNull<T>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<T> codec)
+        => ParseSet(fieldId, fieldName, codec).IsNull;
 
     public bool HashSetContains<T>(
         uint fieldId,

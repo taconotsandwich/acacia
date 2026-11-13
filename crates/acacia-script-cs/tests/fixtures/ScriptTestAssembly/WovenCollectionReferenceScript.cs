@@ -17,13 +17,14 @@ public struct WovenStat
 
 /// <summary>
 /// A <c>[Reference]</c> implementer: the Weaver turns its collection fields into live views
-/// over native storage, and its tree codec must take them as interfaces those views implement.
+/// over native storage, and its tree codec must take them as interfaces those views
+/// implement, null included.
 /// </summary>
 [Serializable]
 public sealed class WovenCollections
 {
     public List<int> Levels = new();
-    public HashSet<string> Tags = new();
+    public HashSet<string>? Tags = new();
     public Dictionary<string, int> Scores = new();
     public WovenSlots Loadout;
     public List<WovenStat> History = new();
@@ -46,8 +47,8 @@ public sealed class WovenCollections
 /// </summary>
 public partial class WovenCollectionReferenceScript : AcaciaScript, IAwake
 {
-    /// <summary>Every bit of <see cref="Observation"/>: the views, the copy and the read into the views.</summary>
-    public const int AllObserved = 0b111;
+    /// <summary>Every bit of <see cref="Observation"/>; <see cref="WovenCollectionsSample.Observe"/> names them.</summary>
+    public const int AllObserved = 0b1111;
 
     [Reference]
     public WovenCollections? Held;
@@ -66,15 +67,14 @@ public partial class WovenCollectionReferenceScript : AcaciaScript, IAwake
 
 internal static class WovenCollectionsSample
 {
+    /// <summary>A root with every field filled, and a child that leaves its collections null.</summary>
     internal static WovenCollections Create()
     {
         var child = new WovenCollections
         {
             Levels = new List<int> { 7 },
+            Tags = null,
             Loadout = new WovenSlots { Slots = new List<int>() },
-            Links = new List<WovenCollections>(),
-            Peers = new HashSet<WovenCollections>(),
-            Named = new Dictionary<string, WovenCollections>(),
         };
         return new WovenCollections
         {
@@ -92,8 +92,9 @@ internal static class WovenCollectionsSample
 
     /// <summary>
     /// Bit 0: <paramref name="held"/> is attached to native storage and reads the sample
-    /// through its views. Bit 1: a tree copy of it reads the sample. Bit 2: reading that
-    /// copy's tree into <paramref name="held"/> writes the sample back through its views.
+    /// through its views. Bit 1: a tree copy of it reads the sample. Bit 2: reading the
+    /// child's tree into <paramref name="held"/> nulls its collections. Bit 3:
+    /// reading the copy's tree into <paramref name="held"/> writes the sample back.
     /// </summary>
     internal static int Observe(WovenCollections? held)
     {
@@ -105,26 +106,43 @@ internal static class WovenCollectionsSample
         if (!ReferenceEquals(copy, held) && Matches(copy))
             observation |= 1 << 1;
         WovenCollections target = held;
+        TreeSerializer.ReadInto(ref target, TreeSerializer.Write(copy.Links![0]), TreeLoadMode.Strict);
+        if (ReferenceEquals(target, held) && IsChild(held))
+            observation |= 1 << 2;
         TreeSerializer.ReadInto(ref target, TreeSerializer.Write(copy), TreeLoadMode.Strict);
         if (ReferenceEquals(target, held) && Matches(held))
-            observation |= 1 << 2;
+            observation |= 1 << 3;
         return observation;
     }
 
     private static bool Matches(WovenCollections root)
     {
-        // A woven collection field reads as a view, which the Weaver lets no code test for null.
+        // A woven collection field reads as a view, which the Weaver lets no code test for
+        // null; it is handed on as an interface the view implements, as the tree codec does.
         WovenSlots loadout = root.Loadout;
         if (loadout.Slots is null || root.Links!.Count != 1 || root.Peers!.Count != 1 || root.Named!.Count != 1)
             return false;
         WovenCollections child = root.Links[0];
         return root.Levels.Count == 3 && root.Levels[0] == 1 && root.Levels[1] == 2 && root.Levels[2] == 3 &&
-               root.Tags.Count == 2 && root.Tags.Contains("fire") && root.Tags.Contains("ice") &&
+               root.Tags!.Count == 2 && root.Tags.Contains("fire") && root.Tags.Contains("ice") &&
                root.Scores.Count == 2 && root.Scores["gold"] == 5 && root.Scores["silver"] == 9 &&
                loadout.Slots.Count == 2 && loadout.Slots[0] == 4 && loadout.Slots[1] == 8 &&
                root.History.Count == 2 && root.History[0].Health == 30 && root.History[1].Health == 12 &&
                root.ByName.Count == 1 && root.ByName["boss"].Health == 99 &&
                ReferenceEquals(child, root.Named["child"]) && root.Peers.Contains(child) &&
-               child.Levels.Count == 1 && child.Levels[0] == 7;
+               IsChild(child);
     }
+
+    private static bool IsChild(WovenCollections child) =>
+        child.Levels.Count == 1 && child.Levels[0] == 7 && child.Scores.Count == 0 &&
+        child.History.Count == 0 && child.ByName.Count == 0 &&
+        Absent(child.Tags) && Absent(child.Links) && Absent(child.Peers) && Absent(child.Named);
+
+    private static bool Absent(IReadOnlySet<string>? values) => TreeWriter.IsNull(values);
+
+    private static bool Absent(IReadOnlyList<WovenCollections>? values) => TreeWriter.IsNull(values);
+
+    private static bool Absent(IReadOnlySet<WovenCollections>? values) => TreeWriter.IsNull(values);
+
+    private static bool Absent(IReadOnlyDictionary<string, WovenCollections>? values) => TreeWriter.IsNull(values);
 }
