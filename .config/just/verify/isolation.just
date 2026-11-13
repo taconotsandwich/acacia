@@ -34,6 +34,12 @@ isolation-editor-shell-default-check:
 isolation-node-featureless-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-node --no-default-features --features std
 
+# node Rust-scripting-only tests (scripting without managed scripting; 3D for the scripted node fixtures)
+[group("feature-isolation"), group("any")]
+[metadata("id=isolation.node-scripting-only-tests", "timeout=180", "host=any", "kind=libtest")]
+isolation-node-scripting-only-tests:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-node --no-default-features --features std,scripting,dimension-3d
+
 # node spawn tests without the 3D package
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=any", "kind=libtest")]
