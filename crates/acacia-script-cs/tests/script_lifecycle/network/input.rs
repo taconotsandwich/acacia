@@ -1,4 +1,6 @@
 use super::*;
+#[path = "entity_ref.rs"]
+mod entity_ref;
 #[path = "interpolation.rs"]
 mod interpolation;
 use acacia_app::App;
@@ -54,6 +56,7 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
         acacia_net::replication::script::NativeScriptReplication::new(registry.clone()).unwrap(),
     );
     client.add_plugin(EcsIrReplicationPlugin);
+    entity_ref::register_methods(&mut client.world);
     (client, registry)
 }
 
@@ -175,6 +178,14 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         .unwrap();
         assert_eq!(actor.Health, 55);
     }
+    entity_ref::managed_server(
+        &mut server,
+        &mut client,
+        &registry,
+        probe,
+        (entity, replica),
+        handle,
+    );
     interpolation::managed_server(
         &mut server,
         &mut client,
@@ -312,6 +323,7 @@ fn verify_compiled_client_prediction(
             .expect("no world is bound");
         }
     }
+    entity_ref::managed_client(server, client, probe, (entity, replica), handle);
     interpolation::managed_client(server, client, registry, probe, (entity, replica), handle);
     for app in [&*client, &*server] {
         app.world
