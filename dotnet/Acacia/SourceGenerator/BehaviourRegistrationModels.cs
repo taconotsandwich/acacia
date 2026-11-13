@@ -244,8 +244,10 @@ namespace Acacia.SourceGenerator
         public IReadOnlyList<ReplicatedFieldViolation> ReplicationViolations { get; }
         public ScriptPresentationInfo Presentation { get; }
         public IReadOnlyList<ClassAttributeViolation> ClassAttributeViolations { get; }
+        /// <summary>The methods a timeline method-call clip may fire, by name.</summary>
+        public IReadOnlyList<string> ScriptMethods { get; }
 
-        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, ushort callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<RequiredComponentInfo>? requiredComponents = null, IReadOnlyList<ReferenceTypeInfo>? referenceTypes = null, IReadOnlyList<ReferenceViolation>? referenceViolations = null, IReadOnlyList<ReplicatedFieldViolation>? replicationViolations = null, ScriptPresentationInfo? presentation = null, IReadOnlyList<ClassAttributeViolation>? classAttributeViolations = null)
+        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, ushort callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<RequiredComponentInfo>? requiredComponents = null, IReadOnlyList<ReferenceTypeInfo>? referenceTypes = null, IReadOnlyList<ReferenceViolation>? referenceViolations = null, IReadOnlyList<ReplicatedFieldViolation>? replicationViolations = null, ScriptPresentationInfo? presentation = null, IReadOnlyList<ClassAttributeViolation>? classAttributeViolations = null, IReadOnlyList<string>? scriptMethods = null)
         {
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;
@@ -266,6 +268,7 @@ namespace Acacia.SourceGenerator
             ReplicationViolations = replicationViolations ?? Array.Empty<ReplicatedFieldViolation>();
             Presentation = presentation ?? ScriptPresentationInfo.Default;
             ClassAttributeViolations = classAttributeViolations ?? Array.Empty<ClassAttributeViolation>();
+            ScriptMethods = scriptMethods ?? Array.Empty<string>();
         }
     }
 

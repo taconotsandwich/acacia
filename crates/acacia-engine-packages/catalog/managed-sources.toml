@@ -208,6 +208,7 @@ files = [
   "ScriptReferenceTransaction.cs",
   "ScriptRuntime.FieldMap.cs",
   "ScriptRuntime.Lifecycle.cs",
+  "ScriptRuntime.Methods.cs",
   "ScriptRuntime.Registration.cs",
   "ScriptRuntime.cs",
   "ScriptThread.cs",
