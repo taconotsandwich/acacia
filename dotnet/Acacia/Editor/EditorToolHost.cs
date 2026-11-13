@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor.Authoring;
 
@@ -102,7 +103,7 @@ internal sealed class EditorToolHost
     /// <summary>Offer the key named <paramref name="name"/>, an <see cref="Acacia.Engine.Key"/> name, to the active tool.</summary>
     public ToolResponse Key(string name, bool pressed, ToolModifiers modifiers)
     {
-        if (active is null || !Enum.TryParse<Key>(name, out var key) || key.ToString() != name)
+        if (active is null || !DataValueReader.TryParseEnum(name, out Key key))
         {
             return ToolResponse.Ignored;
         }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Timeline;
+using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -278,30 +279,88 @@ public partial class TimelineTomlLoaderTests
             }))));
     }
 
-    [Fact]
-    public void Load_InvalidEnumValue_Throws()
+    [Theory]
+    [InlineData("LINEAR")]
+    [InlineData("1")]
+    [InlineData(" Linear")]
+    [InlineData("Step, Linear")]
+    public void Load_InterpolationThatIsNotAMemberName_Throws(string interpolation)
     {
-        Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(Timeline(
+        var ex = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(MoveTimeline(("interpolation", interpolation))));
+
+        Assert.Equal($"timeline TOML: unknown interpolation mode '{interpolation}'", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("7")]
+    [InlineData("99")]
+    [InlineData(" Linear")]
+    [InlineData("InSine, OutSine")]
+    public void Load_EaseThatIsNotAMemberName_Throws(string ease)
+    {
+        var ex = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(MoveTimeline(("blend_in_curve", ease))));
+
+        Assert.Equal($"timeline TOML: unknown ease '{ease}'", ex.Message);
+    }
+
+    [Fact]
+    public void Load_EnumValuesReadAsTheSerializerReadsThem()
+    {
+        var asset = TimelineTomlLoader.Load(MoveTimeline(
+            ("interpolation", "step"),
+            ("blend_in_curve", "in_out_sine"),
+            ("post_extrapolation", "loop")));
+
+        var clip = (TimelineCurveClip<Vector3>)asset.Tracks[0].Clips[0];
+        Assert.Equal(Ease.InOutSine, clip.BlendInCurve);
+        Assert.Equal(ClipExtrapolation.Loop, clip.PostExtrapolation);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("TransformPosition, TransformRotation")]
+    public void Load_TrackTypeThatIsNotABuiltInName_Throws(string type)
+    {
+        var ex = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(MoveTimeline(type, [])));
+
+        Assert.Equal($"timeline TOML: unknown track type '{type}'", ex.Message);
+    }
+
+    [Fact]
+    public void Load_MarkerTypeThatIsNotABuiltInName_Throws()
+    {
+        var ex = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(Timeline(
+            ("duration", 1.0),
+            ("markers", new List<object> { Tbl(("id", "End"), ("type", "1"), ("time", 0.5)) }))));
+
+        Assert.Equal("timeline TOML: unknown marker type '1'", ex.Message);
+    }
+
+    private static Dictionary<string, object?> MoveTimeline(params (string Key, object? Value)[] clipEntries) =>
+        MoveTimeline("TransformPosition", clipEntries);
+
+    private static Dictionary<string, object?> MoveTimeline(string trackType, (string Key, object? Value)[] clipEntries)
+    {
+        var clip = Tbl(
+            ("id", "Move"),
+            ("start", 0.0),
+            ("duration", 1.0),
+            ("keyframes", new List<object>
+            {
+                Tbl(("time", 0.0), ("value", new List<object> { 0.0, 0.0, 0.0 })),
+            }));
+        foreach (var (key, value) in clipEntries)
+            clip[key] = value;
+        return Timeline(
             ("duration", 1.0),
             ("tracks", new List<object>
             {
                 Tbl(
                     ("id", "T"),
                     ("name", "T"),
-                    ("type", "TransformPosition"),
+                    ("type", trackType),
                     ("binding", "Root"),
-                    ("clips", new List<object>
-                    {
-                        Tbl(
-                            ("id", "Move"),
-                            ("start", 0.0),
-                            ("duration", 1.0),
-                            ("interpolation", "linear"),
-                            ("keyframes", new List<object>
-                            {
-                                Tbl(("time", 0.0), ("value", new List<object>{0.0,0.0,0.0})),
-                            })),
-                    })),
-            }))));
+                    ("clips", new List<object> { clip })),
+            }));
     }
 }

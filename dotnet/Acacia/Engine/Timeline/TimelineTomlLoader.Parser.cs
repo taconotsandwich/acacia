@@ -1,6 +1,7 @@
 #if ACACIA_EDITOR
 using System.Numerics;
 using Acacia.Engine.Animation;
+using Acacia.Engine.Serialization;
 using Acacia.Engine.Tweening;
 using static Acacia.Engine.Timeline.TimelineTomlReaders;
 
@@ -39,7 +40,7 @@ public static partial class TimelineTomlLoader
     /// </summary>
     private static TrackTypeId LookupTrackTypeId(string typeName)
     {
-        if (Enum.TryParse<BuiltinTrackTypeId>(typeName, ignoreCase: false, out var id))
+        if (TimelineRegistry.TryBuiltInTypeName(typeName, out BuiltinTrackTypeId id))
             return id.AsHandle();
         if (TimelineRegistry.TryResolveTrackType(typeName, out var customId))
             return customId;
@@ -51,7 +52,7 @@ public static partial class TimelineTomlLoader
     /// </summary>
     private static MarkerTypeId LookupMarkerTypeId(string typeName)
     {
-        if (Enum.TryParse<BuiltinMarkerTypeId>(typeName, ignoreCase: false, out var id))
+        if (TimelineRegistry.TryBuiltInTypeName(typeName, out BuiltinMarkerTypeId id))
             return id.AsHandle();
         if (TimelineRegistry.TryResolveMarkerType(typeName, out var customId))
             return customId;
@@ -177,22 +178,22 @@ public static partial class TimelineTomlLoader
 
 
     private static Ease ParseEase(string raw) =>
-        Enum.TryParse<Ease>(raw, ignoreCase: false, out var ease)
+        DataValueReader.TryParseEnum(raw, out Ease ease)
             ? ease
             : throw new FormatException($"timeline TOML: unknown ease '{raw}'");
 
     private static ClipExtrapolation ParseExtrapolation(string raw) =>
-        Enum.TryParse<ClipExtrapolation>(raw, ignoreCase: false, out var mode)
+        DataValueReader.TryParseEnum(raw, out ClipExtrapolation mode)
             ? mode
             : throw new FormatException($"timeline TOML: unknown clip extrapolation mode '{raw}'");
 
     private static TimelineBindingKind ParseBindingKind(string raw) =>
-        Enum.TryParse<TimelineBindingKind>(raw, ignoreCase: false, out var kind)
+        DataValueReader.TryParseEnum(raw, out TimelineBindingKind kind)
             ? kind
             : throw new FormatException($"timeline TOML: unknown binding kind '{raw}'");
 
     private static TimelineControlMode ParseControlMode(string raw) =>
-        Enum.TryParse<TimelineControlMode>(raw, ignoreCase: false, out var mode)
+        DataValueReader.TryParseEnum(raw, out TimelineControlMode mode)
             ? mode
             : throw new FormatException($"timeline TOML: unknown control mode '{raw}'");
 

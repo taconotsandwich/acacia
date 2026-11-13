@@ -4,6 +4,7 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.World;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor;
 
@@ -19,7 +20,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         PropertyNameCaseInsensitive = true,
         RespectRequiredConstructorParameters = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        Converters = { new JsonStringEnumConverter() },
+        Converters = { new MemberNameConverter<ConsoleLogLevel>() },
     };
 
     private readonly List<(EditorEventKind Kind, Delegate Handler)> subscriptions = new();
@@ -179,7 +180,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         {
             "playModeChanged" => (
                 EditorEventKind.PlayModeChanged,
-                Enum.Parse<PlayModeState>(root.GetProperty("state").GetString() ?? string.Empty)),
+                DataValueReader.ParseEnum<PlayModeState>(root.GetProperty("state").GetString() ?? string.Empty, "state")),
             "selectionChanged" => (
                 EditorEventKind.SelectionChanged,
                 new SelectionChangedEvent(Nodes(root.GetProperty("previous")), Nodes(root.GetProperty("current")))),
@@ -213,5 +214,22 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
 
         throw new ArgumentException(
             $"Editor host route '{request.Api}' requires argument '{name}' of type {typeof(T).FullName}.");
+    }
+
+    /// <summary>
+    /// Reads an enum in a diagnostic payload by the serializer rule: a declared member
+    /// name or its snake_case form, never a number or a comma-joined list.
+    /// </summary>
+    private sealed class MemberNameConverter<TEnum> : JsonConverter<TEnum>
+        where TEnum : struct, Enum
+    {
+        public override TEnum Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            reader.TokenType == JsonTokenType.String
+            && DataValueReader.TryParseEnum(reader.GetString()!, out TEnum value)
+                ? value
+                : throw new JsonException($"A {typeof(TEnum).Name} must be a member name.");
+
+        public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(DataValueReader.EnumName(value));
     }
 }

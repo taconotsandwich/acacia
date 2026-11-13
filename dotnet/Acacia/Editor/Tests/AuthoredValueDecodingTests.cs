@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Terrain2D;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -157,7 +158,7 @@ public sealed class AuthoredValueDecodingTests
     [Fact]
     public void InspectorTarget_WritesEnumsByTheReaderRule()
     {
-        var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject { ["Mode"] = "Always" });
+        var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject { ["Mode"] = "Always", ["Layers"] = "None" });
 
         target.Set(s => s.Mode, AuthoredValuesMode.OnDemand);
         Assert.Equal(AuthoredValuesMode.OnDemand, target.Get(s => s.Mode));
@@ -165,7 +166,30 @@ public sealed class AuthoredValueDecodingTests
         var error = Assert.Throws<FormatException>(() => target.Set(s => s.Mode, (AuthoredValuesMode)99));
         Assert.Equal("Field 'Mode': 99 is not a declared AuthoredValuesMode member, so it cannot be stored.", error.Message);
         Assert.Equal(AuthoredValuesMode.OnDemand, target.Get(s => s.Mode));
+
+        target.Set(s => s.Layers, AuthoredValuesLayers.Water);
+        var combined = Assert.Throws<FormatException>(() =>
+            target.Set(s => s.Layers, AuthoredValuesLayers.Ground | AuthoredValuesLayers.Water));
+        Assert.Equal(
+            "Field 'Layers': Ground, Water is not a declared AuthoredValuesLayers member, so it cannot be stored.",
+            combined.Message);
+        Assert.Equal(AuthoredValuesLayers.Water, target.Get(s => s.Layers));
     }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData(" Linear")]
+    [InlineData("Linear, Continuous")]
+    public void NativeEditorHost_ReadsAShapePointModeByTheReaderRule(string mode)
+    {
+        Assert.EndsWith($"Field 'mode': '{mode}' is not a ShapeTangentMode member.", DecodeError<ShapePoint[]>(ShapePoints(mode)));
+
+        Assert.Equal(ShapeTangentMode.Broken, Decode<ShapePoint[]>(ShapePoints("Broken"))[0].Mode);
+        Assert.Equal(ShapeTangentMode.Continuous, Decode<ShapePoint[]>(ShapePoints("continuous"))[0].Mode);
+    }
+
+    private static string ShapePoints(string mode) =>
+        $$"""[{"position":[0,0],"left_tangent":[0,0],"right_tangent":[0,0],"mode":"{{mode}}","height":1.0,"sprite_variant":0,"corner":true}]""";
 
     internal static T Decode<T>(string value)
     {
@@ -195,6 +219,10 @@ public abstract class AuthoredValuesTestScript : AcaciaScript
     public Quaternion Turn;
     public Color Tint;
     public AuthoredValuesMode Mode;
+    public AuthoredValuesLayers Layers;
 }
 
 public enum AuthoredValuesMode { Always, OnDemand = 2 }
+
+[Flags]
+public enum AuthoredValuesLayers { None = 0, Ground = 1, Water = 2 }

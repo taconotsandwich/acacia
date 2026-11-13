@@ -1,6 +1,7 @@
 #if ACACIA_EDITOR
 using System.Numerics;
 using Acacia.Engine.Animation;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Timeline;
 
@@ -130,7 +131,7 @@ public static class TimelineTomlReaders
     }
 
     private static InterpolationMode ParseInterpolation(string raw) =>
-        Enum.TryParse<InterpolationMode>(raw, ignoreCase: false, out var mode)
+        DataValueReader.TryParseEnum(raw, out InterpolationMode mode)
             ? mode
             : throw new FormatException($"timeline TOML: unknown interpolation mode '{raw}'");
 
