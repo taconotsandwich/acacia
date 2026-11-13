@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using Acacia.Editor.Diagnostics;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -44,6 +45,40 @@ public sealed class EditorEventsTests
             events.Raise($$"""{"kind":"playModeChanged","state":"{{state}}"}"""));
         Assert.Equal($"Field 'state': '{state}' is not a PlayModeState member.", error.Message);
     }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("\"1\"")]
+    [InlineData("\"Warning, Error\"")]
+    public void A_console_entry_level_must_be_a_member_name(string level)
+    {
+        var events = new ManagedEditorEventHost();
+
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => events.Raise(ConsoleEntry(level)));
+    }
+
+    [Theory]
+    [InlineData("\"Warning\"")]
+    [InlineData("\"warning\"")]
+    public void A_console_entry_level_reads_by_the_serializer_rule(string level)
+    {
+        var events = new ManagedEditorEventHost();
+        ConsoleLogLevel? heard = null;
+        Action<ConsoleLogEntry> handler = entry => heard = entry.Level;
+        Assert.True(events.TryDispatch(
+            new EditorHostRequest(
+                EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
+                new Dictionary<string, object?> { ["kind"] = EditorEventKind.ConsoleEntryReceived, ["handler"] = handler },
+                ExpectedResultType: null),
+            out _));
+
+        events.Raise(ConsoleEntry(level));
+
+        Assert.Equal(ConsoleLogLevel.Warning, heard);
+    }
+
+    private static string ConsoleEntry(string level) =>
+        $$$"""{"kind":"consoleEntryReceived","entry":{"id":7,"timestamp":"2026-10-20T00:00:00Z","frame":9,"level":{{{level}}},"category":"Tests","message":"hello","source":"fixture","stackTrace":null}}""";
 
     [Fact]
     public void A_reload_drops_the_old_handlers_before_the_old_code_unloads()
