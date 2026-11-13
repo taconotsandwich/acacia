@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
+using Acacia.Engine.Serialization;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -64,6 +65,22 @@ public sealed class EditorWindowTreeStateTests
         }
     }
 
+    [Fact]
+    public void A_failed_restore_leaves_the_window_as_it_was()
+    {
+        EditorWindowEntry entry = Assert.Single(
+            EditorDeclarationTable.Read(typeof(SplitWindow).Assembly)!.Windows,
+            candidate => candidate.WindowType == typeof(SplitWindow));
+        // `Kept` reads before `Spoiled`, whose integer becomes a float.
+        byte[] payload = Retag(entry.Capture(new SplitWindow { Kept = 5, Spoiled = 6 }), "Spoiled", from: 1, to: 2);
+        var window = new SplitWindow { Kept = 1, Spoiled = 2 };
+
+        var error = Assert.Throws<TreeValueException>(() => entry.Restore(window, payload));
+
+        Assert.Equal("Spoiled", error.Path);
+        Assert.Equal((1, 2), (window.Kept, window.Spoiled));
+    }
+
     // The tag byte after the one table key `key` in an AVAL payload: u32 key length, the key, the tag.
     private static byte[] Retag(byte[] payload, string key, byte from, byte to)
     {
@@ -94,6 +111,12 @@ public sealed class EditorWindowTreeStateTests
     public sealed class Circle : IShape
     {
         public float Radius;
+    }
+
+    public sealed class SplitWindow : EditorWindow
+    {
+        public int Kept;
+        public int Spoiled;
     }
 
     // A window over the kinds of state a reload keeps: a nested struct, a list, a dictionary

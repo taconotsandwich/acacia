@@ -239,9 +239,9 @@ public sealed class EditorDeclarationTable
     /// <summary>
     /// An <see cref="EditorWindow"/> subclass. A reload keeps its public and
     /// <c>[SerializeField]</c> instance fields that are not <c>[NonSerialized]</c>
-    /// as the value tree its generated tree codec writes. <paramref name="create"/>
-    /// is null when the window has no parameterless constructor the generated
-    /// code can call.
+    /// as the value tree its generated tree codec writes; a tree that fails to
+    /// read leaves the window as it was. <paramref name="create"/> is null when
+    /// the window has no parameterless constructor the generated code can call.
     /// </summary>
     public void Window<TWindow>(Func<TWindow>? create, EditorWindowDescriptor? descriptor = null)
         where TWindow : EditorWindow =>
@@ -252,7 +252,16 @@ public sealed class EditorDeclarationTable
             static (window, payload) =>
             {
                 var target = (TWindow)window;
-                TreeSerializer.ReadInto(ref target, payload, TreeLoadMode.Strict);
+                byte[] before = TreeSerializer.Write(target);
+                try
+                {
+                    TreeSerializer.ReadInto(ref target, payload, TreeLoadMode.Strict);
+                }
+                catch
+                {
+                    TreeSerializer.ReadInto(ref target, before, TreeLoadMode.Strict);
+                    throw;
+                }
             },
             descriptor));
 
