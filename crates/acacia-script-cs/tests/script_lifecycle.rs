@@ -31,6 +31,7 @@ include!("script_lifecycle/fields_and_collections.rs");
 include!("script_lifecycle/aggregates_and_lookup.rs");
 include!("script_lifecycle/controls_and_stress.rs");
 include!("script_lifecycle/reload.rs");
+include!("script_lifecycle/former_names.rs");
 // The pending-parent pose checks read `Transform3D`, which the managed
 // component lookup only knows with `dimension-3d`.
 #[cfg(feature = "dimension-3d")]

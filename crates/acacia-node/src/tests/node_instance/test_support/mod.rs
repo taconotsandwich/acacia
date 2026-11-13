@@ -83,6 +83,12 @@ pub(super) fn instance_of(path: &str, id: u128) -> NodeData {
 
 #[cfg(feature = "scripting")]
 pub(super) fn canonical_field_map() -> FieldMapResource {
+    renamed_field_map(&[])
+}
+
+/// [`canonical_field_map`] with `Settings.Value` formerly stored under `former_names`.
+#[cfg(feature = "scripting")]
+pub(super) fn renamed_field_map(former_names: &[&str]) -> FieldMapResource {
     let mut map = FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
@@ -91,7 +97,7 @@ pub(super) fn canonical_field_map() -> FieldMapResource {
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
-                former_names: Vec::new(),
+                former_names: former_names.iter().map(|name| (*name).to_owned()).collect(),
                 replication: Default::default(),
                 type_tag: 1,
                 ecs_offset: 0,

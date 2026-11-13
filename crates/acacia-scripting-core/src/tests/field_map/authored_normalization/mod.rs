@@ -142,3 +142,64 @@ fn canonicalizes_aggregate_dictionary_key_value_and_set_roles() {
         Some(3)
     );
 }
+
+fn renamed_entry() -> FieldBlobEntry {
+    let mut entry = entry();
+    entry.fields[0].name = "Vitals.Count".into();
+    entry.fields[0].former_names = vec![
+        "Vitals.Total".into(),
+        "Stats.Count".into(),
+        "Stats.Total".into(),
+    ];
+    entry.dynamic_fields[0].former_names = vec!["Aims".into()];
+    crate::field_map::seal_script_layout_fingerprint(entry).expect("seal renamed fixture")
+}
+
+#[test]
+fn reads_a_renamed_field_from_its_former_paths() {
+    let table: acacia_binary::Table = toml::from_str(
+        r#"
+            Unknown = 7
+            [Stats]
+            Total = 3
+            [[Aims]]
+            [Aims.Node]
+            Id = "00000000-0000-0000-0000-000000000001"
+        "#,
+    )
+    .unwrap();
+    let normalized = canonicalize_authored_script_table(&table, &renamed_entry()).unwrap();
+    assert_eq!(normalized["Vitals.Count"].as_integer(), Some(3));
+    assert_eq!(normalized["Unknown"].as_integer(), Some(7));
+    assert!(!normalized.contains_key("Stats"));
+    assert!(!normalized.contains_key("Aims"));
+    let target = normalized["Targets"].as_array().unwrap()[0]
+        .as_table()
+        .unwrap();
+    assert!(target.contains_key("Node.Id"));
+}
+
+#[test]
+fn keeps_the_current_key_and_drops_former_ones_when_both_are_stored() {
+    let table: acacia_binary::Table = toml::from_str(
+        r#"
+            "Stats.Count" = 1
+            Aims = []
+            [Vitals]
+            Count = 2
+            [Stats]
+            Total = 3
+            [[Targets]]
+            [Targets.Node]
+            Id = "00000000-0000-0000-0000-000000000001"
+        "#,
+    )
+    .unwrap();
+    let normalized = canonicalize_authored_script_table(&table, &renamed_entry()).unwrap();
+    assert_eq!(normalized["Vitals.Count"].as_integer(), Some(2));
+    assert_eq!(normalized["Targets"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        normalized.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["Targets", "Vitals.Count"]
+    );
+}

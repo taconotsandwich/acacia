@@ -1,0 +1,143 @@
+#[test]
+fn renamed_native_fields_read_their_former_keys_and_save_the_current_ones() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+
+    // SAFETY: `CreateRenamedFieldsScript` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes no arguments, and the shared runtime
+    // stays loaded.
+    let create: extern "C" fn() -> u64 = unsafe {
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateRenamedFieldsScript")
+    }
+    .expect("CreateRenamedFieldsScript must be resolvable");
+
+    let type_name = "ScriptTestAssembly.RenamedFieldsScript";
+    let type_id = managed_script_type_id(type_name);
+    let metadata_dir = woven_metadata_dir(&assembly_dll);
+    let field_map = acacia_scripting_core::field_map::load_named_field_map(&metadata_dir)
+        .expect("paired field metadata emitted for the woven fixture must load");
+    let entry = field_map
+        .get_by_id(type_id.0)
+        .expect("real Weaver output must contain RenamedFieldsScript");
+    let former = |name: &str| -> Vec<String> {
+        entry
+            .fields
+            .iter()
+            .find(|field| field.name == name)
+            .map(|field| field.former_names.clone())
+            .or_else(|| {
+                entry
+                    .dynamic_fields
+                    .iter()
+                    .find(|field| field.name == name)
+                    .map(|field| field.former_names.clone())
+            })
+            .unwrap_or_else(|| panic!("woven field map must contain {name}"))
+    };
+    assert_eq!(former("Level"), ["OldLevel"]);
+    assert_eq!(former("Title"), ["OldTitle"]);
+    assert_eq!(
+        former("Vitals.Health"),
+        ["Vitals.hp", "OldVitals.Health", "OldVitals.hp"]
+    );
+    assert_eq!(former("Score"), ["OldScore"]);
+
+    let toml = format!(
+        r#"[node_file]
+id = "{}"
+name = "Renamed"
+format_version = 1
+
+[[node]]
+id = "{}"
+name = "Root"
+dimension = "general"
+
+[node.scripts."{type_name}"]
+OldLevel = 7
+OldTitle = "old"
+"OldVitals.hp" = 42
+Score = 3
+OldScore = 99
+"#,
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+    );
+    let node_file = acacia_node::parse_node_file(&toml)
+        .expect("a node storing former script keys must satisfy the source schema");
+
+    let mut world = World::new();
+    insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
+    world.insert_resource(ScriptTypeMap::new());
+    insert_script_field_metadata(&mut world, field_map);
+    acacia_node::register_node_runtime_components(&mut world);
+    let registry = acacia_node::NodeComponentRegistry::default();
+
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
+        let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is the `'static` UTF-8 literal bound above, so `name_ptr` and
+        // `name_len` (its positive byte length, far below `i32::MAX`) cover exactly its bytes,
+        // as the `# Safety` section of `acacia_script_register_type` requires.
+        let status = unsafe {
+            acacia_script_cs::ffi::script::acacia_script_register_type(
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                fingerprint,
+                type_name.as_ptr(),
+                type_name.len() as i32,
+                CallbackMask::NONE.0,
+            )
+        };
+        assert_eq!(status, acacia_script_cs::StatusCode::Ok);
+    })
+    .expect("no world is bound");
+
+    let loaded = acacia_node::instantiate_node_file(&mut world, &registry, &node_file, None)
+        .expect("a node storing former script keys must instantiate");
+    acacia_node::mark_node_entities(&mut world, &loaded.all_entities);
+    let entity = loaded.root_entities[0];
+    let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+        let handle = create();
+        assert_ne!(handle, 0);
+        let status = acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiGCHandle(handle),
+        );
+        assert_eq!(status, acacia_script_cs::StatusCode::Ok);
+    })
+    .expect("no world is bound");
+
+    let saved = acacia_node::save_node(&world, &registry, uuid::Uuid::new_v4(), "Renamed", &[entity])
+        .expect("the renamed script node must save");
+    let script = saved.nodes[0]
+        .scripts
+        .get(type_name)
+        .and_then(|value| value.as_table())
+        .expect("the saved node must contain the renamed script");
+    assert_eq!(script.get("Level").and_then(|v| v.as_integer()), Some(7));
+    assert_eq!(script.get("Title").and_then(|v| v.as_str()), Some("old"));
+    assert_eq!(
+        script.get("Vitals.Health").and_then(|v| v.as_integer()),
+        Some(42)
+    );
+    assert_eq!(
+        script.get("Score").and_then(|v| v.as_integer()),
+        Some(3),
+        "the current key wins over a former one"
+    );
+    for old in ["OldLevel", "OldTitle", "OldVitals", "OldVitals.hp", "OldScore"] {
+        assert!(!script.contains_key(old), "save must drop the former key {old}");
+    }
+
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+        let status = acacia_script_cs::ffi::script::acacia_script_detach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+        );
+        assert_eq!(status, acacia_script_cs::StatusCode::Ok);
+    })
+    .expect("no world is bound");
+}

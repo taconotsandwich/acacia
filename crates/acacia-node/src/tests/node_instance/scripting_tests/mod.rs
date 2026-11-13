@@ -140,6 +140,78 @@ fn field_aware_expansion_normalizes_source_and_override_before_merge() {
     );
 }
 
+#[cfg(feature = "scripting")]
+#[test]
+fn field_aware_expansion_applies_overrides_stored_under_a_former_path() {
+    let field_map = renamed_field_map(&["Config.Value", "Settings.Amount"]);
+    let mut source_root = node(10, "source", None);
+    source_root
+        .scripts
+        .insert("Game.Script".into(), nested_script(1));
+    let mut source_child = node(11, "child", Some(10));
+    source_child.scripts.insert(
+        "Game.Script".into(),
+        acacia_binary::Value::Table(table(&[(
+            "Settings.Amount",
+            acacia_binary::Value::Integer(2),
+        )])),
+    );
+    let source = NodeFile {
+        header: header(),
+        nodes: vec![source_root, source_child],
+    };
+
+    let mut instance = instance_of("source.acacia", 20);
+    let mut overrides = script_override(
+        "Game.Script",
+        table(&[("Config.Value", acacia_binary::Value::Integer(9))]),
+    );
+    let child_scripts = table(&[(
+        "Game.Script",
+        acacia_binary::Value::Table(table(&[(
+            "Config",
+            acacia_binary::Value::Table(table(&[("Value", acacia_binary::Value::Integer(8))])),
+        )])),
+    )]);
+    overrides.insert(
+        "nodes".into(),
+        acacia_binary::Value::Table(table(&[(
+            Uuid::from_u128(11).to_string().as_str(),
+            acacia_binary::Value::Table(table(&[(
+                "scripts",
+                acacia_binary::Value::Table(child_scripts),
+            )])),
+        )])),
+    );
+    instance.overrides = Some(overrides);
+    let world = NodeFile {
+        header: header(),
+        nodes: vec![instance],
+    };
+    let mut resolver = MapResolver(HashMap::from([("source.acacia".into(), source)]));
+
+    let (expanded, _) =
+        expand_all_instances_with_field_map(world, &mut resolver, &field_map).unwrap();
+    for (name, expected) in [("instance", 9), ("child", 8)] {
+        let node = expanded
+            .nodes
+            .iter()
+            .find(|node| &*node.name == name)
+            .unwrap_or_else(|| panic!("expanded node {name}"));
+        let script = node.scripts["Game.Script"].as_table().unwrap();
+        assert_eq!(
+            script["Settings.Value"].as_integer(),
+            Some(expected),
+            "{name}"
+        );
+        assert_eq!(
+            script.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["Settings.Value"],
+            "{name} keeps only the current key"
+        );
+    }
+}
+
 /// Build an instance override whose root `scripts` section carries one
 /// entry `name` with the given field table.
 fn script_override(name: &str, fields: acacia_binary::Table) -> acacia_binary::Table {

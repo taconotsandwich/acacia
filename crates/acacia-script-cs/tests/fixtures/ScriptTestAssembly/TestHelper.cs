@@ -177,6 +177,13 @@ public static partial class TestHelper
         return MarshalHelper.Alloc(new AwakeFieldReader());
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "create_renamed_fields_script")]
+    public static ulong CreateRenamedFieldsScript()
+    {
+        EnsureGeneratedRuntime();
+        return MarshalHelper.Alloc(new RenamedFieldsScript());
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "reset_awake_field_reader")]
     public static void ResetAwakeFieldReader()
     {

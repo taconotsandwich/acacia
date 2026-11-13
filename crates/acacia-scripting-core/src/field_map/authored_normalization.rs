@@ -6,6 +6,8 @@ use super::types::{
 };
 
 /// Rewrite every recognized canonical path in one authored layer to its flat form.
+/// A field stored only under one of its former names moves to its current name;
+/// when the current name is stored too, it wins and the former ones are dropped.
 /// Unknown data is retained verbatim.
 /// Multiple physical occurrences of one logical field are rejected even when
 /// their values are equal.
@@ -15,10 +17,12 @@ pub fn canonicalize_authored_script_table(
 ) -> Result<acacia_binary::Table, String> {
     let mut normalized = table.clone();
     for field in &entry.fields {
-        normalize_path(&mut normalized, &field.name, "script field")?;
+        if let Some(value) = take_field_value(&mut normalized, &field.name, &field.former_names)? {
+            normalized.insert(field.name.clone(), value);
+        }
     }
     for field in &entry.dynamic_fields {
-        let Some(mut value) = take_logical_value(&mut normalized, &field.name, "script field")?
+        let Some(mut value) = take_field_value(&mut normalized, &field.name, &field.former_names)?
         else {
             continue;
         };
@@ -26,6 +30,23 @@ pub fn canonicalize_authored_script_table(
         normalized.insert(field.name.clone(), value);
     }
     Ok(normalized)
+}
+
+/// Take a script field's value out of `table`: the one stored under `canonical`, else
+/// the one under the first former path stored. Every former occurrence is removed.
+fn take_field_value(
+    table: &mut acacia_binary::Table,
+    canonical: &str,
+    former_names: &[String],
+) -> Result<Option<acacia_binary::Value>, String> {
+    let mut value = take_logical_value(table, canonical, "script field")?;
+    for former in former_names {
+        let stored = take_logical_value(table, former, "script field")?;
+        if value.is_none() {
+            value = stored;
+        }
+    }
+    Ok(value)
 }
 
 fn normalize_path(
