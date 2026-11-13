@@ -4,6 +4,8 @@
 //! - `#[derive(NetMessage)]` - produces a stable `MessageTypeId` from a hash
 //!   of `module_path!() ++ "::" ++ type_name`, or of the C# name
 //!   `namespace ++ "." ++ type_name` when a wire namespace is given.
+//! - `#[derive(NetWire)]` - writes the serde impls and RPC signature of a
+//!   struct or fieldless enum that RPCs exchange with C# peers.
 //! - `#[derive(Replicated)]` - generates serialization, deserialization, and a
 //!   per-field diff function for component types intended for network
 //!   replication. See the design notes §replication.
@@ -22,7 +24,23 @@ use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, parse_macro_input};
 
+mod net_wire;
 mod network_methods;
+mod wire_type;
+
+/// Derive `NetWire` for a struct with named fields or a fieldless enum, so
+/// RPCs can exchange it with C# peers. The derive writes the serde impls;
+/// do not also derive `Serialize` or `Deserialize`.
+///
+/// `#[net_wire(name = "...")]` on a field or variant gives the C# name when
+/// it is not the Rust name (in PascalCase, for a field).
+#[proc_macro_derive(NetWire, attributes(net_wire))]
+pub fn derive_net_wire(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    net_wire::expand(input)
+        .unwrap_or_else(|error| error.to_compile_error())
+        .into()
+}
 
 /// Generate entity RPC registration, receivers, and senders for native scripts.
 #[proc_macro_attribute]

@@ -496,3 +496,6 @@ mod prediction;
 
 #[path = "native_script_rpc/interpolation.rs"]
 mod interpolation;
+
+#[path = "native_script_rpc/wire.rs"]
+mod wire;

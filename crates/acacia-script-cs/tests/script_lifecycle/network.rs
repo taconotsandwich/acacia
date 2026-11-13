@@ -29,15 +29,19 @@ struct Probe {
     register: extern "C" fn(u64, u64, u16) -> i32,
     send_show_target: extern "C" fn(u64, u64) -> i32,
     verify_target: extern "C" fn(u64, u64) -> i32,
+    send_echo: extern "C" fn(u64) -> i32,
+    verify_order: extern "C" fn(u64) -> i32,
 }
 
 impl Probe {
     fn load(runtime: &CoreClrRuntime, assembly: &Path) -> Self {
         acacia_net::ffi::retain_managed_exports();
         let name = "ScriptTestAssembly.NetworkActorProbe, ScriptTestAssembly";
+        let orders = "ScriptTestAssembly.NetworkOrderProbe, ScriptTestAssembly";
         // SAFETY: each field names an `[UnmanagedCallersOnly]` method of
-        // `NetworkActorProbe` whose signature is the field's type. They take
-        // only plain values, and the shared runtime stays loaded.
+        // `NetworkActorProbe` or `NetworkOrderProbe` whose signature is the
+        // field's type. They take only plain values, and the shared runtime
+        // stays loaded.
         unsafe {
             Self {
                 send_input: runtime
@@ -72,6 +76,12 @@ impl Probe {
                     .unwrap(),
                 verify_target: runtime
                     .get_function_pointer(assembly, name, "VerifyTarget")
+                    .unwrap(),
+                send_echo: runtime
+                    .get_function_pointer(assembly, orders, "SendEcho")
+                    .unwrap(),
+                verify_order: runtime
+                    .get_function_pointer(assembly, orders, "VerifyOrder")
                     .unwrap(),
             }
         }

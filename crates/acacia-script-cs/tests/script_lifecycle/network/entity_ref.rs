@@ -2,47 +2,33 @@
 //! entity, and the receiver resolves that id to its own entity: the server
 //! through its registry, a client through its inbound mappings.
 use super::*;
-use acacia_net::replication::NetworkEntityId;
+use acacia_net::replication::{NetworkEntityId, network_entity};
+use acacia_net::rpc::RpcTarget;
 use acacia_net::rpc::generated::method_id;
-use acacia_net::rpc::{RpcTarget, ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMethod};
+use std::sync::Mutex;
 
 const TARGET: u64 = method_id("Acacia.Test.Actor::Target");
 const SHOW_TARGET: u64 = method_id("Acacia.Test.Actor::ShowTarget");
 
-/// Registers the C# actor's `EntityRef` RPCs, which the Rust mirror does not
-/// declare, so both peers offer the same schema and the Rust peer can send
-/// them.
-pub(super) fn register_methods(world: &mut World) {
-    let script_type = ActorMirror::RPC_METHODS[0].script_type;
-    let signature = method_id("acacia.rpc:entityref");
-    let mut inbox = world.resource_mut::<ScriptRpcInbox>();
-    for (id, direction, require_owner) in [
-        (TARGET, ScriptRpcDirection::Server, true),
-        (SHOW_TARGET, ScriptRpcDirection::Client, false),
-    ] {
-        inbox
-            .register(ScriptRpcMethod {
-                id,
-                script_type,
-                signature,
-                direction,
-                require_owner,
-                predict: false,
-            })
-            .unwrap();
-    }
+static RECEIVED: Mutex<Option<EntityRef>> = Mutex::new(None);
+
+/// What the Rust mirror's `Target` and `ShowTarget` handlers do with the
+/// reference.
+pub(super) fn receive(target: EntityRef) {
+    *RECEIVED.lock().unwrap() = Some(target);
 }
 
 /// The arguments of a call whose only parameter is an `EntityRef` naming `id`.
 fn arguments(id: NetworkEntityId) -> Vec<u8> {
     let mut bytes = Vec::new();
-    acacia_net::core::codec::encode_bounded_into_str(&(Some(id.get()),), &mut bytes).unwrap();
+    acacia_net::core::codec::encode_bounded_into_str(&(EntityRef(Some(id)),), &mut bytes).unwrap();
     bytes
 }
 
 /// A Rust client names the replicated entity it owns; the C# server receives
-/// its own entity. A C# script cannot send a live entity that has no network
-/// identity.
+/// its own entity. The C# server names it back; the Rust client resolves the
+/// id to its replica. A C# script cannot send a live entity that has no
+/// network identity.
 pub(super) fn managed_server(
     server: &mut App,
     client: &mut App,
@@ -64,9 +50,13 @@ pub(super) fn managed_server(
     enter_world(&mut server.world, |_| {
         assert_eq!((probe.verify_target)(handle, entity_bits(entity)), 0);
         assert_eq!((probe.send_show_target)(handle, entity_bits(plain)), 2);
+        assert_eq!((probe.send_show_target)(handle, entity_bits(entity)), 0);
     })
     .expect("no world is bound");
     server.world.despawn(plain);
+    pump(server, client, registry);
+    assert_eq!(RECEIVED.lock().unwrap().take(), Some(EntityRef(Some(id))));
+    assert_eq!(network_entity(&client.world, id), Some(replica));
 }
 
 /// A Rust server names the replicated entity; the C# client receives the

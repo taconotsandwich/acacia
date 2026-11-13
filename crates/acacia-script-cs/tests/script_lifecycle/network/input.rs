@@ -3,12 +3,15 @@ use super::*;
 mod entity_ref;
 #[path = "interpolation.rs"]
 mod interpolation;
+#[path = "orders.rs"]
+mod orders;
 use acacia_app::App;
 use acacia_ecs::WorldAccess;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{
     EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry,
 };
+use acacia_net::rpc::wire::EntityRef;
 use acacia_net::{NetPlugin, NetworkSession, TransportConfig};
 use acacia_script_rs::rpc::ScriptRpcMethods;
 use acacia_script_rs::{NativeScriptRegistry, ScriptCtx, script};
@@ -40,6 +43,26 @@ impl ActorMirror {
             health
         };
     }
+
+    #[server_rpc(name = "Target")]
+    fn target(&mut self, _ctx: &mut ScriptCtx<'_>, target: EntityRef) {
+        entity_ref::receive(target);
+    }
+
+    #[client_rpc(name = "ShowTarget")]
+    fn show_target(&mut self, _ctx: &mut ScriptCtx<'_>, target: EntityRef) {
+        entity_ref::receive(target);
+    }
+
+    #[server_rpc(name = "Command")]
+    fn command(&mut self, _ctx: &mut ScriptCtx<'_>, order: orders::Order) {
+        orders::receive(order);
+    }
+
+    #[client_rpc(name = "Echo")]
+    fn echo(&mut self, _ctx: &mut ScriptCtx<'_>, order: orders::Order) {
+        orders::receive(order);
+    }
 }
 
 fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
@@ -56,7 +79,6 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
         acacia_net::replication::script::NativeScriptReplication::new(registry.clone()).unwrap(),
     );
     client.add_plugin(EcsIrReplicationPlugin);
-    entity_ref::register_methods(&mut client.world);
     (client, registry)
 }
 
@@ -141,14 +163,17 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         .resolve_inbound(upstream, id)
         .unwrap()
         .unwrap();
+    // Every Rust argument list names the layout the C# generator names.
+    for method in ActorMirror::RPC_METHODS {
+        let metadata = server
+            .world
+            .resource::<acacia_net::rpc::ScriptRpcInbox>()
+            .method(method.id)
+            .unwrap();
+        assert_ne!(metadata.script_type, method.script_type);
+        assert_eq!(metadata.signature, method.signature, "{method:?}");
+    }
     let method = ActorMirror::RPC_METHODS[0];
-    let metadata = server
-        .world
-        .resource::<acacia_net::rpc::ScriptRpcInbox>()
-        .method(method.id)
-        .unwrap();
-    assert_ne!(metadata.script_type, method.script_type);
-    assert_eq!(metadata.signature, method.signature);
     let component = registry
         .get(ScriptTypeId(method.script_type))
         .unwrap()
@@ -194,6 +219,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         (entity, replica),
         handle,
     );
+    orders::managed_server(&mut server, &mut client, &registry, probe, replica, handle);
     for app in [&client, &server] {
         app.world
             .resource::<NetworkSession>()

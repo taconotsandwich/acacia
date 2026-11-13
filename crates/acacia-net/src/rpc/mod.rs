@@ -48,6 +48,8 @@
 pub mod generated;
 mod plugin;
 mod sender;
+#[cfg(feature = "native-script-replication")]
+pub mod wire;
 
 #[cfg(feature = "script-replication")]
 pub(crate) mod admission;
