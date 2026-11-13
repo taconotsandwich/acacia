@@ -284,7 +284,7 @@ namespace Acacia.SourceGenerator
             private string Read(Shape shape, string node, string current)
             {
                 if (shape.Kind != ShapeKind.Leaf)
-                    return "RV_" + Helper(shape) + "(" + node + ", " + current + ", r)";
+                    return "RV_" + Helper(shape) + "(" + node + (ReadsCurrent(shape) ? ", " + current : string.Empty) + ", r)";
                 string read = shape.ReadTemplate.Replace("{0}", node);
                 return shape.FormerMembers.Length == 0 ? read : read.Replace("{1}", FormerMembers(shape.Code, shape.FormerMembers));
             }

@@ -28,6 +28,7 @@ public partial class TreeSerializerTests
         Assert.Equal(source.numbers.Order(), copy.numbers.Order());
         Assert.Equal(source.damages.Order(), copy.damages.Order());
         Assert.Equal(source.costs, copy.costs);
+        Assert.Same(StringComparer.OrdinalIgnoreCase, copy.costs.Comparer);
         Assert.Equal(source.resist, copy.resist);
         Assert.Equal(source.slots, copy.slots);
         Assert.Equal(source.flags, copy.flags);

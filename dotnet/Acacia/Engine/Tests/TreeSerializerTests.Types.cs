@@ -70,7 +70,7 @@ public sealed class TreeCollections
     public HashSet<string> tags = new(StringComparer.OrdinalIgnoreCase) { "zeta", "Alpha" };
     public HashSet<int> numbers = new() { 10, -2, 7 };
     public HashSet<TreeDamage> damages = new() { TreeDamage.Ice, TreeDamage.Blunt };
-    public Dictionary<string, int> costs = new() { ["$gold"] = 5, ["wood"] = 2 };
+    public Dictionary<string, int> costs = new(StringComparer.OrdinalIgnoreCase) { ["$gold"] = 5, ["wood"] = 2 };
     public Dictionary<TreeDamage, float> resist = new() { [TreeDamage.Fire] = 0.5f };
     public Dictionary<int, string> slots = new() { [-1] = "off", [2] = "main" };
     public Dictionary<ulong, bool> flags = new() { [ulong.MaxValue] = true };

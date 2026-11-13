@@ -8,11 +8,18 @@ namespace Acacia.SourceGenerator
     {
         internal sealed partial class Emitter
         {
+            /// <summary>
+            /// <c>WV_k</c> takes a list, set or dictionary as a read-only interface that both the
+            /// collection and the Weaver's live view over a woven field implement, so a woven
+            /// field can be handed to it. <c>RV_k</c> returns a new collection the caller
+            /// assigns; it takes the current value only when it reads into it or keeps its comparer.
+            /// </summary>
             private void EmitHelper(Shape shape)
             {
                 int k = _helpers[shape.Key];
+                string parameter = ParameterCode(shape);
                 _sb.AppendLine();
-                _sb.Append("        private static object WV_").Append(k).Append('(').Append(shape.Code).AppendLine(" value, TreeWriter w)");
+                _sb.Append("        private static object WV_").Append(k).Append('(').Append(parameter).AppendLine(" value, TreeWriter w)");
                 _sb.AppendLine("        {");
                 switch (shape.Kind)
                 {
@@ -28,8 +35,10 @@ namespace Acacia.SourceGenerator
                 if (shape.Kind == ShapeKind.Reference)
                     EmitNames(shape, k);
                 _sb.AppendLine();
-                _sb.Append("        private static ").Append(shape.Code).Append(" RV_").Append(k).Append("(object v, ")
-                    .Append(shape.Code).AppendLine(" current, TreeReader r)");
+                _sb.Append("        private static ").Append(shape.Code).Append(" RV_").Append(k).Append("(object v, ");
+                if (ReadsCurrent(shape))
+                    _sb.Append(parameter).Append(" current, ");
+                _sb.AppendLine("TreeReader r)");
                 _sb.AppendLine("        {");
                 if (shape.Kind != ShapeKind.Object || !shape.IsStruct)
                 {
@@ -48,6 +57,21 @@ namespace Acacia.SourceGenerator
                 }
                 _sb.AppendLine("        }");
             }
+
+            /// <summary>The type the helpers of <paramref name="shape"/> take its value as.</summary>
+            private static string ParameterCode(Shape shape)
+            {
+                switch (shape.Kind)
+                {
+                    case ShapeKind.List: return "IReadOnlyList<" + shape.Element!.Code + ">";
+                    case ShapeKind.Set: return "IReadOnlySet<" + shape.Element!.Code + ">";
+                    case ShapeKind.Dictionary: return "IReadOnlyDictionary<" + shape.KeyCode + ", " + shape.Element!.Code + ">";
+                    default: return shape.Code;
+                }
+            }
+
+            /// <summary>An array or list is always read into a new one, so its reader takes no current value.</summary>
+            private static bool ReadsCurrent(Shape shape) => shape.Kind != ShapeKind.Array && shape.Kind != ShapeKind.List;
 
             private void WriteObject(Shape shape)
             {
@@ -221,8 +245,8 @@ namespace Acacia.SourceGenerator
             {
                 Shape element = shape.Element!;
                 _sb.AppendLine("            List<object> items = TreeReader.ArrayOf(v);");
-                _sb.Append("            var result = current is null ? new ").Append(shape.Code).Append("() : new ").Append(shape.Code)
-                    .AppendLine("(current.Comparer);");
+                _sb.Append("            var result = current is ").Append(shape.Code).Append(" existing ? new ").Append(shape.Code)
+                    .Append("(existing.Comparer) : new ").Append(shape.Code).AppendLine("();");
                 _sb.AppendLine("            for (int i = 0; i < items.Count; i++)");
                 _sb.AppendLine("            {");
                 AppendReadElement(
@@ -258,8 +282,8 @@ namespace Acacia.SourceGenerator
             {
                 Shape value = shape.Element!;
                 _sb.AppendLine("            Dictionary<string, object> table = TreeReader.TableOf(v);");
-                _sb.Append("            var result = current is null ? new ").Append(shape.Code).Append("(table.Count) : new ").Append(shape.Code)
-                    .AppendLine("(table.Count, current.Comparer);");
+                _sb.Append("            var result = current is ").Append(shape.Code).Append(" existing ? new ").Append(shape.Code)
+                    .Append("(table.Count, existing.Comparer) : new ").Append(shape.Code).AppendLine("(table.Count);");
                 _sb.AppendLine("            foreach (KeyValuePair<string, object> entry in table)");
                 _sb.AppendLine("            {");
                 AppendReadElement(
