@@ -138,8 +138,21 @@ pub struct ScriptSchemas<'a> {
 }
 
 #[cfg(feature = "scripting")]
-impl ScriptSchemas<'_> {
-    fn normalize(&self, script: &str, table: &mut acacia_binary::Table) -> Result<(), NodeError> {
+impl ScriptLayerNormalizer for ScriptSchemas<'_> {
+    #[cfg_attr(not(feature = "managed-scripting"), expect(unused_variables))]
+    fn current_script_name(&self, name: &str) -> Option<&str> {
+        #[cfg(feature = "managed-scripting")]
+        if let Some(field_map) = self.field_map {
+            return field_map.current_script_name(name);
+        }
+        None
+    }
+
+    fn normalize_table(
+        &self,
+        script: &str,
+        table: &mut acacia_binary::Table,
+    ) -> Result<(), NodeError> {
         #[cfg(feature = "managed-scripting")]
         if let Some(field_map) = self.field_map {
             canonicalize_managed_table(field_map, script, table)?;
@@ -147,10 +160,13 @@ impl ScriptSchemas<'_> {
         self.script_fields.rename_former_keys(script, table);
         Ok(())
     }
+}
 
+#[cfg(feature = "scripting")]
+impl ScriptSchemas<'_> {
     fn normalize_node_file(&self, node_file: &mut NodeFile) -> Result<(), NodeError> {
         for node in &mut node_file.nodes {
-            normalize_node_script_layers(node, &mut |script, table| self.normalize(script, table))?;
+            normalize_node_script_layers(node, self)?;
         }
         Ok(())
     }
@@ -196,9 +212,26 @@ pub fn normalize_node_data_script_fields(
     node: &mut NodeData,
     field_map: &FieldMapResource,
 ) -> Result<(), NodeError> {
-    normalize_node_script_layers(node, &mut |script, table| {
-        canonicalize_managed_table(field_map, script, table)
-    })
+    normalize_node_script_layers(node, &ManagedScripts(field_map))
+}
+
+/// The managed scripts one field map names.
+#[cfg(feature = "managed-scripting")]
+struct ManagedScripts<'a>(&'a FieldMapResource);
+
+#[cfg(feature = "managed-scripting")]
+impl ScriptLayerNormalizer for ManagedScripts<'_> {
+    fn current_script_name(&self, name: &str) -> Option<&str> {
+        self.0.current_script_name(name)
+    }
+
+    fn normalize_table(
+        &self,
+        script: &str,
+        table: &mut acacia_binary::Table,
+    ) -> Result<(), NodeError> {
+        canonicalize_managed_table(self.0, script, table)
+    }
 }
 
 #[cfg(feature = "managed-scripting")]
@@ -218,21 +251,37 @@ fn canonicalize_managed_table(
     Ok(())
 }
 
-/// A step applied to one script's authored table, named by the script.
+/// What brings the script layers a node authors to the scripts and keys they
+/// name today.
 #[cfg(feature = "scripting")]
-pub type ScriptTableFn<'a> =
-    dyn FnMut(&str, &mut acacia_binary::Table) -> Result<(), NodeError> + 'a;
+pub trait ScriptLayerNormalizer {
+    /// The current name of the script stored under `name`, when `name` is one
+    /// of the script's former names.
+    fn current_script_name(&self, name: &str) -> Option<&str>;
 
-/// Run `normalize` on every script table `node` authors: its own scripts, each
-/// root or descendant override and each structurally added node, recursively.
+    /// Bring the table authored for `script`, named by its current name, to
+    /// the keys the script reads.
+    fn normalize_table(
+        &self,
+        script: &str,
+        table: &mut acacia_binary::Table,
+    ) -> Result<(), NodeError>;
+}
+
+/// Bring every script layer `node` authors (its own scripts, each root or
+/// descendant override and each structurally added node, recursively) to the
+/// scripts and keys they name today. A script stored under a former name moves
+/// to its current name, unless the layer also stores the current name, which
+/// then wins and the former table is dropped; script removals are renamed the
+/// same way.
 #[cfg(feature = "scripting")]
 pub fn normalize_node_script_layers(
     node: &mut NodeData,
-    normalize: &mut ScriptTableFn<'_>,
+    normalizer: &dyn ScriptLayerNormalizer,
 ) -> Result<(), NodeError> {
-    normalize_script_collection(&mut node.scripts, normalize)?;
+    normalize_script_collection(&mut node.scripts, normalizer)?;
     if let Some(overrides) = node.overrides.as_mut() {
-        normalize_override_layers(overrides, normalize)?;
+        normalize_override_layers(overrides, normalizer)?;
     }
     Ok(())
 }
@@ -240,27 +289,70 @@ pub fn normalize_node_script_layers(
 #[cfg(feature = "scripting")]
 fn normalize_script_collection(
     scripts: &mut acacia_binary::Table,
-    normalize: &mut ScriptTableFn<'_>,
+    normalizer: &dyn ScriptLayerNormalizer,
 ) -> Result<(), NodeError> {
+    let renames = scripts
+        .keys()
+        .filter_map(|name| {
+            normalizer
+                .current_script_name(name)
+                .map(|current| (name.clone(), current.to_owned()))
+        })
+        .collect::<Vec<_>>();
+    for (former, current) in renames {
+        let table = scripts
+            .remove(&former)
+            .expect("the former name was just read");
+        scripts.entry(current).or_insert(table);
+    }
     for (script, value) in scripts.iter_mut() {
         if let Some(table) = value.as_table_mut() {
-            normalize(script, table)?;
+            normalizer.normalize_table(script, table)?;
         }
     }
     Ok(())
 }
 
+/// Rename every script a `removed_scripts` entry names by a former name, once.
+#[cfg(feature = "scripting")]
+fn rename_removed_scripts(
+    structural: &mut acacia_binary::Table,
+    normalizer: &dyn ScriptLayerNormalizer,
+) {
+    let Some(removals) = structural
+        .get_mut("removed_scripts")
+        .and_then(acacia_binary::Value::as_table_mut)
+    else {
+        return;
+    };
+    for names in removals
+        .values_mut()
+        .filter_map(acacia_binary::Value::as_array_mut)
+    {
+        let mut seen = HashSet::new();
+        names.retain_mut(|name| {
+            if let acacia_binary::Value::String(name) = name
+                && let Some(current) = normalizer.current_script_name(name)
+            {
+                *name = current.to_owned();
+            }
+            name.as_str()
+                .is_none_or(|name| seen.insert(name.to_owned()))
+        });
+    }
+}
+
 #[cfg(feature = "scripting")]
 fn normalize_override_layers(
     overrides: &mut acacia_binary::Table,
-    normalize: &mut ScriptTableFn<'_>,
+    normalizer: &dyn ScriptLayerNormalizer,
 ) -> Result<(), NodeError> {
     super::types::OverrideDelta::new(Some(overrides))?;
     if let Some(scripts) = overrides
         .get_mut("scripts")
         .and_then(acacia_binary::Value::as_table_mut)
     {
-        normalize_script_collection(scripts, normalize)?;
+        normalize_script_collection(scripts, normalizer)?;
     }
     if let Some(nodes) = overrides
         .get_mut("nodes")
@@ -274,14 +366,19 @@ fn normalize_override_layers(
                 .get_mut("scripts")
                 .and_then(acacia_binary::Value::as_table_mut)
             {
-                normalize_script_collection(scripts, normalize)?;
+                normalize_script_collection(scripts, normalizer)?;
             }
         }
     }
-    if let Some(added_nodes) = overrides
+    let Some(structural) = overrides
         .get_mut("structural")
         .and_then(acacia_binary::Value::as_table_mut)
-        .and_then(|structural| structural.get_mut("added_nodes"))
+    else {
+        return Ok(());
+    };
+    rename_removed_scripts(structural, normalizer);
+    if let Some(added_nodes) = structural
+        .get_mut("added_nodes")
         .and_then(acacia_binary::Value::as_array_mut)
     {
         for added in added_nodes
@@ -292,13 +389,13 @@ fn normalize_override_layers(
                 .get_mut("scripts")
                 .and_then(acacia_binary::Value::as_table_mut)
             {
-                normalize_script_collection(scripts, normalize)?;
+                normalize_script_collection(scripts, normalizer)?;
             }
             if let Some(overrides) = added
                 .get_mut("overrides")
                 .and_then(acacia_binary::Value::as_table_mut)
             {
-                normalize_override_layers(overrides, normalize)?;
+                normalize_override_layers(overrides, normalizer)?;
             }
         }
     }

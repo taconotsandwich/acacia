@@ -138,7 +138,7 @@ public static partial class ShippedMetadataCompiler
         }
         ValidateDescriptorFieldType(field.GetProperty("ty"), ownerName);
         ValidateDescriptorAttributes(field.GetProperty("attributes"), ownerName);
-        ValidateDescriptorFormerNames(field, ownerName);
+        ValidateFormerNames(field, ownerName);
         JsonElement visibility = field.GetProperty("visibility");
         RequireExactProperties(
             visibility,
@@ -259,21 +259,21 @@ public static partial class ShippedMetadataCompiler
             ValidateDescriptorFieldType(field.GetProperty("ty"), ownerName);
             if (field.TryGetProperty("attributes", out JsonElement attributes))
                 ValidateDescriptorAttributes(attributes, ownerName);
-            ValidateDescriptorFormerNames(field, ownerName);
+            ValidateFormerNames(field, ownerName);
             ValidateDescriptorVisibility(field.GetProperty("visibility"), ownerName);
         }
     }
 
-    private static void ValidateDescriptorFormerNames(JsonElement field, string ownerName)
+    private static void ValidateFormerNames(JsonElement value, string ownerName)
     {
-        if (!field.TryGetProperty("formerNames", out JsonElement formerNames))
+        if (!value.TryGetProperty("formerNames", out JsonElement formerNames))
             return;
         if (formerNames.ValueKind != JsonValueKind.Array ||
             formerNames.GetArrayLength() == 0 ||
             formerNames.EnumerateArray().Any(name =>
                 name.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(name.GetString())))
         {
-            throw new WeaverException($"descriptor script owner '{ownerName}' has malformed former names.");
+            throw new WeaverException($"script owner '{ownerName}' has malformed former names.");
         }
     }
 

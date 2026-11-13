@@ -34,6 +34,9 @@ struct BehaviorManifestEntry {
     /// The script's node dimension, derived by the source generator from the C#
     /// base class and written as `"general"`/`"2d"`/`"3d"`.
     dimension: String,
+    /// The script's former full names, from `[FormerlyNamed]`; omitted when it has none.
+    #[serde(rename = "formerNames", default)]
+    former_names: Vec<String>,
 }
 
 pub(in crate::project) fn load_script_behavior_manifest(
@@ -113,6 +116,7 @@ pub(in crate::project) fn load_script_behavior_manifest(
         if let Some(descriptor) = script_descriptors.remove(&entry.full_name) {
             behavior.descriptor = descriptor;
         }
+        behavior.former_names = entry.former_names;
         behaviors.push(behavior);
     }
     behaviors.sort_by(|a, b| {
@@ -214,6 +218,7 @@ pub(in crate::project) fn parse_native_script_behaviors(
             type_id: entry.type_id,
             callback_mask: entry.callback_mask,
             descriptor: entry.descriptor,
+            former_names: Vec::new(),
         });
     }
     behaviors.sort_by(|a, b| {

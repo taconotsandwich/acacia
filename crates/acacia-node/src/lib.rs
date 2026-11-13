@@ -88,8 +88,8 @@ pub use node_instance::{
 };
 #[cfg(feature = "scripting")]
 pub use node_instance::{
-    ScriptSchemas, ScriptTableFn, expand_all_instances_with_schemas, normalize_node_script_layers,
-    remap_expanded_script_references,
+    ScriptLayerNormalizer, ScriptSchemas, expand_all_instances_with_schemas,
+    normalize_node_script_layers, remap_expanded_script_references,
 };
 #[cfg(feature = "managed-scripting")]
 pub use node_instance::{normalize_node_data_script_fields, normalize_node_file_script_fields};

@@ -110,6 +110,12 @@ impl FieldMapResource {
         self.name_to_id.get(name).and_then(|id| self.get_by_id(*id))
     }
 
+    /// The current name of the script `name` names, when `name` is one of its
+    /// former names.
+    pub fn current_script_name(&self, name: &str) -> Option<&str> {
+        self.former_script_names.get(name).map(String::as_str)
+    }
+
     /// Resolve a concrete reference type by canonical type ID.
     pub fn reference_type_by_id(&self, type_id: u64) -> Option<&ReferenceTypeEntry> {
         self.reference_types.get(&type_id)

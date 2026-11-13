@@ -129,7 +129,7 @@ fn script_state_value(
     let behavior = snapshot
         .script_behaviors
         .iter()
-        .find(|behavior| behavior.simple_name == script_name || behavior.full_name == script_name);
+        .find(|behavior| behavior.simple_name == script_name || behavior.is_named(script_name));
     let table = fields.as_table();
     let properties = behavior
         .map(|behavior| {

@@ -1,6 +1,6 @@
 use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_binary::{Table, Value};
-use acacia_node::{NodeData, NodeError, normalize_node_script_layers};
+use acacia_node::{NodeData, NodeError, ScriptLayerNormalizer, normalize_node_script_layers};
 
 use super::ScriptBehaviorEntry;
 use super::component_tables::script_descriptor_value_to_toml;
@@ -198,21 +198,33 @@ pub(super) fn canonical_script_field_path(fields: &[FieldDescriptor], path: &str
     format_field_path(&segments)
 }
 
-/// Move every former field key in the script layers `node` authors (its own scripts, each
-/// instance override and each structurally added node) to the field's current name.
+/// Move every script the layers `node` authors (its own scripts, each instance override and
+/// each structurally added node) store under a former script name to the script's current
+/// name, and every former field key to the field's current name.
 pub(super) fn rename_former_script_layer_keys(
     node: &mut NodeData,
     behaviors: &[ScriptBehaviorEntry],
 ) -> Result<(), NodeError> {
-    normalize_node_script_layers(node, &mut |script, table| {
-        if let Some(behavior) = behaviors
+    normalize_node_script_layers(node, &ScriptBehaviors(behaviors))
+}
+
+/// The scripts the editor's behaviour manifests describe.
+struct ScriptBehaviors<'a>(&'a [ScriptBehaviorEntry]);
+
+impl ScriptLayerNormalizer for ScriptBehaviors<'_> {
+    fn current_script_name(&self, name: &str) -> Option<&str> {
+        self.0
             .iter()
-            .find(|behavior| behavior.full_name == script)
-        {
+            .find(|behavior| behavior.former_names.iter().any(|former| former == name))
+            .map(|behavior| behavior.full_name.as_str())
+    }
+
+    fn normalize_table(&self, script: &str, table: &mut Table) -> Result<(), NodeError> {
+        if let Some(behavior) = self.0.iter().find(|behavior| behavior.full_name == script) {
             rename_former_script_keys(table, &behavior.descriptor.fields);
         }
         Ok(())
-    })
+    }
 }
 
 /// Address a script field path at the field's current name in `table`: former keys move to

@@ -144,3 +144,79 @@ fn field_map_v1_round_trips_aggregate_leaf_former_names_outside_the_layout_ident
         );
     }
 }
+
+fn fieldless_script_entry(name: &str) -> FieldBlobEntry {
+    crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: xxhash_rust::xxh64::xxh64(name.as_bytes(), 0),
+        layout_fingerprint: 0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: Vec::new(),
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    })
+    .expect("seal fieldless script fixture")
+}
+
+/// Parse a field map of two fieldless scripts whose manifest rows carry the
+/// given `formerNames` JSON (or none).
+fn parse_scripts_with_former_names(
+    walker: Option<&str>,
+    runner: Option<&str>,
+) -> std::io::Result<crate::field_map::FieldMapResource> {
+    let row = |name: &str, former: Option<&str>| {
+        let former = former
+            .map(|former| format!(r#","formerNames":{former}"#))
+            .unwrap_or_default();
+        format!(
+            r#"{{"fullName":"{name}","name":"x","typeId":{},"callbackMask":0,"dimension":"general"{former}}}"#,
+            xxhash_rust::xxh64::xxh64(name.as_bytes(), 0)
+        )
+    };
+    let manifest = format!(
+        r#"{{"schemaVersion":1,"behaviors":[{},{}]}}"#,
+        row("Game.Walker", walker),
+        row("Game.Runner", runner)
+    );
+    parse_named_field_map(
+        &build_field_map_bin(&[
+            fieldless_script_entry("Game.Walker"),
+            fieldless_script_entry("Game.Runner"),
+        ]),
+        manifest.as_bytes(),
+    )
+}
+
+#[test]
+fn behavior_manifest_former_names_name_the_renamed_script() {
+    let map = parse_scripts_with_former_names(Some(r#"["Game.Mover","Old.Mover"]"#), None)
+        .expect("distinct former script names must load");
+    assert_eq!(map.current_script_name("Game.Mover"), Some("Game.Walker"));
+    assert_eq!(map.current_script_name("Old.Mover"), Some("Game.Walker"));
+    assert_eq!(map.current_script_name("Game.Walker"), None);
+    assert_eq!(map.current_script_name("Game.Runner"), None);
+    assert!(
+        map.get_by_name("Game.Mover").is_none(),
+        "a former name is not a canonical script name"
+    );
+
+    for (walker, runner, expected) in [
+        (r#"["Game.Runner"]"#, None, "another script already has or claims"),
+        (r#"["Game.Mover"]"#, Some(r#"["Game.Mover"]"#), "another script already has or claims"),
+        (r#"["Game.Mover","Game.Mover"]"#, None, "another script already has or claims"),
+        ("[]", None, "nonempty array of nonempty names"),
+        (r#"[""]"#, None, "nonempty array of nonempty names"),
+        (r#""Game.Mover""#, None, "nonempty array of nonempty names"),
+    ] {
+        let error = match parse_scripts_with_former_names(Some(walker), runner) {
+            Ok(_) => panic!("{walker} / {runner:?} must be rejected"),
+            Err(error) => error,
+        };
+        assert!(
+            error.to_string().contains(expected),
+            "{walker} / {runner:?}: unexpected error {error}"
+        );
+    }
+}

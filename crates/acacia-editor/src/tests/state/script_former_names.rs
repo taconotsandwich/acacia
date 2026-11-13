@@ -306,3 +306,57 @@ pace = 4.0
         &speed_only(4.0)
     );
 }
+
+#[test]
+fn a_node_storing_a_renamed_script_by_its_former_name_shows_it_and_saves_the_current_name() {
+    const FORMER_SCRIPT: &str = "Game.OldRenamed";
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    let node_id = Uuid::new_v4().to_string();
+    let mut node = Node::new(node_id.clone(), "Player");
+    node.scripts.insert(
+        FORMER_SCRIPT.to_string(),
+        acacia_binary::Value::Table(table(&[("OldLevel", acacia_binary::Value::Integer(7))])),
+    );
+    state.set_nodes(vec![node]);
+    let mut behavior = script_behavior(SCRIPT);
+    behavior.descriptor.fields = renamed_fields();
+    behavior.former_names = vec![FORMER_SCRIPT.to_string()];
+    state.set_script_behavior_manifest(vec![behavior], None);
+
+    let node = state
+        .expanded_nodes
+        .iter()
+        .find(|node| node.id == node_id)
+        .unwrap();
+    let rows = state.script_inspector_fields(node);
+    let level = rows
+        .iter()
+        .find(|row| row.name == "Level")
+        .expect("the former script name resolves to the renamed script's rows");
+    assert_eq!(level.value, "7");
+    assert!(
+        !state
+            .attachable_scripts(&node_id)
+            .contains(&SCRIPT.to_string()),
+        "the script stored under its former name counts as attached"
+    );
+
+    state
+        .set_node_script_field(&node_id, FORMER_SCRIPT, "Level", "8")
+        .unwrap();
+    let saved = state.to_node_file().unwrap();
+    assert_eq!(
+        saved.nodes[0]
+            .scripts
+            .keys()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        [SCRIPT],
+        "a save writes the script's current name"
+    );
+    assert_eq!(
+        saved.nodes[0].scripts[SCRIPT]["Level"].as_integer(),
+        Some(8)
+    );
+}

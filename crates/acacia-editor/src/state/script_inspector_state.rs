@@ -30,7 +30,7 @@ impl EditorState {
     pub(crate) fn find_script_behavior(&self, script_key: &str) -> Option<&ScriptBehaviorEntry> {
         self.script_behaviors
             .iter()
-            .find(|behavior| behavior.full_name == script_key)
+            .find(|behavior| behavior.is_named(script_key))
     }
 
     /// Build typed inspector rows for the node's attached C# scripts. Each script

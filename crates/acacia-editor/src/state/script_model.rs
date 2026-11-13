@@ -117,6 +117,8 @@ pub struct ScriptBehaviorEntry {
     /// from the native behaviour manifest. The inspector renders typed rows
     /// from its fields and attach seeds their defaults.
     pub descriptor: ComponentDescriptor,
+    /// The script's former full names, which scenes may still store it under.
+    pub former_names: Vec<String>,
 }
 
 impl ScriptBehaviorEntry {
@@ -149,7 +151,14 @@ impl ScriptBehaviorEntry {
             type_id,
             callback_mask,
             descriptor,
+            former_names: Vec::new(),
         })
+    }
+
+    /// Whether a scene storing a script under `name` means this script: its
+    /// current full name or one of its former names.
+    pub fn is_named(&self, name: &str) -> bool {
+        self.full_name == name || self.former_names.iter().any(|former| former == name)
     }
 
     /// Resolve where this script may attach from its descriptor's dimension.

@@ -68,15 +68,17 @@ public static partial class ShippedMetadataCompiler
             {
                 if (row.ValueKind != JsonValueKind.Object)
                     throw new WeaverException("behavior manifest contains a non-object row.");
-                RequireExactProperties(
+                RequireProperties(
                     row,
                     ["fullName", "name", "typeId", "callbackMask", "dimension"],
+                    ["formerNames"],
                     "behavior manifest row");
                 string fullName = RequireManifestKey(
                     row,
                     "fullName",
                     assembly.AssemblyIdentity,
                     "behavior");
+                ValidateFormerNames(row, fullName);
                 string typeIdText = RequireManifestKey(
                     row,
                     "typeId",

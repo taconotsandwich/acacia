@@ -68,6 +68,7 @@ namespace Acacia.SourceGenerator
                 sb.Append(behaviour.CallbackMask.ToString(CultureInfo.InvariantCulture));
                 sb.Append(',');
                 AppendJsonProperty(sb, "dimension", behaviour.Dimension);
+                AppendFormerNamesJson(sb, behaviour.FormerNames);
                 sb.Append('}');
             }
             sb.Append("]}");

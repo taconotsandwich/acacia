@@ -27,7 +27,11 @@ public sealed class RenamedAbility : IRenamedAbility
     [FormerlyNamed("Label")] public string Name = "";
 }
 
-/// <summary>Native fields renamed with <c>[FormerlyNamed]</c>, for scenes that still store the old keys.</summary>
+/// <summary>
+/// A script and native fields renamed with <c>[FormerlyNamed]</c>, for scenes that still store
+/// the old script name or the old keys.
+/// </summary>
+[FormerlyNamed("ScriptTestAssembly.FormerFieldsScript")]
 public partial class RenamedFieldsScript : AcaciaScript
 {
     [FormerlyNamed("OldLevel")] public int Level;

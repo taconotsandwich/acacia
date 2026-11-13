@@ -3,6 +3,9 @@ use acacia_core::__private::collections::{HashMap, HashSet};
 use super::test_support::*;
 use super::*;
 
+#[cfg(feature = "managed-scripting")]
+mod former_script_names;
+
 #[cfg(feature = "scripting")]
 #[test]
 fn normalizes_node_override_and_added_node_layers_independently() {
