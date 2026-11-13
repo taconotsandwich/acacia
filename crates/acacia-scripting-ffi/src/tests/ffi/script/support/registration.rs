@@ -8,6 +8,7 @@ pub(crate) fn fixed_i32_field_map_entry(name: &str, field_name: &str) -> FieldBl
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             type_tag: DYNAMIC_TAG_I32,
             replication: Default::default(),
             ecs_offset: 0,

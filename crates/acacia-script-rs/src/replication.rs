@@ -31,6 +31,7 @@ pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, 
         let tag = field_tag(field.kind);
         if field.list || tag == DYNAMIC_TAG_STRING {
             metadata.dynamic_fields.push(DynamicFieldEntry {
+                former_names: Vec::new(),
                 kind: if field.list {
                     DynamicFieldKind::List
                 } else {
@@ -51,6 +52,7 @@ pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, 
             let offset = u16::try_from(metadata.blob_size)
                 .map_err(|_| "native script field layout exceeds u16 offsets")?;
             metadata.fields.push(FieldEntry {
+                former_names: Vec::new(),
                 type_tag: tag,
                 replication: field.replication,
                 ecs_offset: offset,

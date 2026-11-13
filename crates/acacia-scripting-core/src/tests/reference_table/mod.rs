@@ -50,6 +50,7 @@ fn direct_dynamic(name: &str, kind: DynamicFieldKind) -> DynamicFieldEntry {
         _ => (FIELD_TAG_REFERENCE_RID, 0),
     };
     DynamicFieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         kind,
         element_tag,
@@ -73,6 +74,7 @@ fn fixture_metadata() -> FieldMapMetadata {
         direct_dynamic("List", DynamicFieldKind::List),
         direct_dynamic("Set", DynamicFieldKind::Set),
         DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: 0,
@@ -84,6 +86,7 @@ fn fixture_metadata() -> FieldMapMetadata {
             value_layout: aggregate_layout.clone(),
         },
         DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Array,
             element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -113,6 +116,7 @@ fn fixture_metadata() -> FieldMapMetadata {
             TYPE_A,
             8,
             vec![FieldEntry {
+                former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
@@ -129,6 +133,7 @@ fn fixture_metadata() -> FieldMapMetadata {
             TYPE_B,
             4,
             vec![FieldEntry {
+                former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: DYNAMIC_TAG_I32,
                 ecs_offset: 0,
@@ -142,6 +147,7 @@ fn fixture_metadata() -> FieldMapMetadata {
         SCRIPT,
         8,
         vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,

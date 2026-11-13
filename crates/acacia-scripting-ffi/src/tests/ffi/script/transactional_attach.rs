@@ -14,12 +14,14 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
                 blob_size: 4,
                 blob_alignment: 4,
                 fields: vec![FieldEntry {
+                    former_names: Vec::new(),
                     replication: Default::default(),
                     type_tag: DYNAMIC_TAG_I32,
                     ecs_offset: 0,
                     name: "Count".to_owned(),
                 }],
                 dynamic_fields: vec![DynamicFieldEntry {
+                    former_names: Vec::new(),
                     replication: Default::default(),
                     kind: DynamicFieldKind::Scalar,
                     element_tag: 0,

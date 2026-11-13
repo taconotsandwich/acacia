@@ -212,7 +212,7 @@ fn owner_payload_role_surface_rejects_rid_dictionary_keys() {
     let mut metadata = fixture_metadata();
     metadata.script_types[0]
         .dynamic_fields
-        .push(DynamicFieldEntry {
+        .push(DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: 0,
@@ -315,7 +315,7 @@ fn replicated_digest_maps_script_owners_and_excludes_unreachable_private_types()
             type_id: u64::MAX,
         }],
     });
-    client.script_types[0].fields.push(FieldEntry {
+    client.script_types[0].fields.push(FieldEntry { former_names: Vec::new(),
         name: "Cache".into(),
         type_tag: FIELD_TAG_REFERENCE_RID,
         ecs_offset: 8,

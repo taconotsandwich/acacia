@@ -30,6 +30,8 @@ namespace Acacia.SourceGenerator
         public bool Replicated { get; private set; }
         public bool Predict { get; private set; }
         public bool Interpolate { get; private set; }
+        /// <summary>The keys <see cref="Name"/> was stored under before, from <c>[FormerlyNamed]</c>.</summary>
+        public IReadOnlyList<string> FormerNames { get; private set; } = Array.Empty<string>();
 
         public FixedNativeFieldInfo(
             string name,
@@ -62,6 +64,11 @@ namespace Acacia.SourceGenerator
             Replicated = true;
             Predict = predict;
             Interpolate = interpolate;
+        }
+
+        public void SetFormerNames(IReadOnlyList<string> formerNames)
+        {
+            FormerNames = formerNames;
         }
     }
 
@@ -112,6 +119,8 @@ namespace Acacia.SourceGenerator
         public bool Replicated { get; private set; }
         public bool Predict { get; private set; }
         public bool Interpolate { get; private set; }
+        /// <summary>The keys <see cref="Name"/> was stored under before, from <c>[FormerlyNamed]</c>.</summary>
+        public IReadOnlyList<string> FormerNames { get; private set; } = Array.Empty<string>();
 
         public SerializableFieldInfo(string name, string typeName, string category,
             string? elementTypeName = null, string? elementCategory = null,
@@ -187,6 +196,11 @@ namespace Acacia.SourceGenerator
         public void SetMemberPath(IReadOnlyList<string> memberPath)
         {
             MemberPath = memberPath;
+        }
+
+        public void SetFormerNames(IReadOnlyList<string> formerNames)
+        {
+            FormerNames = formerNames;
         }
 
         public void SetReplicationPolicy(bool predict, bool interpolate)

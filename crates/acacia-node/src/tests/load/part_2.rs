@@ -50,7 +50,7 @@ fn serialized_reference_field_map() -> acacia_scripting_core::field_map::FieldMa
                 layout_fingerprint: 0,
                 blob_size: 8,
                 blob_alignment: 8,
-                fields: vec![FieldEntry {
+                fields: vec![FieldEntry { former_names: Vec::new(),
                     replication: Default::default(),
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
@@ -69,7 +69,7 @@ fn serialized_reference_field_map() -> acacia_scripting_core::field_map::FieldMa
                     layout_fingerprint: 0,
                     blob_size: 8,
                     blob_alignment: 8,
-                    fields: vec![FieldEntry {
+                    fields: vec![FieldEntry { former_names: Vec::new(),
                         replication: Default::default(),
                         type_tag: FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,
@@ -169,7 +169,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
             tag: DYNAMIC_TAG_I32,
         },
     ];
-    let array = DynamicFieldEntry {
+    let array = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Array,
         element_tag: FIELD_TAG_REFERENCE_RID,
@@ -180,7 +180,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
-    let list = DynamicFieldEntry {
+    let list = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::List,
         element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -191,7 +191,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
-    let lookup = DynamicFieldEntry {
+    let lookup = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
@@ -202,7 +202,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
-    let set = DynamicFieldEntry {
+    let set = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Set,
         element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -242,7 +242,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
             layout_fingerprint: 0,
             blob_size: 8,
             blob_alignment: 8,
-            fields: vec![FieldEntry {
+            fields: vec![FieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
@@ -262,7 +262,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                     layout_fingerprint: 0,
                     blob_size: 8,
                     blob_alignment: 8,
-                    fields: vec![FieldEntry {
+                    fields: vec![FieldEntry { former_names: Vec::new(),
                         replication: Default::default(),
                         type_tag: FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,
@@ -282,7 +282,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                     layout_fingerprint: 0,
                     blob_size: 8,
                     blob_alignment: 8,
-                    fields: vec![FieldEntry {
+                    fields: vec![FieldEntry { former_names: Vec::new(),
                         replication: Default::default(),
                         type_tag: FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,

@@ -204,6 +204,7 @@ fn clone_deep_copies_dynamic_script_fields() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let label_field = DynamicFieldEntry {
+            former_names: Vec::new(),
             kind: DynamicFieldKind::Scalar,
             replication: Default::default(),
             element_tag: 0,

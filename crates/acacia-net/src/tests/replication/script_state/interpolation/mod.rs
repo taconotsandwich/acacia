@@ -31,6 +31,7 @@ fn state() -> ScriptState {
             ]
             .into_iter()
             .map(|(name, ecs_offset, replication)| FieldEntry {
+                former_names: Vec::new(),
                 type_tag: 0,
                 replication,
                 ecs_offset,

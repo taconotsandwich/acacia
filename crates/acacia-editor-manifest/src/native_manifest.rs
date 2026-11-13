@@ -286,6 +286,7 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
                 default_value: field.default.clone().map(DescriptorValue),
                 ty,
                 attributes,
+                former_names: Vec::new(),
                 visibility: FieldVisibility {
                     editor_visible: !hidden,
                     ..FieldVisibility::default()

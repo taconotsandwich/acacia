@@ -21,9 +21,8 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             data.push(field.replication.wire_bits());
             data.extend_from_slice(&u16::MAX.to_le_bytes());
             data.extend_from_slice(&field.ecs_offset.to_le_bytes());
-            let name_bytes = field.name.as_bytes();
-            data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
-            data.extend_from_slice(name_bytes);
+            write_string(&mut data, &field.name);
+            write_former_names(&mut data, &field.former_names);
         }
 
         data.extend_from_slice(&(entry.dynamic_fields.len() as u16).to_le_bytes());
@@ -34,9 +33,8 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             data.push(field.value_tag);
             data.push(field.replication.wire_bits());
             data.extend_from_slice(&u16::MAX.to_le_bytes());
-            let name_bytes = field.name.as_bytes();
-            data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
-            data.extend_from_slice(name_bytes);
+            write_string(&mut data, &field.name);
+            write_former_names(&mut data, &field.former_names);
             write_aggregate_layout(&mut data, &field.element_layout);
             write_aggregate_layout(&mut data, &field.key_layout);
             write_aggregate_layout(&mut data, &field.value_layout);
@@ -61,6 +59,18 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
 
     data.extend_from_slice(&0u16.to_le_bytes());
     data
+}
+
+fn write_string(data: &mut Vec<u8>, value: &str) {
+    data.extend_from_slice(&(value.len() as u16).to_le_bytes());
+    data.extend_from_slice(value.as_bytes());
+}
+
+fn write_former_names(data: &mut Vec<u8>, former_names: &[String]) {
+    data.extend_from_slice(&(former_names.len() as u16).to_le_bytes());
+    for former in former_names {
+        write_string(data, former);
+    }
 }
 
 pub(crate) fn write_aggregate_layout(data: &mut Vec<u8>, layout: &[AggregateLeaf]) {

@@ -51,7 +51,7 @@ fn aggregate_value(number: i64, weight: f64, target: &str, label: &str) -> acaci
 #[test]
 fn field_map_v1_round_trips_aggregate_role_layouts_and_defaults() {
     let target = "12345678-1234-5678-9abc-def012345678";
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: vec![AggregateLeaf {
@@ -162,7 +162,7 @@ fn field_map_v1_rejects_malformed_aggregate_layout_contracts() {
     ];
 
     for (tag, value_layout, expected) in cases {
-        let field = DynamicFieldEntry {
+        let field = DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -187,7 +187,7 @@ fn field_map_v1_rejects_malformed_aggregate_layout_contracts() {
 
 #[test]
 fn aggregate_toml_accepts_nested_tables_and_emits_canonical_dotted_tables() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: aggregate_layout(),
         key_layout: Vec::new(),
@@ -231,7 +231,7 @@ fn aggregate_toml_accepts_nested_tables_and_emits_canonical_dotted_tables() {
 
 #[test]
 fn aggregate_hash_normalization_canonicalizes_float_zero_and_nan() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: vec![AggregateLeaf {
             path: "Value".to_owned(),
@@ -332,7 +332,7 @@ fn aggregate_wire_validation_rejects_noncanonical_and_malformed_leaves() {
         &layout
     ));
 
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Array,
         element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -365,7 +365,7 @@ fn aggregate_wire_validation_rejects_noncanonical_and_malformed_leaves() {
 
 #[test]
 fn fixed_aggregate_leaves_accept_authored_nested_tables() {
-    let fields = vec![FieldEntry {
+    let fields = vec![FieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         type_tag: DYNAMIC_TAG_I32,
         ecs_offset: 0,
@@ -394,7 +394,7 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
         path: "Nested.Target".to_owned(),
         tag: FIELD_TAG_NODE_REF,
     }];
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: layout.clone(),
@@ -442,7 +442,7 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
         );
     }
 
-    let direct_field = DynamicFieldEntry {
+    let direct_field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),

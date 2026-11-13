@@ -7,7 +7,7 @@ fn parse_seeds_native_dictionary_defaults() {
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
-        dynamic_fields: vec![DynamicFieldEntry {
+        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -39,7 +39,7 @@ fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
-        dynamic_fields: vec![DynamicFieldEntry {
+        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -82,7 +82,7 @@ fn parse_rejects_json_object_dictionary_declaration_defaults() {
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
-        dynamic_fields: vec![DynamicFieldEntry {
+        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -123,7 +123,7 @@ fn field_map_v1_parses_set_kind_and_declaration_default() {
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
-        dynamic_fields: vec![DynamicFieldEntry {
+        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -155,7 +155,7 @@ fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
-        dynamic_fields: vec![DynamicFieldEntry {
+        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -183,7 +183,7 @@ fn parse_rejects_malformed_fixed_declaration_default() {
         layout_fingerprint: 0,
         blob_size: 4,
         blob_alignment: 4,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
@@ -209,13 +209,13 @@ fn parse_accepts_csharp_round_trip_text_for_f32_max() {
         blob_size: 12,
         blob_alignment: 4,
         fields: vec![
-            FieldEntry {
+            FieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "Scalar".to_owned(),
             },
-            FieldEntry {
+            FieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: 8,
                 ecs_offset: 4,
@@ -243,7 +243,7 @@ fn parse_accepts_csharp_round_trip_text_for_f32_max() {
 
 #[test]
 fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -284,7 +284,7 @@ fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
 
 #[test]
 fn parse_rejects_out_of_range_dynamic_float_default() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -319,7 +319,7 @@ fn parse_rejects_out_of_range_dynamic_float_default() {
 
 #[test]
 fn parse_rejects_invalid_dynamic_reference_default() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -363,7 +363,7 @@ fn parse_multiple_entries() {
             layout_fingerprint: 0,
             blob_size: 4,
             blob_alignment: 4,
-            fields: vec![FieldEntry {
+            fields: vec![FieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: 0,
                 ecs_offset: 0,
@@ -380,7 +380,7 @@ fn parse_multiple_entries() {
             layout_fingerprint: 0,
             blob_size: 16,
             blob_alignment: 8,
-            fields: vec![FieldEntry {
+            fields: vec![FieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: 3,
                 ecs_offset: 0,
@@ -406,7 +406,7 @@ fn bad_magic_returns_error() {
 
 #[test]
 fn field_map_v1_rejects_truncated_layouts_and_trailing_bytes() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),

@@ -291,6 +291,14 @@ pub(super) fn validate_script_paths(
         validate_path(&field.name, "dynamic field")?;
         accepted.push(field.name.as_str());
     }
+    let former_names = fields
+        .iter()
+        .flat_map(|field| &field.former_names)
+        .chain(dynamic_fields.iter().flat_map(|field| &field.former_names));
+    for former in former_names {
+        validate_path(former, "former field name")?;
+        accepted.push(former.as_str());
+    }
     if let Some(path) = accepted
         .iter()
         .copied()

@@ -91,6 +91,7 @@ pub(super) fn canonical_field_map() -> FieldMapResource {
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: 1,
                 ecs_offset: 0,

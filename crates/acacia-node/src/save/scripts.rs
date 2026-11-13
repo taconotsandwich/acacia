@@ -539,6 +539,7 @@ fn dynamic_role_identity(
     dynamic_value_to_binary(
         value,
         &DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,

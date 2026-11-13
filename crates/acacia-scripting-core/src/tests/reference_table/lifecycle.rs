@@ -451,7 +451,7 @@ fn script_packet_layout_signature_goldens() {
     let zero = field_blob(0x100, 0, Vec::new(), Vec::new(), Vec::new());
     let (zero_hash, zero_signature) = script_packet_layout_signature(&zero).unwrap();
 
-    let dynamic = DynamicFieldEntry {
+    let dynamic = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
@@ -474,7 +474,7 @@ fn script_packet_layout_signature_goldens() {
     let rich = field_blob(
         0x200,
         8,
-        vec![FieldEntry {
+        vec![FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,

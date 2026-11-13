@@ -155,6 +155,8 @@ namespace Acacia.SourceGenerator
                 sb.Append(",\"factoryEligible\":");
                 sb.Append(factoryEligible.Value ? "true" : "false");
             }
+            FormerPathClaims formerClaims = new FormerPathClaims(
+                fixedFields.Select(field => field.Name).Concat(dynamicFields.Select(field => field.Name)));
             sb.Append(",\"fixedFields\":[");
             for (int i = 0; i < fixedFields.Count; i++)
             {
@@ -184,6 +186,7 @@ namespace Acacia.SourceGenerator
                 sb.Append(field.DefaultValueJson);
                 sb.Append(",\"memberPath\":");
                 AppendStringArrayJson(sb, field.MemberPath);
+                AppendFormerNamesJson(sb, formerClaims.Claim(field.FormerNames));
                 sb.Append(",\"referenceContract\":");
                 AppendReferenceContractJson(sb, field.ReferenceContract);
                 sb.Append('}');
@@ -217,6 +220,7 @@ namespace Acacia.SourceGenerator
                 sb.Append(field.DefaultValueJson ?? GetDefaultValueJson(field));
                 sb.Append(",\"memberPath\":");
                 AppendStringArrayJson(sb, field.MemberPath);
+                AppendFormerNamesJson(sb, formerClaims.Claim(field.FormerNames));
                 sb.Append(",\"referenceContract\":");
                 AppendReferenceContractJson(sb, field.ReferenceContract);
                 sb.Append(",\"elementLayout\":");
@@ -253,6 +257,15 @@ namespace Acacia.SourceGenerator
                 sb.Append('}');
             }
             sb.Append("]}");
+        }
+
+        /// <summary>Writes <c>,"formerNames":[...]</c>, or nothing when <paramref name="formerNames"/> is empty.</summary>
+        private static void AppendFormerNamesJson(StringBuilder sb, IReadOnlyList<string> formerNames)
+        {
+            if (formerNames.Count == 0)
+                return;
+            sb.Append(",\"formerNames\":");
+            AppendStringArrayJson(sb, formerNames);
         }
 
         private static void AppendReferenceContractJson(
@@ -389,6 +402,7 @@ namespace Acacia.SourceGenerator
         private static void AppendDescriptorFieldsJson(StringBuilder sb, List<SerializableFieldInfo> fields)
         {
             List<SerializableFieldInfo> inlineFields = GetInlineSerializableFields(fields);
+            HashSet<string> taken = new HashSet<string>(inlineFields.Select(field => field.Name), StringComparer.Ordinal);
             sb.Append('[');
             for (int i = 0; i < inlineFields.Count; i++)
             {
@@ -411,6 +425,9 @@ namespace Acacia.SourceGenerator
                     sb.Append(",\"defaultValue\":");
                     sb.Append(descriptorDefault);
                 }
+                AppendFormerNamesJson(
+                    sb,
+                    field.FormerNames.Where(name => name.IndexOf('.') < 0 && taken.Add(name)).ToArray());
                 sb.Append(",\"attributes\":");
                 AppendDescriptorAttributesJson(sb, field.Attributes);
                 sb.Append(",\"visibility\":{\"serializable\":true,\"editorVisible\":");

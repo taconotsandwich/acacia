@@ -1,6 +1,6 @@
 #[test]
 fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
-    let string_field = DynamicFieldEntry {
+    let string_field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -22,7 +22,7 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
     );
     assert_eq!(dynamic_binary_to_value(&bytes, &string_field), Some(rows));
 
-    let integer_field = DynamicFieldEntry {
+    let integer_field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -47,7 +47,7 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
 
 #[test]
 fn string_dictionary_null_marker_key_round_trips_without_becoming_null() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -83,7 +83,7 @@ fn string_dictionary_null_marker_key_round_trips_without_becoming_null() {
 
 #[test]
 fn dictionary_duplicate_keys_keep_first_position_and_last_value() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -118,7 +118,7 @@ fn dictionary_duplicate_keys_keep_first_position_and_last_value() {
 
 #[test]
 fn hash_set_null_empty_values_strings_and_references_round_trip() {
-    let integer_field = DynamicFieldEntry {
+    let integer_field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -140,7 +140,7 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
         &dynamic_binary_to_value(&null, &integer_field).unwrap()
     ));
 
-    let string_field = DynamicFieldEntry {
+    let string_field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -159,7 +159,7 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
     let bytes = dynamic_value_to_binary(&strings, &string_field).unwrap();
     assert_eq!(dynamic_binary_to_value(&bytes, &string_field), Some(strings));
 
-    let reference_field = DynamicFieldEntry {
+    let reference_field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -189,7 +189,7 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
 
 #[test]
 fn collection_toml_rejects_invalid_references_and_multichar_chars() {
-    let reference_set = DynamicFieldEntry {
+    let reference_set = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -208,7 +208,7 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
         None
     );
 
-    let reference_dictionary = DynamicFieldEntry {
+    let reference_dictionary = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -228,7 +228,7 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
         None
     );
 
-    let char_set = DynamicFieldEntry {
+    let char_set = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -250,7 +250,7 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
 
 #[test]
 fn hash_set_duplicate_float_values_normalize_with_managed_equality() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -281,7 +281,7 @@ fn hash_set_duplicate_float_values_normalize_with_managed_equality() {
 
 #[test]
 fn dictionary_and_set_decoders_reject_malformed_payloads() {
-    let dictionary = DynamicFieldEntry {
+    let dictionary = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -292,7 +292,7 @@ fn dictionary_and_set_decoders_reject_malformed_payloads() {
         value_tag: DYNAMIC_TAG_I32,
         name: "Lookup".to_owned(),
     };
-    let set = DynamicFieldEntry {
+    let set = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -323,7 +323,7 @@ fn dictionary_and_set_decoders_reject_malformed_payloads() {
 
 #[test]
 fn dynamic_null_round_trip_uses_explicit_marker() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -351,7 +351,7 @@ fn dynamic_scalar_string_wire_format_is_length_prefixed_utf8() {
     // pins that shape byte-for-byte; the string cutover adds a runtime change
     // stamp but leaves this serialized format unchanged, so existing .node files
     // still load.
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -396,7 +396,7 @@ fn dynamic_int_array_wire_format_is_unchanged_and_additive() {
     // encoding changed, so an `int[]` — the shape already found in shipped .node
     // files — still serializes to the exact same `[i32 count][i32 elem]…` bytes.
     // This byte-pins that existing arrays load unchanged after the cutover.
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -426,7 +426,7 @@ fn dynamic_node_ref_array_round_trips_as_uuid_strings() {
     // empty string for the null (all-zero) element. Asset-ref element arrays share
     // this shape via FIELD_TAG_ASSET_REF.
     for element_tag in [FIELD_TAG_NODE_REF, FIELD_TAG_ASSET_REF] {
-        let field = DynamicFieldEntry {
+        let field = DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -460,7 +460,7 @@ fn dynamic_node_ref_array_round_trips_as_uuid_strings() {
 
 #[test]
 fn dynamic_u64_values_above_i64_max_round_trip_as_toml_strings() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -493,7 +493,7 @@ fn round_trip_via_file() {
         layout_fingerprint: 0,
         blob_size: 4,
         blob_alignment: 4,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 1,
             ecs_offset: 0,

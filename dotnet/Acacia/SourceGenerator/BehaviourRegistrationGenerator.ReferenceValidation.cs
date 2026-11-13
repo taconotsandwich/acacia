@@ -211,6 +211,7 @@ namespace Acacia.SourceGenerator
                         fieldDefault.HasInitializer,
                         fieldDefault.DefaultValueJson,
                         fieldDefault.DescriptorDefaultValueJson);
+                    info.SetFormerNames(GeneratorTypes.FormerNames(field));
                     List<FieldAttributeData> fieldAttrs = CollectFieldAttributes(field);
                     if (fieldAttrs.Count > 0)
                     {

@@ -43,6 +43,7 @@ fn save_mixed_script_stores_and_reload_native_fields() {
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 6,
             ecs_offset: 0,

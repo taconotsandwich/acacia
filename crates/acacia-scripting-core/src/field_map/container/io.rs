@@ -28,6 +28,11 @@ pub(super) fn read_string(r: &mut impl Read) -> io::Result<String> {
     String::from_utf8(bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
+pub(super) fn read_string_list(r: &mut impl Read) -> io::Result<Vec<String>> {
+    let count = read_u16_le(r)? as usize;
+    (0..count).map(|_| read_string(r)).collect()
+}
+
 pub(super) fn read_u16_le(r: &mut impl Read) -> io::Result<u16> {
     let mut buf = [0u8; 2];
     r.read_exact(&mut buf)?;

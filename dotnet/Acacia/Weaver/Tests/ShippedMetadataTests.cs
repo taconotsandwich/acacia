@@ -235,6 +235,7 @@ public sealed partial class ShippedMetadataTests
         JsonObject fixedField = type["fixedFields"]!.AsArray()[0]!.AsObject();
         fixedField["hasInitializer"] = true;
         fixedField["defaultValue"] = 7;
+        fixedField["formerNames"] = new JsonArray("Total");
         type["dynamicFields"] = new JsonArray
         {
             new JsonObject
@@ -250,6 +251,7 @@ public sealed partial class ShippedMetadataTests
                 ["hasInitializer"] = true,
                 ["defaultValue"] = new JsonArray(),
                 ["memberPath"] = new JsonArray("Values"),
+                ["formerNames"] = new JsonArray("Items", "Entries"),
                 ["referenceContract"] = null,
                 ["elementLayout"] = new JsonArray
                 {
@@ -294,6 +296,8 @@ public sealed partial class ShippedMetadataTests
         Assert.Equal(0, reader.ReadUInt16());
         Assert.Equal("Count", ReadString(reader));
         Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal("Total", ReadString(reader));
+        Assert.Equal(1, reader.ReadUInt16());
         Assert.Equal(1, reader.ReadByte());
         Assert.Equal(19, reader.ReadByte());
         Assert.Equal(0, reader.ReadByte());
@@ -301,6 +305,9 @@ public sealed partial class ShippedMetadataTests
         Assert.Equal(0, reader.ReadByte());
         Assert.Equal(ushort.MaxValue, reader.ReadUInt16());
         Assert.Equal("Values", ReadString(reader));
+        Assert.Equal(2, reader.ReadUInt16());
+        Assert.Equal("Items", ReadString(reader));
+        Assert.Equal("Entries", ReadString(reader));
         Assert.Equal(1, reader.ReadUInt16());
         Assert.Equal(1, reader.ReadByte());
         Assert.Equal(ushort.MaxValue, reader.ReadUInt16());
@@ -362,6 +369,39 @@ public sealed partial class ShippedMetadataTests
             return Assert.Single(ShippedMetadataCanonicalizer.Parse(
                 manifest,
                 "Metadata.NetworkShape").ScriptTypes);
+        }
+    }
+
+    [Fact]
+    public void Former_names_stay_out_of_the_layout_and_network_identity()
+    {
+        CanonicalTypeMetadata plain = Parse([]);
+        CanonicalTypeMetadata renamed = Parse(["hp", "Life"]);
+
+        Assert.Empty(plain.FixedFields.Single().FormerNames);
+        Assert.Equal(["hp", "Life"], renamed.FixedFields.Single().FormerNames);
+        Assert.Equal(plain.LayoutFingerprint, renamed.LayoutFingerprint);
+        Assert.Equal(plain.NetworkSchemaId, renamed.NetworkSchemaId);
+        Assert.Equal(plain.LayoutSignature, renamed.LayoutSignature);
+
+        static CanonicalTypeMetadata Parse(string[] formerNames)
+        {
+            JsonObject health = FixedFieldJson("Health", 1, "i32", 4, 4, null);
+            health["replicated"] = true;
+            if (formerNames.Length != 0)
+                health["formerNames"] = new JsonArray(formerNames.Select(name => (JsonNode?)name).ToArray());
+            string manifest = new JsonObject
+            {
+                ["schemaVersion"] = 1,
+                ["referenceTypes"] = new JsonArray(),
+                ["types"] = new JsonArray
+                {
+                    TypeJson("Metadata.RenamedShape", 1, false, new JsonArray { health }),
+                },
+            }.ToJsonString();
+            return Assert.Single(ShippedMetadataCanonicalizer.Parse(
+                manifest,
+                "Metadata.RenamedShape").ScriptTypes);
         }
     }
 }

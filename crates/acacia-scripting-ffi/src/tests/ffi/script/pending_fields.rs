@@ -32,6 +32,7 @@ fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
             blob_alignment: 1,
             fields: Vec::new(),
             dynamic_fields: vec![DynamicFieldEntry {
+                former_names: Vec::new(),
                 kind: DynamicFieldKind::Scalar,
                 replication: Default::default(),
                 element_tag: 0,

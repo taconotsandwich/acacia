@@ -10,12 +10,14 @@ fn entry() -> FieldBlobEntry {
         blob_size: 8,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
             name: "Stats.Count".into(),
         }],
         dynamic_fields: vec![DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::List,
             element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -89,6 +91,7 @@ fn canonicalizes_aggregate_dictionary_key_value_and_set_roles() {
     entry.fields.clear();
     entry.dynamic_fields = vec![
         DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: 0,
@@ -100,6 +103,7 @@ fn canonicalizes_aggregate_dictionary_key_value_and_set_roles() {
             value_layout: layout(),
         },
         DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Set,
             element_tag: DYNAMIC_TAG_AGGREGATE,
