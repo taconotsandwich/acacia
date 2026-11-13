@@ -60,6 +60,10 @@ pub struct FieldSpec {
     pub ty: Type,
     /// The `#[field(..)]` inspector arguments, in the order written.
     pub attributes: Vec<FieldAttr>,
+    /// The keys the field was authored under before, from
+    /// `#[field(formerly_named(..))]`: when its own key is not authored, the
+    /// first of these that is fills it.
+    pub former_names: Vec<syn::LitStr>,
 }
 
 /// The parsed `#[script(...)]` arguments.
@@ -446,9 +450,10 @@ fn strip_field_markers<'a>(
         let mut predict = false;
         let mut interpolate = false;
         let mut attributes = Vec::new();
+        let mut former_names = Vec::new();
         for attr in &field.attrs {
             if attr.path().is_ident("field") {
-                parse_field_args(attr, &mut attributes)?;
+                parse_field_args(attr, &mut attributes, &mut former_names)?;
                 is_field = true;
             }
             if attr.path().is_ident("replicated") {
@@ -506,10 +511,36 @@ fn strip_field_markers<'a>(
                 ident,
                 ty: field.ty.clone(),
                 attributes,
+                former_names,
             });
         }
     }
+    reject_claimed_former_names(&marked)?;
     Ok(marked)
+}
+
+/// Reject a `formerly_named` key that a field's own name or another field's
+/// former key already claims: an authored value under it would fill two fields.
+fn reject_claimed_former_names(fields: &[FieldSpec]) -> syn::Result<()> {
+    for (index, field) in fields.iter().enumerate() {
+        for name in &field.former_names {
+            let value = name.value();
+            let claimed_by_name = fields.iter().any(|other| other.ident == value);
+            let claimed_by_former = fields[..index].iter().any(|other| {
+                other
+                    .former_names
+                    .iter()
+                    .any(|former| former.value() == value)
+            });
+            if claimed_by_name || claimed_by_former {
+                return Err(syn::Error::new_spanned(
+                    name,
+                    format!("the authored key \"{value}\" is already a field's own or former key"),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Reject a `#[field]` written on the struct itself (it belongs on members).

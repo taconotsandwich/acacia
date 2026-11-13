@@ -1,7 +1,8 @@
 //! The `#[field(...)]` arguments that say how the inspector shows an authored
 //! field: `name`, `order`, `tooltip`, `range(min, max)`, `group`, `end_group`,
-//! `hide`, `file_path`, `folder_path`, `bitmask(..)` and `inspector = T {..}`.
-//! Nothing at runtime reads them; the editor lowers each into the field's
+//! `hide`, `file_path`, `folder_path`, `bitmask(..)` and `inspector = T {..}`,
+//! plus `formerly_named(..)`, the keys the field was authored under before.
+//! Nothing at runtime reads the inspector ones; the editor lowers each into the field's
 //! descriptor attribute, the one the matching C# field attribute
 //! (`[InspectorName]`, `[InspectorOrder]`, `[Tooltip]`, `[Range]`, `[Group]`,
 //! `[EndGroup]`, `[HideInInspector]`, `[FilePath]`, `[DirPath]`, `[Bitmask]`,
@@ -15,8 +16,11 @@ use super::int_literal;
 
 const USAGE: &str = "expected `name = \"..\"`, `order = n`, `tooltip = \"..\"`, \
                      `range(min, max)`, `group = \"..\"`, `end_group`, `hide`, `file_path`, \
-                     `file_path = \"..\"`, `folder_path`, `bitmask(\"..\", ..)` or \
-                     `inspector = Attribute { .. }`";
+                     `file_path = \"..\"`, `folder_path`, `bitmask(\"..\", ..)`, \
+                     `formerly_named(\"..\", ..)` or `inspector = Attribute { .. }`";
+
+const FORMERLY_NAMED_USAGE: &str =
+    "`formerly_named` takes string literals, e.g. `formerly_named(\"old_name\")`";
 
 const INSPECTOR_USAGE: &str = "`inspector` takes an `#[inspector_attribute]` type as a unit or \
                                struct literal of literal values, e.g. \
@@ -87,12 +91,14 @@ impl FieldAttr {
 }
 
 /// Add the arguments of one `#[field]` marker to `attributes`, in the order
-/// written. A bare `#[field]` adds none; an argument already given, by this
-/// marker or an earlier one on the same field, is an error. `inspector` may be
-/// given once per attribute type, as a C# field carries each attribute once.
+/// written, and its `formerly_named` keys to `former_names`. A bare `#[field]`
+/// adds none; an argument already given, by this marker or an earlier one on the
+/// same field, is an error. `inspector` may be given once per attribute type, as
+/// a C# field carries each attribute once.
 pub(super) fn parse_field_args(
     attr: &Attribute,
     attributes: &mut Vec<FieldAttr>,
+    former_names: &mut Vec<syn::LitStr>,
 ) -> syn::Result<()> {
     let list = match &attr.meta {
         Meta::Path(_) => return Ok(()),
@@ -108,6 +114,10 @@ pub(super) fn parse_field_args(
     };
     let entries = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     for entry in entries {
+        if entry.path().is_ident("formerly_named") {
+            parse_former_names(&entry, former_names)?;
+            continue;
+        }
         let (path, parsed) = parse_entry(&entry)?;
         if let FieldAttr::Inspector(inspector) = &parsed {
             let ty = inspector.ty.to_token_stream().to_string();
@@ -128,6 +138,45 @@ pub(super) fn parse_field_args(
             return Err(syn::Error::new_spanned(path, format!("duplicate `{name}`")));
         }
         attributes.push(parsed);
+    }
+    Ok(())
+}
+
+/// `formerly_named("..", ..)`: the keys the field was authored under before, as
+/// C# `[FormerlyNamed]` gives them. Each is non-empty and given once.
+fn parse_former_names(entry: &Meta, former_names: &mut Vec<syn::LitStr>) -> syn::Result<()> {
+    let Meta::List(list) = entry else {
+        return Err(syn::Error::new_spanned(entry, FORMERLY_NAMED_USAGE));
+    };
+    if !former_names.is_empty() {
+        return Err(syn::Error::new_spanned(
+            entry.path(),
+            "duplicate `formerly_named`",
+        ));
+    }
+    let names = list
+        .parse_args_with(Punctuated::<syn::LitStr, Token![,]>::parse_terminated)
+        .map_err(|_| syn::Error::new_spanned(list, FORMERLY_NAMED_USAGE))?;
+    if names.is_empty() {
+        return Err(syn::Error::new_spanned(list, FORMERLY_NAMED_USAGE));
+    }
+    for name in names {
+        if name.value().is_empty() {
+            return Err(syn::Error::new_spanned(
+                &name,
+                "a `formerly_named` key must not be empty",
+            ));
+        }
+        if former_names
+            .iter()
+            .any(|earlier| earlier.value() == name.value())
+        {
+            return Err(syn::Error::new_spanned(
+                &name,
+                format!("`formerly_named` repeats \"{}\"", name.value()),
+            ));
+        }
+        former_names.push(name);
     }
     Ok(())
 }

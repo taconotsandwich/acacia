@@ -29,7 +29,8 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     // names), and the field types (whose `FieldValue` impl reads each value).
     let (field_idents, field_keys, field_types) = field_parts(&input.fields);
     let field_count = field_idents.len();
-    let deserialize_impl = deserialize_fields(ident, &field_idents, &field_keys, &field_types);
+    let read_keys = read_keys(&input.fields);
+    let deserialize_impl = deserialize_fields(ident, &field_idents, &read_keys, &field_types);
     let capture_impl = capture_fields(ident, &field_idents, &field_keys, &field_types);
     let bound_assertions = bound_assertions(ident, &field_types, true);
     let fields_static = field_metadata(&field_keys, &field_types, field_count, &input.fields);
@@ -167,7 +168,8 @@ pub fn data(input: &DataInput) -> TokenStream {
     let catalog_id = data_catalog_id(ident);
     let (field_idents, field_keys, field_types) = field_parts(&input.fields);
     let field_count = field_idents.len();
-    let deserialize_impl = deserialize_fields(ident, &field_idents, &field_keys, &field_types);
+    let read_keys = read_keys(&input.fields);
+    let deserialize_impl = deserialize_fields(ident, &field_idents, &read_keys, &field_types);
     let bound_assertions = bound_assertions(ident, &field_types, false);
     let fields_static = field_metadata(&field_keys, &field_types, field_count, &input.fields);
     let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
@@ -286,13 +288,30 @@ fn field_parts(fields: &[FieldSpec]) -> (Vec<&syn::Ident>, Vec<String>, Vec<&syn
     (idents, keys, types)
 }
 
+/// The key each authored field is read from: its own name, or for a field with
+/// `formerly_named` keys the first of its own and its former keys that was
+/// authored, so its own key wins when both are.
+fn read_keys(fields: &[FieldSpec]) -> Vec<TokenStream> {
+    fields
+        .iter()
+        .map(|field| {
+            let key = field.ident.to_string();
+            if field.former_names.is_empty() {
+                return quote!(#key);
+            }
+            let former = &field.former_names;
+            quote!(__acacia_fields.stored_key(#key, &[ #(#former),* ]))
+        })
+        .collect()
+}
+
 /// Emit the authored-`#[field]` deserializer shared by script and data types.
 /// Members without `#[field]` keep their `Default`; an empty field list emits a
 /// no-op body.
 fn deserialize_fields(
     ident: &syn::Ident,
     field_idents: &[&syn::Ident],
-    field_keys: &[String],
+    field_keys: &[TokenStream],
     field_types: &[&syn::Type],
 ) -> TokenStream {
     quote! {
