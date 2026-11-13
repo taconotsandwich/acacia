@@ -137,6 +137,20 @@ impl AuthoredScriptFields {
         self.fields.contains_key(key)
     }
 
+    /// The key a renamed field is read from: `key` when it was authored, else the
+    /// first of `former_keys` that was, else `key`. A value under `key` wins over
+    /// one under a former key.
+    pub fn stored_key<'a>(&self, key: &'a str, former_keys: &[&'a str]) -> &'a str {
+        if self.contains(key) {
+            return key;
+        }
+        former_keys
+            .iter()
+            .copied()
+            .find(|former| self.contains(former))
+            .unwrap_or(key)
+    }
+
     fn get(&self, key: &str) -> Option<&Value> {
         self.fields.get(key)
     }

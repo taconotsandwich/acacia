@@ -47,3 +47,14 @@ pub(super) fn collect_native_script_tables(
     }
     Ok(())
 }
+
+/// Move the values a native script's authored table holds under former keys
+/// to the current keys, so a save keeps only the current ones.
+pub(super) fn rename_native_former_keys(world: &World, script_name: &str, table: &mut Table) {
+    let Some(readers) = world.get_resource::<NativeScriptFieldReaders>() else {
+        return;
+    };
+    if let Some(reader) = readers.0.values().find(|reader| reader.name == script_name) {
+        reader.rename_former_keys(table);
+    }
+}

@@ -3,6 +3,7 @@ use crate::field_map::DynamicFieldKind;
 
 fn fixed(name: &str, ecs_offset: u16, type_tag: u8) -> FieldEntry {
     FieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         type_tag,
         ecs_offset,
@@ -12,6 +13,7 @@ fn fixed(name: &str, ecs_offset: u16, type_tag: u8) -> FieldEntry {
 
 fn dynamic(name: &str) -> DynamicFieldEntry {
     DynamicFieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Scalar,
         element_tag: 0,

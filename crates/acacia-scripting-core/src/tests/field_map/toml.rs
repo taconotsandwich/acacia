@@ -1,13 +1,13 @@
 #[test]
 fn blob_to_value_table_basic_types() {
     let fields = vec![
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
         },
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
@@ -25,7 +25,7 @@ fn blob_to_value_table_basic_types() {
 
 #[test]
 fn blob_to_value_table_bool_field() {
-    let fields = vec![FieldEntry {
+    let fields = vec![FieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         type_tag: 2,
         ecs_offset: 0,
@@ -38,7 +38,7 @@ fn blob_to_value_table_bool_field() {
 
 #[test]
 fn blob_to_value_table_vec3_field() {
-    let fields = vec![FieldEntry {
+    let fields = vec![FieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         type_tag: 9,
         ecs_offset: 0,
@@ -60,13 +60,13 @@ fn blob_to_value_table_vec3_field() {
 #[test]
 fn value_table_to_blob_basic_types() {
     let fields = vec![
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
         },
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
@@ -87,13 +87,13 @@ fn value_table_to_blob_basic_types() {
 #[test]
 fn value_table_to_blob_missing_key_stays_zero() {
     let fields = vec![
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
         },
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
@@ -112,7 +112,7 @@ fn value_table_to_blob_missing_key_stays_zero() {
 
 #[test]
 fn asset_ref_blob_toml_round_trip() {
-    let fields = vec![FieldEntry {
+    let fields = vec![FieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         type_tag: FIELD_TAG_ASSET_REF,
         ecs_offset: 0,
@@ -134,7 +134,7 @@ fn asset_ref_blob_toml_round_trip() {
 
 #[test]
 fn empty_asset_ref_blob_serializes_as_empty_string() {
-    let fields = vec![FieldEntry {
+    let fields = vec![FieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         type_tag: FIELD_TAG_ASSET_REF,
         ecs_offset: 0,
@@ -150,7 +150,7 @@ fn empty_asset_ref_blob_serializes_as_empty_string() {
 
 #[test]
 fn node_ref_blob_toml_round_trip() {
-    let fields = vec![FieldEntry {
+    let fields = vec![FieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         type_tag: FIELD_TAG_NODE_REF,
         ecs_offset: 0,
@@ -172,7 +172,7 @@ fn node_ref_blob_toml_round_trip() {
 
 #[test]
 fn empty_node_ref_blob_serializes_as_empty_string() {
-    let fields = vec![FieldEntry {
+    let fields = vec![FieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         type_tag: FIELD_TAG_NODE_REF,
         ecs_offset: 0,
@@ -192,19 +192,19 @@ fn empty_node_ref_blob_serializes_as_empty_string() {
 #[test]
 fn blob_toml_round_trip() {
     let fields = vec![
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
         },
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
             name: "Health".to_owned(),
         },
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 2,
             ecs_offset: 8,
@@ -225,19 +225,19 @@ fn blob_toml_round_trip() {
 #[test]
 fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
     let fields = vec![
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: DYNAMIC_TAG_I8,
             ecs_offset: 0,
             name: "Bias".to_owned(),
         },
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: DYNAMIC_TAG_U16,
             ecs_offset: 2,
             name: "Capacity".to_owned(),
         },
-        FieldEntry {
+        FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: DYNAMIC_TAG_CHAR,
             ecs_offset: 4,
@@ -289,7 +289,7 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
 
 #[test]
 fn u64_values_above_i64_max_round_trip_as_toml_strings() {
-    let fields = vec![FieldEntry {
+    let fields = vec![FieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         type_tag: 7,
         ecs_offset: 0,
@@ -315,7 +315,7 @@ fn u64_values_above_i64_max_round_trip_as_toml_strings() {
 
 #[test]
 fn dynamic_binary_toml_round_trip() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -356,7 +356,7 @@ fn dynamic_math_collections_round_trip_exact_nested_vectors() {
         (DYNAMIC_TAG_VECTOR4, vector(&[1.0, 2.0, 3.0, 4.0]), 16),
         (DYNAMIC_TAG_QUATERNION, vector(&[0.1, 0.2, 0.3, 0.9]), 16),
     ] {
-        let field = DynamicFieldEntry {
+        let field = DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -376,7 +376,7 @@ fn dynamic_math_collections_round_trip_exact_nested_vectors() {
 
 #[test]
 fn dynamic_math_values_require_exact_component_counts_and_payload_widths() {
-    let field = DynamicFieldEntry {
+    let field = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -402,7 +402,7 @@ fn dynamic_math_values_require_exact_component_counts_and_payload_widths() {
 fn vector_dictionary_and_set_normalization_match_managed_equality() {
     let vector =
         |x: f64, y: f64| acacia_binary::Value::Array(vec![acacia_binary::Value::Float(x), acacia_binary::Value::Float(y)]);
-    let dictionary = DynamicFieldEntry {
+    let dictionary = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -430,7 +430,7 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
         Some(20)
     );
 
-    let set = DynamicFieldEntry {
+    let set = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),

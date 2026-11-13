@@ -148,13 +148,13 @@ fn parse_single_entry() {
         blob_size: 8,
         blob_alignment: 4,
         fields: vec![
-            FieldEntry {
+            FieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "Speed".to_owned(),
             },
-            FieldEntry {
+            FieldEntry { former_names: Vec::new(),
                 replication: ReplicationPolicy::replicated(true, false),
                 type_tag: 1,
                 ecs_offset: 4,
@@ -182,7 +182,7 @@ fn parse_dynamic_fields() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: ReplicationPolicy::replicated(false, false),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
@@ -193,7 +193,7 @@ fn parse_dynamic_fields() {
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "LabelEmpty".to_owned(),
             },
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
@@ -204,7 +204,7 @@ fn parse_dynamic_fields() {
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "LabelNull".to_owned(),
             },
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
@@ -215,7 +215,7 @@ fn parse_dynamic_fields() {
                 value_tag: 0,
                 name: "ScoresEmpty".to_owned(),
             },
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
@@ -267,7 +267,7 @@ fn field_map_v1_parses_math_collection_declaration_defaults() {
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
-        dynamic_fields: vec![DynamicFieldEntry {
+        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -299,7 +299,7 @@ fn field_map_rejects_malformed_math_collection_declaration_defaults() {
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
-        dynamic_fields: vec![DynamicFieldEntry {
+        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -333,7 +333,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
     const UNSUPPORTED_TAG: u8 = 23;
     let cases = [
         (
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
@@ -348,7 +348,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
             "unsupported tag 23",
         ),
         (
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
@@ -363,7 +363,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
             "unsupported tag 23",
         ),
         (
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
@@ -378,7 +378,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
             "unsupported tag 23",
         ),
         (
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
@@ -393,7 +393,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
             "unsupported dictionary key tag 23",
         ),
         (
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
@@ -408,7 +408,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
             "unsupported tag 23",
         ),
         (
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
@@ -437,7 +437,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
 #[test]
 fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
     let cases = [
-        DynamicFieldEntry {
+        DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -448,7 +448,7 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             value_tag: DYNAMIC_TAG_STRING,
             name: "Scalar".to_owned(),
         },
-        DynamicFieldEntry {
+        DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -459,7 +459,7 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             value_tag: DYNAMIC_TAG_I32,
             name: "Array".to_owned(),
         },
-        DynamicFieldEntry {
+        DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -470,7 +470,7 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             value_tag: DYNAMIC_TAG_I32,
             name: "List".to_owned(),
         },
-        DynamicFieldEntry {
+        DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -481,7 +481,7 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             value_tag: DYNAMIC_TAG_QUATERNION,
             name: "Dictionary".to_owned(),
         },
-        DynamicFieldEntry {
+        DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -511,7 +511,7 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
 #[test]
 fn field_map_rejects_reference_tags_as_dictionary_keys() {
     for key_tag in [FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF] {
-        let field = DynamicFieldEntry {
+        let field = DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
@@ -531,7 +531,7 @@ fn field_map_rejects_reference_tags_as_dictionary_keys() {
             .to_string()
             .contains(&format!("unsupported dictionary key tag {key_tag}")));
     }
-    let rid_key = DynamicFieldEntry {
+    let rid_key = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         element_layout: vec![],
         key_layout: vec![],

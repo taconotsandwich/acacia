@@ -80,6 +80,7 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         layout_claims: &[],
         presentation: crate::registry::records::ScriptPresentation::NONE,
         requires: &[],
+        former_names: &[],
     }
 }
 
@@ -97,6 +98,7 @@ fn mover_record(name: &'static str) -> ScriptRecord {
 include!("registration.rs");
 include!("thunks.rs");
 include!("fields.rs");
+include!("former_script_names.rs");
 
 mod asset_types;
 mod data_registration;

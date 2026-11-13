@@ -91,9 +91,46 @@ fn read_field_metas(
             list: meta.list,
             default: None,
             attributes: meta.attributes,
+            former_names: meta.former_names,
         });
     }
+    check_former_names(fields, &names, owner_kind, owner_name)?;
     Ok(out)
+}
+
+/// Check each field's former keys for what the derive rules out but a
+/// hand-written record could still carry: an empty or reserved key, one that is
+/// a field's own name, and one listed twice, so one authored key never fills
+/// two fields.
+fn check_former_names(
+    fields: &[FieldMeta],
+    names: &HashSet<&str>,
+    owner_kind: &str,
+    owner_name: &str,
+) -> Result<(), RegistryError> {
+    let mut claimed = HashSet::new();
+    for meta in fields {
+        for &former in meta.former_names {
+            let problem = if former.is_empty() {
+                "an empty former name"
+            } else if former == "__acacia" {
+                "the reserved metadata name as a former name"
+            } else if names.contains(former) {
+                "another field's name as a former name"
+            } else if !claimed.insert(former) {
+                "a former name more than once"
+            } else {
+                continue;
+            };
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` field `{}` lists {problem} ({former:?})",
+                    meta.name
+                ),
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Check one field's inspector attributes for what the derive rules out but a

@@ -437,6 +437,7 @@ fn host_reference_dynamic_field(
     element_layout: Vec<AggregateLeaf>,
 ) -> DynamicFieldEntry {
     DynamicFieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         kind,
         element_tag,
@@ -467,10 +468,12 @@ fn host_reference_metadata(
             AggregateLeaf {
                 path: "Holder.Target".to_string(),
                 tag: FIELD_TAG_REFERENCE_RID,
+                former_names: Vec::new(),
             },
             AggregateLeaf {
                 path: "Weight".to_string(),
                 tag: 1,
+                former_names: Vec::new(),
             },
         ],
     );
@@ -492,6 +495,7 @@ fn host_reference_metadata(
                 blob_size: 8,
                 blob_alignment: 8,
                 fields: vec![FieldEntry {
+                    former_names: Vec::new(),
                     replication: Default::default(),
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
@@ -523,6 +527,7 @@ fn host_reference_metadata(
                         .into_iter()
                         .enumerate()
                         .map(|(offset, name)| FieldEntry {
+                            former_names: Vec::new(),
                             replication: Default::default(),
                             type_tag: DYNAMIC_TAG_U8,
                             ecs_offset: offset as u16,

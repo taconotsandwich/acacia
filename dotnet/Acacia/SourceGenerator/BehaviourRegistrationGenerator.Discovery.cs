@@ -68,7 +68,11 @@ namespace Acacia.SourceGenerator
             ScriptPresentationInfo presentation = ReadPresentation(symbol, classAttributeViolations);
 
             bool isPartial = classDecl.Modifiers.Any(SyntaxKind.PartialKeyword);
-            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, GeneratorNaming.AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponents, referenceTypes, referenceBuilder.Violations, replicationViolations, presentation, classAttributeViolations);
+            string[] formerNames = GeneratorTypes.FormerNames(symbol)
+                .Where(name => name != fullyQualifiedName)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, GeneratorNaming.AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponents, referenceTypes, referenceBuilder.Violations, replicationViolations, presentation, classAttributeViolations, formerNames);
         }
 
         private static IReadOnlyList<ReplicatedFieldViolation> ApplyReplicationPolicies(
@@ -273,7 +277,7 @@ namespace Acacia.SourceGenerator
         {
             leaves = new List<AggregateLeafInfo>();
             var active = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
-            var path = new List<string>();
+            var path = new List<IFieldSymbol>();
             return TryAnalyzeAggregateTypeRecursive(
                 consumer,
                 type,
@@ -292,7 +296,7 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol type,
             bool collectionRole,
             string rootPath,
-            List<string> path,
+            List<IFieldSymbol> path,
             HashSet<INamedTypeSymbol> active,
             int depth,
             List<AggregateLeafInfo> leaves,
@@ -301,7 +305,7 @@ namespace Acacia.SourceGenerator
         {
             string currentPath = path.Count == 0
                 ? rootPath
-                : rootPath + "." + string.Join(".", path);
+                : rootPath + "." + string.Join(".", path.Select(segment => segment.Name));
             string displayType = type.ClrName();
 
             if (depth >= MaxAggregateDepth)
@@ -349,8 +353,8 @@ namespace Acacia.SourceGenerator
             int leafCountBeforeType = leaves.Count;
             foreach (IFieldSymbol field in GetSerializableAggregateFields(consumer, type))
             {
-                path.Add(field.Name);
-                string fieldPath = rootPath + "." + string.Join(".", path);
+                path.Add(field);
+                string fieldPath = rootPath + "." + string.Join(".", path.Select(segment => segment.Name));
                 ReferenceContractInfo? referenceContract =
                     referenceBuilder?.AnalyzeField(field);
                 if (HasReferenceAttribute(field) && referenceContract == null)
@@ -436,7 +440,7 @@ namespace Acacia.SourceGenerator
                     return false;
                 }
 
-                leaves.Add(new AggregateLeafInfo(path.ToArray(), field, info));
+                leaves.Add(new AggregateLeafInfo(path.ToArray(), info));
                 path.RemoveAt(path.Count - 1);
             }
 

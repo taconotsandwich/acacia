@@ -189,7 +189,7 @@ fn find_script_behavior<'a>(
     snapshot
         .script_behaviors
         .iter()
-        .find(|behavior| behavior.full_name == script_name)
+        .find(|behavior| behavior.is_named(script_name))
 }
 
 fn descriptor_component_fields(

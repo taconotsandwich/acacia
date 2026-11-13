@@ -44,12 +44,14 @@ fn schema() -> Arc<ReferenceSchema> {
             TYPE_A,
             8,
             vec![FieldEntry {
+                former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
                 name: "Next".to_owned(),
             }],
             vec![DynamicFieldEntry {
+                former_names: Vec::new(),
                 replication: Default::default(),
                 kind: DynamicFieldKind::Set,
                 element_tag: FIELD_TAG_REFERENCE_RID,
@@ -73,6 +75,7 @@ fn schema() -> Arc<ReferenceSchema> {
             TYPE_B,
             4,
             vec![FieldEntry {
+                former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: DYNAMIC_TAG_I32,
                 ecs_offset: 0,

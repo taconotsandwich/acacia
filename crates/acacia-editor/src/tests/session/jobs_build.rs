@@ -295,6 +295,7 @@ fn native_behavior_entry() -> crate::state::ScriptBehaviorEntry {
             acacia_api_desc::ComponentClassification::authoring(),
             acacia_api_desc::ComponentDimension::Any,
         ),
+        former_names: Vec::new(),
     }
 }
 

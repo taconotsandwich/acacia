@@ -155,20 +155,25 @@ impl ReferenceSchema {
             .reference_layout(concrete_type_id)
             .ok_or(ReferenceTableError::UnknownConcreteType(concrete_type_id))?;
         let canonical_type_id = layout.canonical_type_id;
+        let mut stored = payload.dynamic().clone();
         let mut canonical_dynamic = BTreeMap::new();
-
-        for (authored_name, bytes) in payload.dynamic() {
-            let field = layout
-                .field_blob
-                .dynamic_fields
-                .iter()
-                .find(|field| field.name == *authored_name)
-                .ok_or_else(|| ReferenceTableError::UnexpectedDynamicField {
-                        owner_kind: SerializedTypeOwnerKind::Reference,
-                        owner_type_id: canonical_type_id,
-                        field_name: authored_name.clone(),
-                    })?;
-            canonical_dynamic.insert(field.name.clone(), bytes.clone());
+        for field in &layout.field_blob.dynamic_fields {
+            // The current key wins over a former one, and every former key is dropped.
+            let mut bytes = stored.remove(&field.name);
+            for former in &field.former_names {
+                let former_bytes = stored.remove(former);
+                bytes = bytes.or(former_bytes);
+            }
+            if let Some(bytes) = bytes {
+                canonical_dynamic.insert(field.name.clone(), bytes);
+            }
+        }
+        if let Some(field_name) = stored.into_keys().next() {
+            return Err(ReferenceTableError::UnexpectedDynamicField {
+                owner_kind: SerializedTypeOwnerKind::Reference,
+                owner_type_id: canonical_type_id,
+                field_name,
+            });
         }
 
         let canonical = ReferencePayload::new(payload.fixed().to_vec(), canonical_dynamic);

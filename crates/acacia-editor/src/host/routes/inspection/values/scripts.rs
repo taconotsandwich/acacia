@@ -7,7 +7,7 @@ impl EditorSession {
             .script_behaviors
             .iter()
             .find(|behavior| {
-                behavior.full_name == component
+                behavior.is_named(component)
                     || behavior.descriptor.key.as_str() == component
                     || behavior.descriptor.id.to_string() == component
             })

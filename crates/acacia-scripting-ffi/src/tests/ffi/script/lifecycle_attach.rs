@@ -166,6 +166,7 @@ fn attach_installs_authored_ecs_blob_before_awake() {
                     blob_size: 4,
                     blob_alignment: 4,
                     fields: vec![FieldEntry {
+                        former_names: Vec::new(),
                         type_tag: 0,
                         replication: Default::default(),
                         ecs_offset: 0,
@@ -221,6 +222,7 @@ fn attach_to_world_installs_native_defaults_before_awake() {
     AWAKE_HOOK.with(|hook| hook.set(Some(mock_awake_reads_native_defaults)));
     enter_world(&mut world, |scope| {
         let label_field = DynamicFieldEntry {
+            former_names: Vec::new(),
             kind: DynamicFieldKind::Scalar,
             replication: Default::default(),
             element_tag: 0,
@@ -242,6 +244,7 @@ fn attach_to_world_installs_native_defaults_before_awake() {
                     blob_size: 4,
                     blob_alignment: 4,
                     fields: vec![FieldEntry {
+                        former_names: Vec::new(),
                         type_tag: 0,
                         replication: Default::default(),
                         ecs_offset: 0,
@@ -285,6 +288,7 @@ fn attach_hydrates_pending_dynamic_fields() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let label_field = DynamicFieldEntry {
+            former_names: Vec::new(),
             kind: DynamicFieldKind::Scalar,
             replication: Default::default(),
             element_tag: 0,

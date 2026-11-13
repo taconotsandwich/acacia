@@ -123,12 +123,14 @@ pub(super) fn aggregate_layout(path: &str) -> Vec<AggregateLeaf> {
     vec![AggregateLeaf {
         path: path.to_string(),
         tag: DYNAMIC_TAG_I32,
+        former_names: Vec::new(),
     }]
 }
 
 #[cfg(feature = "scripting")]
 pub(super) fn dynamic_field(kind: DynamicFieldKind, name: &str) -> DynamicFieldEntry {
     DynamicFieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         kind,
         element_tag: 0,

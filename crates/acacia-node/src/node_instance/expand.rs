@@ -489,7 +489,9 @@ fn deep_merge(base: &mut acacia_binary::Table, overlay: &acacia_binary::Table) {
 ///   the instance's value for each top-level field key replaces the prototype's,
 ///   and field keys present only in the prototype survive. Native fields are
 ///   typed at attach time from the plugin's own blob, so no C# field map is
-///   needed here. The strict format matches every native script name exactly.
+///   needed here; [`super::expand_all_instances_with_schemas`] has already
+///   moved each layer's former keys to the renamed fields' keys. The strict
+///   format matches every native script name exactly.
 ///
 /// For a scripts section that contains only managed entries this is identical to
 /// `deep_merge`.

@@ -32,6 +32,7 @@ fn descriptor_collection_defaults_hydrate_through_native_storage() {
     );
 
     let dictionary_field = DynamicFieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
@@ -79,6 +80,7 @@ fn descriptor_collection_defaults_hydrate_through_native_storage() {
         toml_null_marker()
     );
     let reference_set_field = DynamicFieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Set,
         element_tag: FIELD_TAG_NODE_REF,

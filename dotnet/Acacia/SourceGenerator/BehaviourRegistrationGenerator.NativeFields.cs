@@ -58,7 +58,10 @@ namespace Acacia.SourceGenerator
                                     ? leaf.FieldInfo.ReferenceContract
                                     : null);
                             if (flattened != null)
+                            {
+                                flattened.SetFormerNames(FormerPaths(new[] { field }.Concat(leaf.PathFields).ToArray()));
                                 fixedNativeFields.Add(flattened);
+                            }
                         }
                     }
                     continue;
@@ -78,6 +81,7 @@ namespace Acacia.SourceGenerator
                     fixedReferenceContract);
                 if (directNative != null)
                 {
+                    directNative.SetFormerNames(FormerPaths(new[] { field }));
                     fixedNativeFields.Add(directNative);
                     continue;
                 }
@@ -227,6 +231,7 @@ namespace Acacia.SourceGenerator
                                 continue;
                             FieldDefaultInfo leafDefault = defaults[string.Join(".", leaf.RelativePath)];
                             flattened.SetMemberPath(memberPath);
+                            flattened.SetFormerNames(FormerPaths(new[] { field }.Concat(leaf.PathFields).ToArray()));
                             flattened.SetDefaultValue(
                                 leafDefault.HasInitializer,
                                 leafDefault.DefaultValueJson,
@@ -258,6 +263,7 @@ namespace Acacia.SourceGenerator
                         fieldDefault.HasInitializer,
                         fieldDefault.DefaultValueJson,
                         fieldDefault.DescriptorDefaultValueJson);
+                    info.SetFormerNames(FormerPaths(new[] { field }));
                     dynamicFields.Add(info);
                 }
             }

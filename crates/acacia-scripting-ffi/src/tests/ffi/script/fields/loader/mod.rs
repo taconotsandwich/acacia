@@ -13,6 +13,7 @@ fn fixed_i32_entry(type_id: u64, field_name: &str) -> FieldBlobEntry {
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             type_tag: DYNAMIC_TAG_I32,
             replication: Default::default(),
             ecs_offset: 0,

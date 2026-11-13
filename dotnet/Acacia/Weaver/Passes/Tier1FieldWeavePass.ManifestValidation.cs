@@ -32,13 +32,25 @@ public sealed partial class Tier1FieldWeavePass
     private static void RequireExactProperties(
         JsonElement element,
         string site,
+        params string[] expectedProperties) =>
+        RequireProperties(element, site, [], expectedProperties);
+
+    /// <summary>
+    /// Require every one of <paramref name="expectedProperties"/> once, allow each of
+    /// <paramref name="optionalProperties"/> once, and reject any other property.
+    /// </summary>
+    private static void RequireProperties(
+        JsonElement element,
+        string site,
+        string[] optionalProperties,
         params string[] expectedProperties)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
             throw new WeaverException($"{site} must be a JSON object.");
         }
-        var expected = new HashSet<string>(expectedProperties, StringComparer.Ordinal);
+        string[] allowedProperties = [.. expectedProperties, .. optionalProperties];
+        var allowed = new HashSet<string>(allowedProperties, StringComparer.Ordinal);
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (JsonProperty property in element.EnumerateObject())
         {
@@ -48,11 +60,11 @@ public sealed partial class Tier1FieldWeavePass
                     $"{site} repeats property '{property.Name}'; v1 schema requires exact, " +
                     "duplicate-free objects.");
             }
-            if (!expected.Contains(property.Name))
+            if (!allowed.Contains(property.Name))
             {
                 throw new WeaverException(
                     $"{site} contains unexpected property '{property.Name}'; v1 schema " +
-                    $"allows exactly: {string.Join(", ", expectedProperties)}.");
+                    $"allows exactly: {string.Join(", ", allowedProperties)}.");
             }
         }
         string? missing = expectedProperties.FirstOrDefault(property => !actual.Contains(property));
@@ -208,9 +220,10 @@ public sealed partial class Tier1FieldWeavePass
         var layout = new List<ManifestLayoutLeaf>();
         foreach (JsonElement leafElement in layoutElement.EnumerateArray())
         {
-            RequireExactProperties(
+            RequireProperties(
                 leafElement,
                 $"ECS {propertyName} leaf in {fullName}",
+                ["formerNames"],
                 "path",
                 "tag",
                 "referenceContract");

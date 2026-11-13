@@ -93,7 +93,8 @@ internal sealed record CanonicalFixedField(
     bool Predict,
     bool Interpolate,
     JsonElement DefaultValue,
-    CanonicalReferenceContract? ReferenceContract);
+    CanonicalReferenceContract? ReferenceContract,
+    IReadOnlyList<string> FormerNames);
 
 internal sealed record CanonicalDynamicField(
     string Name,
@@ -108,12 +109,14 @@ internal sealed record CanonicalDynamicField(
     CanonicalReferenceContract? ReferenceContract,
     IReadOnlyList<CanonicalAggregateLeaf> ElementLayout,
     IReadOnlyList<CanonicalAggregateLeaf> KeyLayout,
-    IReadOnlyList<CanonicalAggregateLeaf> ValueLayout);
+    IReadOnlyList<CanonicalAggregateLeaf> ValueLayout,
+    IReadOnlyList<string> FormerNames);
 
 internal sealed record CanonicalAggregateLeaf(
     string Path,
     byte Tag,
-    CanonicalReferenceContract? ReferenceContract);
+    CanonicalReferenceContract? ReferenceContract,
+    IReadOnlyList<string> FormerNames);
 
 internal sealed record CanonicalReferenceContract(
     string DeclaredType,
@@ -199,6 +202,9 @@ internal sealed class ManifestFixedField
     [JsonPropertyName("memberPath")]
     public string[]? MemberPath { get; init; }
 
+    [JsonPropertyName("formerNames")]
+    public string[]? FormerNames { get; init; }
+
     [JsonPropertyName("referenceContract")]
     public ManifestReferenceContract? ReferenceContract { get; init; }
 }
@@ -241,6 +247,9 @@ internal sealed class ManifestDynamicField
     [JsonPropertyName("memberPath")]
     public string[]? MemberPath { get; init; }
 
+    [JsonPropertyName("formerNames")]
+    public string[]? FormerNames { get; init; }
+
     [JsonPropertyName("referenceContract")]
     public ManifestReferenceContract? ReferenceContract { get; init; }
 
@@ -264,6 +273,9 @@ internal sealed class ManifestAggregateLeaf
 
     [JsonPropertyName("referenceContract")]
     public ManifestReferenceContract? ReferenceContract { get; init; }
+
+    [JsonPropertyName("formerNames")]
+    public string[]? FormerNames { get; init; }
 }
 
 internal sealed class ManifestReferenceContract

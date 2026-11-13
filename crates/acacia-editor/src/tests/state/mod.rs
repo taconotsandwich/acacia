@@ -76,6 +76,8 @@ mod revised;
 mod script_contracts;
 #[path = "script_fields.rs"]
 mod script_fields;
+#[path = "script_former_names.rs"]
+mod script_former_names;
 #[path = "section_enable.rs"]
 mod section_enable;
 #[path = "selection.rs"]

@@ -96,6 +96,10 @@ pub struct ScriptJson {
     /// its entity, in declaration order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub requires: Vec<String>,
+    /// The script's former `<crate>::<Type>` names, which scenes may still
+    /// store it under.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former_names: Vec<String>,
 }
 
 fn is_zero(value: &i32) -> bool {
@@ -140,6 +144,10 @@ pub struct FieldJson {
     /// The field's inspector attributes, in the order written.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attributes: Vec<FieldAttributeJson>,
+    /// The keys the field was authored under before, in the order an authored
+    /// read tries them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former_names: Vec<String>,
 }
 
 /// One inspector attribute of an authored `#[field]`, in the shape a C#

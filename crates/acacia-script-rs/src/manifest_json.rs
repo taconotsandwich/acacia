@@ -92,7 +92,8 @@ pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::regi
 /// The same projection
 /// [`NativeScriptRegistry::script_reference_fields`](crate::registry::NativeScriptRegistry::script_reference_fields)
 /// takes off registered host tables, taken off the document instead: every
-/// `node_ref` field of every script, under the script's derived name. A consumer
+/// `node_ref` field of every script, under the script's derived name, and every
+/// renamed field's former keys. A consumer
 /// that reads the JSON therefore learns exactly what a consumer that loaded the
 /// plugin learned, and the differential over the two producers keeps proving the
 /// documents they render identical.
@@ -112,6 +113,13 @@ pub fn document_script_reference_fields(
             .map(|field| ScriptReferenceField::direct(field.name.clone()))
             .collect();
         references.register_script(script.name.as_str(), fields)?;
+        let renamed = script
+            .fields
+            .iter()
+            .filter(|field| !field.former_names.is_empty())
+            .map(|field| (field.name.clone(), field.former_names.clone()))
+            .collect();
+        references.register_former_keys(script.name.as_str(), renamed);
     }
     Ok(references)
 }
@@ -187,6 +195,7 @@ fn script_json(entry: &ScriptTypeEntry) -> ScriptJson {
         icon: entry.presentation().icon.map(str::to_owned),
         selection_base: entry.presentation().selection_base,
         requires: entry.requires().to_vec(),
+        former_names: entry.former_names().to_vec(),
     }
 }
 
@@ -209,6 +218,11 @@ fn field_json(field: &ScriptFieldInfo) -> FieldJson {
         asset_type: field.asset_type.clone(),
         default: field.default.as_ref().map(authored_json),
         attributes: field.attributes.iter().map(attribute_json).collect(),
+        former_names: field
+            .former_names
+            .iter()
+            .map(|&name| name.to_owned())
+            .collect(),
     }
 }
 

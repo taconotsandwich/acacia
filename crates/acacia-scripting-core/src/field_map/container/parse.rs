@@ -276,6 +276,7 @@ fn read_field_blob_entry(
         let contract_id = read_contract_id(cursor, type_tag, contracts.len(), "fixed field")?;
         let ecs_offset = read_u16_le(cursor)?;
         let name = read_string(cursor)?;
+        let former_names = read_string_list(cursor)?;
         if let Some(contract_id) = contract_id {
             bindings.push(ReferenceBinding {
                 owner_kind,
@@ -290,6 +291,7 @@ fn read_field_blob_entry(
             replication,
             ecs_offset,
             name,
+            former_names,
         });
     }
     validate_fixed_layout(&fields, blob_size, blob_alignment)?;
@@ -311,6 +313,7 @@ fn read_field_blob_entry(
             "dynamic field",
         )?;
         let name = read_string(cursor)?;
+        let former_names = read_string_list(cursor)?;
         let (element_layout, element_references) = read_aggregate_layout(cursor, contracts.len())?;
         let (key_layout, key_references) = read_aggregate_layout(cursor, contracts.len())?;
         let (value_layout, value_references) = read_aggregate_layout(cursor, contracts.len())?;
@@ -367,6 +370,7 @@ fn read_field_blob_entry(
             key_tag: tags[1],
             value_tag: tags[2],
             name,
+            former_names,
             element_layout,
             key_layout,
             value_layout,

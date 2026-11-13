@@ -46,6 +46,12 @@ public partial class SourceGeneratorTests
         "[Serializable, FormerlyNamed(\"Older.Bolt\")] public sealed class Zap : AbilityAction { } " +
         "public sealed class AbilityData : AcaciaData { [Reference] public List<AbilityAction> actions = new(); }",
         "Bolt", "Zap", "type")]
+    [InlineData(
+        "public partial class Mover : AcaciaScript { } [FormerlyNamed(\"Game.Mover\")] public partial class Walker : AcaciaScript { }",
+        "Game.Mover", "Walker", "type")]
+    [InlineData(
+        "[FormerlyNamed(\"Game.Mover\")] public partial class Runner : AcaciaScript { } [FormerlyNamed(\"Game.Mover\")] public partial class Walker : AcaciaScript { }",
+        "Game.Mover", "Walker", "type")]
     public void FormerNames_ANameAnotherDeclarationUsesIsAnError(string members, string name, string at, string kind)
     {
         RunTreeCodecGenerator(AbilitySource(string.Empty, members), out _, out ImmutableArray<Diagnostic> diagnostics);
@@ -90,6 +96,7 @@ public partial class SourceGeneratorTests
     [InlineData(
         "[Serializable] public abstract class AbilityAction { } [Serializable, FormerlyNamed(\"Old.Heal\")] public sealed class Heal : AbilityAction { } " +
         "public sealed class AbilityData : AcaciaData { [Reference] public List<AbilityAction> actions = new(); }")]
+    [InlineData("[FormerlyNamed(\"Game.Mover\", \"Old.Mover\")] public partial class Walker : AcaciaScript { }")]
     public void FormerNames_NamesNothingElseUsesAreFine(string members)
     {
         RunTreeCodecGenerator(AbilitySource(string.Empty, members), out Compilation output, out ImmutableArray<Diagnostic> diagnostics);

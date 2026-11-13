@@ -320,7 +320,10 @@ namespace Acacia.SourceGenerator
                     referenceContract: referenceContract,
                     referenceBuilder: referenceBuilder);
                 if (nestedInfo != null)
+                {
+                    nestedInfo.SetFormerNames(GeneratorTypes.FormerNames(field));
                     result.Add(nestedInfo);
+                }
             }
             return result;
         }

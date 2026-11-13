@@ -94,7 +94,7 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
             fallback_icon: EditorIcons::SCRIPT,
             value: behavior.full_name.as_str(),
             attached: attached_scripts.contains(behavior.simple_name.as_str())
-                || attached_scripts.contains(behavior.full_name.as_str()),
+                || attached_scripts.iter().any(|name| behavior.is_named(name)),
         });
     let mut rows = components
         .chain(scripts)

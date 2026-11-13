@@ -146,10 +146,10 @@ pub static DATA_RECORD_BUILDERS: [fn() -> DataRecord] = [..];
 /// explicit values.
 ///
 /// The record's `execution_order`, published field defaults, layout claims,
-/// menu presentation and requirements start at their neutral values (`0`,
-/// none, none, the default place, none); the `#[script]` derive assigns them
-/// onto the returned record after this call, so hand-built records (tests,
-/// field-less scripts) need not mention them.
+/// menu presentation, requirements and former names start at their neutral
+/// values (`0`, none, none, the default place, none, none); the `#[script]`
+/// derive assigns them onto the returned record after this call, so
+/// hand-built records (tests, field-less scripts) need not mention them.
 pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
     deserialize: DeserializeThunk,
@@ -199,6 +199,7 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         layout_claims: &[],
         presentation: ScriptPresentation::NONE,
         requires: &[],
+        former_names: &[],
     }
 }
 
@@ -274,9 +275,9 @@ pub const fn layout_claim<T>(name: &'static str, axis: usize) -> LayoutClaim {
 }
 
 /// Wrap a `'static` field key, its [`FieldKind`], list-ness, optional asset
-/// target and inspector attributes as a [`FieldMeta`] (a `const` the generated
-/// per-type static array is built from). For a `Vec<T>` field, the kind and
-/// asset target are `T`'s and `list` is `true`.
+/// target, inspector attributes and former keys as a [`FieldMeta`] (a `const`
+/// the generated per-type static array is built from). For a `Vec<T>` field,
+/// the kind and asset target are `T`'s and `list` is `true`.
 pub const fn field_meta(
     name: &'static str,
     kind: FieldKind,
@@ -284,6 +285,7 @@ pub const fn field_meta(
     asset_type: Option<&'static str>,
     replication: ReplicationPolicy,
     attributes: &'static [FieldAttribute],
+    former_names: &'static [&'static str],
 ) -> FieldMeta {
     FieldMeta {
         replication,
@@ -292,6 +294,7 @@ pub const fn field_meta(
         kind,
         list,
         attributes,
+        former_names,
     }
 }
 

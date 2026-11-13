@@ -27,7 +27,7 @@ fn network_schema_is_selected_shape_and_policy_only() {
         layout_fingerprint: 0,
         blob_size: 4,
         blob_alignment: 4,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: ReplicationPolicy::replicated(false, false),
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
@@ -60,7 +60,7 @@ fn network_schema_is_selected_shape_and_policy_only() {
 
     let mut unrelated_shape = base.clone();
     unrelated_shape.blob_size = 8;
-    unrelated_shape.fields.push(FieldEntry {
+    unrelated_shape.fields.push(FieldEntry { former_names: Vec::new(),
         replication: ReplicationPolicy::NONE,
         type_tag: DYNAMIC_TAG_I32,
         ecs_offset: 4,
@@ -85,7 +85,7 @@ fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
-        dynamic_fields: vec![DynamicFieldEntry {
+        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
             kind: DynamicFieldKind::Array,
             replication: ReplicationPolicy::replicated(true, false),
             element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -96,10 +96,12 @@ fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
                 AggregateLeaf {
                     path: "Nested.Count".into(),
                     tag: DYNAMIC_TAG_I32,
+                    former_names: Vec::new(),
                 },
                 AggregateLeaf {
                     path: "Nested.Payload".into(),
                     tag: FIELD_TAG_REFERENCE_RID,
+                    former_names: Vec::new(),
                 },
             ],
             key_layout: Vec::new(),
@@ -156,7 +158,7 @@ fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
         layout_fingerprint: 0,
         blob_size: 4,
         blob_alignment: 4,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
@@ -203,9 +205,8 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             data.push(field.replication.wire_bits());
             data.extend_from_slice(&u16::MAX.to_le_bytes());
             data.extend_from_slice(&field.ecs_offset.to_le_bytes());
-            let name_bytes = field.name.as_bytes();
-            data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
-            data.extend_from_slice(name_bytes);
+            write_test_string(&mut data, &field.name);
+            write_test_strings(&mut data, &field.former_names);
         }
 
         data.extend_from_slice(&(entry.dynamic_fields.len() as u16).to_le_bytes());
@@ -216,9 +217,8 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             data.push(field.value_tag);
             data.push(field.replication.wire_bits());
             data.extend_from_slice(&u16::MAX.to_le_bytes());
-            let name_bytes = field.name.as_bytes();
-            data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
-            data.extend_from_slice(name_bytes);
+            write_test_string(&mut data, &field.name);
+            write_test_strings(&mut data, &field.former_names);
             write_layout(&mut data, &field.element_layout);
             write_layout(&mut data, &field.key_layout);
             write_layout(&mut data, &field.value_layout);
@@ -311,8 +311,8 @@ fn build_single_dynamic_field_map(
     data.push(field.value_tag);
     data.push(field.replication.wire_bits());
     data.extend_from_slice(&u16::MAX.to_le_bytes());
-    data.extend_from_slice(&(field.name.len() as u16).to_le_bytes());
-    data.extend_from_slice(field.name.as_bytes());
+    write_test_string(&mut data, &field.name);
+    write_test_strings(&mut data, &field.former_names);
     write_layout(&mut data, &field.element_layout);
     write_layout(&mut data, &field.key_layout);
     write_layout(&mut data, &field.value_layout);
@@ -333,12 +333,20 @@ fn write_layout(data: &mut Vec<u8>, layout: &[AggregateLeaf]) {
         data.extend_from_slice(&u16::MAX.to_le_bytes());
         data.extend_from_slice(&(leaf.path.len() as u16).to_le_bytes());
         data.extend_from_slice(leaf.path.as_bytes());
+        write_test_strings(data, &leaf.former_names);
     }
 }
 
 fn write_test_string(data: &mut Vec<u8>, value: &str) {
     data.extend_from_slice(&(value.len() as u16).to_le_bytes());
     data.extend_from_slice(value.as_bytes());
+}
+
+fn write_test_strings(data: &mut Vec<u8>, values: &[String]) {
+    data.extend_from_slice(&(values.len() as u16).to_le_bytes());
+    for value in values {
+        write_test_string(data, value);
+    }
 }
 
 fn build_reference_field_map_bin() -> Vec<u8> {
@@ -354,14 +362,14 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
         layout_fingerprint: 0,
         blob_size: 8,
         blob_alignment: 8,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
             name: "Ability".into(),
         }],
         dynamic_fields: vec![
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 kind: DynamicFieldKind::List,
                 element_tag: FIELD_TAG_REFERENCE_RID,
@@ -372,7 +380,7 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
             },
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 kind: DynamicFieldKind::Dictionary,
                 element_tag: 0,
@@ -383,7 +391,7 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
             },
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 kind: DynamicFieldKind::List,
                 element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -393,6 +401,7 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
                 element_layout: vec![AggregateLeaf {
                     path: "Ability".into(),
                     tag: FIELD_TAG_REFERENCE_RID,
+                    former_names: Vec::new(),
                 }],
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -411,7 +420,7 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
             layout_fingerprint: 0,
             blob_size: 4,
             blob_alignment: 4,
-            fields: vec![FieldEntry {
+            fields: vec![FieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: DYNAMIC_TAG_I32,
                 ecs_offset: 0,
@@ -499,12 +508,14 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Ability");
+    data.extend_from_slice(&0u16.to_le_bytes());
 
     data.extend_from_slice(&3u16.to_le_bytes());
     data.extend_from_slice(&[DynamicFieldKind::List as u8, FIELD_TAG_REFERENCE_RID, 0, 0]);
     data.push(0);
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Abilities");
+    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
@@ -521,15 +532,18 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
 
     data.extend_from_slice(&[DynamicFieldKind::List as u8, DYNAMIC_TAG_AGGREGATE, 0, 0]);
     data.push(0);
     data.extend_from_slice(&u16::MAX.to_le_bytes());
     write_test_string(&mut data, "Nested");
+    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     data.push(FIELD_TAG_REFERENCE_RID);
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Ability");
+    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
 
@@ -552,6 +566,7 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Power");
     data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
     let reference_defaults = br#"{"Power":0}"#;
     data.extend_from_slice(&(reference_defaults.len() as u32).to_le_bytes());
     data.extend_from_slice(reference_defaults);
@@ -566,7 +581,7 @@ fn interpolation_policy_accepts_only_fixed_float_vector_and_quaternion_fields() 
         layout_fingerprint: 0,
         blob_size: 16,
         blob_alignment: 4,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: ReplicationPolicy::replicated(true, true),
             type_tag: DYNAMIC_TAG_F32,
             ecs_offset: 0,
@@ -589,7 +604,7 @@ fn interpolation_policy_accepts_only_fixed_float_vector_and_quaternion_fields() 
         crate::field_map::canonical_network_schema_id(&entry).unwrap()
     );
     entry.fields.clear();
-    entry.dynamic_fields.push(DynamicFieldEntry {
+    entry.dynamic_fields.push(DynamicFieldEntry { former_names: Vec::new(),
         kind: DynamicFieldKind::Array,
         replication: ReplicationPolicy::replicated(false, true),
         element_tag: DYNAMIC_TAG_F32,

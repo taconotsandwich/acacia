@@ -206,7 +206,7 @@ fn section_guis<'a>(
     let key = snapshot
         .script_behaviors
         .iter()
-        .find(|behavior| behavior.full_name == section.component)
+        .find(|behavior| behavior.is_named(&section.component))
         .map(|behavior| behavior.descriptor.key.as_str());
     shown_component_editor_guis(snapshot)
         .filter(move |gui| script && Some(gui.section.component_type.as_str()) == key)

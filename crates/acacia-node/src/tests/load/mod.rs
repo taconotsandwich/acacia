@@ -5,5 +5,6 @@ include!("part_4.rs");
 include!("part_5.rs");
 include!("part_6.rs");
 include!("part_7.rs");
+include!("former_names.rs");
 
 mod reserved;

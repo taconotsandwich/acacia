@@ -18,6 +18,7 @@ fn document(kind: &str) -> ScriptManifestJson {
                 asset_type: Some("acacia.image.texture".into()),
                 default: Some(serde_json::json!(["texture-id"])),
                 attributes: Vec::new(),
+                former_names: Vec::new(),
             }],
         }],
     }
@@ -77,6 +78,7 @@ fn mover() -> ScriptJson {
             asset_type: None,
             default: Some(serde_json::json!(2.0)),
             attributes: Vec::new(),
+            former_names: Vec::new(),
         }],
         layout_claims: Vec::new(),
         menu: None,
@@ -86,16 +88,39 @@ fn mover() -> ScriptJson {
         icon: None,
         selection_base: false,
         requires: Vec::new(),
+        former_names: Vec::new(),
     }
 }
 
-/// The descriptor the native behavior manifest publishes for `script`.
-fn behavior_descriptor(script: ScriptJson) -> Result<serde_json::Value, String> {
+/// The entry the native behavior manifest publishes for `script`.
+fn behavior_entry(script: ScriptJson) -> Result<serde_json::Value, String> {
     let output = tempfile::tempdir().unwrap();
     write_behavior(&[script], output.path())?;
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.path().join(FILE_NAME)).unwrap()).unwrap();
-    Ok(json["behaviors"][0]["descriptor"].take())
+    Ok(json["behaviors"][0].take())
+}
+
+/// The descriptor the native behavior manifest publishes for `script`.
+fn behavior_descriptor(script: ScriptJson) -> Result<serde_json::Value, String> {
+    Ok(behavior_entry(script)?["descriptor"].take())
+}
+
+#[test]
+fn native_script_entry_keeps_its_former_names() {
+    let mut script = mover();
+    script.former_names = vec!["project::Walker".into(), "old_project::Mover".into()];
+    assert_eq!(
+        behavior_entry(script).unwrap()["formerNames"],
+        serde_json::json!(["project::Walker", "old_project::Mover"])
+    );
+    assert!(
+        behavior_entry(mover())
+            .unwrap()
+            .get("formerNames")
+            .is_none(),
+        "a script without former names writes none"
+    );
 }
 
 #[test]
@@ -119,6 +144,23 @@ fn native_script_entry_carries_its_classification() {
     let parsed: acacia_api_desc::ComponentDescriptor =
         serde_json::from_value(descriptor.clone()).unwrap();
     parsed.validate().unwrap();
+}
+
+#[test]
+fn native_script_field_keeps_its_former_names() {
+    let mut script = mover();
+    script.fields[0].former_names = vec!["velocity".into(), "pace".into()];
+    let descriptor = behavior_descriptor(script).unwrap();
+    assert_eq!(
+        descriptor["fields"][0]["formerNames"],
+        serde_json::json!(["velocity", "pace"])
+    );
+    assert!(
+        behavior_descriptor(mover()).unwrap()["fields"][0]
+            .get("formerNames")
+            .is_none(),
+        "a field without former names writes none"
+    );
 }
 
 #[test]

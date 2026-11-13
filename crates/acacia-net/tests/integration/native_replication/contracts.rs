@@ -10,6 +10,7 @@ fn shared_contract_replicates_between_native_and_managed_storage_with_different_
     metadata.type_id = MANAGED.0;
     metadata.fields[0].ecs_offset = 8;
     metadata.fields.push(FieldEntry {
+        former_names: Vec::new(),
         type_tag: DYNAMIC_TAG_I32,
         replication: ReplicationPolicy::NONE,
         ecs_offset: 0,

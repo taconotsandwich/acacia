@@ -595,3 +595,20 @@ fn open_rust_only_project_lists_native_behaviors_and_keeps_picker_available() {
     assert_eq!(names, vec!["rusty_project::Spinner"]);
     assert_eq!(snapshot.script_behaviors[0].descriptor.fields.len(), 1);
 }
+
+#[test]
+fn behavior_manifest_carries_a_renamed_script_s_former_names() {
+    let json = r#"{
+        "schemaVersion": 1,
+        "behaviors": [
+            {
+                "fullName": "Game.Walker", "name": "Walker", "typeId": 5,
+                "callbackMask": 0, "dimension": "general", "formerNames": ["Game.Mover"]
+            }
+        ]
+    }"#;
+    let behaviors = load_behavior_manifest_json(json).unwrap();
+    assert_eq!(behaviors[0].former_names, ["Game.Mover"]);
+    assert!(behaviors[0].is_named("Game.Mover"));
+    assert!(behaviors[0].is_named("Game.Walker"));
+}

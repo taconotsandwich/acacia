@@ -11,7 +11,8 @@ use acacia_node::{
 };
 use acacia_scripting_core::field_map::{FieldMapResource, load_named_field_map};
 
-use super::{EditorStateError, Node};
+use super::script_field_defaults::rename_former_script_layer_keys;
+use super::{EditorStateError, Node, ScriptBehaviorEntry};
 
 /// Provenance for one expanded node_asset-instance node, keyed by the expanded
 /// node id. Used by the inspector to compute per-field override status and by
@@ -104,12 +105,14 @@ struct EditorResolver<'a> {
     source_resolver: Option<&'a ProjectNodeInstanceSourceResolver>,
     cache: &'a mut HashMap<String, NodeFile>,
     field_map: Option<&'a FieldMapResource>,
+    script_behaviors: &'a [ScriptBehaviorEntry],
 }
 
 pub(super) fn resolve_node_asset(
     project_path: &str,
     cache: &mut HashMap<String, NodeFile>,
     source_path: &str,
+    script_behaviors: &[ScriptBehaviorEntry],
 ) -> Result<NodeFile, NodeError> {
     let field_map = load_editor_field_map(project_path)?;
     let source_resolver = open_editor_source_resolver(project_path)?;
@@ -117,6 +120,7 @@ pub(super) fn resolve_node_asset(
         source_resolver: source_resolver.as_ref(),
         cache,
         field_map: field_map.as_ref(),
+        script_behaviors,
     };
     resolver.resolve(source_path)
 }
@@ -145,6 +149,9 @@ impl NodeInstanceResolver for EditorResolver<'_> {
         };
         if let Some(field_map) = self.field_map {
             normalize_node_file_script_fields(&mut node_file, field_map)?;
+        }
+        for node in &mut node_file.nodes {
+            rename_former_script_layer_keys(node, self.script_behaviors)?;
         }
         self.cache
             .insert(source_path.to_string(), node_file.clone());
@@ -312,6 +319,7 @@ pub(super) fn build_expansion(
     project_path: &str,
     cache: &mut HashMap<String, NodeFile>,
     manifest: Option<&DescriptorManifest>,
+    script_behaviors: &[ScriptBehaviorEntry],
 ) -> Result<Expansion, NodeError> {
     if authored.iter().all(|node| node.instance.is_none()) {
         return Ok(Expansion {
@@ -353,11 +361,13 @@ pub(super) fn build_expansion(
         if let Some(field_map) = field_map.as_ref() {
             normalize_node_data_script_fields(&mut node_data, field_map)?;
         }
+        rename_former_script_layer_keys(&mut node_data, script_behaviors)?;
         let node_asset = {
             let mut resolver = EditorResolver {
                 source_resolver: source_resolver.as_ref(),
                 cache: &mut *cache,
                 field_map: field_map.as_ref(),
+                script_behaviors,
             };
             match resolver.resolve(&path) {
                 Ok(node_asset) => node_asset,
@@ -382,6 +392,7 @@ pub(super) fn build_expansion(
                 source_resolver: source_resolver.as_ref(),
                 cache: &mut *cache,
                 field_map: field_map.as_ref(),
+                script_behaviors,
             };
             let mut guard = HashSet::new();
             match expand_instance(&node_data, &node_asset, &mut resolver, &mut guard) {

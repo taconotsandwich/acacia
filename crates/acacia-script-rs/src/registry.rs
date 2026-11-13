@@ -89,6 +89,10 @@ pub struct ScriptFieldInfo {
     /// registration: a range is finite with its minimum at most its maximum,
     /// and no argument repeats.
     pub attributes: &'static [crate::registry::records::FieldAttribute],
+    /// The keys the field was authored under before, in the order an authored
+    /// read tries them, validated at registration: non-empty, unreserved, and
+    /// claimed by no other field's name or former key.
+    pub former_names: &'static [&'static str],
 }
 
 /// A registered script's layout claim on one declared access name: the
@@ -217,6 +221,7 @@ pub struct ScriptTypeEntry {
     layout_claims: Vec<DeclaredLayoutClaim>,
     presentation: ScriptPresentation,
     requires: Vec<String>,
+    former_names: Vec<String>,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
 }
@@ -257,6 +262,12 @@ impl ScriptTypeEntry {
     /// its entity, in declaration order.
     pub fn requires(&self) -> &[String] {
         &self.requires
+    }
+
+    /// The script's former `<crate>::<Type>` names, which scenes may still
+    /// store it under, in declaration order.
+    pub fn former_names(&self) -> &[String] {
+        &self.former_names
     }
 
     /// `size_of` the script type (blob-column stride).
@@ -467,6 +478,18 @@ impl NativeScriptRegistry {
                 .map(|field| ScriptReferenceField::direct(field.name.clone()))
                 .collect();
             references.register_script(script.name().as_str(), fields)?;
+            let renamed = script
+                .fields()
+                .iter()
+                .filter(|field| !field.former_names.is_empty())
+                .map(|field| {
+                    let former = field.former_names.iter().map(|name| (*name).to_owned());
+                    (field.name.clone(), former.collect())
+                })
+                .collect();
+            references.register_former_keys(script.name().as_str(), renamed);
+            references
+                .register_former_script_names(script.name().as_str(), script.former_names.clone());
         }
         Ok(references)
     }

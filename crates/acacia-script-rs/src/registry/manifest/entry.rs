@@ -131,6 +131,8 @@ pub(in crate::registry) fn build_entry(
         });
     }
 
+    let former_names = read_former_names(record, &name)?;
+
     let type_id = name.type_id();
     let mut method_ids = alloc::collections::BTreeSet::new();
     if record.network_type_id == 0
@@ -172,9 +174,37 @@ pub(in crate::registry) fn build_entry(
         layout_claims,
         presentation: record.presentation,
         requires,
+        former_names,
         component_type_id: None,
         resolved_access: None,
     })
+}
+
+/// The record's former names, each a `<crate>::<Type>` name listed once. The
+/// script's own name is dropped, as the C# generator drops a class's own name.
+fn read_former_names(
+    record: &ScriptRecord,
+    name: &ScriptName,
+) -> Result<Vec<String>, RegistryError> {
+    let mut former_names = Vec::with_capacity(record.former_names.len());
+    for &former in record.former_names {
+        let problem = if let Err(source) = ScriptName::parse_rust(former) {
+            alloc::format!(
+                "gives the former name `{former}`, which is not a `<crate>::<Type>` name: {source}"
+            )
+        } else if former_names.iter().any(|listed| listed == former) {
+            alloc::format!("lists the former name `{former}` twice")
+        } else {
+            if former != name.as_str() {
+                former_names.push(former.to_owned());
+            }
+            continue;
+        };
+        return Err(RegistryError::MalformedManifest {
+            reason: alloc::format!("script `{}` {problem}", name.as_str()),
+        });
+    }
+    Ok(former_names)
 }
 
 /// Own a declared-access list as the `Vec<String>` a [`ScriptTypeEntry`]

@@ -310,6 +310,7 @@ public static partial class ShippedMetadataCompiler
             WriteContractId(writer, field.ReferenceContract, contractIds);
             WriteOffset(writer, layout.Offset, $"{type.FullName}.{field.Name}");
             WriteString(writer, field.Name, $"{type.FullName} fixed field name");
+            WriteFormerNames(writer, field.FormerNames, $"{type.FullName}.{field.Name}");
         }
 
         CanonicalDynamicField[] dynamicFields = type.DynamicFields
@@ -325,6 +326,7 @@ public static partial class ShippedMetadataCompiler
             writer.Write(ReplicationPolicyByte(field.Replicated, field.Predict, field.Interpolate));
             WriteContractId(writer, field.ReferenceContract, contractIds);
             WriteString(writer, field.Name, $"{type.FullName} dynamic field name");
+            WriteFormerNames(writer, field.FormerNames, $"{type.FullName}.{field.Name}");
             WriteAggregateLayout(writer, field.ElementLayout, contractIds);
             WriteAggregateLayout(writer, field.KeyLayout, contractIds);
             WriteAggregateLayout(writer, field.ValueLayout, contractIds);
@@ -333,6 +335,13 @@ public static partial class ShippedMetadataCompiler
         byte[] defaults = SerializeDefaults(fixedFields, dynamicFields);
         writer.Write(checked((uint)defaults.Length));
         writer.Write(defaults);
+    }
+
+    private static void WriteFormerNames(BinaryWriter writer, IReadOnlyList<string> formerNames, string owner)
+    {
+        WriteCount(writer, formerNames.Count, $"{owner} former names");
+        foreach (string formerName in formerNames)
+            WriteString(writer, formerName, $"{owner} former name");
     }
 
     private static byte ReplicationPolicyByte(bool replicated, bool predict, bool interpolate) =>
@@ -349,6 +358,7 @@ public static partial class ShippedMetadataCompiler
             writer.Write(leaf.Tag);
             WriteContractId(writer, leaf.ReferenceContract, contractIds);
             WriteString(writer, leaf.Path, "aggregate leaf path");
+            WriteFormerNames(writer, leaf.FormerNames, $"aggregate leaf '{leaf.Path}'");
         }
     }
 

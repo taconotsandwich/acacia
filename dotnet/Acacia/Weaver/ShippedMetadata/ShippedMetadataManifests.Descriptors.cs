@@ -120,7 +120,7 @@ public static partial class ShippedMetadataCompiler
     {
         string[] required = ["name", "displayName", "ty", "attributes", "visibility"];
         string[] names = field.EnumerateObject().Select(property => property.Name).ToArray();
-        if (names.Except(required.Append("defaultValue"), StringComparer.Ordinal).Any() ||
+        if (names.Except([.. required, "defaultValue", "formerNames"], StringComparer.Ordinal).Any() ||
             required.Any(name => !field.TryGetProperty(name, out _)))
         {
             throw new WeaverException($"descriptor script owner '{ownerName}' has malformed field schema.");
@@ -138,6 +138,7 @@ public static partial class ShippedMetadataCompiler
         }
         ValidateDescriptorFieldType(field.GetProperty("ty"), ownerName);
         ValidateDescriptorAttributes(field.GetProperty("attributes"), ownerName);
+        ValidateFormerNames(field, ownerName);
         JsonElement visibility = field.GetProperty("visibility");
         RequireExactProperties(
             visibility,
@@ -235,7 +236,7 @@ public static partial class ShippedMetadataCompiler
             if (field.ValueKind != JsonValueKind.Object)
                 throw new WeaverException($"descriptor script owner '{ownerName}' has a non-object nested field.");
             string[] required = ["name", "displayName", "ty", "visibility"];
-            string[] allowed = [.. required, "attributes", "defaultValue"];
+            string[] allowed = [.. required, "attributes", "defaultValue", "formerNames"];
             string[] actual = field.EnumerateObject().Select(property => property.Name).ToArray();
             if (actual.Except(allowed, StringComparer.Ordinal).Any() ||
                 required.Any(name => !field.TryGetProperty(name, out _)))
@@ -258,7 +259,21 @@ public static partial class ShippedMetadataCompiler
             ValidateDescriptorFieldType(field.GetProperty("ty"), ownerName);
             if (field.TryGetProperty("attributes", out JsonElement attributes))
                 ValidateDescriptorAttributes(attributes, ownerName);
+            ValidateFormerNames(field, ownerName);
             ValidateDescriptorVisibility(field.GetProperty("visibility"), ownerName);
+        }
+    }
+
+    private static void ValidateFormerNames(JsonElement value, string ownerName)
+    {
+        if (!value.TryGetProperty("formerNames", out JsonElement formerNames))
+            return;
+        if (formerNames.ValueKind != JsonValueKind.Array ||
+            formerNames.GetArrayLength() == 0 ||
+            formerNames.EnumerateArray().Any(name =>
+                name.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(name.GetString())))
+        {
+            throw new WeaverException($"script owner '{ownerName}' has malformed former names.");
         }
     }
 

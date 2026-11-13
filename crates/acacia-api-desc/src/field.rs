@@ -27,6 +27,11 @@ pub struct FieldDescriptor {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attributes: Vec<FieldAttribute>,
+    /// Keys this field was stored under before, from `[FormerlyNamed]`. Authored data
+    /// stored under one of them reads into this field and is saved under `name`.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former_names: Vec<String>,
     pub visibility: FieldVisibility,
 }
 
@@ -41,6 +46,8 @@ impl FieldDescriptor {
             default_value: None,
             #[cfg(feature = "authoring")]
             attributes: Vec::new(),
+            #[cfg(feature = "authoring")]
+            former_names: Vec::new(),
             visibility: FieldVisibility::default(),
         }
     }

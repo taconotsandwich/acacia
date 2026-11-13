@@ -116,7 +116,7 @@ fn script_field<'a>(
     let behavior = snapshot
         .script_behaviors
         .iter()
-        .find(|behavior| behavior.full_name == script)
+        .find(|behavior| behavior.is_named(script))
         .ok_or_else(|| {
             state(format!(
                 "Script '{script}' is not in the behaviour manifest."

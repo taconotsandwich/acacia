@@ -6,6 +6,7 @@ use acacia_node::{
 use uuid::Uuid;
 
 use super::node_instances::canonicalized_authored_nodes;
+use super::script_field_defaults::rename_former_script_layer_keys;
 use super::script_model::merged_script_behaviors;
 use super::{
     AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, NODE_FILE_FORMAT, Node,
@@ -392,9 +393,25 @@ impl EditorState {
             nodes: self
                 .nodes
                 .iter()
-                .map(Node::to_node_data)
+                .map(|node| self.node_data_with_current_script_keys(node))
                 .collect::<Result<Vec<_>, _>>()?,
         })
+    }
+
+    /// `node` as saved: script fields stored under a former name, in the node's own scripts
+    /// or in any instance layer, are written under the field's current name.
+    fn node_data_with_current_script_keys(
+        &self,
+        node: &Node,
+    ) -> Result<NodeData, EditorStateError> {
+        let mut data = node.to_node_data()?;
+        rename_former_script_layer_keys(&mut data, &self.script_behaviors).map_err(|source| {
+            EditorStateError::InvalidNodeInstanceOverrides {
+                node_id: node.id.clone(),
+                source,
+            }
+        })?;
+        Ok(data)
     }
 
     pub fn set_assets(&mut self, assets: Vec<AssetEntry>) {

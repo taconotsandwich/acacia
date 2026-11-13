@@ -58,7 +58,7 @@ impl EditorState {
         let rule = self
             .script_behaviors
             .iter()
-            .find(|behavior| behavior.full_name == script_name)
+            .find(|behavior| behavior.is_named(&script_name))
             .map(ScriptBehaviorEntry::attach_rule);
         if let Some(rule) = rule
             && !script_attaches_to(rule, node_dim)
@@ -105,7 +105,7 @@ impl EditorState {
         let behavior = self
             .script_behaviors
             .iter()
-            .find(|behavior| behavior.full_name == script_name)
+            .find(|behavior| behavior.is_named(&script_name))
             .cloned();
         let seed = behavior.as_ref().map(seed_script_table).unwrap_or_default();
 
@@ -219,7 +219,7 @@ impl EditorState {
         let mut names: Vec<String> = self
             .script_behaviors
             .iter()
-            .filter(|behavior| !attached.contains(behavior.full_name.as_str()))
+            .filter(|behavior| !attached.iter().any(|name| behavior.is_named(name)))
             .map(|behavior| behavior.full_name.clone())
             .collect();
         names.sort();
@@ -231,7 +231,7 @@ impl EditorState {
         if let Some(behavior) = self
             .script_behaviors
             .iter()
-            .find(|behavior| behavior.full_name == script_name)
+            .find(|behavior| behavior.is_named(script_name))
         {
             return Ok(behavior.full_name.clone());
         }

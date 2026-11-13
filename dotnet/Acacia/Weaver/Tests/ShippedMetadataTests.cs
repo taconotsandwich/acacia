@@ -235,6 +235,7 @@ public sealed partial class ShippedMetadataTests
         JsonObject fixedField = type["fixedFields"]!.AsArray()[0]!.AsObject();
         fixedField["hasInitializer"] = true;
         fixedField["defaultValue"] = 7;
+        fixedField["formerNames"] = new JsonArray("Total");
         type["dynamicFields"] = new JsonArray
         {
             new JsonObject
@@ -250,6 +251,7 @@ public sealed partial class ShippedMetadataTests
                 ["hasInitializer"] = true,
                 ["defaultValue"] = new JsonArray(),
                 ["memberPath"] = new JsonArray("Values"),
+                ["formerNames"] = new JsonArray("Items", "Entries"),
                 ["referenceContract"] = null,
                 ["elementLayout"] = new JsonArray
                 {
@@ -258,6 +260,7 @@ public sealed partial class ShippedMetadataTests
                         ["path"] = "Nested.Value",
                         ["tag"] = 1,
                         ["referenceContract"] = null,
+                        ["formerNames"] = new JsonArray("Nested.Amount", "Inner.Value"),
                     },
                 },
                 ["keyLayout"] = new JsonArray(),
@@ -294,6 +297,8 @@ public sealed partial class ShippedMetadataTests
         Assert.Equal(0, reader.ReadUInt16());
         Assert.Equal("Count", ReadString(reader));
         Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal("Total", ReadString(reader));
+        Assert.Equal(1, reader.ReadUInt16());
         Assert.Equal(1, reader.ReadByte());
         Assert.Equal(19, reader.ReadByte());
         Assert.Equal(0, reader.ReadByte());
@@ -301,10 +306,16 @@ public sealed partial class ShippedMetadataTests
         Assert.Equal(0, reader.ReadByte());
         Assert.Equal(ushort.MaxValue, reader.ReadUInt16());
         Assert.Equal("Values", ReadString(reader));
+        Assert.Equal(2, reader.ReadUInt16());
+        Assert.Equal("Items", ReadString(reader));
+        Assert.Equal("Entries", ReadString(reader));
         Assert.Equal(1, reader.ReadUInt16());
         Assert.Equal(1, reader.ReadByte());
         Assert.Equal(ushort.MaxValue, reader.ReadUInt16());
         Assert.Equal("Nested.Value", ReadString(reader));
+        Assert.Equal(2, reader.ReadUInt16());
+        Assert.Equal("Nested.Amount", ReadString(reader));
+        Assert.Equal("Inner.Value", ReadString(reader));
         Assert.Equal(0, reader.ReadUInt16());
         Assert.Equal(0, reader.ReadUInt16());
         uint defaultsLength = reader.ReadUInt32();
@@ -362,6 +373,69 @@ public sealed partial class ShippedMetadataTests
             return Assert.Single(ShippedMetadataCanonicalizer.Parse(
                 manifest,
                 "Metadata.NetworkShape").ScriptTypes);
+        }
+    }
+
+    [Fact]
+    public void Former_names_stay_out_of_the_layout_and_network_identity()
+    {
+        CanonicalTypeMetadata plain = Parse([]);
+        CanonicalTypeMetadata renamed = Parse(["hp", "Life"]);
+
+        Assert.Empty(plain.FixedFields.Single().FormerNames);
+        Assert.Equal(["hp", "Life"], renamed.FixedFields.Single().FormerNames);
+        Assert.Empty(plain.DynamicFields.Single().ElementLayout.Single().FormerNames);
+        Assert.Equal(["hp", "Life"], renamed.DynamicFields.Single().ElementLayout.Single().FormerNames);
+        Assert.Equal(plain.LayoutFingerprint, renamed.LayoutFingerprint);
+        Assert.Equal(plain.NetworkSchemaId, renamed.NetworkSchemaId);
+        Assert.Equal(plain.LayoutSignature, renamed.LayoutSignature);
+
+        static CanonicalTypeMetadata Parse(string[] formerNames)
+        {
+            JsonObject health = FixedFieldJson("Health", 1, "i32", 4, 4, null);
+            health["replicated"] = true;
+            var leaf = new JsonObject
+            {
+                ["path"] = "Stats.Health",
+                ["tag"] = 1,
+                ["referenceContract"] = null,
+            };
+            if (formerNames.Length != 0)
+            {
+                health["formerNames"] = new JsonArray(formerNames.Select(name => (JsonNode?)name).ToArray());
+                leaf["formerNames"] = new JsonArray(formerNames.Select(name => (JsonNode?)name).ToArray());
+            }
+            JsonObject type = TypeJson("Metadata.RenamedShape", 1, false, new JsonArray { health });
+            type["dynamicFields"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["name"] = "Values",
+                    ["kind"] = 1,
+                    ["elementTag"] = 19,
+                    ["keyTag"] = 0,
+                    ["valueTag"] = 0,
+                    ["replicated"] = true,
+                    ["predict"] = false,
+                    ["interpolate"] = false,
+                    ["hasInitializer"] = false,
+                    ["defaultValue"] = null,
+                    ["memberPath"] = new JsonArray("Values"),
+                    ["referenceContract"] = null,
+                    ["elementLayout"] = new JsonArray { leaf },
+                    ["keyLayout"] = new JsonArray(),
+                    ["valueLayout"] = new JsonArray(),
+                },
+            };
+            string manifest = new JsonObject
+            {
+                ["schemaVersion"] = 1,
+                ["referenceTypes"] = new JsonArray(),
+                ["types"] = new JsonArray { type },
+            }.ToJsonString();
+            return Assert.Single(ShippedMetadataCanonicalizer.Parse(
+                manifest,
+                "Metadata.RenamedShape").ScriptTypes);
         }
     }
 }

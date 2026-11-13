@@ -367,6 +367,48 @@ public sealed partial class ShippedMetadataTests
         Assert.Contains("missing or unknown properties", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("[\"Old.Script\",\"Older.Script\"]", null)]
+    [InlineData("[]", "malformed former names")]
+    [InlineData("[\"\"]", "malformed former names")]
+    [InlineData("\"Old.Script\"", "malformed former names")]
+    public void Merge_carries_a_behavior_s_former_names_and_rejects_malformed_ones(string formerNames, string? error)
+    {
+        const string fullName = "RenamedBehavior.Script";
+        var row = new JsonObject
+        {
+            ["fullName"] = fullName,
+            ["name"] = "Script",
+            ["typeId"] = CanonicalTypeId(fullName),
+            ["callbackMask"] = 0,
+            ["dimension"] = "general",
+            ["formerNames"] = JsonNode.Parse(formerNames),
+        };
+        string behavior = new JsonObject
+        {
+            ["schemaVersion"] = 1,
+            ["behaviors"] = new JsonArray { row },
+        }.ToJsonString();
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
+            "RenamedBehavior",
+            ScriptManifest(fullName, 1),
+            behaviorManifest: behavior));
+
+        if (error is not null)
+        {
+            WeaverException rejected = Assert.Throws<WeaverException>(() =>
+                ShippedMetadataCompiler.Merge([assembly]));
+            Assert.Contains(error, rejected.Message, StringComparison.Ordinal);
+            return;
+        }
+        ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([assembly]);
+        JsonElement merged = Assert.Single(
+            JsonDocument.Parse(artifacts.BehaviorManifest).RootElement.GetProperty("behaviors").EnumerateArray());
+        Assert.Equal(
+            ["Old.Script", "Older.Script"],
+            merged.GetProperty("formerNames").EnumerateArray().Select(name => name.GetString()));
+    }
+
     [Fact]
     public void Merge_rejects_noncanonical_data_identity_and_field_keys()
     {

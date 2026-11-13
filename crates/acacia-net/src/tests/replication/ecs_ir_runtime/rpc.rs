@@ -22,6 +22,7 @@ fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             type_tag: DYNAMIC_TAG_I32,
             replication: ReplicationPolicy::replicated(false, false),
             ecs_offset: 0,

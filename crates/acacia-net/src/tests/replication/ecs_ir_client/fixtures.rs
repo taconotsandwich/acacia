@@ -21,12 +21,14 @@ impl Fixture {
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                former_names: Vec::new(),
                 type_tag: DYNAMIC_TAG_I32,
                 replication: ReplicationPolicy::replicated(true, false),
                 ecs_offset: 0,
                 name: health_field.to_owned(),
             }],
             dynamic_fields: vec![DynamicFieldEntry {
+                former_names: Vec::new(),
                 kind: DynamicFieldKind::Scalar,
                 replication: ReplicationPolicy::replicated(false, false),
                 element_tag: 0,
@@ -146,12 +148,14 @@ impl RequiredFixture {
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                former_names: Vec::new(),
                 type_tag: DYNAMIC_TAG_I32,
                 replication: ReplicationPolicy::NONE,
                 ecs_offset: 0,
                 name: "LocalValue".to_owned(),
             }],
             dynamic_fields: vec![DynamicFieldEntry {
+                former_names: Vec::new(),
                 kind: DynamicFieldKind::Scalar,
                 replication: ReplicationPolicy::NONE,
                 element_tag: 0,
@@ -177,6 +181,7 @@ impl RequiredFixture {
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                former_names: Vec::new(),
                 type_tag: DYNAMIC_TAG_I32,
                 replication: ReplicationPolicy::replicated(true, false),
                 ecs_offset: 0,
@@ -195,6 +200,7 @@ impl RequiredFixture {
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                former_names: Vec::new(),
                 type_tag: DYNAMIC_TAG_I32,
                 replication: ReplicationPolicy::NONE,
                 ecs_offset: 0,

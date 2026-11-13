@@ -200,12 +200,14 @@ fn save_scripts_from_active_managed_script_store() {
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "New.Speed".to_string(),
         }],
         dynamic_fields: vec![DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,

@@ -56,13 +56,13 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
             layout_fingerprint: 0,
             blob_size: 4,
             blob_alignment: 4,
-            fields: vec![FieldEntry {
+            fields: vec![FieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "Speed".to_string(),
             }],
-            dynamic_fields: vec![DynamicFieldEntry {
+            dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 kind: DynamicFieldKind::Scalar,
                 element_tag: 0,
@@ -186,13 +186,13 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
             layout_fingerprint: 0,
             blob_size: 12,
             blob_alignment: 4,
-            fields: vec![FieldEntry {
+            fields: vec![FieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: 9,
                 ecs_offset: 0,
                 name: "Position".to_string(),
             }],
-            dynamic_fields: vec![DynamicFieldEntry {
+            dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 kind: DynamicFieldKind::Array,
                 element_tag: DYNAMIC_TAG_I32,
@@ -329,7 +329,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
             blob_alignment: 1,
             fields: Vec::new(),
             dynamic_fields: vec![
-                DynamicFieldEntry {
+                DynamicFieldEntry { former_names: Vec::new(),
                     replication: Default::default(),
                     kind: DynamicFieldKind::Array,
                     element_tag: DYNAMIC_TAG_VECTOR2,
@@ -340,7 +340,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                     key_layout: Vec::new(),
                     value_layout: Vec::new(),
                 },
-                DynamicFieldEntry {
+                DynamicFieldEntry { former_names: Vec::new(),
                     replication: Default::default(),
                     kind: DynamicFieldKind::List,
                     element_tag: DYNAMIC_TAG_VECTOR3,
@@ -351,7 +351,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                     key_layout: Vec::new(),
                     value_layout: Vec::new(),
                 },
-                DynamicFieldEntry {
+                DynamicFieldEntry { former_names: Vec::new(),
                     replication: Default::default(),
                     kind: DynamicFieldKind::Dictionary,
                     element_tag: 0,
@@ -362,7 +362,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                     key_layout: Vec::new(),
                     value_layout: Vec::new(),
                 },
-                DynamicFieldEntry {
+                DynamicFieldEntry { former_names: Vec::new(),
                     replication: Default::default(),
                     kind: DynamicFieldKind::Set,
                     element_tag: DYNAMIC_TAG_VECTOR4,

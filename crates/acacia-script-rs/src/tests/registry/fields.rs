@@ -14,6 +14,7 @@ fn field_metadata_round_trips_through_the_registry() {
             kind: FieldKind::F32,
             list: false,
             attributes: &[],
+            former_names: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -22,6 +23,7 @@ fn field_metadata_round_trips_through_the_registry() {
             kind: FieldKind::NodeRef,
             list: false,
             attributes: &[],
+            former_names: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -30,6 +32,7 @@ fn field_metadata_round_trips_through_the_registry() {
             kind: FieldKind::Vec3,
             list: true,
             attributes: &[],
+            former_names: &[],
         },
     ];
     let record = ScriptRecord {
@@ -93,6 +96,7 @@ fn field_attributes_reach_the_host_and_bad_ones_fail() {
         kind: FieldKind::F32,
         list: false,
         attributes: &ATTRIBUTES,
+        former_names: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -173,6 +177,7 @@ fn empty_field_name_is_rejected() {
         kind: FieldKind::Bool,
         list: false,
         attributes: &[],
+        former_names: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -195,6 +200,7 @@ fn reserved_metadata_field_name_is_rejected() {
         kind: FieldKind::Bool,
         list: false,
         attributes: &[],
+        former_names: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -218,6 +224,7 @@ fn duplicate_field_names_are_rejected() {
             kind: FieldKind::NodeRef,
             list: false,
             attributes: &[],
+            former_names: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -226,6 +233,7 @@ fn duplicate_field_names_are_rejected() {
             kind: FieldKind::NodeRef,
             list: false,
             attributes: &[],
+            former_names: &[],
         },
     ];
     let record = ScriptRecord {
@@ -320,6 +328,7 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
         kind: FieldKind::F32,
         list: false,
         attributes: &[],
+        former_names: &[],
     },
     FieldMeta {
         replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -328,6 +337,7 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
         kind: FieldKind::String,
         list: true,
         attributes: &[],
+        former_names: &[],
     },
 ];
 
@@ -437,6 +447,7 @@ static REF_FIELD: [FieldMeta; 1] = [FieldMeta {
     kind: FieldKind::NodeRef,
     list: false,
     attributes: &[],
+    former_names: &[],
 }];
 
 /// A `bare_record` with the single `REF_FIELD` reference and the given defaults.
@@ -555,4 +566,46 @@ fn a_repeated_claim_is_rejected() {
         malformed_reason(&err, "more than once"),
         "expected a repeated-claim error, got {err:?}"
     );
+}
+
+#[test]
+fn former_names_reach_the_host_and_claimed_ones_are_rejected() {
+    fn renamed(former_names: &'static [&'static str]) -> ScriptRecord {
+        let meta = |name, former_names| FieldMeta {
+            replication: acacia_scripting_core::ReplicationPolicy::NONE,
+            name,
+            asset_type: None,
+            kind: FieldKind::F32,
+            list: false,
+            attributes: &[],
+            former_names,
+        };
+        ScriptRecord {
+            fields: alloc::boxed::Box::leak(alloc::boxed::Box::new([
+                meta("speed", former_names),
+                meta("target", &[]),
+            ])),
+            ..bare_record("test_game::Mover")
+        }
+    }
+    let registry = register_one(&renamed(&["pace", "velocity"])).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    assert_eq!(entry.fields()[0].former_names, ["pace", "velocity"]);
+    assert!(entry.fields()[1].former_names.is_empty());
+
+    for (former_names, needle) in [
+        (&[""][..], "empty former name"),
+        (&["__acacia"], "reserved"),
+        (&["target"], "another field's name"),
+        (&["speed"], "another field's name"),
+        (&["pace", "pace"], "more than once"),
+    ] {
+        let err = register_err(&renamed(former_names));
+        assert!(
+            malformed_reason(&err, needle),
+            "expected {needle:?} for {former_names:?}, got {err:?}"
+        );
+    }
 }

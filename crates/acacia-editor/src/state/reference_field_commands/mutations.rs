@@ -89,7 +89,13 @@ impl EditorState {
         field: &str,
         type_id: Option<u64>,
     ) -> Result<(), EditorStateError> {
-        self.set_node_reference_type(node_id, ReferenceFieldOwner::Script(script), field, type_id)
+        let field = self.canonical_script_reference_path(script, field);
+        self.set_node_reference_type(
+            node_id,
+            ReferenceFieldOwner::Script(script),
+            &field,
+            type_id,
+        )
     }
 
     pub(in crate::state) fn mutate_node_component_reference_collection(
@@ -117,10 +123,11 @@ impl EditorState {
         element_type: &FieldType,
         op: ComponentArrayOp,
     ) -> Result<(), EditorStateError> {
+        let path = self.canonical_script_reference_path(script, path);
         self.mutate_node_reference_collection(
             node_id,
             ReferenceFieldOwner::Script(script),
-            path,
+            &path,
             element_type,
             op,
         )
@@ -306,7 +313,7 @@ impl EditorState {
             root_field_name(&segments).map_err(|message| owner.invalid(path, "", message))?;
         let root_type = self.reference_root_type(owner, path, &segments)?;
         let meta = self.expansion.get(node_id).cloned();
-        let current = if meta.is_some() {
+        let mut current = if meta.is_some() {
             self.expanded_nodes
                 .iter()
                 .find(|node| node.id == node_id)
@@ -315,6 +322,7 @@ impl EditorState {
             self.nodes.iter().find(|node| node.id == node_id).cloned()
         }
         .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
+        self.rename_former_owner_keys(&mut current, owner);
         let owner_type_id = self.serialized_owner_type_id(owner)?;
         let layout = self
             .reference_owner_layouts

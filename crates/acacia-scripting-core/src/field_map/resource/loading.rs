@@ -84,6 +84,7 @@ pub fn parse_named_field_map(
     let mut names = std::collections::HashSet::with_capacity(behaviors.len());
     let mut manifest_ids = std::collections::HashSet::with_capacity(behaviors.len());
     let mut registrations = Vec::with_capacity(behaviors.len());
+    let mut former_names = Vec::new();
     for behavior in behaviors {
         let behavior = behavior.as_object().ok_or_else(|| {
             io::Error::new(
@@ -134,6 +135,20 @@ pub fn parse_named_field_map(
         if field_ids.contains(&type_id) {
             registrations.push((full_name.to_owned(), type_id));
         }
+        for former in behavior_former_names(full_name, behavior)? {
+            former_names.push((former, full_name.to_owned()));
+        }
+    }
+    let mut claimed_former_names = std::collections::HashSet::with_capacity(former_names.len());
+    for (former, current) in &former_names {
+        if names.contains(former) || !claimed_former_names.insert(former) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "behavior manifest gives {current:?} the former name {former:?}, which another script already has or claims"
+                ),
+            ));
+        }
     }
     if manifest_ids != field_ids {
         return Err(io::Error::new(
@@ -146,6 +161,37 @@ pub fn parse_named_field_map(
     for (name, type_id) in registrations {
         resource.register_name(name, type_id);
     }
+    for (former, current) in former_names {
+        resource.register_former_script_name(former, current);
+    }
     resource.seal_canonical_names();
     Ok(resource)
+}
+
+/// The optional `formerNames` of one behavior manifest entry: a nonempty array
+/// of nonempty names.
+fn behavior_former_names(
+    full_name: &str,
+    behavior: &serde_json::Map<String, serde_json::Value>,
+) -> io::Result<Vec<String>> {
+    let Some(value) = behavior.get("formerNames") else {
+        return Ok(Vec::new());
+    };
+    value
+        .as_array()
+        .filter(|names| !names.is_empty())
+        .and_then(|names| {
+            names
+                .iter()
+                .map(|name| name.as_str().filter(|name| !name.is_empty()).map(str::to_owned))
+                .collect::<Option<Vec<_>>>()
+        })
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "behavior manifest entry {full_name:?} formerNames must be a nonempty array of nonempty names"
+                ),
+            )
+        })
 }

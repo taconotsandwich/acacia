@@ -205,12 +205,14 @@ fn live_script_entry(type_id: ScriptTypeId) -> FieldBlobEntry {
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             type_tag: 0,
             replication: Default::default(),
             ecs_offset: 0,
             name: "Speed".to_string(),
         }],
         dynamic_fields: vec![DynamicFieldEntry {
+            former_names: Vec::new(),
             kind: DynamicFieldKind::Scalar,
             replication: Default::default(),
             element_tag: 0,

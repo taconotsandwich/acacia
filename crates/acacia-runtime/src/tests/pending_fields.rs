@@ -172,6 +172,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
                 blob_size: 16,
                 blob_alignment: 16,
                 fields: vec![acacia_script_cs::field_map::FieldEntry {
+                    former_names: Vec::new(),
                     replication: Default::default(),
                     type_tag: acacia_script_cs::field_map::FIELD_TAG_ASSET_REF,
                     ecs_offset: 0,
