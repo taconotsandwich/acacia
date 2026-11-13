@@ -126,7 +126,7 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor InvalidReplicatedFieldRule = new DiagnosticDescriptor(
             id: "ACACIA015",
             title: "Replicated field must use native ECS storage",
-            messageFormat: "[Replicated] field '{0}' on '{1}' is not an ECS-backed serialized field: {2}",
+            messageFormat: "[Replicated] field '{0}' on '{1}' cannot be replicated: {2}",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
