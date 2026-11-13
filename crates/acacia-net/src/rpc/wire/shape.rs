@@ -7,6 +7,12 @@
 //! keeps a stack of the structs it is inside and names a repeat `back<N>`,
 //! `N` counting the structs between the repeat and the one it repeats,
 //! exactly as C# does, so it stops at the first repeat.
+//!
+//! C# holds a `Nullable` inline, so a C# struct cycle must pass through a
+//! list or array. No trait bound sees a cycle, so the walk checks that a
+//! `Vec` lies between each repeat and the struct it repeats, and panics
+//! naming the struct when only `Option`s do: an RPC that sends it fails
+//! when its script registers, and the struct fails as it first encodes.
 
 use std::fmt::Write as _;
 use std::sync::OnceLock;
@@ -53,10 +59,16 @@ impl WireStruct {
 
     /// Whether the struct holds itself, directly or through other structs,
     /// so its codec counts levels as C# does. Found on first use.
+    ///
+    /// # Panics
+    ///
+    /// When a struct it holds holds itself through an `Option` alone.
     pub fn reaches_itself(&'static self) -> bool {
-        *self
-            .reaches_itself
-            .get_or_init(|| write(WireShape::Struct(self), &mut Vec::new(), &mut String::new()))
+        *self.reaches_itself.get_or_init(|| {
+            let mut walk = Walk::default();
+            walk.write(WireShape::Struct(self));
+            walk.reaches_outermost
+        })
     }
 }
 
@@ -64,62 +76,98 @@ const RPC_PREFIX: &str = "acacia.rpc:";
 
 /// The RPC signature id of arguments with these shapes: the hash C#
 /// computes over the same text.
+///
+/// # Panics
+///
+/// As [`rpc_signature_text`] does.
 pub fn rpc_signature_id(arguments: &[WireShape]) -> u64 {
     xxhash_rust::const_xxh3::xxh3_64(rpc_signature_text(arguments).as_bytes())
 }
 
 /// The RPC signature text of arguments with these shapes.
+///
+/// # Panics
+///
+/// When a struct an argument holds holds itself through an `Option` alone,
+/// which C# cannot declare.
 pub fn rpc_signature_text(arguments: &[WireShape]) -> String {
-    let mut text = String::from(RPC_PREFIX);
+    let mut walk = Walk {
+        out: String::from(RPC_PREFIX),
+        ..Walk::default()
+    };
     for (index, argument) in arguments.iter().enumerate() {
         if index > 0 {
-            text.push(',');
+            walk.out.push(',');
         }
-        // Each argument starts outside every struct, as in C#.
-        write(*argument, &mut Vec::new(), &mut text);
+        // Each argument starts outside every struct, as in C#: a write
+        // leaves the walk inside none.
+        walk.write(*argument);
     }
-    text
+    walk.out
 }
 
-/// Writes `shape` inside the structs `open`, outermost first. Returns
-/// whether a repeat names the outermost open struct.
-fn write(shape: WireShape, open: &mut Vec<&'static str>, out: &mut String) -> bool {
-    match shape {
-        WireShape::Text(text) => {
-            out.push_str(text);
-            false
-        }
-        WireShape::Seq(element) => wrap("seq", element(), open, out),
-        WireShape::Option(element) => wrap("option", element(), open, out),
-        WireShape::Struct(shape) => {
-            if let Some(hops) = open.iter().rev().position(|path| *path == shape.path) {
-                write!(out, "back<{hops}>").unwrap();
-                return hops + 1 == open.len();
+/// One walk over a shape, writing its signature text.
+#[derive(Default)]
+struct Walk {
+    /// The structs the walk is inside, outermost first, each with how many
+    /// `Vec`s enclosed it.
+    open: Vec<(&'static str, usize)>,
+    /// How many `Vec`s enclose the shape being written.
+    seqs: usize,
+    /// Whether a repeat names the outermost struct.
+    reaches_outermost: bool,
+    out: String,
+}
+
+impl Walk {
+    fn write(&mut self, shape: WireShape) {
+        match shape {
+            WireShape::Text(text) => self.out.push_str(text),
+            WireShape::Seq(element) => {
+                self.seqs += 1;
+                self.wrap("seq", element());
+                self.seqs -= 1;
             }
-            open.push(shape.path);
-            out.push_str("struct<");
-            let mut reaches = false;
-            for (index, (name, field)) in shape.fields.iter().enumerate() {
-                if index > 0 {
-                    out.push(',');
+            WireShape::Option(element) => self.wrap("option", element()),
+            WireShape::Struct(shape) => {
+                if let Some(hops) = self
+                    .open
+                    .iter()
+                    .rev()
+                    .position(|(path, _)| *path == shape.path)
+                {
+                    let (path, seqs) = self.open[self.open.len() - 1 - hops];
+                    assert!(
+                        self.seqs > seqs,
+                        "`{path}` holds itself through an Option alone; a struct cycle must \
+                         pass through a Vec, as C# holds a Nullable inline"
+                    );
+                    write!(self.out, "back<{hops}>").unwrap();
+                    self.reaches_outermost |= hops + 1 == self.open.len();
+                    return;
                 }
-                out.push_str(name);
-                out.push(':');
-                reaches |= write(field(), open, out);
+                self.open.push((shape.path, self.seqs));
+                self.out.push_str("struct<");
+                for (index, (name, field)) in shape.fields.iter().enumerate() {
+                    if index > 0 {
+                        self.out.push(',');
+                    }
+                    self.out.push_str(name);
+                    self.out.push(':');
+                    self.write(field());
+                }
+                self.out.push('>');
+                self.open.pop();
             }
-            out.push('>');
-            open.pop();
-            reaches
         }
     }
-}
 
-fn wrap(kind: &str, element: WireShape, open: &mut Vec<&'static str>, out: &mut String) -> bool {
-    out.push_str(kind);
-    out.push('<');
-    let reaches = write(element, open, out);
-    out.push('>');
-    reaches
+    fn wrap(&mut self, kind: &str, element: WireShape) {
+        self.out.push_str(kind);
+        self.out.push('<');
+        self.write(element);
+        self.out.push('>');
+    }
 }
 
 #[cfg(test)]

@@ -6,9 +6,10 @@
 //! `struct<Name:type,...>`, each field under its C# name: the Rust name in
 //! PascalCase, or `#[net_wire(name = "...")]`. Its shape is one static that
 //! names each field's shape by the function that builds it, so structs may
-//! hold themselves or each other through a `Vec` or `Option`; a struct that
-//! reaches itself counts its levels and stops past `MAX_RECURSION_DEPTH`.
-//! A field type C# cannot name fails its `NetWire` bound. An enum encodes
+//! hold themselves or each other through a `Vec`; a struct that reaches
+//! itself counts its levels and stops past `MAX_RECURSION_DEPTH`. A field
+//! type C# cannot name fails its `NetWire` bound, and a cycle through
+//! `Option`s alone fails as its signature is built. An enum encodes
 //! as the varint u32 of its value and names itself `enum<Name=value,...>`,
 //! sorted by value. With
 //! `#[net_wire(flags)]` the enum is a C# `[Flags]` enum instead: it

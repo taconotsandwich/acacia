@@ -56,8 +56,10 @@ struct Order {
     plane: Vec4,
     rotation: Quat,
     mood: Mood,
+    /// C# `string`, which a `string?` signs as too: a C# string carries no
+    /// null on the wire.
     #[net_wire(name = "Label")]
-    note: Option<String>,
+    note: String,
     path: Vec<Node>,
 }
 
@@ -89,7 +91,7 @@ fn derived_signatures_name_the_c_sharp_layout() {
         "acacia.rpc:struct<Target:entityref,Asset:assetref,Tint:color,Id:guid,Shade:color32,",
         "Cell:vector2int,Voxel:vector3int,Area:rect,Tiles:rectint,Transform:matrix4x4,",
         "Offset:vector2,Position:vector3,Plane:vector4,Rotation:quaternion,",
-        "Mood:enum<Calm=1,Sleepy=2,Angry=4>,Label:option<string>,",
+        "Mood:enum<Calm=1,Sleepy=2,Angry=4>,Label:string,",
         "Path:seq<struct<Value:i32,Children:seq<back<0>>>>>",
     );
     assert_eq!(
@@ -117,7 +119,7 @@ fn derived_types_encode_as_the_c_sharp_codec_does() {
         plane: Vec4::ZERO,
         rotation: Quat::from_xyzw(0.0, 0.0, 0.0, 1.0),
         mood: Mood::Angry,
-        note: Some("hi".into()),
+        note: "hi".into(),
         path: vec![Node {
             value: -3,
             children: vec![],
@@ -147,7 +149,7 @@ fn derived_types_encode_as_the_c_sharp_codec_does() {
     // The matrix, the three float vectors and the quaternion's X, Y and Z.
     expected.extend([0; 16 * 4 + 2 * 4 + 3 * 4 + 4 * 4 + 3 * 4]);
     expected.extend(1.0_f32.to_le_bytes());
-    expected.extend([4, 1, 2, b'h', b'i', 1, 5, 0]);
+    expected.extend([4, 2, b'h', b'i', 1, 5, 0]);
     assert_eq!(bytes, expected);
 
     let received = decode_with_entities::<Order>(&bytes, |id| {
@@ -397,23 +399,23 @@ fn structs_nest_without_a_cap_and_a_repeat_counts_every_struct_between() {
     assert_eq!(rpc(&[shape::<N01>()]).0, expected);
 }
 
-/// A binary tree, whose two fields each hold the struct again.
+/// A tree with two lists of itself, so the struct holds itself twice.
 #[derive(NetWire, Debug, Clone, PartialEq)]
 struct Fork {
-    left: Option<Box<Fork>>,
-    right: Option<Box<Self>>,
+    left: Vec<Fork>,
+    right: Vec<Self>,
 }
 
 #[test]
 fn a_struct_that_holds_itself_twice_names_both_repeats() {
-    const FORK: &str = "acacia.rpc:struct<Left:option<back<0>>,Right:option<back<0>>>";
+    const FORK: &str = "acacia.rpc:struct<Left:seq<back<0>>,Right:seq<back<0>>>";
     assert_eq!(rpc(&[shape::<Fork>()]), (FORK.to_owned(), method_id(FORK)));
     let fork = Fork {
-        left: Some(Box::new(Fork {
-            left: None,
-            right: None,
-        })),
-        right: None,
+        left: vec![Fork {
+            left: vec![],
+            right: vec![],
+        }],
+        right: vec![],
     };
     let mut bytes = Vec::new();
     encode_bounded_into_str(&fork, &mut bytes).unwrap();
@@ -422,6 +424,32 @@ fn a_struct_that_holds_itself_twice_names_both_repeats() {
         take_bounded_str::<Fork>(&mut bytes.as_slice()).unwrap(),
         fork
     );
+}
+
+/// Holds itself through an `Option` alone, which compiles in Rust but not in
+/// C#, where a struct holds a `Nullable` inline. Its signature id is what
+/// a script's `rpc_methods` builds for an RPC that sends it, so registering
+/// that script panics too.
+#[derive(NetWire, Debug, Clone, PartialEq)]
+struct Chain {
+    next: Option<Box<Chain>>,
+}
+
+#[test]
+fn a_cycle_through_options_alone_has_no_signature_and_no_encoding() {
+    let signature = std::panic::catch_unwind(|| rpc_signature_id(&[shape::<Chain>()]));
+    let encoding = std::panic::catch_unwind(|| {
+        encode_bounded_into_str(&Chain { next: None }, &mut Vec::new())
+    });
+    for panic in [signature.unwrap_err(), encoding.unwrap_err()] {
+        let message = panic.downcast_ref::<String>().unwrap();
+        assert!(
+            message.contains(
+                "wire::Chain` holds itself through an Option alone; a struct cycle must pass through a Vec"
+            ),
+            "{message}"
+        );
+    }
 }
 
 /// A user type that shares glam's name.

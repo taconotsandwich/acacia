@@ -9,16 +9,20 @@
 //! so a type is named by its impl, never by its name. A layout C# cannot
 //! name has no impl: a `Vec` holds only a [`VecElement`] and an `Option`
 //! only an [`OptionElement`], so neither holds itself or a `Vec` directly,
-//! and a `Box` goes only inside an `Option`.
+//! an `Option` holds no `String`, as a C# string carries no null on the
+//! wire, and a `Box` goes only inside an `Option`.
 //! An [`EntityRef`] names a local entity and travels as its network id, so
 //! RPC arguments are encoded with [`encode_with_entities`] and decoded with
 //! [`decode_with_entities`].
 //!
-//! Derived structs may hold themselves or each other through a `Vec` or
-//! `Option`, as a tree does. The signature names a repeat `back<N>` as C#
-//! does, and a struct that reaches itself counts its levels as it encodes
-//! and decodes, stopping past [`MAX_RECURSION_DEPTH`], so a deep payload
-//! fails instead of overflowing the stack.
+//! Derived structs may hold themselves or each other, as a tree does, when
+//! the cycle passes through a `Vec`: C# holds a `Nullable` inline, so a
+//! cycle through `Option`s alone is a C# struct layout cycle. No trait bound
+//! sees a cycle, so building the signature panics on one, naming the
+//! struct. The signature names a repeat `back<N>` as C# does, and a struct
+//! that reaches itself counts its levels as it encodes and decodes, stopping
+//! past [`MAX_RECURSION_DEPTH`], so a deep payload fails instead of
+//! overflowing the stack.
 
 use std::cell::Cell;
 use std::fmt;
@@ -51,7 +55,7 @@ pub const MAX_RECURSION_DEPTH: usize = 64;
     message = "`{Self}` has no C# layout to send in an RPC",
     label = "does not implement NetWire",
     note = "derive NetWire for a struct with named fields or a fieldless enum",
-    note = "a Box is sent only inside an Option, as a struct that holds itself is"
+    note = "a Box is sent only inside an Option"
 )]
 pub trait NetWire: Serialize + for<'de> Deserialize<'de> {
     /// How the RPC signature names the type.
@@ -67,12 +71,12 @@ pub trait NetWire: Serialize + for<'de> Deserialize<'de> {
 pub trait VecElement: NetWire {}
 
 /// A type a C# `Nullable<T>` can wrap: a [`NetWire`] type other than an
-/// `Option` or a `Vec`, or a `Box` of one, as a struct that holds itself
-/// through an `Option` needs.
+/// `Option`, a `Vec` or a `String`, or a `Box` of one.
 #[diagnostic::on_unimplemented(
     message = "an Option of `{Self}` cannot be sent in an RPC",
     label = "not a C# Nullable element",
-    note = "an Option holds a NetWire type other than an Option or a Vec, or a Box of one; C# has no Nullable of a Nullable or of a list"
+    note = "an Option holds a NetWire type other than an Option, a Vec or a String, or a Box of one; C# has no Nullable of a Nullable or of a list",
+    note = "a C# string carries no null on the wire, so an Option<String> has no C# layout; send a String, empty for none"
 )]
 pub trait OptionElement: Serialize + for<'de> Deserialize<'de> {
     /// The type named inside `option<...>`: `Self`, or what a `Box` holds.
@@ -132,8 +136,8 @@ impl fmt::Display for RecursionTooDeep {
     }
 }
 
-/// Implements [`NetWire`], [`VecElement`] and [`OptionElement`] for a type
-/// the signature names with fixed text.
+/// Implements [`NetWire`], [`VecElement`] and [`OptionElement`] for a value
+/// type the signature names with fixed text.
 macro_rules! text_types {
     ($($ty:ty = $signature:expr;)*) => {$(
         impl NetWire for $ty {
@@ -187,7 +191,6 @@ text_types! {
     f32 = "f32";
     f64 = "f64";
     bool = "bool";
-    String = "string";
     acacia_core::AssetId = "assetref";
     uuid::Uuid = "guid";
     glam::Vec2 = "vector2";
@@ -197,6 +200,15 @@ text_types! {
     glam::IVec2 = "vector2int";
     glam::IVec3 = "vector3int";
 }
+
+/// A C# `string`, which is never null on the wire, so no `Option` holds one.
+impl NetWire for String {
+    fn shape() -> WireShape {
+        WireShape::Text("string")
+    }
+}
+
+impl VecElement for String {}
 
 /// A C# array or `List<T>`.
 impl<T: VecElement> NetWire for Vec<T> {

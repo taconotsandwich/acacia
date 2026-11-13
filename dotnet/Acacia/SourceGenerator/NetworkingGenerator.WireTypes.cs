@@ -6,9 +6,12 @@
 // NetworkCodecs class. A struct's fields come
 // in declaration order through GeneratorFields, so a struct from another
 // assembly contributes its public fields only. A struct may hold its own
-// type through a list, array or nullable, as a tree does: the field shares
-// the struct's codec, which then bounds how deep it nests. A type the wire
-// cannot send classifies to null with the reason the diagnostic names.
+// type, as a tree does, when the cycle passes through a list or array: the
+// field shares the struct's codec, which then bounds how deep it nests. A
+// nullable holds its value inline, so a cycle through nullables alone is
+// rejected, as the compiler rejects it (CS0523) and a Rust peer's signature
+// walk does. A type the wire cannot send classifies to null with the
+// reason the diagnostic names.
 
 using System;
 using System.Collections.Generic;
@@ -139,15 +142,15 @@ namespace Acacia.SourceGenerator
             private readonly Dictionary<string, NetStructCodec> _structs = new Dictionary<string, NetStructCodec>(StringComparer.Ordinal);
             private readonly Dictionary<string, NetEnumCodec> _enums = new Dictionary<string, NetEnumCodec>(StringComparer.Ordinal);
             /// <summary>
-            /// The structs whose fields are being classified, each with how many lists,
-            /// arrays and nullables enclosed it, so a field that holds one again through
-            /// at least one more is a back-reference to its codec.
+            /// The structs whose fields are being classified, each with how many lists
+            /// and arrays enclosed it, so a field that holds one again through at least
+            /// one more is a back-reference to its codec.
             /// </summary>
             private readonly Dictionary<string, (NetStructCodec Codec, int Indirection)> _open =
                 new Dictionary<string, (NetStructCodec Codec, int Indirection)>(StringComparer.Ordinal);
             /// <summary>The structs classified so far, in the order their codecs completed.</summary>
             private readonly List<string> _completed = new List<string>();
-            /// <summary>How many lists, arrays and nullables enclose the type being classified.</summary>
+            /// <summary>How many lists and arrays enclose the type being classified.</summary>
             private int _indirection;
 
             public NetTypeClassifier(Compilation compilation)
@@ -195,9 +198,7 @@ namespace Acacia.SourceGenerator
                 if (type is INamedTypeSymbol nullable
                     && nullable.ConstructedFrom.SpecialType == SpecialType.System_Nullable_T)
                 {
-                    _indirection++;
                     NetWireType? inner = Classify(nullable.TypeArguments[0], false, out reason);
-                    _indirection--;
                     return inner == null ? null : new NetWireType(NetFieldKind.OptionValue, code, inner);
                 }
 
@@ -358,7 +359,7 @@ namespace Acacia.SourceGenerator
                 {
                     if (_indirection == open.Indirection)
                     {
-                        reason = $"'{name}' contains itself directly; only a list, array or nullable field can hold its own type";
+                        reason = $"'{name}' holds itself outside any list or array; a struct cycle must pass through a list or array, as a nullable holds its value inline";
                         return null;
                     }
                     return new NetWireType(NetFieldKind.Struct, code, structCodec: open.Codec);

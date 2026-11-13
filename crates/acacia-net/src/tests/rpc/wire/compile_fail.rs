@@ -38,6 +38,15 @@
 //! }
 //! ```
 //!
+//! An `Option` of a `String`, as a C# string carries no null on the wire:
+//!
+//! ```compile_fail,E0277
+//! #[derive(acacia_net::rpc::wire::NetWire)]
+//! struct Badge {
+//!     label: Option<String>,
+//! }
+//! ```
+//!
 //! A field whose type has no `NetWire` impl, whatever it is called:
 //!
 //! ```compile_fail,E0277

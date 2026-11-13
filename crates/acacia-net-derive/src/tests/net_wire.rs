@@ -33,8 +33,7 @@ fn signatures_use_the_c_sharp_names_and_values() {
         struct Node {
             value: i32,
             #[net_wire(name = "Kids")]
-            children: Vec<Node>,
-            parent: Option<Box<Self>>,
+            children: Vec<Self>,
         }
     };
     let expanded = expand(tree)
@@ -47,7 +46,6 @@ fn signatures_use_the_c_sharp_names_and_values() {
     for field in [
         "(\"Value\" , < i32 as NetWire > :: shape)",
         "(\"Kids\" , < Vec < Node > as NetWire > :: shape)",
-        "(\"Parent\" , < Option < Box < Node > > as NetWire > :: shape)",
     ] {
         assert!(expanded.contains(field), "{field}: {expanded}");
     }
