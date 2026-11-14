@@ -33,6 +33,10 @@
 //!   world mutation at all but a flip of this instance's own lifecycle bit (see
 //!   [`crate::lifecycle`]) - the mirror of the managed `Script.enabled`.
 //! - **Assets** ([`assets`]): load and read assets through [`AssetHandle`].
+//! - **Persistence** ([`persistence`]): save slots through
+//!   [`saves`](ScriptCtx::saves) and options documents through
+//!   [`options`](ScriptCtx::options), in the store the managed `SaveSystem` and
+//!   `Options` use.
 //!
 //! The time types match the engine's authoritative
 //! [`acacia_scripting_core::time::TimeResource`] exactly: `delta_time` and
@@ -73,7 +77,10 @@ pub use assets::{
 };
 pub use commands::CommandSeam;
 pub use events::EventStream;
-pub use persistence::{PersistenceError, PersistenceSeam, SaveSlot, StoredSave};
+pub use persistence::{
+    OptionsStore, PersistenceError, PersistenceSeam, SaveMetadata, SaveSlot, Saves, StoreError,
+    StoredSave,
+};
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
 /// Context passed by reference into every lifecycle callback.

@@ -8,6 +8,7 @@
 mod bridged;
 mod callbacks;
 mod collections;
+mod golden;
 mod leaves;
 mod naming;
 mod persistence;
