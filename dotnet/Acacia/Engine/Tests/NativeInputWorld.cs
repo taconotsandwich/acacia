@@ -53,7 +53,7 @@ internal sealed class NativeInputWorld : IDisposable
 
     internal unsafe void DeclareScheme(string name)
     {
-        byte[] bytes = InputGuards.StrictUtf8.GetBytes(name);
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         fixed (byte* ptr = bytes)
         {
             StatusCode status = NativeMethods.acacia_input_test_world_declare_scheme((IntPtr)ptr, bytes.Length);
@@ -65,7 +65,7 @@ internal sealed class NativeInputWorld : IDisposable
     /// <summary>Loads an input asset, written as JSON, as the test world's only asset.</summary>
     internal unsafe void LoadActions(string json)
     {
-        byte[] bytes = InputGuards.StrictUtf8.GetBytes(json);
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(json);
         fixed (byte* ptr = bytes)
         {
             StatusCode status = NativeMethods.acacia_input_test_world_load_actions((IntPtr)ptr, bytes.Length);
@@ -77,7 +77,7 @@ internal sealed class NativeInputWorld : IDisposable
     /// <summary>Holds exactly <paramref name="keys"/> (keyboard control names) for one input frame.</summary>
     internal unsafe void HoldKeys(params string[] keys)
     {
-        byte[] bytes = InputGuards.StrictUtf8.GetBytes(string.Join('\n', keys));
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(string.Join('\n', keys));
         fixed (byte* ptr = bytes)
         {
             StatusCode status = NativeMethods.acacia_input_test_world_hold_keys((IntPtr)ptr, bytes.Length);
@@ -110,7 +110,7 @@ internal sealed class NativeInputWorld : IDisposable
     /// </summary>
     internal unsafe void Text(TextFact fact, string text = "", (int Start, int End)? selection = null)
     {
-        byte[] bytes = InputGuards.StrictUtf8.GetBytes(text);
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(text);
         (int start, int end) = selection ?? (-1, -1);
         fixed (byte* ptr = bytes)
         {
@@ -122,7 +122,7 @@ internal sealed class NativeInputWorld : IDisposable
 
     internal unsafe void DeviceFrame(string json)
     {
-        byte[] bytes = InputGuards.StrictUtf8.GetBytes(json);
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(json);
         fixed (byte* ptr = bytes)
         {
             StatusCode status = NativeMethods.acacia_input_test_world_device_frame((IntPtr)ptr, bytes.Length);
@@ -133,7 +133,7 @@ internal sealed class NativeInputWorld : IDisposable
 
     internal unsafe void SetScheme(InputUser user, ControlScheme scheme)
     {
-        byte[] bytes = InputGuards.StrictUtf8.GetBytes(scheme.Name);
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(scheme.Name);
         fixed (byte* ptr = bytes)
         {
             StatusCode status = NativeMethods.acacia_input_set_scheme(user.Index, (IntPtr)ptr, bytes.Length);
@@ -151,7 +151,7 @@ internal sealed class NativeInputWorld : IDisposable
             if (NativeMethods.acacia_input_test_world_haptics((IntPtr)ptr, count) != count)
                 throw new InvalidOperationException("Haptics log changed while reading.");
         }
-        return InputGuards.StrictUtf8.GetString(bytes);
+        return RuntimeReferenceGuards.StrictUtf8.GetString(bytes);
     }
 
     internal void PollProviders()

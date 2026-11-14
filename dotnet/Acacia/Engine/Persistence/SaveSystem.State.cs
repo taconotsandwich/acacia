@@ -32,30 +32,13 @@ public static partial class SaveSystem
             T data = _config.DataFactory();
             ArgumentNullException.ThrowIfNull(data);
             SaveMetadata? metadata = _config.MetadataFactory?.Invoke();
-            var descriptor = DescriptorFor<T>();
-            byte[] encoded = descriptor.Codec.Encode(data);
             NativeSaveOperation operation = StartWriteNativeOperation(
                 _config.SlotIndex,
-                encoded,
+                Encode(data),
                 metadata,
                 () => slotGate.Release());
             operation.ObserveFaults();
         }
-    }
-
-    private sealed class SaveDescriptor<T> where T : class, new()
-    {
-        public SaveDescriptor(PersistenceRegistry.SaveEntry<T> codec)
-        {
-            Codec = codec;
-        }
-
-        public PersistenceRegistry.SaveEntry<T> Codec { get; }
-    }
-
-    private static class SaveSlot<T> where T : class, new()
-    {
-        internal static SaveDescriptor<T>? Descriptor;
     }
 
     private sealed class NativeMetadata : IDisposable

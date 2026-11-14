@@ -209,10 +209,23 @@ public static class TimelineRegistry
 
 #if ACACIA_EDITOR
     private static bool IsBuiltInTrackTypeName(string typeName) =>
-        Enum.TryParse<BuiltinTrackTypeId>(typeName, ignoreCase: false, out _);
+        TryBuiltInTypeName<BuiltinTrackTypeId>(typeName, out _);
 
     private static bool IsBuiltInMarkerTypeName(string typeName) =>
-        Enum.TryParse<BuiltinMarkerTypeId>(typeName, ignoreCase: false, out _);
+        TryBuiltInTypeName<BuiltinMarkerTypeId>(typeName, out _);
+
+    /// <summary>
+    /// The built-in type <paramref name="typeName"/> names: exactly a declared member name.
+    /// A number, other casing or a comma list names no built-in type.
+    /// </summary>
+    internal static bool TryBuiltInTypeName<TEnum>(string typeName, out TEnum id) where TEnum : struct, Enum
+    {
+        // Enum.IsDefined compares a string with the declared names only; Enum.Parse
+        // alone would also take "7" or "A, B".
+        bool declared = Enum.IsDefined(typeof(TEnum), typeName);
+        id = declared ? Enum.Parse<TEnum>(typeName) : default;
+        return declared;
+    }
 #endif
 }
 

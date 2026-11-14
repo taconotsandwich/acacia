@@ -6,19 +6,52 @@ namespace Acacia.SourceGenerator
 {
     public partial class NetworkingGenerator
     {
-        private static string RpcWireType(NetFieldInfo field)
+        /// <summary>
+        /// The wire type of a parameter as the RPC signature names it. A
+        /// struct is named by its fields' names and wire types in order, and
+        /// an enum by its members' names and values, so peers that renamed,
+        /// swapped or renumbered them disagree at the handshake rather than
+        /// misread each other. The type's own name stays out: two peers
+        /// agree when their layouts do. A struct that holds its own type names
+        /// the repeat <c>back&lt;N&gt;</c>, where N counts the enclosing structs
+        /// outward from 0 for the innermost.
+        /// </summary>
+        private static string RpcWireType(NetWireType type) => RpcWireType(type, new List<NetStructCodec>());
+
+        /// <param name="enclosing">The structs whose fields enclose <paramref name="type"/>, outermost first.</param>
+        private static string RpcWireType(NetWireType type, List<NetStructCodec> enclosing)
         {
-            switch (field.Kind)
+            switch (type.Kind)
             {
                 case NetFieldKind.Array:
                 case NetFieldKind.List:
-                    return "seq<" + field.ElementKind!.Value.ToString().ToLowerInvariant() + ">";
+                    return "seq<" + RpcWireType(type.Element!, enclosing) + ">";
                 case NetFieldKind.OptionValue:
-                    return "option<" + field.ElementKind!.Value.ToString().ToLowerInvariant() + ">";
+                    return "option<" + RpcWireType(type.Element!, enclosing) + ">";
+                case NetFieldKind.Struct:
+                    {
+                        // A struct inside itself names the enclosing one it repeats,
+                        // counted outward from 0, so the signature stays finite.
+                        NetStructCodec codec = type.Struct!;
+                        int index = enclosing.FindIndex(open => open.Name == codec.Name);
+                        if (index >= 0)
+                            return "back<" + (enclosing.Count - 1 - index).ToString(System.Globalization.CultureInfo.InvariantCulture) + ">";
+                        enclosing.Add(codec);
+                        string fields = string.Join(",", codec.Fields.Select(field => field.Name + ":" + RpcWireType(field.Type, enclosing)));
+                        enclosing.RemoveAt(enclosing.Count - 1);
+                        return "struct<" + fields + ">";
+                    }
+                case NetFieldKind.Enum:
+                    return (type.Enum!.IsFlags ? "flags<" : "enum<")
+                        + string.Join(",", type.Enum.Members.Select(member => member.Value + "=" + member.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+                        + ">";
                 case NetFieldKind.InputFrame:
-                    return "frame<" + field.LayoutHash.ToString("x16") + ">";
+                    return "frame<" + type.LayoutHash.ToString("x16") + ">";
+                case NetFieldKind.NetSerializable:
+                    // The generator cannot see a hand-written layout, so the type names it.
+                    return "netserializable<" + type.CanonicalName + ">";
                 default:
-                    return field.Kind.ToString().ToLowerInvariant();
+                    return type.Kind.ToString().ToLowerInvariant();
             }
         }
 
@@ -65,7 +98,7 @@ namespace Acacia.SourceGenerator
                         RpcParameterInfo parameter = method.Parameters[index];
                         string local = "__arg" + index;
                         sb.AppendLine($"                {parameter.CodeType} {local} = default!;");
-                        sb.AppendLine("                " + EmitDecodeStatement("__reader", local, parameter.Classification!, ""));
+                        sb.AppendLine("                " + EmitDecodeStatement("__reader", local, parameter.Classification!));
                     }
                     sb.AppendLine("                if (__reader.Remaining != 0) throw new global::System.InvalidOperationException(\"RPC payload has trailing bytes.\");");
                     var args = method.Parameters.Select((_, index) => "__arg" + index).ToList();
@@ -88,7 +121,7 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine("    {");
                     sb.AppendLine("        var __writer = new global::Acacia.Engine.Networking.PostcardWriter(64);");
                     foreach (RpcParameterInfo parameter in method.Parameters)
-                        sb.AppendLine("        " + EmitEncodeStatement("__writer", "@" + parameter.Name, parameter.Classification!, ""));
+                        sb.AppendLine("        " + EmitEncodeStatement("__writer", "@" + parameter.Name, parameter.Classification!, parameter.Name));
                     string target = server ? "null" : method.RpcTargetExpression == null
                         ? "global::Acacia.Engine.RpcTarget.All" : "global::" + method.RpcTargetExpression;
                     sb.AppendLine($"        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, 0x{method.DispatchId:X16}UL, {target}, {(server ? "default" : "__recipient")}, __writer.ToArray());");

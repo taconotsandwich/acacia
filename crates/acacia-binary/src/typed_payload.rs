@@ -23,20 +23,20 @@ const FORMAT_VERSION: u16 = 1;
 
 /// Encode a typed value into the `.acaciadata` payload envelope.
 ///
-/// # Panics
-///
-/// Panics if the value's [`Serialize`] implementation rejects postcard
-/// serialization.
+/// Returns [`crate::BinaryError::Serialize`] if the value's [`Serialize`]
+/// implementation rejects postcard serialization, and
+/// [`crate::BinaryError::Length`] if `type_name` is longer than `u32::MAX` bytes.
 #[cfg(any(feature = "typed-payload-encoding", test))]
-pub fn encode<T: Serialize>(type_name: &str, value: &T) -> Vec<u8> {
-    let payload = postcard::to_allocvec(value)
-        .unwrap_or_else(|error| panic!("typed payload: postcard encode failed: {error}"));
+pub fn encode<T: Serialize>(type_name: &str, value: &T) -> Result<Vec<u8>, crate::BinaryError> {
+    let payload = postcard::to_allocvec(value).map_err(|error| {
+        crate::BinaryError::Serialize(format!("typed payload: postcard encode failed: {error}"))
+    })?;
     let mut buf = Vec::with_capacity(10 + type_name.len() + payload.len());
     buf.extend_from_slice(&MAGIC);
     write_u16(&mut buf, FORMAT_VERSION);
-    write_str32(&mut buf, type_name);
+    write_str32(&mut buf, type_name)?;
     buf.extend_from_slice(&payload);
-    buf
+    Ok(buf)
 }
 
 /// Decode a typed value previously produced by [`encode`].

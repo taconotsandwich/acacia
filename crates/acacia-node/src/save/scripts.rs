@@ -258,7 +258,7 @@ pub(super) fn collect_script_tables(
                 continue;
             }
             let mut value = acacia_binary::Value::Table(
-                acacia_scripting_core::field_tlv::decode_value_table(blob).map_err(|error| {
+                acacia_binary::binary_value::decode_table(blob).map_err(|error| {
                     pending_script_storage_error(
                         node_id,
                         script_name,
@@ -286,6 +286,8 @@ pub(super) fn collect_script_tables(
                         }
                     })?;
                 value = acacia_binary::Value::Table(normalized);
+            } else if let Some(table) = value.as_table_mut() {
+                super::native_scripts::rename_native_former_keys(world, script_name, table);
             }
             if let Some(active) = scripts.get_mut(script_name) {
                 if let (Some(active), Some(authored)) = (active.as_table_mut(), value.as_table()) {
@@ -539,6 +541,7 @@ fn dynamic_role_identity(
     dynamic_value_to_binary(
         value,
         &DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,

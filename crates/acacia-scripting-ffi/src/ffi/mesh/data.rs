@@ -67,13 +67,14 @@ fn encode_channels(buffers: ChannelBuffers<'_>) -> Result<Vec<u8>, StatusCode> {
         colors: colors.to_vec(),
         indices: indices.to_vec(),
     };
-    match build_mesh_from_channels(channels) {
-        Ok(mesh) => Ok(encode_mesh(&mesh)),
-        Err(err) => {
-            set_last_error(&err);
-            Err(StatusCode::InvalidArgument)
-        }
-    }
+    let mesh = build_mesh_from_channels(channels).map_err(|err| {
+        set_last_error(&err);
+        StatusCode::InvalidArgument
+    })?;
+    encode_mesh(&mesh).map_err(|err| {
+        set_last_error(&format!("mesh cannot be encoded: {err}"));
+        StatusCode::InternalError
+    })
 }
 
 /// Compute an axis-aligned bounding box over `positions`. `positions` must be

@@ -11,7 +11,6 @@ internal sealed partial class ScriptCollectionCodec<T>
     private const byte AssetRefTag = 17;
     private const byte NodeRefTag = 18;
     private const byte AggregateTag = 19;
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     private readonly Func<Guid, T>? _resolveReference;
     private readonly Func<T, Guid>? _extractReference;
@@ -286,7 +285,7 @@ internal sealed partial class ScriptCollectionCodec<T>
             {
                 try
                 {
-                    _ = StrictUtf8.GetCharCount(bytes.Slice(sizeof(int), bodyLength));
+                    _ = RuntimeReferenceGuards.StrictUtf8.GetCharCount(bytes.Slice(sizeof(int), bodyLength));
                 }
                 catch (DecoderFallbackException error)
                 {

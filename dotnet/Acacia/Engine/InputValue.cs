@@ -271,19 +271,19 @@ public readonly struct InputValue
 
     private static InputValue CreateAxis(float value)
     {
-        InputGuards.RequireFinite(value, nameof(value));
+        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         return new(InputValueKind.Axis, value, 0f, 0f, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
     }
 
     private static InputValue CreateVector2(Vector2 value)
     {
-        InputGuards.RequireFinite(value, nameof(value));
+        RuntimeReferenceGuards.RequireFiniteComponents(value, nameof(value));
         return new(InputValueKind.Vector2, value.X, value.Y, 0f, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
     }
 
     private static InputValue CreateVector3(Vector3 value)
     {
-        InputGuards.RequireFinite(value, nameof(value));
+        RuntimeReferenceGuards.RequireFiniteComponents(value, nameof(value));
         return new(InputValueKind.Vector3, value.X, value.Y, value.Z, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
     }
 

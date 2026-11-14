@@ -118,7 +118,7 @@ keys = ["project://assets/child.acaciadata"]
     let handle = world
         .get_resource::<AssetServer>()
         .unwrap()
-        .load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value));
+        .load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     world.resource_mut::<AssetServer>().process_dependencies();
     assert_eq!(handle.state(), HandleState::Loaded, "{:?}", handle.error());
     world.insert_resource(VfxBudget::with_global_budget(7));

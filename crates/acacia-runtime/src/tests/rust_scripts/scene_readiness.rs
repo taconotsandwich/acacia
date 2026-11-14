@@ -9,7 +9,7 @@ use acacia_script_rs::{Awake, ScriptCtx, ScriptSeams, Start, Update, script};
 #[script]
 #[derive(Clone, Default)]
 struct SceneAssetProbe {
-    #[field]
+    #[field(formerly_named("old_text"))]
     text: AssetRef<Text>,
     observations: Vec<(&'static str, bool)>,
 }
@@ -43,6 +43,23 @@ impl Update for SceneAssetProbe {
 
 #[test]
 fn scene_script_assets_are_ready_before_awake_start_and_the_first_update() {
+    assert_eq!(
+        observe_scene_asset("text"),
+        [("Awake", true), ("Start", true), ("Update", true)]
+    );
+}
+
+#[test]
+fn scene_script_assets_stored_under_a_former_key_are_ready_before_awake() {
+    assert_eq!(
+        observe_scene_asset("old_text"),
+        [("Awake", true), ("Start", true), ("Update", true)]
+    );
+}
+
+/// Load a scene whose probe stores its asset under `key`, run one frame, and
+/// return whether the asset was ready at each lifecycle step.
+fn observe_scene_asset(key: &str) -> Vec<(&'static str, bool)> {
     let mut app = super::fixture_app();
     app.add_plugins(MinimalPlugins);
     app.add_plugin(acacia_node::NodePlugin);
@@ -84,7 +101,7 @@ id = "{node}"
 name = "Probe"
 dimension = "general"
 [node.scripts."acacia_runtime::SceneAssetProbe"]
-text = "{asset}"
+{key} = "{asset}"
 "#,
         uuid::Uuid::new_v4()
     );
@@ -105,8 +122,5 @@ text = "{asset}"
     let observed = cx.get::<SceneAssetProbe>().unwrap().observations.clone();
     drop(cx);
     app.shutdown().unwrap();
-    assert_eq!(
-        observed,
-        [("Awake", true), ("Start", true), ("Update", true)]
-    );
+    observed
 }

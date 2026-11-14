@@ -1,8 +1,6 @@
 #![forbid(unsafe_code)]
 
-mod binary;
 mod clock;
-mod field_codec;
 mod options;
 mod saves;
 
@@ -12,6 +10,7 @@ mod backend_fs;
 mod backend_local_storage;
 mod backend_protected;
 
+use acacia_binary::{BinaryError, binary_io::read_bytes};
 use acacia_core::Resource;
 use std::sync::Arc;
 
@@ -23,9 +22,6 @@ pub use backend_fs::FilesystemBackend;
 pub use backend_local_storage::LocalStorageBackend;
 pub use backend_protected::{
     PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend,
-};
-pub use field_codec::{
-    FieldType, PersistenceFields, PersistenceValue, decode_fields, encode_fields,
 };
 pub use options::{OptionsDocument, OptionsEntry};
 pub use saves::{SAVE_SCHEMA, SaveDocument, SaveSlotInfo};
@@ -45,6 +41,39 @@ pub enum PersistenceError {
     UnsupportedSchema { expected: u32, actual: u32 },
     #[error("invalid persistence data: {0}")]
     InvalidData(String),
+}
+
+/// Every `acacia-binary` encode or decode failure is invalid persistence data.
+impl From<BinaryError> for PersistenceError {
+    fn from(error: BinaryError) -> Self {
+        Self::InvalidData(error.to_string())
+    }
+}
+
+pub(crate) fn invalid(message: impl Into<String>) -> PersistenceError {
+    PersistenceError::InvalidData(message.into())
+}
+
+/// Read a document's four-byte magic and reject any other tag.
+pub(crate) fn expect_magic(
+    input: &[u8],
+    pos: &mut usize,
+    magic: &[u8; 4],
+) -> Result<(), PersistenceError> {
+    if read_bytes(input, pos, magic.len())? == magic {
+        Ok(())
+    } else {
+        Err(invalid("persistence document has invalid magic"))
+    }
+}
+
+/// Reject bytes left over after a complete document.
+pub(crate) fn expect_end(input: &[u8], pos: usize) -> Result<(), PersistenceError> {
+    if pos == input.len() {
+        Ok(())
+    } else {
+        Err(invalid("persistence document has trailing bytes"))
+    }
 }
 
 pub trait PersistenceBackend: Send + Sync {
@@ -123,7 +152,7 @@ impl PersistenceManager {
     pub fn write_save(
         &self,
         slot_index: u32,
-        data: PersistenceFields,
+        data: Vec<u8>,
         metadata: std::collections::BTreeMap<String, String>,
     ) -> Result<SaveSlotInfo, PersistenceError> {
         saves::write_save(self, slot_index, data, metadata)
@@ -147,22 +176,15 @@ impl PersistenceManager {
         saves::list_save_slots(self)
     }
 
-    pub fn write_options(
-        &self,
-        type_id: u32,
-        data: PersistenceFields,
-    ) -> Result<(), PersistenceError> {
+    pub fn write_options(&self, type_id: u64, data: Vec<u8>) -> Result<(), PersistenceError> {
         options::write_options(self, type_id, data)
     }
 
-    pub fn read_options(
-        &self,
-        type_id: u32,
-    ) -> Result<Option<PersistenceFields>, PersistenceError> {
+    pub fn read_options(&self, type_id: u64) -> Result<Option<Vec<u8>>, PersistenceError> {
         options::read_options(self, type_id)
     }
 
-    pub fn reset_options(&self, type_id: u32) -> Result<(), PersistenceError> {
+    pub fn reset_options(&self, type_id: u64) -> Result<(), PersistenceError> {
         options::reset_options(self, type_id)
     }
 

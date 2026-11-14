@@ -152,7 +152,7 @@ mod gpu_tests {
             "alpha_mode".to_string(),
             acacia_binary::Value::String("opaque".to_string()),
         );
-        acacia_binary::binary_value::encode(&acacia_binary::Value::Table(material))
+        acacia_binary::binary_value::encode(&acacia_binary::Value::Table(material)).unwrap()
     }
 
     fn editor_renderer() -> Option<ViewportRenderer> {
@@ -323,7 +323,7 @@ mod gpu_tests {
             None,
             "acacia.mesh.mesh",
             "acacia.mesh.mesh",
-            &encode_mesh(&mesh),
+            &encode_mesh(&mesh).unwrap(),
         );
         write_manifest_output(
             dir.path(),
@@ -460,7 +460,7 @@ mod gpu_tests {
             None,
             "acacia.mesh.mesh",
             "acacia.mesh.mesh",
-            &encode_mesh(&mesh),
+            &encode_mesh(&mesh).unwrap(),
         );
         write_manifest_output(
             project.path(),

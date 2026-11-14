@@ -30,7 +30,7 @@ fn publish_green_profile(project: &std::path::Path) -> AssetId {
     publish::<ShapeProfile>(
         project,
         profile,
-        &acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap()),
+        &acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap()).unwrap(),
     );
     profile
 }

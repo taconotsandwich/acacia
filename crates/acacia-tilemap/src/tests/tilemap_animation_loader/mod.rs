@@ -2,7 +2,7 @@ use super::*;
 
 fn encode(stored: &StoredAnimationClip) -> Vec<u8> {
     let value = acacia_binary::to_value(stored).expect("serialize stored clip");
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 fn stored() -> StoredAnimationClip {

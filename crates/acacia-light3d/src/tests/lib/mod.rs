@@ -200,14 +200,17 @@ fn reflection_probe_data_round_trips_and_is_keyed_by_scene_and_node() {
     assert_eq!(
         acacia_binary::typed_payload::decode::<ReflectionProbeData>(
             <ReflectionProbeData as acacia_core::Asset>::TYPE_NAME,
-            &data.encode()
+            &data.encode().unwrap()
         )
         .unwrap(),
         data
     );
-    assert_eq!(ReflectionProbeData::decode(&data.encode()).unwrap(), data);
+    assert_eq!(
+        ReflectionProbeData::decode(&data.encode().unwrap()).unwrap(),
+        data
+    );
     assert!(ReflectionProbeData::new(2, 2, vec![0; 24]).is_err());
-    let mut trailing = data.encode();
+    let mut trailing = data.encode().unwrap();
     trailing.push(0);
     assert!(ReflectionProbeData::decode(&trailing).is_err());
     for (face, mips) in [(0, 1), (3, 1), (2, 0), (2, 3), (1 << 31, 1)] {
@@ -217,7 +220,7 @@ fn reflection_probe_data_round_trips_and_is_keyed_by_scene_and_node() {
     let mut context = acacia_loader::LoadContext::new(acacia_core::AssetId::new());
     assert_eq!(
         crate::reflection_data::ReflectionProbeDataLoader
-            .load(&data.encode(), &mut context)
+            .load(&data.encode().unwrap(), &mut context)
             .unwrap(),
         data
     );

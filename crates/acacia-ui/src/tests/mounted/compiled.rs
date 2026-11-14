@@ -376,7 +376,8 @@ fn bytes_from_another_schema_version_do_not_load() {
             schema_version: u32::MAX,
             document: &parts,
         },
-    );
+    )
+    .unwrap();
 
     let Err(error) = load(&bytes) else {
         panic!("a document from another schema version is refused");

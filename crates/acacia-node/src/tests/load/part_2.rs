@@ -50,7 +50,7 @@ fn serialized_reference_field_map() -> acacia_scripting_core::field_map::FieldMa
                 layout_fingerprint: 0,
                 blob_size: 8,
                 blob_alignment: 8,
-                fields: vec![FieldEntry {
+                fields: vec![FieldEntry { former_names: Vec::new(),
                     replication: Default::default(),
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
@@ -69,7 +69,7 @@ fn serialized_reference_field_map() -> acacia_scripting_core::field_map::FieldMa
                     layout_fingerprint: 0,
                     blob_size: 8,
                     blob_alignment: 8,
-                    fields: vec![FieldEntry {
+                    fields: vec![FieldEntry { former_names: Vec::new(),
                         replication: Default::default(),
                         type_tag: FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,
@@ -151,25 +151,44 @@ const REFERENCE_SCRIPT_NAME: &str = "Game.ReferenceHolder";
 
 #[cfg(feature = "managed-scripting")]
 fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::FieldMapResource {
+    reference_holder_field_map(missing_type_reference_metadata())
+}
+
+#[cfg(feature = "managed-scripting")]
+fn reference_holder_field_map(
+    metadata: acacia_scripting_core::field_map::FieldMapMetadata,
+) -> acacia_scripting_core::field_map::FieldMapResource {
+    let mut field_map = acacia_scripting_core::field_map::FieldMapResource::from_metadata(
+        acacia_scripting_core::field_map::seal_field_map_metadata_layout_fingerprints(metadata)
+            .unwrap(),
+    );
+    field_map.register_name(REFERENCE_SCRIPT_NAME.to_string(), REFERENCE_SCRIPT_TYPE);
+    field_map
+}
+
+#[cfg(feature = "managed-scripting")]
+fn missing_type_reference_metadata() -> acacia_scripting_core::field_map::FieldMapMetadata {
     use acacia_scripting_core::field_map::{
-        seal_field_map_metadata_layout_fingerprints, AggregateLeaf, DynamicFieldDefault,
-        DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry,
-        FieldMapMetadata, FieldMapResource, ReferenceBinding, ReferenceContract,
-        ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
-        SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_I32, FIELD_TAG_REFERENCE_RID,
+        AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
+        DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata, ReferenceBinding,
+        ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer,
+        ReferenceTypeEntry, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_I32,
+        FIELD_TAG_REFERENCE_RID,
     };
 
     let aggregate_layout = vec![
         AggregateLeaf {
             path: "Target".to_string(),
             tag: FIELD_TAG_REFERENCE_RID,
+            former_names: Vec::new(),
         },
         AggregateLeaf {
             path: "Marker".to_string(),
             tag: DYNAMIC_TAG_I32,
+            former_names: Vec::new(),
         },
     ];
-    let array = DynamicFieldEntry {
+    let array = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Array,
         element_tag: FIELD_TAG_REFERENCE_RID,
@@ -180,7 +199,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
-    let list = DynamicFieldEntry {
+    let list = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::List,
         element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -191,7 +210,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
-    let lookup = DynamicFieldEntry {
+    let lookup = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
@@ -202,7 +221,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
-    let set = DynamicFieldEntry {
+    let set = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Set,
         element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -235,14 +254,14 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
     };
     let reference_dynamic = vec![array, list, lookup, set];
     let script_dynamic = vec![aggregate_set, targets];
-    let metadata = FieldMapMetadata {
+    FieldMapMetadata {
         script_types: vec![FieldBlobEntry {
             network_schema_id: 0,
             type_id: REFERENCE_SCRIPT_TYPE,
             layout_fingerprint: 0,
             blob_size: 8,
             blob_alignment: 8,
-            fields: vec![FieldEntry {
+            fields: vec![FieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
@@ -262,7 +281,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                     layout_fingerprint: 0,
                     blob_size: 8,
                     blob_alignment: 8,
-                    fields: vec![FieldEntry {
+                    fields: vec![FieldEntry { former_names: Vec::new(),
                         replication: Default::default(),
                         type_tag: FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,
@@ -282,7 +301,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                     layout_fingerprint: 0,
                     blob_size: 8,
                     blob_alignment: 8,
-                    fields: vec![FieldEntry {
+                    fields: vec![FieldEntry { former_names: Vec::new(),
                         replication: Default::default(),
                         type_tag: FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,
@@ -393,12 +412,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                 contract_id: ReferenceContractId(1),
             },
         ],
-    };
-    let mut field_map = FieldMapResource::from_metadata(
-        seal_field_map_metadata_layout_fingerprints(metadata).unwrap(),
-    );
-    field_map.register_name(REFERENCE_SCRIPT_NAME.to_string(), REFERENCE_SCRIPT_TYPE);
-    field_map
+    }
 }
 
 #[cfg(feature = "managed-scripting")]

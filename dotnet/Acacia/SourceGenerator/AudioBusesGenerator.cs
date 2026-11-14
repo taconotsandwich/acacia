@@ -222,7 +222,7 @@ namespace Acacia.SourceGenerator
             source.AppendLine("{");
             foreach (Bus bus in buses)
             {
-                string documented = EscapeXml(bus.Name);
+                string documented = GeneratorStrings.EscapeXml(bus.Name);
                 source.Append("    /// <summary>Generated ID for the ").Append(documented)
                     .AppendLine(" audio bus.</summary>");
                 source.Append("    public static AudioBusId ").Append(bus.Property)
@@ -292,9 +292,6 @@ namespace Acacia.SourceGenerator
             (character >= '0' && character <= '9')
             || (character >= 'a' && character <= 'z')
             || (character >= 'A' && character <= 'Z');
-
-        private static string EscapeXml(string value) =>
-            value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
         private sealed class ParseResult
         {

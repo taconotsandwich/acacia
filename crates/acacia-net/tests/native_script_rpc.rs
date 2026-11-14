@@ -11,7 +11,7 @@ use acacia_net::{
         NetworkScriptCommands, ReplicationBridgeRole, ReplicationBridgeSession,
         script::NativeScriptReplication,
     },
-    rpc::{ScriptRpcContext, ScriptRpcInbox, generated::method_id},
+    rpc::{ScriptRpcContext, ScriptRpcInbox, generated::method_id, wire::EntityRef},
 };
 use acacia_script_rs::{
     NativeScriptRegistry, ScriptCtx, access::ResourceAccessRegistry, attach_pending_native_scripts,
@@ -47,6 +47,8 @@ struct Player {
     notice: u32,
     acknowledgment: Option<Result<(), acacia_net::rpc::ScriptRpcError>>,
     repeated_acknowledgment: Option<Result<(), acacia_net::rpc::ScriptRpcError>>,
+    aimed: Option<EntityRef>,
+    marked: Vec<EntityRef>,
 }
 
 #[network_methods]
@@ -107,6 +109,16 @@ impl Player {
     #[client_rpc(name = "Notice", target = "single")]
     fn notice(&mut self, _ctx: &mut ScriptCtx<'_>, notice: u32) {
         self.notice = notice;
+    }
+
+    #[server_rpc(name = "Aim")]
+    fn aim(&mut self, _ctx: &mut ScriptCtx<'_>, target: EntityRef) {
+        self.aimed = Some(target);
+    }
+
+    #[client_rpc(name = "Mark")]
+    fn mark(&mut self, _ctx: &mut ScriptCtx<'_>, targets: Vec<EntityRef>) {
+        self.marked = targets;
     }
 }
 
@@ -189,7 +201,7 @@ impl Fixture {
         let mut pending = PendingScriptFields::default();
         pending.scripts.insert(
             SCRIPT.into(),
-            acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+            acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
         );
         self.app.world.add_component(entity, pending);
         self.app.world.add_component(entity, NetworkOwner(PEER));
@@ -293,7 +305,7 @@ fn ready_pair() -> (Fixture, Fixture, Entity, Entity) {
 #[test]
 fn generated_rpc_metadata_and_postcard_arguments_match_the_managed_contract() {
     use acacia_script_rs::rpc::ScriptRpcMethods;
-    let method = Player::RPC_METHODS
+    let method = Player::rpc_methods()
         .iter()
         .find(|method| method.id == method_id("Game.Player::Apply"))
         .unwrap();
@@ -385,7 +397,7 @@ fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
     let mut pending = PendingScriptFields::default();
     pending.scripts.insert(
         name.into(),
-        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
     );
     server.app.world.add_component(entity, pending);
     server.app.world.add_component(entity, NetworkOwner(PEER));
@@ -496,3 +508,9 @@ mod prediction;
 
 #[path = "native_script_rpc/interpolation.rs"]
 mod interpolation;
+
+#[path = "native_script_rpc/wire.rs"]
+mod wire;
+
+#[path = "native_script_rpc/entity_ref.rs"]
+mod entity_ref;

@@ -7,6 +7,7 @@ using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor;
 
@@ -236,13 +237,33 @@ public sealed class EditorDeclarationTable
             commandId));
 
     /// <summary>
-    /// An <see cref="EditorWindow"/> subclass and the fields a reload keeps:
-    /// its public and <c>[SerializeField]</c> instance fields that are not
-    /// <c>[NonSerialized]</c>. <paramref name="create"/> is null when the
-    /// window has no parameterless constructor the generated code can call.
+    /// An <see cref="EditorWindow"/> subclass. A reload keeps its public and
+    /// <c>[SerializeField]</c> instance fields that are not <c>[NonSerialized]</c>
+    /// as the value tree its generated tree codec writes; a tree that fails to
+    /// read leaves the window as it was. <paramref name="create"/> is null when
+    /// the window has no parameterless constructor the generated code can call.
     /// </summary>
-    public void Window(Type windowType, Func<EditorWindow>? create, EditorWindowField[] fields, EditorWindowCodec codec, EditorWindowDescriptor? descriptor = null) =>
-        windows.Add(new EditorWindowEntry(windowType, create, fields, codec, descriptor));
+    public void Window<TWindow>(Func<TWindow>? create, EditorWindowDescriptor? descriptor = null)
+        where TWindow : EditorWindow =>
+        windows.Add(new EditorWindowEntry(
+            typeof(TWindow),
+            create,
+            static window => TreeSerializer.Write((TWindow)window),
+            static (window, payload) =>
+            {
+                var target = (TWindow)window;
+                byte[] before = TreeSerializer.Write(target);
+                try
+                {
+                    TreeSerializer.ReadInto(ref target, payload, TreeLoadMode.Strict);
+                }
+                catch
+                {
+                    TreeSerializer.ReadInto(ref target, before, TreeLoadMode.Strict);
+                    throw;
+                }
+            },
+            descriptor));
 
     /// <summary>A window type with a generated, possibly inherited, OnUpdate override.</summary>
     public void WindowUpdates(string typeName) => windowUpdates.Add(typeName);
@@ -404,33 +425,14 @@ internal sealed record EditorMenuValidatorEntry(string CommandId, Func<bool> Val
 
 internal sealed record EditorShortcutEntry(string CommandId, string Shortcut, Type? Context);
 
-internal sealed record EditorWindowEntry(Type WindowType, Func<EditorWindow>? Create, IReadOnlyList<EditorWindowField> Fields, EditorWindowCodec Codec, EditorWindowDescriptor? Descriptor);
+// Capture and Restore are the window's tree codec; their delegates belong to one plugin load.
+internal sealed record EditorWindowEntry(
+    Type WindowType,
+    Func<EditorWindow>? Create,
+    Func<EditorWindow, byte[]> Capture,
+    Action<EditorWindow, byte[]> Restore,
+    EditorWindowDescriptor? Descriptor);
 
-/// <summary>One window field a reload keeps, bound by its declaring type and name.</summary>
-[EditorBrowsable(EditorBrowsableState.Never)]
-public sealed class EditorWindowField
-{
-    public EditorWindowField(string declaringType, string name, string schema)
-    {
-        DeclaringType = declaringType;
-        Name = name;
-        Schema = schema;
-    }
-    public string DeclaringType { get; }
-    public string Name { get; }
-    public string Schema { get; }
-}
-
-/// <summary>Generated binary window serialization; delegates belong to one plugin load.</summary>
-[EditorBrowsable(EditorBrowsableState.Never)]
-public sealed class EditorWindowCodec
-{
-    public const ushort FormatVersion = 1;
-    public EditorWindowCodec(Func<EditorWindow, byte[]> capture, Action<EditorWindow, byte[]> restore)
-    { Capture = capture; Restore = restore; }
-    internal Func<EditorWindow, byte[]> Capture { get; }
-    internal Action<EditorWindow, byte[]> Restore { get; }
-}
 internal sealed record SettingsPageEntry(SettingsPageDescriptor Descriptor, Func<SettingsPage> Create);
 
 internal sealed record ComponentEditorEntry(

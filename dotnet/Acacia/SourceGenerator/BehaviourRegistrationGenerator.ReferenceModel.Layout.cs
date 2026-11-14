@@ -49,8 +49,9 @@ namespace Acacia.SourceGenerator
 
                 string codeTypeName = field.Type.ToDisplayString(
                     SymbolDisplayFormat.FullyQualifiedFormat);
-                string fullTypeName = DisplayType(field.Type);
+                string fullTypeName = field.Type.ClrName();
                 SerializableFieldInfo? info = ClassifySerializableField(
+                    _compilation.Assembly,
                     field.Name,
                     codeTypeName,
                     fullTypeName,
@@ -63,9 +64,9 @@ namespace Acacia.SourceGenerator
                     return true;
                 }
 
-                if (IsDictionaryType(field.Type, out ITypeSymbol? keyType, out _))
+                if (GeneratorTypes.IsDictionaryType(field.Type, out ITypeSymbol? keyType, out _))
                 {
-                    error = $"dictionary key type '{DisplayType(keyType!)}' must be a supported " +
+                    error = $"dictionary key type '{keyType!.ClrName()}' must be a supported " +
                         "scalar, enum, string, or reference-free valid [Serializable] struct layout";
                     return false;
                 }
@@ -84,13 +85,13 @@ namespace Acacia.SourceGenerator
                     while (true)
                     {
                         INamedTypeSymbol? symbol = _queuedTypes.Keys
-                            .Where(candidate => !_builtTypes.ContainsKey(DisplayType(candidate)))
-                            .OrderBy(DisplayType, StringComparer.Ordinal)
+                            .Where(candidate => !_builtTypes.ContainsKey(candidate.CanonicalName()))
+                            .OrderBy(type => type.CanonicalName(), StringComparer.Ordinal)
                             .FirstOrDefault();
                         if (symbol == null)
                             break;
 
-                        string fullName = DisplayType(symbol);
+                        string fullName = symbol.CanonicalName();
                         List<FixedNativeFieldInfo> fixedFields = CollectFixedNativeFields(
                             symbol,
                             _compilation,
@@ -103,6 +104,7 @@ namespace Acacia.SourceGenerator
                             baseFirst: true);
                         List<AggregateFieldInfo> aggregateFields = CollectAggregateFields(
                             symbol,
+                            _compilation,
                             this,
                             baseFirst: true);
                         ValidateReferenceTypeLayout(symbol);
@@ -111,11 +113,13 @@ namespace Acacia.SourceGenerator
                             new ReferenceTypeInfo(
                                 fullName,
                                 symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                                XxHash64.Hash(Encoding.UTF8.GetBytes(fullName)),
+                                GeneratorTypes.TypeId(fullName),
                                 fixedFields,
                                 dynamicFields,
                                 aggregateFields,
-                                SymbolLocation(symbol)));
+                                SymbolLocation(symbol),
+                                IsForeign(symbol) ? symbol.OriginalDefinition.ContainingAssembly.Name : null,
+                                IsForeign(symbol) ? ForeignStoredFields(symbol) : null));
                     }
                 }
                 finally
@@ -126,6 +130,7 @@ namespace Acacia.SourceGenerator
 
             private void ValidateReferenceTypeLayout(INamedTypeSymbol symbol)
             {
+                IAssemblySymbol consumer = _compilation.Assembly;
                 var seenNames = new HashSet<string>(StringComparer.Ordinal);
                 INamedTypeSymbol? current = symbol;
                 while (current != null && current.SpecialType != SpecialType.System_Object)
@@ -136,49 +141,32 @@ namespace Acacia.SourceGenerator
                         if (field.IsStatic || field.IsConst)
                             continue;
 
-                        bool isNonSerialized = HasAttribute(
-                            field,
-                            "NonSerializedAttribute");
-                        bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                        bool hasSerializeField = HasAttribute(
-                            field,
-                            "SerializeFieldAttribute");
-                        bool isSerializedByDeclaration =
-                            !isNonSerialized && (isPublic || hasSerializeField);
+                        bool isSerialized = GeneratorFields.IsSerialized(field, consumer);
                         if (!seenNames.Add(field.Name))
                         {
-                            if (isSerializedByDeclaration)
+                            if (isSerialized)
                             {
                                 ReportUnsupportedLayout(
                                     symbol,
                                     field,
-                                    $"serialized inherited field '{DisplayType(field.ContainingType)}.{field.Name}' " +
+                                    $"serialized inherited field '{field.ContainingType.ClrName()}.{field.Name}' " +
                                     "is hidden by a more-derived field with the same name; the RID mini-layout " +
                                     "cannot round-trip both values");
                             }
                             continue;
                         }
-                        if (isNonSerialized)
+                        if (!isSerialized)
                             continue;
 
-                        if (isDerived)
+                        if (isDerived &&
+                            field.DeclaredAccessibility != Accessibility.Public &&
+                            !IsInheritedFieldAccessible(field))
                         {
-                            if (hasSerializeField &&
-                                !isPublic &&
-                                !IsInheritedFieldAccessible(field))
-                            {
-                                ReportUnsupportedLayout(
-                                    symbol,
-                                    field,
-                                    $"serialized inherited field '{DisplayType(field.ContainingType)}.{field.Name}' " +
-                                    "is inaccessible to the generated reference accessor and would be lost");
-                                continue;
-                            }
-                            if (!isPublic && !hasSerializeField)
-                                continue;
-                        }
-                        else if (!isPublic && !hasSerializeField)
-                        {
+                            ReportUnsupportedLayout(
+                                symbol,
+                                field,
+                                $"serialized inherited field '{field.ContainingType.ClrName()}.{field.Name}' " +
+                                "is inaccessible to the generated reference accessor and would be lost");
                             continue;
                         }
 
@@ -191,6 +179,7 @@ namespace Acacia.SourceGenerator
                             IsSerializableAggregateType(field.Type))
                         {
                             if (!TryAnalyzeAggregateType(
+                                consumer,
                                 aggregateType,
                                 collectionRole: false,
                                 field.Name,
@@ -211,8 +200,9 @@ namespace Acacia.SourceGenerator
 
                         string codeTypeName = field.Type.ToDisplayString(
                             SymbolDisplayFormat.FullyQualifiedFormat);
-                        string fullTypeName = DisplayType(field.Type);
+                        string fullTypeName = field.Type.ClrName();
                         SerializableFieldInfo? info = ClassifySerializableField(
+                            consumer,
                             field.Name,
                             codeTypeName,
                             fullTypeName,
@@ -236,7 +226,7 @@ namespace Acacia.SourceGenerator
                 IFieldSymbol field,
                 string detail)
             {
-                string owner = DisplayType(implementation) + "." + field.Name;
+                string owner = implementation.ClrName() + "." + field.Name;
                 string key = "layout\u001f" + owner + "\u001f" + detail;
                 if (!_reported.Add(key))
                     return;
@@ -264,29 +254,29 @@ namespace Acacia.SourceGenerator
                     error = null;
                     return true;
                 }
-                if (IsListType(field.Type, out ITypeSymbol? listElement) ||
-                    IsHashSetType(field.Type, out listElement))
+                if (GeneratorTypes.IsListType(field.Type, out ITypeSymbol? listElement) ||
+                    GeneratorTypes.IsHashSetType(field.Type, out listElement))
                 {
                     roleType = listElement;
                     error = null;
                     return true;
                 }
-                if (IsDictionaryType(field.Type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
+                if (GeneratorTypes.IsDictionaryType(field.Type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
                 {
                     if (keyType != null &&
                         keyType.SpecialType != SpecialType.System_String &&
                         IsDirectReferenceType(keyType))
                     {
                         roleType = null;
-                        error = $"Dictionary reference keys are forbidden; key type '{DisplayType(keyType)}' would require RID identity";
+                        error = $"Dictionary reference keys are forbidden; key type '{keyType.ClrName()}' would require RID identity";
                         return false;
                     }
                     if (keyType is INamedTypeSymbol namedKey &&
-                        TryFindReferenceLeaf(namedKey, new HashSet<INamedTypeSymbol>(
+                        TryFindReferenceLeaf(_compilation.Assembly, namedKey, new HashSet<INamedTypeSymbol>(
                             SymbolEqualityComparer.Default), out string? referencePath))
                     {
                         roleType = null;
-                        error = $"Dictionary reference keys are forbidden; key layout '{DisplayType(keyType)}.{referencePath}' contains RID identity";
+                        error = $"Dictionary reference keys are forbidden; key layout '{keyType.ClrName()}.{referencePath}' contains RID identity";
                         return false;
                     }
                     roleType = valueType;
@@ -351,9 +341,10 @@ namespace Acacia.SourceGenerator
             }
 
             private static string FieldKey(IFieldSymbol field)
-                => DisplayType(field.ContainingType) + "." + field.Name;
+                => field.ContainingType.ClrName() + "." + field.Name;
 
             private static bool TryFindReferenceLeaf(
+                IAssemblySymbol consumer,
                 INamedTypeSymbol type,
                 HashSet<INamedTypeSymbol> active,
                 out string? path)
@@ -364,7 +355,7 @@ namespace Acacia.SourceGenerator
                     return false;
                 }
 
-                foreach (IFieldSymbol field in GetSerializableAggregateFields(type))
+                foreach (IFieldSymbol field in GetSerializableAggregateFields(consumer, type))
                 {
                     if (HasReferenceAttribute(field))
                     {
@@ -374,7 +365,7 @@ namespace Acacia.SourceGenerator
                     }
                     if (field.Type is INamedTypeSymbol nested &&
                         IsSerializableAggregateType(field.Type) &&
-                        TryFindReferenceLeaf(nested, active, out string? nestedPath))
+                        TryFindReferenceLeaf(consumer, nested, active, out string? nestedPath))
                     {
                         path = field.Name + "." + nestedPath;
                         active.Remove(type);

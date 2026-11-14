@@ -6,3 +6,5 @@ disallowed-methods = [
     { path = "acacia_ecs::world::World::is_component_enabled", reason = "read components through an Active query (Query, query_each, query_one); only the enable owners read the bit by type" },
     { path = "acacia_ecs::world::World::is_instance_enabled_by_id", reason = "read components through an Active query (Query, query_each, query_one); only the enable owners read the bit by id" },
 ]
+# Shared hashes and compares by address, never by the object it guards.
+ignore-interior-mutability = ["bytes::Bytes", "acacia_tree::Shared"]

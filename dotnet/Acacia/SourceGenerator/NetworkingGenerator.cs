@@ -2,8 +2,8 @@
 // surface and emits NetworkRegistration.g.cs:
 //
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
-//     matching the Rust derive in acacia-net-derive) plus Encode/Decode
+//     generate a {Type}_Net helper with MessageTypeId (the type id of the
+//     canonical type name) plus Encode/Decode
 //     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
@@ -20,11 +20,9 @@
 //     metadata; the sibling Network-static-API exposes the runtime helpers
 //     that consult NetworkRegistration.SideForMethod(...) at the call site.
 //
-// MessageTypeId computation: xxh3_64 of "{Namespace}::{TypeName}" -- this
-// matches the convention documented in crates/acacia-net/src/ffi.rs
-// (the "Convention for C# types" subsection of the MessageTypeId section)
-// and what core/message.rs:MessageTypeId::from_path produces for the Rust
-// derive when its module_path!() matches.
+// MessageTypeId computation: xxh64 (seed 0) of the canonical type name
+// (GeneratorTypes.CanonicalName, e.g. "Game.Combat.RequestFire"), the same
+// hash Rust's MessageTypeId::from_path applies to "{module_path}::{TypeName}".
 
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -40,14 +38,6 @@ namespace Acacia.SourceGenerator
     [Generator]
     public partial class NetworkingGenerator : IIncrementalGenerator
     {
-        private static readonly DiagnosticDescriptor UnsupportedNetFieldRule = new DiagnosticDescriptor(
-            id: "ACACIA101",
-            title: "Unsupported [NetMessage] field type",
-            messageFormat: "Field '{0}' on '{1}' has type '{2}' which is not supported by the postcard-compatible source generator. Use one of the primitive types (u8..u64, i8..i64, f32, f64, bool, string), an array/List of a supported primitive type, an Option<T> of a supported primitive type, an enum, or a System.Numerics math type (Vector2/3/4, Quaternion).",
-            category: "Acacia.Networking",
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
-
         private static readonly DiagnosticDescriptor RpcReturnTypeRule = new DiagnosticDescriptor(
             id: "ACACIA102",
             title: "[ServerRpc] / [ClientRpc] methods must return void",
@@ -62,14 +52,6 @@ namespace Acacia.SourceGenerator
             messageFormat: "Class '{0}' is marked '{1}' but does not derive from AcaciaScript. Side-restriction attributes only apply to script classes.",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Warning,
-            isEnabledByDefault: true);
-
-        private static readonly DiagnosticDescriptor UnsupportedRpcParamRule = new DiagnosticDescriptor(
-            id: "ACACIA104",
-            title: "Unsupported [ServerRpc] / [ClientRpc] parameter type",
-            messageFormat: "Parameter '{0}' on RPC '{1}.{2}' has type '{3}' which is not supported by the postcard-compatible source generator. Use a primitive (u8..u64, i8..i64, f32, f64, bool, string), an enum, an array/List of a supported primitive type, an Option<T>, a System.Numerics math type (Vector2/3/4, Quaternion), or a FixedStep frame generated from this project's input assets.",
-            category: "Acacia.Networking",
-            defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
         private static readonly DiagnosticDescriptor NetMessageTargetRule = new DiagnosticDescriptor(
@@ -155,8 +137,8 @@ namespace Acacia.SourceGenerator
                     foreach (NetFieldViolation v in message.FieldViolations)
                     {
                         spc.ReportDiagnostic(Diagnostic.Create(
-                            UnsupportedNetFieldRule, v.Location,
-                            v.FieldName, message.FullyQualifiedName, v.TypeDisplay));
+                            SerializationDiagnostics.UnsupportedFieldRule, v.Location,
+                            $"Field '{v.FieldName}'", message.FullyQualifiedName, v.TypeDisplay, "a network message", v.Reason));
                     }
                 }
 
@@ -176,12 +158,11 @@ namespace Acacia.SourceGenerator
                             SideAttributeOnNonScriptRule, v.Location,
                             script.FullyQualifiedName, v.AttributeName));
                     }
-                    // W8.5 A3: unsupported RPC parameter type -> ACACIA104.
                     foreach (RpcParamViolation v in script.RpcParamViolations)
                     {
                         spc.ReportDiagnostic(Diagnostic.Create(
-                            UnsupportedRpcParamRule, v.Location,
-                            v.ParamName, script.FullyQualifiedName, v.MethodName, v.TypeDisplay));
+                            SerializationDiagnostics.UnsupportedFieldRule, v.Location,
+                            $"Parameter '{v.ParamName}'", script.FullyQualifiedName + "." + v.MethodName, v.TypeDisplay, "an RPC", v.Reason));
                     }
                 }
 
@@ -248,62 +229,42 @@ namespace Acacia.SourceGenerator
                 return null;
 
             string codeQualifiedName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullyQualifiedName = codeQualifiedName.Replace("global::", string.Empty);
-
-            // Compute MessageTypeId = xxh3_64("{Namespace}::{TypeName}") per
-            // crates/acacia-net/src/ffi.rs.
-            string namespacePath = symbol.ContainingNamespace.IsGlobalNamespace
-                ? string.Empty
-                : symbol.ContainingNamespace.ToDisplayString();
-            string pathInput = namespacePath.Length > 0
-                ? namespacePath + "::" + symbol.Name
-                : symbol.Name;
-            ulong messageTypeId = XxHash3.HashUtf8(pathInput);
+            string fullyQualifiedName = symbol.CanonicalName();
+            ulong messageTypeId = GeneratorTypes.TypeId(fullyQualifiedName);
 
             // Collect fields in declaration order (the postcard wire layout is
-            // field-order concatenation with no length prefix for structs).
+            // field-order concatenation with no length prefix for structs),
+            // then public settable properties.
             List<NetFieldInfo> fields = new List<NetFieldInfo>();
             List<NetFieldViolation> violations = new List<NetFieldViolation>();
+            var classifier = new NetTypeClassifier(ctx.SemanticModel.Compilation);
             foreach (ISymbol member in symbol.GetMembers())
             {
                 if (member is not IFieldSymbol field) continue;
                 if (field.IsStatic || field.IsConst) continue;
-                if (field.AssociatedSymbol is IPropertySymbol)
-                {
-                    // Backing field for a property: skip the synthetic field
-                    // and let the property path drive (handled below).
-                    continue;
-                }
-
-                NetFieldInfo? info = ClassifyNetField(field.Name, field.Type, field.Locations.FirstOrDefault());
-                if (info == null)
-                {
-                    Location? loc = field.Locations.Length > 0 ? field.Locations[0] : decl.Identifier.GetLocation();
-                    violations.Add(new NetFieldViolation(field.Name, DisplayType(field.Type), loc));
-                }
-                else
-                {
-                    fields.Add(info);
-                }
+                // A property's backing field goes through the property below.
+                if (field.AssociatedSymbol is IPropertySymbol) continue;
+                AddField(field, field.Type, isProperty: false);
             }
-            // Also collect public auto-properties so user can write `public string Text { get; set; }`
             foreach (ISymbol member in symbol.GetMembers())
             {
                 if (member is not IPropertySymbol prop) continue;
                 if (prop.IsStatic || prop.IsIndexer) continue;
                 if (prop.DeclaredAccessibility != Accessibility.Public) continue;
                 if (prop.SetMethod == null) continue;
+                AddField(prop, prop.Type, isProperty: true);
+            }
 
-                NetFieldInfo? info = ClassifyNetField(prop.Name, prop.Type, prop.Locations.FirstOrDefault());
-                if (info == null)
+            void AddField(ISymbol member, ITypeSymbol type, bool isProperty)
+            {
+                NetWireType? wire = classifier.ClassifyMember(member, type, out string reason);
+                if (wire != null)
                 {
-                    Location? loc = prop.Locations.Length > 0 ? prop.Locations[0] : decl.Identifier.GetLocation();
-                    violations.Add(new NetFieldViolation(prop.Name, DisplayType(prop.Type), loc));
+                    fields.Add(new NetFieldInfo(member.Name, isProperty, wire));
+                    return;
                 }
-                else
-                {
-                    fields.Add(new NetFieldInfo(info.Name, info.Kind, info.ElementKind, true, info.ElementCodeType, info.CodeType, info.EnumUnderlying));
-                }
+                Location loc = member.Locations.Length > 0 ? member.Locations[0] : decl.Identifier.GetLocation();
+                violations.Add(new NetFieldViolation(member.Name, type.CanonicalName(), reason, loc));
             }
 
             bool isStruct = decl is StructDeclarationSyntax;
@@ -312,7 +273,6 @@ namespace Acacia.SourceGenerator
                 fullyQualifiedName,
                 codeQualifiedName,
                 symbol.Name,
-                pathInput,
                 messageTypeId,
                 kind.Value,
                 isStruct,
@@ -321,76 +281,6 @@ namespace Acacia.SourceGenerator
                 fields,
                 violations,
                 decl.Identifier.GetLocation());
-        }
-
-        private static NetFieldInfo? ClassifyNetField(string name, ITypeSymbol type, Location? loc)
-        {
-            string code = DisplayType(type);
-            NetFieldKind? simple = ClassifySimple(type);
-            if (simple != null)
-            {
-                return new NetFieldInfo(name, simple.Value, null, false, null, code, null);
-            }
-
-            // W8.5 A3: System.Numerics math types -> field-by-field f32 encode.
-            NetFieldKind? mathKind = ClassifyMathStruct(type);
-            if (mathKind != null)
-            {
-                return new NetFieldInfo(name, mathKind.Value, null, false, null, code, null);
-            }
-
-            if (type.TypeKind == TypeKind.Enum && type is INamedTypeSymbol enumType)
-            {
-                INamedTypeSymbol? underlying = enumType.EnumUnderlyingType;
-                if (underlying == null) return null;
-                string underlyingName = underlying.SpecialType switch
-                {
-                    SpecialType.System_Byte => "u8",
-                    SpecialType.System_SByte => "i8",
-                    SpecialType.System_UInt16 => "u16",
-                    SpecialType.System_Int16 => "i16",
-                    SpecialType.System_UInt32 => "u32",
-                    SpecialType.System_Int32 => "i32",
-                    SpecialType.System_UInt64 => "u64",
-                    SpecialType.System_Int64 => "i64",
-                    _ => string.Empty,
-                };
-                if (underlyingName.Length == 0) return null;
-                return new NetFieldInfo(name, NetFieldKind.Enum, null, false, null, code, underlyingName);
-            }
-
-            // T[]
-            if (type is IArrayTypeSymbol arr && arr.Rank == 1)
-            {
-                NetFieldKind? elemKind = ClassifySimple(arr.ElementType);
-                if (elemKind == null) return null;
-                string elemCode = DisplayType(arr.ElementType);
-                return new NetFieldInfo(name, NetFieldKind.Array, elemKind, false, elemCode, code, null);
-            }
-
-            // List<T>
-            if (type is INamedTypeSymbol named && named.IsGenericType
-                && named.ConstructedFrom.ToDisplayString() == "System.Collections.Generic.List<T>"
-                && named.TypeArguments.Length == 1)
-            {
-                NetFieldKind? elemKind = ClassifySimple(named.TypeArguments[0]);
-                if (elemKind == null) return null;
-                string elemCode = DisplayType(named.TypeArguments[0]);
-                return new NetFieldInfo(name, NetFieldKind.List, elemKind, false, elemCode, code, null);
-            }
-
-            // Option<T> -> T? for nullable value types only (Nullable<T>).
-            if (type is INamedTypeSymbol named2 && named2.IsGenericType
-                && named2.ConstructedFrom.SpecialType == SpecialType.System_Nullable_T
-                && named2.TypeArguments.Length == 1)
-            {
-                NetFieldKind? innerKind = ClassifySimple(named2.TypeArguments[0]);
-                if (innerKind == null) return null;
-                string innerCode = DisplayType(named2.TypeArguments[0]);
-                return new NetFieldInfo(name, NetFieldKind.OptionValue, innerKind, false, innerCode, code, null);
-            }
-
-            return null;
         }
     }
 }

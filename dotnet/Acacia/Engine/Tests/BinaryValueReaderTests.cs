@@ -50,7 +50,9 @@ public class BinaryValueReaderTests
                 ("columns", c => c.Int(4)),
                 ("rows", r => r.Int(8))))));
 
-        var (tomlType, tomlFields) = TomlReader.Parse(toml);
+        var tomlFields = TestDataPayload.ParseToml(toml);
+        string tomlType = Assert.IsType<string>(tomlFields["type"]);
+        tomlFields.Remove("type");
         var (binaryType, binaryFields) = BinaryValueReader.Parse(binary);
 
         Assert.Equal("WeaponStats", binaryType);
@@ -75,8 +77,8 @@ public class BinaryValueReaderTests
     [Fact]
     public void Parse_RootTypeIsEnvelope_NestedTypeKeyStaysInTable()
     {
-        // Parity with TomlReader: only the root `type` is the asset-type envelope; a `type` key
-        // inside a nested table is ordinary data and must survive.
+        // Only the root `type` is the asset-type envelope; a `type` key inside a nested table is
+        // ordinary data and must survive.
         byte[] binary = Aval.Document(a => a.Table(
             ("type", v => v.Str("InputActionMapAsset")),
             ("Move", v => v.Table(
@@ -92,7 +94,7 @@ public class BinaryValueReaderTests
     }
 
     [Fact]
-    public void Parse_ScalarValueTypesBoxLikeTomlReader()
+    public void Parse_ScalarValueTypesBoxLikeToml()
     {
         byte[] binary = Aval.Document(a => a.Table(
             ("type", v => v.Str("T")),
@@ -202,14 +204,36 @@ public class BinaryValueReaderTests
     }
 
     [Fact]
-    public void Parse_DatetimeTag_Throws()
+    public void Parse_AStringTableReferenceIsAnError()
     {
-        // TomlReader has no datetime value type; the binary reader rejects the tag for parity.
+        // A packed scene entry may store a string as an index into its string table, with the
+        // top bit of the length word set; a value tree has no string table.
         byte[] payload = Header()
             .Concat(new byte[] { TagTable }).Concat(U32(1))
+            .Concat(Str32("type")).Concat(new byte[] { TagString }).Concat(U32(0x8000_0003))
+            .ToArray();
+
+        var error = Assert.Throws<FormatException>(() => BinaryValueReader.Parse(payload));
+
+        Assert.Equal(
+            $"Binary value: byte {payload.Length - 4}: string table references are only valid inside packed scene entries.",
+            error.Message);
+    }
+
+    [Fact]
+    public void Parse_DatetimeTagReadsItsTextAsRustEncodesIt()
+    {
+        // Rust stores a datetime as its text; the reader keeps it apart from a string so it
+        // writes back under the same tag.
+        byte[] payload = Header()
+            .Concat(new byte[] { TagTable }).Concat(U32(2))
+            .Concat(Str32("type")).Concat(new byte[] { TagString }).Concat(Str32("T"))
             .Concat(Str32("when")).Concat(new byte[] { TagDatetime }).Concat(Str32("1979-05-27"))
             .ToArray();
-        Assert.Throws<FormatException>(() => BinaryValueReader.Parse(payload));
+
+        var (_, fields) = BinaryValueReader.Parse(payload);
+
+        Assert.Equal(new AvalDatetime("1979-05-27"), fields["when"]);
     }
 
     // -- Comparison + payload construction helpers -------------------------------------------------
@@ -256,6 +280,13 @@ public class BinaryValueReaderTests
     {
         var body = Encoding.UTF8.GetBytes(value);
         return U32((uint)body.Length).Concat(body).ToArray();
+    }
+
+    private sealed class Utf8Order : IComparer<byte[]>
+    {
+        public static readonly Utf8Order Instance = new();
+
+        public int Compare(byte[]? left, byte[]? right) => left.AsSpan().SequenceCompareTo(right);
     }
 
     /// <summary>
@@ -323,7 +354,8 @@ public class BinaryValueReaderTests
         {
             _bytes.Add(TagTable);
             _bytes.AddRange(U32((uint)entries.Length));
-            foreach (var (key, value) in entries)
+            // Keys go out in UTF-8 byte order, as every AVAL writer emits them.
+            foreach (var (key, value) in entries.OrderBy(entry => Encoding.UTF8.GetBytes(entry.key), Utf8Order.Instance))
             {
                 _bytes.AddRange(Str32(key));
                 value(this);

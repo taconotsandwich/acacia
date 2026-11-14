@@ -58,7 +58,7 @@ namespace Acacia.SourceGenerator
                 foreach (IMethodSymbol hook in before.Concat(after))
                     error ??= ValidateMethod(hook, allowParameters: false);
                 bool needsInstance = !method.IsStatic || before.Concat(after).Any(hook => !hook.IsStatic);
-                if (needsInstance && !type.InstanceConstructors.Any(ctor => ctor.Parameters.Length == 0 && Accessible(ctor)))
+                if (needsInstance && !GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                     error ??= $"Test class '{type}' requires an accessible parameterless constructor.";
                 if (error is not null)
                 {

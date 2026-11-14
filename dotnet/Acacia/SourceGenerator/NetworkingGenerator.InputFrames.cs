@@ -4,7 +4,7 @@
 // this generator is given. Discovery leaves such a parameter unclassified;
 // here it is bound again in that compilation plus a stand-in for each frame
 // the input assets generate. A frame takes the codec the input generator
-// emits on it and its layout hash; any other type is unsupported (ACACIA104).
+// emits on it and its layout hash; any other type is unsupported (ACASER001).
 
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -38,7 +38,7 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// The scripts with every unclassified parameter bound: a frame
         /// parameter takes the frame's codec, and an RPC with a parameter of
-        /// any other type leaves the RPC table with ACACIA104.
+        /// any other type leaves the RPC table with ACASER001.
         /// </summary>
         private static List<NetworkScriptInfo> ResolveInputFrames(
             List<NetworkScriptInfo> scripts,
@@ -48,8 +48,8 @@ namespace Acacia.SourceGenerator
             var byName = new Dictionary<string, InputFrameType>(System.StringComparer.Ordinal);
             foreach (InputFrameType frame in frames)
             {
-                if (!byName.ContainsKey(frame.CodeName))
-                    byName[frame.CodeName] = frame;
+                if (!byName.ContainsKey(frame.CanonicalName))
+                    byName[frame.CanonicalName] = frame;
             }
 
             Compilation? withFrames = null;
@@ -87,17 +87,13 @@ namespace Acacia.SourceGenerator
                             // Every unsupported parameter is reported, not just the first.
                             supported = false;
                             violations.Add(new RpcParamViolation(
-                                parameter.Name, method.MethodName, parameter.CodeType, parameter.Location));
+                                parameter.Name, method.MethodName, parameter.CodeType.Replace("global::", string.Empty), parameter.UnsupportedReason, parameter.Location));
                             continue;
                         }
 
-                        var classification = new NetFieldInfo(
-                            parameter.Name, NetFieldKind.InputFrame, null, false, null, frame.CodeName, null)
-                        {
-                            LayoutHash = frame.LayoutHash,
-                        };
+                        var classification = new NetWireType(NetFieldKind.InputFrame, frame.CodeName, layoutHash: frame.LayoutHash);
                         parameters.Add(new RpcParameterInfo(
-                            parameter.Name, frame.CodeName, classification, parameter.TypeSyntax, parameter.Location));
+                            parameter.Name, frame.CodeName, classification, string.Empty, parameter.TypeSyntax, parameter.Location));
                     }
                     if (supported)
                         methods.Add(method.WithParameters(parameters));
@@ -136,7 +132,7 @@ namespace Acacia.SourceGenerator
             ITypeSymbol? type = withFrames.GetSemanticModel(syntax.SyntaxTree).GetSymbolInfo(syntax).Symbol as ITypeSymbol;
             if (type == null || type.TypeKind == TypeKind.Error)
                 return null;
-            return byName.TryGetValue(DisplayType(type), out InputFrameType? frame) ? frame : null;
+            return byName.TryGetValue(type.CanonicalName(), out InputFrameType? frame) ? frame : null;
         }
     }
 }

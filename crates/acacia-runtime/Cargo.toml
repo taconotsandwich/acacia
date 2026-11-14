@@ -521,6 +521,7 @@ acacia-persistence = [
     "acacia-core",
     "dep:acacia-storage",
     "acacia-script-cs?/acacia-persistence",
+    "acacia-script-rs?/persistence",
 ]
 acacia-animation2d = [
     "acacia-rendering2d",

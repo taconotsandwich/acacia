@@ -40,6 +40,7 @@ fn attach_rejects_field_map_default_blob_layout_mismatch() {
                     blob_size: 4,
                     blob_alignment: 4,
                     fields: vec![FieldEntry {
+                        former_names: Vec::new(),
                         type_tag: 0,
                         replication: Default::default(),
                         ecs_offset: 0,
@@ -75,6 +76,7 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
     AWAKE_HOOK.with(|hook| hook.set(Some(mock_awake_reads_dynamic_label)));
     enter_world(&mut world, |scope| {
         let string_field = |name: &str| DynamicFieldEntry {
+            former_names: Vec::new(),
             kind: DynamicFieldKind::Scalar,
             replication: Default::default(),
             element_tag: 0,
@@ -86,6 +88,7 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
             value_layout: Vec::new(),
         };
         let list_field = |name: &str| DynamicFieldEntry {
+            former_names: Vec::new(),
             kind: DynamicFieldKind::List,
             replication: Default::default(),
             element_tag: DYNAMIC_TAG_I32,
@@ -204,6 +207,7 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
                     blob_size: 4,
                     blob_alignment: 4,
                     fields: vec![FieldEntry {
+                        former_names: Vec::new(),
                         type_tag: 0,
                         replication: Default::default(),
                         ecs_offset: 0,
@@ -211,6 +215,7 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
                     }],
                     dynamic_fields: vec![
                         DynamicFieldEntry {
+                            former_names: Vec::new(),
                             kind: DynamicFieldKind::Dictionary,
                             replication: Default::default(),
                             element_tag: 0,
@@ -222,6 +227,7 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
                             value_layout: Vec::new(),
                         },
                         DynamicFieldEntry {
+                            former_names: Vec::new(),
                             kind: DynamicFieldKind::Scalar,
                             replication: Default::default(),
                             element_tag: 0,

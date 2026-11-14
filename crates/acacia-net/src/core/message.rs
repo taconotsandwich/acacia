@@ -45,8 +45,8 @@ use crate::core::net::ConnectionId;
 
 /// Stable, bit-identical-across-builds identifier for a `NetMessage` type.
 ///
-/// Derived from xxh3-64 of `"{module_path}::{type_name}"`. The `Stable`
-/// tier of the spec mandates that this is invariant across builds,
+/// Derived from [`type_name_hash`] of `"{module_path}::{type_name}"`. The
+/// `Stable` tier of the spec mandates that this is invariant across builds,
 /// optimization levels, and host platforms (5h §Message Types).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(transparent)]
@@ -55,16 +55,35 @@ pub struct MessageTypeId(pub u64);
 impl MessageTypeId {
     /// Construct from a path + name using the sole v1 identity scheme.
     pub fn from_path(module_path: &str, type_name: &str) -> Self {
-        let mut input = String::with_capacity(module_path.len() + 2 + type_name.len());
-        input.push_str(module_path);
-        input.push_str("::");
-        input.push_str(type_name);
-        Self(xxhash_rust::xxh3::xxh3_64(input.as_bytes()))
+        Self(path_hash(module_path, type_name))
+    }
+
+    /// Construct from a whole type name, such as the C# canonical name
+    /// `Game.Combat.RequestFire`.
+    pub fn from_type_name(name: &str) -> Self {
+        Self(type_name_hash(name))
     }
 
     pub fn raw(self) -> u64 {
         self.0
     }
+}
+
+/// The type id of a type name: xxh64, seed 0, of its UTF-8 bytes. C# hashes
+/// its canonical type names (`Game.Combat.RequestFire`) with the same function,
+/// so both front-ends share one hash space; Rust names use `::` and C# names
+/// `.`, so their ids never collide.
+pub(crate) fn type_name_hash(name: &str) -> u64 {
+    xxhash_rust::xxh64::xxh64(name.as_bytes(), 0)
+}
+
+/// [`type_name_hash`] of `"{module_path}::{type_name}"`.
+pub(crate) fn path_hash(module_path: &str, type_name: &str) -> u64 {
+    let mut input = String::with_capacity(module_path.len() + 2 + type_name.len());
+    input.push_str(module_path);
+    input.push_str("::");
+    input.push_str(type_name);
+    type_name_hash(&input)
 }
 
 /// User-defined networked message type.

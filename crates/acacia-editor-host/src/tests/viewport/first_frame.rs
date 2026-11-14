@@ -46,7 +46,7 @@ pub(super) fn publish_green_sprite(project: &Path) -> AssetId {
     publish::<acacia_render2d::TextureAtlas>(
         project,
         atlas_id,
-        &acacia_binary::binary_value::encode(&acacia_binary::to_value(atlas).unwrap()),
+        &acacia_binary::binary_value::encode(&acacia_binary::to_value(atlas).unwrap()).unwrap(),
     );
     publish::<acacia_render2d::Sprite>(project, sprite_id, &sprite_bytes(atlas_id, 1.0));
     sprite_id

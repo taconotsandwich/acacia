@@ -55,8 +55,9 @@ public partial class ProjectSettingsTests
         var payload = TestDataPayload.Encode(
             $"type = \"PhysicsSettings3D\"\nfriction_combine = {value}");
 
-        Assert.Throws<FormatException>(() =>
+        TreeValueException error = Assert.Throws<TreeValueException>(() =>
             DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload));
+        Assert.Equal("friction_combine", error.Path);
     }
 
     [Fact]
@@ -66,8 +67,10 @@ public partial class ProjectSettingsTests
         var payload = TestDataPayload.Encode(
             "type = \"PhysicsSettings3D\"\nfriction_combine = 300");
 
-        Assert.Throws<OverflowException>(() =>
-            DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload));
+        Assert.Equal(
+            "friction_combine: 300 is not a declared CombineMode3D value.",
+            Assert.Throws<TreeValueException>(() =>
+                DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload)).Message);
     }
 
     [Fact]
@@ -84,14 +87,15 @@ public partial class ProjectSettingsTests
             string source = File.ReadAllText(path);
             if (!source.StartsWith("type = \"", StringComparison.Ordinal))
                 continue;
-            var (typeName, _) = TomlReader.Parse(source);
+            byte[] payload = TestDataPayload.Encode(source);
+            var (typeName, _) = BinaryValueReader.Parse(payload);
             Assert.True(
                 settingsTypes.TryGetValue(typeName, out Type? settingsType),
                 $"{Path.GetFileName(path)} names {typeName}, which is not a managed settings type.");
 
             DataBridge.ClearCache();
             var assetId = AssetId.New();
-            Assert.Equal(0, DataBridge.CacheDataAsset(assetId, TestDataPayload.Encode(source)));
+            Assert.Equal(0, DataBridge.CacheDataAsset(assetId, payload));
             Assert.IsType(settingsType, DataBridge.GetCached(assetId));
             loaded.Add(typeName);
         }

@@ -15,22 +15,25 @@ public partial class SourceGeneratorTests
     public void PersistenceGenerator_ReportsUnsupportedFields()
     {
         const string userCode = """
-            using System.Collections.Generic;
             using Acacia.Engine.Persistence;
 
             namespace MyGame
             {
-                [Options]
+                [System.Serializable, Options]
                 public partial class BadOptions
                 {
-                    public Dictionary<string, int> Values { get; set; } = new Dictionary<string, int>();
+                    public int[,] Grid = new int[1, 1];
                 }
             }
             """;
 
         GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACAPERSIST001");
+        Assert.Equal(
+            new[] { "ACASER001: Field 'Grid' on 'MyGame.BadOptions' uses 'int[*,*]', which an options type cannot store: only one-dimensional arrays are supported" },
+            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken))
+                .Where(d => d.Severity == DiagnosticSeverity.Error)
+                .Select(d => d.Id + ": " + d.GetMessage(System.Globalization.CultureInfo.InvariantCulture)));
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -44,20 +47,22 @@ public partial class SourceGeneratorTests
             {
                 public class Nested
                 {
-                    public int Value { get; set; }
+                    public int Value;
                 }
 
-                [Options]
+                [System.Serializable, Options]
                 public partial class BadOptions
                 {
-                    public Nested Nested { get; set; } = new Nested();
+                    public Nested Nested = new Nested();
                 }
             }
             """;
 
         GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACAPERSIST003");
+        Assert.Contains(
+            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
+            d => d.Id == "ACASER001" && d.GetMessage().Contains("must be [Serializable]", StringComparison.Ordinal));
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -79,7 +84,9 @@ public partial class SourceGeneratorTests
 
         GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACAPERSIST002");
+        Assert.Contains(
+            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
+            d => d.Id == "ACASER005" && d.GetMessage() == "'Container.HiddenOptions' cannot be stored as an options type: generated code cannot name the type");
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -136,14 +143,19 @@ public partial class SourceGeneratorTests
                 [Foreign.Serializable]
                 public sealed class Nested
                 {
-                    public int Value { get; set; }
+                    public int Value;
                 }
 
-                [Options]
+                [System.Serializable, Options]
                 public sealed class EngineOptions
                 {
-                    public Nested Nested { get; set; } = new();
-                    public Foreign.List<int> Values { get; set; } = new();
+                    public Nested Nested = new();
+                }
+
+                [System.Serializable, Options]
+                public sealed class ListOptions
+                {
+                    public Foreign.List<int> Values = new();
                 }
             }
             """;
@@ -156,9 +168,9 @@ public partial class SourceGeneratorTests
         ImmutableArray<Diagnostic> allDiagnostics =
             diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)).ToImmutableArray();
         Assert.Contains(allDiagnostics, d =>
-            d.Id == "ACAPERSIST003" && d.GetMessage().Contains("Nested", StringComparison.Ordinal));
+            d.Id == "ACASER001" && d.GetMessage().Contains("Nested", StringComparison.Ordinal));
         Assert.Contains(allDiagnostics, d =>
-            d.Id == "ACAPERSIST003" && d.GetMessage().Contains("Values", StringComparison.Ordinal));
+            d.Id == "ACASER001" && d.GetMessage().Contains("Values", StringComparison.Ordinal));
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -234,13 +246,13 @@ public partial class SourceGeneratorTests
                 [System.Serializable]
                 public sealed class ForeignEnumerable : System.Collections.IEnumerable
                 {
-                    public int Value { get; set; }
+                    public int Value;
                 }
 
-                [Options]
+                [System.Serializable, Options]
                 public sealed class EngineOptions
                 {
-                    public ForeignEnumerable Value { get; set; } = new();
+                    public ForeignEnumerable Value = new();
                 }
             }
             """;
@@ -252,7 +264,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(
             diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
-            d => d.Id == "ACAPERSIST001");
+            d => d.Id is "ACASER001" or "ACASER005");
         Assert.Single(result.GeneratedSources);
     }
 
@@ -522,7 +534,7 @@ public partial class SourceGeneratorTests
         Assert.Contains("ClassElements.element", messages, StringComparison.Ordinal);
         Assert.Contains("NestedCollections.element.Values", messages, StringComparison.Ordinal);
         Assert.Contains("exceeds the maximum nesting depth of 16", messages, StringComparison.Ordinal);
-        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Id == "ACASER001");
     }
 
     [Fact]
@@ -557,7 +569,7 @@ public partial class SourceGeneratorTests
         Diagnostic aggregateDiagnostic = Assert.Single(
             diagnostics.Where(diagnostic => diagnostic.Id == "ACACIA009"));
         Assert.Contains("Data.Unsupported", aggregateDiagnostic.GetMessage(), StringComparison.Ordinal);
-        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACASER001");
 
         string serializer = Assert.Single(
                 result.GeneratedSources,

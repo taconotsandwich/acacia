@@ -71,6 +71,14 @@ pub enum RegistryError {
         /// The foreign claimant's language.
         foreign_language: &'static str,
     },
+    /// A Rust script lists a former name that another script (Rust or
+    /// foreign) has, or that another Rust script lists too.
+    ClaimedFormerName {
+        /// The script listing the former name.
+        script: String,
+        /// The former name another script has or claims.
+        former: String,
+    },
     /// [`super::NativeScriptRegistry::assign_component_type_id`] was called for
     /// an id that is not registered.
     NotRegistered {
@@ -142,6 +150,11 @@ impl core::fmt::Display for RegistryError {
                 "Rust script `{rust_name}` collides with {foreign_language} script \
                  `{foreign_name}`: both claim script id {}",
                 id.0
+            ),
+            Self::ClaimedFormerName { script, former } => write!(
+                f,
+                "Rust script `{script}` gives the former name `{former}`, which another \
+                 script already has or claims"
             ),
             Self::NotRegistered { id } => {
                 write!(f, "no Rust script registered for script id {}", id.0)

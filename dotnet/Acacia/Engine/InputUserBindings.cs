@@ -32,7 +32,7 @@ public readonly struct InputUserBindings
     public unsafe void Load(InputBindingOverrides overrides)
     {
         ArgumentNullException.ThrowIfNull(overrides);
-        byte[] text = InputGuards.StrictUtf8.GetBytes(overrides.ToToml());
+        byte[] text = RuntimeReferenceGuards.StrictUtf8.GetBytes(overrides.ToToml());
         fixed (byte* ptr = text)
             InputBindingNative.Require(NativeMethods.acacia_input_binding_overrides_load(_user.Index, (IntPtr)ptr, text.Length));
     }
@@ -55,7 +55,7 @@ public sealed class InputBindingOverrides
     public static InputBindingOverrides Parse(string toml)
     {
         ArgumentNullException.ThrowIfNull(toml);
-        try { return Read(default, InputGuards.StrictUtf8.GetBytes(toml)); }
+        try { return Read(default, RuntimeReferenceGuards.StrictUtf8.GetBytes(toml)); }
         catch (System.Text.EncoderFallbackException)
         {
             return new("[overrides]\n", 0, [new("", "invalid Unicode text")]);

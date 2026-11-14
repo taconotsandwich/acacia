@@ -40,7 +40,7 @@ pub fn editor_diagnostics_for_nodes(
             node.scripts.keys().any(|script| {
                 !script_behaviors
                     .iter()
-                    .any(|behavior| &behavior.full_name == script)
+                    .any(|behavior| behavior.is_named(script))
             })
         }) {
             diagnostics.push(EditorDiagnostic::script_manifest_unavailable(reason));
@@ -54,7 +54,7 @@ pub fn editor_diagnostics_for_nodes(
         for script in scripts {
             if !script_behaviors
                 .iter()
-                .any(|behavior| behavior.full_name.as_str() == script.as_str())
+                .any(|behavior| behavior.is_named(script))
             {
                 diagnostics.push(EditorDiagnostic::missing_script(node, script));
             }

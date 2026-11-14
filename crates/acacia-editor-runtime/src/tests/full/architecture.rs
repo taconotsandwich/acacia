@@ -12,7 +12,7 @@ fn scripting_app_routes_authored_scripts_added_after_startup() {
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         "Game.Scripts.Spawned".to_owned(),
-        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
     );
     app.world.add_component(entity, pending);
 

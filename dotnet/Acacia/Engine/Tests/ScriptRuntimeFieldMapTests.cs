@@ -35,7 +35,7 @@ public sealed class ScriptRuntimeFieldMapTests
         const ulong typeId = 0xA6C1_0000_0000_0001;
         const ulong layoutFingerprint = 0xA6C1_0000_0000_0002;
         const string typeName = "Acacia.Engine.Tests.RegistrationReference";
-        ScriptReferenceRuntime.RegisterFactory(
+        ScriptReferenceRuntime.RegisterFactory<RegistrationReference>(
             typeId,
             layoutFingerprint,
             typeName,

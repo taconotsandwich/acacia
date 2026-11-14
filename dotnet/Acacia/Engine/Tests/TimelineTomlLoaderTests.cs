@@ -219,14 +219,59 @@ public partial class TimelineTomlLoaderTests
                             ("id", "CueClip"),
                             ("start", 0.25),
                             ("duration", 1.0),
-                            ("sound", "audio:cue"),
+                            ("sound", "3f2a8c1e-5b7d-4e9a-a1c2-6d8e0f4b7a95"),
                             ("fade_out", 0.5)),
                     })),
             })));
 
         var clip = Assert.IsType<TimelineAudioClip>(asset.Tracks[0].Clips[0]);
-        Assert.Equal(AssetId.FromStableName("audio:cue"), clip.Sound.Id);
+        Assert.Equal(AssetId.Parse("3f2a8c1e-5b7d-4e9a-a1c2-6d8e0f4b7a95"), clip.Sound.Id);
         Assert.Equal(0.5f, clip.FadeOutSeconds, Tol);
+    }
+
+    [Theory]
+    [InlineData("audio:cue")]
+    [InlineData(" ")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public void Load_AudioTrack_RejectsASoundThatIsNotAnAssetId(string sound)
+    {
+        var error = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(Timeline(
+            ("duration", 2.0),
+            ("tracks", new List<object>
+            {
+                Tbl(
+                    ("id", "Cue"),
+                    ("name", "Cue"),
+                    ("type", "Audio"),
+                    ("binding", "Root"),
+                    ("clips", new List<object>
+                    {
+                        Tbl(("id", "CueClip"), ("start", 0.0), ("duration", 1.0), ("sound", sound)),
+                    })),
+            }))));
+
+        Assert.Contains($"invalid sound asset id '{sound}'", error.Message);
+    }
+
+    [Fact]
+    public void Load_AudioTrack_EmptySoundIsTheEmptyRef()
+    {
+        var asset = TimelineTomlLoader.Load(Timeline(
+            ("duration", 2.0),
+            ("tracks", new List<object>
+            {
+                Tbl(
+                    ("id", "Cue"),
+                    ("name", "Cue"),
+                    ("type", "Audio"),
+                    ("binding", "Root"),
+                    ("clips", new List<object>
+                    {
+                        Tbl(("id", "CueClip"), ("start", 0.0), ("duration", 1.0), ("sound", "")),
+                    })),
+            })));
+
+        Assert.True(Assert.IsType<TimelineAudioClip>(asset.Tracks[0].Clips[0]).Sound.IsEmpty);
     }
 
     // ---------------------------------------------------------------------

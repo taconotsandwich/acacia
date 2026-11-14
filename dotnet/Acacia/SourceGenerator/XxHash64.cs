@@ -94,6 +94,9 @@ namespace Acacia.SourceGenerator
             return acc;
         }
 
+        /// <summary>The hash of the UTF-8 bytes of <paramref name="s"/>.</summary>
+        public static ulong HashUtf8(string s) => Hash(System.Text.Encoding.UTF8.GetBytes(s));
+
         private static ulong Rotl(ulong x, int r)
         {
             return (x << r) | (x >> (64 - r));

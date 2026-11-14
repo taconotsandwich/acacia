@@ -15,10 +15,10 @@ public readonly record struct AudioCone
 
     internal void Validate()
     {
-        AudioGuards.RequireFinite(Forward, nameof(Forward));
+        RuntimeReferenceGuards.RequireFiniteComponents(Forward, nameof(Forward));
         AudioGuards.RequirePositive(Forward.LengthSquared(), nameof(Forward));
-        AudioGuards.RequireFinite(InnerAngle, nameof(InnerAngle));
-        AudioGuards.RequireFinite(OuterAngle, nameof(OuterAngle));
+        RuntimeReferenceGuards.RequireFinite(InnerAngle, nameof(InnerAngle));
+        RuntimeReferenceGuards.RequireFinite(OuterAngle, nameof(OuterAngle));
         ArgumentOutOfRangeException.ThrowIfLessThan(InnerAngle, 0f);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(InnerAngle, 360f);
         ArgumentOutOfRangeException.ThrowIfLessThan(OuterAngle, InnerAngle);

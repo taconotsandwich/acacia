@@ -6,7 +6,7 @@ use acacia_asset::{
 };
 use acacia_fs::{WalkOptions, walk_files};
 use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
-use acacia_node::{NodeError, NodeFile, NodeInstanceResolver, expand_all_instances};
+use acacia_node::{NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 use acacia_scripting_core::{
     ScriptReferenceFieldRegistry,
@@ -312,14 +312,14 @@ fn pack_node_file(
         .map_err(|e| CliError::Other(format!("failed to parse {}: {e}", source_path.display())))?;
     // Imported-model `#`-fragment instances resolve through the exact output
     // path recorded for the build's exact target in its import manifest.
-    let expansion = match field_map {
-        Some(field_map) => {
-            acacia_node::expand_all_instances_with_field_map(tree_file, resolver, field_map)
-        }
-        None => expand_all_instances(tree_file, resolver),
+    let schemas = acacia_node::ScriptSchemas {
+        field_map,
+        script_fields: script_references,
     };
-    let (mut tree_file, instances) = expansion
-        .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
+    let (mut tree_file, instances) = acacia_node::expand_all_instances_with_schemas(
+        tree_file, resolver, schemas,
+    )
+    .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
     acacia_node::remap_expanded_script_references(&mut tree_file, &instances, script_references)
         .map_err(|error| {
             CliError::Other(format!(

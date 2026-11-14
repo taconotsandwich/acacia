@@ -83,7 +83,7 @@ public sealed partial class UICanvas : Component
         unsafe
         {
             FfiUiCanvas data = default;
-            UuidConvert.ToBigEndian(documentId, data.DocumentId);
+            UuidConvert.ToBigEndian(documentId, new Span<byte>(data.DocumentId, 16));
             data.RenderMode = (byte)mode;
             data.ScaleMode = (byte)scaleMode;
             data.TargetWindow = (targetWindow ?? WindowId.Primary).Value;
@@ -121,7 +121,7 @@ public sealed partial class UICanvas : Component
             var data = ReadData();
             unsafe
             {
-                return UuidConvert.FromBigEndian(data.DocumentId);
+                return UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.DocumentId, 16));
             }
         }
         set
@@ -130,7 +130,7 @@ public sealed partial class UICanvas : Component
             var data = ReadData();
             unsafe
             {
-                UuidConvert.ToBigEndian(value, data.DocumentId);
+                UuidConvert.ToBigEndian(value, new Span<byte>(data.DocumentId, 16));
             }
             WriteData(data);
         }
@@ -396,7 +396,7 @@ public sealed partial class UICanvas : Component
         RequireWorldSpacePlacement(mode, data.WorldPlacement);
         unsafe
         {
-            if (UuidConvert.FromBigEndian(data.DocumentId) == Guid.Empty)
+            if (UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.DocumentId, 16)) == Guid.Empty)
                 throw new InvalidOperationException("UICanvas document id must not be empty.");
         }
         if (!float.IsFinite(data.ReferenceResolutionX) ||

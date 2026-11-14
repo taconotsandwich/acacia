@@ -23,11 +23,13 @@ use acacia_scripting_core::glam::Vec3;
 // baked defaults - is asserted in [`fields`]; that the expansion resolves its
 // own support names rather than the author's is asserted in [`shadowing`].
 // The editor declaration attributes are asserted in [`editor`].
+mod collections;
 mod data;
 mod editor;
 mod field_access;
 mod fields;
 mod methods;
+mod nested;
 mod shadowing;
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
@@ -217,10 +219,11 @@ struct Spy {
 // --- Harness ---------------------------------------------------------------
 
 /// The number of `#[script]` types in this test binary - the ones declared
-/// above, the two name-shadowing scripts in [`shadowing`] and the method-table
-/// script in [`methods`]. Registration is per-binary, so every module's scripts
-/// land in the one record slice.
-const SCRIPT_COUNT: usize = 10;
+/// above, one each in [`nested`] and [`collections`], the two name-shadowing
+/// scripts in [`shadowing`] and the method-table script in [`methods`].
+/// Registration is per-binary, so every module's scripts land in the one
+/// record slice.
+const SCRIPT_COUNT: usize = 12;
 
 fn crate_name() -> &'static str {
     env!("CARGO_CRATE_NAME")

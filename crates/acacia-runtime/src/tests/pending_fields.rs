@@ -55,10 +55,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     acacia_scripting_core::PendingScriptFields::register(&mut world);
     let source = world.spawn();
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    let field_payload = test_authored_fields(&[(
-        "speed",
-        acacia_scripting_core::field_tlv::AuthoredValue::Float(7.5),
-    )]);
+    let field_payload = test_authored_fields(&[("speed", acacia_binary::Value::Float(7.5))]);
     pending.insert_authored_fields("Game.Scripts.Spawned".to_string(), field_payload.clone());
     world.add_component(source, pending);
 
@@ -175,6 +172,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
                 blob_size: 16,
                 blob_alignment: 16,
                 fields: vec![acacia_script_cs::field_map::FieldEntry {
+                    former_names: Vec::new(),
                     replication: Default::default(),
                     type_tag: acacia_script_cs::field_map::FIELD_TAG_ASSET_REF,
                     ecs_offset: 0,
@@ -199,7 +197,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
         SCRIPT_NAME.to_string(),
         test_authored_fields(&[(
             "MusicLoop",
-            acacia_scripting_core::field_tlv::AuthoredValue::Str(ASSET_ID.to_owned()),
+            acacia_binary::Value::String(ASSET_ID.to_owned()),
         )]),
     );
     world.add_component(entity, pending);

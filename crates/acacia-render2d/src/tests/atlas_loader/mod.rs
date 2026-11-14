@@ -20,7 +20,8 @@ fn loader_preserves_atlas_metadata_and_texture_dependency() {
         filter_mode: crate::sprite_asset::FilterMode::default(),
         alpha_mode: crate::sprite_asset::AlphaMode::default(),
     };
-    let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap());
+    let bytes =
+        acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap()).unwrap();
     let mut ctx = LoadContext::new(AssetId::new());
 
     let atlas = TextureAtlasLoader.load(&bytes, &mut ctx).unwrap();

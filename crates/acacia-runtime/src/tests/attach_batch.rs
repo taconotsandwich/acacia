@@ -207,6 +207,7 @@ fn attach_batch_field_blob(type_id: u64) -> acacia_scripting_core::field_map::Fi
             blob_size: 8,
             blob_alignment: 8,
             fields: vec![acacia_scripting_core::field_map::FieldEntry {
+                former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
@@ -274,6 +275,7 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     let reference_blob = acacia_scripting_core::field_map::FieldBlobEntry {
         network_schema_id: 0,
         fields: vec![acacia_scripting_core::field_map::FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
@@ -360,10 +362,11 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
 
     acacia_scripting_core::PendingScriptFields::register(&mut world);
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    let fields = acacia_scripting_core::field_tlv::encode_fields(&[(
+    let fields = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([(
         "Root".to_owned(),
-        acacia_scripting_core::field_tlv::AuthoredValue::Integer(1),
-    )]);
+        acacia_binary::Value::Integer(1),
+    )]))
+    .unwrap();
     pending.insert_authored_fields(ATTACH_BATCH_SCRIPT_A.to_owned(), fields.clone());
     pending.insert_authored_fields(ATTACH_BATCH_SCRIPT_B.to_owned(), fields);
     world.add_component(entity, pending);

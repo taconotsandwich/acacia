@@ -88,6 +88,7 @@ mod emit;
 mod inspector_attribute;
 mod parse;
 mod script_methods;
+mod serializable;
 
 use parse::{DataInput, ScriptInput};
 
@@ -103,9 +104,11 @@ pub fn script(attr: TokenStream, item: TokenStream) -> TokenStream {
     }
 }
 
-/// Mark a struct as a Rust data-asset type and auto-register it. Takes no
-/// arguments; requires `Default`, `Send`, `Sync`, and `'static`, but not
-/// `Clone`. Names are derived, not authored.
+/// Mark a struct as a Rust data-asset type and auto-register it. Takes only
+/// `name = "Game.Weapon"`, the canonical name of the managed data class that
+/// shares its assets; without it the name is the derived `<crate>::<Ident>`.
+/// The asset header is the name's last `.` segment. Requires `Default`,
+/// `Send`, `Sync`, and `'static`, but not `Clone`.
 #[proc_macro_attribute]
 pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr = proc_macro2::TokenStream::from(attr);
@@ -122,6 +125,16 @@ pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn script_methods(attr: TokenStream, item: TokenStream) -> TokenStream {
     script_methods::expand(attr.into(), item.into()).into()
+}
+
+/// Give a struct or unit enum a value-tree codec with the managed `[Serializable]`
+/// rules: `#[serializable(name = "Game.Inventory", version = 2,
+/// formerly_named("Game.Bag"), rename_all = "camelCase")]`. Fields take
+/// `#[formerly_named(..)]`, `#[key = ".."]`, `#[non_serialized]` and
+/// `#[via_serde]`; enum members take `#[formerly_named(..)]`.
+#[proc_macro_attribute]
+pub fn serializable(attr: TokenStream, item: TokenStream) -> TokenStream {
+    serializable::expand(attr.into(), item.into()).into()
 }
 
 /// Declare an inspector attribute: `#[inspector_attribute]` on a non-generic
@@ -262,8 +275,3 @@ pub fn asset_postprocessor(attr: TokenStream, item: TokenStream) -> TokenStream 
 }
 
 mod editor_window_state;
-
-#[proc_macro_attribute]
-pub fn editor_serializable(attr: TokenStream, item: TokenStream) -> TokenStream {
-    editor_window_state::serializable(attr.into(), item.into()).into()
-}

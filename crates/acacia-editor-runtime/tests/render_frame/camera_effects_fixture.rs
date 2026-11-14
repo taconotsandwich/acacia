@@ -25,12 +25,12 @@ pub(super) fn stage(root: &Path) -> (PathBuf, Vec<ImportedAsset>) {
         ImportedAsset {
             id: MESH.parse().unwrap(),
             type_name: acacia_mesh::Mesh::TYPE_NAME,
-            bytes: acacia_mesh::encode_mesh(&acacia_mesh::primitives::cube_mesh()),
+            bytes: acacia_mesh::encode_mesh(&acacia_mesh::primitives::cube_mesh()).unwrap(),
         },
         ImportedAsset {
             id: MATERIAL.parse().unwrap(),
             type_name: acacia_material::UnlitMaterial::TYPE_NAME,
-            bytes: acacia_binary::binary_value::encode(&Value::Table(material)),
+            bytes: acacia_binary::binary_value::encode(&Value::Table(material)).unwrap(),
         },
     ];
     let sources = [
@@ -46,7 +46,7 @@ pub(super) fn stage(root: &Path) -> (PathBuf, Vec<ImportedAsset>) {
         assets.push(ImportedAsset {
             id: id.parse::<AssetId>().unwrap(),
             type_name,
-            bytes: acacia_binary::binary_value::encode(&Value::Table(table)),
+            bytes: acacia_binary::binary_value::encode(&Value::Table(table)).unwrap(),
         });
     }
     let (project, assets) = stage_project_with(

@@ -105,7 +105,8 @@ fn the_game_view_in_play_shows_the_water_the_built_player_draws() {
             ImportedAsset {
                 id: id.parse().expect("water renderer asset id"),
                 type_name,
-                bytes: acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table)),
+                bytes: acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table))
+                    .unwrap(),
             }
         })
         .collect();

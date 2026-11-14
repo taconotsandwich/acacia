@@ -10,6 +10,7 @@ pub(crate) fn speed_field_map() -> FieldMapResource {
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                former_names: Vec::new(),
                 type_tag: 0,
                 replication: Default::default(),
                 ecs_offset: 0,

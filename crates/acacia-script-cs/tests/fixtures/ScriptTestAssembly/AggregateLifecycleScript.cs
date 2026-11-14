@@ -68,7 +68,7 @@ public sealed class AggregatePrivateDefaults
     [NonSerialized] private int _sentinel = 41;
     [SerializeField] private int _value = 12;
 
-    private AggregatePrivateDefaults()
+    internal AggregatePrivateDefaults()
     {
     }
 

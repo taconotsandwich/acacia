@@ -49,6 +49,9 @@ public partial class SourceGeneratorTests
             CompareDescriptorCatalog(
                 [descriptor],
                 [correct with { Category = "Other" }]));
+        Assert.Equal(
+            ["descriptor contains duplicate rule ACACIA_TEST_001"],
+            CompareDescriptorCatalog([descriptor, descriptor], [correct]));
     }
 
     private static IReadOnlyList<DiagnosticDescriptor> CollectDescriptors(Assembly assembly)
@@ -157,12 +160,11 @@ public partial class SourceGeneratorTests
         IReadOnlyList<ReleaseRule> rules)
     {
         var errors = new List<string>();
-        IReadOnlyDictionary<string, DiagnosticDescriptor> descriptorById =
-            UniqueById(
-                descriptors,
-                descriptor => descriptor.Id,
-                "descriptor",
-                errors);
+        UniqueById(
+            descriptors,
+            descriptor => descriptor.Id,
+            "descriptor",
+            errors);
         IReadOnlyDictionary<string, ReleaseRule> ruleById =
             UniqueById(
                 rules,
@@ -170,8 +172,9 @@ public partial class SourceGeneratorTests
                 "analyzer release catalog rule",
                 errors);
 
-        foreach ((string id, DiagnosticDescriptor descriptor) in descriptorById)
+        foreach (DiagnosticDescriptor descriptor in descriptors)
         {
+            string id = descriptor.Id;
             if (!ruleById.TryGetValue(id, out ReleaseRule? rule))
             {
                 errors.Add($"descriptor {id} is absent from the analyzer release catalog");
@@ -191,7 +194,7 @@ public partial class SourceGeneratorTests
         }
         foreach (string id in ruleById.Keys)
         {
-            if (!descriptorById.ContainsKey(id))
+            if (!descriptors.Any(descriptor => descriptor.Id == id))
             {
                 errors.Add($"analyzer release catalog contains retired or unknown rule {id}");
             }

@@ -30,102 +30,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static bool TrySerializeDescriptorDefaultOperation(
-            IOperation operation,
-            ITypeSymbol targetType,
-            out string json)
-        {
-            operation = UnwrapDefaultOperation(operation);
-
-            if (operation is IDefaultValueOperation)
-            {
-                if (IsSerializableStructType(targetType))
-                    return TrySerializeAggregateZero(targetType, descriptorValues: true, out json);
-                return TrySerializeDescriptorZero(targetType, out json);
-            }
-
-            if (operation.ConstantValue.HasValue)
-                return TrySerializeDescriptorConstant(operation.ConstantValue.Value, targetType, out json);
-
-            if (targetType.SpecialType == SpecialType.System_String &&
-                operation is IFieldReferenceOperation stringField &&
-                stringField.Field.IsStatic &&
-                stringField.Field.Name == "Empty" &&
-                stringField.Field.ContainingType.SpecialType == SpecialType.System_String)
-            {
-                json = "\"\"";
-                return true;
-            }
-
-            if (TrySerializeKnownNumericsValue(operation, targetType, out json))
-                return true;
-
-            if (IsSerializableStructType(targetType) &&
-                TrySerializeAggregateValue(operation, targetType, descriptorValues: true, out json))
-            {
-                return true;
-            }
-
-            if (operation is ICollectionExpressionOperation collectionExpression)
-            {
-                return TrySerializeCollectionExpression(
-                    collectionExpression,
-                    targetType,
-                    descriptorValues: true,
-                    out json);
-            }
-
-            if (targetType is IArrayTypeSymbol arrayType)
-            {
-                if (operation is IArrayInitializerOperation arrayInitializer)
-                    return TrySerializeDescriptorSequence(
-                        arrayInitializer.ElementValues,
-                        arrayType.ElementType,
-                        out json);
-
-                if (operation is IArrayCreationOperation arrayCreation)
-                    return TrySerializeDescriptorArrayCreation(arrayCreation, arrayType, out json);
-                if (operation is IInvocationOperation invocation &&
-                    invocation.TargetMethod.Name == "Empty" &&
-                    invocation.TargetMethod.ContainingType.SpecialType == SpecialType.System_Array &&
-                    invocation.Arguments.Length == 0)
-                {
-                    json = "[]";
-                    return true;
-                }
-            }
-
-            if (IsListType(targetType, out ITypeSymbol? elementType) &&
-                operation is IObjectCreationOperation listCreation)
-            {
-                return TrySerializeDescriptorListCreation(listCreation, elementType!, out json);
-            }
-
-            if (IsDictionaryType(targetType, out ITypeSymbol? keyType, out ITypeSymbol? valueType) &&
-                operation is IObjectCreationOperation dictionaryCreation)
-            {
-                return TrySerializeDictionaryCreation(
-                    dictionaryCreation,
-                    keyType!,
-                    valueType!,
-                    descriptorValues: true,
-                    out json);
-            }
-
-            if (IsHashSetType(targetType, out ITypeSymbol? setElementType) &&
-                operation is IObjectCreationOperation hashSetCreation)
-            {
-                return TrySerializeHashSetCreation(
-                    hashSetCreation,
-                    setElementType!,
-                    descriptorValues: true,
-                    out json);
-            }
-
-            json = string.Empty;
-            return false;
-        }
-
         private static bool TrySerializeAggregateValue(
             IOperation operation,
             ITypeSymbol targetType,
@@ -135,6 +39,7 @@ namespace Acacia.SourceGenerator
             if (targetType is not INamedTypeSymbol aggregateType ||
                 operation.SemanticModel?.Compilation is not Compilation compilation ||
                 !TryAnalyzeAggregateType(
+                    compilation.Assembly,
                     aggregateType,
                     collectionRole: true,
                     aggregateType.Name,
@@ -173,7 +78,7 @@ namespace Acacia.SourceGenerator
                 if (i > 0)
                     builder.Append(',');
                 string path = string.Join(".", leaves[i].RelativePath);
-                builder.Append(JsonString(path));
+                builder.Append(GeneratorStrings.JsonString(path));
                 builder.Append(':');
                 FieldDefaultInfo value = defaults[path];
                 string? encoded = descriptorValues
@@ -192,12 +97,14 @@ namespace Acacia.SourceGenerator
         }
 
         private static bool TrySerializeAggregateZero(
+            IAssemblySymbol consumer,
             ITypeSymbol targetType,
             bool descriptorValues,
             out string json)
         {
             if (targetType is not INamedTypeSymbol aggregateType ||
                 !TryAnalyzeAggregateType(
+                    consumer,
                     aggregateType,
                     collectionRole: true,
                     aggregateType.Name,
@@ -215,10 +122,10 @@ namespace Acacia.SourceGenerator
                 if (i > 0)
                     builder.Append(',');
                 AggregateLeafInfo leaf = leaves[i];
-                builder.Append(JsonString(string.Join(".", leaf.RelativePath)));
+                builder.Append(GeneratorStrings.JsonString(string.Join(".", leaf.RelativePath)));
                 builder.Append(':');
                 if (descriptorValues &&
-                    TrySerializeDescriptorZero(leaf.Field.Type, out string descriptorZero))
+                    TrySerializeDescriptorZero(consumer, leaf.Field.Type, out string descriptorZero))
                 {
                     builder.Append(descriptorZero);
                 }
@@ -253,7 +160,7 @@ namespace Acacia.SourceGenerator
                         TrySerializeConstant(value, enumType.EnumUnderlyingType!, out string valueJson) &&
                         memberJson == valueJson)
                     {
-                        json = JsonString(member.Name);
+                        json = GeneratorStrings.JsonString(member.Name);
                         return true;
                     }
                 }
@@ -269,7 +176,7 @@ namespace Acacia.SourceGenerator
                     json = string.Empty;
                     return false;
                 }
-                json = JsonString(character.ToString());
+                json = GeneratorStrings.JsonString(character.ToString());
                 return true;
             }
 
@@ -277,7 +184,7 @@ namespace Acacia.SourceGenerator
             {
                 ulong number = Convert.ToUInt64(value, CultureInfo.InvariantCulture);
                 json = number > long.MaxValue
-                    ? JsonString(number.ToString(CultureInfo.InvariantCulture))
+                    ? GeneratorStrings.JsonString(number.ToString(CultureInfo.InvariantCulture))
                     : number.ToString(CultureInfo.InvariantCulture);
                 return true;
             }
@@ -285,10 +192,10 @@ namespace Acacia.SourceGenerator
             return TrySerializeConstant(value, targetType, out json);
         }
 
-        private static bool TrySerializeDescriptorZero(ITypeSymbol type, out string json)
+        private static bool TrySerializeDescriptorZero(IAssemblySymbol consumer, ITypeSymbol type, out string json)
         {
             if (IsSerializableStructType(type))
-                return TrySerializeAggregateZero(type, descriptorValues: true, out json);
+                return TrySerializeAggregateZero(consumer, type, descriptorValues: true, out json);
             if (type.IsReferenceType || type is IArrayTypeSymbol)
             {
                 json = string.Empty;
@@ -298,110 +205,11 @@ namespace Acacia.SourceGenerator
                 return TrySerializeDescriptorConstant(0, type, out json);
             if (type.SpecialType == SpecialType.System_Char)
             {
-                json = JsonString("\0");
+                json = GeneratorStrings.JsonString("\0");
                 return true;
             }
             json = GetCSharpDefaultValueJson(type);
             return json != "null";
-        }
-
-        private static bool TrySerializeDescriptorArrayCreation(
-            IArrayCreationOperation creation,
-            IArrayTypeSymbol arrayType,
-            out string json)
-        {
-            if (creation.Initializer != null)
-                return TrySerializeDescriptorSequence(
-                    creation.Initializer.ElementValues, arrayType.ElementType, out json);
-
-            if (creation.DimensionSizes.Length == 1)
-            {
-                IOperation dimension = UnwrapDefaultOperation(creation.DimensionSizes[0]);
-                if (dimension.ConstantValue.HasValue && dimension.ConstantValue.Value != null)
-                {
-                    int length;
-                    try
-                    {
-                        length = Convert.ToInt32(dimension.ConstantValue.Value, CultureInfo.InvariantCulture);
-                    }
-                    catch (Exception)
-                    {
-                        json = string.Empty;
-                        return false;
-                    }
-                    if (length >= 0 && length <= 65536)
-                    {
-                        if (length == 0)
-                        {
-                            json = "[]";
-                            return true;
-                        }
-                        if (TrySerializeDescriptorZero(arrayType.ElementType, out string element))
-                        {
-                            json = "[" + string.Join(",", Enumerable.Repeat(element, length)) + "]";
-                            return true;
-                        }
-                    }
-                }
-            }
-            json = string.Empty;
-            return false;
-        }
-
-        private static bool TrySerializeDescriptorListCreation(
-            IObjectCreationOperation creation,
-            ITypeSymbol elementType,
-            out string json)
-        {
-            if (creation.Initializer != null && creation.Initializer.Initializers.Length > 0)
-            {
-                var elements = new List<IOperation>();
-                foreach (IOperation initializer in creation.Initializer.Initializers)
-                {
-                    if (initializer is not IInvocationOperation addCall || addCall.Arguments.Length != 1)
-                    {
-                        json = string.Empty;
-                        return false;
-                    }
-                    elements.Add(addCall.Arguments[0].Value);
-                }
-                return TrySerializeDescriptorSequence(elements, elementType, out json);
-            }
-            if (creation.Arguments.Length == 0 ||
-                (creation.Arguments.Length == 1 &&
-                 creation.Arguments[0].Parameter?.Type.SpecialType == SpecialType.System_Int32))
-            {
-                json = "[]";
-                return true;
-            }
-            if (creation.Arguments.Length == 1)
-            {
-                IOperation source = UnwrapDefaultOperation(creation.Arguments[0].Value);
-                if (source is IArrayCreationOperation arrayCreation && arrayCreation.Initializer != null)
-                    return TrySerializeDescriptorSequence(
-                        arrayCreation.Initializer.ElementValues, elementType, out json);
-            }
-            json = string.Empty;
-            return false;
-        }
-
-        private static bool TrySerializeDescriptorSequence(
-            IEnumerable<IOperation> elements,
-            ITypeSymbol elementType,
-            out string json)
-        {
-            var values = new List<string>();
-            foreach (IOperation element in elements)
-            {
-                if (!TrySerializeDescriptorDefaultOperation(element, elementType, out string value))
-                {
-                    json = string.Empty;
-                    return false;
-                }
-                values.Add(value);
-            }
-            json = "[" + string.Join(",", values) + "]";
-            return true;
         }
 
         private static bool TrySerializeConstant(object? value, ITypeSymbol targetType, out string json)
@@ -429,7 +237,7 @@ namespace Acacia.SourceGenerator
                         {
                             if (!IsWellFormedUtf16(text))
                                 break;
-                            json = JsonString(text);
+                            json = GeneratorStrings.JsonString(text);
                             return true;
                         }
                         break;

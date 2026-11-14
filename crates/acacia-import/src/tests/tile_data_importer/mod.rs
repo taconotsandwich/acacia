@@ -35,7 +35,8 @@ fn passes_through_canonical_tile_data() {
         ],
     )
     .expect("three cells fill a 3x1 rectangle")
-    .to_bytes();
+    .to_bytes()
+    .unwrap();
     fs::write(&source, &bytes).expect("write source");
 
     let ctx = make_ctx(&cache_dir, &source);

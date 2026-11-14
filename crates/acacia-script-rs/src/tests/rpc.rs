@@ -27,7 +27,9 @@ impl DeserializeFields for RpcActor {
 }
 
 impl ScriptRpcMethods for RpcActor {
-    const RPC_METHODS: &'static [ScriptRpcMethod] = &[];
+    fn rpc_methods() -> &'static [ScriptRpcMethod] {
+        &[]
+    }
 
     fn invoke_rpc(
         &mut self,

@@ -15,6 +15,7 @@ host = ["dep:acacia-dylib", "acacia-dylib/library"]
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d"], optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"], optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
+acacia-binary = { path = "../acacia-binary" }
 glam.workspace = true
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-ui-api = { path = "../acacia-ui-api" }

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using static Acacia.Engine.Serialization.ScriptReferenceWireEncoding;
 
 namespace Acacia.Engine;
 public static partial class ScriptReferenceRuntime
@@ -273,21 +274,12 @@ public static partial class ScriptReferenceRuntime
                 "RID fields cannot use generic fixed-value access; reads must use the RID helper and writes must use validated reference mutation APIs.");
         }
 
-        int expectedWidth = serializedTypeTag switch
+        if (!TryGetFixedWidth(serializedTypeTag, out int expectedWidth))
         {
-            FixedTagBool or FixedTagU8 or FixedTagI8 => 1,
-            FixedTagI16 or FixedTagU16 or FixedTagChar => 2,
-            FixedTagF32 or FixedTagI32 or FixedTagU32 => 4,
-            FixedTagF64 or FixedTagI64 or FixedTagU64 or FixedTagVector2 => 8,
-            FixedTagVector3 => 12,
-            FixedTagVector4 or
-                FixedTagQuaternion or
-                FixedTagAssetReference or
-                FixedTagNodeReference => 16,
-            _ => throw new ArgumentOutOfRangeException(
+            throw new ArgumentOutOfRangeException(
                 nameof(serializedTypeTag),
-                $"Serialized type tag {serializedTypeTag} is not a supported fixed value tag."),
-        };
+                $"Serialized type tag {serializedTypeTag} is not a supported fixed value tag.");
+        }
         int actualWidth = Unsafe.SizeOf<T>();
         if (actualWidth != expectedWidth)
         {
@@ -347,5 +339,6 @@ public static partial class ScriptReferenceRuntime
                 WarningSink = static message => Debug.LogWarningAlways(message, "ScriptReference");
             }
         }
+        ResetForeignReferences();
     }
 }

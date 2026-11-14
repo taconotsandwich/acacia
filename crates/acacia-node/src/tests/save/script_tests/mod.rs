@@ -77,6 +77,7 @@ fn save_rejects_unencodable_pending_scripts_without_reference_tables() {
                     blob_size: 4,
                     blob_alignment: 4,
                     fields: vec![FieldEntry {
+                        former_names: Vec::new(),
                         replication: Default::default(),
                         type_tag: 0,
                         ecs_offset: 0,
@@ -136,6 +137,7 @@ fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
         blob_alignment: 1,
         fields: vec![],
         dynamic_fields: vec![DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,
@@ -217,6 +219,7 @@ fn save_rejects_fixed_fields_that_cannot_be_encoded() {
         blob_size: 8,
         blob_alignment: 8,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
@@ -449,12 +452,14 @@ fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "speed".to_string(),
         }],
         dynamic_fields: vec![DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,

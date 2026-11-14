@@ -65,6 +65,23 @@ pub(super) fn parse_field_path(path: &str) -> Option<Vec<FieldPathSeg>> {
     }
 }
 
+/// Render `segments` in the syntax [`parse_field_path`] reads.
+pub(super) fn format_field_path(segments: &[FieldPathSeg]) -> String {
+    let mut path = String::new();
+    for segment in segments {
+        match segment {
+            FieldPathSeg::Key(key) => {
+                if !path.is_empty() {
+                    path.push('.');
+                }
+                path.push_str(key);
+            }
+            FieldPathSeg::Index(index) => path.push_str(&format!("[{index}]")),
+        }
+    }
+    path
+}
+
 /// Walk a field's declared [`FieldType`] alongside the trailing path segments to
 /// find the leaf value's type, so nested edits parse against the right type.
 /// `None` if the path does not match the type's shape.

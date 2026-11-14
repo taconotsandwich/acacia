@@ -1,9 +1,10 @@
+using System.Runtime.InteropServices;
 using Acacia.Engine.Serialization;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public class DataAssetTests
+public partial class DataAssetTests
 {
     [Fact]
     public void AcaciaData_AssetId_DefaultsToEmpty()
@@ -52,33 +53,30 @@ public class DataAssetTests
     }
 
     [Fact]
-    public void TomlReader_RoundTrip_PopulateFields()
+    public void DataValueReader_RejectsMalformedRuntimeDataShapes()
     {
-        var toml = "type = \"TestDataAsset\"\nDamage = 25.0\nLevel = 3\nName = \"Sword\"";
-        var (typeName, fields) = TomlReader.Parse(toml);
-
-        Assert.Equal("TestDataAsset", typeName);
-
-        var instance = new TestDataAsset();
-        if (fields.TryGetValue("Damage", out var d)) instance.Damage = Convert.ToSingle(d);
-        if (fields.TryGetValue("Level", out var l)) instance.Level = Convert.ToInt32(l);
-        if (fields.TryGetValue("Name", out var n)) instance.Name = Convert.ToString(n) ?? "";
-
-        Assert.Equal(25.0f, instance.Damage);
-        Assert.Equal(3, instance.Level);
-        Assert.Equal("Sword", instance.Name);
+        Assert.Throws<FormatException>(() => DataValueReader.ToVector3(new List<object> { 1L, 2L }));
     }
 
     [Fact]
-    public void TomlReader_RejectsMalformedRuntimeDataShapes()
+    public void ToVector3_FromArray()
     {
-        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\ntype = \"B\""));
-        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nDamage = 1\nDamage = 2"));
-        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\" extra"));
-        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nvalues = [1,,2]"));
-        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nvalue = NaN"));
-        Assert.Throws<FormatException>(() => DataValueReader.ToVector3(new List<object> { 1L, 2L }));
-        Assert.Throws<FormatException>(() => DataValueReader.ToStringArray(new List<object> { 1L }));
+        var list = new List<object> { 1.0, 2.0, 3.0 };
+        var v = DataValueReader.ToVector3(list);
+        Assert.Equal(1.0f, v.X);
+        Assert.Equal(2.0f, v.Y);
+        Assert.Equal(3.0f, v.Z);
+    }
+
+    [Fact]
+    public void ToQuaternion_FromArray()
+    {
+        var list = new List<object> { 0.0, 0.0, 0.0, 1.0 };
+        var q = DataValueReader.ToQuaternion(list);
+        Assert.Equal(0.0f, q.X);
+        Assert.Equal(0.0f, q.Y);
+        Assert.Equal(0.0f, q.Z);
+        Assert.Equal(1.0f, q.W);
     }
 
     [Theory]
@@ -211,33 +209,56 @@ public class DataAssetTests
         Assert.Equal(9, asset.ores[1].block);
     }
 
-    [Fact]
-    public void Load_UnknownNestedField_ThrowsLoudly()
+    [Theory]
+    [InlineData("[atlas]\ncolumns = 4\nbogus = 3\n", "atlas.bogus", "unknown key.")]
+    [InlineData("atlas = 5\n", "atlas", "Expected a table, found an integer.")]
+    [InlineData("[[blocks]]\nid = 1\n[[blocks]]\nid = \"two\"\n", "blocks[1].id", "Expected an integer, found the string 'two'.")]
+    [InlineData("weights = [1.0, \"x\"]\n", "weights[1]", "Expected a number, found the string 'x'.")]
+    [InlineData("bogus = 3\n", "bogus", "unknown key.")]
+    public void Load_ABadValueNamesItsFieldPath(string body, string path, string detail)
     {
         DataBridge.ClearCache();
-        var id = AssetId.New();
-        // `bogus` is not a field on AtlasGrid -> loud error from RequireKnownTableKeys, no silent skip.
-        var toml =
-            "type = \"NestedDataAsset\"\n" +
-            "[atlas]\n" +
-            "columns = 4\n" +
-            "bogus = 3\n";
-        Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
+        var toml = "type = \"NestedDataAsset\"\n" + body;
+
+        var error = Assert.Throws<TreeValueException>(
+            () => DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml)));
+
+        Assert.Equal(path, error.Path);
+        Assert.Equal(detail, error.Detail);
     }
 
     [Fact]
-    public void Load_ScalarWhereTableExpected_ThrowsLoudly()
+    public void InvokeLoadDataAsset_ReportsTheFieldPathToTheNativeCaller()
     {
+        if (!NativeLoadErrorsAvailable())
+            return;
         DataBridge.ClearCache();
         var id = AssetId.New();
-        // `atlas` authored as a scalar, not a [table] -> loud error from ToTable.
-        var toml =
-            "type = \"NestedDataAsset\"\n" +
-            "atlas = 5\n";
-        Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
+
+        int status = InvokeLoad(id, "type = \"NestedDataAsset\"\n[[blocks]]\nid = 1.5\n");
+
+        Assert.Equal(-2, status);
+        Assert.Equal("blocks[0].id: Expected an integer, found the number 1.5.", NativeErrors.TakeLastError());
+        Assert.Null(DataBridge.GetCached(id));
     }
+
+    [Fact]
+    public void InvokeLoadDataAsset_NamesATypeWithoutARegistration()
+    {
+        if (!NativeLoadErrorsAvailable())
+            return;
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+
+        Assert.Equal(-1, InvokeLoad(id, "type = \"MissingDataAsset\"\n"));
+        Assert.Equal("No managed data type 'MissingDataAsset' is registered.", NativeErrors.TakeLastError());
+    }
+
+    private static bool NativeLoadErrorsAvailable() => NativeFfiFixture.IsAvailable(
+        "data.load-error",
+        "acacia_data_report_load_error",
+        "acacia_get_last_error",
+        "acacia_clear_error");
 
     // ---- Native-serde data types must pass through the managed pre-cache without aborting ----
 
@@ -275,6 +296,25 @@ public class DataAssetTests
         Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
         Assert.IsType<InputActionMapAsset>(DataBridge.GetCached(id));
     }
+
+    private static int InvokeLoad(AssetId id, string toml)
+    {
+        byte[] name = System.Text.Encoding.UTF8.GetBytes(id.ToString());
+        byte[] payload = TestDataPayload.Encode(toml);
+        nint namePtr = Marshal.AllocHGlobal(name.Length);
+        nint payloadPtr = Marshal.AllocHGlobal(payload.Length);
+        try
+        {
+            Marshal.Copy(name, 0, namePtr, name.Length);
+            Marshal.Copy(payload, 0, payloadPtr, payload.Length);
+            return DataBridge.InvokeLoadDataAsset(namePtr, name.Length, typeId: 0, payloadPtr, payload.Length);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(payloadPtr);
+            Marshal.FreeHGlobal(namePtr);
+        }
+    }
 }
 
 // Test-only concrete AcaciaData subclass. The source generator runs against the test assembly
@@ -297,6 +337,7 @@ public class NestedDataAsset : AcaciaData
     public List<BlockRecord>? blocks;
 }
 
+[Serializable]
 public class AtlasGrid
 {
     public int columns = 1;
@@ -304,6 +345,7 @@ public class AtlasGrid
     public float uv_inset;
 }
 
+[Serializable]
 public class BlockRecord
 {
     public int id;
@@ -316,6 +358,7 @@ public class NestedArrayDataAsset : AcaciaData
     public OreRule[]? ores;
 }
 
+[Serializable]
 public class OreRule
 {
     public int block;

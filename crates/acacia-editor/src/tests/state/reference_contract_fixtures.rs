@@ -38,6 +38,7 @@ pub(super) fn direct_dynamic_field(
     element_layout: Vec<AggregateLeaf>,
 ) -> DynamicFieldEntry {
     DynamicFieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         kind,
         element_tag,
@@ -91,18 +92,21 @@ pub(super) fn direct_reference_type_entry(full_name: &str, marker: u8) -> Refere
             blob_alignment: 8,
             fields: vec![
                 FieldEntry {
+                    former_names: Vec::new(),
                     replication: Default::default(),
                     type_tag: DYNAMIC_TAG_U8,
                     ecs_offset: 0,
                     name: "First".to_string(),
                 },
                 FieldEntry {
+                    former_names: Vec::new(),
                     replication: Default::default(),
                     type_tag: DYNAMIC_TAG_U8,
                     ecs_offset: 1,
                     name: "Second".to_string(),
                 },
                 FieldEntry {
+                    former_names: Vec::new(),
                     replication: Default::default(),
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 8,
@@ -200,10 +204,12 @@ pub(super) fn direct_reference_owner_layout(full_name: &str) -> FieldBlobEntry {
             AggregateLeaf {
                 path: "Holder.Target".to_string(),
                 tag: FIELD_TAG_REFERENCE_RID,
+                former_names: Vec::new(),
             },
             AggregateLeaf {
                 path: "Weight".to_string(),
                 tag: 1,
+                former_names: Vec::new(),
             },
         ],
     );
@@ -225,6 +231,7 @@ pub(super) fn direct_reference_owner_layout(full_name: &str) -> FieldBlobEntry {
             .into_iter()
             .enumerate()
             .map(|(index, name)| FieldEntry {
+                former_names: Vec::new(),
                 replication: Default::default(),
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: (index * 8) as u16,

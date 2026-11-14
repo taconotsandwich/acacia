@@ -62,7 +62,7 @@ use crate::access::{
     EventAccessRegistry, EventAccessor, ResourceAccessRegistry, ResourceAccessor, event_name,
     resource_name,
 };
-use crate::ctx::{AssetSeam, CommandSeam};
+use crate::ctx::{AssetSeam, CommandSeam, PersistenceSeam};
 
 /// Resolves a Rust component type to its host-issued [`ComponentTypeId`] by
 /// component name, caching the result per Rust type.
@@ -326,6 +326,7 @@ pub struct ScriptSeams {
     events: EventIds,
     commands: CommandSeam,
     assets: AssetSeam,
+    persistence: PersistenceSeam,
 }
 
 impl ScriptSeams {
@@ -338,6 +339,7 @@ impl ScriptSeams {
             events: EventIds::new(events),
             commands: CommandSeam::local(),
             assets: AssetSeam::default(),
+            persistence: PersistenceSeam::default(),
         }
     }
 
@@ -363,6 +365,14 @@ impl ScriptSeams {
     /// the `assets` feature, to no table at all.
     pub fn with_assets(mut self, assets: AssetSeam) -> Self {
         self.assets = assets;
+        self
+    }
+
+    /// Point the save and options operations at `persistence`, the seam of the
+    /// image that owns the world's persistence store. Left alone, seams reach
+    /// no store.
+    pub fn with_persistence(mut self, persistence: PersistenceSeam) -> Self {
+        self.persistence = persistence;
         self
     }
 
@@ -392,6 +402,12 @@ impl ScriptSeams {
     pub fn assets(&self) -> &AssetSeam {
         &self.assets
     }
+
+    /// The persistence seam: the image that owns the save and options store
+    /// these seams write through.
+    pub fn persistence(&self) -> &PersistenceSeam {
+        &self.persistence
+    }
 }
 
 impl Default for ScriptSeams {
@@ -405,6 +421,7 @@ impl Default for ScriptSeams {
             events: EventIds::default(),
             commands: CommandSeam::local(),
             assets: AssetSeam::default(),
+            persistence: PersistenceSeam::default(),
         }
     }
 }

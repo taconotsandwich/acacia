@@ -2,8 +2,8 @@
 // surface and emits NetworkRegistration.g.cs:
 //
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
-//     matching the Rust derive in acacia-net-derive) plus Encode/Decode
+//     generate a {Type}_Net helper with MessageTypeId (the type id of the
+//     canonical type name) plus Encode/Decode
 //     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
@@ -20,11 +20,9 @@
 //     metadata; the sibling Network-static-API exposes the runtime helpers
 //     that consult NetworkRegistration.SideForMethod(...) at the call site.
 //
-// MessageTypeId computation: xxh3_64 of "{Namespace}::{TypeName}" -- this
-// matches the convention documented in crates/acacia-net/src/ffi.rs
-// (the "Convention for C# types" subsection of the MessageTypeId section)
-// and what core/message.rs:MessageTypeId::from_path produces for the Rust
-// derive when its module_path!() matches.
+// MessageTypeId computation: xxh64 (seed 0) of the canonical type name
+// (GeneratorTypes.CanonicalName, e.g. "Game.Combat.RequestFire"), the same
+// hash Rust's MessageTypeId::from_path applies to "{module_path}::{TypeName}".
 
 using System.Collections.Generic;
 using System.Linq;
@@ -41,12 +39,11 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        public readonly struct MessageEntry");
             sb.AppendLine("        {");
             sb.AppendLine("            public readonly ulong TypeId;");
-            sb.AppendLine("            public readonly string PathName;");
             sb.AppendLine("            public readonly string TypeFullName;");
             sb.AppendLine("            public readonly byte DefaultChannel;");
             sb.AppendLine("            public readonly byte MessageKind; // 0=NetMessage, 1=ServerRpc, 2=ClientRpc");
-            sb.AppendLine("            public MessageEntry(ulong typeId, string pathName, string typeFullName, byte channel, byte kind)");
-            sb.AppendLine("            { TypeId = typeId; PathName = pathName; TypeFullName = typeFullName; DefaultChannel = channel; MessageKind = kind; }");
+            sb.AppendLine("            public MessageEntry(ulong typeId, string typeFullName, byte channel, byte kind)");
+            sb.AppendLine("            { TypeId = typeId; TypeFullName = typeFullName; DefaultChannel = channel; MessageKind = kind; }");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        public readonly struct RpcEntry");
@@ -87,7 +84,7 @@ namespace Acacia.SourceGenerator
                     NetMessageKind.ClientRpcType => (byte)2,
                     _ => (byte)0,
                 };
-                sb.AppendLine($"            new MessageEntry(0x{m.MessageTypeId:X16}UL, \"{Escape(m.PathName)}\", \"{Escape(m.FullyQualifiedName)}\", {channel}, {kind}),");
+                sb.AppendLine($"            new MessageEntry(0x{m.MessageTypeId:X16}UL, \"{GeneratorStrings.LiteralBody(m.FullyQualifiedName)}\", {channel}, {kind}),");
             }
             sb.AppendLine("        };");
             sb.AppendLine();
@@ -116,7 +113,7 @@ namespace Acacia.SourceGenerator
                             _ => (byte)255,
                         };
                     }
-                    sb.AppendLine($"            new RpcEntry(0x{r.DispatchId:X16}UL, \"{Escape(s.FullyQualifiedName)}\", \"{Escape(r.MethodName)}\", {direction}, {target}),");
+                    sb.AppendLine($"            new RpcEntry(0x{r.DispatchId:X16}UL, \"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", \"{GeneratorStrings.LiteralBody(r.MethodName)}\", {direction}, {target}),");
                 }
             }
             sb.AppendLine("        };");
@@ -127,7 +124,7 @@ namespace Acacia.SourceGenerator
             {
                 if (s.SideRestriction == null) continue;
                 byte side = s.SideRestriction == NetworkSide.Server ? (byte)0 : (byte)1;
-                sb.AppendLine($"            new SideRestriction(\"{Escape(s.FullyQualifiedName)}\", {side}),");
+                sb.AppendLine($"            new SideRestriction(\"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", {side}),");
             }
             sb.AppendLine("        };");
             sb.AppendLine();
@@ -138,7 +135,7 @@ namespace Acacia.SourceGenerator
                 foreach (SideMethodInfo m in s.SideMethods)
                 {
                     byte side = m.Side == NetworkSide.Server ? (byte)0 : (byte)1;
-                    sb.AppendLine($"            new SideMethodEntry(\"{Escape(s.FullyQualifiedName)}\", \"{Escape(m.MethodName)}\", {side}),");
+                    sb.AppendLine($"            new SideMethodEntry(\"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", \"{GeneratorStrings.LiteralBody(m.MethodName)}\", {side}),");
                 }
             }
             sb.AppendLine("        };");
@@ -202,7 +199,7 @@ namespace Acacia.SourceGenerator
             {
                 string helperName = m.SimpleName + "_Net";
                 sb.AppendLine($"        /// <summary>");
-                sb.AppendLine($"        /// Encode + transmit <see cref=\"{m.FullyQualifiedName}\"/> via the raw-bytes FFI path.");
+                sb.AppendLine($"        /// Encode + transmit <see cref=\"{m.CodeQualifiedName}\"/> via the raw-bytes FFI path.");
                 sb.AppendLine($"        /// </summary>");
                 sb.AppendLine($"        internal static uint Send(ulong connection, in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
                 sb.AppendLine("        {");
@@ -210,7 +207,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"            return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine.Networking.ClientId(connection), global::Acacia.Engine.Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);");
                 sb.AppendLine("        }");
                 sb.AppendLine();
-                sb.AppendLine($"        /// <summary>Broadcast <see cref=\"{m.FullyQualifiedName}\"/> to all peers.</summary>");
+                sb.AppendLine($"        /// <summary>Broadcast <see cref=\"{m.CodeQualifiedName}\"/> to all peers.</summary>");
                 sb.AppendLine($"        internal static uint Broadcast(in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
                 sb.AppendLine("        {");
                 sb.AppendLine($"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);");
@@ -262,8 +259,8 @@ namespace Acacia.SourceGenerator
         {
             string helperName = m.SimpleName + "_Net";
             sb.AppendLine($"    /// <summary>");
-            sb.AppendLine($"    /// Generated codec for <see cref=\"{m.FullyQualifiedName}\"/>.");
-            sb.AppendLine($"    /// MessageTypeId = xxh3-64(\"{m.PathName}\").");
+            sb.AppendLine($"    /// Generated codec for <see cref=\"{m.CodeQualifiedName}\"/>.");
+            sb.AppendLine($"    /// MessageTypeId = xxh64(\"{GeneratorStrings.EscapeXml(m.FullyQualifiedName)}\").");
             sb.AppendLine($"    /// </summary>");
             sb.AppendLine($"    internal static class {helperName}");
             sb.AppendLine("    {");
@@ -274,7 +271,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            PostcardWriter w = new PostcardWriter(64);");
             foreach (NetFieldInfo f in m.Fields)
             {
-                sb.AppendLine("            " + EmitEncodeStatement("w", "message." + f.Name, f, indent: ""));
+                sb.AppendLine("            " + EmitEncodeStatement("w", "message." + f.Name, f.Type, f.Name));
             }
             sb.AppendLine("            return w.ToArray();");
             sb.AppendLine("        }");
@@ -285,73 +282,13 @@ namespace Acacia.SourceGenerator
             sb.AppendLine($"            {m.CodeQualifiedName} result = default!;");
             foreach (NetFieldInfo f in m.Fields)
             {
-                sb.AppendLine("            " + EmitDecodeStatement("r", "result." + f.Name, f, indent: ""));
+                sb.AppendLine("            " + EmitDecodeStatement("r", "result." + f.Name, f.Type));
             }
             sb.AppendLine("            if (!r.IsExhausted)");
-            sb.AppendLine($"                throw new global::System.InvalidOperationException(\"PostcardReader: trailing bytes after {Escape(m.FullyQualifiedName)}.\");");
+            sb.AppendLine($"                throw new global::System.InvalidOperationException(\"PostcardReader: trailing bytes after {GeneratorStrings.LiteralBody(m.FullyQualifiedName)}.\");");
             sb.AppendLine("            return result;");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
-        }
-
-        // -----------------------------------------------------------------
-        // Encode / decode statement emission
-        // -----------------------------------------------------------------
-
-        private static string EmitEncodeStatement(string writer, string lhs, NetFieldInfo field, string indent)
-        {
-            switch (field.Kind)
-            {
-                case NetFieldKind.U8: return $"{writer}.WriteU8({lhs});";
-                case NetFieldKind.I8: return $"{writer}.WriteI8({lhs});";
-                case NetFieldKind.U16: return $"{writer}.WriteU16({lhs});";
-                case NetFieldKind.I16: return $"{writer}.WriteI16({lhs});";
-                case NetFieldKind.U32: return $"{writer}.WriteU32({lhs});";
-                case NetFieldKind.I32: return $"{writer}.WriteI32({lhs});";
-                case NetFieldKind.U64: return $"{writer}.WriteU64({lhs});";
-                case NetFieldKind.I64: return $"{writer}.WriteI64({lhs});";
-                case NetFieldKind.F32: return $"{writer}.WriteF32({lhs});";
-                case NetFieldKind.F64: return $"{writer}.WriteF64({lhs});";
-                case NetFieldKind.Bool: return $"{writer}.WriteBool({lhs});";
-                case NetFieldKind.String: return $"{writer}.WriteString({lhs});";
-                case NetFieldKind.Enum:
-                    return $"{writer}.WriteEnumDiscriminant(global::System.Convert.ToUInt32({lhs}));";
-                case NetFieldKind.Array:
-                case NetFieldKind.List:
-                    {
-                        string countExpr = field.Kind == NetFieldKind.Array ? $"{lhs}.Length" : $"{lhs}.Count";
-                        StringBuilder b = new StringBuilder();
-                        b.Append("{ if (").Append(lhs).Append(" is null) throw new global::System.InvalidOperationException(\"NetMessage field '")
-                            .Append(Escape(field.Name)).Append("' is null.\"); ")
-                            .Append("var __c = ").Append(countExpr).Append("; ")
-                            .Append(writer).Append(".WriteSeqLen(__c); ")
-                            .Append("if (__c > 0) for (int __i = 0; __i < __c; __i++) ")
-                            .Append(EmitEncodeSimpleElement(writer, $"{lhs}[__i]", field.ElementKind!.Value))
-                            .Append(" }");
-                        return b.ToString();
-                    }
-                case NetFieldKind.OptionValue:
-                    {
-                        StringBuilder b = new StringBuilder();
-                        b.Append("{ if (").Append(lhs).Append(".HasValue) { ")
-                            .Append(writer).Append(".WriteOptionTag(true); ")
-                            .Append(EmitEncodeSimpleElement(writer, $"{lhs}.Value", field.ElementKind!.Value))
-                            .Append(" } else { ").Append(writer).Append(".WriteOptionTag(false); } }");
-                        return b.ToString();
-                    }
-                case NetFieldKind.Vector2:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); }}";
-                case NetFieldKind.Vector3:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); }}";
-                case NetFieldKind.Vector4:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
-                case NetFieldKind.Quaternion:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
-                case NetFieldKind.InputFrame:
-                    return $"{lhs}.WriteRpc(ref {writer});";
-                default:
-                    return "/* unsupported field kind: " + field.Kind + " */";
-            }
         }
     }
 }

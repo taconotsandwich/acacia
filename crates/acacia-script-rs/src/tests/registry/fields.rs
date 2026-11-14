@@ -12,24 +12,33 @@ fn field_metadata_round_trips_through_the_registry() {
             name: "speed",
             asset_type: None,
             kind: FieldKind::F32,
-            list: false,
+            container: FieldContainer::Single,
             attributes: &[],
+            former_names: &[],
+            children: &[],
+            variants: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: "target",
             asset_type: None,
             kind: FieldKind::NodeRef,
-            list: false,
+            container: FieldContainer::Single,
             attributes: &[],
+            former_names: &[],
+            children: &[],
+            variants: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: "waypoints",
             asset_type: None,
             kind: FieldKind::Vec3,
-            list: true,
+            container: FieldContainer::List,
             attributes: &[],
+            former_names: &[],
+            children: &[],
+            variants: &[],
         },
     ];
     let record = ScriptRecord {
@@ -46,15 +55,15 @@ fn field_metadata_round_trips_through_the_registry() {
     assert_eq!(fields.len(), 3);
     assert_eq!(fields[0].name, "speed");
     assert_eq!(fields[0].kind, FieldKind::F32);
-    assert!(!fields[0].list);
+    assert_eq!(fields[0].container, FieldContainer::Single);
     assert_eq!(fields[1].name, "target");
     assert_eq!(fields[1].kind, FieldKind::NodeRef);
-    assert!(!fields[1].list);
+    assert_eq!(fields[1].container, FieldContainer::Single);
     // The list field keeps its element kind and adds the arity, so a consumer
     // that only understands kinds still reads `Vec3` here.
     assert_eq!(fields[2].name, "waypoints");
     assert_eq!(fields[2].kind, FieldKind::Vec3);
-    assert!(fields[2].list);
+    assert_eq!(fields[2].container, FieldContainer::List);
 }
 
 #[test]
@@ -91,8 +100,11 @@ fn field_attributes_reach_the_host_and_bad_ones_fail() {
         name: "speed",
         asset_type: None,
         kind: FieldKind::F32,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &ATTRIBUTES,
+        former_names: &[],
+        children: &[],
+        variants: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -171,8 +183,11 @@ fn empty_field_name_is_rejected() {
         name: "",
         asset_type: None,
         kind: FieldKind::Bool,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &[],
+        former_names: &[],
+        children: &[],
+        variants: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -193,8 +208,11 @@ fn reserved_metadata_field_name_is_rejected() {
         name: "__acacia",
         asset_type: None,
         kind: FieldKind::Bool,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &[],
+        former_names: &[],
+        children: &[],
+        variants: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -216,16 +234,22 @@ fn duplicate_field_names_are_rejected() {
             name: "target",
             asset_type: None,
             kind: FieldKind::NodeRef,
-            list: false,
+            container: FieldContainer::Single,
             attributes: &[],
+            former_names: &[],
+            children: &[],
+            variants: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: "target",
             asset_type: None,
             kind: FieldKind::NodeRef,
-            list: false,
+            container: FieldContainer::Single,
             attributes: &[],
+            former_names: &[],
+            children: &[],
+            variants: &[],
         },
     ];
     let record = ScriptRecord {
@@ -288,8 +312,9 @@ fn register_err(record: &ScriptRecord) -> RegistryError {
 
 /// Encode a defaults blob into the `'static` bytes a record borrows. Leaking is
 /// what the derive does too: a record's spans live as long as the plugin image.
-fn defaults_blob(entries: &[(String, AuthoredValue)]) -> &'static [u8] {
-    Vec::leak(encode_fields(entries))
+fn defaults_blob(entries: &[(String, Value)]) -> &'static [u8] {
+    let table = entries.iter().cloned().collect::<acacia_binary::Table>();
+    Vec::leak(acacia_binary::binary_value::encode_table(&table).unwrap())
 }
 
 #[test]
@@ -317,16 +342,22 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
         name: "speed",
         asset_type: None,
         kind: FieldKind::F32,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &[],
+        former_names: &[],
+        children: &[],
+        variants: &[],
     },
     FieldMeta {
         replication: acacia_scripting_core::ReplicationPolicy::NONE,
         name: "tags",
         asset_type: None,
         kind: FieldKind::String,
-        list: true,
+        container: FieldContainer::List,
         attributes: &[],
+        former_names: &[],
+        children: &[],
+        variants: &[],
     },
 ];
 
@@ -342,10 +373,10 @@ fn defaulted_record(blob: &'static [u8]) -> ScriptRecord {
 #[test]
 fn field_defaults_attach_to_their_declared_fields() {
     let blob = defaults_blob(&[
-        (String::from("speed"), AuthoredValue::Float(1.5)),
+        (String::from("speed"), Value::Float(1.5)),
         (
             String::from("tags"),
-            AuthoredValue::Array(vec![AuthoredValue::Str(String::from("fast"))]),
+            Value::Array(vec![Value::String(String::from("fast"))]),
         ),
     ]);
     let registry = register_one(&defaulted_record(blob)).unwrap();
@@ -353,10 +384,10 @@ fn field_defaults_attach_to_their_declared_fields() {
         .get(ScriptTypeId::from_name("test_game::Mover"))
         .unwrap();
     let by_name = |name: &str| entry.fields().iter().find(|f| f.name == name).unwrap();
-    assert_eq!(by_name("speed").default, Some(AuthoredValue::Float(1.5)));
+    assert_eq!(by_name("speed").default, Some(Value::Float(1.5)));
     assert_eq!(
         by_name("tags").default,
-        Some(AuthoredValue::Array(vec![AuthoredValue::Str(
+        Some(Value::Array(vec![Value::String(
             String::from("fast")
         )]))
     );
@@ -364,7 +395,7 @@ fn field_defaults_attach_to_their_declared_fields() {
 
 #[test]
 fn a_field_missing_from_the_defaults_blob_stays_default_free() {
-    let blob = defaults_blob(&[(String::from("speed"), AuthoredValue::Float(0.25))]);
+    let blob = defaults_blob(&[(String::from("speed"), Value::Float(0.25))]);
     let registry = register_one(&defaulted_record(blob)).unwrap();
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::Mover"))
@@ -375,7 +406,7 @@ fn a_field_missing_from_the_defaults_blob_stays_default_free() {
 
 #[test]
 fn a_defaults_key_without_a_declared_field_is_rejected() {
-    let blob = defaults_blob(&[(String::from("ghost"), AuthoredValue::Bool(true))]);
+    let blob = defaults_blob(&[(String::from("ghost"), Value::Boolean(true))]);
     let err = register_err(&defaulted_record(blob));
     assert!(
         malformed_reason(&err, "carries unknown key `ghost`"),
@@ -385,20 +416,31 @@ fn a_defaults_key_without_a_declared_field_is_rejected() {
 
 #[test]
 fn a_repeated_defaults_key_is_rejected() {
-    let blob = defaults_blob(&[
-        (String::from("speed"), AuthoredValue::Float(1.0)),
-        (String::from("speed"), AuthoredValue::Float(2.0)),
-    ]);
-    let err = register_err(&defaulted_record(blob));
+    // A `Table` holds each key once, so the writer cannot produce this blob:
+    // spell out the AVAL bytes of a root table that carries `speed` twice.
+    let mut bytes = b"AVAL".to_vec();
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.push(6); // table
+    bytes.extend_from_slice(&2u32.to_le_bytes());
+    for value in [1.0f64, 2.0] {
+        bytes.extend_from_slice(&5u32.to_le_bytes());
+        bytes.extend_from_slice(b"speed");
+        bytes.push(2); // float
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    let err = register_err(&defaulted_record(Vec::leak(bytes)));
     assert!(
-        malformed_reason(&err, "repeats the key `speed`"),
+        malformed_reason(
+            &err,
+            "not a valid payload: byte 29: table keys are duplicate or not strictly sorted"
+        ),
         "expected a repeated-defaults-key error, got {err:?}"
     );
 }
 
 #[test]
 fn an_undecodable_defaults_blob_is_rejected() {
-    let err = register_err(&defaulted_record(b"not a tlv payload"));
+    let err = register_err(&defaulted_record(b"not an aval payload"));
     assert!(
         malformed_reason(&err, "not a valid payload"),
         "expected an undecodable-blob error, got {err:?}"
@@ -409,7 +451,7 @@ fn an_undecodable_defaults_blob_is_rejected() {
 fn a_default_of_the_wrong_kind_is_rejected() {
     let blob = defaults_blob(&[(
         String::from("speed"),
-        AuthoredValue::Str(String::from("fast")),
+        Value::String(String::from("fast")),
     )]);
     let err = register_err(&defaulted_record(blob));
     assert!(
@@ -423,8 +465,11 @@ static REF_FIELD: [FieldMeta; 1] = [FieldMeta {
     name: "target",
     asset_type: None,
     kind: FieldKind::NodeRef,
-    list: false,
+    container: FieldContainer::Single,
     attributes: &[],
+    former_names: &[],
+    children: &[],
+    variants: &[],
 }];
 
 /// A `bare_record` with the single `REF_FIELD` reference and the given defaults.
@@ -441,14 +486,14 @@ fn a_reference_default_tolerates_ascii_padding_only() {
     let uuid = "0b7ff2b4-3d2f-4c62-9e3a-6f5f2c1a9d84";
     let spaced = defaults_blob(&[(
         String::from("target"),
-        AuthoredValue::Str(format!(" {uuid} ")),
+        Value::String(format!(" {uuid} ")),
     )]);
     register_one(&ref_record(spaced)).unwrap();
 
     // A no-break space rides into `Uuid::parse_str`, which rejects it.
     let padded = defaults_blob(&[(
         String::from("target"),
-        AuthoredValue::Str(format!("\u{a0}{uuid}")),
+        Value::String(format!("\u{a0}{uuid}")),
     )]);
     let err = register_err(&ref_record(padded));
     assert!(
@@ -543,4 +588,48 @@ fn a_repeated_claim_is_rejected() {
         malformed_reason(&err, "more than once"),
         "expected a repeated-claim error, got {err:?}"
     );
+}
+
+#[test]
+fn former_names_reach_the_host_and_claimed_ones_are_rejected() {
+    fn renamed(former_names: &'static [&'static str]) -> ScriptRecord {
+        let meta = |name, former_names| FieldMeta {
+            replication: acacia_scripting_core::ReplicationPolicy::NONE,
+            name,
+            asset_type: None,
+            kind: FieldKind::F32,
+            container: FieldContainer::Single,
+            attributes: &[],
+            former_names,
+            children: &[],
+            variants: &[],
+        };
+        ScriptRecord {
+            fields: alloc::boxed::Box::leak(alloc::boxed::Box::new([
+                meta("speed", former_names),
+                meta("target", &[]),
+            ])),
+            ..bare_record("test_game::Mover")
+        }
+    }
+    let registry = register_one(&renamed(&["pace", "velocity"])).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    assert_eq!(entry.fields()[0].former_names, ["pace", "velocity"]);
+    assert!(entry.fields()[1].former_names.is_empty());
+
+    for (former_names, needle) in [
+        (&[""][..], "empty former name"),
+        (&["__acacia"], "reserved"),
+        (&["target"], "another field's name"),
+        (&["speed"], "another field's name"),
+        (&["pace", "pace"], "more than once"),
+    ] {
+        let err = register_err(&renamed(former_names));
+        assert!(
+            malformed_reason(&err, needle),
+            "expected {needle:?} for {former_names:?}, got {err:?}"
+        );
+    }
 }

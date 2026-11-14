@@ -18,7 +18,7 @@ namespace Acacia.SourceGenerator
         {
             var names = new SortedSet<string>(StringComparer.Ordinal);
             for (INamedTypeSymbol? current = symbol;
-                 current != null && !IsExactEngineType(current, BehaviourName);
+                 current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName);
                  current = current.BaseType)
             {
                 foreach (IMethodSymbol method in current.GetMembers().OfType<IMethodSymbol>())
@@ -49,10 +49,10 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in withMethods)
             {
                 string name = b.FullyQualifiedName.Substring(b.FullyQualifiedName.LastIndexOf('.') + 1);
-                sb.AppendLine($"            ScriptRuntime.RegisterScriptMethods<{b.CodeQualifiedName}>({JsonString(name)}, {JsonString(b.FullyQualifiedName)}, static method => method switch");
+                sb.AppendLine($"            ScriptRuntime.RegisterScriptMethods<{b.CodeQualifiedName}>({GeneratorStrings.JsonString(name)}, {GeneratorStrings.JsonString(b.FullyQualifiedName)}, static method => method switch");
                 sb.AppendLine("            {");
                 foreach (string method in b.ScriptMethods)
-                    sb.AppendLine($"                {JsonString(method)} => static script => script.{MemberIdentifier(method)}(),");
+                    sb.AppendLine($"                {GeneratorStrings.JsonString(method)} => static script => script.{MemberIdentifier(method)}(),");
                 sb.AppendLine("                _ => null,");
                 sb.AppendLine("            });");
             }

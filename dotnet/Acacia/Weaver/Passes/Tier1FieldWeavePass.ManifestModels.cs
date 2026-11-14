@@ -14,7 +14,7 @@ public sealed partial class Tier1FieldWeavePass
         foreach (ManifestType manifestType in manifestTypes
                      .OrderBy(item => item.FullName, System.StringComparer.Ordinal))
         {
-            TypeDefinition type = ResolveLocalManifestTypeDefinition(module, manifestType.FullName);
+            TypeDefinition type = ResolveLocalManifestTypeDefinition(module, manifestType);
             OwnerLayoutMetadata metadata = ownerMetadata[manifestType.FullName];
             string table = BuildWovenFieldTable(manifestType, metadata);
 
@@ -153,6 +153,12 @@ public sealed partial class Tier1FieldWeavePass
         public MethodDefinition Setter { get; set; } = null!;
         public MethodDefinition Length { get; set; } = null!;
         public MethodDefinition SetAll { get; set; } = null!;
+
+        /// <summary>
+        /// The whole array, null kept, for a <c>[Reference]</c> implementer's field handed on as
+        /// an <c>IReadOnlyList&lt;T&gt;</c> argument; null where the field has no snapshot.
+        /// </summary>
+        public MethodDefinition? Snapshot { get; set; }
         public AggregateRoleCodec? AggregateCodec { get; set; }
         public bool PreserveConstructorScratch { get; set; }
     }

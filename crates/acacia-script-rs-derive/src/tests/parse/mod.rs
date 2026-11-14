@@ -1,6 +1,8 @@
 use super::*;
 use quote::{ToTokens, quote};
 
+mod data;
+
 #[test]
 fn script_icon_accepts_a_typed_editor_name() {
     let script = ScriptInput::parse(
@@ -67,48 +69,6 @@ fn reserved_script_metadata_field_is_rejected() {
     };
 
     assert!(error.to_string().contains("reserved `__acacia`"));
-}
-
-#[test]
-fn data_arguments_are_rejected() {
-    for attr in [
-        quote!(access(read(Position))),
-        quote!(execution_order(1)),
-        quote!(unknown),
-    ] {
-        let result = DataInput::parse(
-            attr,
-            quote!(
-                struct Asset;
-            ),
-        );
-        let error = match result {
-            Err(error) => error,
-            Ok(_) => panic!("#[data] arguments must fail"),
-        };
-        assert_eq!(
-            error.to_string(),
-            "#[data] takes no arguments: a data type declares no access and runs in no stage"
-        );
-    }
-}
-
-#[test]
-fn generic_data_type_reports_a_data_specific_reason() {
-    let result = DataInput::parse(
-        TokenStream::new(),
-        quote!(
-            struct Asset<T>(T);
-        ),
-    );
-    let error = match result {
-        Err(error) => error,
-        Ok(_) => panic!("generic #[data] must fail"),
-    };
-
-    assert!(error.to_string().contains("#[data]"));
-    assert!(error.to_string().contains("one concrete layout"));
-    assert!(!error.to_string().contains("blob column"));
 }
 
 #[test]
@@ -530,3 +490,81 @@ fn field_inspector_arguments_parse() {
         assert!(error.contains(message), "`{marker}`: {error}");
     }
 }
+
+#[test]
+fn field_former_names_parse() {
+    let fields = |body: TokenStream| {
+        ScriptInput::parse(TokenStream::new(), quote!(struct Fighter { #body }))
+            .map(|input| input.fields)
+    };
+    let names = |field: &FieldSpec| {
+        field
+            .former_names
+            .iter()
+            .map(syn::LitStr::value)
+            .collect::<Vec<_>>()
+    };
+    let renamed = fields(quote! {
+        #[field(formerly_named("speed", "pace"), tooltip = "Run.")] velocity: f32,
+        #[field] health: i32,
+    })
+    .unwrap();
+    assert_eq!(names(&renamed[0]), ["speed", "pace"]);
+    assert_eq!(
+        renamed[0].attributes.len(),
+        1,
+        "other arguments still parse"
+    );
+    assert!(names(&renamed[1]).is_empty());
+
+    for (body, message) in [
+        (
+            quote!(#[field(formerly_named)] a: f32),
+            "takes string literals",
+        ),
+        (
+            quote!(#[field(formerly_named = "b")] a: f32),
+            "takes string literals",
+        ),
+        (
+            quote!(#[field(formerly_named())] a: f32),
+            "takes string literals",
+        ),
+        (
+            quote!(#[field(formerly_named(b))] a: f32),
+            "takes string literals",
+        ),
+        (
+            quote!(#[field(formerly_named(""))] a: f32),
+            "must not be empty",
+        ),
+        (
+            quote!(#[field(formerly_named("b", "b"))] a: f32),
+            "repeats \"b\"",
+        ),
+        (
+            quote!(#[field(formerly_named("b"), formerly_named("c"))] a: f32),
+            "duplicate `formerly_named`",
+        ),
+        (
+            quote!(#[field(formerly_named("b"))] a: f32, #[field] b: f32),
+            "already a field's own or former key",
+        ),
+        (
+            quote!(#[field(formerly_named("c"))] a: f32, #[field(formerly_named("c"))] b: f32),
+            "already a field's own or former key",
+        ),
+        (
+            quote!(#[field(formerly_named("a"))] a: f32),
+            "already a field's own or former key",
+        ),
+    ] {
+        let error = match fields(body.clone()) {
+            Err(error) => error.to_string(),
+            Ok(_) => panic!("`{body}` must fail"),
+        };
+        assert!(error.contains(message), "`{body}`: {error}");
+    }
+}
+
+mod former_script_names;

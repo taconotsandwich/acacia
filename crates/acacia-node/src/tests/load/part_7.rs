@@ -48,7 +48,7 @@ fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
         layout_fingerprint: 0,
         blob_size: 16,
         blob_alignment: 1,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: FIELD_TAG_NODE_REF,
             ecs_offset: 0,
@@ -125,7 +125,7 @@ scale = [1.0, 1.0, 1.0]
     let pending = world
         .get_component::<PendingScriptFields>(parent_entity)
         .expect("parent must have PendingScriptFields");
-    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+    let parsed = acacia_binary::binary_value::decode_table(
         &pending.scripts["RefHolder"],
     )
     .unwrap();
@@ -151,7 +151,7 @@ fn instantiate_leaves_external_node_ref_untouched() {
         layout_fingerprint: 0,
         blob_size: 16,
         blob_alignment: 1,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: FIELD_TAG_NODE_REF,
             ecs_offset: 0,
@@ -202,7 +202,7 @@ TargetNode = "{external}"
     let pending = world
         .get_component::<PendingScriptFields>(root_entity)
         .expect("root must have PendingScriptFields");
-    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+    let parsed = acacia_binary::binary_value::decode_table(
         &pending.scripts["RefHolder"],
     )
     .unwrap();
@@ -235,7 +235,7 @@ fn instantiate_remaps_node_ref_collection_elements() {
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
-        dynamic_fields: vec![DynamicFieldEntry {
+        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::List,
             element_tag: FIELD_TAG_NODE_REF,
@@ -330,7 +330,7 @@ scale = [1.0, 1.0, 1.0]
     let pending = world
         .get_component::<PendingScriptFields>(parent_entity)
         .expect("parent must have PendingScriptFields");
-    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+    let parsed = acacia_binary::binary_value::decode_table(
         &pending.scripts["RefListHolder"],
     )
     .unwrap();
@@ -361,7 +361,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
         DYNAMIC_TAG_STRING, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
     };
 
-    let dynamic = |name: &str, kind, element_tag, key_tag, value_tag| DynamicFieldEntry {
+    let dynamic = |name: &str, kind, element_tag, key_tag, value_tag| DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind,
         element_tag,
@@ -378,7 +378,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
         layout_fingerprint: 0,
         blob_size: 16,
         blob_alignment: 1,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: FIELD_TAG_NODE_REF,
             ecs_offset: 0,
@@ -408,7 +408,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 DYNAMIC_TAG_STRING,
                 FIELD_TAG_ASSET_REF,
             ),
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 kind: DynamicFieldKind::Array,
                 element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -419,16 +419,18 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                     AggregateLeaf {
                         path: "Target".to_owned(),
                         tag: FIELD_TAG_NODE_REF,
+                        former_names: Vec::new(),
                     },
                     AggregateLeaf {
                         path: "Weight".to_owned(),
                         tag: DYNAMIC_TAG_F32,
+                        former_names: Vec::new(),
                     },
                 ],
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
             },
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 kind: DynamicFieldKind::Set,
                 element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -438,11 +440,12 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 element_layout: vec![AggregateLeaf {
                     path: "Nested.Target".to_owned(),
                     tag: FIELD_TAG_NODE_REF,
+                    former_names: Vec::new(),
                 }],
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
             },
-            DynamicFieldEntry {
+            DynamicFieldEntry { former_names: Vec::new(),
                 replication: Default::default(),
                 kind: DynamicFieldKind::Dictionary,
                 element_tag: 0,
@@ -453,10 +456,12 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 key_layout: vec![AggregateLeaf {
                     path: "Target".to_owned(),
                     tag: FIELD_TAG_NODE_REF,
+                    former_names: Vec::new(),
                 }],
                 value_layout: vec![AggregateLeaf {
                     path: "Nested.Target".to_owned(),
                     tag: FIELD_TAG_NODE_REF,
+                    former_names: Vec::new(),
                 }],
             },
         ],

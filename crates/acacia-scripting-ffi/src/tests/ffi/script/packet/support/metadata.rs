@@ -11,6 +11,7 @@ pub(crate) fn field_map_metadata(
             let mut dynamic_defaults = default_dynamic_values();
             if include_dynamic_rid_list {
                 dynamic_fields.push(DynamicFieldEntry {
+                    former_names: Vec::new(),
                     replication: Default::default(),
                     kind: DynamicFieldKind::List,
                     element_tag: FIELD_TAG_REFERENCE_RID,
@@ -33,6 +34,7 @@ pub(crate) fn field_map_metadata(
                 blob_size: 8,
                 blob_alignment: 8,
                 fields: vec![FieldEntry {
+                    former_names: Vec::new(),
                     replication: Default::default(),
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
@@ -100,12 +102,14 @@ pub(crate) fn field_map_metadata(
                     blob_alignment: 8,
                     fields: vec![
                         FieldEntry {
+                            former_names: Vec::new(),
                             replication: Default::default(),
                             type_tag: DYNAMIC_TAG_I32,
                             ecs_offset: 0,
                             name: "Value".to_owned(),
                         },
                         FieldEntry {
+                            former_names: Vec::new(),
                             replication: Default::default(),
                             type_tag: FIELD_TAG_REFERENCE_RID,
                             ecs_offset: 8,
@@ -133,6 +137,7 @@ pub(crate) fn field_map_metadata(
 fn default_dynamic_fields() -> Vec<DynamicFieldEntry> {
     vec![
         DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,
@@ -144,6 +149,7 @@ fn default_dynamic_fields() -> Vec<DynamicFieldEntry> {
             value_layout: Vec::new(),
         },
         DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,
@@ -155,6 +161,7 @@ fn default_dynamic_fields() -> Vec<DynamicFieldEntry> {
             value_layout: Vec::new(),
         },
         DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::List,
             element_tag: DYNAMIC_TAG_I32,

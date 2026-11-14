@@ -2,7 +2,7 @@
 // subclasses and emits ScriptRegistration.g.cs + ScriptFactory.g.cs
 // + ScriptSerializer.g.cs + FieldMetadata.g.cs.
 // Also reports ACACIA001 diagnostics when callback interfaces are implemented
-// on classes that don't inherit from the required base class, and ACACIA002
+// on classes that don't inherit from the required base class, and ACASER001
 // diagnostics when a serialized field cannot be represented by the ECS data layer.
 
 using System;
@@ -42,30 +42,6 @@ namespace Acacia.SourceGenerator
             id: "ACACIA001",
             title: "Callback interface requires specific base class",
             messageFormat: "'{0}' implements '{1}' but does not inherit from '{2}'. This interface is only invoked on '{2}' subclasses.",
-            category: "Acacia.Usage",
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
-
-        private static readonly DiagnosticDescriptor UnsupportedNativeFieldRule = new DiagnosticDescriptor(
-            id: "ACACIA002",
-            title: "Unsupported ECS serialized field type",
-            messageFormat: "Field '{0}' on '{1}' has unsupported ECS serialized type '{2}'. Use [NonSerialized] to exclude it, or use a supported fixed or dynamic serialized type.",
-            category: "Acacia.Usage",
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
-
-        private static readonly DiagnosticDescriptor UnsupportedSerializationFieldRule = new DiagnosticDescriptor(
-            id: "ACACIA003",
-            title: "Complex field type not supported by NativeAOT serializer",
-            messageFormat: "Field '{0}' on '{1}' has complex type '{2}' which is not supported by the NativeAOT hot-reload serializer. This field will reset to default on reload.",
-            category: "Acacia.Usage",
-            defaultSeverity: DiagnosticSeverity.Warning,
-            isEnabledByDefault: true);
-
-        private static readonly DiagnosticDescriptor PrivateSerializedFieldRequiresPartialRule = new DiagnosticDescriptor(
-            id: "ACACIA004",
-            title: "Serialized script fields require a partial script class",
-            messageFormat: "'{0}' has serialized field '{1}' and must be declared partial so Acacia can generate field accessors",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -150,17 +126,10 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor InvalidReplicatedFieldRule = new DiagnosticDescriptor(
             id: "ACACIA015",
             title: "Replicated field must use native ECS storage",
-            messageFormat: "[Replicated] field '{0}' on '{1}' is not an ECS-backed serialized field: {2}",
+            messageFormat: "[Replicated] field '{0}' on '{1}' cannot be replicated: {2}",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
-
-        // FullyQualifiedFormat includes UseSpecialTypes, which returns "float"
-        // instead of "global::System.Single". We need the CLR name for lookup.
-        private static readonly SymbolDisplayFormat ClrTypeFormat = new SymbolDisplayFormat(
-            globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Included,
-            typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
-            genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters);
 
         private static readonly Dictionary<string, string> SupportedFixedNativeTypes = new Dictionary<string, string>
         {
@@ -180,27 +149,6 @@ namespace Acacia.SourceGenerator
             { "System.Numerics.Vector3", "System.Numerics.Vector3" },
             { "System.Numerics.Vector4", "System.Numerics.Vector4" },
             { "System.Numerics.Quaternion", "System.Numerics.Quaternion" },
-        };
-
-        private static readonly HashSet<string> SupportedDynamicScalarTypes = new HashSet<string>
-        {
-            "System.Int32",
-            "System.Single",
-            "System.Double",
-            "System.Boolean",
-            "System.Int64",
-            "System.Byte",
-            "System.SByte",
-            "System.Char",
-            "System.Int16",
-            "System.UInt16",
-            "System.UInt32",
-            "System.UInt64",
-            "System.String",
-            "System.Numerics.Vector2",
-            "System.Numerics.Vector3",
-            "System.Numerics.Vector4",
-            "System.Numerics.Quaternion",
         };
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -282,19 +230,19 @@ namespace Acacia.SourceGenerator
                     SourceText.From(
                         BuildSerializer(behaviours, input.Right),
                         Encoding.UTF8));
-                spc.AddSource("ScriptFieldAccessors.g.cs", SourceText.From(BuildFieldAccessors(behaviours), Encoding.UTF8));
                 spc.AddSource("FieldMetadata.g.cs", SourceText.From(BuildFieldMetadata(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedDescriptorManifest.g.cs", SourceText.From(BuildGeneratedDescriptorManifest(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedBehaviorManifest.g.cs", SourceText.From(BuildBehaviorManifest(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedEcsFieldManifest.g.cs", SourceText.From(BuildEcsFieldManifest(behaviours), Encoding.UTF8));
+                List<ReferenceTypeInfo> referenceTypes = DedupReferenceTypes(behaviours);
                 spc.AddSource(
                     "ReferenceFactoryRegistration.g.cs",
                     SourceText.From(
-                        BuildReferenceFactoryRegistration(DedupReferenceTypes(behaviours)),
+                        BuildReferenceFactoryRegistration(referenceTypes),
                         Encoding.UTF8));
-
-                // ACACIA003 is no longer reported for [Serializable] fields —
-                // the generated serializer now handles them with recursive Write/Read helpers.
+                string? foreignStorage = BuildForeignReferenceStorage(referenceTypes);
+                if (foreignStorage != null)
+                    spc.AddSource("ForeignReferenceStorage.g.cs", SourceText.From(foreignStorage, Encoding.UTF8));
             });
 
             // Every game assembly exposes a public registration facade in a
@@ -361,28 +309,13 @@ namespace Acacia.SourceGenerator
                 foreach (var entry in violation!.Fields)
                 {
                     spc.ReportDiagnostic(Diagnostic.Create(
-                        UnsupportedNativeFieldRule, violation.Location,
-                        entry.FieldName, violation.ClassName, entry.TypeName));
+                        SerializationDiagnostics.UnsupportedFieldRule, violation.Location,
+                        $"Field '{entry.FieldName}'", violation.ClassName, entry.TypeName, "the ECS data layer",
+                        "it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out"));
                 }
             });
 
-            IncrementalValuesProvider<PartialRequirementViolation?> partialViolationProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
-                    predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetPartialRequirementViolation(ctx))
-                .Where(static v => v != null);
-
-            context.RegisterSourceOutput(partialViolationProvider, static (spc, violation) =>
-            {
-                foreach (var fieldName in violation!.FieldNames)
-                {
-                    spc.ReportDiagnostic(Diagnostic.Create(
-                        PrivateSerializedFieldRequiresPartialRule,
-                        violation.Location,
-                        violation.ClassName,
-                        fieldName));
-                }
-            });
+            RegisterHiddenSerializedFieldDiagnostics(context);
 
             IncrementalValuesProvider<UnsupportedScriptShapeViolation?> unsupportedScriptProvider =
                 context.SyntaxProvider.CreateSyntaxProvider(

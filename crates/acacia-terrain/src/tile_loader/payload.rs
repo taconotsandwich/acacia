@@ -21,6 +21,8 @@ pub const NORMAL_MAP_BYTES_PER_TEXEL: usize = 4;
 pub enum TileBlobError {
     #[error("{0}")]
     Deserialize(String),
+    #[error(transparent)]
+    Encode(#[from] acacia_binary::BinaryError),
     #[error("splatmap count {0} exceeds the 4-splatmap budget")]
     TooManySplatmaps(usize),
     #[error("resolution mismatch: heightmap={heightmap}, other={other}")]
@@ -183,7 +185,7 @@ pub fn encode_tile(
     Ok(acacia_binary::typed_payload::encode(
         TileData::TYPE_NAME,
         &validated,
-    ))
+    )?)
 }
 
 pub fn decode_tile(bytes: &[u8]) -> Result<TileData, TileBlobError> {

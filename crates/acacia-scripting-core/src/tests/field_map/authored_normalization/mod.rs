@@ -10,12 +10,14 @@ fn entry() -> FieldBlobEntry {
         blob_size: 8,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
             name: "Stats.Count".into(),
         }],
         dynamic_fields: vec![DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::List,
             element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -25,6 +27,7 @@ fn entry() -> FieldBlobEntry {
             element_layout: vec![AggregateLeaf {
                 path: "Node.Id".into(),
                 tag: FIELD_TAG_NODE_REF,
+                former_names: Vec::new(),
             }],
             key_layout: vec![],
             value_layout: vec![],
@@ -83,12 +86,14 @@ fn canonicalizes_aggregate_dictionary_key_value_and_set_roles() {
         vec![AggregateLeaf {
             path: "New.Id".into(),
             tag: DYNAMIC_TAG_I32,
+            former_names: Vec::new(),
         }]
     };
     let mut entry = entry();
     entry.fields.clear();
     entry.dynamic_fields = vec![
         DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: 0,
@@ -100,6 +105,7 @@ fn canonicalizes_aggregate_dictionary_key_value_and_set_roles() {
             value_layout: layout(),
         },
         DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Set,
             element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -136,5 +142,103 @@ fn canonicalizes_aggregate_dictionary_key_value_and_set_roles() {
     assert_eq!(
         normalized["Set"].as_array().unwrap()[0]["New.Id"].as_integer(),
         Some(3)
+    );
+}
+
+fn renamed_entry() -> FieldBlobEntry {
+    let mut entry = entry();
+    entry.fields[0].name = "Vitals.Count".into();
+    entry.fields[0].former_names = vec![
+        "Vitals.Total".into(),
+        "Stats.Count".into(),
+        "Stats.Total".into(),
+    ];
+    entry.dynamic_fields[0].former_names = vec!["Aims".into()];
+    crate::field_map::seal_script_layout_fingerprint(entry).expect("seal renamed fixture")
+}
+
+#[test]
+fn reads_a_renamed_field_from_its_former_paths() {
+    let table: acacia_binary::Table = toml::from_str(
+        r#"
+            Unknown = 7
+            [Stats]
+            Total = 3
+            [[Aims]]
+            [Aims.Node]
+            Id = "00000000-0000-0000-0000-000000000001"
+        "#,
+    )
+    .unwrap();
+    let normalized = canonicalize_authored_script_table(&table, &renamed_entry()).unwrap();
+    assert_eq!(normalized["Vitals.Count"].as_integer(), Some(3));
+    assert_eq!(normalized["Unknown"].as_integer(), Some(7));
+    assert!(!normalized.contains_key("Stats"));
+    assert!(!normalized.contains_key("Aims"));
+    let target = normalized["Targets"].as_array().unwrap()[0]
+        .as_table()
+        .unwrap();
+    assert!(target.contains_key("Node.Id"));
+}
+
+#[test]
+fn keeps_the_current_key_and_drops_former_ones_when_both_are_stored() {
+    let table: acacia_binary::Table = toml::from_str(
+        r#"
+            "Stats.Count" = 1
+            Aims = []
+            [Vitals]
+            Count = 2
+            [Stats]
+            Total = 3
+            [[Targets]]
+            [Targets.Node]
+            Id = "00000000-0000-0000-0000-000000000001"
+        "#,
+    )
+    .unwrap();
+    let normalized = canonicalize_authored_script_table(&table, &renamed_entry()).unwrap();
+    assert_eq!(normalized["Vitals.Count"].as_integer(), Some(2));
+    assert_eq!(normalized["Targets"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        normalized.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["Targets", "Vitals.Count"]
+    );
+}
+
+#[test]
+fn reads_a_renamed_aggregate_leaf_from_its_former_paths() {
+    let mut entry = entry();
+    entry.dynamic_fields[0].element_layout[0].former_names =
+        vec!["Node.Guid".into(), "Target.Id".into()];
+    let table: acacia_binary::Table = toml::from_str(
+        r#"
+            Targets = [
+                { Target = { Id = "00000000-0000-0000-0000-000000000001" }, Extra = 1 },
+                { "Node.Id" = "00000000-0000-0000-0000-000000000002", "Node.Guid" = "00000000-0000-0000-0000-000000000003" },
+            ]
+        "#,
+    )
+    .unwrap();
+    let normalized = canonicalize_authored_script_table(&table, &entry).unwrap();
+    let targets = normalized["Targets"].as_array().unwrap();
+    let first = targets[0].as_table().unwrap();
+    assert_eq!(
+        first["Node.Id"].as_str(),
+        Some("00000000-0000-0000-0000-000000000001")
+    );
+    assert_eq!(
+        first.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["Extra", "Node.Id"]
+    );
+    let second = targets[1].as_table().unwrap();
+    assert_eq!(
+        second["Node.Id"].as_str(),
+        Some("00000000-0000-0000-0000-000000000002"),
+        "the current leaf key wins over a former one"
+    );
+    assert_eq!(
+        second.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["Node.Id"]
     );
 }

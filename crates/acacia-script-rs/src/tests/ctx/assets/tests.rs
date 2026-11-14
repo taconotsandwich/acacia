@@ -36,6 +36,7 @@ enum Asked {
     Text(u64),
     TypeName(AssetId),
     Path(AssetId),
+    RawBytes(AssetId),
 }
 
 thread_local! {
@@ -113,6 +114,12 @@ fn sink_seam() -> AssetSeam {
             out.push_str("assets/note.txt");
             Ok(())
         },
+        raw_bytes: |_, id, out| {
+            record(Asked::RawBytes(id));
+            out.clear();
+            out.extend_from_slice(b"type = \"Weapon\"");
+            Ok(())
+        },
     }
 }
 
@@ -184,13 +191,17 @@ fn an_unavailable_seam_fails_every_entry() {
         seam.path(&world, id, &mut text),
         Err(AssetError::Unavailable)
     );
+    assert_eq!(
+        seam.raw_bytes(&world, id, &mut bytes),
+        Err(AssetError::Unavailable)
+    );
 
     assert_eq!(text, "caller's own");
     assert_eq!(bytes, vec![9, 9, 9]);
 }
 
-/// The proof of routing: every one of the eleven reaches the installed seam
-/// with its arguments intact, and the five that answer with text or bytes fill
+/// The proof of routing: every one of the twelve reaches the installed seam
+/// with its arguments intact, and the six that answer with text or bytes fill
 /// the caller's own buffer rather than handing back one of their own.
 #[test]
 fn every_entry_reaches_the_installed_seam() {
@@ -217,6 +228,8 @@ fn every_entry_reaches_the_installed_seam() {
     assert_eq!(text, "acacia.loader.text");
     assert_eq!(seam.path(&world, id, &mut text), Ok(()));
     assert_eq!(text, "assets/note.txt");
+    assert_eq!(seam.raw_bytes(&world, id, &mut bytes), Ok(()));
+    assert_eq!(bytes, b"type = \"Weapon\"");
 
     assert_eq!(
         drain_asked(),
@@ -232,6 +245,7 @@ fn every_entry_reaches_the_installed_seam() {
             Asked::Text(17),
             Asked::TypeName(id),
             Asked::Path(id),
+            Asked::RawBytes(id),
         ]
     );
 }
@@ -297,6 +311,10 @@ mod local_seam {
         );
         assert_eq!(
             seam.path(&world, id, &mut text),
+            Err(AssetError::NoAssetServer)
+        );
+        assert_eq!(
+            seam.raw_bytes(&world, id, &mut bytes),
             Err(AssetError::NoAssetServer)
         );
 

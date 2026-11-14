@@ -111,7 +111,7 @@ impl EditorState {
         let scripts = node.scripts.keys().filter_map(|name| {
             self.script_behaviors
                 .iter()
-                .find(|behavior| behavior.full_name == *name)
+                .find(|behavior| behavior.is_named(name))
                 .map(|behavior| (name.clone(), &behavior.descriptor))
         });
         let components = node.components.keys().filter_map(|name| {

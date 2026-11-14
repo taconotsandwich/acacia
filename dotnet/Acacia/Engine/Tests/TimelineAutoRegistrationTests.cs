@@ -63,6 +63,30 @@ public class TimelineAutoRegistrationTests
             Assert.True(TimelineRegistry.IsRegistered(id.AsHandle()));
     }
 
+    [Fact]
+    public void A_custom_type_name_is_refused_only_when_it_is_a_built_in_member_name()
+    {
+        var customId = new TrackTypeId(60_002);
+        Assert.Throws<ArgumentException>(() =>
+            TimelineRegistry.Register("TransformPosition", customId, static () => new MethodCallBinder()));
+        Assert.Throws<ArgumentException>(() =>
+            TimelineRegistry.RegisterMarker("Signal", new MarkerTypeId(60_002), static () => new NoMarkerHandler()));
+        try
+        {
+            TimelineRegistry.Register("7", customId, static () => new MethodCallBinder());
+            TimelineRegistry.RegisterMarker("1", new MarkerTypeId(60_002), static () => new NoMarkerHandler());
+
+            Assert.True(TimelineRegistry.TryResolveTrackType("7", out var track));
+            Assert.Equal(customId, track);
+            Assert.True(TimelineRegistry.TryResolveMarkerType("1", out var marker));
+            Assert.Equal(new MarkerTypeId(60_002), marker);
+        }
+        finally
+        {
+            TimelineRegistry.ResetForPlayExit();
+        }
+    }
+
     /// <summary>
     /// Invoke the generated <c>GeneratedTrackBinders.Register</c> method via reflection so this
     /// test does not need <c>internal</c> visibility into the generated class.
@@ -77,5 +101,12 @@ public class TimelineAutoRegistrationTests
             System.Reflection.BindingFlags.Public);
         Assert.NotNull(m);
         m!.Invoke(null, null);
+    }
+
+    private sealed class NoMarkerHandler : ITimelineMarkerHandler
+    {
+        public void OnMarker(TimelineMarkerEvent marker)
+        {
+        }
     }
 }

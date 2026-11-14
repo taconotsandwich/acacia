@@ -229,7 +229,7 @@ public sealed partial class Camera2D : Component2D
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
-                Guid id = UuidConvert.FromBigEndian(data.RendererId);
+                Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.RendererId, 16));
                 return id == Guid.Empty ? AssetRef<AcaciaRendererAsset2D>.Empty : AssetRef<AcaciaRendererAsset2D>.From(id);
             }
         }
@@ -238,7 +238,7 @@ public sealed partial class Camera2D : Component2D
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
-                UuidConvert.ToBigEndian(value.Id.Value, data.RendererId);
+                UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(data.RendererId, 16));
                 WriteNativeCamera(data);
             }
         }

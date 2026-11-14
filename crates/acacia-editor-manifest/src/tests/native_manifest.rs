@@ -1,4 +1,5 @@
 use super::*;
+use acacia_script_manifest::FieldContainer;
 
 fn document(kind: &str) -> ScriptManifestJson {
     ScriptManifestJson {
@@ -6,18 +7,20 @@ fn document(kind: &str) -> ScriptManifestJson {
         abi_revision: 1,
         scripts: Vec::new(),
         data: vec![DataJson {
-            name: "project::Palette".into(),
+            name: "Project.Art.Palette".into(),
             type_id: 17,
-            catalog_id: "project.palette".into(),
             size: 8,
             align: 8,
             fields: vec![FieldJson {
                 name: "textures".into(),
                 kind: kind.into(),
-                list: true,
+                container: FieldContainer::List,
                 asset_type: Some("acacia.image.texture".into()),
                 default: Some(serde_json::json!(["texture-id"])),
                 attributes: Vec::new(),
+                former_names: Vec::new(),
+                fields: Vec::new(),
+                variants: Vec::new(),
             }],
         }],
     }
@@ -32,6 +35,7 @@ fn published_data_keeps_asset_types_lists_and_defaults() {
             .unwrap();
     let field = &json["types"][0]["fields"][0];
     assert_eq!(json["types"][0]["name"], "Palette");
+    assert_eq!(json["types"][0]["fullName"], "Project.Art.Palette");
     assert_eq!(field["ty"]["kind"], "array");
     assert_eq!(field["ty"]["element"]["kind"], "assetRef");
     assert_eq!(
@@ -48,7 +52,7 @@ fn invalid_data_keeps_both_previous_manifests() {
         std::fs::write(output.path().join(file), "previous metadata").unwrap();
     }
     let error = write_documents(&[document("unknown")], output.path()).unwrap_err();
-    assert!(error.contains("project::Palette.textures"));
+    assert!(error.contains("Project.Art.Palette.textures"));
     for file in [FILE_NAME, DATA_FILE_NAME] {
         assert_eq!(
             std::fs::read_to_string(output.path().join(file)).unwrap(),
@@ -73,10 +77,13 @@ fn mover() -> ScriptJson {
         fields: vec![FieldJson {
             name: "speed".into(),
             kind: "f32".into(),
-            list: false,
+            container: FieldContainer::Single,
             asset_type: None,
             default: Some(serde_json::json!(2.0)),
             attributes: Vec::new(),
+            former_names: Vec::new(),
+            fields: Vec::new(),
+            variants: Vec::new(),
         }],
         layout_claims: Vec::new(),
         menu: None,
@@ -86,16 +93,39 @@ fn mover() -> ScriptJson {
         icon: None,
         selection_base: false,
         requires: Vec::new(),
+        former_names: Vec::new(),
     }
 }
 
-/// The descriptor the native behavior manifest publishes for `script`.
-fn behavior_descriptor(script: ScriptJson) -> Result<serde_json::Value, String> {
+/// The entry the native behavior manifest publishes for `script`.
+fn behavior_entry(script: ScriptJson) -> Result<serde_json::Value, String> {
     let output = tempfile::tempdir().unwrap();
     write_behavior(&[script], output.path())?;
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.path().join(FILE_NAME)).unwrap()).unwrap();
-    Ok(json["behaviors"][0]["descriptor"].take())
+    Ok(json["behaviors"][0].take())
+}
+
+/// The descriptor the native behavior manifest publishes for `script`.
+fn behavior_descriptor(script: ScriptJson) -> Result<serde_json::Value, String> {
+    Ok(behavior_entry(script)?["descriptor"].take())
+}
+
+#[test]
+fn native_script_entry_keeps_its_former_names() {
+    let mut script = mover();
+    script.former_names = vec!["project::Walker".into(), "old_project::Mover".into()];
+    assert_eq!(
+        behavior_entry(script).unwrap()["formerNames"],
+        serde_json::json!(["project::Walker", "old_project::Mover"])
+    );
+    assert!(
+        behavior_entry(mover())
+            .unwrap()
+            .get("formerNames")
+            .is_none(),
+        "a script without former names writes none"
+    );
 }
 
 #[test]
@@ -119,6 +149,23 @@ fn native_script_entry_carries_its_classification() {
     let parsed: acacia_api_desc::ComponentDescriptor =
         serde_json::from_value(descriptor.clone()).unwrap();
     parsed.validate().unwrap();
+}
+
+#[test]
+fn native_script_field_keeps_its_former_names() {
+    let mut script = mover();
+    script.fields[0].former_names = vec!["velocity".into(), "pace".into()];
+    let descriptor = behavior_descriptor(script).unwrap();
+    assert_eq!(
+        descriptor["fields"][0]["formerNames"],
+        serde_json::json!(["velocity", "pace"])
+    );
+    assert!(
+        behavior_descriptor(mover()).unwrap()["fields"][0]
+            .get("formerNames")
+            .is_none(),
+        "a field without former names writes none"
+    );
 }
 
 #[test]
@@ -400,4 +447,108 @@ fn rust_inspector_attributes_reach_the_field_descriptor() {
         serde_json::json!([{ "name": slider, "arguments": { "max": 5.0 } }]),
         "a field the literal leaves to its default is not an argument"
     );
+}
+
+#[test]
+fn a_derived_data_name_is_its_own_header() {
+    assert_eq!(data_header("Project.Art.Palette"), "Palette");
+    assert_eq!(data_header("project::Palette"), "project::Palette");
+}
+
+#[test]
+fn rust_struct_and_enum_fields_lower_to_table_and_enum() {
+    let member = |name: &str, kind: &str| FieldJson {
+        name: name.into(),
+        kind: kind.into(),
+        container: FieldContainer::Single,
+        asset_type: None,
+        default: None,
+        attributes: Vec::new(),
+        former_names: Vec::new(),
+        fields: Vec::new(),
+        variants: Vec::new(),
+    };
+    let mut script = mover();
+    script.fields = vec![
+        FieldJson {
+            fields: vec![
+                member("hp", "i32"),
+                FieldJson {
+                    fields: vec![member("x", "f32")],
+                    ..member("inner", "table")
+                },
+            ],
+            ..member("stats", "table")
+        },
+        FieldJson {
+            variants: vec!["Calm".into(), "Angry".into()],
+            ..member("mood", "enum")
+        },
+        FieldJson {
+            container: FieldContainer::List,
+            variants: vec!["Calm".into()],
+            ..member("moods", "enum")
+        },
+    ];
+    let descriptor = behavior_descriptor(script).unwrap();
+    let fields = &descriptor["fields"];
+    assert_eq!(fields[0]["ty"]["kind"], "table");
+    assert_eq!(fields[0]["ty"]["fields"][0]["name"], "hp");
+    assert_eq!(fields[0]["ty"]["fields"][0]["ty"]["kind"], "i32");
+    assert_eq!(fields[0]["ty"]["fields"][1]["ty"]["kind"], "table");
+    assert_eq!(
+        fields[0]["ty"]["fields"][1]["ty"]["fields"][0]["ty"]["kind"],
+        "f32"
+    );
+    assert_eq!(
+        fields[1]["ty"],
+        serde_json::json!({"kind": "enum", "variants": ["Calm", "Angry"]})
+    );
+    assert_eq!(fields[2]["ty"]["kind"], "array");
+    assert_eq!(fields[2]["ty"]["element"]["kind"], "enum");
+    let parsed: acacia_api_desc::ComponentDescriptor =
+        serde_json::from_value(descriptor.clone()).unwrap();
+    parsed.validate().unwrap();
+}
+
+#[test]
+fn rust_set_and_dictionary_fields_lower_to_arrays_of_elements_and_rows() {
+    let field = |name: &str, kind: &str, container: FieldContainer| FieldJson {
+        name: name.into(),
+        kind: kind.into(),
+        container,
+        asset_type: None,
+        default: None,
+        attributes: Vec::new(),
+        former_names: Vec::new(),
+        fields: Vec::new(),
+        variants: Vec::new(),
+    };
+    let mut script = mover();
+    script.fields = vec![
+        field("tags", "string", FieldContainer::Set),
+        FieldJson {
+            fields: vec![
+                field("Key", "string", FieldContainer::Single),
+                field("Value", "i32", FieldContainer::Single),
+            ],
+            ..field("counts", "table", FieldContainer::Dictionary)
+        },
+    ];
+    let descriptor = behavior_descriptor(script).unwrap();
+    let fields = &descriptor["fields"];
+    assert_eq!(
+        fields[0]["ty"],
+        serde_json::json!({"kind": "array", "element": {"kind": "string"}})
+    );
+    assert_eq!(fields[1]["ty"]["kind"], "array");
+    let row = &fields[1]["ty"]["element"];
+    assert_eq!(row["kind"], "table");
+    assert_eq!(row["fields"][0]["name"], "Key");
+    assert_eq!(row["fields"][0]["ty"]["kind"], "string");
+    assert_eq!(row["fields"][1]["name"], "Value");
+    assert_eq!(row["fields"][1]["ty"]["kind"], "i32");
+    let parsed: acacia_api_desc::ComponentDescriptor =
+        serde_json::from_value(descriptor.clone()).unwrap();
+    parsed.validate().unwrap();
 }

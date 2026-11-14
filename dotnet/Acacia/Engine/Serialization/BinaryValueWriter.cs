@@ -5,32 +5,39 @@ namespace Acacia.Engine.Serialization;
 
 internal static class BinaryValueWriter
 {
-    private static ReadOnlySpan<byte> Magic => "AVAL"u8;
-    private const ushort Format = 1;
-
-    private const byte TagString = 0;
-    private const byte TagInteger = 1;
-    private const byte TagFloat = 2;
-    private const byte TagBoolean = 3;
-    private const byte TagArray = 5;
-    private const byte TagTable = 6;
+    private const byte TagString = BinaryValueReader.TagString;
+    private const byte TagInteger = BinaryValueReader.TagInteger;
+    private const byte TagFloat = BinaryValueReader.TagFloat;
+    private const byte TagBoolean = BinaryValueReader.TagBoolean;
+    private const byte TagDatetime = BinaryValueReader.TagDatetime;
+    private const byte TagArray = BinaryValueReader.TagArray;
+    private const byte TagTable = BinaryValueReader.TagTable;
 
     internal static byte[] EncodeTable(IReadOnlyDictionary<string, object> table)
     {
         var writer = new ArrayBufferWriter<byte>();
-        WriteBytes(writer, Magic);
-        WriteU16(writer, Format);
-        WriteTable(writer, table);
+        WriteBytes(writer, BinaryValueReader.Magic);
+        WriteU16(writer, BinaryValueReader.Format);
+        WriteTable(writer, table, 0);
         return writer.WrittenSpan.ToArray();
     }
 
-    private static void WriteValue(ArrayBufferWriter<byte> writer, object value)
+    private static void WriteValue(ArrayBufferWriter<byte> writer, object value, int depth)
     {
+        // The reader rejects a value nested past the limit, so writing one would only fail later.
+        if (depth > BinaryValueReader.MaxDepth)
+            throw new InvalidOperationException(
+                $"Binary value nesting exceeds the {BinaryValueReader.MaxDepth} level limit.");
+
         switch (value)
         {
             case string text:
                 WriteByte(writer, TagString);
                 WriteString(writer, text);
+                return;
+            case AvalDatetime datetime:
+                WriteByte(writer, TagDatetime);
+                WriteString(writer, datetime.Text);
                 return;
             case bool boolean:
                 WriteByte(writer, TagBoolean);
@@ -64,10 +71,10 @@ internal static class BinaryValueWriter
                 WriteFloat(writer, number);
                 return;
             case IReadOnlyList<object> items:
-                WriteArray(writer, items);
+                WriteArray(writer, items, depth);
                 return;
             case IReadOnlyDictionary<string, object> table:
-                WriteTable(writer, table);
+                WriteTable(writer, table, depth);
                 return;
             default:
                 throw new InvalidOperationException(
@@ -94,24 +101,33 @@ internal static class BinaryValueWriter
         writer.Advance(sizeof(double));
     }
 
-    private static void WriteArray(ArrayBufferWriter<byte> writer, IReadOnlyList<object> items)
+    private static void WriteArray(ArrayBufferWriter<byte> writer, IReadOnlyList<object> items, int depth)
     {
         WriteByte(writer, TagArray);
         WriteU32(writer, checked((uint)items.Count));
         foreach (object item in items)
-            WriteValue(writer, item);
+            WriteValue(writer, item, depth + 1);
     }
 
     private static void WriteTable(
         ArrayBufferWriter<byte> writer,
-        IReadOnlyDictionary<string, object> table)
+        IReadOnlyDictionary<string, object> table,
+        int depth)
     {
         WriteByte(writer, TagTable);
         WriteU32(writer, checked((uint)table.Count));
-        foreach ((string key, object value) in table.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+        // Keys sort by their UTF-8 bytes, as the Rust writer does. UTF-16 code-unit
+        // order differs for a supplementary-plane character against U+E000..U+FFFF.
+        var entries = new (byte[] Key, object Value)[table.Count];
+        int index = 0;
+        foreach ((string key, object value) in table)
+            entries[index++] = (RuntimeReferenceGuards.StrictUtf8.GetBytes(key), value);
+        Array.Sort(entries, static (left, right) => left.Key.AsSpan().SequenceCompareTo(right.Key));
+        foreach ((byte[] key, object value) in entries)
         {
-            WriteString(writer, key);
-            WriteValue(writer, value);
+            WriteU32(writer, checked((uint)key.Length));
+            writer.Write(key);
+            WriteValue(writer, value, depth + 1);
         }
     }
 

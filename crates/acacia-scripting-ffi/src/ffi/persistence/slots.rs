@@ -2,7 +2,6 @@ use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
-use acacia_storage::{decode_fields, encode_fields};
 
 use super::{ensure_manager, map_error, read_metadata, write_output};
 
@@ -37,10 +36,6 @@ pub unsafe extern "C" fn acacia_save_write(
         Ok(values) => values,
         Err(err) => return report("metadata_values", err),
     };
-    let fields = match decode_fields(data) {
-        Ok(fields) => fields,
-        Err(error) => return map_error(error),
-    };
     // SAFETY: C# passes every metadata key and value as null or as a
     // NUL-terminated string that outlives this call.
     let metadata = match unsafe { read_metadata(keys, values) } {
@@ -53,7 +48,7 @@ pub unsafe extern "C" fn acacia_save_write(
             Ok(manager) => manager,
             Err(status) => return status,
         };
-        match manager.write_save(slot_index, fields, metadata) {
+        match manager.write_save(slot_index, data.to_vec(), metadata) {
             Ok(_) => StatusCode::Ok,
             Err(error) => map_error(error),
         }
@@ -99,12 +94,8 @@ pub unsafe extern "C" fn acacia_save_read(
             Err(error) => return map_error(error),
         };
 
-        let encoded = match encode_fields(&document.data) {
-            Ok(encoded) => encoded,
-            Err(error) => return map_error(error),
-        };
         out_schema_version.write(document.schema_version);
-        write_output(&encoded, out, out_written)
+        write_output(&document.data, out, out_written)
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");

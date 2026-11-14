@@ -51,7 +51,7 @@ namespace Acacia.SourceGenerator
                 string schemaHash = SchemaHashLiteral(valueType);
                 int payloadSize = CustomValueSize(valueType);
                 sb.AppendLine($"            public static InputValueType<{typeName}> {typeName} {{ get; }} =");
-                sb.AppendLine($"                InputValueType<{typeName}>.Custom(\"{EscapeString(valueType.Name)}\", {typeId}, {schemaHash}, {payloadSize}, TryRead{typeName.TrimStart('@')});");
+                sb.AppendLine($"                InputValueType<{typeName}>.Custom(\"{GeneratorStrings.LiteralBody(valueType.Name)}\", {typeId}, {schemaHash}, {payloadSize}, TryRead{typeName.TrimStart('@')});");
                 sb.AppendLine();
             }
 
@@ -328,11 +328,6 @@ namespace Acacia.SourceGenerator
             return SyntaxFacts.GetKeywordKind(identifier) != SyntaxKind.None
                 || SyntaxFacts.GetContextualKeywordKind(identifier) != SyntaxKind.None
                 ? "@" + identifier : identifier;
-        }
-
-        private static string EscapeString(string value)
-        {
-            return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
         }
     }
 }

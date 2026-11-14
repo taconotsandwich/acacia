@@ -10,7 +10,7 @@ namespace Acacia.Engine;
 /// Marks a struct as a wire-serialisable network message.
 /// The <c>NetworkingGenerator</c> emits a <c>{Type}_Net</c> codec class with
 /// postcard-compatible Encode / Decode helpers and a deterministic
-/// <c>MessageTypeId</c> (xxh3-64 of the namespace-qualified path).
+/// <c>MessageTypeId</c> (xxh64 of the canonical type name, e.g. <c>Game.Combat.RequestFire</c>).
 /// </summary>
 /// <remarks>
 /// Stable-tier per <c>the design notes</c>. Param name "Channel"

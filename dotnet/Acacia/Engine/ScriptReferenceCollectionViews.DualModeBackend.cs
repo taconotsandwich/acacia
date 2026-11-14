@@ -148,6 +148,15 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
             : RequireListScratch<T>().Count;
     }
 
+    public bool IsListNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
+    {
+        RequireFieldIdentity(fieldId, fieldName);
+        RequireList<T>(fieldName);
+        return State() == ReferenceAttachmentState.Attached
+            ? _attached.IsListNull(fieldId, fieldName, codec)
+            : IsScratchNull();
+    }
+
     public T GetListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec)
     {
         RequireFieldIdentity(fieldId, fieldName);
@@ -258,6 +267,20 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         return State() == ReferenceAttachmentState.Attached
             ? _attached.GetDictionaryCount(fieldId, fieldName, keyCodec, valueCodec)
             : RequireDictionaryScratch<TKey, TValue>().Count;
+    }
+
+    public bool IsDictionaryNull<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec)
+        where TKey : notnull
+    {
+        RequireFieldIdentity(fieldId, fieldName);
+        RequireDictionary<TKey, TValue>(fieldName);
+        return State() == ReferenceAttachmentState.Attached
+            ? _attached.IsDictionaryNull(fieldId, fieldName, keyCodec, valueCodec)
+            : IsScratchNull();
     }
 
     public bool TryGetDictionaryValue<TKey, TValue>(

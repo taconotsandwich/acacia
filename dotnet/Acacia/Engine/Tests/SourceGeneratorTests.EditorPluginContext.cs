@@ -31,7 +31,7 @@ public partial class SourceGeneratorTests
         {
             ScriptRuntime.RegisterManagedScriptFactory(1, 1, "Existing.Script", 0, () => script);
             RegisterExistingSerializer();
-            ScriptReferenceRuntime.RegisterFactory(2, 3, "Existing.Reference", () => reference);
+            ScriptReferenceRuntime.RegisterFactory<EditorContextReference>(2, 3, "Existing.Reference", () => reference);
 
             // A normal load installs generated serializers, data factories and schemas.
             RecordGameplayBindings(LoadCandidate(false));
@@ -114,7 +114,7 @@ public partial class SourceGeneratorTests
         {
             ScriptSerializer.RegisterGeneratedModule(
                 "Existing", new[] { "Existing.Script" },
-                (_, writer) => writer.Write(0), (_, _, _) => { },
+                _ => new Dictionary<string, object>(), (_, _, _) => { },
                 value => ReferenceEquals(value, script) ? "Existing.Script" : null);
         }
 
@@ -126,8 +126,7 @@ public partial class SourceGeneratorTests
             saveSchema = PersistenceRegistry.GetSaveSchemas().Single(schema =>
                 schema.Name == "EditorContextOptions");
             var field = Assert.Single(optionsSchema.Fields);
-            Assert.Equal("Value", field.Name);
-            Assert.Equal(PersistenceFieldKind.Int32, field.Kind);
+            Assert.Equal(new PersistenceFieldSchema("Value", "int"), field);
         }
 
         void AssertGameplayBindings()
@@ -200,10 +199,10 @@ public partial class SourceGeneratorTests
                 public int Value;
             }
 
-            [Options]
+            [System.Serializable, Options]
             public partial class EditorContextOptions
             {
-                public int Value { get; set; } = 5;
+                public int Value = 5;
             }
 
             public static class Candidate
@@ -248,6 +247,7 @@ public partial class SourceGeneratorTests
             {
                 new BehaviourRegistrationGenerator().AsSourceGenerator(),
                 new DataAssetGenerator().AsSourceGenerator(),
+                new TreeCodecGenerator().AsSourceGenerator(),
                 new PersistenceGenerator().AsSourceGenerator(),
                 new NetworkingGenerator().AsSourceGenerator(),
                 new HttpGenerator().AsSourceGenerator(),

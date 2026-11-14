@@ -130,7 +130,7 @@ fn quad_mesh() -> Mesh {
 fn server_with_loaded_mesh(id: AssetId, mesh: &Mesh) -> AssetServer {
     let mut server = AssetServer::new();
     server.register_loader(MeshLoader);
-    let bytes = encode_mesh(mesh);
+    let bytes = encode_mesh(mesh).unwrap();
     let handle = server.load_from_bytes::<Mesh>(id, &bytes);
     assert_eq!(
         handle.state(),

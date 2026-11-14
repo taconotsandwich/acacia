@@ -15,8 +15,9 @@ use crate::field_map::{
     DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
     DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_ASSET_REF,
     FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldMapResource,
-    ReferenceFieldRole, SerializedTypeOwnerKind, array_get_element_slice, dynamic_value_to_binary,
-    element_fixed_size, try_apply_value_table_to_blob, validate_dynamic_field_payload,
+    ReferenceFieldRole, SerializedTypeOwnerKind, array_get_element_slice,
+    canonicalize_authored_script_table, dynamic_value_to_binary, element_fixed_size,
+    try_apply_value_table_to_blob, validate_dynamic_field_payload,
 };
 use crate::script_host::GCHandle;
 

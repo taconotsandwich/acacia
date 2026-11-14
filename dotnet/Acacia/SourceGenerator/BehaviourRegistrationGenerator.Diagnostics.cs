@@ -17,12 +17,16 @@ namespace Acacia.SourceGenerator
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
             if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
-                !InheritsFrom(symbol, BehaviourName) ||
+                !GeneratorTypes.InheritsFrom(symbol, BehaviourName) ||
                 IsUnsupportedScriptShape(symbol))
             {
                 return null;
             }
 
+            IAssemblySymbol consumer = ctx.SemanticModel.Compilation.Assembly;
+            var serializedFields = new HashSet<IFieldSymbol>(
+                OwnerSerializedFields(symbol, consumer),
+                SymbolEqualityComparer.Default);
             var sites = new List<ConstructorFieldWriteSite>();
             foreach (ConstructorDeclarationSyntax constructor in
                 classDecl.Members.OfType<ConstructorDeclarationSyntax>())
@@ -34,7 +38,8 @@ namespace Acacia.SourceGenerator
                 foreach (IOperation operation in EnumerateOperations(root))
                 {
                     IFieldSymbol? field = GetWrittenField(operation);
-                    if (field == null || !IsWovenSerializedScriptField(field))
+                    if (field == null || !serializedFields.Contains(field) ||
+                        !IsWovenSerializedScriptField(consumer, field))
                         continue;
 
                     sites.Add(new ConstructorFieldWriteSite(
@@ -56,27 +61,27 @@ namespace Acacia.SourceGenerator
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
             if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
-                !InheritsFrom(symbol, BehaviourName) ||
+                !GeneratorTypes.InheritsFrom(symbol, BehaviourName) ||
                 IsUnsupportedScriptShape(symbol))
             {
                 return null;
             }
 
+            IAssemblySymbol consumer = ctx.SemanticModel.Compilation.Assembly;
             var sites = new List<NativeCollectionInitializerSite>();
             foreach (IFieldSymbol field in symbol.GetMembers().OfType<IFieldSymbol>())
             {
-                if (!IsSerializedScriptField(field))
+                if (!GeneratorFields.IsSerialized(field, consumer))
                     continue;
 
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                string fullTypeName = field.Type.ClrName();
                 SerializableFieldInfo? info = ClassifySerializableField(
+                    consumer,
                     field.Name,
                     codeTypeName,
                     fullTypeName,
-                    field.Type,
-                    useAccessor: RequiresFieldAccessor(field));
+                    field.Type);
                 if (info == null ||
                     (info.Category != "dictionary" && info.Category != "hashSet") ||
                     !IsNativeBackedDynamicField(info) ||
@@ -102,7 +107,7 @@ namespace Acacia.SourceGenerator
                         .GetSemanticModel(declarator.SyntaxTree);
                     IOperation? operation = semanticModel.GetOperation(declarator.Initializer.Value);
                     if (operation == null ||
-                        !TrySerializeDefaultOperation(operation, field.Type, out _))
+                        !TrySerializeDefaultOperation(operation, field.Type, descriptorValues: false, out _))
                     {
                         sites.Add(new NativeCollectionInitializerSite(
                             field.Name,
@@ -159,55 +164,28 @@ namespace Acacia.SourceGenerator
             return fieldReference.Field;
         }
 
-        private static bool IsSerializedScriptField(IFieldSymbol field)
+        /// <summary>True when the weaver moves serialized <paramref name="field"/> into ECS storage.</summary>
+        private static bool IsWovenSerializedScriptField(IAssemblySymbol consumer, IFieldSymbol field)
         {
-            if (field.IsStatic || field.IsConst ||
-                HasAttribute(field, "NonSerializedAttribute"))
-            {
-                return false;
-            }
-
-            return field.DeclaredAccessibility == Accessibility.Public ||
-                HasAttribute(field, "SerializeFieldAttribute");
-        }
-
-        private static IEnumerable<IFieldSymbol> GetSerializedScriptFields(INamedTypeSymbol symbol)
-        {
-            INamedTypeSymbol? current = symbol;
-            while (current != null && !IsExactEngineType(current, BehaviourName))
-            {
-                foreach (IFieldSymbol field in current.GetMembers().OfType<IFieldSymbol>())
-                {
-                    if (IsSerializedScriptField(field))
-                        yield return field;
-                }
-                current = current.BaseType;
-            }
-        }
-
-        private static bool IsWovenSerializedScriptField(IFieldSymbol field)
-        {
-            if (!IsSerializedScriptField(field))
-                return false;
             if (HasReferenceAttribute(field))
                 return true;
             if (IsFixedNativeField(field))
                 return true;
 
             string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                .Replace("global::", string.Empty);
+            string fullTypeName = field.Type.ClrName();
             SerializableFieldInfo? info = ClassifySerializableField(
+                consumer,
                 field.Name,
                 codeTypeName,
                 fullTypeName,
-                field.Type,
-                useAccessor: RequiresFieldAccessor(field));
+                field.Type);
             if (info != null && IsNativeBackedDynamicField(info))
                 return true;
             return field.Type is INamedTypeSymbol aggregateType &&
                 IsSerializableAggregateType(field.Type) &&
                 TryAnalyzeAggregateType(
+                    consumer,
                     aggregateType,
                     collectionRole: false,
                     field.Name,
@@ -218,58 +196,6 @@ namespace Acacia.SourceGenerator
         private static bool IsUnsupportedScriptShape(INamedTypeSymbol symbol)
         {
             return symbol.ContainingType != null || symbol.IsGenericType;
-        }
-
-        private static bool IsExactEngineType(INamedTypeSymbol? symbol, string name)
-        {
-            return symbol != null &&
-                symbol.Name == name &&
-                symbol.ContainingNamespace?.ToDisplayString() == "Acacia.Engine" &&
-                symbol.ContainingAssembly?.Name == "Acacia.Engine";
-        }
-
-        private static bool IsExactSystemType(INamedTypeSymbol? symbol, string name)
-        {
-            if (symbol == null || symbol.Name != name ||
-                symbol.ContainingNamespace?.ToDisplayString() != "System")
-            {
-                return false;
-            }
-            string? assembly = symbol.ContainingAssembly?.Name;
-            return assembly is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard";
-        }
-
-        private static bool HasAttribute(IFieldSymbol field, string attributeName)
-        {
-            foreach (AttributeData attr in field.GetAttributes())
-            {
-                bool matches = attributeName switch
-                {
-                    "NonSerializedAttribute" =>
-                        IsExactSystemType(attr.AttributeClass, "NonSerializedAttribute"),
-                    "SerializeFieldAttribute" =>
-                        IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"),
-                    _ => false,
-                };
-                if (matches)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private static bool RequiresFieldAccessor(IFieldSymbol field)
-        {
-            switch (field.DeclaredAccessibility)
-            {
-                case Accessibility.Public:
-                case Accessibility.Internal:
-                case Accessibility.ProtectedOrInternal:
-                    return false;
-                default:
-                    return true;
-            }
         }
 
         private const ushort CB_AWAKE = 1 << 0;
@@ -289,7 +215,7 @@ namespace Acacia.SourceGenerator
             ushort mask = 0;
             foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
             {
-                if (!IsExactEngineType(iface, iface.Name))
+                if (!GeneratorTypes.IsExactEngineType(iface, iface.Name))
                     continue;
                 switch (iface.Name)
                 {
@@ -309,28 +235,14 @@ namespace Acacia.SourceGenerator
             return mask;
         }
 
-        internal static bool InheritsFrom(INamedTypeSymbol symbol, string baseName)
-        {
-            INamedTypeSymbol? current = symbol.BaseType;
-            while (current != null)
-            {
-                if (IsExactEngineType(current, baseName))
-                {
-                    return true;
-                }
-                current = current.BaseType;
-            }
-            return false;
-        }
-
         internal static string GetScriptDimension(INamedTypeSymbol symbol)
         {
-            if (InheritsFrom(symbol, "AcaciaScript2D"))
+            if (GeneratorTypes.InheritsFrom(symbol, "AcaciaScript2D"))
             {
                 return "2d";
             }
 
-            if (InheritsFrom(symbol, "AcaciaScript3D"))
+            if (GeneratorTypes.InheritsFrom(symbol, "AcaciaScript3D"))
             {
                 return "3d";
             }
@@ -355,10 +267,10 @@ namespace Acacia.SourceGenerator
             var violations = new List<InterfaceViolationEntry>();
             foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
             {
-                if (IsExactEngineType(iface, iface.Name) &&
+                if (GeneratorTypes.IsExactEngineType(iface, iface.Name) &&
                     InterfaceConstraints.TryGetValue(iface.Name, out string? requiredBase))
                 {
-                    if (!InheritsFrom(symbol, requiredBase))
+                    if (!GeneratorTypes.InheritsFrom(symbol, requiredBase))
                     {
                         violations.Add(new InterfaceViolationEntry(iface.Name, requiredBase));
                     }
@@ -437,8 +349,13 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (ReferenceTypeInfo referenceType in referenceTypes)
             {
+                string created = referenceType.ForeignAssembly == null
+                    ? referenceType.CodeQualifiedName
+                    : ForeignStorageCodeName(referenceType);
                 sb.AppendLine(
-                    $"            ScriptReferenceRuntime.RegisterFactory(0x{referenceType.TypeId:X16}UL, Type_{referenceType.TypeId:X16}, {JsonString(referenceType.FullyQualifiedName)}, static () => new {referenceType.CodeQualifiedName}());");
+                    $"            ScriptReferenceRuntime.RegisterFactory<{referenceType.CodeQualifiedName}>(0x{referenceType.TypeId:X16}UL, Type_{referenceType.TypeId:X16}, {GeneratorStrings.Quote(referenceType.FullyQualifiedName)}, static () => new {created}());");
+                if (referenceType.ForeignAssembly != null)
+                    AppendForeignReferenceRegistration(sb, referenceType);
             }
             sb.AppendLine("        }");
             sb.AppendLine("    }");

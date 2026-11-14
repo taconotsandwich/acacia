@@ -52,7 +52,7 @@ fn real_managed_script_self_destroy_has_one_exact_lifecycle_trace() {
 fn managed_lifecycle_worker() {
     let (root, result_path, clock) = worker_paths();
     let mut harness = ManagedRuntimeHarness::open(&root, clock);
-    let entity = harness.stage_script(LIFECYCLE_SCRIPT_NAME, &[]);
+    let entity = harness.stage_script(LIFECYCLE_SCRIPT_NAME, &acacia_binary::Table::new());
     harness.setup();
     let type_id = harness.type_id(LIFECYCLE_SCRIPT_NAME, LIFECYCLE_SCRIPT_TYPE_ID);
 

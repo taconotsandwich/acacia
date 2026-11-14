@@ -177,7 +177,7 @@ internal static class InputActionReads
 
     private static double RequireDuration(double seconds, string name)
     {
-        InputGuards.RequireFinite(seconds, name);
+        RuntimeReferenceGuards.RequireFinite(seconds, name);
         if (seconds < 0.0)
             throw new InvalidOperationException($"{name} must be non-negative.");
         return seconds;

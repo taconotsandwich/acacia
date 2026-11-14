@@ -157,7 +157,8 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
         compression: Compression::None,
         always_loaded: false,
     };
-    let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&[entry], &[group])).unwrap();
+    let catalog =
+        BinaryCatalog::from_bytes(&BinaryCatalog::encode(&[entry], &[group]).unwrap()).unwrap();
     let mut world = World::new();
     let mut server = AssetServer::new();
     server.add_catalog(catalog);

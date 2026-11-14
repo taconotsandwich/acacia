@@ -126,9 +126,10 @@ public sealed partial class Tier1FieldWeavePass
             foreach (JsonElement fieldElement in ReadRequiredArray(
                          typeElement, "fixedFields", $"ECS manifest type '{fullName}'").EnumerateArray())
             {
-                RequireExactProperties(
+                RequireProperties(
                     fieldElement,
                     $"ECS fixed field in {fullName}",
+                    ["formerNames"],
                     "name",
                     "rustType",
                     "memberPath",
@@ -205,9 +206,10 @@ public sealed partial class Tier1FieldWeavePass
             foreach (JsonElement fieldElement in ReadRequiredArray(
                          typeElement, "dynamicFields", $"ECS manifest type '{fullName}'").EnumerateArray())
             {
-                RequireExactProperties(
+                RequireProperties(
                     fieldElement,
                     $"ECS dynamic field in {fullName}",
+                    ["formerNames"],
                     "name",
                     "memberPath",
                     "kind",

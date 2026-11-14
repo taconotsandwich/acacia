@@ -84,7 +84,10 @@ public partial class SourceGeneratorTests
                 generated => generated.HintName == "ScriptSerializer.g.cs")
             .SourceText.ToString();
         Assert.Contains("ScriptSerializer.RegisterGeneratedModule(", serializer, StringComparison.Ordinal);
-        Assert.Contains("SerializePayload", serializer, StringComparison.Ordinal);
+        Assert.Contains(
+            "TreeSerializer.WriteTable((global::Game.Marker)instance)",
+            serializer,
+            StringComparison.Ordinal);
         Assert.Contains("\"FieldlessManifestTest\"", serializer, StringComparison.Ordinal);
         Assert.Contains("\"Game.Marker\"", serializer, StringComparison.Ordinal);
         Assert.Contains(
@@ -332,7 +335,7 @@ public partial class SourceGeneratorTests
 
                     internal static void RegisterAll()
                     {
-                        ScriptReferenceRuntime.RegisterFactory(0x{{typeId:X16}}UL, Type_{{typeId:X16}}, "FactoryGame.Container.Payload", static () => new global::FactoryGame.Container.Payload());
+                        ScriptReferenceRuntime.RegisterFactory<global::FactoryGame.Container.Payload>(0x{{typeId:X16}}UL, Type_{{typeId:X16}}, "FactoryGame.Container.Payload", static () => new global::FactoryGame.Container.Payload());
                     }
                 }
             }
@@ -481,7 +484,7 @@ public partial class SourceGeneratorTests
                 generated => generated.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument descriptor = JsonDocument.Parse(
-            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
         Assert.Equal(1, descriptor.RootElement.GetProperty("schemaVersion").GetInt32());
         Dictionary<string, JsonElement> descriptorFields = Assert.Single(
                 descriptor.RootElement.GetProperty("components").EnumerateArray())

@@ -3,6 +3,13 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
+/// <summary>A live collection view over a script or reference field, which can be null.</summary>
+internal interface IScriptCollectionView
+{
+    /// <summary>Whether the field the view reads is null.</summary>
+    bool IsFieldNull { get; }
+}
+
 internal interface IScriptCollectionStorageBackend
 {
     void RequireThread();
@@ -10,6 +17,8 @@ internal interface IScriptCollectionStorageBackend
     ulong GetListVersion(uint fieldId, string fieldName);
 
     int GetListCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec);
+
+    bool IsListNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec);
 
     T GetListElement<T>(
         uint fieldId,
@@ -46,6 +55,13 @@ internal interface IScriptCollectionStorageBackend
     ulong GetHashCollectionVersion(uint fieldId, string fieldName);
 
     int GetDictionaryCount<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec)
+        where TKey : notnull;
+
+    bool IsDictionaryNull<TKey, TValue>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
@@ -95,6 +111,11 @@ internal interface IScriptCollectionStorageBackend
         where TKey : notnull;
 
     int GetHashSetCount<T>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<T> codec);
+
+    bool IsHashSetNull<T>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<T> codec);
@@ -201,6 +222,12 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         return RequirePresent(Sequence(fieldId, fieldName, codec), fieldName).Values.Length;
     }
 
+    public bool IsListNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
+    {
+        RequireThread();
+        return Sequence(fieldId, fieldName, codec).IsNull;
+    }
+
     public T GetListElement<T>(
         uint fieldId,
         string fieldName,
@@ -295,6 +322,17 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         return RequirePresent(
             Dictionary(fieldId, fieldName, keyCodec, valueCodec),
             fieldName).Values.Count;
+    }
+
+    public bool IsDictionaryNull<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec)
+        where TKey : notnull
+    {
+        RequireThread();
+        return Dictionary(fieldId, fieldName, keyCodec, valueCodec).IsNull;
     }
 
     public bool TryGetDictionaryValue<TKey, TValue>(
@@ -401,6 +439,15 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
     {
         RequireThread();
         return RequirePresent(Set(fieldId, fieldName, codec), fieldName).Values.Count;
+    }
+
+    public bool IsHashSetNull<T>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<T> codec)
+    {
+        RequireThread();
+        return Set(fieldId, fieldName, codec).IsNull;
     }
 
     public bool HashSetContains<T>(

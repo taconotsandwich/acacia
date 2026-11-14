@@ -3,7 +3,8 @@ use acacia_ecs::World;
 use acacia_node::NodeFile;
 use acacia_scripting_core::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF,
-    FieldBlobEntry, FieldMapResource, blob_to_value_table, dynamic_binary_to_value,
+    FieldBlobEntry, FieldMapResource, blob_to_value_table, canonicalize_authored_script_table,
+    dynamic_binary_to_value,
 };
 
 pub(super) fn collect(
@@ -32,7 +33,10 @@ pub(super) fn collect(
                     defaults.insert(field.name.clone(), value);
                 }
             }
-            collect_fields(entry, fields, &defaults, references);
+            // Former keys move to the current ones; a table load rejects keeps its raw shape.
+            let fields = canonicalize_authored_script_table(fields, entry)
+                .unwrap_or_else(|_| fields.clone());
+            collect_fields(entry, &fields, &defaults, references);
         }
         let swept = acacia_node::materialize_node_reference_table(node, &metadata, registry)
             .ok()

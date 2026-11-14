@@ -177,7 +177,7 @@ fn malformed_project_settings_are_fatal_for_players() {
     .unwrap();
     std::fs::write(
         data_dir.path().join("catalog.bin"),
-        acacia_loader::BinaryCatalog::encode(&[], &[]),
+        acacia_loader::BinaryCatalog::encode(&[], &[]).unwrap(),
     )
     .unwrap();
     let settings_dir = acacia_app::SettingsScope::Project

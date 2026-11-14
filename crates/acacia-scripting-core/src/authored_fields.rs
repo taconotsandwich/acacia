@@ -1,17 +1,19 @@
 //! Strict, typed reading of a Rust script's authored `#[field]` values.
 //!
 //! When a `.acacia` node file carries `[node.scripts."<crate>::<Type>"]` tables,
-//! the pack and staging pipeline serializes each script's field sub-table to the
-//! compact binary [TLV encoding](crate::field_tlv) (the `[__acacia]` metadata
+//! the pack and staging pipeline encodes each script's field sub-table as an
+//! AVAL payload with a table at the root
+//! ([`acacia_binary::binary_value::encode_table`]; the `[__acacia]` metadata
 //! stripped, the `enabled` flag carried separately) and stages those bytes into
 //! [`PendingScriptFields`](crate::pending_script_fields::PendingScriptFields).
 //! The Rust-script attach router (in `acacia-script-rs`) hands those bytes to a
 //! script type's deserialize thunk, which reads each declared `#[field]` out of
 //! this view and assigns it onto a freshly-constructed instance.
 //!
-//! Decoding here uses [`crate::field_tlv::decode_fields`] alone and never parses
-//! TOML: TOML is an authoring-time surface, and the shipping runtime reads typed
-//! bytes like every other engine payload.
+//! Decoding here uses [`acacia_binary::binary_value::decode_table`] alone and
+//! never parses TOML: TOML is an authoring-time surface, and the shipping runtime
+//! reads typed bytes like every other engine payload. The decode is strict: a
+//! duplicate or unsorted key makes the whole payload invalid.
 //!
 //! This is the Rust-native counterpart of the managed (C#) field-map path
 //! ([`crate::field_map`]): same *observable* semantics, but it materializes typed
@@ -37,14 +39,14 @@
 //!
 //! A list field is authored as a plain array whose every element is the
 //! element type's own authored form, so `Vec<f32>` reads `[1.0, 2.5]` and
-//! `Vec<Vec3>` reads `[[1, 2, 3], [4, 5, 6]]`. The wire format needs nothing new:
-//! [`AuthoredValue::Array`](crate::field_tlv::AuthoredValue::Array) already
-//! carries a per-element tag, so an *empty* array is a complete, decodable value
-//! on its own - nothing has to recover an element type the authored text never
-//! spelled. An empty array reads as `Some(vec![])`, which stays distinct from an
-//! absent field's `None` (keep the member's `Default`).
+//! `Vec<Vec3>` reads `[[1, 2, 3], [4, 5, 6]]`. The encoding needs nothing new:
+//! [`Value::Array`] carries a tag per element, so an *empty* array is a
+//! complete, decodable value on its own - nothing has to recover an element
+//! type the authored text never spelled. An empty array reads as
+//! `Some(vec![])`, which stays distinct from an absent field's `None` (keep the
+//! member's `Default`). The reader, not the encoding, enforces homogeneity by
+//! decoding every element as the declared `T`.
 
-use acacia_core::__private::collections::HashMap;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -52,8 +54,10 @@ use core::fmt;
 
 use glam::{Quat, Vec2, Vec3, Vec4};
 
-use crate::field_tlv::{AuthoredValue, decode_fields};
+use acacia_binary::binary_value::decode_table;
+use acacia_binary::{Table, Value};
 
+mod nested;
 mod values;
 
 pub use values::AuthoredElement;
@@ -108,17 +112,15 @@ impl core::error::Error for AuthoredFieldError {}
 /// then read by key through the typed `read_*` accessors.
 #[derive(Debug, Clone, Default)]
 pub struct AuthoredScriptFields {
-    fields: HashMap<String, AuthoredValue>,
+    fields: Table,
 }
 
 impl AuthoredScriptFields {
-    /// Parse a staged, explicitly versioned [TLV payload](crate::field_tlv).
+    /// Parse a staged AVAL payload whose root value is the field table.
     pub fn parse(bytes: &[u8]) -> Result<Self, AuthoredFieldError> {
-        let entries =
-            decode_fields(bytes).map_err(|e| AuthoredFieldError::InvalidPayload(e.to_string()))?;
-        Ok(Self {
-            fields: entries.into_iter().collect(),
-        })
+        let fields =
+            decode_table(bytes).map_err(|e| AuthoredFieldError::InvalidPayload(e.to_string()))?;
+        Ok(Self { fields })
     }
 
     /// Whether the table has no entries.
@@ -131,12 +133,27 @@ impl AuthoredScriptFields {
         self.fields.len()
     }
 
-    /// Whether `key` was authored.
+    /// Whether `key` was authored: under exactly `key`, or for a struct field
+    /// as one of its literal dotted member keys (`key.hp`).
     pub fn contains(&self, key: &str) -> bool {
-        self.fields.contains_key(key)
+        self.fields.contains_key(key) || self.dotted(key).next().is_some()
     }
 
-    fn get(&self, key: &str) -> Option<&AuthoredValue> {
+    /// The key a renamed field is read from: `key` when it was authored, else the
+    /// first of `former_keys` that was, else `key`. A value under `key` wins over
+    /// one under a former key.
+    pub fn stored_key<'a>(&self, key: &'a str, former_keys: &[&'a str]) -> &'a str {
+        if self.contains(key) {
+            return key;
+        }
+        former_keys
+            .iter()
+            .copied()
+            .find(|former| self.contains(former))
+            .unwrap_or(key)
+    }
+
+    fn get(&self, key: &str) -> Option<&Value> {
         self.fields.get(key)
     }
 
@@ -144,7 +161,7 @@ impl AuthoredScriptFields {
     fn read_with<T>(
         &self,
         key: &str,
-        read: impl FnOnce(&AuthoredValue, Slot<'_>) -> Result<T, AuthoredFieldError>,
+        read: impl FnOnce(&Value, Slot<'_>) -> Result<T, AuthoredFieldError>,
     ) -> Result<Option<T>, AuthoredFieldError> {
         match self.get(key) {
             None => Ok(None),
@@ -167,7 +184,7 @@ impl AuthoredScriptFields {
     ) -> Result<Option<Vec<T>>, AuthoredFieldError> {
         let items = match self.get(key) {
             None => return Ok(None),
-            Some(AuthoredValue::Array(items)) => items,
+            Some(Value::Array(items)) => items,
             Some(other) => {
                 return Err(mismatch(
                     Slot::Field(key),

@@ -42,7 +42,6 @@ pub mod error_buffer;
 pub mod ffi;
 #[cfg(feature = "managed-data")]
 pub mod field_map;
-pub mod field_tlv;
 #[cfg(feature = "managed")]
 pub mod generated;
 pub mod handle_ids;
@@ -113,7 +112,6 @@ pub use domain_ffi::{
     DomainFfiExports, DomainFfiScanError, DomainFfiSymbol, no_mangle_exports_in_source,
     unregistered_domain_ffi_exports,
 };
-pub use field_tlv::{AuthoredValue, TlvError, decode_fields, encode_fields};
 
 // Re-exported so leaf script crates (e.g. `acacia-script-rs`) can name the
 // vector/quat types that authored `#[field]` values deserialize into without

@@ -48,7 +48,7 @@ namespace Game
         Compilation output = RunInputAndNetworkingGenerators(
             FrameRpcScript, FixedStepAsset, out ImmutableArray<Diagnostic> diagnostics);
 
-        Assert.DoesNotContain(diagnostics, d => d.Id == "ACACIA104");
+        Assert.DoesNotContain(diagnostics, d => d.Id == "ACASER001");
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
@@ -131,8 +131,8 @@ namespace Game
         Compilation output = RunInputAndNetworkingGenerators(
             script, FixedStepAsset + "\n" + extraActions, out ImmutableArray<Diagnostic> diagnostics);
 
-        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACACIA104");
-        Assert.Contains("'frame'", unsupported.GetMessage());
+        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001");
+        Assert.Contains("Parameter 'frame' on '", unsupported.GetMessage(), StringComparison.Ordinal);
         Assert.DoesNotContain(output.SyntaxTrees, tree => tree.ToString().Contains("SendSubmitInput"));
     }
 

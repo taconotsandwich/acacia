@@ -132,6 +132,7 @@ fn record_ev<T: Default + Clone + Send + Sync + 'static>(
         layout_claims: &[],
         presentation: ScriptPresentation::NONE,
         requires: &[],
+        former_names: &[],
     }
 }
 

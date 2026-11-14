@@ -367,7 +367,7 @@ impl AcceptanceWorld {
         let earliest_timestamp = unix_seconds()?;
         let write_result = {
             let manager = self.scope.persistence_store()?.manager()?;
-            manager.write_save(0, live.fields(), reviewed_metadata())
+            manager.write_save(0, live.payload(), reviewed_metadata())
         };
         let latest_timestamp = unix_seconds()?;
         let outcome = match write_result {

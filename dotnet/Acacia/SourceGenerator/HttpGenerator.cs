@@ -11,11 +11,6 @@ namespace Acacia.SourceGenerator
     [Generator]
     public sealed class HttpGenerator : IIncrementalGenerator
     {
-        private const string JsonContextType =
-            "System.Text.Json.Serialization.JsonSerializerContext";
-        private const string JsonSerializableAttribute =
-            "System.Text.Json.Serialization.JsonSerializableAttribute";
-
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             IncrementalValuesProvider<INamedTypeSymbol?> contexts =
@@ -45,32 +40,15 @@ namespace Acacia.SourceGenerator
             var declaration = (ClassDeclarationSyntax)context.Node;
             if (context.SemanticModel.GetDeclaredSymbol(declaration) is not INamedTypeSymbol symbol)
                 return null;
-            if (!InheritsFrom(symbol, JsonContextType))
+            if (!GeneratorTypes.InheritsFrom(symbol, type => IsJsonType(type, "JsonSerializerContext")))
                 return null;
-            if (!HasAttribute(symbol, JsonSerializableAttribute))
+            if (!GeneratorTypes.HasAttribute(symbol, type => IsJsonType(type, "JsonSerializableAttribute")))
                 return null;
             return symbol;
         }
 
-        private static bool InheritsFrom(INamedTypeSymbol symbol, string metadataName)
-        {
-            for (INamedTypeSymbol? current = symbol.BaseType; current is not null; current = current.BaseType)
-            {
-                if (current.ToDisplayString() == metadataName)
-                    return true;
-            }
-            return false;
-        }
-
-        private static bool HasAttribute(INamedTypeSymbol symbol, string metadataName)
-        {
-            foreach (AttributeData attribute in symbol.GetAttributes())
-            {
-                if (attribute.AttributeClass?.ToDisplayString() == metadataName)
-                    return true;
-            }
-            return false;
-        }
+        private static bool IsJsonType(INamedTypeSymbol? type, string name) =>
+            GeneratorTypes.IsDefinedType(type, "System.Text.Json", "System.Text.Json.Serialization", name);
 
         private static List<INamedTypeSymbol> DistinctAccessibleContexts(
             ImmutableArray<INamedTypeSymbol?> contexts)

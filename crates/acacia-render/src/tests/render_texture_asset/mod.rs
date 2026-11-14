@@ -14,7 +14,8 @@ fn render_texture_assets_reject_invalid_extents_and_non_color_formats() {
             ("width".into(), Value::Integer(width)),
             ("height".into(), Value::Integer(height)),
             ("format".into(), Value::Integer(format)),
-        ])));
+        ])))
+        .unwrap();
         let mut context = LoadContext::new(AssetId::NIL);
         assert_eq!(
             RenderTextureAssetLoader.load(&bytes, &mut context).is_ok(),

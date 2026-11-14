@@ -40,6 +40,9 @@ pub struct FieldMapResource {
     entries: HashMap<u64, FieldBlobEntry>,
     /// Maps script type name to type ID for name-based lookup.
     name_to_id: HashMap<String, u64>,
+    /// Maps each former script name the behavior manifest lists to the
+    /// script's current name.
+    former_script_names: HashMap<String, String>,
     /// True when names came from a validated behavior-manifest pair. Once
     /// sealed, runtime registration cannot rewrite or extend this table.
     canonical_names_sealed: bool,

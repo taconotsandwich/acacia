@@ -20,7 +20,7 @@ use super::{AssetError, AssetSeam, AssetState};
 ///
 /// # Why the handle carries the seam by value
 ///
-/// [`AssetSeam`] is [`Copy`] and twelve `fn` pointers wide, and the handle
+/// [`AssetSeam`] is [`Copy`] and thirteen `fn` pointers wide, and the handle
 /// stores a copy rather than borrowing one from a
 /// [`ScriptCtx`](crate::ScriptCtx). That is deliberate: `Drop` runs wherever the
 /// handle happens to die - after the callback returned, inside a script struct's

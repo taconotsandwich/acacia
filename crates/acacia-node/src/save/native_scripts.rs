@@ -1,5 +1,4 @@
 use acacia_binary::{Table, Value};
-use acacia_scripting_core::field_tlv::authored_fields_to_value_table;
 use acacia_scripting_core::native_script_fields::NativeScriptFieldReaders;
 
 use super::writer::{Entity, NodeError, Uuid, World};
@@ -28,7 +27,7 @@ pub(super) fn collect_native_script_tables(
         };
         let captured = (reader.capture)(world, entity, *component).map_err(error)?;
         let count = captured.len();
-        let mut fields = authored_fields_to_value_table(captured);
+        let mut fields: Table = captured.into_iter().collect();
         if fields.len() != count {
             return Err(error(
                 "native field capture contains duplicate names".into(),
@@ -47,4 +46,15 @@ pub(super) fn collect_native_script_tables(
         }
     }
     Ok(())
+}
+
+/// Move the values a native script's authored table holds under former keys
+/// to the current keys, so a save keeps only the current ones.
+pub(super) fn rename_native_former_keys(world: &World, script_name: &str, table: &mut Table) {
+    let Some(readers) = world.get_resource::<NativeScriptFieldReaders>() else {
+        return;
+    };
+    if let Some(reader) = readers.0.values().find(|reader| reader.name == script_name) {
+        reader.rename_former_keys(table);
+    }
 }

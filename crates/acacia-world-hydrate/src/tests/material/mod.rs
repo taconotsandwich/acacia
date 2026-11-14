@@ -4,7 +4,7 @@ use acacia_material::PbrMaterial;
 
 fn material_artifact(source: &str) -> Vec<u8> {
     let value = toml::from_str::<acacia_binary::Value>(source).unwrap();
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 fn world_with_material_renderer(material_id: AssetId) -> World {

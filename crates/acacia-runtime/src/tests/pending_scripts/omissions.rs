@@ -158,7 +158,7 @@ fn add_pending(world: &mut acacia_ecs::World, entity: acacia_core::Entity, scrip
     for name in script_names {
         pending.insert_authored_fields(
             (*name).to_owned(),
-            acacia_scripting_core::field_tlv::encode_fields(&[]),
+            acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
         );
     }
     world.add_component(entity, pending);

@@ -137,7 +137,7 @@ fn update_with_null_optional_channel_and_count_keeps_the_mesh() {
         let after = scope
             .with_mut(|world| mesh_for(world, id))
             .expect("mesh loaded");
-        assert_eq!(encode_mesh(&after), encode_mesh(&before));
+        assert_eq!(encode_mesh(&after).unwrap(), encode_mesh(&before).unwrap());
     })
     .expect("no world is bound");
 }

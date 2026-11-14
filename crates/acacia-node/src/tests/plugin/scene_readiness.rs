@@ -155,7 +155,8 @@ fn app_with_gate(root: AssetId, child: AssetId, failed: bool, gate: Option<Arc<F
         compression: acacia_loader::Compression::None,
         always_loaded: false,
     }];
-    let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &groups)).unwrap();
+    let catalog =
+        BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &groups).unwrap()).unwrap();
     let mut provider = MemoryProvider::new();
     provider.insert(
         root,

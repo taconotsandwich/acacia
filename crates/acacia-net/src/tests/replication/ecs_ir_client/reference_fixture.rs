@@ -21,6 +21,7 @@ impl ReferenceFixture {
                 blob_size: 8,
                 blob_alignment: 8,
                 fields: vec![FieldEntry {
+                    former_names: Vec::new(),
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     replication: ReplicationPolicy::replicated(false, false),
                     ecs_offset: 0,
@@ -41,6 +42,7 @@ impl ReferenceFixture {
                 blob_size: 4,
                 blob_alignment: 4,
                 fields: vec![FieldEntry {
+                    former_names: Vec::new(),
                     type_tag: DYNAMIC_TAG_I32,
                     replication: ReplicationPolicy::NONE,
                     ecs_offset: 0,

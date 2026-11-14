@@ -95,7 +95,7 @@ fn runtime_config_load_maps_binary_manifest_fields() {
     };
     std::fs::write(
         data_dir.path().join("runtime.bin"),
-        acacia_loader::binary_manifest::encode(&manifest),
+        acacia_loader::binary_manifest::encode(&manifest).unwrap(),
     )
     .expect("write runtime metadata");
 

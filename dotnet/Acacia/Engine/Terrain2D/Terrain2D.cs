@@ -23,7 +23,7 @@ public sealed partial class Terrain2D : Component2D
         {
             byte* bytes = stackalloc byte[16];
             ShapeOutline.Check(NativeMethods.acacia_terrain2d_get_profile(Entity.Inner, (nint)bytes));
-            Guid id = UuidConvert.FromBigEndian(bytes);
+            Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(bytes, 16));
             return id == Guid.Empty ? null : new ShapeProfileAsset { Id = AssetId.From(id) };
         }
         set
@@ -31,7 +31,7 @@ public sealed partial class Terrain2D : Component2D
             if (value is not null)
                 RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             byte* bytes = stackalloc byte[16];
-            UuidConvert.ToBigEndian(value?.Id.Value ?? Guid.Empty, bytes);
+            UuidConvert.ToBigEndian(value?.Id.Value ?? Guid.Empty, new Span<byte>(bytes, 16));
             ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_profile(Entity.Inner, (nint)bytes));
         }
     }

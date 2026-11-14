@@ -27,15 +27,21 @@ struct Probe {
     verify: extern "C" fn(u64, i32, i32) -> i32,
     clock: extern "C" fn(u64, f64) -> i32,
     register: extern "C" fn(u64, u64, u16) -> i32,
+    send_show_target: extern "C" fn(u64, u64) -> i32,
+    verify_target: extern "C" fn(u64, u64) -> i32,
+    send_echo: extern "C" fn(u64) -> i32,
+    verify_order: extern "C" fn(u64) -> i32,
 }
 
 impl Probe {
     fn load(runtime: &CoreClrRuntime, assembly: &Path) -> Self {
         acacia_net::ffi::retain_managed_exports();
         let name = "ScriptTestAssembly.NetworkActorProbe, ScriptTestAssembly";
+        let orders = "ScriptTestAssembly.NetworkOrderProbe, ScriptTestAssembly";
         // SAFETY: each field names an `[UnmanagedCallersOnly]` method of
-        // `NetworkActorProbe` whose signature is the field's type. They take
-        // only plain values, and the shared runtime stays loaded.
+        // `NetworkActorProbe` or `NetworkOrderProbe` whose signature is the
+        // field's type. They take only plain values, and the shared runtime
+        // stays loaded.
         unsafe {
             Self {
                 send_input: runtime
@@ -64,6 +70,18 @@ impl Probe {
                     .unwrap(),
                 verify: runtime
                     .get_function_pointer(assembly, name, "Verify")
+                    .unwrap(),
+                send_show_target: runtime
+                    .get_function_pointer(assembly, name, "SendShowTarget")
+                    .unwrap(),
+                verify_target: runtime
+                    .get_function_pointer(assembly, name, "VerifyTarget")
+                    .unwrap(),
+                send_echo: runtime
+                    .get_function_pointer(assembly, orders, "SendEcho")
+                    .unwrap(),
+                verify_order: runtime
+                    .get_function_pointer(assembly, orders, "VerifyOrder")
                     .unwrap(),
             }
         }
@@ -129,14 +147,17 @@ fn fixture(
     (world, handle, catalog)
 }
 
+/// The bits C# reads as the entity's `Entity.Bits`.
+fn entity_bits(entity: Entity) -> u64 {
+    ((entity.generation() as u64) << 32) | u64::from(entity.index())
+}
+
 fn attach(world: &mut World, entity: Entity, probe: &Probe) -> u64 {
     enter_world(world, |_| {
         let handle = (probe.create)();
         assert_ne!(handle, 0);
         let status = acacia_script_cs::ffi::script::acacia_script_attach(
-            acacia_script_cs::types::FfiEntity(
-                ((entity.generation() as u64) << 32) | u64::from(entity.index()),
-            ),
+            acacia_script_cs::types::FfiEntity(entity_bits(entity)),
             acacia_script_cs::types::FfiScriptTypeId(managed_script_type_id(ACTOR).0),
             acacia_script_cs::types::FfiGCHandle(handle),
         );

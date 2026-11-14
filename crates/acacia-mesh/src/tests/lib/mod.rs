@@ -24,7 +24,7 @@ fn sample_mesh() -> Mesh {
 #[test]
 fn mesh_loader_round_trip() {
     let mesh = sample_mesh();
-    let bytes = encode_mesh(&mesh);
+    let bytes = encode_mesh(&mesh).unwrap();
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("should load");
@@ -82,7 +82,7 @@ fn mesh_loader_lods_round_trip() {
     };
     mesh.lods = vec![level0, level1];
 
-    let bytes = encode_mesh(&mesh);
+    let bytes = encode_mesh(&mesh).unwrap();
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("should load");
@@ -119,7 +119,7 @@ fn mesh_loader_generated_lods_round_trip() {
     let expected_thresholds: Vec<f32> = group.levels.iter().map(|l| l.screen_threshold).collect();
     mesh.lods = group.levels;
 
-    let bytes = encode_mesh(&mesh);
+    let bytes = encode_mesh(&mesh).unwrap();
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("should load");
@@ -146,7 +146,7 @@ fn mesh_loader_reference_table_round_trip() {
     assert!(mesh.lods.is_empty());
     let thresholds = [0.4_f32, 0.15, 0.05];
 
-    let bytes = encode_mesh_with_lod_refs(&mesh, &thresholds);
+    let bytes = encode_mesh_with_lod_refs(&mesh, &thresholds).unwrap();
 
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
@@ -184,7 +184,7 @@ fn mesh_loader_reference_mode_ignores_base_lods_geometry() {
     }];
 
     let thresholds = [0.4_f32, 0.15];
-    let bytes = encode_mesh_with_lod_refs(&mesh, &thresholds);
+    let bytes = encode_mesh_with_lod_refs(&mesh, &thresholds).unwrap();
 
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
@@ -216,7 +216,7 @@ fn mesh_loader_position_only() {
         vertex_format: VertexFormat::Position,
         lods: Vec::new(),
     };
-    let bytes = encode_mesh(&mesh);
+    let bytes = encode_mesh(&mesh).unwrap();
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("should load");
@@ -228,7 +228,7 @@ fn mesh_loader_position_only() {
 #[test]
 fn mesh_loader_rejects_truncated_data() {
     let mesh = sample_mesh();
-    let bytes = encode_mesh(&mesh);
+    let bytes = encode_mesh(&mesh).unwrap();
     let truncated = &bytes[..bytes.len() / 2];
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
@@ -354,7 +354,7 @@ fn integration_load_through_server() {
     server.register_loader(MeshLoader);
 
     let mesh = sample_mesh();
-    let bytes = encode_mesh(&mesh);
+    let bytes = encode_mesh(&mesh).unwrap();
     let id = AssetId::new();
     let handle = server.load_from_bytes::<Mesh>(id, &bytes);
 
@@ -376,7 +376,10 @@ fn the_second_uv_set_is_the_lightmap_set() {
     assert_eq!(mesh.lightmap_uvs(), Some(lightmap.as_slice()));
 
     let decoded = MeshLoader
-        .load(&encode_mesh(&mesh), &mut LoadContext::new(AssetId::new()))
+        .load(
+            &encode_mesh(&mesh).unwrap(),
+            &mut LoadContext::new(AssetId::new()),
+        )
         .unwrap();
     assert_eq!(decoded.lightmap_uvs(), Some(lightmap.as_slice()));
 

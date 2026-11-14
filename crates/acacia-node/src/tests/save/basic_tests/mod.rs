@@ -200,12 +200,14 @@ fn save_scripts_from_active_managed_script_store() {
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "New.Speed".to_string(),
         }],
         dynamic_fields: vec![DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,
@@ -260,10 +262,11 @@ fn save_scripts_from_active_managed_script_store() {
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         "EnemyAI".to_string(),
-        acacia_scripting_core::field_tlv::encode_value_table(&acacia_binary::Table::from_iter([(
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::from_iter([(
             "Unknown".to_string(),
             acacia_binary::Value::String("preserved".to_string()),
-        )])),
+        )]))
+        .unwrap(),
     );
     PendingScriptFields::register(&mut world);
     world.add_component(entity, pending);

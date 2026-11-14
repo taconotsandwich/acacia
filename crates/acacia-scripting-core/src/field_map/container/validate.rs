@@ -132,17 +132,9 @@ pub(super) fn validate_reference_graph(
 }
 
 pub(super) fn validate_type_name(value: &str, context: &str) -> io::Result<()> {
-    if !is_valid_dotted_path(value)
-        || value.split('.').any(|segment| {
-            let mut characters = segment.chars();
-            !characters
-                .next()
-                .is_some_and(|character| character == '_' || character.is_alphabetic())
-                || characters.any(|character| character != '_' && !character.is_alphanumeric())
-        })
-    {
+    if !acacia_api_desc::is_canonical_type_name(value) {
         return Err(invalid_data(format!(
-            "{context} has invalid dotted type name {value:?}"
+            "{context} has invalid canonical type name {value:?}"
         )));
     }
     Ok(())
@@ -298,6 +290,14 @@ pub(super) fn validate_script_paths(
     for field in dynamic_fields {
         validate_path(&field.name, "dynamic field")?;
         accepted.push(field.name.as_str());
+    }
+    let former_names = fields
+        .iter()
+        .flat_map(|field| &field.former_names)
+        .chain(dynamic_fields.iter().flat_map(|field| &field.former_names));
+    for former in former_names {
+        validate_path(former, "former field name")?;
+        accepted.push(former.as_str());
     }
     if let Some(path) = accepted
         .iter()
@@ -503,6 +503,10 @@ pub(super) fn validate_aggregate_layout(layout: &[AggregateLeaf]) -> Result<(), 
                 leaf.path, leaf.tag
             ));
         }
+    }
+    for former in layout.iter().flat_map(|leaf| &leaf.former_names) {
+        validate_path(former, "former aggregate leaf name").map_err(|error| error.to_string())?;
+        paths.push(former.as_str());
     }
     validate_accepted_paths(&paths, "aggregate layout").map_err(|error| error.to_string())
 }

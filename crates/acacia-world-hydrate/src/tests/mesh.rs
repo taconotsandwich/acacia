@@ -10,8 +10,8 @@ fn hydrates_and_reloads_external_lod_subassets() {
     let first_lod = plane_mesh();
     let second_lod = sphere_mesh(8, 4);
     let cache = RefCell::new(HashMap::from([
-        (base_id, encode_mesh_with_lod_refs(&base, &[0.5])),
-        (lod_id, encode_mesh(&first_lod)),
+        (base_id, encode_mesh_with_lod_refs(&base, &[0.5]).unwrap()),
+        (lod_id, encode_mesh(&first_lod).unwrap()),
     ]));
 
     let mut world = World::new();
@@ -38,7 +38,9 @@ fn hydrates_and_reloads_external_lod_subassets() {
     );
     drop(filter);
 
-    cache.borrow_mut().insert(lod_id, encode_mesh(&second_lod));
+    cache
+        .borrow_mut()
+        .insert(lod_id, encode_mesh(&second_lod).unwrap());
     let changed = HashSet::from([base_id, lod_id]);
     assert_eq!(
         rehydrate_mesh_assets(&mut world, &changed, |id| {

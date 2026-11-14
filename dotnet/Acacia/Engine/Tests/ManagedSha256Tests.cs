@@ -78,7 +78,7 @@ public class ManagedSha256Tests
     }
 
     [Fact]
-    public unsafe void AssetIdFromStableName_IsDeterministicAndMatchesFrameworkDerivation()
+    public void AssetIdFromStableName_IsDeterministicAndMatchesFrameworkDerivation()
     {
         // The derived id must equal what the previous OpenSSL-backed SHA-256 path
         // produced, so existing serialized asset references keep resolving. Run
@@ -101,11 +101,7 @@ public class ManagedSha256Tests
             frameworkHash.AsSpan(0, 16).CopyTo(uuid);
             uuid[6] = (byte)((uuid[6] & 0x0F) | 0x50);
             uuid[8] = (byte)((uuid[8] & 0x3F) | 0x80);
-            Guid expected;
-            fixed (byte* ptr = uuid)
-            {
-                expected = UuidConvert.FromBigEndian(ptr);
-            }
+            Guid expected = UuidConvert.FromBigEndian(uuid);
 
             Assert.Equal(expected, id.Value);
             Assert.Equal(id, AssetId.FromStableName(name));

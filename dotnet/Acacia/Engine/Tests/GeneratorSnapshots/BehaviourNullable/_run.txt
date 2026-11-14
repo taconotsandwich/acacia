@@ -1,0 +1,12 @@
+hints:
+  FieldMetadata.g.cs
+  GeneratedBehaviorManifest.g.cs
+  GeneratedDescriptorManifest.g.cs
+  GeneratedEcsFieldManifest.g.cs
+  InputProviderRegistration.g.cs
+  ReferenceFactoryRegistration.g.cs
+  ScriptFactory.g.cs
+  ScriptRegistration.g.cs
+  ScriptSerializer.g.cs
+diagnostics:
+  ACASER001 Error: Field 'Value' on 'Bonus' uses 'System.Int32?', which the ECS data layer cannot store: it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out

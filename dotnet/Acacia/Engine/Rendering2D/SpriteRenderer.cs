@@ -15,7 +15,7 @@ public sealed class SpriteRenderer : Renderer2D
         RuntimeReferenceGuards.RequireAssetId(sprite.Id, nameof(sprite));
         EntityGuards.EnsureAlive(entity.Inner);
         byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(sprite.Id.Value, idBytes);
+        UuidConvert.ToBigEndian(sprite.Id.Value, new Span<byte>(idBytes, 16));
         ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_add(entity.Inner, (nint)idBytes));
         return (SpriteRenderer)NativeComponentCache.GetOrCreate(
             entity.Inner, ManagedComponentKind.SpriteRenderer, () => new SpriteRenderer(entity))!;
@@ -141,13 +141,13 @@ public sealed class SpriteRenderer : Renderer2D
             StatusCode status = NativeMethods.acacia_render2d_sprite_renderer_get_sprite(
                 Entity.Inner, (IntPtr)idBytes);
             ThrowIfFailed(status);
-            return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(idBytes)));
+            return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
         }
         set
         {
             RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             byte* idBytes = stackalloc byte[16];
-            UuidConvert.ToBigEndian(value.Id.Value, idBytes);
+            UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(idBytes, 16));
             StatusCode status = NativeMethods.acacia_render2d_sprite_renderer_set_sprite(
                 Entity.Inner, (IntPtr)idBytes);
             ThrowIfFailed(status);

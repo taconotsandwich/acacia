@@ -72,26 +72,35 @@ static FIELD_METADATA: [FieldMeta; 2] = [
         name: "damage",
         asset_type: None,
         kind: FieldKind::U32,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &[],
+        former_names: &[],
+        children: &[],
+        variants: &[],
     },
     FieldMeta {
         replication: acacia_scripting_core::ReplicationPolicy::NONE,
         name: "title",
         asset_type: None,
         kind: FieldKind::String,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &[],
+        former_names: &[],
+        children: &[],
+        variants: &[],
     },
 ];
 
 /// The defaults blob as the `'static` bytes a record borrows - leaked here for
 /// the same reason the derive leaks its own.
 fn default_payload() -> &'static [u8] {
-    Vec::leak(encode_fields(&[
-        ("damage".to_owned(), AuthoredValue::Integer(11)),
-        ("title".to_owned(), AuthoredValue::Str("starter".to_owned())),
-    ]))
+    Vec::leak(
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([
+            ("damage".to_owned(), Value::Integer(11)),
+            ("title".to_owned(), Value::String("starter".to_owned())),
+        ]))
+        .unwrap(),
+    )
 }
 
 #[test]
@@ -124,40 +133,52 @@ fn data_records_round_trip_layout_fields_and_defaults() {
                 name: "damage".to_owned(),
                 kind: FieldKind::U32,
                 asset_type: None,
-                list: false,
-                default: Some(AuthoredValue::Integer(11)),
+                container: FieldContainer::Single,
+                default: Some(Value::Integer(11)),
                 attributes: &[],
+                former_names: &[],
+                children: Vec::new(),
+                variants: &[],
             },
             ScriptFieldInfo {
                 replication: acacia_scripting_core::ReplicationPolicy::NONE,
                 name: "title".to_owned(),
                 kind: FieldKind::String,
                 asset_type: None,
-                list: false,
-                default: Some(AuthoredValue::Str("starter".to_owned())),
+                container: FieldContainer::Single,
+                default: Some(Value::String("starter".to_owned())),
                 attributes: &[],
+                former_names: &[],
+                children: Vec::new(),
+                variants: &[],
             },
         ]
     );
 }
 
 #[test]
-fn data_catalog_id_preserves_crate_and_lowercases_type_ident() {
+fn a_data_name_is_derived_or_a_dotted_managed_name() {
     let records = [
-        data_record("mygame::settings", &[], &[]),
         data_record("mygame::WeaponStatsV2", &[], &[]),
+        data_record("Game.Items.Weapon", &[], &[]),
     ];
     let mut registry = NativeDataRegistry::new();
     registry.register_records(&records).unwrap();
 
-    let settings = registry
-        .get(ScriptTypeId::from_name("mygame::settings"))
-        .unwrap();
-    let weapon = registry
-        .get(ScriptTypeId::from_name("mygame::WeaponStatsV2"))
-        .unwrap();
-    assert_eq!(settings.catalog_id(), "mygame.settings");
-    assert_eq!(weapon.catalog_id(), "mygame.weaponstatsv2");
+    for name in ["mygame::WeaponStatsV2", "Game.Items.Weapon"] {
+        let entry = registry.get(ScriptTypeId::from_name(name)).unwrap();
+        assert_eq!(entry.name().as_str(), name);
+    }
+
+    for name in ["Game..Weapon", "Game.1Weapon", "Weapon", "a::b::C"] {
+        let records = [data_record(name, &[], &[])];
+        assert!(
+            NativeDataRegistry::new()
+                .register_records(&records)
+                .is_err(),
+            "`{name}` must not register"
+        );
+    }
 }
 
 #[test]
@@ -168,13 +189,11 @@ fn registered_data_construct_and_deserialize_thunks_work_on_real_storage() {
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::WeaponData"))
         .unwrap();
-    let payload = encode_fields(&[
-        ("damage".to_owned(), AuthoredValue::Integer(99)),
-        (
-            "title".to_owned(),
-            AuthoredValue::Str("legendary".to_owned()),
-        ),
-    ]);
+    let payload = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([
+        ("damage".to_owned(), Value::Integer(99)),
+        ("title".to_owned(), Value::String("legendary".to_owned())),
+    ]))
+    .unwrap();
     let mut instance = (entry.construct())();
     assert_eq!(
         instance.downcast_ref::<WeaponData>().unwrap(),

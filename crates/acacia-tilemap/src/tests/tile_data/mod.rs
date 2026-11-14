@@ -16,7 +16,7 @@ fn empty_tile_data_round_trips() {
     context.extension = Some("acaciadata".to_string());
     assert_eq!(
         TileDataLoader
-            .load(&original.to_bytes(), &mut context)
+            .load(&original.to_bytes().unwrap(), &mut context)
             .unwrap(),
         original
     );
@@ -40,7 +40,7 @@ fn all_cell_state_and_bounds_round_trip() {
     context.extension = Some("acaciadata".to_string());
     assert_eq!(
         TileDataLoader
-            .load(&original.to_bytes(), &mut context)
+            .load(&original.to_bytes().unwrap(), &mut context)
             .unwrap(),
         original
     );
@@ -72,7 +72,8 @@ fn payload_cells_must_fill_the_stored_bounds() {
             bounds_size: [2, 2],
             tiles: vec![None; 3],
         },
-    );
+    )
+    .unwrap();
     let error = load(&bytes).expect_err("short payload must fail");
     assert!(
         error
@@ -92,7 +93,8 @@ fn payload_bounds_must_be_representable() {
                 bounds_size,
                 tiles: Vec::new(),
             },
-        );
+        )
+        .unwrap();
         let error = load(&bytes).expect_err("unrepresentable bounds must fail");
         assert!(
             error.to_string().contains("are not representable"),
@@ -120,7 +122,8 @@ fn payloads_without_bounds_are_refused() {
         vec![occupied(0); 6],
         vec![None, occupied(300)],
     ] {
-        let bytes = typed_payload::encode(TileData::TYPE_NAME, &UnboundedTileData { tiles });
+        let bytes =
+            typed_payload::encode(TileData::TYPE_NAME, &UnboundedTileData { tiles }).unwrap();
         assert!(load(&bytes).is_err(), "a payload without bounds must fail");
     }
 }
@@ -134,6 +137,7 @@ fn encoded_payload_cell(tile_id: u32, flags: u8) -> Vec<u8> {
             tiles: vec![Some(TileCellPayload { tile_id, flags })],
         },
     )
+    .unwrap()
 }
 
 #[test]
@@ -176,7 +180,7 @@ fn loader_records_no_dependencies() {
     let mut ctx = LoadContext::new(AssetId::new());
     ctx.extension = Some("acaciadata".to_string());
     let _ = TileDataLoader
-        .load(&TileData::default().to_bytes(), &mut ctx)
+        .load(&TileData::default().to_bytes().unwrap(), &mut ctx)
         .expect("load");
     assert!(ctx.dependencies.is_empty());
 }

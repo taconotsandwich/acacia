@@ -1,15 +1,79 @@
+error[E0277]: ACASER001: `Widget` cannot be stored in a value tree
+  --> tests/fixtures/scripting/fail/data_unsupported_element.rs:12:12
+   |
+ 8 | #[data]
+   | ------- required by a bound introduced by this call
+...
+12 |     value: Vec<Widget>,
+   |            ^^^^^^^^^^^ the type has no tree encoding
+   |
+help: the trait `TreeCodec` is not implemented for `Widget`
+  --> tests/fixtures/scripting/fail/data_unsupported_element.rs:6:1
+   |
+ 6 | struct Widget;
+   | ^^^^^^^^^^^^^
+   = note: mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`
+   = help: the following other types implement trait `TreeCodec`:
+             BTreeMap<K, V>
+             BTreeSet<T>
+             Box<T>
+             Color
+             Color32
+             HashMap<K, V, S>
+             HashSet<T, S>
+             IVec2
+           and $N others
+   = note: required for `Vec<Widget>` to implement `TreeCodec`
+note: required by a bound in `TreeWriter::field`
+  --> $WORKSPACE/crates/acacia-tree/src/writer.rs
+   |
+   |     pub fn field<T: TreeCodec>(
+   |                     ^^^^^^^^^ required by this bound in `TreeWriter::field`
+
+error[E0277]: ACASER001: `Widget` cannot be stored in a value tree
+  --> tests/fixtures/scripting/fail/data_unsupported_element.rs:12:12
+   |
+12 |     value: Vec<Widget>,
+   |            ---^^^^^^^^
+   |            |
+   |            the type has no tree encoding
+   |            required by a bound introduced by this call
+   |
+help: the trait `TreeCodec` is not implemented for `Widget`
+  --> tests/fixtures/scripting/fail/data_unsupported_element.rs:6:1
+   |
+ 6 | struct Widget;
+   | ^^^^^^^^^^^^^
+   = note: mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`
+   = help: the following other types implement trait `TreeCodec`:
+             BTreeMap<K, V>
+             BTreeSet<T>
+             Box<T>
+             Color
+             Color32
+             HashMap<K, V, S>
+             HashSet<T, S>
+             IVec2
+           and $N others
+   = note: required for `Vec<Widget>` to implement `TreeCodec`
+note: required by a bound in `acacia_script_rs::acacia_tree::__private::UpgradeFallback::field`
+  --> $WORKSPACE/crates/acacia-tree/src/probe.rs
+   |
+   |     fn field<'a, F: TreeCodec>(
+   |                     ^^^^^^^^^ required by this bound in `UpgradeFallback::field`
+
 error[E0277]: `Widget` is not a supported `#[field]` element type
   --> tests/fixtures/scripting/fail/data_unsupported_element.rs:12:12
    |
 12 |     value: Vec<Widget>,
-   |            ^^^^^^^^^^^ unsupported `Vec<..>` `#[field]` element
+   |            ^^^^^^^^^^^ unsupported collection `#[field]` element
    |
 help: the trait `acacia_script_rs::__private::FieldElement` is not implemented for `Widget`
   --> tests/fixtures/scripting/fail/data_unsupported_element.rs:6:1
    |
  6 | struct Widget;
    | ^^^^^^^^^^^^^
-   = note: a `Vec<T>` `#[field]` element must be one of the supported scalar or reference `#[field]` types
+   = note: a collection `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types
    = note: nested collections (a `Vec` of `Vec`) are not supported
    = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
              acacia_core::asset_id::AssetRef<T>
@@ -27,14 +91,14 @@ error[E0277]: `Widget` is not a supported `#[field]` element type
   --> tests/fixtures/scripting/fail/data_unsupported_element.rs:12:12
    |
 12 |     value: Vec<Widget>,
-   |            ^^^^^^^^^^^ unsupported `Vec<..>` `#[field]` element
+   |            ^^^^^^^^^^^ unsupported collection `#[field]` element
    |
 help: the trait `acacia_script_rs::__private::FieldElement` is not implemented for `Widget`
   --> tests/fixtures/scripting/fail/data_unsupported_element.rs:6:1
    |
  6 | struct Widget;
    | ^^^^^^^^^^^^^
-   = note: a `Vec<T>` `#[field]` element must be one of the supported scalar or reference `#[field]` types
+   = note: a collection `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types
    = note: nested collections (a `Vec` of `Vec`) are not supported
    = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
              acacia_core::asset_id::AssetRef<T>

@@ -22,8 +22,8 @@ namespace Acacia.SourceGenerator
             {
                 Case item = cases[index];
                 code.AppendLine("new global::Acacia.Testing.TestCaseDefinition(");
-                code.Append("new global::Acacia.Testing.TestDescriptor(").Append(Quote(item.Id)).Append(", ")
-                    .Append(Quote(item.Name)).Append(", ").Append(Quote(item.File)).Append(", ").Append(item.Line).AppendLine(",");
+                code.Append("new global::Acacia.Testing.TestDescriptor(").Append(GeneratorStrings.Quote(item.Id)).Append(", ")
+                    .Append(GeneratorStrings.Quote(item.Name)).Append(", ").Append(GeneratorStrings.Quote(item.File)).Append(", ").Append(item.Line).AppendLine(",");
                 code.AppendLine("new global::Acacia.Testing.TestOptions {");
                 foreach (KeyValuePair<string, TypedConstant> option in item.Options.NamedArguments)
                 {
@@ -115,7 +115,7 @@ namespace Acacia.SourceGenerator
                     Convert.ToString(constant.Value, CultureInfo.InvariantCulture);
             return constant.Value switch
             {
-                string value => Quote(value),
+                string value => GeneratorStrings.Quote(value),
                 char value => SymbolDisplay.FormatLiteral(value, true),
                 bool value => value ? "true" : "false",
                 float value when float.IsNaN(value) => "float.NaN",
@@ -132,7 +132,5 @@ namespace Acacia.SourceGenerator
                 _ => Convert.ToString(constant.Value, CultureInfo.InvariantCulture) ?? "null",
             };
         }
-
-        private static string Quote(string value) => SymbolDisplay.FormatLiteral(value, true);
     }
 }

@@ -145,6 +145,7 @@ name = "acacia-net"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
@@ -236,6 +237,7 @@ name = "acacia-script-rs"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-binary",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
@@ -243,6 +245,7 @@ dependencies = [
  "acacia-script-manifest",
  "acacia-script-rs-derive",
  "acacia-scripting-core",
+ "acacia-tree",
  "linkme",
  "serde_json",
  "uuid",
@@ -262,6 +265,7 @@ dependencies = [
 name = "acacia-scripting-core"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-binary",
  "acacia-core",
@@ -274,6 +278,19 @@ dependencies = [
  "serde_json",
  "thiserror",
  "tracing",
+ "uuid",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-tree"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-core",
+ "glam",
+ "libm",
+ "serde",
  "uuid",
  "xxhash-rust",
 ]

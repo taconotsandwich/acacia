@@ -1,0 +1,5 @@
+error: ACASER001: Field 'cells' on 'Game.Grid' uses 'Vec<Vec<f32>>', which a value tree cannot store: an array or list directly inside an array or list is not supported
+ --> tests/fixtures/scripting/fail/serializable_nested_vec.rs:6:12
+  |
+6 |     cells: Option<Vec<Vec<f32>>>,
+  |            ^^^^^^^^^^^^^^^^^^^^^

@@ -119,7 +119,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                     .resource::<ZoneOverrideRegistry>()
                                     .loader()
                                     .load(
-                                        &acacia_binary::binary_value::encode(&document),
+                                        &acacia_binary::binary_value::encode(&document).unwrap(),
                                         &mut LoadContext::new(AssetId::new()),
                                     )
                                     .unwrap();

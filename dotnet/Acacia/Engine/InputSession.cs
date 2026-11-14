@@ -30,7 +30,7 @@ internal sealed partial class InputSession
     internal InputContext PushContext(int userIndex, InputActionMap map, int priority, InputBlocking blocking)
     {
         // The native context's name is only for diagnostics; the map names it.
-        byte[] mapBytes = InputGuards.StrictUtf8.GetBytes(map.Name);
+        byte[] mapBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(map.Name);
 
         unsafe
         {

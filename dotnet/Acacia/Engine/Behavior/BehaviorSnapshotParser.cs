@@ -175,7 +175,7 @@ internal static class BehaviorSnapshotParser
                     $"Native behavior snapshot {field} length {length} exceeds its payload.");
             }
 
-            return BehaviorGuards.StrictUtf8.GetString(ReadBytes((int)length, field));
+            return RuntimeReferenceGuards.StrictUtf8.GetString(ReadBytes((int)length, field));
         }
 
         internal ReadOnlySpan<byte> ReadBytes(int length, string field)

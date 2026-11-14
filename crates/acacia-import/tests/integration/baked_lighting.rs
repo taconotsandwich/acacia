@@ -22,19 +22,19 @@ fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
         (
             ReflectionProbeData::baked_path(scene, Uuid::from_u128(1)),
             cube.to_source().unwrap(),
-            cube.encode(),
+            cube.encode().unwrap(),
             ReflectionProbeData::TYPE_NAME,
         ),
         (
             ProbeVolumeData::baked_path(scene, Uuid::from_u128(2)),
             probes.to_source().unwrap(),
-            probes.encode(),
+            probes.encode().unwrap(),
             ProbeVolumeData::TYPE_NAME,
         ),
         (
             LightmapData::baked_path(scene, Uuid::from_u128(3)),
             lightmap.to_source().unwrap(),
-            lightmap.encode(),
+            lightmap.encode().unwrap(),
             LightmapData::TYPE_NAME,
         ),
     ] {

@@ -18,7 +18,8 @@ pub struct SavedWindow {
 
 impl SavedWindow {
     pub fn validate(&self) -> Result<(), String> {
-        crate::window_state::WindowFieldsReader::new(&self.fields)?;
+        acacia_binary::binary_value::decode_table(&self.fields)
+            .map_err(|error| format!("Invalid saved Rust window fields: {error}"))?;
         if !self.min_size.iter().all(|value| value.is_finite())
             || self
                 .max_size

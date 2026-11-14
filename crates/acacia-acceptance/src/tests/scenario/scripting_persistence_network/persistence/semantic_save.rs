@@ -13,7 +13,7 @@ fn semantic_save_artifact_matches_independent_projection_and_preserves_live_stat
 
     let info = harness
         .manager
-        .write_save(0, live.fields(), reviewed_metadata())
+        .write_save(0, live.payload(), reviewed_metadata())
         .unwrap();
     let latest_timestamp = unix_seconds();
     let artifact = harness.slot_bytes();

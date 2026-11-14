@@ -126,8 +126,8 @@ public sealed partial class BehaviorRunner
 
     private unsafe FfiBehaviorYield ForceStateNative(string region, string state)
     {
-        byte[] regionBytes = BehaviorGuards.StrictUtf8.GetBytes(region);
-        byte[] stateBytes = BehaviorGuards.StrictUtf8.GetBytes(state);
+        byte[] regionBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(region);
+        byte[] stateBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(state);
         FfiBehaviorYield next = default;
         StatusCode status;
         fixed (byte* regionPointer = regionBytes)

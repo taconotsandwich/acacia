@@ -17,6 +17,7 @@ fn message_type_id_snapshot_locked_value() {
     // Locked snapshot: this exact input must always produce this exact
     // output. If the hash combiner ever changes, this fires.
     let id = MessageTypeId::from_path("acacia_net::core::message", "SnapshotProbe");
-    // Computed from xxh3_64("acacia_net::core::message::SnapshotProbe").
-    assert_eq!(id.0, 0x7b449b1ab6e5c385_u64);
+    // xxh64("acacia_net::core::message::SnapshotProbe", 0); the C# test
+    // WireCompat_MessageTypeId_MatchesRustSnapshotProbe pins the same value.
+    assert_eq!(id.0, 0x690d_569c_f5e1_2345_u64);
 }

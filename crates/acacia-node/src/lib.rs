@@ -82,22 +82,17 @@ pub use merge::{MergeResult, three_way_merge};
 pub use node_component::{DescriptorField, DescriptorFieldGroup, NodeComponent};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use node_instance::expand_project_node_instances;
-#[cfg(all(
-    feature = "managed-scripting",
-    any(feature = "authoring", all(test, feature = "std"))
-))]
-pub use node_instance::expand_project_node_instances_with_field_map;
-#[cfg(feature = "scripting")]
-pub use node_instance::remap_expanded_script_references;
 pub use node_instance::{
     ExpandedNodeMeta, ExpandedSubtree, InstanceRootMeta, NodeInstanceResolver, OverrideDelta,
     expand_all_instances, expand_instance, is_native_script_name, remap_descendant_id,
 };
-#[cfg(feature = "managed-scripting")]
+#[cfg(feature = "scripting")]
 pub use node_instance::{
-    expand_all_instances_with_field_map, normalize_node_data_script_fields,
-    normalize_node_file_script_fields,
+    ScriptLayerNormalizer, ScriptSchemas, expand_all_instances_with_schemas,
+    normalize_node_script_layers, remap_expanded_script_references,
 };
+#[cfg(feature = "managed-scripting")]
+pub use node_instance::{normalize_node_data_script_fields, normalize_node_file_script_fields};
 pub use operation::{NodeLoadOpState, NodeLoadOperation};
 #[cfg(feature = "std")]
 pub use plugin::load_node_async;

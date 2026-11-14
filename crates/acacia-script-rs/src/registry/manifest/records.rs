@@ -6,16 +6,16 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use acacia_core::__private::collections::{HashMap, HashSet};
+use acacia_core::__private::collections::HashSet;
 
+use acacia_binary::binary_value::decode_table;
 use acacia_scripting_core::authored_fields::AuthoredScriptFields;
-use acacia_scripting_core::field_tlv::decode_fields;
 
 use crate::access::AccessAxis;
 use crate::identity::ScriptName;
 use crate::registry::records::{
-    CLAIM_AXIS_COUNT, FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorValue,
-    ScriptRecord,
+    CLAIM_AXIS_COUNT, FieldAttribute, FieldContainer, FieldKind, FieldMeta, InspectorArgument,
+    InspectorValue, ScriptRecord,
 };
 use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
 
@@ -66,6 +66,14 @@ fn read_field_metas(
                 reason: format!("{owner_kind} `{owner_name}` has an empty authored field name"),
             });
         }
+        if name.contains('.') {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` field `{name}` has a '.' in its name, which \
+                     separates struct members"
+                ),
+            });
+        }
         if name == "__acacia" {
             return Err(RegistryError::MalformedManifest {
                 reason: format!(
@@ -83,17 +91,139 @@ fn read_field_metas(
         }
         let asset_type = read_asset_type(meta, owner_kind, owner_name)?;
         check_field_attributes(meta, owner_kind, owner_name)?;
+        check_shape(meta, owner_kind, owner_name)?;
+        let children =
+            read_field_metas(meta.children, owner_kind, &format!("{owner_name}.{name}"))?;
         out.push(ScriptFieldInfo {
             replication: meta.replication,
             name: name.to_owned(),
             kind: meta.kind,
             asset_type,
-            list: meta.list,
+            container: meta.container,
             default: None,
             attributes: meta.attributes,
+            former_names: meta.former_names,
+            children,
+            variants: meta.variants,
         });
     }
+    check_former_names(fields, &names, owner_kind, owner_name)?;
     Ok(out)
+}
+
+/// Check that a field carries members exactly when it is a struct and variants
+/// exactly when it is an enum, and that an enum's variants are distinct,
+/// non-empty names. A dictionary is a table of one single `Key` and one single
+/// `Value`, and its key is no reference, as C# requires. A collection of
+/// structs stores each element, key or value as one flat row of scalar leaves,
+/// so each must hold at least one leaf and no collection.
+fn check_shape(meta: &FieldMeta, owner_kind: &str, owner_name: &str) -> Result<(), RegistryError> {
+    let variants = meta.variants;
+    let problem = if meta.kind != FieldKind::Table && !meta.children.is_empty() {
+        "struct members on a field that is not a struct"
+    } else if meta.kind != FieldKind::Enum && !variants.is_empty() {
+        "enum variants on a field that is not an enum"
+    } else if meta.kind == FieldKind::Enum && variants.is_empty() {
+        "an enum with no variants"
+    } else if variants.iter().any(|variant| variant.is_empty()) {
+        "an empty variant name"
+    } else if (1..variants.len()).any(|index| variants[..index].contains(&variants[index])) {
+        "a variant name more than once"
+    } else if meta.container == FieldContainer::Dictionary && !dictionary_rows(meta.children) {
+        "a dictionary whose rows are not one `Key` and one `Value`"
+    } else if meta.container == FieldContainer::Dictionary
+        && matches!(
+            meta.children[0].kind,
+            FieldKind::NodeRef | FieldKind::AssetRef
+        )
+    {
+        "a dictionary key that is a reference"
+    } else if !elements_flatten(meta) {
+        "struct elements that hold a list or no member"
+    } else {
+        return Ok(());
+    };
+    Err(RegistryError::MalformedManifest {
+        reason: format!(
+            "{owner_kind} `{owner_name}` field `{}` lists {problem}",
+            meta.name
+        ),
+    })
+}
+
+/// Whether a dictionary's members are exactly one single `Key` and one single
+/// `Value`, in that order.
+fn dictionary_rows(members: &[FieldMeta]) -> bool {
+    matches!(members, [key, value]
+        if key.name == "Key"
+            && value.name == "Value"
+            && key.container == FieldContainer::Single
+            && value.container == FieldContainer::Single)
+}
+
+/// Whether every struct a collection field holds - each list or set element,
+/// each dictionary key or value - flattens to a row of at least one leaf.
+fn elements_flatten(meta: &FieldMeta) -> bool {
+    let row = |members: &[FieldMeta]| matches!(element_leaves(members), Some(1..));
+    match meta.container {
+        FieldContainer::Single => true,
+        FieldContainer::List | FieldContainer::Set => {
+            meta.kind != FieldKind::Table || row(meta.children)
+        }
+        FieldContainer::Dictionary => meta
+            .children
+            .iter()
+            .all(|role| role.kind != FieldKind::Table || row(role.children)),
+    }
+}
+
+/// The number of scalar leaves a struct element flattens to, or `None` when a
+/// member at any depth is a collection.
+fn element_leaves(members: &[FieldMeta]) -> Option<usize> {
+    members
+        .iter()
+        .try_fold(0, |count, member| match (member.container, member.kind) {
+            (FieldContainer::Single, FieldKind::Table) => {
+                Some(count + element_leaves(member.children)?)
+            }
+            (FieldContainer::Single, _) => Some(count + 1),
+            _ => None,
+        })
+}
+
+/// Check each field's former keys for what the derive rules out but a
+/// hand-written record could still carry: an empty or reserved key, one that is
+/// a field's own name, and one listed twice, so one authored key never fills
+/// two fields.
+fn check_former_names(
+    fields: &[FieldMeta],
+    names: &HashSet<&str>,
+    owner_kind: &str,
+    owner_name: &str,
+) -> Result<(), RegistryError> {
+    let mut claimed = HashSet::new();
+    for meta in fields {
+        for &former in meta.former_names {
+            let problem = if former.is_empty() {
+                "an empty former name"
+            } else if former == "__acacia" {
+                "the reserved metadata name as a former name"
+            } else if names.contains(former) {
+                "another field's name as a former name"
+            } else if !claimed.insert(former) {
+                "a former name more than once"
+            } else {
+                continue;
+            };
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` field `{}` lists {problem} ({former:?})",
+                    meta.name
+                ),
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Check one field's inspector attributes for what the derive rules out but a
@@ -149,7 +279,7 @@ fn check_field_attributes(
 /// Check one inspector attribute: its name a derived `<crate>::<TypeIdent>`,
 /// each argument named once, and each float finite.
 fn check_inspector_attribute(name: &str, arguments: &[InspectorArgument]) -> Result<(), String> {
-    if ScriptName::parse(name).is_err() {
+    if ScriptName::parse_rust(name).is_err() {
         return Err(format!(
             "has an inspector attribute named `{name}`, which is not a `<crate>::<Type>` name"
         ));
@@ -297,10 +427,11 @@ pub(super) fn read_layout_claims(
 /// Decode a record's field-defaults blob and attach each value to its declared
 /// field's [`ScriptFieldInfo::default`].
 ///
-/// The blob's keys must each match a declared `#[field]` name (no unknowns, no
-/// duplicates), and every value must pass the same typed reader the attach
-/// path applies - a default the field could not deserialize is a malformed
-/// manifest, caught at registration instead of first attach.
+/// The blob must decode strictly (a repeated key makes it invalid), its keys
+/// must each match a declared `#[field]` name, and every value must pass the
+/// same typed reader the attach path applies - a default the field could not
+/// deserialize is a malformed manifest, caught at registration instead of
+/// first attach.
 fn read_field_defaults(
     field_defaults: &[u8],
     owner_kind: &str,
@@ -310,20 +441,13 @@ fn read_field_defaults(
     if field_defaults.is_empty() {
         return Ok(());
     }
-    let entries = decode_fields(field_defaults).map_err(|e| RegistryError::MalformedManifest {
-        reason: format!(
-            "{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"
-        ),
-    })?;
-    let mut keys = HashSet::with_capacity(entries.len());
-    for (key, _) in &entries {
-        if !keys.insert(key.clone()) {
-            return Err(RegistryError::MalformedManifest {
-                reason: format!(
-                    "{owner_kind} `{owner_name}` field-defaults blob repeats the key `{key}`"
-                ),
-            });
-        }
+    let mut defaults =
+        decode_table(field_defaults).map_err(|e| RegistryError::MalformedManifest {
+            reason: format!(
+                "{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"
+            ),
+        })?;
+    for key in defaults.keys() {
         if !fields.iter().any(|f| &f.name == key) {
             return Err(RegistryError::MalformedManifest {
                 reason: format!(
@@ -340,7 +464,6 @@ fn read_field_defaults(
             ),
         }
     })?;
-    let mut defaults: HashMap<String, _> = entries.into_iter().collect();
     for field in fields.iter_mut() {
         let Some(value) = defaults.remove(&field.name) else {
             continue;

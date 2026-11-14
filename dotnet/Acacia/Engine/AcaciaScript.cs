@@ -11,7 +11,6 @@ namespace Acacia.Engine;
 /// </summary>
 public abstract partial class AcaciaScript : Component, IEnableableComponent
 {
-    private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
     [ThreadStatic]
     private static int s_hashReferenceScopeDepth;
     private ulong _scriptTypeId;
@@ -241,7 +240,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             ScriptReferenceRuntime.Create);
         if (resolved is null)
             return null;
-        if (resolved is T typed)
+        if (ScriptReferenceRuntime.ReadReferenceValue(resolved) is T typed)
             return typed;
         throw new InvalidOperationException(
             $"Native reference contract validation returned a managed object incompatible with serialized field '{storageName}'.");
@@ -291,15 +290,14 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     {
         RequirePacketFieldThread();
         ReadOnlySpan<byte> bytes = OwnerCache.ReadFixedBytes(fieldId, offset, 16).Span;
-        return new Guid(bytes, bigEndian: true);
+        return UuidConvert.FromBigEndian(bytes);
     }
 
     private void WriteRefFieldGuid(uint fieldId, int offset, Guid value)
     {
         RequirePacketFieldThread();
         Span<byte> bytes = stackalloc byte[16];
-        if (!value.TryWriteBytes(bytes, bigEndian: true, out int written) || written != bytes.Length)
-            throw new InvalidOperationException("Failed to encode a fixed GUID field.");
+        UuidConvert.ToBigEndian(value, bytes);
         OwnerCache.WriteFixedBytes(fieldId, offset, bytes);
     }
 

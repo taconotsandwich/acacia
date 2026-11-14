@@ -90,7 +90,7 @@ public sealed partial class Tier1FieldWeavePass
             TypeDefinition scriptType;
             try
             {
-                scriptType = ResolveLocalManifestTypeDefinition(module, manifestType.FullName);
+                scriptType = ResolveLocalManifestTypeDefinition(module, manifestType);
             }
             catch (WeaverException)
             {

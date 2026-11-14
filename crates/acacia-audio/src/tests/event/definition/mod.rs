@@ -121,7 +121,8 @@ fn optional_sections_default_when_absent() {
 #[test]
 fn event_loader_decodes_a_binary_value_blob() {
     let definition = footstep_event();
-    let bytes = binary_value::encode(&to_value(&definition).expect("definition serializes"));
+    let bytes =
+        binary_value::encode(&to_value(&definition).expect("definition serializes")).unwrap();
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = AudioEventLoader
         .load(&bytes, &mut ctx)

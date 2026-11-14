@@ -71,12 +71,15 @@ pub fn content_image(
     settings: &[(&str, Table)],
     node: Option<(&str, Vec<u8>)>,
 ) -> Vec<u8> {
-    let mut builder = ContentImageBuilder::new(binary_manifest::encode(&manifest));
+    let mut builder = ContentImageBuilder::new(
+        binary_manifest::encode(&manifest).expect("fixture manifest should encode"),
+    );
     for (path, table) in settings {
         builder
             .add_setting(
                 (*path).to_string(),
-                acacia_binary::binary_value::encode(&Value::Table(table.clone())),
+                acacia_binary::binary_value::encode(&Value::Table(table.clone()))
+                    .expect("fixture setting should encode"),
             )
             .expect("fixture setting should be accepted");
     }

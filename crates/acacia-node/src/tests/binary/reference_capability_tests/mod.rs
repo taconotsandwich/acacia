@@ -18,7 +18,8 @@ fn packed_node_carrying_a_reference_table() -> Vec<u8> {
         "format_version".to_string(),
         acacia_binary::Value::Integer(i64::from(crate::NODE_FILE_FORMAT)),
     );
-    let encoded_header = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(header));
+    let encoded_header =
+        acacia_binary::binary_value::encode(&acacia_binary::Value::Table(header)).unwrap();
 
     // count, then one entry: rid, type id, fixed length, dynamic count, payload.
     let mut reference_data = 1u32.to_le_bytes().to_vec();

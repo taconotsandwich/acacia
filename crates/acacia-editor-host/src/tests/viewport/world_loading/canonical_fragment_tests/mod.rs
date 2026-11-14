@@ -116,7 +116,7 @@ fn compiled_unlit_material(base_color: [f32; 4]) -> Vec<u8> {
         base_color[0], base_color[1], base_color[2], base_color[3]
     );
     let value = toml::from_str::<acacia_binary::Value>(&source).unwrap();
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 /// Encode one component entry in the CANONICAL storage form the model
@@ -248,8 +248,16 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         "fixture meshes must be distinguishable by vertex count"
     );
     for (id, bytes, type_name) in [
-        (crate_mesh_id, encode_mesh(&cube), "acacia.mesh.mesh"),
-        (knob_mesh_id, encode_mesh(&sphere), "acacia.mesh.mesh"),
+        (
+            crate_mesh_id,
+            encode_mesh(&cube).unwrap(),
+            "acacia.mesh.mesh",
+        ),
+        (
+            knob_mesh_id,
+            encode_mesh(&sphere).unwrap(),
+            "acacia.mesh.mesh",
+        ),
         (
             crate_material_id,
             compiled_unlit_material([1.0, 1.0, 1.0, 1.0]),

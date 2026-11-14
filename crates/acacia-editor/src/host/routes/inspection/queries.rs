@@ -142,7 +142,7 @@ pub(in crate::host) fn attachable_scripts(
     let mut names: Vec<String> = snapshot
         .script_behaviors
         .iter()
-        .filter(|behavior| !attached.contains(behavior.full_name.as_str()))
+        .filter(|behavior| !attached.iter().any(|name| behavior.is_named(name)))
         .map(|behavior| behavior.full_name.clone())
         .collect();
     names.sort();

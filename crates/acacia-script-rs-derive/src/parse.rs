@@ -7,11 +7,14 @@ use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Field, Meta, Path, Token, Type};
 
+mod data_args;
 mod field_args;
 mod presentation;
 pub(crate) use presentation::project_asset_path_error;
 
+use data_args::parse_data_name;
 use field_args::parse_field_args;
+pub(crate) use field_args::parse_former_names;
 pub use field_args::{FieldAttr, InspectorAttr, InspectorLit};
 pub use presentation::Presentation;
 use presentation::PresentationArgs;
@@ -60,6 +63,10 @@ pub struct FieldSpec {
     pub ty: Type,
     /// The `#[field(..)]` inspector arguments, in the order written.
     pub attributes: Vec<FieldAttr>,
+    /// The keys the field was authored under before, from
+    /// `#[field(formerly_named(..))]`: when its own key is not authored, the
+    /// first of these that is fills it.
+    pub former_names: Vec<syn::LitStr>,
 }
 
 /// The parsed `#[script(...)]` arguments.
@@ -69,6 +76,7 @@ struct ScriptArgs {
     network_contract: Option<syn::LitStr>,
     presentation: Presentation,
     requires: Vec<Path>,
+    former_names: Vec<syn::LitStr>,
 }
 
 /// A fully parsed, validated `#[script]` application.
@@ -90,6 +98,10 @@ pub struct ScriptInput {
     /// The scripts and components named in `requires(..)`: attaching the
     /// script adds whichever the node lacks.
     pub requires: Vec<Path>,
+    /// The script's former `<crate>::<Type>` names, from
+    /// `#[script(formerly_named(..))]`: a scene storing it under one of them
+    /// attaches this script.
+    pub former_names: Vec<syn::LitStr>,
     /// Members marked `#[field]`: the authored fields the attach router reads
     /// and assigns from node-file data at attach time.
     pub fields: Vec<FieldSpec>,
@@ -113,6 +125,7 @@ impl ScriptInput {
             network_contract: args.network_contract,
             presentation: args.presentation,
             requires: args.requires,
+            former_names: args.former_names,
             fields: parsed.fields,
         })
     }
@@ -122,6 +135,9 @@ impl ScriptInput {
 pub struct DataInput {
     /// The struct identifier (source of the derived name).
     pub ident: syn::Ident,
+    /// The canonical name `#[data(name = "..")]` gives; the derived
+    /// `<crate>::<Ident>` without one.
+    pub name: Option<syn::LitStr>,
     /// The struct re-emitted with `#[field]` markers stripped.
     pub item: TokenStream,
     /// Members marked `#[field]`: the authored fields deserialized from the
@@ -130,15 +146,9 @@ pub struct DataInput {
 }
 
 impl DataInput {
-    /// Parse the argument-free `#[data] <item>` application.
+    /// Parse a `#[data] <item>` or `#[data(name = "..")] <item>` application.
     pub fn parse(attr: TokenStream, item: TokenStream) -> syn::Result<Self> {
-        if !attr.is_empty() {
-            return Err(syn::Error::new_spanned(
-                attr,
-                "#[data] takes no arguments: a data type declares no access and runs in no stage",
-            ));
-        }
-
+        let name = parse_data_name(attr)?;
         let parsed = parse_struct(
             item,
             "#[data]",
@@ -152,6 +162,7 @@ impl DataInput {
         }
         Ok(Self {
             ident: parsed.ident,
+            name,
             item: parsed.item,
             fields: parsed.fields,
         })
@@ -218,6 +229,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
     let mut network_contract = None;
     let mut presentation = PresentationArgs::default();
     let mut requires: Option<Vec<Path>> = None;
+    let mut former_names = Vec::new();
 
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attr)?;
     for meta in metas {
@@ -250,6 +262,10 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                 }
                 requires = Some(parse_requires(&list)?);
             }
+            meta if meta.path().is_ident("formerly_named") => {
+                parse_former_names(&meta, &mut former_names)?;
+                check_former_script_names(&former_names)?;
+            }
             Meta::List(list) if list.path.is_ident("access") => {
                 access = parse_access(list.tokens)?;
             }
@@ -267,7 +283,8 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                     other,
                     "unknown `#[script]` argument; expected `access(..)`, \
                      `execution_order(..)`, `network_contract`, `menu`, `menu_order`, \
-                     `hide_in_menu`, `help_url`, `icon`, `selection_base` or `requires(..)`",
+                     `hide_in_menu`, `help_url`, `icon`, `selection_base`, `requires(..)` or \
+                     `formerly_named(..)`",
                 ));
             }
         }
@@ -278,7 +295,38 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
         network_contract,
         presentation: presentation.finish()?,
         requires: requires.unwrap_or_default(),
+        former_names,
     })
+}
+
+/// Reject a script former name without the `<crate>::<Type>` shape every Rust
+/// script name has.
+fn check_former_script_names(names: &[syn::LitStr]) -> syn::Result<()> {
+    let ident = |segment: &str| {
+        segment
+            .chars()
+            .next()
+            .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+            && segment
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    };
+    match names.iter().find(|name| {
+        !name
+            .value()
+            .split_once("::")
+            .is_some_and(|(krate, ty)| ident(krate) && ident(ty))
+    }) {
+        Some(name) => Err(syn::Error::new_spanned(
+            name,
+            format!(
+                "`formerly_named` takes the script's former names; \"{}\" is not a \
+                 `<crate>::<Type>` name",
+                name.value()
+            ),
+        )),
+        None => Ok(()),
+    }
 }
 
 /// Parse `requires(A, path::B, ..)`: one or more distinct script or component
@@ -317,7 +365,7 @@ fn parse_execution_order(list: &syn::MetaList) -> syn::Result<i32> {
 /// Read a possibly-negated integer literal that fits an `i32`. `usage` is the
 /// error for any other expression; `name` names the argument when the value
 /// overflows.
-fn int_literal(expr: &syn::Expr, usage: &str, name: &str) -> syn::Result<i32> {
+pub(crate) fn int_literal(expr: &syn::Expr, usage: &str, name: &str) -> syn::Result<i32> {
     let (negated, lit) = match expr {
         syn::Expr::Lit(lit) => (false, lit),
         syn::Expr::Unary(syn::ExprUnary {
@@ -446,9 +494,10 @@ fn strip_field_markers<'a>(
         let mut predict = false;
         let mut interpolate = false;
         let mut attributes = Vec::new();
+        let mut former_names = Vec::new();
         for attr in &field.attrs {
             if attr.path().is_ident("field") {
-                parse_field_args(attr, &mut attributes)?;
+                parse_field_args(attr, &mut attributes, &mut former_names)?;
                 is_field = true;
             }
             if attr.path().is_ident("replicated") {
@@ -506,10 +555,36 @@ fn strip_field_markers<'a>(
                 ident,
                 ty: field.ty.clone(),
                 attributes,
+                former_names,
             });
         }
     }
+    reject_claimed_former_names(&marked)?;
     Ok(marked)
+}
+
+/// Reject a `formerly_named` key that a field's own name or another field's
+/// former key already claims: an authored value under it would fill two fields.
+fn reject_claimed_former_names(fields: &[FieldSpec]) -> syn::Result<()> {
+    for (index, field) in fields.iter().enumerate() {
+        for name in &field.former_names {
+            let value = name.value();
+            let claimed_by_name = fields.iter().any(|other| other.ident == value);
+            let claimed_by_former = fields[..index].iter().any(|other| {
+                other
+                    .former_names
+                    .iter()
+                    .any(|former| former.value() == value)
+            });
+            if claimed_by_name || claimed_by_former {
+                return Err(syn::Error::new_spanned(
+                    name,
+                    format!("the authored key \"{value}\" is already a field's own or former key"),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Reject a `#[field]` written on the struct itself (it belongs on members).

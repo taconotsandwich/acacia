@@ -9,8 +9,11 @@ fn field_meta(kind: FieldKind, asset_type: Option<&'static str>) -> FieldMeta {
         name: FIELD,
         asset_type,
         kind,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &[],
+        former_names: &[],
+        children: &[],
+        variants: &[],
     }
 }
 

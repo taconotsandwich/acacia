@@ -229,7 +229,7 @@ fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
     let loaded = registry
         .loader()
         .load(
-            &acacia_binary::binary_value::encode(&document),
+            &acacia_binary::binary_value::encode(&document).unwrap(),
             &mut LoadContext::new(AssetId::new()),
         )
         .unwrap();

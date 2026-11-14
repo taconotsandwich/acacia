@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
+using System.Text;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
@@ -49,18 +50,36 @@ public static class DataBridge
     public static unsafe int InvokeLoadDataAsset(
         nint assetIdPtr, int assetIdLen,
         ulong typeId,
-        nint payloadPtr, int payloadLen)
+        nint payloadPtr, int payloadLen) =>
+        Guarded(assetIdPtr, assetIdLen, assetId =>
+            CacheDataAsset(assetId, typeId, RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr))));
+
+    /// <summary>
+    /// Runs a load or reload of the asset the id names for the native caller. A thrown error
+    /// returns -2 and, like every failure, reaches the caller through <see cref="Failed"/>.
+    /// </summary>
+    private static int Guarded(nint assetIdPtr, int assetIdLen, Func<AssetId, int> load)
     {
         try
         {
-            var assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
-            var payload = RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr));
-            return CacheDataAsset(assetId, typeId, payload);
+            return load(ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr))));
         }
-        catch
+        catch (Exception error)
         {
-            return -2;
+            return Failed(-2, error.Message);
         }
+    }
+
+    /// <summary>
+    /// Reports why a load or reload failed, a tree error with its field path, as the native
+    /// caller's last error, and returns <paramref name="status"/>.
+    /// </summary>
+    private static unsafe int Failed(int status, string message)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(message);
+        fixed (byte* ptr = bytes)
+            _ = NativeMethods.acacia_data_report_load_error((IntPtr)ptr, bytes.Length);
+        return status;
     }
 
     internal static int CacheDataAsset(string assetId, ReadOnlySpan<byte> payload) =>
@@ -94,7 +113,7 @@ public static class DataBridge
 
         var registration = ResolveRegistration(typeId, typeName);
         if (registration == null)
-            return -1;
+            return Unregistered(typeName);
 
         var instance = registration.Create();
         registration.Populate(instance, fields);
@@ -130,7 +149,7 @@ public static class DataBridge
     }
 
     /// <summary>
-    /// C#-side cache lookup used by ScriptSerializer when deserializing asset references.
+    /// C#-side cache lookup of loaded data assets, behind <see cref="Assets"/> lookups and project settings.
     /// </summary>
     internal static AcaciaData? GetCached(AssetId assetId)
     {
@@ -170,19 +189,9 @@ public static class DataBridge
 
     public static unsafe int InvokeReloadDataAsset(
         nint assetIdPtr, int assetIdLen,
-        nint payloadPtr, int payloadLen)
-    {
-        try
-        {
-            var assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
-            var payload = RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr));
-            return ReloadCachedDataAsset(assetId, payload);
-        }
-        catch
-        {
-            return -2;
-        }
-    }
+        nint payloadPtr, int payloadLen) =>
+        Guarded(assetIdPtr, assetIdLen, assetId =>
+            ReloadCachedDataAsset(assetId, RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr))));
 
     internal static void ClearCache()
     {
@@ -193,6 +202,8 @@ public static class DataBridge
     internal static void ReleaseGameplayAssembly(AssemblyLoadContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        TreeSerializer.ReleaseGameplayAssembly(context);
 
         foreach (ulong typeId in _typesById
             .Where(pair => ReferenceEquals(pair.Value.Owner, context))
@@ -231,7 +242,8 @@ public static class DataBridge
     internal static int ReloadCachedDataAsset(AssetId assetId, ReadOnlySpan<byte> payload)
     {
         RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
-        if (!_cache.TryGetValue(assetId, out var instance)) return -1;
+        if (!_cache.TryGetValue(assetId, out var instance))
+            return Failed(-1, $"Data asset '{assetId}' is not loaded, so it cannot be reloaded.");
 
         var (typeName, fields) = BinaryValueReader.Parse(payload);
         return ApplyReload(instance, assetId, typeName, fields, payload.ToArray());
@@ -254,12 +266,15 @@ public static class DataBridge
         }
 
         var registration = ResolveRegistration(0, typeName);
-        if (registration == null) return -1;
+        if (registration == null) return Unregistered(typeName);
 
         registration.Populate(instance, fields);
         RememberSource(assetId, typeId, sourcePayload);
         return 0;
     }
+
+    private static int Unregistered(string typeName) =>
+        Failed(-1, $"No managed data type '{typeName}' is registered.");
 
     private static void RememberSource(AssetId assetId, ulong typeId, byte[] sourcePayload)
     {

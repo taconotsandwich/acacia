@@ -58,29 +58,10 @@ public static partial class TestHelper
             };
             byte[] snapshot = ScriptSerializer.SerializeAll();
 
-            using var stream = new MemoryStream(snapshot);
-            using var reader = new BinaryReader(stream);
-            if (reader.ReadInt32() != 2)
-                return -1;
-            var names = new HashSet<string>(StringComparer.Ordinal);
-            var entities = new HashSet<ulong>();
-            for (int i = 0; i < 2; i++)
-            {
-                entities.Add(reader.ReadUInt64());
-                names.Add(reader.ReadString());
-                int fieldCount = reader.ReadInt32();
-                for (int fieldIndex = 0; fieldIndex < fieldCount; fieldIndex++)
-                {
-                    reader.ReadString();
-                    int length = reader.ReadInt32();
-                    if (length < 0 || reader.ReadBytes(length).Length != length)
-                        return -1;
-                }
-            }
-            if (stream.Position != stream.Length ||
-                !entities.SetEquals([entryEntityBits, packageEntityBits]) ||
-                !names.Contains("ScriptTestAssembly.PlayerMover") ||
-                !names.Contains("ScriptPackageAssembly.ReferencedPackageScript"))
+            Dictionary<string, object> document = BinaryValueReader.DecodeTable(snapshot);
+            if (document.Count != 2 ||
+                !HoldsOnlyEntity(document, "ScriptTestAssembly.PlayerMover", entryEntityBits) ||
+                !HoldsOnlyEntity(document, "ScriptPackageAssembly.ReferencedPackageScript", packageEntityBits))
             {
                 return -1;
             }
@@ -99,6 +80,12 @@ public static partial class TestHelper
             ScriptSerializer.CompleteReload();
         }
     }
+
+    private static bool HoldsOnlyEntity(Dictionary<string, object> document, string typeName, ulong entityBits) =>
+        document.TryGetValue(typeName, out object? entities) &&
+        entities is Dictionary<string, object> byEntity &&
+        byEntity.Count == 1 &&
+        byEntity.ContainsKey(entityBits.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     [UnmanagedCallersOnly(EntryPoint = "create_player_mover")]
     public static ulong CreatePlayerMover()
@@ -188,6 +175,13 @@ public static partial class TestHelper
     {
         EnsureGeneratedRuntime();
         return MarshalHelper.Alloc(new AwakeFieldReader());
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "create_renamed_fields_script")]
+    public static ulong CreateRenamedFieldsScript()
+    {
+        EnsureGeneratedRuntime();
+        return MarshalHelper.Alloc(new RenamedFieldsScript());
     }
 
     [UnmanagedCallersOnly(EntryPoint = "reset_awake_field_reader")]
@@ -347,7 +341,7 @@ public static partial class TestHelper
 
         try
         {
-            var assetId = AssetId.From(UuidConvert.FromBigEndian(assetIdPtr));
+            var assetId = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetIdPtr, 16)));
             using var handle = Assets.Load(AssetRef<TestStats>.From(assetId));
             var asset = handle.Ready.GetAwaiter().GetResult();
 
@@ -382,7 +376,7 @@ public static partial class TestHelper
         try
         {
             EnsureGeneratedRuntime();
-            var assetId = AssetId.From(UuidConvert.FromBigEndian(assetIdPtr));
+            var assetId = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetIdPtr, 16)));
 
             MarkScriptThread();
             if (MarshalHelper.GetBehaviour(gcHandle) is not SerializedNodeSpawner spawner)

@@ -278,7 +278,7 @@ fn fully_set_max_resolution_mask_uses_fixed_width_postcard_words() {
 
     let word_count = HoleMask::word_count(MAX_RESOLUTION);
     let mask = HoleMask::from_packed(MAX_RESOLUTION, vec![u32::MAX; word_count]).unwrap();
-    let encoded = acacia_binary::typed_payload::encode(TYPE_NAME, &mask);
+    let encoded = acacia_binary::typed_payload::encode(TYPE_NAME, &mask).unwrap();
     let fixed_width_bytes = word_count * size_of::<u32>();
 
     assert_eq!(fixed_width_bytes, 8_388_608);

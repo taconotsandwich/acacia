@@ -446,6 +446,18 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
+    public void SchemaV1_parser_accepts_former_names_on_script_fields()
+    {
+        JsonObject root = JsonNode.Parse(WithStrictSchemaV1(AggregateRootManifest()))!.AsObject();
+        JsonObject type = root["types"]![0]!.AsObject();
+        type["fixedFields"]![0]!["formerNames"] = new JsonArray("OldFixed");
+        type["dynamicFields"]![0]!["formerNames"] = new JsonArray("OldDynamic");
+        var dll = StageAggregateCompilerFixture(root.ToJsonString());
+
+        Weaver.Run(new WeaveOptions(dll, ReferencePaths));
+    }
+
+    [Fact]
     public void SchemaV1_parser_rejects_reserved_canonical_script_field_path()
     {
         JsonObject root = JsonNode.Parse(WithStrictSchemaV1(AggregateRootManifest()))!.AsObject();

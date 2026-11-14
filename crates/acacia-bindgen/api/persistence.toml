@@ -2,7 +2,7 @@
 name = "acacia_options_load"
 returns = "StatusCode"
 params = [
-    { name = "type_id", type = "u32" },
+    { name = "type_id", type = "u64" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "u32" },
     { name = "out_written", type = "*mut u32", web_single_value = true },
@@ -13,7 +13,7 @@ doc = "Load persisted options for a generated options type."
 name = "acacia_options_save"
 returns = "StatusCode"
 params = [
-    { name = "type_id", type = "u32" },
+    { name = "type_id", type = "u64" },
     { name = "data", type = "*const u8" },
     { name = "data_len", type = "u32" },
 ]
@@ -23,7 +23,7 @@ doc = "Persist options for a generated options type."
 name = "acacia_options_reset"
 returns = "StatusCode"
 params = [
-    { name = "type_id", type = "u32" },
+    { name = "type_id", type = "u64" },
 ]
 doc = "Remove persisted options for a generated options type."
 

@@ -32,13 +32,25 @@ public sealed partial class Tier1FieldWeavePass
     private static void RequireExactProperties(
         JsonElement element,
         string site,
+        params string[] expectedProperties) =>
+        RequireProperties(element, site, [], expectedProperties);
+
+    /// <summary>
+    /// Require every one of <paramref name="expectedProperties"/> once, allow each of
+    /// <paramref name="optionalProperties"/> once, and reject any other property.
+    /// </summary>
+    private static void RequireProperties(
+        JsonElement element,
+        string site,
+        string[] optionalProperties,
         params string[] expectedProperties)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
             throw new WeaverException($"{site} must be a JSON object.");
         }
-        var expected = new HashSet<string>(expectedProperties, StringComparer.Ordinal);
+        string[] allowedProperties = [.. expectedProperties, .. optionalProperties];
+        var allowed = new HashSet<string>(allowedProperties, StringComparer.Ordinal);
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (JsonProperty property in element.EnumerateObject())
         {
@@ -48,11 +60,11 @@ public sealed partial class Tier1FieldWeavePass
                     $"{site} repeats property '{property.Name}'; v1 schema requires exact, " +
                     "duplicate-free objects.");
             }
-            if (!expected.Contains(property.Name))
+            if (!allowed.Contains(property.Name))
             {
                 throw new WeaverException(
                     $"{site} contains unexpected property '{property.Name}'; v1 schema " +
-                    $"allows exactly: {string.Join(", ", expectedProperties)}.");
+                    $"allows exactly: {string.Join(", ", allowedProperties)}.");
             }
         }
         string? missing = expectedProperties.FirstOrDefault(property => !actual.Contains(property));
@@ -208,9 +220,10 @@ public sealed partial class Tier1FieldWeavePass
         var layout = new List<ManifestLayoutLeaf>();
         foreach (JsonElement leafElement in layoutElement.EnumerateArray())
         {
-            RequireExactProperties(
+            RequireProperties(
                 leafElement,
                 $"ECS {propertyName} leaf in {fullName}",
+                ["formerNames"],
                 "path",
                 "tag",
                 "referenceContract");
@@ -427,21 +440,19 @@ public sealed partial class Tier1FieldWeavePass
         IReadOnlyList<ManifestType> referenceTypes,
         IEnumerable<ManifestReferenceContract> contracts)
     {
-        var localTypes = new Dictionary<string, ResolvedManifestType>(StringComparer.Ordinal);
+        var implementations = new Dictionary<string, ResolvedManifestType>(StringComparer.Ordinal);
 
         foreach (ManifestType referenceType in referenceTypes)
         {
-            ResolvedManifestType implementation = ResolveManifestType(
-                module,
-                referenceType.FullName);
-            if (implementation.Definition.Module != module)
-            {
-                throw new WeaverException(
-                    $"ECS reference type '{referenceType.FullName}' is not defined in assembly " +
-                    $"'{module.Assembly.Name.Name}'; a local factory/layout cannot be emitted.");
-            }
-            localTypes.Add(referenceType.FullName, implementation);
-            ValidateReferenceImplementationShape(implementation, referenceType.FullName);
+            ResolvedManifestType woven = ResolveWovenManifestType(module, referenceType);
+            ValidateReferenceImplementationShape(woven, referenceType.FullName);
+            // A foreign implementation is woven as its local storage type, but the contract
+            // holds the foreign type itself.
+            implementations.Add(
+                referenceType.FullName,
+                IsForeignReferenceStorage(woven, referenceType)
+                    ? ResolveManifestType(module, referenceType.FullName)
+                    : woven);
         }
 
         foreach (ManifestReferenceContract contract in contracts
@@ -459,7 +470,7 @@ public sealed partial class Tier1FieldWeavePass
 
             foreach (ManifestReferenceImplementer listed in contract.Implementers)
             {
-                ResolvedManifestType implementation = localTypes[listed.FullName];
+                ResolvedManifestType implementation = implementations[listed.FullName];
                 if (!IsIlAssignableTo(implementation.ClosedType, declared.ClosedType))
                 {
                     throw new WeaverException(

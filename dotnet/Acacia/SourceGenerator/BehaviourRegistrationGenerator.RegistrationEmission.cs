@@ -220,7 +220,7 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in behaviours)
             {
                 string runtimeName = b.FullyQualifiedName;
-                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {JsonString(runtimeName)}, 0x{b.CallbackMask:X4}, static () => new {b.CodeQualifiedName}());");
+                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X4}, static () => new {b.CodeQualifiedName}());");
             }
             AppendScriptMethodTables(sb, behaviours);
             sb.AppendLine("        }");
@@ -231,7 +231,7 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in behaviours)
             {
                 string runtimeName = b.FullyQualifiedName;
-                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {JsonString(runtimeName)}, 0x{b.CallbackMask:X4});");
+                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X4});");
                 if (b.ExecutionOrder != 0)
                 {
                     sb.AppendLine($"            ScriptRuntime.SetScriptExecutionOrder(0x{b.TypeId:X16}UL, {b.ExecutionOrder});");
@@ -253,7 +253,7 @@ namespace Acacia.SourceGenerator
                 if (requiredNative.Count > 0)
                 {
                     sb.Append($"            ScriptRuntime.SetScriptRequiredNativeComponents(0x{b.TypeId:X16}UL, new string[] {{ ");
-                    sb.Append(string.Join(", ", requiredNative.Select(JsonString)));
+                    sb.Append(string.Join(", ", requiredNative.Select(name => GeneratorStrings.Quote(name))));
                     sb.AppendLine(" });");
                 }
             }
@@ -489,7 +489,7 @@ namespace Acacia.SourceGenerator
 
             foreach (BehaviourInfo b in behaviours)
             {
-                sb.AppendLine($"                case {JsonString(b.FullyQualifiedName)}:");
+                sb.AppendLine($"                case {GeneratorStrings.Quote(b.FullyQualifiedName)}:");
                 sb.AppendLine($"                    id = 0x{b.TypeId:X16}UL;");
                 sb.AppendLine($"                    callbackMask = 0x{b.CallbackMask:X4};");
                 sb.AppendLine($"                    instance = new {b.CodeQualifiedName}();");
@@ -506,130 +506,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
-        }
-
-        private static string GetStructSimpleName(string codeQualifiedName)
-        {
-            string name = codeQualifiedName;
-            if (name.StartsWith("global::"))
-            {
-                name = name.Substring("global::".Length);
-            }
-            int lastDot = name.LastIndexOf('.');
-            if (lastDot >= 0)
-            {
-                name = name.Substring(lastDot + 1);
-            }
-            return name.Replace("+", "_");
-        }
-
-        private static string AccessibilityKeyword(Accessibility accessibility)
-        {
-            switch (accessibility)
-            {
-                case Accessibility.Public: return "public ";
-                case Accessibility.Internal: return "internal ";
-                case Accessibility.Private: return "private ";
-                case Accessibility.Protected: return "protected ";
-                case Accessibility.ProtectedOrInternal: return "protected internal ";
-                case Accessibility.ProtectedAndInternal: return "private protected ";
-                default: return string.Empty;
-            }
-        }
-
-        private static string GetFieldAccessorSuffix(string fieldName)
-            => SanitizeIdentifier(fieldName);
-
-        private static string GetGetterName(string fieldName)
-            => "__acacia_get_" + GetFieldAccessorSuffix(fieldName);
-
-        private static string GetSetterName(string fieldName)
-            => "__acacia_set_" + GetFieldAccessorSuffix(fieldName);
-
-        private static string GetFieldValueExpression(string varName, SerializableFieldInfo field)
-        {
-            return field.UseAccessor
-                ? $"{varName}.{GetGetterName(field.Name)}()"
-                : $"{varName}.{field.Name}";
-        }
-
-        private static string GetSetFieldStatement(string indent, string varName, SerializableFieldInfo field, string valueExpression)
-        {
-            if (field.UseAccessor)
-                return $"{indent}{varName}.{GetSetterName(field.Name)}({valueExpression});";
-
-            return $"{indent}{varName}.{field.Name} = {valueExpression};";
-        }
-
-        private static int GetTypeSize(string typeName)
-        {
-            switch (typeName)
-            {
-                case "byte": return 1;
-                case "bool": return 1;
-                case "short": return 2;
-                case "int": return 4;
-                case "uint": return 4;
-                case "float": return 4;
-                case "long": return 8;
-                case "ulong": return 8;
-                case "double": return 8;
-                case "System.Numerics.Vector2": return 8;
-                case "System.Numerics.Vector3": return 12;
-                case "System.Numerics.Vector4": return 16;
-                case "System.Numerics.Quaternion": return 16;
-                case "assetRef": return 16;
-                case "nodeRef": return 16;
-                case "componentRef": return 16;
-                default: return 0;
-            }
-        }
-
-        /// <summary>
-        /// The inline serializable fields the managed serializer must still persist:
-        /// everything except the fields the weaver backs elsewhere. Every fixed field
-        /// — value tags 0..12/14..16 and the asset/node/component references (17/18) — is
-        /// woven into a blob-backed property, and every supported dynamic field into a native
-        /// DynamicScriptFields-backed property; both live in native ECS storage and
-        /// survive an ALC hot-reload there, so persisting them through managed
-        /// reflection would fight the authoritative native value.
-        /// </summary>
-        private static List<SerializableFieldInfo> GetPersistedInlineFields(BehaviourInfo b)
-        {
-            HashSet<string> wovenNames = new HashSet<string>();
-            foreach (FixedNativeFieldInfo field in b.FixedNativeFields)
-            {
-                wovenNames.Add(field.Name);
-            }
-
-            // A woven dynamic field's value lives in native DynamicScriptFields and
-            // survives an ALC hot-reload there, so persisting it through the managed
-            // serializer would both fail to find a backing field and fight the
-            // authoritative native value on restore. Skip it like a fixed field.
-            foreach (SerializableFieldInfo field in b.DynamicFields)
-            {
-                if (IsNativeBackedDynamicField(field))
-                    wovenNames.Add(field.Name);
-            }
-
-            List<SerializableFieldInfo> persisted = new List<SerializableFieldInfo>();
-            foreach (SerializableFieldInfo field in GetInlineSerializableFields(b.SerializableFields))
-            {
-                if (!field.IsNativeBacked && !wovenNames.Contains(field.Name))
-                    persisted.Add(field);
-            }
-
-            return persisted;
-        }
-
-        private static string SanitizeIdentifier(string value)
-        {
-            StringBuilder sb = new StringBuilder(value.Length);
-            foreach (char ch in value)
-            {
-                sb.Append(char.IsLetterOrDigit(ch) || ch == '_' ? ch : '_');
-            }
-            return sb.Length == 0 ? "field" : sb.ToString();
         }
 
     }

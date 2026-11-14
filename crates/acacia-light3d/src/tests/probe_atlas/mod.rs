@@ -142,7 +142,10 @@ fn atlas_rejects_nonfinite_half_data_and_preserves_finite_asset_bits() {
     let pair = (volume.clone(), finite.clone());
     let atlas = ProbeVolumeAtlas::pack(&[entry(Vec3::ZERO, Quat::IDENTITY, &pair)]).unwrap();
     assert_eq!(atlas.rgba16_float(), finite.rgba16_float());
-    assert_eq!(ProbeVolumeData::decode(&finite.encode()).unwrap(), finite);
+    assert_eq!(
+        ProbeVolumeData::decode(&finite.encode().unwrap()).unwrap(),
+        finite
+    );
     for bits in [0x7c00, 0xfc00, 0x7e00] {
         channels[0] = bits;
         let bad = (

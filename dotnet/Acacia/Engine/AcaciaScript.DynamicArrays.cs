@@ -59,7 +59,7 @@ public abstract partial class AcaciaScript {
 
     /// <summary>Store a string field's bytes in native storage, advancing its stamp.</summary>
     private void StoreStringField(uint fieldId, string? value)
-        => StoreDynamicFieldPayload(fieldId, EncodeStringPayload(value));
+        => StoreDynamicFieldPayload(fieldId, ScriptReferenceWireEncoding.EncodeNullableString(value));
 
     /// <summary>
     /// Store a variable-size field's already-encoded bytes in native
@@ -175,7 +175,7 @@ public abstract partial class AcaciaScript {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        SetArrayElement(fieldId, name, index, ArrayElementStringTag, EncodeStringPayload(value));
+        SetArrayElement(fieldId, name, index, ArrayElementStringTag, ScriptReferenceWireEncoding.EncodeNullableString(value));
     }
 
     /// <summary>
@@ -379,11 +379,7 @@ public abstract partial class AcaciaScript {
     private static byte[] EncodeArrayValuePayload<T>(T[]? value) where T : unmanaged
     {
         if (value == null)
-        {
-            byte[] nullPayload = new byte[4];
-            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(nullPayload, -1);
-            return nullPayload;
-        }
+            return ScriptReferenceWireEncoding.NullPayload();
 
         int size = Unsafe.SizeOf<T>();
         byte[] payload = new byte[4 + (size * value.Length)];
@@ -416,7 +412,7 @@ public abstract partial class AcaciaScript {
             writer.Write(value.Length);
             foreach (string? element in value)
             {
-                byte[] elementPayload = EncodeStringPayload(element);
+                byte[] elementPayload = ScriptReferenceWireEncoding.EncodeNullableString(element);
                 writer.Write(elementPayload);
             }
         }

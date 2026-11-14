@@ -68,6 +68,7 @@ acacia-profiler = { path = "../../../../acacia-profiler" }
 acacia-input = { path = "../../../../acacia-input" }
 acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
 acacia-scripting-core = { path = "../../../../acacia-scripting-core" }
+acacia-binary = { path = "../../../../acacia-binary" }
 acacia-ui-compiler = { path = "../../../../acacia-ui-compiler" }
 acacia-gpu = { path = "../../../../acacia-gpu" }
 acacia-gpu-test-support = { path = "../../../../acacia-gpu-test-support" }

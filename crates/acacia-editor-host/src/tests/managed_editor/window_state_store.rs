@@ -1,5 +1,10 @@
 use super::*;
 
+/// The window fields of a window that stores none: an empty value tree.
+fn no_fields() -> Vec<u8> {
+    acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap()
+}
+
 #[test]
 fn provider_keys_preserve_foreign_payloads_even_when_instance_ids_match() {
     let directory = tempfile::tempdir().unwrap();
@@ -21,7 +26,7 @@ fn provider_keys_preserve_foreign_payloads_even_when_instance_ids_match() {
         payload: vec![42],
     };
     write_entries(&location, std::slice::from_ref(&managed)).unwrap();
-    let native = json!({"windows": [{"id": "same", "declarationId": "same", "fields": b"ARWF\x01\x00\x00\x00\x00\x00".to_vec(), "title": "Saved", "minSize": [240,120], "maxSize": [null,null], "unsaved": false, "updateInterval": {"secs": 0, "nanos": 100_000_000}}]});
+    let native = json!({"windows": [{"id": "same", "declarationId": "same", "fields": no_fields(), "title": "Saved", "minSize": [240,120], "maxSize": [null,null], "unsaved": false, "updateInterval": {"secs": 0, "nanos": 100_000_000}}]});
     write(&location, "Rust", &native).unwrap();
     let entries = read_entries(&location).unwrap();
     assert_eq!(entries.len(), 2);
@@ -44,7 +49,7 @@ fn rust_providers_keep_their_own_windows_under_one_instance_id() {
             .unwrap()
             .into(),
     };
-    let window = |title: &str| json!({"windows": [{"id": "panel:7", "declarationId": "panel", "fields": b"ARWF\x01\x00\x00\x00\x00\x00".to_vec(), "title": title, "minSize": [240,120], "maxSize": [null,null], "unsaved": false, "updateInterval": {"secs": 0, "nanos": 100_000_000}}]});
+    let window = |title: &str| json!({"windows": [{"id": "panel:7", "declarationId": "panel", "fields": no_fields(), "title": title, "minSize": [240,120], "maxSize": [null,null], "unsaved": false, "updateInterval": {"secs": 0, "nanos": 100_000_000}}]});
     write(&location, "Rust", &window("Project")).unwrap();
     write(&location, "Linked", &window("Package")).unwrap();
     assert_eq!(
@@ -189,7 +194,7 @@ fn corrupt_rust_entry_metadata_is_ignored_before_it_reaches_plugin_startup() {
         ignore_saved_state: false,
     };
     let mut payload = b"ARWS\x01\x00".to_vec();
-    blob(&mut payload, b"ARWF\x01\x00\x00\x00\x00\x00").unwrap();
+    blob(&mut payload, &no_fields()).unwrap();
     blob(&mut payload, br#"{"id":"window","declarationId":"window"}"#).unwrap();
     write_entries(
         &location,

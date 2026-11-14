@@ -157,18 +157,10 @@ internal sealed partial class ScriptCollectionCodec<T>
     private InvalidOperationException Malformed(int actual, int expected)
         => new($"Native dynamic collection element tag {Tag} returned {actual} bytes; expected {expected}.");
 
-    internal static int FixedSizeForTag(byte tag) => tag switch
-    {
-        0 or 1 or 6 => 4,
-        2 or 12 or 14 => 1,
-        3 or 4 or 7 => 8,
-        5 or 15 or 16 => 2,
-        8 => 8,
-        9 => 12,
-        10 or 11 => 16,
-        AssetRefTag or NodeRefTag => 16,
-        _ => throw new ArgumentOutOfRangeException(nameof(tag), tag, "Unsupported dynamic collection scalar tag."),
-    };
+    internal static int FixedSizeForTag(byte tag) =>
+        ScriptReferenceWireEncoding.TryGetFixedWidth(tag, out int width)
+            ? width
+            : throw new ArgumentOutOfRangeException(nameof(tag), tag, "Unsupported dynamic collection scalar tag.");
 
     private static Type ClrTypeForTag(byte tag) => tag switch
     {
@@ -193,20 +185,9 @@ internal sealed partial class ScriptCollectionCodec<T>
 
     private static byte[] EncodeString(string? value)
     {
-        if (value == null)
-        {
-            byte[] nullPayload = new byte[4];
-            BinaryPrimitives.WriteInt32LittleEndian(nullPayload, -1);
-            return nullPayload;
-        }
-
         try
         {
-            int byteCount = StrictUtf8.GetByteCount(value);
-            byte[] payload = new byte[checked(4 + byteCount)];
-            BinaryPrimitives.WriteInt32LittleEndian(payload, byteCount);
-            StrictUtf8.GetBytes(value, payload.AsSpan(4));
-            return payload;
+            return ScriptReferenceWireEncoding.EncodeNullableString(value);
         }
         catch (EncoderFallbackException exception)
         {
@@ -227,7 +208,7 @@ internal sealed partial class ScriptCollectionCodec<T>
             throw new InvalidOperationException("Native dynamic collection string has an invalid length prefix.");
         try
         {
-            return StrictUtf8.GetString(bytes.Slice(4));
+            return RuntimeReferenceGuards.StrictUtf8.GetString(bytes.Slice(4));
         }
         catch (DecoderFallbackException exception)
         {
@@ -236,19 +217,14 @@ internal sealed partial class ScriptCollectionCodec<T>
         }
     }
 
-    private static unsafe byte[] EncodeGuid(Guid value)
+    private static byte[] EncodeGuid(Guid value)
     {
         byte[] bytes = new byte[16];
-        fixed (byte* pointer = bytes)
-            UuidConvert.ToBigEndian(value, pointer);
+        UuidConvert.ToBigEndian(value, bytes);
         return bytes;
     }
 
-    private static unsafe Guid DecodeGuid(ReadOnlySpan<byte> bytes)
-    {
-        fixed (byte* pointer = bytes)
-            return UuidConvert.FromBigEndian(pointer);
-    }
+    private static Guid DecodeGuid(ReadOnlySpan<byte> bytes) => UuidConvert.FromBigEndian(bytes);
 
     private sealed class AggregateWireComparer : IEqualityComparer<T>, IScriptCollectionWireComparer
     {
@@ -375,7 +351,7 @@ internal sealed partial class ScriptCollectionCodec<T>
         {
             if (value is null)
                 return null;
-            if (value is IAcaciaReferenceObject reference)
+            if (ScriptReferenceRuntime.StoredReferenceIdentity(value) is IAcaciaReferenceObject reference)
                 return reference;
             throw new InvalidOperationException(
                 "A serialized reference value was not processed by the Acacia reference weaver.");

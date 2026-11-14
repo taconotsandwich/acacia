@@ -252,7 +252,7 @@ fn write_entries(
 ) -> Result<(), ContentImageError> {
     write_u32(output, checked_u32(entries.len(), "entry count")?);
     for entry in entries {
-        write_str(output, &entry.path);
+        write_str(output, &entry.path)?;
         write_blob(output, &entry.bytes)?;
     }
     Ok(())

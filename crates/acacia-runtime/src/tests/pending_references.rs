@@ -18,6 +18,7 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
                     blob_size: 8,
                     blob_alignment: 8,
                     fields: vec![acacia_scripting_core::field_map::FieldEntry {
+                        former_names: Vec::new(),
                         replication: Default::default(),
                         type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,

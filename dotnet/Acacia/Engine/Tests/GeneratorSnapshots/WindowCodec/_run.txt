@@ -1,0 +1,13 @@
+hints:
+  EditorDeclarations.g.cs
+  FieldMetadata.g.cs
+  GeneratedBehaviorManifest.g.cs
+  GeneratedDescriptorManifest.g.cs
+  GeneratedEcsFieldManifest.g.cs
+  InputProviderRegistration.g.cs
+  ReferenceFactoryRegistration.g.cs
+  ScriptFactory.g.cs
+  ScriptRegistration.g.cs
+  ScriptSerializer.g.cs
+  TreeCodecs.g.cs
+diagnostics:

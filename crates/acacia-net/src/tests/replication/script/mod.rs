@@ -50,12 +50,14 @@ fn script_entry(type_id: u64, replicated: bool) -> FieldBlobEntry {
         blob_alignment: 4,
         fields: vec![
             FieldEntry {
+                former_names: Vec::new(),
                 type_tag: DYNAMIC_TAG_I32,
                 replication,
                 ecs_offset: 0,
                 name: "Health".to_owned(),
             },
             FieldEntry {
+                former_names: Vec::new(),
                 type_tag: DYNAMIC_TAG_I32,
                 replication: ReplicationPolicy::NONE,
                 ecs_offset: 4,
@@ -64,6 +66,7 @@ fn script_entry(type_id: u64, replicated: bool) -> FieldBlobEntry {
         ],
         dynamic_fields: if replicated {
             vec![DynamicFieldEntry {
+                former_names: Vec::new(),
                 kind: DynamicFieldKind::Scalar,
                 replication: ReplicationPolicy::replicated(false, false),
                 element_tag: 0,
@@ -140,6 +143,7 @@ fn local_required_with_dynamic_defaults(
     let mut required = script_entry(SCRIPT_TYPE_ID + 1, false);
     required.dynamic_fields = vec![
         DynamicFieldEntry {
+            former_names: Vec::new(),
             kind: DynamicFieldKind::Scalar,
             replication: ReplicationPolicy::NONE,
             element_tag: 0,
@@ -151,6 +155,7 @@ fn local_required_with_dynamic_defaults(
             value_layout: Vec::new(),
         },
         DynamicFieldEntry {
+            former_names: Vec::new(),
             kind: DynamicFieldKind::Scalar,
             replication: ReplicationPolicy::NONE,
             element_tag: 0,

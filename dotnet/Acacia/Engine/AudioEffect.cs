@@ -35,7 +35,7 @@ public readonly record struct AudioEffect
     public void SetParameter(int index, float value)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
-        AudioGuards.RequireFinite(value, nameof(value));
+        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         AudioInterop.Check(NativeMethods.acacia_audio_bus_set_effect_param(_bus.Value,
             (uint)RequireSlot(), (uint)index, value), "Audio effect parameter change failed");
     }

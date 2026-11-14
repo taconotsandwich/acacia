@@ -96,6 +96,10 @@ pub struct ScriptJson {
     /// its entity, in declaration order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub requires: Vec<String>,
+    /// The script's former `<crate>::<Type>` names, which scenes may still
+    /// store it under.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former_names: Vec<String>,
 }
 
 fn is_zero(value: &i32) -> bool {
@@ -105,12 +109,11 @@ fn is_zero(value: &i32) -> bool {
 /// One registered data-asset type.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DataJson {
-    /// The derived `<crate>::<TypeIdent>` name.
+    /// The canonical name: the derived `<crate>::<TypeIdent>`, or the dotted
+    /// name `#[data(name)]` gives. Its last `.` segment is the asset header.
     pub name: String,
     /// The type's id in the shared cross-language hash space.
     pub type_id: u64,
-    /// The asset catalog id the type is loaded under.
-    pub catalog_id: String,
     /// `size_of` the data type.
     pub size: usize,
     /// `align_of` the data type.
@@ -124,13 +127,16 @@ pub struct DataJson {
 pub struct FieldJson {
     /// The field's authored key (the struct member name).
     pub name: String,
-    /// The field's kind ([`FieldKind`]); the *element* kind for a list. Kept as
-    /// text rather than the enum, because the document is a contract other tools
-    /// read: a kind this build does not know stays readable as itself instead of
-    /// failing the whole document at parse time.
+    /// The field's kind ([`FieldKind`]); the *element* kind for a list or set,
+    /// `table` for a dictionary. Kept as text rather than the enum, because the
+    /// document is a contract other tools read: a kind this build does not know
+    /// stays readable as itself instead of failing the whole document at parse
+    /// time.
     pub kind: String,
-    /// Whether the field holds a `Vec` of [`Self::kind`].
-    pub list: bool,
+    /// Whether the field holds one value of [`Self::kind`] or a collection;
+    /// absent for one value.
+    #[serde(default, skip_serializing_if = "FieldContainer::is_single")]
+    pub container: FieldContainer,
     /// The referenced asset type's catalog name, present exactly for an asset
     /// reference field.
     pub asset_type: Option<String>,
@@ -140,6 +146,40 @@ pub struct FieldJson {
     /// The field's inspector attributes, in the order written.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attributes: Vec<FieldAttributeJson>,
+    /// The keys the field was authored under before, in the order an authored
+    /// read tries them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former_names: Vec<String>,
+    /// A `table` field's members, in declaration order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<FieldJson>,
+    /// An `enum` field's variant names, in declaration order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<String>,
+}
+
+/// The arity of one authored `#[field]`. A dictionary's [`FieldJson::fields`]
+/// are its `Key` and `Value`; it is authored as an array of `{ Key, Value }`
+/// rows.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldContainer {
+    /// One value.
+    #[default]
+    Single,
+    /// An ordered list.
+    List,
+    /// A set of distinct elements.
+    Set,
+    /// A dictionary of distinct keys.
+    Dictionary,
+}
+
+impl FieldContainer {
+    /// Whether this is one value rather than a collection.
+    pub fn is_single(&self) -> bool {
+        *self == Self::Single
+    }
 }
 
 /// One inspector attribute of an authored `#[field]`, in the shape a C#
@@ -223,11 +263,15 @@ pub enum FieldKind {
     NodeRef,
     /// A reference to an asset of the field's declared asset type.
     AssetRef,
+    /// A `#[serializable]` struct, its members in [`FieldJson::fields`].
+    Table,
+    /// A `#[serializable]` unit enum, its members in [`FieldJson::variants`].
+    Enum,
 }
 
 impl FieldKind {
     /// Every kind, in the order the vocabulary is spelled.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 21] = [
         Self::Bool,
         Self::I8,
         Self::I16,
@@ -247,6 +291,8 @@ impl FieldKind {
         Self::Quat,
         Self::NodeRef,
         Self::AssetRef,
+        Self::Table,
+        Self::Enum,
     ];
 
     /// The stable document name of this kind.
@@ -271,6 +317,8 @@ impl FieldKind {
             Self::Quat => "quat",
             Self::NodeRef => "node_ref",
             Self::AssetRef => "asset_ref",
+            Self::Table => "table",
+            Self::Enum => "enum",
         }
     }
 

@@ -4,9 +4,9 @@ use std::{
 };
 
 use acacia_app::{App, MinimalPlugins};
+use acacia_binary::{Table, binary_value::encode_table};
 use acacia_scripting_core::{
     ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, ScriptTypeMap,
-    field_tlv::{AuthoredValue, encode_fields},
     script_host::ScriptTypeId,
 };
 
@@ -94,12 +94,12 @@ impl ManagedRuntimeHarness {
     pub(super) fn stage_script(
         &mut self,
         script_name: &str,
-        authored: &[(String, AuthoredValue)],
+        authored: &Table,
     ) -> acacia_core::Entity {
         assert!(!acacia_runtime::managed_play_is_loaded(&self.app.world));
         let entity = acacia_node::create_node(&mut self.app.world, acacia_node::NodeDimension::D3);
         let mut pending = PendingScriptFields::default();
-        pending.insert_authored_fields(script_name.to_owned(), encode_fields(authored));
+        pending.insert_authored_fields(script_name.to_owned(), encode_table(authored).unwrap());
         PendingScriptFields::register(&mut self.app.world);
         self.app.world.add_component(entity, pending);
         entity

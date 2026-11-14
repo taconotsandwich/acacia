@@ -205,7 +205,7 @@ namespace Acacia.SourceGenerator
             foreach (KeyValuePair<string, Descriptor> item in descriptors.OrderBy(item => item.Key, StringComparer.Ordinal))
             {
                 context.AddSource(
-                    item.Key.Replace('.', '_') + ".Material.g.cs",
+                    GeneratorNaming.Mangle(item.Key) + ".Material.g.cs",
                     SourceText.From(EmitDescriptor(item.Value), Encoding.UTF8));
             }
         }

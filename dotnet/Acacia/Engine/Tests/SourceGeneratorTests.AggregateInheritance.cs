@@ -68,9 +68,9 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunBehaviourGenerator(
+        RunBehaviourGenerator(
             userCode,
-            out _,
+            out Compilation output,
             out ImmutableArray<Diagnostic> diagnostics);
 
         Diagnostic[] aggregateDiagnostics = diagnostics
@@ -85,15 +85,9 @@ public partial class SourceGeneratorTests
         Assert.Contains("HiddenData.Value", messages, StringComparison.Ordinal);
         Assert.Contains("hidden duplicate serialized field name 'Value'", messages, StringComparison.Ordinal);
         Assert.Contains("non-[Serializable] base type 'AggregateHierarchyValidation.PlainBase'", messages, StringComparison.Ordinal);
-        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACASER001");
 
-        string serializer = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "ScriptSerializer.g.cs")
-            .SourceText.ToString();
-        Assert.DoesNotContain("WriteField(writer, \"ConstructorData\"", serializer, StringComparison.Ordinal);
-        Assert.DoesNotContain("WriteField(writer, \"HiddenData\"", serializer, StringComparison.Ordinal);
-        Assert.DoesNotContain("WriteField(writer, \"PlainData\"", serializer, StringComparison.Ordinal);
+        Assert.Empty(ReloadTreeKeys(output, "global::AggregateHierarchyValidation.InvalidHierarchyScript"));
     }
 
     [Fact]
@@ -194,7 +188,7 @@ public partial class SourceGeneratorTests
         Assert.Contains("NestedRoot.Empty", messages, StringComparison.Ordinal);
         Assert.All(aggregateDiagnostics, diagnostic =>
             Assert.Contains("contains no serialized leaves", diagnostic.GetMessage(), StringComparison.Ordinal));
-        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACASER001");
 
         string manifestSource = Assert.Single(
                 result.GeneratedSources,
@@ -435,10 +429,11 @@ public partial class SourceGeneratorTests
     private static GeneratorRunResult RunNetworkingGenerator(
         string userCode,
         out Compilation outputCompilation,
-        out ImmutableArray<Diagnostic> diagnostics)
+        out ImmutableArray<Diagnostic> diagnostics,
+        params MetadataReference[] extraReferences)
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
-        MetadataReference[] references = PlatformReferences();
+        MetadataReference[] references = PlatformReferences().Concat(extraReferences).ToArray();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "NetworkingGeneratorDiagnosticTest",
             new[] { tree },
@@ -474,18 +469,19 @@ public partial class SourceGeneratorTests
         return $"{{\"kind\":\"reference\",\"contract\":{{\"declared_type\":\"{declaredType}\",\"implementers\":[{entries}]}}}}";
     }
 
-    private static string ExtractGeneratedVerbatimString(string source, string propertyName)
+    private static string ExtractGeneratedPropertyString(string source, string propertyName)
     {
-        string prefix = propertyName + " => @\"";
-        int start = source.IndexOf(prefix, StringComparison.Ordinal);
-        Assert.True(start >= 0, $"generated source is missing {propertyName}");
-        start += prefix.Length;
-        int end = source.IndexOf("\";", start, StringComparison.Ordinal);
-        Assert.True(end >= start, $"generated source has an unterminated {propertyName}");
-        return source.Substring(start, end - start).Replace("\"\"", "\"");
+        PropertyDeclarationSyntax property = CSharpSyntaxTree.ParseText(source)
+            .GetRoot()
+            .DescendantNodes()
+            .OfType<PropertyDeclarationSyntax>()
+            .Single(candidate => candidate.Identifier.ValueText == propertyName);
+        LiteralExpressionSyntax literal = Assert.IsType<LiteralExpressionSyntax>(
+            property.ExpressionBody?.Expression);
+        return Assert.IsType<string>(literal.Token.Value);
     }
 
-    private static string ExtractGeneratedConstString(string source, string fieldName)
+    internal static string ExtractGeneratedConstString(string source, string fieldName)
     {
         VariableDeclaratorSyntax field = CSharpSyntaxTree.ParseText(source)
             .GetRoot()

@@ -33,6 +33,8 @@ public static partial class ShippedMetadataCompiler
             .ToArray();
         CanonicalTypeMetadata[] referenceTypes = orderedAssemblies
             .SelectMany(assembly => assembly.Canonical.ReferenceTypes)
+            .GroupBy(type => type.FullName, StringComparer.Ordinal)
+            .Select(DeduplicateReferenceType)
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .ToArray();
         ValidateMergedTypes(scriptTypes, referenceTypes);
@@ -72,6 +74,28 @@ public static partial class ShippedMetadataCompiler
             dataManifest,
             descriptorManifest,
             fingerprints);
+    }
+
+    /// <summary>
+    /// One reference implementation described by every assembly that stores it: each consumer
+    /// of a type from another assembly lists it, so equal descriptions are one type, and
+    /// differing ones are an error.
+    /// </summary>
+    private static CanonicalTypeMetadata DeduplicateReferenceType(
+        IGrouping<string, CanonicalTypeMetadata> copies)
+    {
+        CanonicalTypeMetadata first = copies.First();
+        if (copies.Any(copy => copy.TypeId != first.TypeId ||
+                copy.LayoutFingerprint != first.LayoutFingerprint ||
+                copy.NetworkSchemaId != first.NetworkSchemaId ||
+                !string.Equals(copy.WovenFieldTable, first.WovenFieldTable, StringComparison.Ordinal) ||
+                !copy.LayoutSignature.AsSpan().SequenceEqual(first.LayoutSignature)))
+        {
+            throw new WeaverException(
+                $"shipped metadata merge repeats reference type '{first.FullName}' with " +
+                "differing layouts.");
+        }
+        return first;
     }
 
     private static ShippedAssemblyMetadata DeduplicateAssemblyIdentity(
@@ -286,6 +310,7 @@ public static partial class ShippedMetadataCompiler
             WriteContractId(writer, field.ReferenceContract, contractIds);
             WriteOffset(writer, layout.Offset, $"{type.FullName}.{field.Name}");
             WriteString(writer, field.Name, $"{type.FullName} fixed field name");
+            WriteFormerNames(writer, field.FormerNames, $"{type.FullName}.{field.Name}");
         }
 
         CanonicalDynamicField[] dynamicFields = type.DynamicFields
@@ -301,6 +326,7 @@ public static partial class ShippedMetadataCompiler
             writer.Write(ReplicationPolicyByte(field.Replicated, field.Predict, field.Interpolate));
             WriteContractId(writer, field.ReferenceContract, contractIds);
             WriteString(writer, field.Name, $"{type.FullName} dynamic field name");
+            WriteFormerNames(writer, field.FormerNames, $"{type.FullName}.{field.Name}");
             WriteAggregateLayout(writer, field.ElementLayout, contractIds);
             WriteAggregateLayout(writer, field.KeyLayout, contractIds);
             WriteAggregateLayout(writer, field.ValueLayout, contractIds);
@@ -309,6 +335,13 @@ public static partial class ShippedMetadataCompiler
         byte[] defaults = SerializeDefaults(fixedFields, dynamicFields);
         writer.Write(checked((uint)defaults.Length));
         writer.Write(defaults);
+    }
+
+    private static void WriteFormerNames(BinaryWriter writer, IReadOnlyList<string> formerNames, string owner)
+    {
+        WriteCount(writer, formerNames.Count, $"{owner} former names");
+        foreach (string formerName in formerNames)
+            WriteString(writer, formerName, $"{owner} former name");
     }
 
     private static byte ReplicationPolicyByte(bool replicated, bool predict, bool interpolate) =>
@@ -325,6 +358,7 @@ public static partial class ShippedMetadataCompiler
             writer.Write(leaf.Tag);
             WriteContractId(writer, leaf.ReferenceContract, contractIds);
             WriteString(writer, leaf.Path, "aggregate leaf path");
+            WriteFormerNames(writer, leaf.FormerNames, $"aggregate leaf '{leaf.Path}'");
         }
     }
 

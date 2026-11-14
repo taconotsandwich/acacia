@@ -24,19 +24,17 @@ use crate::world_boot::apply_project_renderer_merge;
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
 
 #[cfg(feature = "scripting")]
-fn test_authored_fields(
-    entries: &[(&str, acacia_scripting_core::field_tlv::AuthoredValue)],
-) -> Vec<u8> {
-    let owned = entries
+fn test_authored_fields(entries: &[(&str, acacia_binary::Value)]) -> Vec<u8> {
+    let table = entries
         .iter()
         .map(|(name, value)| ((*name).to_owned(), value.clone()))
-        .collect::<Vec<_>>();
-    acacia_scripting_core::field_tlv::encode_fields(&owned)
+        .collect::<acacia_binary::Table>();
+    acacia_binary::binary_value::encode_table(&table).unwrap()
 }
 
 #[cfg(feature = "scripting")]
 fn empty_test_authored_fields() -> Vec<u8> {
-    acacia_scripting_core::field_tlv::encode_fields(&[])
+    acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap()
 }
 
 #[cfg(feature = "scripting")]
@@ -106,4 +104,6 @@ mod render_2d;
 #[cfg(feature = "acacia-rendering")]
 mod render_pipeline;
 mod runtime_config_cases;
+#[cfg(feature = "scripting")]
+mod scene_assets;
 mod source_layout;

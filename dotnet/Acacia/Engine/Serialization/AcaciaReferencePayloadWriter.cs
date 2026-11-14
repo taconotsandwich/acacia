@@ -244,7 +244,7 @@ public sealed class AcaciaReferencePayloadWriter
         ArgumentNullException.ThrowIfNull(encoder);
         if (values is null)
         {
-            WriteDynamicFieldBytes(fieldId, fieldName, ScriptReferenceWireEncoding.NullCollection);
+            WriteDynamicFieldBytes(fieldId, fieldName, ScriptReferenceWireEncoding.NullPayload());
             return;
         }
 
@@ -268,7 +268,7 @@ public sealed class AcaciaReferencePayloadWriter
         ArgumentNullException.ThrowIfNull(valueEncoder);
         if (values is null)
         {
-            WriteDynamicFieldBytes(fieldId, fieldName, ScriptReferenceWireEncoding.NullCollection);
+            WriteDynamicFieldBytes(fieldId, fieldName, ScriptReferenceWireEncoding.NullPayload());
             return;
         }
 
@@ -347,7 +347,7 @@ public sealed class AcaciaReferencePayloadWriter
         ArgumentNullException.ThrowIfNull(encoder);
         if (values is null)
         {
-            WriteDynamicFieldBytes(fieldId, fieldName, ScriptReferenceWireEncoding.NullCollection);
+            WriteDynamicFieldBytes(fieldId, fieldName, ScriptReferenceWireEncoding.NullPayload());
             return;
         }
 

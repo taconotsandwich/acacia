@@ -69,7 +69,7 @@ fn minimal_manifest() -> RuntimeManifest {
 #[test]
 fn full_round_trip() {
     let manifest = full_manifest();
-    let bytes = encode(&manifest);
+    let bytes = encode(&manifest).unwrap();
     let decoded = from_bytes(&bytes).expect("from_bytes failed");
     assert_eq!(decoded, manifest);
 }
@@ -77,7 +77,7 @@ fn full_round_trip() {
 #[test]
 fn minimal_round_trip() {
     let manifest = minimal_manifest();
-    let bytes = encode(&manifest);
+    let bytes = encode(&manifest).unwrap();
     let decoded = from_bytes(&bytes).expect("from_bytes failed");
     assert_eq!(decoded, manifest);
 }
@@ -93,7 +93,9 @@ fn engine_identity_round_trips_clean_and_dirty_builds() {
         )
         .unwrap();
         assert_eq!(
-            from_bytes(&encode(&manifest)).unwrap().engine_identity,
+            from_bytes(&encode(&manifest).unwrap())
+                .unwrap()
+                .engine_identity,
             manifest.engine_identity
         );
     }
@@ -103,7 +105,7 @@ fn engine_identity_round_trips_clean_and_dirty_builds() {
 fn rejects_invalid_engine_identity_and_unstamped_manifest_format() {
     // The empty renderer section closes the manifest: a renderer count and
     // two absent defaults, after the engine dirty byte.
-    let original = encode(&minimal_manifest());
+    let original = encode(&minimal_manifest()).unwrap();
     let mut invalid_commit = original.clone();
     let last_commit_byte = invalid_commit.len() - 6;
     invalid_commit[last_commit_byte] = b'!';
@@ -126,7 +128,7 @@ fn rejects_invalid_engine_identity_and_unstamped_manifest_format() {
 
 #[test]
 fn unsupported_manifest_version_is_a_typed_error() {
-    let mut bytes = encode(&minimal_manifest());
+    let mut bytes = encode(&minimal_manifest()).unwrap();
     bytes[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
     let err = from_bytes(&bytes).expect_err("an unsupported manifest version must not decode");
     assert!(
@@ -154,7 +156,7 @@ fn require_and_efficiency_variants_round_trip() {
     let mut manifest = minimal_manifest();
     manifest.graphics.device_preference = GraphicsPreference::Efficiency;
     manifest.graphics.software_adapter = SoftwareAdapterPolicy::Require;
-    let bytes = encode(&manifest);
+    let bytes = encode(&manifest).unwrap();
     let decoded = from_bytes(&bytes).expect("from_bytes failed");
     assert_eq!(
         decoded.graphics.device_preference,
@@ -168,7 +170,7 @@ fn require_and_efficiency_variants_round_trip() {
 
 #[test]
 fn baked_renderers_are_found_by_id() {
-    let decoded = from_bytes(&encode(&full_manifest())).expect("from_bytes failed");
+    let decoded = from_bytes(&encode(&full_manifest()).unwrap()).expect("from_bytes failed");
     assert_eq!(decoded.renderers.pipeline(renderer(2)), Some(&[9u8][..]));
     assert_eq!(
         decoded.renderers.pipeline(renderer(1)),
@@ -183,7 +185,7 @@ fn baked_renderers_are_found_by_id() {
 fn default_renderer_that_is_not_baked_returns_error() {
     let mut manifest = minimal_manifest();
     manifest.renderers.default_camera2d = Some(renderer(7));
-    let err = from_bytes(&encode(&manifest)).expect_err("an unbaked default should fail");
+    let err = from_bytes(&encode(&manifest).unwrap()).expect_err("an unbaked default should fail");
     assert!(
         err.to_string().contains("default Camera2D renderer"),
         "{err}"
@@ -197,7 +199,7 @@ fn truncated_renderer_pipeline_payload_returns_error() {
         id: renderer(4),
         pipeline: vec![9, 9, 9, 9],
     });
-    let mut bytes = encode(&manifest);
+    let mut bytes = encode(&manifest).unwrap();
     // Drop the two absent defaults and two payload bytes, so the declared
     // length overruns the buffer.
     bytes.truncate(bytes.len() - 4);
@@ -207,7 +209,7 @@ fn truncated_renderer_pipeline_payload_returns_error() {
 
 #[test]
 fn wrong_magic_returns_error() {
-    let mut bytes = encode(&minimal_manifest());
+    let mut bytes = encode(&minimal_manifest()).unwrap();
     bytes[0] = b'X';
     let err = from_bytes(&bytes).expect_err("wrong magic should fail");
     assert!(err.to_string().contains("magic"));
@@ -215,14 +217,14 @@ fn wrong_magic_returns_error() {
 
 #[test]
 fn truncated_buffer_returns_error() {
-    let bytes = encode(&full_manifest());
+    let bytes = encode(&full_manifest()).unwrap();
     let err = from_bytes(&bytes[..bytes.len() - 4]).expect_err("truncated buffer should fail");
     assert!(matches!(err, AssetError::Deserialize(_)));
 }
 
 #[test]
 fn trailing_bytes_returns_error() {
-    let mut bytes = encode(&minimal_manifest());
+    let mut bytes = encode(&minimal_manifest()).unwrap();
     bytes.push(0);
     let err = from_bytes(&bytes).expect_err("trailing bytes should fail");
     assert!(err.to_string().contains("trailing"));
@@ -234,11 +236,11 @@ fn unknown_enum_tag_returns_error() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(&MAGIC);
     write_u32(&mut bytes, RUNTIME_MANIFEST_VERSION);
-    write_str(&mut bytes, "proj");
-    write_opt_str(&mut bytes, None);
-    write_opt_str(&mut bytes, None);
-    write_str_vec(&mut bytes, &[]);
-    write_str_vec(&mut bytes, &[]);
+    write_str(&mut bytes, "proj").unwrap();
+    write_opt_str(&mut bytes, None).unwrap();
+    write_opt_str(&mut bytes, None).unwrap();
+    write_str_vec(&mut bytes, &[]).unwrap();
+    write_str_vec(&mut bytes, &[]).unwrap();
     bytes.push(9);
     bytes.push(0);
 
@@ -251,14 +253,33 @@ fn unknown_software_adapter_policy_tag_is_rejected() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(&MAGIC);
     write_u32(&mut bytes, RUNTIME_MANIFEST_VERSION);
-    write_str(&mut bytes, "proj");
-    write_opt_str(&mut bytes, None);
-    write_opt_str(&mut bytes, None);
-    write_str_vec(&mut bytes, &[]);
-    write_str_vec(&mut bytes, &[]);
+    write_str(&mut bytes, "proj").unwrap();
+    write_opt_str(&mut bytes, None).unwrap();
+    write_opt_str(&mut bytes, None).unwrap();
+    write_str_vec(&mut bytes, &[]).unwrap();
+    write_str_vec(&mut bytes, &[]).unwrap();
     bytes.push(GraphicsPreference::Auto.as_u8());
     bytes.push(u8::MAX);
 
     let err = from_bytes(&bytes).expect_err("unknown software adapter policy tag should fail");
     assert!(err.to_string().contains("software adapter policy"));
+}
+
+#[test]
+fn encode_rejects_strings_and_counts_past_their_prefix() {
+    let mut manifest = minimal_manifest();
+    manifest.project_name = "x".repeat(u16::MAX as usize + 1);
+    let err = encode(&manifest).expect_err("an over-long project name must not truncate");
+    assert!(matches!(err, BinaryError::Length { what: "string", .. }));
+
+    let mut manifest = minimal_manifest();
+    manifest.native_plugins = vec![(String::new(), String::new()); u16::MAX as usize + 1];
+    let err = encode(&manifest).expect_err("the native plugin count must not wrap");
+    assert!(matches!(
+        err,
+        BinaryError::Length {
+            what: "native plugin count",
+            ..
+        }
+    ));
 }

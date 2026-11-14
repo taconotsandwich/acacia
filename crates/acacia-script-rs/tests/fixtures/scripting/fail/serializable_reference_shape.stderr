@@ -1,0 +1,5 @@
+error: ACASER005: 'Ability' cannot be stored as a value tree: each variant of a reference contract holds one implementation, as `Name(Type)`
+ --> tests/fixtures/scripting/fail/serializable_reference_shape.rs:5:10
+  |
+5 |     Dash { distance: f32 },
+  |          ^^^^^^^^^^^^^^^^^

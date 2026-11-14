@@ -1,30 +1,10 @@
 namespace Acacia.Engine.Persistence;
 
-public enum PersistenceFieldKind
-{
-    Bool,
-    Int32,
-    Int64,
-    Float32,
-    Float64,
-    String,
-    Enum,
-    Object,
-    Array,
-    List,
-}
-
-public sealed record PersistenceFieldSchema(
-    string Name,
-    string StorageName,
-    PersistenceFieldKind Kind,
-    string TypeName,
-    PersistenceFieldSchema? Element,
-    IReadOnlyList<PersistenceFieldSchema> Fields,
-    IReadOnlyList<string> Options);
+/// <summary>A stored field of a save or options type: its key and its C# type.</summary>
+public sealed record PersistenceFieldSchema(string Name, string TypeName);
 
 public sealed record PersistenceTypeSchema(
     string Name,
     string DisplayName,
-    uint? OptionsTypeId,
+    ulong? OptionsTypeId,
     IReadOnlyList<PersistenceFieldSchema> Fields);

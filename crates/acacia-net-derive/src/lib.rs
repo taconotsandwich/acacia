@@ -1,8 +1,11 @@
 //! Derive macros for `acacia-net`.
 //!
 //! Currently exports:
-//! - `#[derive(NetMessage)]` - produces a stable `MessageTypeId` from a path
-//!   hash of `module_path!() ++ "::" ++ type_name`.
+//! - `#[derive(NetMessage)]` - produces a stable `MessageTypeId` from a hash
+//!   of `module_path!() ++ "::" ++ type_name`, or of the C# name
+//!   `namespace ++ "." ++ type_name` when a wire namespace is given.
+//! - `#[derive(NetWire)]` - writes the serde impls and RPC signature of a
+//!   struct or fieldless enum that RPCs exchange with C# peers.
 //! - `#[derive(Replicated)]` - generates serialization, deserialization, and a
 //!   per-field diff function for component types intended for network
 //!   replication. See the design notes §replication.
@@ -21,7 +24,38 @@ use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, parse_macro_input};
 
+mod net_serializable;
+mod net_wire;
 mod network_methods;
+
+/// Derive `NetWire` for a struct with named fields or a fieldless enum, so
+/// RPCs can exchange it with C# peers. The derive writes the serde impls;
+/// do not also derive `Serialize` or `Deserialize`.
+///
+/// `#[net_wire(name = "...")]` on a field or variant gives the C# name when
+/// it is not the Rust name (in PascalCase, for a field).
+#[proc_macro_derive(NetWire, attributes(net_wire))]
+pub fn derive_net_wire(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    net_wire::expand(input)
+        .unwrap_or_else(|error| error.to_compile_error())
+        .into()
+}
+
+/// Derive the wire impls of a struct that writes and reads itself through a
+/// hand-written `NetSerializable` impl, as a C# `INetSerializable` struct
+/// does. The derive writes the serde impls; do not also derive `Serialize`
+/// or `Deserialize`.
+///
+/// `#[net_serializable(name = "...")]` gives the C# type's full name, which
+/// the RPC signature names; the Rust path names it otherwise.
+#[proc_macro_derive(NetSerializable, attributes(net_serializable))]
+pub fn derive_net_serializable(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    net_serializable::expand(input)
+        .unwrap_or_else(|error| error.to_compile_error())
+        .into()
+}
 
 /// Generate entity RPC registration, receivers, and senders for native scripts.
 #[proc_macro_attribute]
@@ -46,7 +80,8 @@ pub fn network_methods(args: TokenStream, input: TokenStream) -> TokenStream {
 ///
 /// Optional attributes:
 /// - `#[net_message(compress)]` opts into per-message LZ4 (compress feature).
-/// - `#[net_message(namespace = "Game.Contracts")]` selects the wire namespace.
+/// - `#[net_message(namespace = "Game.Contracts")]` gives the type the id of
+///   the C# type `Game.Contracts.<TypeName>`.
 #[proc_macro_derive(NetMessage, attributes(net_message))]
 pub fn derive_net_message(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -60,7 +95,7 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
 
     let type_name = ident_str.clone();
     let compress = attributes.compress;
-    let namespace = attributes.namespace_tokens();
+    let type_id = attributes.message_type_id(&type_name);
 
     let expanded = quote! {
         impl ::acacia_net::core::message::NetMessage for #ident {
@@ -69,12 +104,7 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
             fn type_id() -> ::acacia_net::core::message::MessageTypeId {
                 static CELL: ::std::sync::OnceLock<::acacia_net::core::message::MessageTypeId> =
                     ::std::sync::OnceLock::new();
-                *CELL.get_or_init(|| {
-                    ::acacia_net::core::message::MessageTypeId::from_path(
-                        #namespace,
-                        #type_name,
-                    )
-                })
+                *CELL.get_or_init(|| #type_id)
             }
 
             fn type_name() -> &'static str {
@@ -92,10 +122,21 @@ struct WireAttributes {
 }
 
 impl WireAttributes {
-    fn namespace_tokens(&self) -> impl quote::ToTokens + use<> {
+    /// The `MessageTypeId` expression: `module_path!()::TypeName` for a Rust
+    /// type, or the C# canonical name `Namespace.TypeName` when a wire
+    /// namespace is given, so the type shares the C# type's id.
+    fn message_type_id(&self, type_name: &str) -> proc_macro2::TokenStream {
         match &self.namespace {
-            Some(namespace) => quote! { #namespace },
-            None => quote! { module_path!() },
+            Some(namespace) => {
+                let name = syn::LitStr::new(
+                    &format!("{}.{}", namespace.value(), type_name),
+                    namespace.span(),
+                );
+                quote! { ::acacia_net::core::message::MessageTypeId::from_type_name(#name) }
+            }
+            None => quote! {
+                ::acacia_net::core::message::MessageTypeId::from_path(module_path!(), #type_name)
+            },
         }
     }
 }
@@ -407,7 +448,7 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
 
     let type_name = ident_str.clone();
     let compress = attributes.compress;
-    let namespace = attributes.namespace_tokens();
+    let type_id = attributes.message_type_id(&type_name);
 
     let marker_path = match kind {
         RpcKind::Server => quote! { ::acacia_net::rpc::ServerRpcMarker },
@@ -421,12 +462,7 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
             fn type_id() -> ::acacia_net::core::message::MessageTypeId {
                 static CELL: ::std::sync::OnceLock<::acacia_net::core::message::MessageTypeId> =
                     ::std::sync::OnceLock::new();
-                *CELL.get_or_init(|| {
-                    ::acacia_net::core::message::MessageTypeId::from_path(
-                        #namespace,
-                        #type_name,
-                    )
-                })
+                *CELL.get_or_init(|| #type_id)
             }
 
             fn type_name() -> &'static str {

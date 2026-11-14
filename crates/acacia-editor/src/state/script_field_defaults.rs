@@ -1,8 +1,12 @@
 use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_binary::{Table, Value};
+use acacia_node::{NodeData, NodeError, ScriptLayerNormalizer, normalize_node_script_layers};
 
+use super::ScriptBehaviorEntry;
 use super::component_tables::script_descriptor_value_to_toml;
-use super::field_path::{FieldPathSeg, default_value_for_type};
+use super::field_path::{
+    FieldPathSeg, default_value_for_type, format_field_path, parse_field_path,
+};
 
 pub(super) fn script_field_default(field: &FieldDescriptor) -> Value {
     field
@@ -115,13 +119,133 @@ fn materialize_value_path(
     }
 }
 
+/// The descriptor field stored under `name`: the field of that name, else the field that was
+/// once named `name` (`[FormerlyNamed]`).
+pub(super) fn find_script_field<'a>(
+    fields: &'a [FieldDescriptor],
+    name: &str,
+) -> Option<&'a FieldDescriptor> {
+    fields.iter().find(|field| field.name == name).or_else(|| {
+        fields
+            .iter()
+            .find(|field| field.former_names.iter().any(|former| former == name))
+    })
+}
+
+/// The value `table` stores for `field`: under its current name, else under the first of its
+/// former names that is stored.
+pub(super) fn stored_script_field<'a>(
+    table: &'a Table,
+    field: &FieldDescriptor,
+) -> Option<&'a Value> {
+    table
+        .get(&field.name)
+        .or_else(|| field.former_names.iter().find_map(|name| table.get(name)))
+}
+
+/// Move values stored under a former field name to the field's current name, at every table
+/// level. When both are stored the current one wins; former keys are always dropped.
+pub(super) fn rename_former_script_keys(table: &mut Table, fields: &[FieldDescriptor]) {
+    for field in fields {
+        for former in &field.former_names {
+            if let Some(value) = table.remove(former) {
+                table.entry(field.name.clone()).or_insert(value);
+            }
+        }
+        if let (FieldType::Table { fields }, Some(Value::Table(nested))) =
+            (&field.ty, table.get_mut(&field.name))
+        {
+            rename_former_script_keys(nested, fields);
+        }
+    }
+}
+
+/// Rewrite every field name along a field path that names a former field to the field's
+/// current name, as far as the path follows the descriptor's shape.
+pub(super) fn canonicalize_script_segments(
+    fields: &[FieldDescriptor],
+    segments: &mut [FieldPathSeg],
+) {
+    let mut fields = Some(fields);
+    let mut ty: Option<&FieldType> = None;
+    for segment in segments {
+        match segment {
+            FieldPathSeg::Key(key) => {
+                let Some(field) = fields.and_then(|fields| find_script_field(fields, key)) else {
+                    return;
+                };
+                key.clone_from(&field.name);
+                ty = Some(&field.ty);
+            }
+            FieldPathSeg::Index(_) => match ty {
+                Some(FieldType::Array { element }) => ty = Some(element),
+                _ => return,
+            },
+        }
+        fields = match ty {
+            Some(FieldType::Table { fields }) => Some(fields),
+            _ => None,
+        };
+    }
+}
+
+/// `path` with every field it names by a former name written under the field's current name.
+pub(super) fn canonical_script_field_path(fields: &[FieldDescriptor], path: &str) -> String {
+    let Some(mut segments) = parse_field_path(path) else {
+        return path.to_string();
+    };
+    canonicalize_script_segments(fields, &mut segments);
+    format_field_path(&segments)
+}
+
+/// Move every script the layers `node` authors (its own scripts, each instance override and
+/// each structurally added node) store under a former script name to the script's current
+/// name, and every former field key to the field's current name.
+pub(super) fn rename_former_script_layer_keys(
+    node: &mut NodeData,
+    behaviors: &[ScriptBehaviorEntry],
+) -> Result<(), NodeError> {
+    normalize_node_script_layers(node, &ScriptBehaviors(behaviors))
+}
+
+/// The scripts the editor's behaviour manifests describe.
+struct ScriptBehaviors<'a>(&'a [ScriptBehaviorEntry]);
+
+impl ScriptLayerNormalizer for ScriptBehaviors<'_> {
+    fn current_script_name(&self, name: &str) -> Option<&str> {
+        self.0
+            .iter()
+            .find(|behavior| behavior.former_names.iter().any(|former| former == name))
+            .map(|behavior| behavior.full_name.as_str())
+    }
+
+    fn normalize_table(&self, script: &str, table: &mut Table) -> Result<(), NodeError> {
+        if let Some(behavior) = self.0.iter().find(|behavior| behavior.full_name == script) {
+            rename_former_script_keys(table, &behavior.descriptor.fields);
+        }
+        Ok(())
+    }
+}
+
+/// Address a script field path at the field's current name in `table`: former keys move to
+/// their current names and the path's root is rewritten the same way.
+pub(super) fn canonicalize_script_path(
+    table: &mut Table,
+    fields: &[FieldDescriptor],
+    segments: &mut [FieldPathSeg],
+) {
+    rename_former_script_keys(table, fields);
+    canonicalize_script_segments(fields, segments);
+}
+
 pub(super) fn normalize_script_table(
     table: &mut Table,
     baseline: &Table,
     fields: &[FieldDescriptor],
 ) {
+    rename_former_script_keys(table, fields);
     for field in fields {
-        let source = baseline.get(&field.name);
+        let source = stored_script_field(baseline, field);
         if script_field_value(field, table.get(&field.name)) == script_field_value(field, source) {
             match source {
                 Some(source) => {

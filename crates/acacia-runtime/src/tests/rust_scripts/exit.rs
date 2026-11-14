@@ -1,7 +1,7 @@
 use acacia_app::{AppExit, MinimalPlugins};
+use acacia_binary::Value;
 use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_scripting_core::PendingScriptFields;
-use acacia_scripting_core::field_tlv::AuthoredValue;
 
 use super::{author, fixture_app, run_native_boot_attach, wire_native_rust_scripts};
 
@@ -32,7 +32,7 @@ fn declared_script_can_request_the_standard_host_to_exit() {
     author(
         &mut app,
         "acacia_runtime::ExitRequester",
-        &[("code".to_owned(), AuthoredValue::Integer(23))],
+        &[("code".to_owned(), Value::Integer(23))],
     );
     run_native_boot_attach(&mut app).expect("the exit-requesting script should attach");
 

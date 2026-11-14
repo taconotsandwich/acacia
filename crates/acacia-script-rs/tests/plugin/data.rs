@@ -4,10 +4,14 @@
 use std::mem::{align_of, size_of};
 use std::sync::OnceLock;
 
+use acacia_binary::binary_value::{decode_table, encode_table};
+use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetRef};
 use acacia_script_rs::__private::{AuthoredScriptFields, DATA_RECORD_BUILDERS, DeserializeFields};
-use acacia_script_rs::{DataRecord, FieldKind, NativeDataRegistry, ScriptTypeId, data};
-use acacia_scripting_core::{AuthoredValue, decode_fields, encode_fields};
+use acacia_script_rs::tree::{self, TreeObject};
+use acacia_script_rs::{
+    DataRecord, FieldContainer, FieldKind, NativeDataRegistry, ScriptTypeId, data,
+};
 
 use super::derived;
 
@@ -48,6 +52,16 @@ struct WeaponLoadout {
 #[derive(Default)]
 struct EmptyData;
 
+// Named after the managed data class whose `.acaciadata` files it shares.
+#[data(name = "Game.Items.Sword")]
+#[derive(Debug, Default, PartialEq)]
+struct Sword {
+    #[field]
+    damage: f32,
+    #[field(formerly_named("label"))]
+    title: String,
+}
+
 // These author-owned support names deliberately match the macro runtime's
 // names. The expansion must resolve its own fully qualified definitions.
 struct FieldMeta;
@@ -69,12 +83,16 @@ fn data_records() -> &'static [DataRecord] {
     static RECORDS: OnceLock<Vec<DataRecord>> = OnceLock::new();
     let records =
         RECORDS.get_or_init(|| DATA_RECORD_BUILDERS.iter().map(|build| build()).collect());
-    assert_eq!(records.len(), 4);
+    assert_eq!(records.len(), 5);
     records
 }
 
 fn data_record(ty: &str) -> &'static DataRecord {
-    let expected = derived(ty);
+    let expected = if ty.contains('.') {
+        ty.to_owned()
+    } else {
+        derived(ty)
+    };
     data_records()
         .iter()
         .find(|record| record.name == expected)
@@ -99,7 +117,13 @@ fn a_data_record_carries_derived_name_layout_and_fields() {
     let fields: Vec<(&str, FieldKind, bool)> = record
         .fields
         .iter()
-        .map(|field| (field.name, field.kind, field.list))
+        .map(|field| {
+            (
+                field.name,
+                field.kind,
+                field.container == FieldContainer::List,
+            )
+        })
         .collect();
     assert_eq!(
         fields,
@@ -115,7 +139,7 @@ fn a_data_record_carries_derived_name_layout_and_fields() {
 #[test]
 fn the_data_macro_records_round_trip_through_the_native_registry() {
     let registry = native_data_registry();
-    assert_eq!(registry.len(), 4);
+    assert_eq!(registry.len(), 5);
     let id = ScriptTypeId::from_name(&derived("WeaponStats"));
     let entry = registry.get(id).expect("WeaponStats must be registered");
     let raw = data_record("WeaponStats");
@@ -133,67 +157,86 @@ fn the_data_macro_records_round_trip_through_the_native_registry() {
             .map(|field| (
                 field.name.as_str(),
                 field.kind,
-                field.list,
+                field.container == FieldContainer::List,
                 field.default.as_ref()
             ))
             .collect::<Vec<_>>(),
         [
-            (
-                "damage",
-                FieldKind::F32,
-                false,
-                Some(&AuthoredValue::Float(12.5))
-            ),
+            ("damage", FieldKind::F32, false, Some(&Value::Float(12.5))),
             (
                 "title",
                 FieldKind::String,
                 false,
-                Some(&AuthoredValue::Str("starter".to_owned()))
+                Some(&Value::String("starter".to_owned()))
             ),
             (
                 "critical",
                 FieldKind::Bool,
                 false,
-                Some(&AuthoredValue::Bool(true))
+                Some(&Value::Boolean(true))
             ),
             (
                 "levels",
                 FieldKind::U32,
                 true,
-                Some(&AuthoredValue::Array(vec![
-                    AuthoredValue::Integer(2),
-                    AuthoredValue::Integer(5),
-                ]))
+                Some(&Value::Array(vec![Value::Integer(2), Value::Integer(5),]))
             ),
         ]
     );
 }
 
 #[test]
-fn every_registered_data_type_uses_its_catalog_id_as_asset_type_name() {
+fn every_registered_data_type_names_its_assets_by_its_simple_name() {
     let registry = native_data_registry();
 
     for entry in registry.iter() {
-        let asset_type_name = if entry.type_id() == ScriptTypeId::from_name(&derived("WeaponStats"))
-        {
+        let name = entry.name().as_str();
+        let asset_type_name = if name == derived("WeaponStats") {
             <WeaponStats as Asset>::TYPE_NAME
-        } else if entry.type_id() == ScriptTypeId::from_name(&derived("WeaponLoadout")) {
+        } else if name == derived("WeaponLoadout") {
             <WeaponLoadout as Asset>::TYPE_NAME
-        } else if entry.type_id() == ScriptTypeId::from_name(&derived("EmptyData")) {
+        } else if name == derived("EmptyData") {
             <EmptyData as Asset>::TYPE_NAME
-        } else if entry.type_id() == ScriptTypeId::from_name(&derived("ShadowedData")) {
+        } else if name == derived("ShadowedData") {
             <ShadowedData as Asset>::TYPE_NAME
+        } else if name == "Game.Items.Sword" {
+            <Sword as Asset>::TYPE_NAME
         } else {
-            panic!(
-                "registered data type `{}` has no Asset::TYPE_NAME pin",
-                entry.name().as_str()
-            );
+            panic!("registered data type `{name}` has no Asset::TYPE_NAME pin");
         };
-        let catalog_id = entry.catalog_id();
-        assert_eq!(asset_type_name, catalog_id);
+        assert_eq!(asset_type_name, tree::simple_name(name));
+        assert_eq!(entry.type_id(), ScriptTypeId::from_name(name));
     }
 
-    assert_eq!(<WeaponStats as Asset>::TYPE_NAME, "plugin.weaponstats");
+    assert_eq!(<WeaponStats as Asset>::TYPE_NAME, derived("WeaponStats"));
+    assert_eq!(<Sword as Asset>::TYPE_NAME, "Sword");
+    assert_eq!(<Sword as TreeObject>::NAME, "Game.Items.Sword");
+}
+
+/// A named data type reads the tree a managed data class of the same name reads:
+/// Strict, a left-out key keeps the default, and a former key still lands.
+#[test]
+fn a_named_data_type_reads_its_payload_with_the_managed_rules() {
+    let sword: Sword = tree::read_data_asset(&Table::from([
+        ("damage".to_owned(), Value::Float(30.5)),
+        ("label".to_owned(), Value::String("old blade".to_owned())),
+    ]))
+    .unwrap();
+    assert_eq!(
+        sword,
+        Sword {
+            damage: 30.5,
+            title: "old blade".to_owned(),
+        }
+    );
+
+    let kept: Sword = tree::read_data_asset(&Table::new()).unwrap();
+    assert_eq!(kept, Sword::default());
+
+    let error =
+        tree::read_data_asset::<Sword>(&Table::from([("bogus".to_owned(), Value::Integer(1))]))
+            .unwrap_err();
+    assert!(error.to_string().contains("bogus"), "{error}");
 }
 
 #[test]
@@ -205,7 +248,7 @@ fn data_asset_ref_field_carries_target_type_through_record_and_registry() {
     assert_eq!(fields.len(), 1);
     assert_eq!(fields[0].name, "stats");
     assert_eq!(fields[0].kind, FieldKind::AssetRef);
-    assert!(!fields[0].list);
+    assert_eq!(fields[0].container, FieldContainer::Single);
     assert_eq!(fields[0].asset_type, Some(WeaponStats::TYPE_NAME));
 
     let registry = native_data_registry();
@@ -217,10 +260,11 @@ fn data_asset_ref_field_carries_target_type_through_record_and_registry() {
         Some(WeaponStats::TYPE_NAME)
     );
 
-    let payload = encode_fields(&[(
+    let payload = encode_table(&Table::from([(
         "stats".to_owned(),
-        AuthoredValue::Str(AUTHORED_UUID.to_owned()),
-    )]);
+        Value::String(AUTHORED_UUID.to_owned()),
+    )]))
+    .unwrap();
     let authored =
         AuthoredScriptFields::parse(&payload).expect("authored asset reference must parse");
     let mut value = WeaponLoadout::default();
@@ -236,28 +280,25 @@ fn data_defaults_blob_matches_default_values() {
     let record = data_record("WeaponStats");
     assert!(!record.field_defaults.is_empty());
     let defaults =
-        decode_fields(record.field_defaults).expect("macro defaults must be valid field TLV");
+        decode_table(record.field_defaults).expect("macro defaults must be a valid AVAL table");
     let value = WeaponStats::default();
     assert_eq!(
         defaults,
-        [
-            (
-                "damage".to_string(),
-                AuthoredValue::Float(f64::from(value.damage)),
-            ),
-            ("title".to_string(), AuthoredValue::Str(value.title)),
-            ("critical".to_string(), AuthoredValue::Bool(value.critical)),
+        Table::from([
+            ("damage".to_string(), Value::Float(f64::from(value.damage)),),
+            ("title".to_string(), Value::String(value.title)),
+            ("critical".to_string(), Value::Boolean(value.critical)),
             (
                 "levels".to_string(),
-                AuthoredValue::Array(
+                Value::Array(
                     value
                         .levels
                         .into_iter()
-                        .map(|level| AuthoredValue::Integer(i64::from(level)))
+                        .map(|level| Value::Integer(i64::from(level)))
                         .collect(),
                 ),
             ),
-        ]
+        ])
     );
 }
 
@@ -271,18 +312,16 @@ fn fieldless_data_has_empty_metadata_and_defaults() {
 #[test]
 fn data_construct_and_deserialize_thunks_round_trip() {
     let record = data_record("WeaponStats");
-    let payload = encode_fields(&[
-        ("damage".to_string(), AuthoredValue::Float(99.25)),
-        (
-            "title".to_string(),
-            AuthoredValue::Str("legendary".to_string()),
-        ),
-        ("critical".to_string(), AuthoredValue::Bool(false)),
+    let payload = encode_table(&Table::from([
+        ("damage".to_string(), Value::Float(99.25)),
+        ("title".to_string(), Value::String("legendary".to_string())),
+        ("critical".to_string(), Value::Boolean(false)),
         (
             "levels".to_string(),
-            AuthoredValue::Array(vec![AuthoredValue::Integer(8), AuthoredValue::Integer(13)]),
+            Value::Array(vec![Value::Integer(8), Value::Integer(13)]),
         ),
-    ]);
+    ]))
+    .unwrap();
 
     let mut instance = (record.construct)();
     assert_eq!(

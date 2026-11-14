@@ -1,4 +1,4 @@
-//! Strict conversions from one decoded [`AuthoredValue`] to a scalar Rust type.
+//! Strict conversions from one decoded [`Value`] to a scalar Rust type.
 //!
 //! Every rule in [the parent module](super)'s semantics section lives here, once:
 //! [`AuthoredScriptFields`](super::AuthoredScriptFields)'s `read_*` accessors
@@ -13,7 +13,7 @@ use alloc::string::String;
 
 use glam::{Quat, Vec2, Vec3, Vec4};
 
-use crate::field_tlv::AuthoredValue;
+use acacia_binary::Value;
 
 use super::AuthoredFieldError;
 
@@ -52,27 +52,24 @@ pub(super) fn mismatch(
 }
 
 /// The kind name of a value, for error messages.
-pub(super) fn kind_of(value: &AuthoredValue) -> &'static str {
+pub(super) fn kind_of(value: &Value) -> &'static str {
     match value {
-        AuthoredValue::Str(_) => "a string",
-        AuthoredValue::Integer(_) => "an integer",
-        AuthoredValue::Float(_) => "a float",
-        AuthoredValue::Bool(_) => "a boolean",
-        AuthoredValue::Datetime(_) => "a datetime",
-        AuthoredValue::Array(_) => "an array",
-        AuthoredValue::Table(_) => "a table",
+        Value::String(_) => "a string",
+        Value::Integer(_) => "an integer",
+        Value::Float(_) => "a float",
+        Value::Boolean(_) => "a boolean",
+        Value::Datetime(_) => "a datetime",
+        Value::Array(_) => "an array",
+        Value::Table(_) => "a table",
     }
 }
 
 // ---- Scalar conversions ----------------------------------------------------
 
 /// A `bool`.
-pub(super) fn bool_value(
-    value: &AuthoredValue,
-    slot: Slot<'_>,
-) -> Result<bool, AuthoredFieldError> {
+pub(super) fn bool_value(value: &Value, slot: Slot<'_>) -> Result<bool, AuthoredFieldError> {
     match value {
-        AuthoredValue::Bool(b) => Ok(*b),
+        Value::Boolean(b) => Ok(*b),
         other => Err(mismatch(
             slot,
             "bool",
@@ -82,12 +79,9 @@ pub(super) fn bool_value(
 }
 
 /// A `String`.
-pub(super) fn string_value(
-    value: &AuthoredValue,
-    slot: Slot<'_>,
-) -> Result<String, AuthoredFieldError> {
+pub(super) fn string_value(value: &Value, slot: Slot<'_>) -> Result<String, AuthoredFieldError> {
     match value {
-        AuthoredValue::Str(s) => Ok(s.clone()),
+        Value::String(s) => Ok(s.clone()),
         other => Err(mismatch(
             slot,
             "String",
@@ -97,12 +91,9 @@ pub(super) fn string_value(
 }
 
 /// A `char`: a single-character string, or an integer code point.
-pub(super) fn char_value(
-    value: &AuthoredValue,
-    slot: Slot<'_>,
-) -> Result<char, AuthoredFieldError> {
+pub(super) fn char_value(value: &Value, slot: Slot<'_>) -> Result<char, AuthoredFieldError> {
     match value {
-        AuthoredValue::Str(s) => {
+        Value::String(s) => {
             let mut chars = s.chars();
             match (chars.next(), chars.next()) {
                 (Some(c), None) => Ok(c),
@@ -113,18 +104,16 @@ pub(super) fn char_value(
                 )),
             }
         }
-        AuthoredValue::Integer(n) => {
-            u32::try_from(*n)
-                .ok()
-                .and_then(char::from_u32)
-                .ok_or_else(|| {
-                    mismatch(
-                        slot,
-                        "char",
-                        format!("{n} is not a valid Unicode scalar value"),
-                    )
-                })
-        }
+        Value::Integer(n) => u32::try_from(*n)
+            .ok()
+            .and_then(char::from_u32)
+            .ok_or_else(|| {
+                mismatch(
+                    slot,
+                    "char",
+                    format!("{n} is not a valid Unicode scalar value"),
+                )
+            }),
         other => Err(mismatch(
             slot,
             "char",
@@ -138,14 +127,14 @@ pub(super) fn char_value(
 
 /// An integer within `[min, max]`.
 pub(super) fn bounded_int_value(
-    value: &AuthoredValue,
+    value: &Value,
     slot: Slot<'_>,
     expected: &'static str,
     min: i64,
     max: i64,
 ) -> Result<i64, AuthoredFieldError> {
     match value {
-        AuthoredValue::Integer(n) => {
+        Value::Integer(n) => {
             if *n >= min && *n <= max {
                 Ok(*n)
             } else {
@@ -167,11 +156,11 @@ pub(super) fn bounded_int_value(
 /// A `u64`: a non-negative integer, or - for values above `i64::MAX` that a
 /// signed integer literal cannot express - a decimal string. Mirrors the managed
 /// path's large-`u64` escape hatch.
-pub(super) fn u64_value(value: &AuthoredValue, slot: Slot<'_>) -> Result<u64, AuthoredFieldError> {
+pub(super) fn u64_value(value: &Value, slot: Slot<'_>) -> Result<u64, AuthoredFieldError> {
     match value {
-        AuthoredValue::Integer(n) => u64::try_from(*n)
+        Value::Integer(n) => u64::try_from(*n)
             .map_err(|_| mismatch(slot, "u64", format!("value {n} is out of range for u64"))),
-        AuthoredValue::Str(s) => s
+        Value::String(s) => s
             .trim_ascii()
             .parse::<u64>()
             .map_err(|_| mismatch(slot, "u64", format!("string {s:?} is not a u64 in decimal"))),
@@ -185,13 +174,13 @@ pub(super) fn u64_value(value: &AuthoredValue, slot: Slot<'_>) -> Result<u64, Au
 
 /// A float or integer, finite, as `f64`.
 pub(super) fn finite_float_value(
-    value: &AuthoredValue,
+    value: &Value,
     slot: Slot<'_>,
     expected: &'static str,
 ) -> Result<f64, AuthoredFieldError> {
     let n = match value {
-        AuthoredValue::Float(f) => *f,
-        AuthoredValue::Integer(i) => *i as f64,
+        Value::Float(f) => *f,
+        Value::Integer(i) => *i as f64,
         other => {
             return Err(mismatch(
                 slot,
@@ -208,7 +197,7 @@ pub(super) fn finite_float_value(
 }
 
 /// An `f32`: numeric, and still finite after narrowing.
-pub(super) fn f32_value(value: &AuthoredValue, slot: Slot<'_>) -> Result<f32, AuthoredFieldError> {
+pub(super) fn f32_value(value: &Value, slot: Slot<'_>) -> Result<f32, AuthoredFieldError> {
     let n = finite_float_value(value, slot, "f32")?;
     let narrowed = n as f32;
     if narrowed.is_finite() {
@@ -224,12 +213,12 @@ pub(super) fn f32_value(value: &AuthoredValue, slot: Slot<'_>) -> Result<f32, Au
 
 /// An array of exactly `N` finite numbers, narrowed to `f32`.
 pub(super) fn number_array_value<const N: usize>(
-    value: &AuthoredValue,
+    value: &Value,
     slot: Slot<'_>,
     expected: &'static str,
 ) -> Result<[f32; N], AuthoredFieldError> {
     let array = match value {
-        AuthoredValue::Array(a) => a,
+        Value::Array(a) => a,
         other => {
             return Err(mismatch(
                 slot,
@@ -248,8 +237,8 @@ pub(super) fn number_array_value<const N: usize>(
     let mut out = [0.0f32; N];
     for (i, element) in array.iter().enumerate() {
         let n = match element {
-            AuthoredValue::Float(f) => *f,
-            AuthoredValue::Integer(v) => *v as f64,
+            Value::Float(f) => *f,
+            Value::Integer(v) => *v as f64,
             other => {
                 return Err(mismatch(
                     slot,
@@ -289,11 +278,7 @@ pub trait AuthoredElement: Sized {
     const LIST_TYPE: &'static str;
 
     /// Decode `value`, which sits at `index` in the array authored for `field`.
-    fn read_element(
-        value: &AuthoredValue,
-        field: &str,
-        index: usize,
-    ) -> Result<Self, AuthoredFieldError>;
+    fn read_element(value: &Value, field: &str, index: usize) -> Result<Self, AuthoredFieldError>;
 }
 
 /// Implement [`AuthoredElement`] by naming the element type and the conversion
@@ -305,11 +290,11 @@ macro_rules! authored_element {
             const LIST_TYPE: &'static str = concat!("Vec<", $name, ">");
 
             fn read_element(
-                value: &AuthoredValue,
+                value: &Value,
                 field: &str,
                 index: usize,
             ) -> Result<Self, AuthoredFieldError> {
-                let read: fn(&AuthoredValue, Slot<'_>) -> Result<Self, AuthoredFieldError> = $read;
+                let read: fn(&Value, Slot<'_>) -> Result<Self, AuthoredFieldError> = $read;
                 read(value, Slot::Element(field, index))
             }
         }

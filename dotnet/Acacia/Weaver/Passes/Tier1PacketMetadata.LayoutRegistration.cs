@@ -19,7 +19,7 @@ public sealed partial class Tier1FieldWeavePass
             ?? throw new WeaverException(
                 $"'{AcaciaScriptFullName}' has no WovenScriptLayoutId getter.");
         foreach (IGrouping<TypeDefinition, ManifestType> group in scriptTypes
-                     .GroupBy(type => ResolveLocalManifestTypeDefinition(module, type.FullName)))
+                     .GroupBy(type => ResolveLocalManifestTypeDefinition(module, type)))
         {
             TypeDefinition definition = group.Key;
             (TypeReference ClosedType, ulong LayoutId)[] variants = group
@@ -42,7 +42,7 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         foreach (IGrouping<TypeDefinition, ManifestType> group in referenceTypes
-                     .GroupBy(type => ResolveLocalManifestTypeDefinition(module, type.FullName)))
+                     .GroupBy(type => ResolveLocalManifestTypeDefinition(module, type)))
         {
             TypeDefinition definition = group.Key;
             (ManifestType Manifest, TypeReference ClosedType, OwnerLayoutMetadata Metadata)[] variants =
@@ -50,7 +50,7 @@ public sealed partial class Tier1FieldWeavePass
                     .OrderBy(type => type.FullName, StringComparer.Ordinal)
                     .Select(type =>
                     {
-                        ResolvedManifestType resolved = ResolveManifestType(module, type.FullName);
+                        ResolvedManifestType resolved = ResolveWovenManifestType(module, type);
                         return (type, resolved.ClosedType, metadata[type.FullName]);
                     })
                     .ToArray();

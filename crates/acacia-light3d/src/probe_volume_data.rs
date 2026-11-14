@@ -141,7 +141,7 @@ impl ProbeVolumeData {
     }
 
     #[cfg(any(feature = "authoring", test))]
-    pub fn encode(&self) -> Vec<u8> {
+    pub fn encode(&self) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         acacia_binary::typed_payload::encode(Self::TYPE_NAME, self)
     }
 

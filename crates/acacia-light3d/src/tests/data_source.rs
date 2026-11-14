@@ -62,10 +62,11 @@ fn typed_lighting_sources_preserve_half_bits_and_validate_dimensions() {
 #[test]
 fn runtime_typed_payloads_reject_wrong_types_and_invalid_fields() {
     let cube = ReflectionProbeData::new(1, 1, vec![0; 24]).unwrap();
-    assert!(LightmapData::decode(&cube.encode()).is_err());
+    assert!(LightmapData::decode(&cube.encode().unwrap()).is_err());
     let invalid = acacia_binary::typed_payload::encode(
         ReflectionProbeData::TYPE_NAME,
         &(0u32, 1u32, Vec::<u16>::new()),
-    );
+    )
+    .unwrap();
     assert!(ReflectionProbeData::decode(&invalid).is_err());
 }

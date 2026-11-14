@@ -6,7 +6,7 @@ use super::*;
 
 fn bake(source: &str) -> Vec<u8> {
     let value = toml::from_str(source).expect("test source parses");
-    acacia_binary::binary_value::encode(&value)
+    acacia_binary::binary_value::encode(&value).unwrap()
 }
 
 fn decode_table(payload: &[u8]) -> acacia_binary::Table {
@@ -596,3 +596,4 @@ fn load_ref_loads_the_catalog_payload_under_the_uuid_text() {
 mod buffers;
 #[cfg(feature = "acacia-input")]
 mod input_identity;
+mod load_errors;

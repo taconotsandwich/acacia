@@ -15,26 +15,38 @@ namespace Acacia.Engine.Serialization;
 /// </para>
 /// <para>
 /// <see cref="Parse"/> produces a <c>(typeName, fields)</c> pair containing strings,
-/// <see cref="long"/>, <see cref="double"/>,
-/// <see cref="bool"/>, <see cref="List{T}"/>, and ordinal <see cref="Dictionary{TKey,TValue}"/>,
+/// <see cref="long"/>, <see cref="double"/>, <see cref="bool"/>, <see cref="AvalDatetime"/>,
+/// <see cref="List{T}"/>, and ordinal <see cref="Dictionary{TKey,TValue}"/>,
 /// with the root <c>type</c> envelope extracted and validated.
+/// </para>
+/// <para>
+/// Damaged input is an error, never wrong data: only known tags are read, nesting stops at
+/// <see cref="MaxDepth"/> levels below the root, table keys must be strictly increasing in UTF-8
+/// byte order (so no duplicates), and the root value must consume the whole payload.
 /// </para>
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class BinaryValueReader
 {
-    private static ReadOnlySpan<byte> Magic => "AVAL"u8;
-    private const ushort Format = 1;
+    internal static ReadOnlySpan<byte> Magic => "AVAL"u8;
+    internal const ushort Format = 1;
+
+    /// <summary>Deepest nesting the reader follows, as Rust's <c>MAX_DEPTH</c>; the root is level 0.</summary>
+    internal const int MaxDepth = 64;
 
     // Value tag bytes. Every encoded value is a single tag followed by its payload; the tags mirror
     // acacia_binary::binary_value one-for-one.
-    private const byte TagString = 0;
-    private const byte TagInteger = 1;
-    private const byte TagFloat = 2;
-    private const byte TagBoolean = 3;
-    private const byte TagDatetime = 4;
-    private const byte TagArray = 5;
-    private const byte TagTable = 6;
+    internal const byte TagString = 0;
+    internal const byte TagInteger = 1;
+    internal const byte TagFloat = 2;
+    internal const byte TagBoolean = 3;
+    internal const byte TagDatetime = 4;
+    internal const byte TagArray = 5;
+    internal const byte TagTable = 6;
+
+    // The string length bit a packed scene entry sets to index its string table instead, as
+    // acacia_binary::binary_value::VALUE_REFERENCE_BIT.
+    private const uint StringTableReferenceBit = 1u << 31;
 
     /// <summary>Whether <paramref name="payload"/> begins with the binary <c>AVAL</c> value magic.</summary>
     public static bool StartsWithMagic(ReadOnlySpan<byte> payload) => payload.StartsWith(Magic);
@@ -65,7 +77,7 @@ public static class BinaryValueReader
         int pos = 0;
         ReadHeader(bytes, ref pos);
 
-        var root = ReadValue(bytes, ref pos);
+        var root = ReadValue(bytes, ref pos, 0);
         if (pos != bytes.Length)
             throw new FormatException($"Binary value: {bytes.Length - pos} trailing byte(s) after complete value.");
 
@@ -85,8 +97,11 @@ public static class BinaryValueReader
             throw new FormatException($"Binary value: unsupported version {version}; expected {Format}.");
     }
 
-    private static object ReadValue(ReadOnlySpan<byte> bytes, ref int pos)
+    private static object ReadValue(ReadOnlySpan<byte> bytes, ref int pos, int depth)
     {
+        if (depth > MaxDepth)
+            throw new FormatException($"Binary value: byte {pos}: value nesting exceeds the {MaxDepth} level limit.");
+
         byte tag = ReadByte(bytes, ref pos);
         return tag switch
         {
@@ -94,47 +109,60 @@ public static class BinaryValueReader
             TagInteger => ReadI64(bytes, ref pos),
             TagFloat => ReadF64(bytes, ref pos),
             TagBoolean => ReadBool(bytes, ref pos),
-            // Data-asset fields are scalars, arrays, and tables, never datetimes.
-            TagDatetime => throw new FormatException("Binary value: datetime fields are not supported in data assets."),
-            TagArray => ReadArray(bytes, ref pos),
-            TagTable => ReadTable(bytes, ref pos),
+            TagDatetime => new AvalDatetime(ReadStr32(bytes, ref pos)),
+            TagArray => ReadArray(bytes, ref pos, depth),
+            TagTable => ReadTable(bytes, ref pos, depth),
             _ => throw new FormatException($"Binary value: unknown value tag {tag}."),
         };
     }
 
-    private static List<object> ReadArray(ReadOnlySpan<byte> bytes, ref int pos)
+    private static List<object> ReadArray(ReadOnlySpan<byte> bytes, ref int pos, int depth)
     {
         uint count = ReadU32(bytes, ref pos);
         // Do not pre-size from the untrusted count; each recursive read is bounds-checked and fails
         // fast on a truncated buffer.
         var items = new List<object>();
         for (uint i = 0; i < count; i++)
-            items.Add(ReadValue(bytes, ref pos));
+            items.Add(ReadValue(bytes, ref pos, depth + 1));
         return items;
     }
 
-    private static Dictionary<string, object> ReadTable(ReadOnlySpan<byte> bytes, ref int pos)
+    private static Dictionary<string, object> ReadTable(ReadOnlySpan<byte> bytes, ref int pos, int depth)
     {
         uint count = ReadU32(bytes, ref pos);
         var table = new Dictionary<string, object>(StringComparer.Ordinal);
+        scoped ReadOnlySpan<byte> previous = default;
         for (uint i = 0; i < count; i++)
         {
-            string key = ReadStr32(bytes, ref pos);
-            // Last write wins on a duplicate key, matching the codec's map insert.
-            table[key] = ReadValue(bytes, ref pos);
+            int keyPosition = pos;
+            ReadOnlySpan<byte> keyBytes = ReadStr32Bytes(bytes, ref pos);
+            string key = RuntimeReferenceGuards.GetUtf8String(keyBytes);
+            if (i > 0 && keyBytes.SequenceCompareTo(previous) <= 0)
+                throw new FormatException(
+                    $"Binary value: byte {keyPosition}: table key '{key}' is a duplicate or not in UTF-8 order.");
+
+            previous = keyBytes;
+            table.Add(key, ReadValue(bytes, ref pos, depth + 1));
         }
         return table;
     }
 
-    private static string ReadStr32(ReadOnlySpan<byte> bytes, ref int pos)
+    private static string ReadStr32(ReadOnlySpan<byte> bytes, ref int pos) =>
+        RuntimeReferenceGuards.GetUtf8String(ReadStr32Bytes(bytes, ref pos));
+
+    private static ReadOnlySpan<byte> ReadStr32Bytes(ReadOnlySpan<byte> bytes, ref int pos)
     {
+        int lengthPosition = pos;
         uint length = ReadU32(bytes, ref pos);
+        if ((length & StringTableReferenceBit) != 0)
+            throw new FormatException(
+                $"Binary value: byte {lengthPosition}: string table references are only valid inside packed scene entries.");
         if (length > (uint)(bytes.Length - pos))
             throw new FormatException("Binary value: string length exceeds buffer.");
 
         var slice = bytes.Slice(pos, (int)length);
         pos += (int)length;
-        return RuntimeReferenceGuards.GetUtf8String(slice);
+        return slice;
     }
 
     private static bool ReadBool(ReadOnlySpan<byte> bytes, ref int pos)
@@ -177,3 +205,9 @@ public static class BinaryValueReader
         return slice;
     }
 }
+
+/// <summary>
+/// An <c>AVAL</c> datetime value: the text Rust stores for a TOML datetime, kept apart from a
+/// string so it writes back under the datetime tag.
+/// </summary>
+internal readonly record struct AvalDatetime(string Text);

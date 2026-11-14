@@ -52,10 +52,11 @@ fn record_slot(record: &ScriptRecord, cb: Callback) -> Option<CallbackThunk> {
 pub(in crate::registry) fn build_entry(
     record: &ScriptRecord,
 ) -> Result<ScriptTypeEntry, RegistryError> {
-    let name = ScriptName::parse(record.name).map_err(|source| RegistryError::InvalidName {
-        raw: record.name.to_owned(),
-        source,
-    })?;
+    let name =
+        ScriptName::parse_rust(record.name).map_err(|source| RegistryError::InvalidName {
+            raw: record.name.to_owned(),
+            source,
+        })?;
 
     // Mask must agree with every thunk slot, both directions. The record
     // builder derives the mask from the slots, so this only ever catches a
@@ -120,7 +121,7 @@ pub(in crate::registry) fn build_entry(
         .collect::<Vec<String>>();
     if let Some(required) = requires
         .iter()
-        .find(|required| ScriptName::parse(required).is_err() && !is_rust_ident(required))
+        .find(|required| ScriptName::parse(required).is_err())
     {
         return Err(RegistryError::MalformedManifest {
             reason: alloc::format!(
@@ -129,6 +130,8 @@ pub(in crate::registry) fn build_entry(
             ),
         });
     }
+
+    let former_names = read_former_names(record, &name)?;
 
     let type_id = name.type_id();
     let mut method_ids = alloc::collections::BTreeSet::new();
@@ -174,6 +177,7 @@ pub(in crate::registry) fn build_entry(
         layout_claims,
         presentation: record.presentation,
         requires,
+        former_names,
         component_type_id: None,
         resolved_access: None,
     })
@@ -195,6 +199,33 @@ fn record_methods(record: &ScriptRecord, script: &str) -> Result<Vec<String>, Re
         });
     }
     Ok(methods.iter().map(|method| (*method).to_owned()).collect())
+}
+
+/// The record's former names, each a `<crate>::<Type>` name listed once. The
+/// script's own name is dropped, as the C# generator drops a class's own name.
+fn read_former_names(
+    record: &ScriptRecord,
+    name: &ScriptName,
+) -> Result<Vec<String>, RegistryError> {
+    let mut former_names = Vec::with_capacity(record.former_names.len());
+    for &former in record.former_names {
+        let problem = if let Err(source) = ScriptName::parse_rust(former) {
+            alloc::format!(
+                "gives the former name `{former}`, which is not a `<crate>::<Type>` name: {source}"
+            )
+        } else if former_names.iter().any(|listed| listed == former) {
+            alloc::format!("lists the former name `{former}` twice")
+        } else {
+            if former != name.as_str() {
+                former_names.push(former.to_owned());
+            }
+            continue;
+        };
+        return Err(RegistryError::MalformedManifest {
+            reason: alloc::format!("script `{}` {problem}", name.as_str()),
+        });
+    }
+    Ok(former_names)
 }
 
 /// Own a declared-access list as the `Vec<String>` a [`ScriptTypeEntry`]

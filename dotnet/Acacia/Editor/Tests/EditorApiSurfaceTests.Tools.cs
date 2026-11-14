@@ -140,6 +140,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(ToolResponse.Handled, tools.Key("Space", true, ToolModifiers.None));
         Assert.Equal(ToolResponse.Ignored, tools.Key("NotAKey", true, ToolModifiers.None));
         Assert.Equal(ToolResponse.Ignored, tools.Key("1", true, ToolModifiers.None));
+        Assert.Equal(ToolResponse.Ignored, tools.Key("9999", true, ToolModifiers.None));
         Assert.Equal(
             """[{"kind":"line","from":[0,0,0],"to":[1,2,3],"color":[1,0,0,1],"overlay":true}]""",
             Encoding.UTF8.GetString(tools.Draw(Matrix4x4.Identity, Vector2.One)));

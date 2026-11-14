@@ -34,9 +34,11 @@ mod events;
 mod exit;
 mod faults;
 mod fixtures;
+mod instances;
 mod registry;
 mod resources;
 mod scene_readiness;
+mod script_renames;
 mod shutdown;
 mod ui;
 #[cfg(feature = "acacia-ui")]
@@ -47,8 +49,8 @@ use std::any::TypeId;
 use std::time::Duration;
 
 use acacia_app::{App, MinimalPlugins, Time};
+use acacia_binary::Value;
 use acacia_scripting_core::PendingScriptFields;
-use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::time::TimeResource;
 
 use self::fixtures::{TICKER, TRAIL};
@@ -93,12 +95,13 @@ fn fixture_app() -> App {
 
 /// Author `script` with `fields` on a fresh entity, exactly as a node loader
 /// stages authored script fields, and return the entity.
-fn author(app: &mut App, script: &str, fields: &[(String, AuthoredValue)]) -> acacia_ecs::Entity {
+fn author(app: &mut App, script: &str, fields: &[(String, Value)]) -> acacia_ecs::Entity {
     let entity = app.world.spawn();
+    let table = fields.iter().cloned().collect::<acacia_binary::Table>();
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields_with_enabled(
         script.to_owned(),
-        acacia_scripting_core::field_tlv::encode_fields(fields),
+        acacia_binary::binary_value::encode_table(&table).unwrap(),
         true,
     );
     app.world.add_component(entity, pending);
@@ -234,7 +237,7 @@ fn a_rust_only_script_host_drives_the_script_clock() {
 /// Authored `#[field]` values - scalars, references and lists alike - reach the
 /// script instance the attach pass constructs.
 ///
-/// Nothing here can pass unless the whole staging path works: the TLV payload,
+/// Nothing here can pass unless the whole staging path works: the AVAL payload,
 /// the derive-emitted deserializer that decodes it, and the defaults it overlays.
 /// The authored empty `tags` array is load-bearing: `Trail::default()` puts one
 /// entry there, so reading back an empty list proves an authored `[]` is a value
@@ -253,9 +256,9 @@ fn authored_fields_reach_a_script() {
         &mut app,
         TICKER,
         &[
-            ("speed".to_owned(), AuthoredValue::Integer(3)),
-            ("label".to_owned(), AuthoredValue::Str("tick".to_owned())),
-            ("target".to_owned(), AuthoredValue::Str(TARGET.to_owned())),
+            ("speed".to_owned(), Value::Integer(3)),
+            ("label".to_owned(), Value::String("tick".to_owned())),
+            ("target".to_owned(), Value::String(TARGET.to_owned())),
         ],
     );
     let trail = author(
@@ -264,12 +267,12 @@ fn authored_fields_reach_a_script() {
         &[
             (
                 "weights".to_owned(),
-                AuthoredValue::Array(vec![AuthoredValue::Float(1.5), AuthoredValue::Integer(-2)]),
+                Value::Array(vec![Value::Float(1.5), Value::Integer(-2)]),
             ),
-            ("tags".to_owned(), AuthoredValue::Array(Vec::new())),
+            ("tags".to_owned(), Value::Array(Vec::new())),
             (
                 "targets".to_owned(),
-                AuthoredValue::Array(vec![AuthoredValue::Str(TARGET.to_owned())]),
+                Value::Array(vec![Value::String(TARGET.to_owned())]),
             ),
         ],
     );

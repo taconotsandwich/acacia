@@ -24,6 +24,7 @@ std = [
     "acacia-ecs/std",
     "acacia-scripting-core/std",
     "acacia-loader?/std",
+    "acacia-tree/std",
     # The JSON manifest renderers. `serde_json` has no bare-target build, so the
     # document crate and the two constructors over it live behind this gate.
     "dep:acacia-script-manifest",
@@ -36,7 +37,7 @@ std = [
 ]
 plugin = ["dep:acacia-dylib", "dep:acacia-script-rs-derive", "dep:linkme"]
 replication = ["std", "acacia-scripting-core/managed-data"]
-# The asset seam's local arm. With this on, `AssetSeam::local` points the eleven
+# The asset seam's local arm. With this on, `AssetSeam::local` points its
 # entries at this image's own copy of `acacia_scripting_core::assets`, which is
 # what the image that owns the process-global asset handle table wants. A plugin
 # builds without it and takes the host's seam instead, so the default plugin
@@ -48,6 +49,11 @@ assets = [
     "acacia-node/script-spawn",
     "acacia-scripting-core/assets",
 ]
+# The persistence seam's local arm. With this on, `PersistenceSeam::local`
+# points its entries at the `acacia_storage::PersistenceManager` the world
+# holds, which is what the image that links the store wants. A plugin builds
+# without it and takes the host's seam instead.
+persistence = ["std", "dep:acacia-storage"]
 # What a script requires (`#[script(requires(..))]`) from the engine: with this
 # on, the attach adds a missing engine component with its defaults through the
 # node component registry, and a member of a component group satisfies a
@@ -67,6 +73,7 @@ dimension-3d = [
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
+acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
@@ -77,6 +84,8 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
+acacia-storage = { path = "../acacia-storage", optional = true }
+acacia-tree = { path = "../acacia-tree", default-features = false }
 linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 uuid = { version = "=1.29.0", default-features = false }
@@ -92,10 +101,25 @@ acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = fa
 # Scheduler tests use dedicated one-worker and two-worker pools.
 rayon = { workspace = true }
 # The deserialize-thunk integration test stages authored `#[field]` values as
-# the TLV wire bytes the runtime actually feeds the thunk, encoded with the same
-# codec the pack/staging path uses.
+# the AVAL table payload the runtime actually feeds the thunk, encoded with the
+# same codec the pack/staging path uses.
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 toml = { workspace = true, features = ["parse", "display"] }
+# The tree interop tests mirror the managed fixture types, math leaves and serde types.
+glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+# The persistence interop tests give each case a store of its own.
+tempfile = { workspace = true }
+
+[[test]]
+name = "tree_interop"
+path = "tests/tree_interop/main.rs"
+required-features = ["std", "plugin"]
+
+[[test]]
+name = "persistence_interop"
+path = "tests/persistence_interop/main.rs"
+required-features = ["persistence"]
 
 [[test]]
 name = "scripting_diagnostics"

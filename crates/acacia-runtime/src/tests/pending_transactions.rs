@@ -47,7 +47,7 @@ fn attach_pending_managed_scripts_rejects_missing_dispatch_scope_before_managed_
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
     pending.insert_authored_fields(
         SCRIPT_NAME.to_owned(),
-        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
     );
     world.add_component(entity, pending);
 

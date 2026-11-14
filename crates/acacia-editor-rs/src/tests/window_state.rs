@@ -1,22 +1,22 @@
-use crate::{EditorWindow, WindowStateValue, editor_serializable, editor_window};
-use std::collections::{BTreeMap, HashSet};
+use crate::{EditorWindow, editor_window, serializable};
+use acacia_binary::binary_value::{decode_table, encode_table};
+use acacia_binary::{Table, Value};
+use acacia_script_rs::tree;
+use std::collections::BTreeMap;
 
-#[editor_serializable]
-#[derive(Default, Debug, PartialEq)]
+#[serializable(name = "Tests.Nested")]
+#[derive(Default, Debug, Clone, PartialEq)]
 struct Nested {
     label: String,
     values: Vec<Option<i32>>,
 }
 
-#[editor_serializable]
-#[derive(Default, Debug, PartialEq)]
+#[serializable(name = "Tests.Mode")]
+#[derive(Default, Debug, Clone, Copy, PartialEq)]
 enum Mode {
     #[default]
     Empty,
-    Named {
-        label: String,
-    },
-    Tuple(u32, bool),
+    Named,
 }
 
 #[derive(Default)]
@@ -29,91 +29,124 @@ struct Window {
 #[editor_window(fields = [count, nested, mode, map])]
 impl EditorWindow for Window {}
 
-#[test]
-fn generated_binary_window_fields_round_trip_owned_values_and_enums() {
-    let window = Window {
+/// The same fields as a serializable type: a window stores the tree it would write.
+#[serializable(name = "Tests.Window")]
+#[derive(Default)]
+struct Mirror {
+    count: i32,
+    nested: Nested,
+    mode: Mode,
+    map: BTreeMap<String, Vec<u8>>,
+}
+
+#[derive(Default)]
+struct Quiet;
+impl EditorWindow for Quiet {}
+
+fn saved() -> Window {
+    Window {
         count: 42,
         nested: Nested {
             label: "saved".into(),
             values: vec![Some(7), None],
         },
-        mode: Mode::Named {
-            label: "value".into(),
-        },
+        mode: Mode::Named,
         map: BTreeMap::from([("bytes".into(), vec![0, 255])]),
-    };
+    }
+}
+
+fn tree_of(entries: &[(&str, Value)]) -> Vec<u8> {
+    let table: Table = entries
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), value.clone()))
+        .collect();
+    encode_table(&table).unwrap()
+}
+
+#[test]
+fn window_fields_round_trip_as_the_tree_a_serializable_type_writes() {
+    let mut window = saved();
     let bytes = window.capture_fields().unwrap();
-    assert!(bytes.starts_with(b"ARWF"));
+    let mut mirror = Mirror {
+        count: window.count,
+        nested: window.nested.clone(),
+        mode: window.mode,
+        map: window.map.clone(),
+    };
+    assert_eq!(bytes, tree::write(&mut mirror).unwrap());
+    let table = decode_table(&bytes).unwrap();
+    assert_eq!(
+        table.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["count", "map", "mode", "nested"]
+    );
+    assert_eq!(table["mode"], Value::String("Named".into()));
+
     let mut restored = Window::default();
     restored.restore_fields(&bytes).unwrap();
     assert_eq!(restored.count, window.count);
     assert_eq!(restored.nested, window.nested);
     assert_eq!(restored.mode, window.mode);
     assert_eq!(restored.map, window.map);
-    for mode in [Mode::Empty, Mode::Tuple(3, true)] {
-        assert_eq!(
-            Mode::decode_state(&mode.encode_state().unwrap()).unwrap(),
-            mode
-        );
-    }
 }
 
 #[test]
-fn missing_removed_and_changed_field_types_leave_defaults_and_corruption_is_transactional() {
-    let mut writer = crate::window_state::WindowFieldsWriter::default();
-    writer.field("removed", &42u32).unwrap();
-    writer.field("count", &"old shape".to_owned()).unwrap();
-    let bytes = writer.finish().unwrap();
-    let mut window = Window {
-        count: 7,
-        ..Default::default()
-    };
-    window.restore_fields(&bytes).unwrap();
-    assert_eq!(window.count, 7);
+fn a_missing_field_keeps_its_value() {
+    let mut window = saved();
+    window
+        .restore_fields(&tree_of(&[("count", Value::Integer(9))]))
+        .unwrap();
+    assert_eq!(window.count, 9);
+    assert_eq!(window.nested, saved().nested);
+}
+
+#[test]
+fn a_failed_restore_names_the_path_and_leaves_the_window_as_it_was() {
+    let cases = [
+        (
+            tree_of(&[("count", Value::Integer(9)), ("removed", Value::Integer(1))]),
+            "removed: unknown key.",
+        ),
+        (
+            tree_of(&[
+                ("count", Value::Integer(9)),
+                ("nested", Value::String("old shape".into())),
+            ]),
+            "nested: ",
+        ),
+        (
+            tree_of(&[
+                ("count", Value::Integer(9)),
+                ("mode", Value::String("Gone".into())),
+            ]),
+            "mode: ",
+        ),
+    ];
+    for (bytes, path) in cases {
+        let mut window = saved();
+        let error = window.restore_fields(&bytes).unwrap_err();
+        assert!(error.starts_with(path), "{error}");
+        assert_eq!(window.count, 42, "{error}");
+        assert_eq!(window.mode, Mode::Named, "{error}");
+    }
+
+    let mut window = saved();
     let valid = window.capture_fields().unwrap();
     for length in 0..valid.len() {
         assert!(window.restore_fields(&valid[..length]).is_err());
-        assert_eq!(window.count, 7);
+        assert_eq!(window.count, 42);
     }
-    let mut old = valid;
-    old[4] = 0;
-    assert!(window.restore_fields(&old).unwrap_err().contains("version"));
 }
 
 #[test]
-fn state_maps_sets_arrays_and_boxed_values_have_bounded_deterministic_codecs() {
-    let values = HashSet::from(["one".to_owned(), "two".to_owned()]);
-    let encoded = values.encode_state().unwrap();
-    assert_eq!(HashSet::<String>::decode_state(&encoded).unwrap(), values);
-    let value = Box::new([Some(1u64), None]);
+fn a_window_without_fields_stores_an_empty_tree() {
+    let mut quiet = Quiet;
+    let bytes = quiet.capture_fields().unwrap();
+    assert_eq!(decode_table(&bytes).unwrap(), Table::new());
+    quiet.restore_fields(&bytes).unwrap();
     assert_eq!(
-        Box::<[Option<u64>; 2]>::decode_state(&value.encode_state().unwrap()).unwrap(),
-        value
-    );
-    assert!(Vec::<u8>::decode_state(&u32::MAX.to_le_bytes()).is_err());
-    assert!(bool::decode_state(&[2]).is_err());
-}
-
-#[test]
-fn math_duration_and_asset_values_round_trip_without_engine_objects() {
-    let vector = glam::Vec3::new(1.0, 2.0, f32::INFINITY);
-    assert_eq!(
-        glam::Vec3::decode_state(&vector.encode_state().unwrap()).unwrap(),
-        vector
-    );
-    let matrix = glam::Mat4::IDENTITY;
-    assert_eq!(
-        glam::Mat4::decode_state(&matrix.encode_state().unwrap()).unwrap(),
-        matrix
-    );
-    let duration = std::time::Duration::from_millis(1234);
-    assert_eq!(
-        std::time::Duration::decode_state(&duration.encode_state().unwrap()).unwrap(),
-        duration
-    );
-    let asset = acacia_core::AssetId::from_stable_name("state-fixture");
-    assert_eq!(
-        acacia_core::AssetId::decode_state(&asset.encode_state().unwrap()).unwrap(),
-        asset
+        quiet
+            .restore_fields(&tree_of(&[("count", Value::Integer(1))]))
+            .unwrap_err(),
+        "count: unknown key."
     );
 }

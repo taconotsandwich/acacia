@@ -124,33 +124,6 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void TomlReader_ToLongArray()
-    {
-        var list = new System.Collections.Generic.List<object> { 1L, 2L, 3L };
-        var result = DataValueReader.ToLongArray(list);
-        Assert.Equal(new long[] { 1, 2, 3 }, result);
-    }
-
-    [Fact]
-    public void TomlReader_ToIntArray()
-    {
-        var list = new System.Collections.Generic.List<object> { 10L, 20L, 30L };
-        var result = DataValueReader.ToIntArray(list);
-        Assert.Equal(new int[] { 10, 20, 30 }, result);
-    }
-
-    [Fact]
-    public void TomlReader_ToFloatArray()
-    {
-        var list = new System.Collections.Generic.List<object> { 1.5, 2.5, 3.5 };
-        var result = DataValueReader.ToFloatArray(list);
-        Assert.Equal(3, result.Length);
-        Assert.Equal(1.5f, result[0], 5);
-        Assert.Equal(2.5f, result[1], 5);
-        Assert.Equal(3.5f, result[2], 5);
-    }
-
-    [Fact]
     public void InputSettings_DefaultValues()
     {
         var s = new InputSettings();

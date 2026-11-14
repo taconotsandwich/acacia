@@ -24,13 +24,14 @@ namespace Acacia.SourceGenerator
         public string? ReferenceTypeName { get; }
         /// <summary>Whether this field is an enum type.</summary>
         public bool IsEnum { get; }
-        public bool UseAccessor { get; }
         public bool HasInitializer { get; }
         public string DefaultValueJson { get; }
         public ReferenceContractInfo? ReferenceContract { get; }
         public bool Replicated { get; private set; }
         public bool Predict { get; private set; }
         public bool Interpolate { get; private set; }
+        /// <summary>The keys <see cref="Name"/> was stored under before, from <c>[FormerlyNamed]</c>.</summary>
+        public IReadOnlyList<string> FormerNames { get; private set; } = Array.Empty<string>();
 
         public FixedNativeFieldInfo(
             string name,
@@ -39,7 +40,6 @@ namespace Acacia.SourceGenerator
             string? assetRefTypeName = null,
             string? refComponentTypeName = null,
             bool isEnum = false,
-            bool useAccessor = false,
             bool hasInitializer = false,
             string defaultValueJson = "null",
             IReadOnlyList<string>? memberPath = null,
@@ -53,7 +53,6 @@ namespace Acacia.SourceGenerator
             AssetRefTypeName = assetRefTypeName;
             RefComponentTypeName = refComponentTypeName;
             IsEnum = isEnum;
-            UseAccessor = useAccessor;
             HasInitializer = hasInitializer;
             DefaultValueJson = defaultValueJson;
             ReferenceContract = referenceContract;
@@ -65,6 +64,11 @@ namespace Acacia.SourceGenerator
             Replicated = true;
             Predict = predict;
             Interpolate = interpolate;
+        }
+
+        public void SetFormerNames(IReadOnlyList<string> formerNames)
+        {
+            FormerNames = formerNames;
         }
     }
 
@@ -107,7 +111,6 @@ namespace Acacia.SourceGenerator
         public string? ComponentTypeDescriptorKey { get; }
         public string? ElementComponentTypeDescriptorKey { get; }
         public string? ValueComponentTypeDescriptorKey { get; }
-        public bool UseAccessor { get; }
         public bool HasInitializer { get; private set; }
         public string? DefaultValueJson { get; private set; }
         public string? DescriptorDefaultValueJson { get; private set; }
@@ -116,6 +119,8 @@ namespace Acacia.SourceGenerator
         public bool Replicated { get; private set; }
         public bool Predict { get; private set; }
         public bool Interpolate { get; private set; }
+        /// <summary>The keys <see cref="Name"/> was stored under before, from <c>[FormerlyNamed]</c>.</summary>
+        public IReadOnlyList<string> FormerNames { get; private set; } = Array.Empty<string>();
 
         public SerializableFieldInfo(string name, string typeName, string category,
             string? elementTypeName = null, string? elementCategory = null,
@@ -139,7 +144,6 @@ namespace Acacia.SourceGenerator
             string? componentTypeDescriptorKey = null,
             string? elementComponentTypeDescriptorKey = null,
             string? valueComponentTypeDescriptorKey = null,
-            bool useAccessor = false,
             IReadOnlyList<string>? memberPath = null,
             ReferenceContractInfo? referenceContract = null)
         {
@@ -171,7 +175,6 @@ namespace Acacia.SourceGenerator
             ComponentTypeDescriptorKey = componentTypeDescriptorKey;
             ElementComponentTypeDescriptorKey = elementComponentTypeDescriptorKey;
             ValueComponentTypeDescriptorKey = valueComponentTypeDescriptorKey;
-            UseAccessor = useAccessor;
             ReferenceContract = referenceContract;
         }
 
@@ -193,6 +196,11 @@ namespace Acacia.SourceGenerator
         public void SetMemberPath(IReadOnlyList<string> memberPath)
         {
             MemberPath = memberPath;
+        }
+
+        public void SetFormerNames(IReadOnlyList<string> formerNames)
+        {
+            FormerNames = formerNames;
         }
 
         public void SetReplicationPolicy(bool predict, bool interpolate)
@@ -247,7 +255,10 @@ namespace Acacia.SourceGenerator
         /// <summary>The methods a timeline method-call clip may fire, by name.</summary>
         public IReadOnlyList<string> ScriptMethods { get; }
 
-        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, ushort callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<RequiredComponentInfo>? requiredComponents = null, IReadOnlyList<ReferenceTypeInfo>? referenceTypes = null, IReadOnlyList<ReferenceViolation>? referenceViolations = null, IReadOnlyList<ReplicatedFieldViolation>? replicationViolations = null, ScriptPresentationInfo? presentation = null, IReadOnlyList<ClassAttributeViolation>? classAttributeViolations = null, IReadOnlyList<string>? scriptMethods = null)
+        /// <summary>The old full names <c>[FormerlyNamed]</c> gives the script, which scenes may still store.</summary>
+        public IReadOnlyList<string> FormerNames { get; }
+
+        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, ushort callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<RequiredComponentInfo>? requiredComponents = null, IReadOnlyList<ReferenceTypeInfo>? referenceTypes = null, IReadOnlyList<ReferenceViolation>? referenceViolations = null, IReadOnlyList<ReplicatedFieldViolation>? replicationViolations = null, ScriptPresentationInfo? presentation = null, IReadOnlyList<ClassAttributeViolation>? classAttributeViolations = null, IReadOnlyList<string>? scriptMethods = null, IReadOnlyList<string>? formerNames = null)
         {
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;
@@ -269,6 +280,7 @@ namespace Acacia.SourceGenerator
             Presentation = presentation ?? ScriptPresentationInfo.Default;
             ClassAttributeViolations = classAttributeViolations ?? Array.Empty<ClassAttributeViolation>();
             ScriptMethods = scriptMethods ?? Array.Empty<string>();
+            FormerNames = formerNames ?? Array.Empty<string>();
         }
     }
 
@@ -394,6 +406,18 @@ namespace Acacia.SourceGenerator
         public bool FactoryEligible { get; }
         public Location Location { get; }
 
+        /// <summary>
+        /// The name of the referenced assembly that declares the type, or null when the
+        /// compilation declares it. A foreign type stores only its public fields.
+        /// </summary>
+        public string? ForeignAssembly { get; }
+
+        /// <summary>
+        /// For a type from another assembly, the public fields its generated storage class
+        /// declares and copies; empty for a type the compilation declares.
+        /// </summary>
+        public IReadOnlyList<ForeignStoredField> ForeignStoredFields { get; }
+
         public ReferenceTypeInfo(
             string fullyQualifiedName,
             string codeQualifiedName,
@@ -401,8 +425,12 @@ namespace Acacia.SourceGenerator
             List<FixedNativeFieldInfo> fixedNativeFields,
             List<SerializableFieldInfo> dynamicFields,
             List<AggregateFieldInfo> aggregateFields,
-            Location location)
+            Location location,
+            string? foreignAssembly = null,
+            IReadOnlyList<ForeignStoredField>? foreignStoredFields = null)
         {
+            ForeignAssembly = foreignAssembly;
+            ForeignStoredFields = foreignStoredFields ?? Array.Empty<ForeignStoredField>();
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;
             TypeId = typeId;
@@ -411,6 +439,21 @@ namespace Acacia.SourceGenerator
             AggregateFields = aggregateFields;
             FactoryEligible = true;
             Location = location;
+        }
+    }
+
+    /// <summary>A public field of a reference type from another assembly, as its storage declares it.</summary>
+    internal sealed class ForeignStoredField
+    {
+        public string Name { get; }
+        public string CodeTypeName { get; }
+        public bool IsUnmanaged { get; }
+
+        public ForeignStoredField(string name, string codeTypeName, bool isUnmanaged)
+        {
+            Name = name;
+            CodeTypeName = codeTypeName;
+            IsUnmanaged = isUnmanaged;
         }
     }
 

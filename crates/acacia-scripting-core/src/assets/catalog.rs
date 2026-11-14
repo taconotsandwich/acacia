@@ -26,6 +26,17 @@ pub fn asset_path(world: &World, id: AssetId) -> Result<String, AssetOpError> {
         .ok_or(AssetOpError::AssetIdNotFound(id))
 }
 
+/// The bytes an asset is stored as, read from its provider without a load or a
+/// handle: what a data asset is decoded from.
+pub fn raw_bytes(world: &World, id: AssetId) -> Result<Vec<u8>, AssetOpError> {
+    asset_server(world)?
+        .fetch_raw_bytes(id)
+        .map_err(|error| match error {
+            acacia_loader::AssetError::NotFound(_) => AssetOpError::AssetIdNotFound(id),
+            error => AssetOpError::Load(error),
+        })
+}
+
 /// How many catalog dependencies an asset declares.
 pub fn dependency_count(world: &World, id: AssetId) -> Result<usize, AssetOpError> {
     Ok(asset_server(world)?.dependencies_of(id).len())

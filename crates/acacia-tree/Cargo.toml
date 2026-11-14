@@ -1,0 +1,26 @@
+[package]
+name = "acacia-tree"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["std"]
+std = ["acacia-binary/std", "acacia-core/std", "glam/std", "serde/std", "uuid/std"]
+
+[dependencies]
+acacia-binary = { path = "../acacia-binary", default-features = false }
+acacia-core = { path = "../acacia-core", default-features = false }
+glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
+libm = { version = "=0.2.16", default-features = false }
+serde = { version = "=1.0.229", default-features = false, features = ["alloc"] }
+uuid = { version = "=1.29.0", default-features = false }
+xxhash-rust = { workspace = true, features = ["const_xxh64"] }
+
+[dev-dependencies]
+glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm", "serde"] }
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+uuid = { version = "=1.29.0", default-features = false, features = ["serde"] }
+
+[lints]
+workspace = true

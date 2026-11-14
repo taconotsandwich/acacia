@@ -168,7 +168,6 @@ internal sealed partial class ScriptOwnerCache
     private static readonly object RegistryGate = new();
     private static readonly Dictionary<ScriptOwnerKey, ScriptOwnerCache> Registry = new();
     private static readonly Dictionary<ulong, HashSet<ScriptOwnerKey>> RegistryByEntity = new();
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static long s_requestId;
     private static ulong s_storageEpoch;
     [ThreadStatic]
@@ -252,6 +251,8 @@ internal sealed partial class ScriptOwnerCache
     {
         if (t_implicitWriteDepth == 0)
             return;
+        if (t_implicitWriteDepth == 1)
+            StageForeignReferenceChanges();
         t_implicitWriteDepth--;
         if (t_implicitWriteDepth > 0)
             return;
@@ -264,6 +265,25 @@ internal sealed partial class ScriptOwnerCache
         finally
         {
             FlushDeferredEvictions();
+        }
+    }
+
+    /// <summary>
+    /// Stages the changes scripts made to reference objects from other assemblies with the
+    /// callback's woven writes, which a save reads once they commit, and copies into those
+    /// objects the changes made to their storage from outside. A failed copy discards the
+    /// batch, as a failed callback does.
+    /// </summary>
+    private static void StageForeignReferenceChanges()
+    {
+        try
+        {
+            ScriptReferenceRuntime.SyncAttachedForeignReferences();
+        }
+        catch (Exception)
+        {
+            DiscardImplicitWriteBatch();
+            throw;
         }
     }
 

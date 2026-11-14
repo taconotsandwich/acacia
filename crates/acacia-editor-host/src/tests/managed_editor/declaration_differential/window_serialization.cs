@@ -4,11 +4,13 @@ using Acacia.Editor;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 
+public interface INode { }
+
 [Serializable]
-public sealed class Graph
+public sealed class Graph : INode
 {
     [SerializeField] private string label = "default";
-    public Graph Next = null!;
+    [Reference] public INode Next = null!;
     public void Rename(string value) => label = value;
     public string Label => label;
 }
@@ -19,6 +21,12 @@ public struct Record
     [SerializeField] private int hidden;
     public Record(int value) => hidden = value;
     public int Hidden => hidden;
+}
+
+[Serializable]
+public sealed class Row
+{
+    public int[] Cells = Array.Empty<int>();
 }
 
 public abstract class CodecBase : EditorWindow
@@ -32,24 +40,21 @@ public abstract class CodecBase : EditorWindow
 public sealed class CodecWindow : CodecBase
 {
     public int Value = 1;
-    [SerializeField] private Graph graph = new();
-    public Graph Alias = null!;
-    public List<Graph> Nodes = new();
-    public Dictionary<string, Graph> Lookup = new();
+    [Reference, SerializeField] private INode graph = new Graph();
+    [Reference] public INode Alias = null!;
+    [Reference] public List<INode> Nodes = new();
+    [Reference] public Dictionary<string, INode> Lookup = new();
     public int[] Numbers = new[] { 1, 2, 3 };
     public Record Record;
     public Record? Optional;
-    public List<int[]> Nested = new();
-    public int[][] Jagged = new[] { new[] { 29 } };
+    public List<Row> Rows = new();
     public HashSet<string> Tags = new(StringComparer.OrdinalIgnoreCase);
     public Guid Guid;
-    public decimal Decimal;
-    public TimeSpan Span;
-    public DateTime Date;
-    public DateTimeOffset Offset;
     public DayOfWeek Day;
     public string? Empty;
     [NonSerialized] public int Transient;
+
+    private Graph Root => (Graph)graph;
 
     [MenuItem("Tests/Set Fields")]
     public static void SetFields()
@@ -57,20 +62,16 @@ public sealed class CodecWindow : CodecBase
         var w = EditorWindows.Open<CodecWindow>();
         w.Value = 42;
         w.SetInherited(9);
-        w.graph.Rename("private");
-        w.graph.Next = w.graph;
+        w.Root.Rename("private");
+        w.Root.Next = w.graph;
         w.Alias = w.graph;
         w.Nodes.Add(w.graph);
         w.Lookup.Add("same", w.graph);
         w.Record = new Record(17);
         w.Optional = new Record(19);
-        w.Nested.Add(new[] { 23 });
+        w.Rows.Add(new Row { Cells = new[] { 23 } });
         w.Tags.Add("UPPER");
         w.Guid = new Guid("c1be7fb5-29eb-4937-b18f-34d58b1f4e28");
-        w.Decimal = 1.25m;
-        w.Span = TimeSpan.FromTicks(123);
-        w.Date = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
-        w.Offset = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(2));
         w.Day = DayOfWeek.Friday;
         w.Transient = 0;
     }
@@ -80,14 +81,13 @@ public sealed class CodecWindow : CodecBase
     {
         var w = EditorWindows.Open<CodecWindow>();
         System.IO.File.WriteAllText(MARKER,
-            $"{w.Value}|{w.graph.Label}|{ReferenceEquals(w.graph.Next, w.graph)}|" +
+            $"{w.Value}|{w.Root.Label}|{ReferenceEquals(w.Root.Next, w.graph)}|" +
             $"{ReferenceEquals(w.Alias, w.graph)}|{w.Nodes.Count == 1 && ReferenceEquals(w.Nodes[0], w.graph)}|" +
             $"{w.Lookup.TryGetValue("same", out var node) && ReferenceEquals(node, w.graph)}|{w.Inherited}|{w.Numbers.Length}|{Leaves(w)}");
     }
 
     private static bool Leaves(CodecWindow w) =>
-        w.Record.Hidden == 17 && w.Optional?.Hidden == 19 && w.Nested[0][0] == 23 && w.Jagged[0][0] == 29 &&
+        w.Record.Hidden == 17 && w.Optional?.Hidden == 19 && w.Rows[0].Cells[0] == 23 &&
         w.Tags.Contains("upper") && w.Guid == new Guid("c1be7fb5-29eb-4937-b18f-34d58b1f4e28") &&
-        w.Decimal == 1.25m && w.Span.Ticks == 123 && w.Empty is null && w.Day == DayOfWeek.Friday &&
-        w.Date.Kind == DateTimeKind.Utc && w.Date.Year == 2026 && w.Offset.Offset == TimeSpan.FromHours(2);
+        w.Empty is null && w.Day == DayOfWeek.Friday;
 }

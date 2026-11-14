@@ -252,18 +252,10 @@ public partial class SourceGeneratorTests
                 .EnumerateArray()
                 .Select(component => component.GetSingle()));
 
-        string serializerSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "ScriptSerializer.g.cs")
-            .SourceText.ToString();
-        string accessorSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "ScriptFieldAccessors.g.cs")
-            .SourceText.ToString();
+        string[] reloadKeys = ReloadTreeKeys(outputCompilation, "global::MyGame.NativeCollections");
         foreach (string fieldName in new[] { "_scores", "_modes", "Nodes", "Cameras", "Scripts" })
         {
-            Assert.DoesNotContain(fieldName, serializerSource);
-            Assert.DoesNotContain(fieldName, accessorSource);
+            Assert.DoesNotContain(fieldName, reloadKeys);
         }
 
         string descriptorSource = Assert.Single(
@@ -271,7 +263,7 @@ public partial class SourceGeneratorTests
                 source => source.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using var descriptorDocument = JsonDocument.Parse(
-            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
         JsonElement descriptorComponent = Assert.Single(
             descriptorDocument.RootElement.GetProperty("components").EnumerateArray(),
             component => component.GetProperty("name").GetString() == "NativeCollections");
@@ -374,7 +366,7 @@ public partial class SourceGeneratorTests
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
 
         Diagnostic[] unsupportedTypes = diagnostics
-            .Where(diagnostic => diagnostic.Id == "ACACIA002")
+            .Where(diagnostic => diagnostic.Id == "ACASER001")
             .ToArray();
         Assert.Equal(4, unsupportedTypes.Length);
         Assert.Contains(unsupportedTypes, diagnostic => diagnostic.GetMessage().Contains("InvalidReferenceKeys"));
@@ -444,7 +436,7 @@ public partial class SourceGeneratorTests
         GeneratedSourceResult manifest = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
-        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        string manifestJson = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
         Assert.Contains(
             "\"name\":\"Assets\",\"kind\":1,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0",
             manifestJson);
@@ -456,14 +448,7 @@ public partial class SourceGeneratorTests
             manifestJson);
         Assert.Contains("\"name\":\"Scores\"", manifestJson);
 
-        GeneratedSourceResult serializer = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptSerializer.g.cs");
-        string serializerSource = serializer.SourceText.ToString();
-        Assert.DoesNotContain("Assets", serializerSource);
-        Assert.DoesNotContain("Nodes", serializerSource);
-        Assert.DoesNotContain("Cameras", serializerSource);
-        Assert.DoesNotContain("Scores", serializerSource);
+        Assert.Empty(ReloadTreeKeys(outputCompilation, "global::MyGame.RefWaypoints"));
     }
 
     [Fact]
@@ -512,7 +497,7 @@ public partial class SourceGeneratorTests
         GeneratedSourceResult manifest = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
-        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        string manifestJson = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
         Assert.Contains(
             "\"name\":\"Assets\",\"kind\":2,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0",
             manifestJson);
@@ -524,13 +509,6 @@ public partial class SourceGeneratorTests
             manifestJson);
         Assert.Contains("\"name\":\"Scores\"", manifestJson);
 
-        GeneratedSourceResult serializer = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptSerializer.g.cs");
-        string serializerSource = serializer.SourceText.ToString();
-        Assert.DoesNotContain("Assets", serializerSource);
-        Assert.DoesNotContain("Nodes", serializerSource);
-        Assert.DoesNotContain("Cameras", serializerSource);
-        Assert.DoesNotContain("Scores", serializerSource);
+        Assert.Empty(ReloadTreeKeys(outputCompilation, "global::MyGame.RefWaypoints"));
     }
 }

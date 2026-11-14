@@ -115,21 +115,8 @@ internal static class NetStatus
         _ = TakeLastError();
     }
 
-    private static string? TakeLastError()
-    {
-        unsafe
-        {
-            Span<byte> buffer = stackalloc byte[1024];
-            int len;
-            fixed (byte* ptr = buffer)
-            {
-                len = NativeMethods.acacia_net_get_last_error((IntPtr)ptr, buffer.Length);
-            }
-            NativeMethods.acacia_net_clear_error();
-            if (len <= 0) return null;
-            return RuntimeReferenceGuards.GetUtf8String(buffer[..Math.Min(len, buffer.Length)]);
-        }
-    }
+    private static unsafe string? TakeLastError() =>
+        NativeErrors.TakeLastError(&NativeMethods.acacia_net_get_last_error, &NativeMethods.acacia_net_clear_error);
 
     private static string DescribeStatus(uint status) => status switch
     {

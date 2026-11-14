@@ -96,7 +96,7 @@ fn gameplay_faults_fail_managed_cases_even_when_the_case_body_passes() {
     let mut fields = PendingScriptFields::default();
     fields.insert_authored_fields_with_enabled(
         "acacia_test_host::FaultingGameplay".into(),
-        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
         true,
     );
     world.add_component(entity, fields);

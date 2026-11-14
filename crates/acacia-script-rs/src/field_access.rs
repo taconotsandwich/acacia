@@ -1,10 +1,10 @@
 use alloc::{boxed::Box, string::String, vec::Vec};
 use core::any::Any;
 
+use acacia_binary::Value;
 use acacia_ecs::{ComponentTypeId, Entity, World};
-use acacia_scripting_core::AuthoredValue;
 
-pub type ScriptFieldValues = Vec<(String, AuthoredValue)>;
+pub type ScriptFieldValues = Vec<(String, Value)>;
 pub type PreparedScriptFields = Box<dyn Any + Send + Sync>;
 pub type PrepareScriptFieldsFn = fn(
     &World,

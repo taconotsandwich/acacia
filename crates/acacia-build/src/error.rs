@@ -29,6 +29,9 @@ pub enum BuildError {
     ContentImage(#[from] acacia_loader::ContentImageError),
 
     #[error(transparent)]
+    Binary(#[from] acacia_binary::BinaryError),
+
+    #[error(transparent)]
     NativeAot(acacia_scripting_build::NativeAotError),
 
     #[error(transparent)]

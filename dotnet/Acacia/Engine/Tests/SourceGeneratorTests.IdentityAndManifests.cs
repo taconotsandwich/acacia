@@ -279,8 +279,19 @@ public partial class SourceGeneratorTests
                 source => source.HintName == "DataRegistration.g.cs")
             .SourceText.ToString();
         Assert.Contains("exact-settings", exactRegistration, StringComparison.Ordinal);
-        Assert.Contains("Internal", exactRegistration, StringComparison.Ordinal);
-        Assert.Contains("Public", exactRegistration, StringComparison.Ordinal);
+        string exactManifestSource = Assert.Single(
+                exactResult.GeneratedSources,
+                source => source.HintName == "DataAssetManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument exactDocument = JsonDocument.Parse(
+            ExtractGeneratedConstString(exactManifestSource, "Json"));
+        Assert.Equal(
+            new[] { "Internal", "Public" },
+            Assert.Single(exactDocument.RootElement.GetProperty("types").EnumerateArray())
+                .GetProperty("fields")
+                .EnumerateArray()
+                .Select(field => field.GetProperty("name").GetString()!)
+                .Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -321,18 +332,18 @@ public partial class SourceGeneratorTests
         GeneratedSourceResult manifest = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "GeneratedBehaviorManifest.g.cs");
-        string source = manifest.SourceText.ToString();
+        string source = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
 
-        Assert.Contains("\"\"schemaVersion\"\":1", source);
-        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Player\"\"", source);
-        Assert.Contains("\"\"name\"\":\"\"Player\"\"", source);
-        Assert.Contains("\"\"dimension\"\":\"\"general\"\"", source);
-        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Mover2D\"\"", source);
-        Assert.Contains("\"\"dimension\"\":\"\"2d\"\"", source);
-        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Mover3D\"\"", source);
-        Assert.Contains("\"\"dimension\"\":\"\"3d\"\"", source);
-        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Enemy\"\"", source);
-        Assert.Contains("\"\"name\"\":\"\"Enemy\"\"", source);
+        Assert.Contains("\"schemaVersion\":1", source);
+        Assert.Contains("\"fullName\":\"MyGame.Player\"", source);
+        Assert.Contains("\"name\":\"Player\"", source);
+        Assert.Contains("\"dimension\":\"general\"", source);
+        Assert.Contains("\"fullName\":\"MyGame.Mover2D\"", source);
+        Assert.Contains("\"dimension\":\"2d\"", source);
+        Assert.Contains("\"fullName\":\"MyGame.Mover3D\"", source);
+        Assert.Contains("\"dimension\":\"3d\"", source);
+        Assert.Contains("\"fullName\":\"MyGame.Enemy\"", source);
+        Assert.Contains("\"name\":\"Enemy\"", source);
         Assert.DoesNotContain("BaseBrain", source);
         string descriptorSource = Assert.Single(
             result.GeneratedSources,

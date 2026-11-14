@@ -1,16 +1,16 @@
 using Acacia.Engine.Serialization;
+using Acacia.Engine.Timeline;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 internal static class TestDataPayload
 {
-    internal static byte[] Encode(string source)
-    {
-        var (typeName, fields) = TomlReader.Parse(source);
-        fields.Add("type", typeName);
-        return BinaryValueWriter.EncodeTable(fields);
-    }
+    internal static Dictionary<string, object> ParseToml(string source) =>
+        TimelineTomlText.Parse(source)!;
+
+    internal static byte[] Encode(string source) =>
+        BinaryValueWriter.EncodeTable(ParseToml(source));
 
     internal static Dictionary<string, object> DecodeTable(ReadOnlySpan<byte> payload) =>
         BinaryValueReader.DecodeTable(payload);

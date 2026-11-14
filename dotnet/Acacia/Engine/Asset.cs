@@ -29,13 +29,7 @@ public readonly record struct AssetId(Guid Value)
         uuid[6] = (byte)((uuid[6] & 0x0F) | 0x50);
         uuid[8] = (byte)((uuid[8] & 0x3F) | 0x80);
 
-        unsafe
-        {
-            fixed (byte* ptr = uuid)
-            {
-                return new AssetId(UuidConvert.FromBigEndian(ptr));
-            }
-        }
+        return new AssetId(UuidConvert.FromBigEndian(uuid));
     }
 
     public static AssetId Parse(string value)
@@ -49,7 +43,7 @@ public readonly record struct AssetId(Guid Value)
 
     public static bool TryParse(string? value, out AssetId id)
     {
-        if (!string.IsNullOrWhiteSpace(value) && Guid.TryParse(value, out var guid) && guid != Guid.Empty)
+        if (UuidConvert.TryParseNonEmpty(value, out var guid))
         {
             id = new AssetId(guid);
             return true;

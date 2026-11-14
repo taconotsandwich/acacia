@@ -11,31 +11,18 @@ public static class PersistenceRegistry
     private static readonly Dictionary<string, PersistenceTypeSchema> GameplaySaveSchemas = new(StringComparer.Ordinal);
     private static readonly HashSet<Action> GameplayResetActions = new();
 
-    public delegate byte[] EncodeDelegate<T>(T value) where T : class, new();
-    public delegate T DecodeDelegate<T>(ReadOnlySpan<byte> bytes) where T : class, new();
-    public delegate void ResetFieldDelegate<T>(T target, string fieldName) where T : class, new();
-
-    public static void RegisterOptions<T>(
-        uint typeId,
-        PersistenceTypeSchema schema,
-        EncodeDelegate<T> encode,
-        DecodeDelegate<T> decode,
-        ResetFieldDelegate<T> resetField)
+    public static void RegisterOptions<T>(ulong typeId, PersistenceTypeSchema schema)
         where T : class, new()
     {
         ArgumentNullException.ThrowIfNull(schema);
-        ArgumentNullException.ThrowIfNull(encode);
-        ArgumentNullException.ThrowIfNull(decode);
-        ArgumentNullException.ThrowIfNull(resetField);
 
         bool gameplayOwned = IsGameplayOwned<T>();
-        OptionsSlot<T>.Entry = new OptionsEntry<T>(typeId, schema, encode, decode, resetField);
-        SaveSlot<T>.Entry ??= new SaveEntry<T>(schema, encode, decode);
+        OptionsSlot<T>.TypeId = typeId;
+        SaveSlot<T>.Schema ??= schema;
         if (gameplayOwned)
         {
             RegisterGameplayReset(ClearSlots<T>);
             Options.TrackTypeForPlayExit<T>();
-            SaveSystem.TrackTypeForPlayExit<T>();
         }
         lock (MetadataGate)
         {
@@ -50,23 +37,15 @@ public static class PersistenceRegistry
         }
     }
 
-    public static void RegisterSave<T>(
-        PersistenceTypeSchema schema,
-        EncodeDelegate<T> encode,
-        DecodeDelegate<T> decode)
+    public static void RegisterSave<T>(PersistenceTypeSchema schema)
         where T : class, new()
     {
         ArgumentNullException.ThrowIfNull(schema);
-        ArgumentNullException.ThrowIfNull(encode);
-        ArgumentNullException.ThrowIfNull(decode);
 
         bool gameplayOwned = IsGameplayOwned<T>();
-        SaveSlot<T>.Entry = new SaveEntry<T>(schema, encode, decode);
+        SaveSlot<T>.Schema = schema;
         if (gameplayOwned)
-        {
             RegisterGameplayReset(ClearSlots<T>);
-            SaveSystem.TrackTypeForPlayExit<T>();
-        }
         lock (MetadataGate)
         {
             Dictionary<string, PersistenceTypeSchema> schemas = gameplayOwned
@@ -88,16 +67,16 @@ public static class PersistenceRegistry
             return MergeSchemas(PermanentSaveSchemas, GameplaySaveSchemas);
     }
 
-    internal static OptionsEntry<T> GetOptions<T>() where T : class, new()
+    internal static ulong GetOptionsTypeId<T>() where T : class, new()
     {
-        return OptionsSlot<T>.Entry
+        return OptionsSlot<T>.TypeId
             ?? throw new InvalidOperationException(
                 "Persistence options type is not registered. Mark it [Options] and rebuild with Acacia.SourceGenerator.");
     }
 
-    internal static SaveEntry<T> GetSave<T>() where T : class, new()
+    internal static PersistenceTypeSchema GetSave<T>() where T : class, new()
     {
-        return SaveSlot<T>.Entry
+        return SaveSlot<T>.Schema
             ?? throw new InvalidOperationException(
                 "Save type is not registered. Use it through SaveSystem.Register<T>, WriteAsync<T>, ReadAsync<T>, or ConfigureAutoSave<T> and rebuild with Acacia.SourceGenerator.");
     }
@@ -147,8 +126,8 @@ public static class PersistenceRegistry
 
     private static void ClearSlots<T>() where T : class, new()
     {
-        OptionsSlot<T>.Entry = null;
-        SaveSlot<T>.Entry = null;
+        OptionsSlot<T>.TypeId = null;
+        SaveSlot<T>.Schema = null;
     }
 
     private static bool IsGameplayOwned<T>()
@@ -167,53 +146,13 @@ public static class PersistenceRegistry
         return merged.Values.OrderBy(static schema => schema.Name, StringComparer.Ordinal).ToArray();
     }
 
-    internal sealed class OptionsEntry<T> where T : class, new()
-    {
-        public OptionsEntry(
-            uint typeId,
-            PersistenceTypeSchema schema,
-            EncodeDelegate<T> encode,
-            DecodeDelegate<T> decode,
-            ResetFieldDelegate<T> resetField)
-        {
-            TypeId = typeId;
-            Schema = schema;
-            Encode = encode;
-            Decode = decode;
-            ResetField = resetField;
-        }
-
-        public uint TypeId { get; }
-        public PersistenceTypeSchema Schema { get; }
-        public EncodeDelegate<T> Encode { get; }
-        public DecodeDelegate<T> Decode { get; }
-        public ResetFieldDelegate<T> ResetField { get; }
-    }
-
-    internal sealed class SaveEntry<T> where T : class, new()
-    {
-        public SaveEntry(
-            PersistenceTypeSchema schema,
-            EncodeDelegate<T> encode,
-            DecodeDelegate<T> decode)
-        {
-            Schema = schema;
-            Encode = encode;
-            Decode = decode;
-        }
-
-        public PersistenceTypeSchema Schema { get; }
-        public EncodeDelegate<T> Encode { get; }
-        public DecodeDelegate<T> Decode { get; }
-    }
-
     private static class OptionsSlot<T> where T : class, new()
     {
-        internal static OptionsEntry<T>? Entry;
+        internal static ulong? TypeId;
     }
 
     private static class SaveSlot<T> where T : class, new()
     {
-        internal static SaveEntry<T>? Entry;
+        internal static PersistenceTypeSchema? Schema;
     }
 }

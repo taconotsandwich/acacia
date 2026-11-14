@@ -10,8 +10,9 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 use crate::test_prelude::*;
 use alloc::{format, vec};
 
+use acacia_binary::Value;
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
-use acacia_scripting_core::{AuthoredValue, CallbackMask, ScriptTypeId, encode_fields};
+use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 
 use super::*;
 use crate::access::AccessAxis;
@@ -21,8 +22,8 @@ use crate::identity::ScriptNameError;
 use crate::mask::Callback;
 use crate::registry::records::{
     AccessList, AccessName, CLAIM_AXIS_RESOURCE_READ, CallbackStatus, DeserializeStatus,
-    FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorValue, LayoutClaim,
-    ScriptRecord,
+    FieldAttribute, FieldContainer, FieldKind, FieldMeta, InspectorArgument, InspectorValue,
+    LayoutClaim, ScriptRecord,
 };
 
 // ---- A real test script and its hand-written ABI thunks --------------------
@@ -81,6 +82,7 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         layout_claims: &[],
         presentation: crate::registry::records::ScriptPresentation::NONE,
         requires: &[],
+        former_names: &[],
     }
 }
 
@@ -98,6 +100,8 @@ fn mover_record(name: &'static str) -> ScriptRecord {
 include!("registration.rs");
 include!("thunks.rs");
 include!("fields.rs");
+include!("former_script_names.rs");
+include!("nested_fields.rs");
 
 mod asset_types;
 mod data_registration;

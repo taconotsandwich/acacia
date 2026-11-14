@@ -240,6 +240,7 @@ warnings-runtime:
         -p acacia-test-host \
         -p acacia-test-runner \
         -p acacia-tilemap \
+        -p acacia-tree \
         -p acacia-tween \
         -p acacia-ufbx \
         -p acacia-ui \

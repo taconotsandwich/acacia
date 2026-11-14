@@ -36,7 +36,7 @@ fn a_gpu_emitter_draws_its_billboards_into_the_frame() {
     let value = acacia_binary::to_value(&effect).expect("the effect serializes");
     app.world
         .resource_mut::<AssetServer>()
-        .load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value));
+        .load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     let emitter = app.world.spawn();
     app.world
         .add_component(emitter, GpuParticleSystem3D::from_ref(AssetRef::new(id)));

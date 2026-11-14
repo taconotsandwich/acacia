@@ -275,7 +275,6 @@ fn schema(full_name: &str, name: &str, fields: Vec<DataFieldDescriptor>) -> Data
         full_name: full_name.to_string(),
         name: name.to_string(),
         type_id: 0,
-        catalog_id: None,
         fields,
     }
 }

@@ -80,7 +80,7 @@ fn setup(
         &mut scene,
         source_path,
         &[key],
-        &[data.encode()],
+        &[data.encode().unwrap()],
         23,
     );
     assert_eq!(handles[0].get().as_deref(), Some(&data));

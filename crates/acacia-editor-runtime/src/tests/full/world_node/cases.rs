@@ -86,8 +86,16 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     world.nodes[0].instance = Some("assets/hero.glb#node.acacia".into());
 
     let registry = NodeComponentRegistry::new();
-    let (out, _logs) = canonicalize_file(&world, &registry, None, false, project.path())
-        .expect("imported-model fragment instance must expand in play");
+    let script_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::default();
+    let (out, _logs) = canonicalize_file(
+        &world,
+        &registry,
+        None,
+        &script_fields,
+        false,
+        project.path(),
+    )
+    .expect("imported-model fragment instance must expand in play");
     assert!(
         out.nodes
             .iter()

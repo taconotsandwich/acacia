@@ -90,21 +90,18 @@ namespace Acacia.SourceGenerator
             foreach (ControlSchemeInfo scheme in schemes)
             {
                 string property = GeneratorNaming.ManagedPropertyName(scheme.Name);
-                string documented = XmlEscape(scheme.Name);
+                string documented = GeneratorStrings.EscapeXml(scheme.Name);
                 ulong id = XxHash64.Hash(Encoding.UTF8.GetBytes(scheme.Name));
                 sb.AppendLine();
                 sb.AppendLine(scheme.IsDefault
                     ? $"    /// <summary>The \"{documented}\" control scheme, the default: users are on it until a device picks another.</summary>"
                     : $"    /// <summary>The \"{documented}\" control scheme.</summary>");
                 sb.AppendLine($"    public static global::Acacia.Engine.ControlScheme {property} {{ get; }} =");
-                sb.AppendLine($"        CreateScheme(0x{id:X16}UL, \"{EscapeString(scheme.Name)}\");");
+                sb.AppendLine($"        CreateScheme(0x{id:X16}UL, \"{GeneratorStrings.LiteralBody(scheme.Name)}\");");
             }
             sb.AppendLine("}");
             return sb.ToString();
         }
-
-        private static string XmlEscape(string value) =>
-            value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
     }
 
     internal sealed class ControlSchemeInfo

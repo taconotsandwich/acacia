@@ -18,7 +18,7 @@ fn id(text: &str) -> AssetId {
 
 fn load(source: &str) -> (Result<Tileset3D, AssetError>, Vec<AssetId>) {
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
-    let bytes = acacia_binary::binary_value::encode(&value);
+    let bytes = acacia_binary::binary_value::encode(&value).unwrap();
     let mut ctx = LoadContext::new(AssetId::new());
     let result = Tileset3DLoader.load(&bytes, &mut ctx);
     (result, ctx.dependencies)

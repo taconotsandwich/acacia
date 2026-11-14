@@ -49,7 +49,7 @@ namespace Acacia.SourceGenerator
         // The key an InspectorAttribute subclass names itself by in a field's
         // descriptor, and a drawer names what it draws by.
         private static string InspectorAttributeKey(INamedTypeSymbol attribute) =>
-            ScriptDescriptorKey(attribute.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty));
+            ScriptDescriptorKey(attribute.ClrName());
 
         private static void AddFieldDrawer(
             Compilation compilation,
@@ -79,7 +79,7 @@ namespace Acacia.SourceGenerator
             string? error = null;
             if (drawn is null || drawn.TypeKind == TypeKind.Error)
                 error = $"Field drawer '{name}' must name the attribute it draws with [CustomFieldDrawer(typeof(...))].";
-            else if (!InheritsFrom(drawn, "InspectorAttribute"))
+            else if (!GeneratorTypes.InheritsFrom(drawn, "InspectorAttribute"))
                 error = $"Field drawer '{name}' draws '{drawn.ToDisplayString()}', which is not an InspectorAttribute.";
             else if (drawn.IsAbstract)
                 error = $"Field drawer '{name}' draws '{drawn.ToDisplayString()}', which is abstract and so on no field.";
@@ -87,8 +87,7 @@ namespace Acacia.SourceGenerator
                 error = $"Field drawer '{name}' must not be generic.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 error = $"Field drawer '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
-            else if (!type.InstanceConstructors.Any(ctor =>
-                         ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly)))
+            else if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 error = $"Field drawer '{name}' must have a public or internal parameterless constructor.";
 
             if (error is not null)

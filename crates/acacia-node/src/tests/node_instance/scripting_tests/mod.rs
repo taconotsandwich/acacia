@@ -4,6 +4,9 @@ use super::test_support::*;
 use super::*;
 
 #[cfg(feature = "managed-scripting")]
+mod former_script_names;
+
+#[cfg(feature = "managed-scripting")]
 #[test]
 fn normalizes_node_override_and_added_node_layers_independently() {
     let field_map = canonical_field_map();
@@ -129,8 +132,7 @@ fn field_aware_expansion_normalizes_source_and_override_before_merge() {
     };
     let mut resolver = MapResolver(HashMap::from([("source.acacia".into(), source)]));
 
-    let (expanded, _) =
-        expand_all_instances_with_field_map(world, &mut resolver, &field_map).unwrap();
+    let (expanded, _) = expand_with_field_map(world, &mut resolver, &field_map).unwrap();
     let script = expanded.nodes[0].scripts["Game.Script"].as_table().unwrap();
     assert_eq!(script["Settings.Value"].as_integer(), Some(9));
     assert!(!script.contains_key("Settings"));
@@ -138,6 +140,77 @@ fn field_aware_expansion_normalizes_source_and_override_before_merge() {
         expanded.nodes[0].scripts["Unknown.Script"]["Keep"].as_str(),
         Some("verbatim")
     );
+}
+
+#[cfg(feature = "managed-scripting")]
+#[test]
+fn field_aware_expansion_applies_overrides_stored_under_a_former_path() {
+    let field_map = renamed_field_map(&["Config.Value", "Settings.Amount"]);
+    let mut source_root = node(10, "source", None);
+    source_root
+        .scripts
+        .insert("Game.Script".into(), nested_script(1));
+    let mut source_child = node(11, "child", Some(10));
+    source_child.scripts.insert(
+        "Game.Script".into(),
+        acacia_binary::Value::Table(table(&[(
+            "Settings.Amount",
+            acacia_binary::Value::Integer(2),
+        )])),
+    );
+    let source = NodeFile {
+        header: header(),
+        nodes: vec![source_root, source_child],
+    };
+
+    let mut instance = instance_of("source.acacia", 20);
+    let mut overrides = script_override(
+        "Game.Script",
+        table(&[("Config.Value", acacia_binary::Value::Integer(9))]),
+    );
+    let child_scripts = table(&[(
+        "Game.Script",
+        acacia_binary::Value::Table(table(&[(
+            "Config",
+            acacia_binary::Value::Table(table(&[("Value", acacia_binary::Value::Integer(8))])),
+        )])),
+    )]);
+    overrides.insert(
+        "nodes".into(),
+        acacia_binary::Value::Table(table(&[(
+            Uuid::from_u128(11).to_string().as_str(),
+            acacia_binary::Value::Table(table(&[(
+                "scripts",
+                acacia_binary::Value::Table(child_scripts),
+            )])),
+        )])),
+    );
+    instance.overrides = Some(overrides);
+    let world = NodeFile {
+        header: header(),
+        nodes: vec![instance],
+    };
+    let mut resolver = MapResolver(HashMap::from([("source.acacia".into(), source)]));
+
+    let (expanded, _) = expand_with_field_map(world, &mut resolver, &field_map).unwrap();
+    for (name, expected) in [("instance", 9), ("child", 8)] {
+        let node = expanded
+            .nodes
+            .iter()
+            .find(|node| &*node.name == name)
+            .unwrap_or_else(|| panic!("expanded node {name}"));
+        let script = node.scripts["Game.Script"].as_table().unwrap();
+        assert_eq!(
+            script["Settings.Value"].as_integer(),
+            Some(expected),
+            "{name}"
+        );
+        assert_eq!(
+            script.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["Settings.Value"],
+            "{name} keeps only the current key"
+        );
+    }
 }
 
 /// Build an instance override whose root `scripts` section carries one
@@ -365,8 +438,7 @@ fn field_map_path_passes_native_scripts_through_verbatim_and_shallow() {
     };
     let mut resolver = MapResolver(HashMap::from([("source.acacia".into(), source)]));
 
-    let (expanded, _) =
-        expand_all_instances_with_field_map(world, &mut resolver, &field_map).unwrap();
+    let (expanded, _) = expand_with_field_map(world, &mut resolver, &field_map).unwrap();
     let scripts = &expanded.nodes[0].scripts;
     // Managed: normalized to `Settings.Value` and deep-merged.
     let managed = scripts["Game.Script"].as_table().unwrap();
@@ -408,4 +480,52 @@ fn merged_native_script_round_trips_through_binary() {
     let script = restored.nodes[0].scripts["game::Enemy"].as_table().unwrap();
     assert_eq!(script["speed"].as_integer(), Some(9));
     assert_eq!(script["health"].as_integer(), Some(100));
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn native_layers_stored_under_former_keys_merge_into_the_renamed_fields() {
+    let mut script_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    script_fields
+        .register_script("game::Enemy", Vec::new())
+        .unwrap();
+    script_fields.register_former_keys(
+        "game::Enemy",
+        vec![
+            ("speed".into(), vec!["pace".into()]),
+            ("health".into(), vec!["hp".into()]),
+        ],
+    );
+    let mut source_root = node(0x10, "Root", None);
+    source_root.scripts.insert(
+        "game::Enemy".into(),
+        acacia_binary::Value::Table(table(&[("speed", 5.into()), ("hp", 100.into())])),
+    );
+    let source = NodeFile {
+        header: header(),
+        nodes: vec![source_root],
+    };
+    let mut inst = instance_of("proto.acacia", 0xF0);
+    inst.overrides = Some(script_override(
+        "game::Enemy",
+        table(&[("pace", 9.into()), ("health", 50.into())]),
+    ));
+    let world = NodeFile {
+        header: header(),
+        nodes: vec![inst],
+    };
+    let mut resolver = MapResolver(HashMap::from([("proto.acacia".into(), source)]));
+
+    let schemas = ScriptSchemas {
+        #[cfg(feature = "managed-scripting")]
+        field_map: None,
+        script_fields: &script_fields,
+    };
+    let (expanded, _) = expand_all_instances_with_schemas(world, &mut resolver, schemas).unwrap();
+    let script = expanded.nodes[0].scripts["game::Enemy"].as_table().unwrap();
+    assert_eq!(
+        script,
+        &table(&[("speed", 9.into()), ("health", 50.into())]),
+        "each override applies to the renamed field and no former key survives"
+    );
 }

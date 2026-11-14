@@ -1,4 +1,5 @@
-use acacia_scripting_core::{field_tlv::AuthoredValue, script_host::ScriptTypeId};
+use acacia_binary::{Table, Value};
+use acacia_scripting_core::script_host::ScriptTypeId;
 
 use super::{
     field_controls::run_negative_controls,
@@ -136,20 +137,14 @@ fn assert_negative_controls(controls: Vec<ManagedNegativeControlArtifact>) {
 fn managed_field_boundary_worker() {
     let (root, result_path, clock) = worker_paths();
     let mut harness = ManagedRuntimeHarness::open(&root, clock);
-    let authored = [
+    let authored = Table::from([
         (
             "Health".to_owned(),
-            AuthoredValue::Integer(i64::from(AUTHORED_HEALTH)),
+            Value::Integer(i64::from(AUTHORED_HEALTH)),
         ),
-        (
-            "Speed".to_owned(),
-            AuthoredValue::Float(f64::from(AUTHORED_SPEED)),
-        ),
-        (
-            "Label".to_owned(),
-            AuthoredValue::Str(AUTHORED_LABEL.to_owned()),
-        ),
-    ];
+        ("Speed".to_owned(), Value::Float(f64::from(AUTHORED_SPEED))),
+        ("Label".to_owned(), Value::String(AUTHORED_LABEL.to_owned())),
+    ]);
     let entity = harness.stage_script(FIELD_SCRIPT_NAME, &authored);
     harness.setup();
     let type_id = harness.type_id(FIELD_SCRIPT_NAME, FIELD_SCRIPT_TYPE_ID);

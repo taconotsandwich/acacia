@@ -19,6 +19,9 @@ pub struct FieldEntry {
     pub ecs_offset: u16,
     /// Original C# field name.
     pub name: String,
+    /// Earlier dotted paths of this field from `[FormerlyNamed]`, in the order
+    /// an authored read tries them when `name` is not stored.
+    pub former_names: Vec<String>,
 }
 
 /// Variable-size serialized field kind.
@@ -92,6 +95,8 @@ pub const MAX_REFERENCE_RID: u64 = i64::MAX as u64;
 pub struct AggregateLeaf {
     pub path: String,
     pub tag: u8,
+    /// Dotted paths this leaf was stored under before a `[FormerlyNamed]` rename.
+    pub former_names: Vec<String>,
 }
 
 /// One concrete, factory-eligible implementation accepted by a reference
@@ -163,6 +168,9 @@ pub struct DynamicFieldEntry {
     pub value_tag: u8,
     /// Original C# field name.
     pub name: String,
+    /// Earlier dotted paths of this field from `[FormerlyNamed]`, in the order
+    /// an authored read tries them when `name` is not stored.
+    pub former_names: Vec<String>,
     /// Flattened aggregate layout when `element_tag == DYNAMIC_TAG_AGGREGATE`.
     pub element_layout: Vec<AggregateLeaf>,
     /// Flattened aggregate layout when `key_tag == DYNAMIC_TAG_AGGREGATE`.

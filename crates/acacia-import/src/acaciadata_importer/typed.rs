@@ -3,13 +3,9 @@ use super::*;
 pub(super) fn bake_typed_acaciadata(
     ctx: &ImportExecuteRequest,
     type_name: String,
+    source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let source = Path::new(ctx.source_path());
-    let text = fs::read_to_string(source)?;
-    let value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
-    })?;
-    write_typed_acaciadata(ctx, type_name, value)
+    write_typed_acaciadata(ctx, type_name, source.deserialize()?)
 }
 
 pub(super) fn write_typed_acaciadata(
@@ -17,8 +13,40 @@ pub(super) fn write_typed_acaciadata(
     type_name: String,
     value: acacia_binary::Value,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let bytes = acacia_binary::binary_value::encode(&value);
+    require_finite_numbers(&value, "", ctx.source_path())?;
+    let bytes = acacia_binary::binary_value::encode(&value)
+        .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
     write_payload(ctx, type_name, &bytes)
+}
+
+/// TOML spells `nan` and `inf`, which no runtime reader accepts; reject them
+/// here and name the key that holds one.
+fn require_finite_numbers(
+    value: &acacia_binary::Value,
+    path: &str,
+    source_path: &str,
+) -> Result<(), AssetRegistryError> {
+    match value {
+        acacia_binary::Value::Float(number) if !number.is_finite() => {
+            Err(AssetRegistryError::Import(format!(
+                "{source_path} `{path}` must be a finite number, got {number}"
+            )))
+        }
+        acacia_binary::Value::Array(items) => {
+            items.iter().enumerate().try_for_each(|(index, item)| {
+                require_finite_numbers(item, &format!("{path}[{index}]"), source_path)
+            })
+        }
+        acacia_binary::Value::Table(table) => table.iter().try_for_each(|(key, item)| {
+            let path = if path.is_empty() {
+                key.clone()
+            } else {
+                format!("{path}.{key}")
+            };
+            require_finite_numbers(item, &path, source_path)
+        }),
+        _ => Ok(()),
+    }
 }
 
 pub(super) fn write_payload(

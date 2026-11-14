@@ -152,6 +152,7 @@ impl CompiledUiDocument {
                 document: &parts,
             },
         )
+        .map_err(|error| CompiledUiDocumentError::Encode(error.to_string()))?
         .into();
         Ok(Self { parts, bytes })
     }

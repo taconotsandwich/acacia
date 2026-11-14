@@ -64,12 +64,14 @@ fn attach_seeds_fixed_defaults_before_partial_authored_overlay() {
                     blob_alignment: 4,
                     fields: vec![
                         FieldEntry {
+                            former_names: Vec::new(),
                             type_tag: 0,
                             replication: Default::default(),
                             ecs_offset: 0,
                             name: "speed".to_string(),
                         },
                         FieldEntry {
+                            former_names: Vec::new(),
                             type_tag: 1,
                             replication: Default::default(),
                             ecs_offset: 4,
@@ -121,6 +123,7 @@ fn attach_decodes_authored_fields_without_treating_them_as_a_materialized_blob()
                     blob_size: 12,
                     blob_alignment: 4,
                     fields: vec![FieldEntry {
+                        former_names: Vec::new(),
                         type_tag: 0,
                         replication: Default::default(),
                         ecs_offset: 0,
@@ -169,6 +172,7 @@ fn attach_uses_explicit_materialized_blob_origin_verbatim() {
                     blob_size: 4,
                     blob_alignment: 4,
                     fields: vec![FieldEntry {
+                        former_names: Vec::new(),
                         type_tag: 0,
                         replication: Default::default(),
                         ecs_offset: 0,
@@ -216,6 +220,7 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
                     blob_size: 4,
                     blob_alignment: 4,
                     fields: vec![FieldEntry {
+                        former_names: Vec::new(),
                         type_tag: 0,
                         replication: Default::default(),
                         ecs_offset: 0,
@@ -284,6 +289,7 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
                     blob_size: 4,
                     blob_alignment: 4,
                     fields: vec![FieldEntry {
+                        former_names: Vec::new(),
                         type_tag: 1,
                         replication: Default::default(),
                         ecs_offset: 0,

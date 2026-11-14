@@ -306,8 +306,8 @@ pub(super) fn resolve_pending_script_fields(
         }
         Some((_, PendingScriptFieldOrigin::ExistingNativeStorage)) => PendingLayer::ExistingNative,
         Some((field_payload, PendingScriptFieldOrigin::AuthoredFields)) => {
-            let table = acacia_scripting_core::field_tlv::decode_value_table(&field_payload)
-                .map_err(|error| {
+            let table =
+                acacia_binary::binary_value::decode_table(&field_payload).map_err(|error| {
                     set_last_error(&format!(
                         "authored script fields contain an invalid binary payload: {error}"
                     ));

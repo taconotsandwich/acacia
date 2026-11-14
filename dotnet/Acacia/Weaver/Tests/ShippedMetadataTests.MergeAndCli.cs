@@ -337,7 +337,8 @@ public sealed partial class ShippedMetadataTests
             false,
             false,
             document.RootElement.Clone(),
-            null);
+            null,
+            []);
     }
 
     private static string CreateAssembly(

@@ -7,10 +7,10 @@
 //! editor runtime. [`DataAssetManifest::load`] reads and merges both so the
 //! inspector and the "New Data Asset" picker share one language-neutral lookup.
 //!
-//! C# files identify their type with the bare class name. Rust files instead use
-//! the crate-qualified catalog id published by the plugin (for example,
-//! `mygame.weaponstats`). [`DataTypeSchema::catalog_id`] is therefore present
-//! only for Rust schemas; lookup never invents a Rust-style id for C# types.
+//! A file names its type with the last `.` segment of the type's canonical name:
+//! the bare class name for C#, the same for a Rust type that `#[data(name)]`
+//! names after a managed class, and the whole derived `<crate>::<Ident>` for any
+//! other Rust type.
 //!
 //! The manifests list every field their runtimes can populate. Asset-reference
 //! fields retain the descriptor metadata used by the inspector's filtered
@@ -52,14 +52,11 @@ pub struct DataTypeSchema {
     /// The language-native qualified name, such as
     /// `Game.Scripts.WeaponStatsData` or `mygame::WeaponStats`.
     pub full_name: String,
-    /// The short class or type name used for display. It is also the C# file
-    /// header, but Rust files use [`Self::catalog_id`] instead.
+    /// The `.acaciadata` header, also shown as the type's name: the last `.`
+    /// segment of [`Self::full_name`].
     pub name: String,
     /// The registration identity carried by the source manifest.
     pub type_id: u64,
-    /// The crate-qualified `.acaciadata` header for a Rust type. C# types have
-    /// no catalog id and store `None`.
-    pub catalog_id: Option<String>,
     /// Ordered editable fields.
     pub fields: Vec<DataFieldDescriptor>,
 }
@@ -69,18 +66,8 @@ impl DataTypeSchema {
         self.lookup_keys().any(|key| key == type_header)
     }
 
-    fn authored_header(&self) -> &str {
-        self.catalog_id.as_deref().unwrap_or(&self.name)
-    }
-
     pub(super) fn lookup_keys(&self) -> impl Iterator<Item = &str> {
-        [
-            Some(self.name.as_str()),
-            Some(self.full_name.as_str()),
-            self.catalog_id.as_deref(),
-        ]
-        .into_iter()
-        .flatten()
+        [self.name.as_str(), self.full_name.as_str()].into_iter()
     }
 }
 
@@ -105,13 +92,12 @@ impl DataAssetManifest {
         self.types.is_empty()
     }
 
-    /// The headers written by the "New Data Asset" picker. C# entries
-    /// contribute their bare class name; Rust entries contribute their catalog
-    /// id, so every returned string resolves through [`Self::lookup`].
+    /// The headers written by the "New Data Asset" picker, each of which
+    /// resolves through [`Self::lookup`].
     pub fn type_names(&self) -> Vec<String> {
         self.types
             .iter()
-            .map(|schema| schema.authored_header().to_owned())
+            .map(|schema| schema.name.clone())
             .collect()
     }
 

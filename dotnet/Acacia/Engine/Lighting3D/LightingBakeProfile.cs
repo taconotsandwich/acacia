@@ -1,6 +1,9 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine.Lighting3D;
 
 /// <summary>How hard a lighting bake works. One seed always bakes the same lighting.</summary>
+[IgnoreUnknownKeys]
 public class LightingBakeProfile : AcaciaData
 {
     /// <summary>Paths traced from each probe; at least one.</summary>

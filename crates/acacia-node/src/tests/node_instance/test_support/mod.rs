@@ -83,6 +83,12 @@ pub(super) fn instance_of(path: &str, id: u128) -> NodeData {
 
 #[cfg(feature = "managed-scripting")]
 pub(super) fn canonical_field_map() -> FieldMapResource {
+    renamed_field_map(&[])
+}
+
+/// [`canonical_field_map`] with `Settings.Value` formerly stored under `former_names`.
+#[cfg(feature = "managed-scripting")]
+pub(super) fn renamed_field_map(former_names: &[&str]) -> FieldMapResource {
     let mut map = FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
@@ -91,6 +97,7 @@ pub(super) fn canonical_field_map() -> FieldMapResource {
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                former_names: former_names.iter().map(|name| (*name).to_owned()).collect(),
                 replication: Default::default(),
                 type_tag: 1,
                 ecs_offset: 0,
@@ -115,4 +122,19 @@ pub(super) fn nested_script(value: i64) -> acacia_binary::Value {
             acacia_binary::Value::Integer(value),
         )])),
     )]))
+}
+
+/// Expand with only the managed field map; no script registers former keys.
+#[cfg(feature = "managed-scripting")]
+pub(super) fn expand_with_field_map(
+    node_file: NodeFile,
+    resolver: &mut dyn NodeInstanceResolver,
+    field_map: &FieldMapResource,
+) -> Result<(NodeFile, Vec<InstanceRootMeta>), NodeError> {
+    let script_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    let schemas = ScriptSchemas {
+        field_map: Some(field_map),
+        script_fields: &script_fields,
+    };
+    expand_all_instances_with_schemas(node_file, resolver, schemas)
 }

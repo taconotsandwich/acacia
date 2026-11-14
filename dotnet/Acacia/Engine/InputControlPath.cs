@@ -49,7 +49,7 @@ public readonly struct InputControlPath : IEquatable<InputControlPath>
     {
         private static readonly Dictionary<T, byte[]> Paths = Build(typeof(T) == typeof(Key) ? "Keyboard/" : "Gamepad/");
         private static Dictionary<T, byte[]> Build(string prefix) =>
-            Enum.GetValues<T>().ToDictionary(value => value, value => InputGuards.StrictUtf8.GetBytes(prefix + value));
+            Enum.GetValues<T>().ToDictionary(value => value, value => RuntimeReferenceGuards.StrictUtf8.GetBytes(prefix + value));
         internal static byte[] Get(T value)
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
@@ -61,7 +61,7 @@ public readonly struct InputControlPath : IEquatable<InputControlPath>
 internal static class InputNames
 {
     internal static uint Parse(byte kind, string? text) =>
-        string.IsNullOrEmpty(text) ? 0 : Parse(kind, InputGuards.StrictUtf8.GetBytes(text));
+        string.IsNullOrEmpty(text) ? 0 : Parse(kind, RuntimeReferenceGuards.StrictUtf8.GetBytes(text));
     internal static unsafe uint Parse(byte kind, ReadOnlySpan<byte> bytes)
     {
         fixed (byte* ptr = bytes)
@@ -78,6 +78,6 @@ internal static class InputNames
             if (NativeMethods.acacia_input_interned_name(id, part, (IntPtr)ptr, length) != length)
                 throw new InvalidOperationException("Input name changed while reading.");
         }
-        return InputGuards.StrictUtf8.GetString(bytes);
+        return RuntimeReferenceGuards.StrictUtf8.GetString(bytes);
     }
 }

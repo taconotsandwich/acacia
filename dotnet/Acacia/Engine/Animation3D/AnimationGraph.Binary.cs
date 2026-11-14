@@ -516,13 +516,10 @@ internal static class AnimationGraphBinary
         writer.Write(value.Z);
     }
 
-    private static unsafe void WriteAsset(BinaryWriter writer, AssetId id)
+    private static void WriteAsset(BinaryWriter writer, AssetId id)
     {
         Span<byte> bytes = stackalloc byte[16];
-        fixed (byte* ptr = bytes)
-        {
-            UuidConvert.ToBigEndian(id.Value, ptr);
-        }
+        UuidConvert.ToBigEndian(id.Value, bytes);
         writer.Write(bytes);
     }
 

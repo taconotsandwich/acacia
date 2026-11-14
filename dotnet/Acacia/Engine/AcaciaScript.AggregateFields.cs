@@ -123,11 +123,7 @@ public abstract partial class AcaciaScript {
         {
             RequireOpen();
             Span<byte> bytes = stackalloc byte[16];
-            unsafe
-            {
-                fixed (byte* pointer = bytes)
-                    UuidConvert.ToBigEndian(value, pointer);
-            }
+            UuidConvert.ToBigEndian(value, bytes);
             if (_referenceWriter is not null)
             {
                 _referenceWriter.WriteSerializedBytes(bytes);
@@ -254,7 +250,7 @@ public abstract partial class AcaciaScript {
             object? resolved = _referenceResolver(aggregatePath, referenceId);
             if (resolved is null)
                 return null;
-            if (resolved is T typed)
+            if (ScriptReferenceRuntime.ReadReferenceValue(resolved) is T typed)
                 return typed;
             throw new InvalidOperationException(
                 $"Native reference contract validation returned an object incompatible with aggregate leaf '{aggregatePath}'.");
@@ -278,11 +274,7 @@ public abstract partial class AcaciaScript {
             RequireOpen();
             Span<byte> bytes = stackalloc byte[16];
             ReadExactly(bytes);
-            unsafe
-            {
-                fixed (byte* pointer = bytes)
-                    return UuidConvert.FromBigEndian(pointer);
-            }
+            return UuidConvert.FromBigEndian(bytes);
         }
 
         private int ReadInt32()

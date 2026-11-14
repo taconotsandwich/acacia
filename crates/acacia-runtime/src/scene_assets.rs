@@ -33,16 +33,13 @@ pub(crate) fn collect(
                     .iter()
                     .filter(|field| field.kind == acacia_script_rs::FieldKind::AssetRef)
                 {
-                    if let Some(value) = table.get(&field.name) {
+                    let stored = std::iter::once(field.name.as_str())
+                        .chain(field.former_names.iter().copied())
+                        .find_map(|key| table.get(key));
+                    if let Some(value) = stored {
                         reference_value(value, &mut references);
                     } else if let Some(default) = &field.default {
-                        let values =
-                            acacia_scripting_core::field_tlv::authored_fields_to_value_table(vec![
-                                (field.name.clone(), default.clone()),
-                            ]);
-                        if let Some(value) = values.get(&field.name) {
-                            reference_value(value, &mut references);
-                        }
+                        reference_value(default, &mut references);
                     }
                 }
             }

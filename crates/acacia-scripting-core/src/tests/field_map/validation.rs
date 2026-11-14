@@ -92,9 +92,41 @@ fn field_map_parses_normalized_reference_contracts_types_and_role_bindings() {
 }
 
 #[test]
+fn field_map_accepts_closed_generic_reference_type_names() {
+    let metadata = parse_field_map(&build_named_reference_field_map_bin(
+        "Game.IEffect<Game.Fire>",
+        "Game.Burn<Game.Fire>",
+    ))
+    .unwrap();
+
+    assert_eq!(
+        metadata.reference_contracts[0].declared_type,
+        "Game.IEffect<Game.Fire>"
+    );
+    assert_eq!(
+        metadata.reference_types[0].full_name,
+        "Game.Burn<Game.Fire>"
+    );
+}
+
+#[test]
+fn field_map_rejects_a_malformed_reference_type_name() {
+    let error =
+        parse_field_map(&build_named_reference_field_map_bin("Game.IEffect<Game.Fire", "Game.Burn"))
+            .unwrap_err();
+
+    assert!(
+        error
+            .to_string()
+            .contains("reference contract declaredType has invalid canonical type name"),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
 fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
     assert_eq!(super::element_fixed_size(FIELD_TAG_REFERENCE_RID), Some(8));
-    let field = FieldEntry {
+    let field = FieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         type_tag: FIELD_TAG_REFERENCE_RID,
         ecs_offset: 0,
@@ -112,7 +144,7 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
         Some(i64::MAX)
     );
 
-    let dynamic = DynamicFieldEntry {
+    let dynamic = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::List,
         element_tag: FIELD_TAG_REFERENCE_RID,
@@ -169,7 +201,7 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
         Some(value.clone())
     );
 
-    let dictionary = DynamicFieldEntry {
+    let dictionary = DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
@@ -213,7 +245,7 @@ fn field_map_v1_rejects_rid_roles_without_a_contract() {
         layout_fingerprint: 0,
         blob_size: 8,
         blob_alignment: 8,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
@@ -249,7 +281,7 @@ fn fixed_layout_entry(
 }
 
 fn fixed_field(name: &str, type_tag: u8, ecs_offset: u16) -> FieldEntry {
-    FieldEntry {
+    FieldEntry { former_names: Vec::new(),
         replication: Default::default(),
         type_tag,
         ecs_offset,
@@ -388,13 +420,13 @@ fn strict_field_map_entry() -> FieldBlobEntry {
         layout_fingerprint: 0,
         blob_size: 4,
         blob_alignment: 4,
-        fields: vec![FieldEntry {
+        fields: vec![FieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
             name: "Stats.Count".into(),
         }],
-        dynamic_fields: vec![DynamicFieldEntry {
+        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::List,
             element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -404,6 +436,7 @@ fn strict_field_map_entry() -> FieldBlobEntry {
             element_layout: vec![AggregateLeaf {
                 path: "Current.Value".into(),
                 tag: DYNAMIC_TAG_I32,
+                former_names: Vec::new(),
             }],
             key_layout: vec![],
             value_layout: vec![],

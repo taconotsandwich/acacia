@@ -272,7 +272,7 @@ fn node_icon<'a>(node: &Node, snapshot: &'a EditorPanelSnapshot) -> &'a str {
     }
     if let Some(behavior) = snapshot.script_behaviors.iter().find(|behavior| {
         visible_authoring(&behavior.descriptor)
-            && (node.scripts.contains_key(&behavior.full_name)
+            && (node.scripts.keys().any(|name| behavior.is_named(name))
                 || node.scripts.contains_key(&behavior.simple_name)
                 || has_descriptor(&node.scripts, &behavior.descriptor))
     }) {

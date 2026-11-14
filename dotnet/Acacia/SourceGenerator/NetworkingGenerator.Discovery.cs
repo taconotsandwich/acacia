@@ -3,8 +3,8 @@ using System.Linq;
 // surface and emits NetworkRegistration.g.cs:
 //
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
-//     matching the Rust derive in acacia-net-derive) plus Encode/Decode
+//     generate a {Type}_Net helper with MessageTypeId (the type id of the
+//     canonical type name) plus Encode/Decode
 //     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
@@ -21,11 +21,9 @@ using System.Linq;
 //     metadata; the sibling Network-static-API exposes the runtime helpers
 //     that consult NetworkRegistration.SideForMethod(...) at the call site.
 //
-// MessageTypeId computation: xxh3_64 of "{Namespace}::{TypeName}" -- this
-// matches the convention documented in crates/acacia-net/src/ffi.rs
-// (the "Convention for C# types" subsection of the MessageTypeId section)
-// and what core/message.rs:MessageTypeId::from_path produces for the Rust
-// derive when its module_path!() matches.
+// MessageTypeId computation: xxh64 (seed 0) of the canonical type name
+// (GeneratorTypes.CanonicalName, e.g. "Game.Combat.RequestFire"), the same
+// hash Rust's MessageTypeId::from_path applies to "{module_path}::{TypeName}".
 
 using System;
 using System.Collections.Generic;
@@ -47,16 +45,16 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private static NetFieldKind? ClassifyMathStruct(ITypeSymbol type)
         {
-            if (type is not INamedTypeSymbol named) return null;
-            // Resolve via fully-qualified name so a `using System.Numerics`
-            // doesn't fool us into matching the wrong type.
-            string fqn = named.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return fqn switch
+            // The framework's own types only: a project type of the same name is a plain struct.
+            if (!(type is INamedTypeSymbol named) || !GeneratorTypes.IsCoreLibraryType(named, "System.Numerics", named.Name))
+                return null;
+            return named.Name switch
             {
-                "global::System.Numerics.Vector2" => NetFieldKind.Vector2,
-                "global::System.Numerics.Vector3" => NetFieldKind.Vector3,
-                "global::System.Numerics.Vector4" => NetFieldKind.Vector4,
-                "global::System.Numerics.Quaternion" => NetFieldKind.Quaternion,
+                "Vector2" => NetFieldKind.Vector2,
+                "Vector3" => NetFieldKind.Vector3,
+                "Vector4" => NetFieldKind.Vector4,
+                "Quaternion" => NetFieldKind.Quaternion,
+                "Matrix4x4" => NetFieldKind.Matrix4x4,
                 _ => null,
             };
         }
@@ -79,11 +77,6 @@ namespace Acacia.SourceGenerator
                 case SpecialType.System_String: return NetFieldKind.String;
             }
             return null;
-        }
-
-        private static string DisplayType(ITypeSymbol type)
-        {
-            return type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         }
 
         // -----------------------------------------------------------------
@@ -123,6 +116,7 @@ namespace Acacia.SourceGenerator
             List<RpcMethodInfo> rpcMethods = new List<RpcMethodInfo>();
             List<SideMethodInfo> sideMethods = new List<SideMethodInfo>();
             List<RpcMethodViolation> rpcReturnViolations = new List<RpcMethodViolation>();
+            var classifier = new NetTypeClassifier(ctx.SemanticModel.Compilation);
             foreach (ISymbol member in symbol.GetMembers())
             {
                 if (member is not IMethodSymbol method) continue;
@@ -195,7 +189,7 @@ namespace Acacia.SourceGenerator
                             : decl.Identifier.GetLocation();
                         string attrName = isServerRpc ? "[ServerRpc]" : "[ClientRpc]";
                         rpcReturnViolations.Add(new RpcMethodViolation(
-                            method.Name, attrName, DisplayType(method.ReturnType), vloc));
+                            method.Name, attrName, method.ReturnType.CanonicalName(), vloc));
                         continue;
                     }
 
@@ -203,12 +197,12 @@ namespace Acacia.SourceGenerator
                     // parameter no codec knows stays unclassified: it may be a
                     // generated input frame, which this compilation does not
                     // have yet. ResolveInputFrames binds it once the frames are
-                    // known, and reports ACACIA104 for each that is not one.
+                    // known, and reports ACASER001 for each that is not one.
                     List<RpcParameterInfo> parameters = new List<RpcParameterInfo>();
                     bool hasContext = false;
                     foreach (IParameterSymbol p in method.Parameters)
                     {
-                        if (p.Ordinal == 0 && DisplayType(p.Type) == "global::Acacia.Engine.Networking.RpcContext")
+                        if (p.Ordinal == 0 && GeneratorTypes.IsEngineType(p.Type as INamedTypeSymbol, "Acacia.Engine.Networking", "RpcContext"))
                         {
                             hasContext = true;
                             continue;
@@ -217,8 +211,9 @@ namespace Acacia.SourceGenerator
                             ? p.Locations[0]
                             : (method.Locations.Length > 0 ? method.Locations[0] : decl.Identifier.GetLocation());
                         TypeSyntax? typeSyntax = (p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax)?.Type;
+                        NetWireType? wire = classifier.ClassifyParameter(p.Type, out string reason);
                         parameters.Add(new RpcParameterInfo(
-                            p.Name, DisplayType(p.Type), ClassifyNetField(p.Name, p.Type, null), typeSyntax, ploc));
+                            p.Name, p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), wire, reason, typeSyntax, ploc));
                     }
 
                     // Path-hash the dispatch id: "{Namespace}::{Class}::{Method}".
@@ -277,10 +272,8 @@ namespace Acacia.SourceGenerator
             }
 
             string codeQualifiedName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullyQualifiedName = codeQualifiedName.Replace("global::", string.Empty);
-
-            byte[] nameBytes = Encoding.UTF8.GetBytes(fullyQualifiedName);
-            ulong scriptTypeId = XxHash64.Hash(nameBytes);
+            string fullyQualifiedName = symbol.CanonicalName();
+            ulong scriptTypeId = GeneratorTypes.TypeId(fullyQualifiedName);
 
             NetworkSide? sideRestriction = null;
             if (isServerOnly) sideRestriction = NetworkSide.Server;
@@ -325,41 +318,14 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
-        private static bool IsEngineAttribute(AttributeData attr, string metadataName)
-        {
-            INamedTypeSymbol? attributeType = attr.AttributeClass;
-            if (attributeType == null) return false;
-            return attributeType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                == "global::Acacia.Engine." + metadataName;
-        }
+        private static bool IsEngineAttribute(AttributeData attr, string name) =>
+            GeneratorTypes.IsExactEngineType(attr.AttributeClass, name);
 
-        private static bool InheritsFromAcaciaScript(INamedTypeSymbol symbol)
-        {
-            INamedTypeSymbol? current = symbol.BaseType;
-            while (current != null)
-            {
-                if (current.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                    == "global::Acacia.Engine.AcaciaScript")
-                {
-                    return true;
-                }
-                current = current.BaseType;
-            }
-            return false;
-        }
+        private static bool InheritsFromAcaciaScript(INamedTypeSymbol symbol) =>
+            GeneratorTypes.InheritsFrom(symbol, "AcaciaScript");
 
-        private static bool ImplementsINetMessage(INamedTypeSymbol symbol)
-        {
-            foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
-            {
-                if (iface.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                    == "global::Acacia.Engine.Networking.INetMessage")
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
+        private static bool ImplementsINetMessage(INamedTypeSymbol symbol) =>
+            symbol.AllInterfaces.Any(iface => GeneratorTypes.IsEngineType(iface, "Acacia.Engine.Networking", "INetMessage"));
 
         private static byte GetChannelKindByte(AttributeData attr)
         {
@@ -401,6 +367,10 @@ namespace Acacia.SourceGenerator
                 EmitMessageHelper(sb, msg);
                 sb.AppendLine();
             }
+            EmitCodecs(sb, messages.SelectMany(message => message.Fields.Select(field => field.Type))
+                .Concat(scripts.SelectMany(script => script.RpcMethods)
+                    .SelectMany(method => method.Parameters)
+                    .Select(parameter => parameter.Classification!)));
 
             // Central registration class.
             sb.AppendLine("    /// <summary>");

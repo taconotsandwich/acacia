@@ -50,10 +50,14 @@ impl ScriptReferenceField {
 ///
 /// Native manifests and managed field metadata register into this one table.
 /// Node loading uses the table's single remapper and never branches on the
-/// language that supplied an entry.
+/// language that supplied an entry. A host whose node files are merged without
+/// its own schema also records its renamed fields' former keys and its renamed
+/// scripts' former names here.
 #[derive(Clone, Debug, Default)]
 pub struct ScriptReferenceFieldRegistry {
     scripts: HashMap<String, Vec<ScriptReferenceField>>,
+    former_keys: HashMap<String, Vec<(String, Vec<String>)>>,
+    former_script_names: HashMap<String, String>,
 }
 
 impl Resource for ScriptReferenceFieldRegistry {}
@@ -82,7 +86,54 @@ impl ScriptReferenceFieldRegistry {
         Ok(())
     }
 
+    /// Record `script_name`'s renamed fields: each field's key and the keys it
+    /// was authored under before, in the order its loader tries them.
+    pub fn register_former_keys(
+        &mut self,
+        script_name: impl Into<String>,
+        renamed: Vec<(String, Vec<String>)>,
+    ) {
+        if !renamed.is_empty() {
+            self.former_keys.insert(script_name.into(), renamed);
+        }
+    }
+
+    /// Move each value `table` stores under one of `script_name`'s former keys
+    /// to the renamed field's key, the way the field reads it: its own key
+    /// wins, else the first former key stored. Every former key is removed.
+    pub fn rename_former_keys(&self, script_name: &str, table: &mut acacia_binary::Table) {
+        for (name, former_keys) in self.former_keys.get(script_name).into_iter().flatten() {
+            for former in former_keys {
+                if let Some(value) = table.remove(former) {
+                    table.entry(name.clone()).or_insert(value);
+                }
+            }
+        }
+    }
+
+    /// Record that scenes may store the script `script_name` under each of
+    /// `former_names`.
+    pub fn register_former_script_names(
+        &mut self,
+        script_name: &str,
+        former_names: impl IntoIterator<Item = String>,
+    ) {
+        for former in former_names {
+            self.former_script_names
+                .insert(former, String::from(script_name));
+        }
+    }
+
+    /// The current name of the script stored under `name`, when `name` is one
+    /// of the script's former names.
+    pub fn current_script_name(&self, name: &str) -> Option<&str> {
+        self.former_script_names.get(name).map(String::as_str)
+    }
+
     pub fn remove_script(&mut self, script_name: &str) -> bool {
+        self.former_keys.remove(script_name);
+        self.former_script_names
+            .retain(|_, current| current != script_name);
         self.scripts.remove(script_name).is_some()
     }
 
@@ -92,6 +143,27 @@ impl ScriptReferenceFieldRegistry {
         scripts.sort_unstable_by_key(|(left, _)| *left);
         for (script_name, fields) in scripts {
             merged.register_script(script_name, fields.clone())?;
+        }
+        merged.former_keys.extend(
+            other
+                .former_keys
+                .iter()
+                .map(|(script_name, renamed)| (script_name.clone(), renamed.clone())),
+        );
+        for (former, current) in &other.former_script_names {
+            let listed = merged
+                .former_script_names
+                .insert(former.clone(), current.clone());
+            if listed.is_some_and(|listed| listed != *current) {
+                return Err(claimed_former_name(current, former));
+            }
+        }
+        if let Some((former, current)) = merged
+            .former_script_names
+            .iter()
+            .find(|(former, _)| merged.scripts.contains_key(*former))
+        {
+            return Err(claimed_former_name(current, former));
         }
         *self = merged;
         Ok(())
@@ -122,6 +194,13 @@ impl ScriptReferenceFieldRegistry {
         }
         Ok(())
     }
+}
+
+fn claimed_former_name(current: &str, former: &str) -> String {
+    format!(
+        "script reference metadata gives '{current}' the former name '{former}', which another \
+         script already has or claims"
+    )
 }
 
 pub(crate) fn remap_reference_field_value(

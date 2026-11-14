@@ -258,7 +258,7 @@ fn foreign_seam_accepts_a_closure() {
 
 #[test]
 fn invalid_name_is_rejected() {
-    // "Player" is a single segment, not `<crate>::<TypeIdent>`.
+    // "Player" has no crate segment, so it is not `<crate>::<TypeIdent>`.
     let records = [mover_record("Player")];
     let mut registry = NativeScriptRegistry::new();
     let err = registry.register_records(&records, None).unwrap_err();
@@ -266,7 +266,7 @@ fn invalid_name_is_rejected() {
         err,
         RegistryError::InvalidName {
             raw: "Player".to_owned(),
-            source: ScriptNameError::NotTwoSegments { found: 1 },
+            source: ScriptNameError::MissingCrate,
         }
     );
 }

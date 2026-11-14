@@ -260,7 +260,7 @@ fn null_pointers_are_refused() {
 fn a_new_profile_starts_loading_through_the_asset_server() {
     let mut world = server_world();
     let id = AssetId::new();
-    let empty = binary_value::encode(&ZoneProfile::new().to_value().unwrap());
+    let empty = binary_value::encode(&ZoneProfile::new().to_value().unwrap()).unwrap();
     let loaded = world
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(id, &empty);

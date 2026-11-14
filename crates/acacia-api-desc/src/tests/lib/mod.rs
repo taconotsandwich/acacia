@@ -1,3 +1,4 @@
+use alloc::format;
 use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -279,6 +280,67 @@ fn reference_contract_order_matches_dotnet_utf16_ordinal_order() {
 }
 
 #[test]
+fn canonical_type_names_follow_the_generator_spelling() {
+    for name in [
+        "Game.Burn",
+        "_Game.Burn2",
+        "Game.Burn<Game.Fire>",
+        "Game.IBox<System.Int32,System.String>",
+        "Game.Container<System.Int32>.Payload<System.Collections.Generic.List<System.Int64>>",
+        "Game.Burn<System.Int64[]>",
+        "Game.Grid[,]",
+        "Game.Burn<Game.Fire>[][]",
+    ] {
+        assert!(is_canonical_type_name(name), "{name} should be canonical");
+    }
+    for name in [
+        "",
+        "Game.9Invalid",
+        "Game..Burn",
+        "Game.Burn.",
+        "Game.Burn<>",
+        "Game.Burn<Game.Fire",
+        "Game.Burn<Game.Fire>>",
+        "Game.Burn<Game.Fire,>",
+        "Game.Burn<Game.Fire, Game.Ice>",
+        "Game.Burn[",
+        "Game.Burn[;]",
+        "Game.Burn[].Inner",
+        "Game.Burn Game.Fire",
+    ] {
+        assert!(
+            !is_canonical_type_name(name),
+            "{name:?} should not be canonical"
+        );
+    }
+    let deep = format!("{}A{}", "A<".repeat(65), ">".repeat(65));
+    assert!(!is_canonical_type_name(&deep));
+    let deepest = format!("{}A{}", "A<".repeat(64), ">".repeat(64));
+    assert!(is_canonical_type_name(&deepest));
+}
+
+#[test]
+fn reference_contract_accepts_closed_generic_type_names() {
+    let mut descriptor = transform_descriptor();
+    let implementer = "Game.Burn<Game.Fire>";
+    descriptor.fields.push(crate::field_descriptor!(
+        "effect",
+        "Effect",
+        FieldType::Reference {
+            contract: ReferenceContract {
+                declared_type: "Game.IEffect<Game.Fire>".to_string(),
+                implementers: vec![ReferenceImplementer {
+                    full_name: implementer.to_string(),
+                    type_id: xxhash_rust::xxh64::xxh64(implementer.as_bytes(), 0),
+                }],
+            },
+        },
+    ));
+
+    descriptor.validate().unwrap();
+}
+
+#[test]
 fn reference_contract_rejects_malformed_dotted_type_names() {
     let mut descriptor = transform_descriptor();
     descriptor.fields.push(crate::field_descriptor!(
@@ -295,7 +357,7 @@ fn reference_contract_rejects_malformed_dotted_type_names() {
     assert!(matches!(
         descriptor.validate(),
         Err(DescriptorError::InvalidReferenceContract { reason, .. })
-            if reason.contains("valid dotted type name")
+            if reason.contains("is not a canonical type name")
     ));
 }
 

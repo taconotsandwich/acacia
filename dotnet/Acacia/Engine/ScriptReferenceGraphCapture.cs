@@ -46,6 +46,7 @@ internal sealed class ScriptReferenceGraphCapture
     internal ulong EncodeReference(object? value)
     {
         ThrowIfFinished();
+        value = ScriptReferenceRuntime.StoredReferenceValue(value);
         if (value is null)
             return 0;
         if (value is not IAcaciaReferenceObject reference)

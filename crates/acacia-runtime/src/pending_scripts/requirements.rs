@@ -170,8 +170,9 @@ fn complete_entity(
             .get_component_mut::<PendingScriptFields>(entity)
             .expect("the entity's pending scripts were just read");
         for name in added {
-            fields
-                .insert_authored_fields(name, acacia_scripting_core::field_tlv::encode_fields(&[]));
+            let empty = acacia_binary::binary_value::encode_table(&acacia_binary::Table::new())
+                .expect("an empty table always encodes");
+            fields.insert_authored_fields(name, empty);
         }
     }
 

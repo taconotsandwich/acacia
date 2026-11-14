@@ -22,7 +22,7 @@ public partial class SourceGeneratorTests
         Assembly engineAssembly = typeof(AcaciaScript).Assembly;
 
         FieldInfo categoriesField = typeof(BehaviourRegistrationGenerator).GetField(
-            "SerializableEngineCategories",
+            "SerializableFieldCategories",
             BindingFlags.NonPublic | BindingFlags.Static)!;
         Dictionary<string, string> categories = Assert.IsType<Dictionary<string, string>>(
             categoriesField.GetValue(null));
@@ -75,7 +75,6 @@ public partial class SourceGeneratorTests
             out Compilation outputCompilation,
             out var diagnostics);
 
-        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA003");
         Assert.DoesNotContain(
             outputCompilation.GetDiagnostics(),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
@@ -86,7 +85,7 @@ public partial class SourceGeneratorTests
                 source => source.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument descriptorDocument = JsonDocument.Parse(
-            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
         JsonElement component = Assert.Single(
             descriptorDocument.RootElement.GetProperty("components").EnumerateArray());
         Dictionary<string, JsonElement> fields = component.GetProperty("fields")

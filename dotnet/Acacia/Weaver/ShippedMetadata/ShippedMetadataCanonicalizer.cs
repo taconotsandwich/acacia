@@ -231,7 +231,8 @@ internal static partial class ShippedMetadataCanonicalizer
             source.Predict,
             source.Interpolate,
             source.DefaultValue.Clone(),
-            contract);
+            contract,
+            source.FormerNames ?? Array.Empty<string>());
     }
 
     private static CanonicalDynamicField CanonicalizeDynamicField(
@@ -308,7 +309,8 @@ internal static partial class ShippedMetadataCanonicalizer
             contract,
             elementLayout,
             keyLayout,
-            valueLayout);
+            valueLayout,
+            source.FormerNames ?? Array.Empty<string>());
     }
 
 }

@@ -1,17 +1,17 @@
 //! Strict-reading tests for [`AuthoredScriptFields`].
 //!
-//! Field values are authored as TOML for readability, then encoded to the TLV
-//! wire format the runtime actually stages - so these tests exercise the exact
+//! Field values are authored as TOML for readability, then encoded to the AVAL
+//! table payload the runtime actually stages - so these tests exercise the exact
 //! `authoring TOML -> binary -> strict read` path the pipeline runs.
 
 use super::*;
-use crate::field_tlv::encode_value_table;
+use acacia_binary::binary_value::encode_table;
 use alloc::borrow::ToOwned;
 use alloc::vec;
 
 fn fields(toml_text: &str) -> AuthoredScriptFields {
     let table: acacia_binary::Table = toml::from_str(toml_text).expect("valid TOML");
-    AuthoredScriptFields::parse(&encode_value_table(&table)).expect("valid TLV")
+    AuthoredScriptFields::parse(&encode_table(&table).unwrap()).expect("valid payload")
 }
 
 #[test]
@@ -39,7 +39,7 @@ fn absent_field_is_none_not_error() {
 
 #[test]
 fn corrupt_blob_is_invalid_payload() {
-    // A non-empty blob whose first byte is not the TLV version is undecodable.
+    // A non-empty blob that does not start with the AVAL magic is undecodable.
     let err = AuthoredScriptFields::parse(&[0xff, 0xfe]).unwrap_err();
     assert!(matches!(err, AuthoredFieldError::InvalidPayload(_)));
 }
@@ -49,7 +49,8 @@ fn truncated_blob_is_invalid_payload() {
     // A well-formed payload with its tail lopped off must be rejected, never
     // read partially.
     let mut good =
-        encode_value_table(&toml::from_str::<acacia_binary::Table>("a = 1\nb = \"hi\"\n").unwrap());
+        encode_table(&toml::from_str::<acacia_binary::Table>("a = 1\nb = \"hi\"\n").unwrap())
+            .unwrap();
     good.pop();
     let err = AuthoredScriptFields::parse(&good).unwrap_err();
     assert!(matches!(err, AuthoredFieldError::InvalidPayload(_)));
@@ -326,3 +327,5 @@ fn a_list_of_arrays_is_never_a_nested_list() {
         "{err:?}"
     );
 }
+
+mod nested;

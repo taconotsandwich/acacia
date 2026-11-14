@@ -15,7 +15,7 @@ pub(super) fn seed(
     let Some(bytes) = pending.scripts.get(name) else {
         return Ok(());
     };
-    let values = acacia_scripting_core::field_tlv::decode_value_table(bytes)
+    let values = acacia_binary::binary_value::decode_table(bytes)
         .map_err(|error| EcsIrClientApplyError::AuthoredFields(error.to_string()))?;
     try_apply_value_table_to_blob(&values, &fields.fields, fixed)
         .map_err(EcsIrClientApplyError::AuthoredFields)?;

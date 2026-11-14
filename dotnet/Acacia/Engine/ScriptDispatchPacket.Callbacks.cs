@@ -457,9 +457,9 @@ internal static partial class ScriptDispatchPacket
         {
             try
             {
-                int bytes = StrictUtf8.GetByteCount(detail.AsSpan(0, characters));
+                int bytes = RuntimeReferenceGuards.StrictUtf8.GetByteCount(detail.AsSpan(0, characters));
                 if (bytes <= maximum)
-                    return StrictUtf8.GetBytes(detail.AsSpan(0, characters), destination);
+                    return RuntimeReferenceGuards.StrictUtf8.GetBytes(detail.AsSpan(0, characters), destination);
             }
             catch (EncoderFallbackException)
             {

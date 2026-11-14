@@ -1,0 +1,4 @@
+hints:
+  Demo.PlayerControls.g.cs
+  NetworkRegistration.g.cs
+diagnostics:

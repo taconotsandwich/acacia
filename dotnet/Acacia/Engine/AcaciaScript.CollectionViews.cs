@@ -243,11 +243,7 @@ public abstract partial class AcaciaScript {
     private static byte[] EncodeValuePayloadUnconstrained<T>(T[]? value)
     {
         if (value == null)
-        {
-            byte[] nullPayload = new byte[4];
-            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(nullPayload, -1);
-            return nullPayload;
-        }
+            return ScriptReferenceWireEncoding.NullPayload();
 
         int size = Unsafe.SizeOf<T>();
         byte[] payload = new byte[4 + (size * value.Length)];

@@ -21,11 +21,12 @@ pub use inspectors::{
 pub use panels::{EditorOverlay, EditorOverlayDeclaration, EditorOverlayRegistry, SettingsPage};
 #[cfg(feature = "plugin")]
 mod window;
+#[cfg(feature = "plugin")]
 mod window_state;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::editor::editor_serializable;
-#[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::editor_window;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::serializable;
 pub use acacia_ui_api as ui;
 #[cfg(feature = "plugin")]
 pub use gui::{EditorGui, UiAction, UiPresentation};
@@ -34,7 +35,6 @@ pub use window::{
     DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowInstances,
     EditorWindowRegistry, EditorWindows, WindowHandle, WindowProperties,
 };
-pub use window_state::WindowStateValue;
 #[cfg(feature = "plugin")]
 mod gizmos;
 #[cfg(feature = "plugin")]
@@ -122,7 +122,8 @@ pub mod __private {
     pub use crate::tool::{EDITOR_TOOL_FACTORIES, ToolFactory};
     #[cfg(feature = "plugin")]
     pub use crate::window::{EDITOR_WINDOW_FACTORIES, WindowFactory, create_window};
-    pub use crate::window_state::{WindowFieldsReader, WindowFieldsWriter};
+    #[cfg(feature = "plugin")]
+    pub use crate::window_state::{capture_window, restore_window};
     pub use serde_json;
 }
 

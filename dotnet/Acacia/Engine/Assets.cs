@@ -182,7 +182,7 @@ public static partial class Assets
         RequireAssetRef(asset, nameof(asset));
 
         byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(asset.Id.Value, idBytes);
+        UuidConvert.ToBigEndian(asset.Id.Value, new Span<byte>(idBytes, 16));
 
         StatusCode status;
         if (bytes.Length == 0)
@@ -279,7 +279,7 @@ public static partial class Assets
         }
 
         byte* id = stackalloc byte[16];
-        UuidConvert.ToBigEndian(asset.Id.Value, id);
+        UuidConvert.ToBigEndian(asset.Id.Value, new Span<byte>(id, 16));
         ulong handle;
         StatusCode status = NativeMethods.acacia_asset_load_ref((IntPtr)id, (IntPtr)(&handle));
         if (status != StatusCode.Ok)
@@ -313,7 +313,7 @@ public static partial class Assets
     private static unsafe string? ReadCatalogString(AssetId id, AssetCatalogStringReader reader)
     {
         byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(id.Value, idBytes);
+        UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBytes, 16));
 
         int len = reader((IntPtr)idBytes, IntPtr.Zero, 0);
         if (len == -1)
@@ -351,7 +351,7 @@ public static partial class Assets
         AssetIdItemReader itemReader)
     {
         byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(id.Value, idBytes);
+        UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBytes, 16));
 
         int count = countReader((IntPtr)idBytes);
         if (count < 0)
@@ -368,7 +368,7 @@ public static partial class Assets
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
                     NativeErrors.Describe($"Asset catalog ID lookup failed for '{id}'", status));
-            ids[i] = RequireAssetId(AssetId.From(UuidConvert.FromBigEndian(outBytes)), $"asset[{i}]");
+            ids[i] = RequireAssetId(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(outBytes, 16))), $"asset[{i}]");
         }
 
         return ids;
@@ -379,7 +379,7 @@ public static partial class Assets
         RuntimeReferenceGuards.RequireName(typeName, nameof(typeName));
 
         byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(id.Value, idBytes);
+        UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBytes, 16));
 
         byte[] typeBytes = RuntimeReferenceGuards.GetUtf8Bytes(typeName, nameof(typeName));
         fixed (byte* typePtr = typeBytes)
@@ -428,7 +428,7 @@ public static partial class Assets
         }
 
         byte* id = stackalloc byte[16];
-        UuidConvert.ToBigEndian(asset.Id.Value, id);
+        UuidConvert.ToBigEndian(asset.Id.Value, new Span<byte>(id, 16));
         StatusCode status = NativeMethods.acacia_data_load_ref((IntPtr)id);
         if (status == StatusCode.Ok && DataBridge.GetCached(asset.Id) is T loaded)
         {
@@ -441,6 +441,7 @@ public static partial class Assets
                 progress: () => 1f);
         }
 
+        // A failed managed load reports its error, with the field path, as the native last error.
         var error = status == StatusCode.Ok
             ? $"Data asset '{asset}' did not produce a compatible managed instance."
             : NativeErrors.Describe($"Data asset load failed for '{asset}'", status);

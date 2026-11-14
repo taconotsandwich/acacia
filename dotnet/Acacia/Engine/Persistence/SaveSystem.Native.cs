@@ -4,19 +4,6 @@ namespace Acacia.Engine.Persistence;
 
 public static partial class SaveSystem
 {
-    private static async ValueTask WriteObjectCoreAsync<T>(
-        int slotIndex,
-        SaveDescriptor<T> descriptor,
-        T data,
-        SaveMetadata? metadata,
-        CancellationToken cancellationToken)
-        where T : class, new()
-    {
-        byte[] encoded = descriptor.Codec.Encode(data);
-        await WriteEncodedCoreAsync(slotIndex, encoded, metadata, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
     private static async ValueTask WriteEncodedCoreAsync(
         int slotIndex,
         byte[] encoded,

@@ -212,14 +212,14 @@ fn add_pending(world: &mut acacia_ecs::World, entity: acacia_core::Entity, scrip
     {
         pending.insert_authored_fields(
             script_name.to_owned(),
-            acacia_scripting_core::field_tlv::encode_fields(&[]),
+            acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
         );
         return;
     }
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
     pending.insert_authored_fields(
         script_name.to_owned(),
-        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
     );
     world.add_component(entity, pending);
 }

@@ -299,6 +299,7 @@ pub fn encode_owner_payload_from_value(
     layout: &FieldBlobEntry,
     table: &acacia_binary::Table,
 ) -> Result<ReferencePayload, String> {
+    let table = &canonicalize_authored_script_table(table, layout)?;
     let mut fixed = layout.default_blob.clone();
     try_apply_value_table_to_blob(table, &layout.fields, &mut fixed)?;
     let mut dynamic = BTreeMap::new();

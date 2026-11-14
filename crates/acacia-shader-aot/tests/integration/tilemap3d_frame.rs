@@ -74,7 +74,7 @@ fn shader_library(gpu: &GpuDevice) -> ShaderVariantCache {
 
 /// Serve the cube mesh at `id` and wait until it loads.
 fn load_cube(server: &mut AssetServer, id: AssetId) {
-    let bytes = acacia_mesh::encode_mesh(&acacia_mesh::cube_mesh());
+    let bytes = acacia_mesh::encode_mesh(&acacia_mesh::cube_mesh()).unwrap();
     let catalog = format!(
         "schema = 1\n\n[[groups]]\nid = 1\nfile = \"meshes.bin\"\ncompression = \"none\"\n\n\
          [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{}\"\ncontent_group = 1\n\

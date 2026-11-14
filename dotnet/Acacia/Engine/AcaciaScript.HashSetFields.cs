@@ -184,7 +184,7 @@ public abstract partial class AcaciaScript {
         where TKey : notnull
     {
         if (value == null)
-            return EncodeNullCollectionPayload();
+            return ScriptReferenceWireEncoding.NullPayload();
 
         var normalized = new System.Collections.Generic.Dictionary<TKey, TValue>(keyCodec.Comparer);
         foreach ((TKey key, TValue itemValue) in value)
@@ -223,7 +223,7 @@ public abstract partial class AcaciaScript {
         ScriptCollectionCodec<T> codec)
     {
         if (value == null)
-            return EncodeNullCollectionPayload();
+            return ScriptReferenceWireEncoding.NullPayload();
 
         var normalized = new System.Collections.Generic.HashSet<T>(value, codec.Comparer);
         var elements = new byte[normalized.Count][];
@@ -244,13 +244,6 @@ public abstract partial class AcaciaScript {
             element.CopyTo(payload, position);
             position += element.Length;
         }
-        return payload;
-    }
-
-    private static byte[] EncodeNullCollectionPayload()
-    {
-        byte[] payload = new byte[4];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, -1);
         return payload;
     }
 

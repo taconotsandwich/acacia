@@ -113,11 +113,17 @@ impl RuntimePlayBackend {
         // (`Model.fbx#node.acacia`) that is a registry reference, not a file. A
         // world carrying no instance is already its own expansion.
         let authored_scripts = if node_file.nodes.iter().any(|node| node.instance.is_some()) {
-            world_node::expand_project_instances(node_file, field_map.as_ref(), project_root)?
-                .0
-                .nodes
-                .iter()
-                .any(|node| !node.scripts.is_empty())
+            // Only whether any script survives matters here, not its keys.
+            world_node::expand_project_instances(
+                node_file,
+                field_map.as_ref(),
+                &acacia_scripting_core::ScriptReferenceFieldRegistry::default(),
+                project_root,
+            )?
+            .0
+            .nodes
+            .iter()
+            .any(|node| !node.scripts.is_empty())
         } else {
             node_file.nodes.iter().any(|node| !node.scripts.is_empty())
         };
@@ -230,10 +236,16 @@ impl RuntimePlayBackend {
                         PlayError::backend("node component registry is not registered")
                     })?;
                 let field_map = app.world.get_resource::<FieldMapResource>();
+                let script_fields = app
+                    .world
+                    .get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
+                    .map(|script_fields| script_fields.clone())
+                    .unwrap_or_default();
                 world_node::canonicalize_file(
                     node_file,
                     &registry,
                     field_map.as_deref(),
+                    &script_fields,
                     keep_scripts,
                     project_root,
                 )?

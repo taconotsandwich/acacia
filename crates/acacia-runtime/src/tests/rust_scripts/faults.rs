@@ -36,7 +36,7 @@ fn a_panicking_script_faults_at_its_entry_point_and_the_pass_continues() {
     PendingScriptFields::register(&mut app.world);
     let entity = app.world.spawn();
     let mut pending = PendingScriptFields::default();
-    let fields = acacia_scripting_core::field_tlv::encode_fields(&[]);
+    let fields = acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap();
     pending.insert_authored_fields_with_enabled(PANICKER.to_owned(), fields.clone(), true);
     pending.insert_authored_fields_with_enabled(SURVIVOR.to_owned(), fields, true);
     app.world.add_component(entity, pending);

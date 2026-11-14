@@ -1,0 +1,4 @@
+hints:
+  DataAssetManifest.g.cs
+  DataRegistration.g.cs
+diagnostics:

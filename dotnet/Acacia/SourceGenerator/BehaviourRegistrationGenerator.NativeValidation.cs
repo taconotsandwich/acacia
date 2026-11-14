@@ -156,7 +156,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            if (!InheritsFrom(symbol, BehaviourName))
+            if (!GeneratorTypes.InheritsFrom(symbol, BehaviourName))
             {
                 return null;
             }
@@ -166,33 +166,20 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
+            IAssemblySymbol consumer = ctx.SemanticModel.Compilation.Assembly;
             var violations = new List<NativeFieldViolationEntry>();
-            foreach (ISymbol member in symbol.GetMembers())
+            foreach (IFieldSymbol field in symbol.GetMembers().OfType<IFieldSymbol>())
             {
-                if (member is not IFieldSymbol field)
-                    continue;
-                if (field.IsStatic || field.IsConst)
-                    continue;
-
-                if (HasAttribute(field, "NonSerializedAttribute"))
-                    continue;
-                if (HasReferenceAttribute(field))
-                    continue;
-
-                bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute");
-
-                if (!isPublic && !hasSerializeField)
+                if (!GeneratorFields.IsSerialized(field, consumer) || HasReferenceAttribute(field))
                     continue;
 
                 if (IsFixedNativeField(field))
                     continue;
 
-                string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
+                string fullTypeName = field.Type.ClrName();
 
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                SerializableFieldInfo? info = ClassifySerializableField(field.Name, codeTypeName, fullTypeName, field.Type);
+                SerializableFieldInfo? info = ClassifySerializableField(consumer, field.Name, codeTypeName, fullTypeName, field.Type);
 
                 bool hasAggregateContract = IsSerializableAggregateType(field.Type) ||
                     GetCollectionAggregateRoles(field.Type).Count > 0;
@@ -218,7 +205,7 @@ namespace Acacia.SourceGenerator
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
             if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
                 symbol.IsAbstract ||
-                !InheritsFrom(symbol, BehaviourName) ||
+                !GeneratorTypes.InheritsFrom(symbol, BehaviourName) ||
                 IsUnsupportedScriptShape(symbol))
             {
                 return null;
@@ -226,8 +213,9 @@ namespace Acacia.SourceGenerator
 
             var sites = new List<NativeAggregateViolationSite>();
             Compilation compilation = ctx.SemanticModel.Compilation;
+            IAssemblySymbol consumer = compilation.Assembly;
             var referenceBuilder = new ReferenceModelBuilder(compilation);
-            foreach (IFieldSymbol field in GetSerializedScriptFields(symbol))
+            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer))
             {
                 Location fieldLocation = field.Locations.FirstOrDefault(
                     location => location.IsInSource) ?? classDecl.Identifier.GetLocation();
@@ -237,6 +225,7 @@ namespace Acacia.SourceGenerator
                     IsSerializableAggregateType(field.Type))
                 {
                     if (!TryAnalyzeAggregateType(
+                        consumer,
                         aggregateType,
                         collectionRole: false,
                         field.Name,
@@ -273,6 +262,7 @@ namespace Acacia.SourceGenerator
                 foreach (AggregateRoleInfo role in roles)
                 {
                     if (!TryAnalyzeAggregateType(
+                        consumer,
                         role.Type,
                         collectionRole: true,
                         field.Name + "." + role.Name,
@@ -307,7 +297,7 @@ namespace Acacia.SourceGenerator
                 if (roles.Count > 0 && rolesValid &&
                     TryGetFieldInitializerOperation(field, compilation, out IOperation? initializer) &&
                     initializer != null &&
-                    !TrySerializeDefaultOperation(initializer, field.Type, out _))
+                    !TrySerializeDefaultOperation(initializer, field.Type, descriptorValues: false, out _))
                 {
                     sites.Add(new NativeAggregateViolationSite(
                         field.Name,
@@ -336,7 +326,7 @@ namespace Acacia.SourceGenerator
                 return roles;
             }
 
-            if (IsListType(type, out ITypeSymbol? listElement) &&
+            if (GeneratorTypes.IsListType(type, out ITypeSymbol? listElement) &&
                 listElement is INamedTypeSymbol listAggregate &&
                 IsSerializableAggregateType(listAggregate))
             {
@@ -344,7 +334,7 @@ namespace Acacia.SourceGenerator
                 return roles;
             }
 
-            if (IsHashSetType(type, out ITypeSymbol? setElement) &&
+            if (GeneratorTypes.IsHashSetType(type, out ITypeSymbol? setElement) &&
                 setElement is INamedTypeSymbol setAggregate &&
                 IsSerializableAggregateType(setAggregate))
             {
@@ -352,7 +342,7 @@ namespace Acacia.SourceGenerator
                 return roles;
             }
 
-            if (IsDictionaryType(type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
+            if (GeneratorTypes.IsDictionaryType(type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
             {
                 if (keyType is INamedTypeSymbol keyAggregate &&
                     IsSerializableAggregateType(keyAggregate))
@@ -386,80 +376,6 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
-        private static PartialRequirementViolation? GetPartialRequirementViolation(GeneratorSyntaxContext ctx)
-        {
-            ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
-
-            if (classDecl.Modifiers.Any(SyntaxKind.PartialKeyword))
-            {
-                return null;
-            }
-
-            if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol)
-            {
-                return null;
-            }
-
-            if (symbol.IsAbstract)
-            {
-                return null;
-            }
-
-            if (!InheritsFrom(symbol, BehaviourName))
-            {
-                return null;
-            }
-
-            if (IsUnsupportedScriptShape(symbol))
-            {
-                return null;
-            }
-
-            var fields = new List<string>();
-            var seenNames = new HashSet<string>();
-            INamedTypeSymbol? current = symbol;
-            while (current != null && !IsExactEngineType(current, BehaviourName))
-            {
-                bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
-                foreach (ISymbol member in current.GetMembers())
-                {
-                    if (member is not IFieldSymbol field)
-                        continue;
-                    if (field.IsStatic || field.IsConst)
-                        continue;
-                    if (!seenNames.Add(field.Name))
-                        continue;
-                    if (HasAttribute(field, "NonSerializedAttribute"))
-                        continue;
-
-                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                    bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute");
-                    if (isDerived)
-                    {
-                        if (isPublic || (hasSerializeField && IsInheritedFieldAccessible(field)))
-                        {
-                            fields.Add(field.Name);
-                        }
-                    }
-                    else if (isPublic || hasSerializeField)
-                    {
-                        fields.Add(field.Name);
-                    }
-                }
-                current = current.BaseType;
-            }
-
-            if (fields.Count == 0)
-            {
-                return null;
-            }
-
-            return new PartialRequirementViolation(
-                symbol.Name,
-                fields,
-                classDecl.Identifier.GetLocation());
-        }
-
         private static UnsupportedScriptShapeViolation? GetUnsupportedScriptShapeViolation(GeneratorSyntaxContext ctx)
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
@@ -474,7 +390,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            if (!InheritsFrom(symbol, BehaviourName))
+            if (!GeneratorTypes.InheritsFrom(symbol, BehaviourName))
             {
                 return null;
             }

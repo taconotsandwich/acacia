@@ -1,10 +1,7 @@
-using System.Text;
-
 namespace Acacia.Engine;
 
 internal static partial class ScriptDispatchPacket
 {
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     [ThreadStatic]
     internal static Action? OverlayBeginForTests;
     [ThreadStatic]

@@ -19,6 +19,8 @@ namespace Acacia.SourceGenerator
             private readonly Dictionary<string, ReferenceTypeInfo> _builtTypes =
                 new Dictionary<string, ReferenceTypeInfo>(StringComparer.Ordinal);
             private readonly HashSet<string> _reported = new HashSet<string>(StringComparer.Ordinal);
+            private readonly Dictionary<IFieldSymbol, string> _unclosed =
+                new Dictionary<IFieldSymbol, string>(SymbolEqualityComparer.Default);
             private bool _isBuilding;
 
             public List<ReferenceViolation> Violations { get; } = new List<ReferenceViolation>();
@@ -26,6 +28,9 @@ namespace Acacia.SourceGenerator
             {
                 _compilation = compilation;
             }
+
+            /// <summary>The compilation the generated code is emitted into.</summary>
+            public Compilation Compilation => _compilation;
 
             public IReadOnlyList<ReferenceTypeInfo> ReferenceTypes
             {
@@ -53,7 +58,7 @@ namespace Acacia.SourceGenerator
                     return null;
                 }
 
-                string declaredType = DisplayType(roleType!);
+                string declaredType = roleType!.CanonicalName();
                 if (roleType!.TypeKind == TypeKind.Struct)
                 {
                     ReportStruct(declaredType, declaredType, SymbolLocation(roleType));
@@ -88,8 +93,9 @@ namespace Acacia.SourceGenerator
                         implementers,
                         consideredImplementers);
                 }
-                foreach (INamedTypeSymbol candidate in EnumerateCompilationTypes(
-                    _compilation.Assembly.GlobalNamespace).OrderBy(DisplayType, StringComparer.Ordinal))
+                foreach (INamedTypeSymbol candidate in EnumerateCompilationTypes(_compilation.Assembly.GlobalNamespace)
+                    .Concat(ForeignImplementationCandidates(roleType))
+                    .OrderBy(type => type.CanonicalName(), StringComparer.Ordinal))
                 {
                     foreach (INamedTypeSymbol constructed in ConstructImplementers(
                         field,
@@ -129,7 +135,9 @@ namespace Acacia.SourceGenerator
                 List<ReferenceImplementerInfo> implementers,
                 HashSet<string> consideredImplementers)
             {
-                string candidateName = DisplayType(candidate);
+                string candidateName = candidate.CanonicalName();
+                if (HasNameConflict(field, candidate, candidateName, implementers))
+                    return;
                 if (!consideredImplementers.Add(candidateName))
                     return;
                 if (candidate.TypeKind == TypeKind.Struct)
@@ -139,12 +147,12 @@ namespace Acacia.SourceGenerator
                 }
                 if (candidate.TypeKind != TypeKind.Class || candidate.IsAbstract || candidate.IsStatic)
                     return;
-                if (InheritsFrom(candidate, "Component"))
+                if (GeneratorTypes.InheritsFrom(candidate, "Component"))
                 {
                     ReportUnsupported(
                         field,
                         $"component implementation '{candidateName}' cannot use [Reference] object identity",
-                        SymbolLocation(candidate));
+                        SourceLocation(candidate));
                     return;
                 }
                 if (ContainsOpenType(candidate))
@@ -152,41 +160,33 @@ namespace Acacia.SourceGenerator
                     ReportUnsupported(
                         field,
                         $"generic implementation '{candidateName}' contains open or unbound type arguments",
-                        SymbolLocation(candidate));
+                        SourceLocation(candidate));
                     return;
                 }
-                if (!HasSerializableAttribute(candidate))
+                if (!GeneratorTypes.HasSerializableAttribute(candidate))
                 {
                     ReportUnsupported(
                         field,
                         $"concrete implementation '{candidateName}' must be [Serializable]",
-                        SymbolLocation(candidate));
+                        SourceLocation(candidate));
                     return;
                 }
 
-                bool isLocal = SymbolEqualityComparer.Default.Equals(
-                    candidate.ContainingAssembly,
-                    _compilation.Assembly);
-                if (!isLocal)
-                {
-                    ReportUnsupported(
-                        field,
-                        $"concrete implementation '{candidateName}' is defined outside this assembly and has no locally generated factory/layout",
-                        SymbolLocation(candidate));
-                    return;
-                }
-                if (!HasAccessibleParameterlessConstructor(candidate))
+                if (!GeneratorTypes.HasCallableParameterlessConstructor(candidate, _compilation))
                 {
                     ReportUnsupported(
                         field,
                         $"concrete implementation '{candidateName}' needs an accessible parameterless constructor for generated factories",
-                        SymbolLocation(candidate));
+                        SourceLocation(candidate));
                     return;
                 }
 
-                ulong typeId = XxHash64.Hash(Encoding.UTF8.GetBytes(candidateName));
-                implementers.Add(new ReferenceImplementerInfo(candidateName, typeId));
+                if (HasUnstorableForeignField(field, candidate, candidateName))
+                    return;
+
+                implementers.Add(new ReferenceImplementerInfo(candidateName, GeneratorTypes.TypeId(candidateName)));
                 _queuedTypes[candidate] = candidate;
+                _implementerNames[candidateName] = candidate;
             }
 
             private IEnumerable<INamedTypeSymbol> ConstructImplementers(
@@ -234,9 +234,9 @@ namespace Acacia.SourceGenerator
                     }
                     if (!complete)
                     {
-                        ReportUnsupported(
+                        ReportUnclosed(
                             field,
-                            $"generic implementation '{DisplayType(definition)}' for '{declaredType}' has type parameters that cannot be inferred from the closed contract",
+                            $"generic implementation '{definition.ClrName()}' for '{declaredType}' has type parameters that cannot be inferred from the closed contract",
                             SymbolLocation(definition));
                         yield break;
                     }
@@ -244,9 +244,9 @@ namespace Acacia.SourceGenerator
                         definitionChain,
                         substitutions))
                     {
-                        ReportUnsupported(
+                        ReportUnclosed(
                             field,
-                            $"generic implementation '{DisplayType(definition)}' cannot be constructed for closed contract '{declaredType}' because its generic constraints are not satisfied",
+                            $"generic implementation '{definition.ClrName()}' cannot be constructed for closed contract '{declaredType}' because its generic constraints are not satisfied",
                             SymbolLocation(definition));
                         yield break;
                     }
@@ -258,6 +258,17 @@ namespace Acacia.SourceGenerator
                         yield return constructed;
                     yield break;
                 }
+            }
+
+            /// <summary>
+            /// Reports a generic implementation of <paramref name="field"/>'s base that cannot be
+            /// closed from it, and keeps the first reason per field for the tree codecs.
+            /// </summary>
+            private void ReportUnclosed(IFieldSymbol field, string detail, Location location)
+            {
+                ReportUnsupported(field, detail, location);
+                if (!_unclosed.ContainsKey(field))
+                    _unclosed.Add(field, detail);
             }
 
             private static INamedTypeSymbol[] GenericDefinitionChain(

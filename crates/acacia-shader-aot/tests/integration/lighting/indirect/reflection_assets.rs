@@ -57,7 +57,11 @@ pub(super) fn packed_probes(
                 .into_owned()
         })
         .collect();
-    let payloads: Vec<_> = data.iter().map(ReflectionProbeData::encode).collect();
+    let payloads: Vec<_> = data
+        .iter()
+        .map(ReflectionProbeData::encode)
+        .collect::<Result<_, _>>()
+        .unwrap();
     let (scene_id, handles) =
         packed_assets::<ReflectionProbeData>(scene, source_path, &keys, &payloads, 17);
     for (handle, data) in handles.iter().zip(&data) {
@@ -142,9 +146,10 @@ pub(super) fn install_packed_assets<T: Asset>(
         keys: vec![source_path.into()],
         labels: Vec::new(),
     });
-    let catalog =
-        BinaryCatalog::from_bytes(&generate_catalog(&entries, core::slice::from_ref(&group)))
-            .unwrap();
+    let catalog = BinaryCatalog::from_bytes(
+        &generate_catalog(&entries, core::slice::from_ref(&group)).unwrap(),
+    )
+    .unwrap();
     let mut provider = PackedMemoryProvider::new();
     provider.insert_group(&group.file, encoded.into_bytes());
     let server = scene.world_mut().resource_mut::<AssetServer>();

@@ -114,7 +114,7 @@ namespace Acacia.Engine
         return null;
     }
 
-    private static ImmutableArray<Diagnostic> RunGeneratorForAcacia002(string source)
+    private static ImmutableArray<Diagnostic> RunGeneratorForUnsupportedFields(string source)
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
 
@@ -129,11 +129,11 @@ namespace Acacia.Engine
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
 
         return driver.GetRunResult().Diagnostics
-            .Where(d => d.Id == "ACACIA002")
+            .Where(d => d.Id == "ACASER001")
             .ToImmutableArray();
     }
 
-    private static ImmutableArray<Diagnostic> RunGeneratorForAcacia004(string source)
+    private static ImmutableArray<Diagnostic> RunGeneratorErrors(string source)
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
 
@@ -148,7 +148,7 @@ namespace Acacia.Engine
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
 
         return driver.GetRunResult().Diagnostics
-            .Where(d => d.Id == "ACACIA004")
+            .Where(d => d.Severity == DiagnosticSeverity.Error)
             .ToImmutableArray();
     }
 
@@ -322,13 +322,13 @@ partial class ToggleScript : AcaciaScript
     public bool IsActive;
 }
 ";
-        // A bool occupies a 1-byte (u8) fixed slot in the ECS field blob (the JSON
-        // is embedded as a verbatim C# string, so quotes appear doubled).
+        // A bool occupies a 1-byte (u8) fixed slot in the ECS field blob.
         string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
         Assert.NotNull(manifest);
-        Assert.Contains("IsActive", manifest);
-        Assert.Contains("\"\"rustType\"\":\"\"u8\"\"", manifest);
-        Assert.Contains("\"\"size\"\":1", manifest);
+        string json = SourceGeneratorTests.ExtractGeneratedConstString(manifest, "Json");
+        Assert.Contains("IsActive", json);
+        Assert.Contains("\"rustType\":\"u8\"", json);
+        Assert.Contains("\"size\":1", json);
     }
 
     [Fact]
@@ -348,7 +348,7 @@ partial class MixedScript : AcaciaScript
     }
 
     [Fact]
-    public void NativeField_UnsupportedSerializedField_ReportsAcacia002()
+    public void NativeField_UnsupportedSerializedField_ReportsAcaser001()
     {
         string source = FieldStubs + @"
 class BadScript : AcaciaScript
@@ -356,10 +356,11 @@ class BadScript : AcaciaScript
     public object BadField;
 }
 ";
-        var diagnostics = RunGeneratorForAcacia002(source);
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
         Assert.Single(diagnostics);
-        Assert.Equal("ACACIA002", diagnostics[0].Id);
-        Assert.Contains("BadField", diagnostics[0].GetMessage());
+        Assert.Equal("ACASER001", diagnostics[0].Id);
+        Assert.StartsWith("Field 'BadField' on 'BadScript' uses '", diagnostics[0].GetMessage());
+        Assert.Contains("which the ECS data layer cannot store: ", diagnostics[0].GetMessage());
         Assert.Contains("[NonSerialized]", diagnostics[0].GetMessage());
     }
 
@@ -376,8 +377,9 @@ partial class EnumScript : AcaciaScript
         // An enum occupies its underlying-type slot (int → i32, tag 1) in the blob.
         string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
         Assert.NotNull(manifest);
-        Assert.Contains("State", manifest);
-        Assert.Contains("\"\"rustType\"\":\"\"i32\"\"", manifest);
+        string json = SourceGeneratorTests.ExtractGeneratedConstString(manifest, "Json");
+        Assert.Contains("State", json);
+        Assert.Contains("\"rustType\":\"i32\"", json);
     }
 
     [Fact]
@@ -390,12 +392,12 @@ partial class EnumScript : AcaciaScript
     public MyState State;
 }
 ";
-        var diagnostics = RunGeneratorForAcacia002(source);
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
         Assert.Empty(diagnostics);
     }
 
     [Fact]
-    public void FixedField_SerializeFieldPrivate_InManifest_AccessorsEmitted()
+    public void FixedField_SerializeFieldPrivate_InManifest()
     {
         string source = FieldStubs + @"
 partial class PrivateFieldScript : AcaciaScript
@@ -407,30 +409,22 @@ partial class PrivateFieldScript : AcaciaScript
         string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
         Assert.NotNull(manifest);
         Assert.Contains("_hp", manifest);
-
-        // The field accessors are still emitted: the weaver rewrites in-class field
-        // reads/writes of a private serialized field through them.
-        string? accessors = RunGeneratorAndGetSource(source, "ScriptFieldAccessors.g.cs");
-        Assert.NotNull(accessors);
-        Assert.Contains("partial class PrivateFieldScript", accessors);
-        Assert.Contains("internal int __acacia_get__hp() => _hp;", accessors);
-        Assert.Contains("internal void __acacia_set__hp(int value) => _hp = value;", accessors);
     }
 
     [Fact]
-    public void NativeField_PrivateSerializedFieldOnNonPartialClass_ReportsAcacia004()
+    public void NativeField_PrivateSerializedFieldOnNonPartialClass_IsSerialized()
     {
         string source = FieldStubs + @"
-class BadPrivateFieldScript : AcaciaScript
+class PlainPrivateFieldScript : AcaciaScript
 {
     [SerializeField] private int _hp;
 }
 ";
-        var diagnostics = RunGeneratorForAcacia004(source);
-        Assert.Single(diagnostics);
-        Assert.Equal("ACACIA004", diagnostics[0].Id);
-        Assert.Contains("BadPrivateFieldScript", diagnostics[0].GetMessage());
-        Assert.Contains("_hp", diagnostics[0].GetMessage());
+        // Nothing is generated inside a script class, so it does not have to be partial.
+        Assert.Empty(RunGeneratorErrors(source));
+        string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
+        Assert.NotNull(manifest);
+        Assert.Contains("_hp", manifest);
     }
 
     [Fact]
@@ -459,7 +453,7 @@ partial class SafeScript : AcaciaScript
     public string Label;
 }
 ";
-        var diagnostics = RunGeneratorForAcacia002(source);
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
         Assert.Empty(diagnostics);
     }
 
@@ -472,21 +466,16 @@ partial class AssetSpawner : AcaciaScript
     [SerializeField] private AssetRef<NodeAsset> _node_asset;
 }
 ";
-        var diagnostics = RunGeneratorForAcacia002(source);
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
         Assert.Empty(diagnostics);
 
         // An AssetRef<T> is a 16-byte GUID fixed slot (tag 17) in the ECS field blob.
         string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
         Assert.NotNull(manifest);
-        Assert.Contains("_node_asset", manifest);
-        Assert.Contains("[u8; 16]", manifest);
-        Assert.Contains("\"\"typeTag\"\":17", manifest);
-
-        string? accessors = RunGeneratorAndGetSource(source, "ScriptFieldAccessors.g.cs");
-        Assert.NotNull(accessors);
-        Assert.Contains("partial class AssetSpawner", accessors);
-        Assert.Contains("internal global::Acacia.Engine.AssetRef<global::Acacia.Engine.NodeAsset> __acacia_get__node_asset() => _node_asset;", accessors);
-        Assert.Contains("internal void __acacia_set__node_asset(global::Acacia.Engine.AssetRef<global::Acacia.Engine.NodeAsset> value) => _node_asset = value;", accessors);
+        string json = SourceGeneratorTests.ExtractGeneratedConstString(manifest, "Json");
+        Assert.Contains("_node_asset", json);
+        Assert.Contains("[u8; 16]", json);
+        Assert.Contains("\"typeTag\":17", json);
     }
 
     [Fact]

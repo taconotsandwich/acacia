@@ -33,6 +33,7 @@ dimension-3d = ["acacia-ecs/dimension-3d"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false, optional = true }
+acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }

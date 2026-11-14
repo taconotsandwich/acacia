@@ -29,7 +29,7 @@ public static partial class Assets
                 throw new InvalidOperationException(
                     NativeErrors.Describe($"Asset key lookup failed for '{key}'", status));
         }
-        AssetId id = RequireAssetId(AssetId.From(UuidConvert.FromBigEndian(idBytes)), nameof(key));
+        AssetId id = RequireAssetId(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))), nameof(key));
         string actualType = GetCatalogType(id)
             ?? throw new InvalidOperationException($"Asset key '{key}' resolved to an unknown asset '{id}'.");
         bool compatible = AssetSlot<T>.AssetServer is not null

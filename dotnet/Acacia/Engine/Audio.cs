@@ -40,7 +40,7 @@ public static partial class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
-        AudioGuards.RequireFinite(position, nameof(position));
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
         AudioGuards.RequirePlayOptions(options, nameof(options));
 
         unsafe
@@ -73,7 +73,7 @@ public static partial class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
-        AudioGuards.RequireFinite(position, nameof(position));
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
         AudioGuards.RequirePlayOptions(options, nameof(options));
 
         unsafe
@@ -139,7 +139,7 @@ public static partial class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
-        AudioGuards.RequireFinite(position, nameof(position));
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
         AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         var source = CreateRuntimeSource3D(sound);
         source.Transform3D.WorldPosition = position;
@@ -178,7 +178,7 @@ public static partial class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
-        AudioGuards.RequireFinite(position, nameof(position));
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
         AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         var source = CreateRuntimeSource2D(sound);
         source.Transform2D.LocalPosition = position;

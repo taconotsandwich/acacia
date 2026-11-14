@@ -114,6 +114,7 @@ impl FieldMapResource {
             instance_id: mint_field_map_instance_id(),
             entries: HashMap::new(),
             name_to_id: HashMap::new(),
+            former_script_names: HashMap::new(),
             canonical_names_sealed: false,
             reference_types: BTreeMap::new(),
             reference_name_to_id: HashMap::new(),
@@ -201,6 +202,15 @@ impl FieldMapResource {
     pub fn register_name(&mut self, name: String, type_id: u64) {
         if !self.canonical_names_sealed {
             self.name_to_id.insert(name, type_id);
+        }
+    }
+
+    /// Register `former` as a former name of the script named `current`, so
+    /// [`Self::current_script_name`] resolves it. Ignored once the paired
+    /// metadata sealed the names, like [`Self::register_name`].
+    pub fn register_former_script_name(&mut self, former: String, current: String) {
+        if !self.canonical_names_sealed {
+            self.former_script_names.insert(former, current);
         }
     }
 

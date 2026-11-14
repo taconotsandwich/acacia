@@ -1,3 +1,5 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine;
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
@@ -20,6 +22,7 @@ public enum ColorSpaceMode
 #endif
 
 /// <summary>Project-wide player configuration contributed by enabled engine packages.</summary>
+[IgnoreUnknownKeys]
 [ProjectSettings("player")]
 public class PlayerSettings : AcaciaData
 {

@@ -463,7 +463,7 @@ fn fixture_asset_for_variable(variable_id: u128) -> acacia_graph_view::GraphView
             size: [190.0, 80.0],
         }],
     };
-    let bytes = acacia_binary::typed_payload::encode(GraphView::TYPE_NAME, &payload);
+    let bytes = acacia_binary::typed_payload::encode(GraphView::TYPE_NAME, &payload).unwrap();
     decode_graph_view_asset(&bytes).expect("fixture GraphView payload is valid")
 }
 
