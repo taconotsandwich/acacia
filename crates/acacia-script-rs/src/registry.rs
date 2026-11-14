@@ -483,7 +483,7 @@ impl NativeScriptRegistry {
                 .iter()
                 .filter(|field| !field.former_names.is_empty())
                 .map(|field| {
-                    let former = field.former_names.iter().map(|name| (*name).to_owned());
+                    let former = field.former_names.iter().map(|name| String::from(*name));
                     (field.name.clone(), former.collect())
                 })
                 .collect();

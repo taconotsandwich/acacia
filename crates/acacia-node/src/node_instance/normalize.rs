@@ -319,7 +319,7 @@ fn normalize_script_collection(
         .filter_map(|name| {
             normalizer
                 .current_script_name(name)
-                .map(|current| (name.clone(), current.to_owned()))
+                .map(|current| (name.clone(), alloc::string::String::from(current)))
         })
         .collect::<Vec<_>>();
     for (former, current) in renames {
@@ -357,10 +357,10 @@ fn rename_removed_scripts(
             if let acacia_binary::Value::String(name) = name
                 && let Some(current) = normalizer.current_script_name(name)
             {
-                *name = current.to_owned();
+                *name = alloc::string::String::from(current);
             }
             name.as_str()
-                .is_none_or(|name| seen.insert(name.to_owned()))
+                .is_none_or(|name| seen.insert(alloc::string::String::from(name)))
         });
     }
 }
