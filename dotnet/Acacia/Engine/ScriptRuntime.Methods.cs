@@ -1,6 +1,20 @@
 namespace Acacia.Engine;
 
 /// <summary>
+/// How a script type name matched a method table. The values are the native
+/// <c>ScriptMethodMatch</c> values, so the timeline binder compares both languages directly.
+/// </summary>
+internal enum ScriptMethodMatch : uint
+{
+    None = 0,
+    FullName = 1,
+    SimpleName = 2,
+
+    /// <summary>More than one script type owns the simple name; only their full names resolve.</summary>
+    SharedSimpleName = 3,
+}
+
+/// <summary>
 /// The methods a script type lets a timeline method-call clip fire: its parameterless void
 /// methods, by name, as the source generator listed them.
 /// </summary>
@@ -57,11 +71,26 @@ public static partial class ScriptRuntime
                 : table;
     }
 
+    /// <summary>
+    /// Match <paramref name="typeName"/> against the full names, then the simple names.
+    /// <paramref name="table"/> is set for <see cref="ScriptMethodMatch.FullName"/> and
+    /// <see cref="ScriptMethodMatch.SimpleName"/> only.
+    /// </summary>
+    internal static ScriptMethodMatch MatchScriptMethods(string typeName, out ScriptMethodTable? table)
+    {
+        if (s_methodTablesByFullName.TryGetValue(typeName, out table))
+            return ScriptMethodMatch.FullName;
+        if (!s_methodTablesBySimpleName.TryGetValue(typeName, out table))
+            return ScriptMethodMatch.None;
+        return table is null ? ScriptMethodMatch.SharedSimpleName : ScriptMethodMatch.SimpleName;
+    }
+
     /// <summary>The table registered under a full name, else under an unshared simple name.</summary>
-    internal static ScriptMethodTable? FindScriptMethods(string typeName) =>
-        s_methodTablesByFullName.TryGetValue(typeName, out ScriptMethodTable? table)
-            ? table
-            : s_methodTablesBySimpleName.GetValueOrDefault(typeName);
+    internal static ScriptMethodTable? FindScriptMethods(string typeName)
+    {
+        MatchScriptMethods(typeName, out ScriptMethodTable? table);
+        return table;
+    }
 
     private static void ClearScriptMethods()
     {

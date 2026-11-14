@@ -26,9 +26,35 @@ public sealed class MethodCallBinderTests : IDisposable
     private const string SimpleName = "LevelEvents";
     private const string FullName = "Game.Events.LevelEvents";
 
-    public MethodCallBinderTests() => ScriptRuntime.ClearManagedScriptFactories();
+    private const string RustName = "game::LevelEvents";
+    private const ulong RustScriptType = 42;
+    private static readonly EntityRef Target = new(new Entity { Bits = 7 });
 
-    public void Dispose() => ScriptRuntime.ClearManagedScriptFactories();
+    private readonly List<(ulong Entity, ulong ScriptType, string Method)> _nativeCalls = [];
+    private StatusCode _nativeStatus = StatusCode.Ok;
+
+    public MethodCallBinderTests()
+    {
+        ScriptRuntime.ClearManagedScriptFactories();
+        NativeScriptMethods.Lookup = static (_, _) => default;
+        NativeScriptMethods.Invoke = (entity, scriptType, method) =>
+        {
+            _nativeCalls.Add((entity.Bits, scriptType, method));
+            return _nativeStatus;
+        };
+    }
+
+    public void Dispose()
+    {
+        ScriptRuntime.ClearManagedScriptFactories();
+        NativeScriptMethods.Reset();
+    }
+
+    /// <summary>Rust tables that own <paramref name="typeName"/> with the given match kind and a <c>Fire</c> method.</summary>
+    private static void RegisterRust(string typeName, ScriptMethodMatch match) =>
+        NativeScriptMethods.Lookup = (name, method) => name == typeName
+            ? new NativeMethodTarget(match, match is ScriptMethodMatch.FullName or ScriptMethodMatch.SimpleName ? RustScriptType : 0, method == "Fire")
+            : default;
 
     private static void Register(string fullName, Action<MethodCallTargetScript>? fire = null) =>
         ScriptRuntime.RegisterScriptMethods<MethodCallTargetScript>(SimpleName, fullName, method => method switch
@@ -37,9 +63,11 @@ public sealed class MethodCallBinderTests : IDisposable
             _ => null,
         });
 
-    private static InvalidOperationException Enter(string typeName, string methodName) =>
-        Assert.Throws<InvalidOperationException>(() =>
-            new MethodCallBinder().OnClipEnter(default, MethodCallClip("clip", 0f, typeName, methodName)));
+    private static InvalidOperationException Enter(string typeName, string methodName, EntityRef entity = default) =>
+        Assert.Throws<InvalidOperationException>(() => Fire(typeName, methodName, entity));
+
+    private static void Fire(string typeName, string methodName, EntityRef entity) =>
+        new MethodCallBinder().OnClipEnter(entity, MethodCallClip("clip", 0f, typeName, methodName));
 
     [Fact]
     public void NonMethodCallClip_Throws()
@@ -117,5 +145,66 @@ public sealed class MethodCallBinderTests : IDisposable
 
         Assert.Same(script, Assert.Single(fired));
         Assert.Throws<InvalidOperationException>(() => table.Invoke(script, "Missing"));
+    }
+
+    [Theory]
+    [InlineData(RustName, true)]
+    [InlineData(SimpleName, false)]
+    public void RustScript_ResolvesWhenNoCSharpScriptOwnsTheName(string typeName, bool fullName)
+    {
+        RegisterRust(typeName, fullName ? ScriptMethodMatch.FullName : ScriptMethodMatch.SimpleName);
+
+        Fire(typeName, "Fire", Target);
+
+        Assert.Equal((7UL, RustScriptType, "Fire"), Assert.Single(_nativeCalls));
+    }
+
+    [Fact]
+    public void SimpleNameOwnedByBothLanguages_IsNotResolvable()
+    {
+        Register(FullName);
+        RegisterRust(SimpleName, ScriptMethodMatch.SimpleName);
+
+        Assert.Contains("is not resolvable", Enter(SimpleName, "Fire", Target).Message);
+        Assert.Empty(_nativeCalls);
+    }
+
+    [Fact]
+    public void SharedRustSimpleName_IsNotResolvable()
+    {
+        RegisterRust(SimpleName, ScriptMethodMatch.SharedSimpleName);
+
+        Assert.Contains("is not resolvable", Enter(SimpleName, "Fire", Target).Message);
+        Assert.Empty(_nativeCalls);
+    }
+
+    [Fact]
+    public void CSharpFullName_SkipsTheRustLookup()
+    {
+        Register(FullName);
+        NativeScriptMethods.Lookup = static (_, _) => throw new InvalidOperationException("Rust lookup ran.");
+
+        Assert.Contains("target is empty", Enter(FullName, "Fire").Message);
+    }
+
+    [Fact]
+    public void RustScript_UnknownMethodOrEmptyTarget_DoesNotInvoke()
+    {
+        RegisterRust(RustName, ScriptMethodMatch.FullName);
+
+        Assert.Contains("is not resolvable", Enter(RustName, "Missing", Target).Message);
+        Assert.Contains("target is empty", Enter(RustName, "Fire").Message);
+        Assert.Empty(_nativeCalls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RustScript_MissingOnTarget_ReportsTheComponent(bool entityDead)
+    {
+        RegisterRust(RustName, ScriptMethodMatch.FullName);
+        _nativeStatus = entityDead ? StatusCode.EntityDead : StatusCode.ComponentNotFound;
+
+        Assert.Contains($"does not have a '{RustName}' component", Enter(RustName, "Fire", Target).Message);
     }
 }

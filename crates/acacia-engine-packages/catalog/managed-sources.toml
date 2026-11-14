@@ -826,6 +826,7 @@ files = [
   "Timeline/Generated/TrackTypeIds.g.cs",
   "Timeline/ITrackBinder.cs",
   "Timeline/MethodCallBinder.cs",
+  "Timeline/NativeScriptMethods.cs",
   "Timeline/PlaybackState.cs",
   "Timeline/TimelineActivationClip.cs",
   "Timeline/TimelineAdvancedBinders.cs",
