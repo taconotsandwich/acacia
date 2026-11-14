@@ -99,7 +99,7 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
         &mut app,
         canvas,
         export,
-        acacia_ui_api::UiActionKind::Command,
+        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
     );
     assert!(matches!(
         app.world.resource::<EditorPlatform>().requests.as_slice(),

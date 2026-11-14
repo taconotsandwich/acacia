@@ -28,6 +28,12 @@ pub struct DomNode {
     /// The authored `style` attribute, parsed once when the document was
     /// compiled.
     pub inline_style: Vec<Declaration>,
+    /// The events this element asked to hear from its descendants, one bit
+    /// per event id.
+    pub on_events: u32,
+    /// The events that go no further up than this element, one bit per event
+    /// id.
+    pub stop_events: u32,
     pub parent: Option<u32>,
     /// Element and text children in source order.
     pub children: Vec<u32>,
@@ -43,6 +49,8 @@ impl DomNode {
             local_id: None,
             attributes: Vec::new(),
             inline_style: Vec::new(),
+            on_events: 0,
+            stop_events: 0,
             parent: None,
             children: Vec::new(),
         }

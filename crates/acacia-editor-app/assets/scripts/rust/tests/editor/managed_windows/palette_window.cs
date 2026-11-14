@@ -16,12 +16,12 @@ public sealed class PaletteWindow : EditorWindow
         gui.Load("assets/editor/Palette.html");
         gui.OnAction("palette-apply", action =>
         {
-            if (action.Kind == UiActionKind.Click && gui.Presentation.TryFindElement("palette-status", out var status))
+            if (action.Is(UiEventId.Click) && gui.Presentation.TryFindElement("palette-status", out var status))
                 gui.Presentation.TrySetText(status, "applied");
         });
         gui.OnAction("palette-new", action =>
         {
-            if (action.Kind == UiActionKind.Click)
+            if (action.Is(UiEventId.Click))
                 EditorWindows.OpenNew<PaletteWindow>();
         });
     }

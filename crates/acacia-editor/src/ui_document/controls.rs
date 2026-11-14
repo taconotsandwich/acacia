@@ -16,10 +16,12 @@
 //!
 //! [`edit_ui_element_field`]: super::edit_ui_element_field
 
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation};
+use acacia_ui_api::{
+    UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation, UiPropertyId,
+};
 use acacia_ui_compiler::{
-    CompiledBindingKind, CompiledBindingTarget, UiAuthoredElementRole, UiComponentDescription,
-    UiDocumentDescription, UiSourceDocument, authored_element_role,
+    CompiledBindingKind, UiAuthoredElementRole, UiComponentDescription, UiDocumentDescription,
+    UiSourceDocument, authored_element_role, binding_attribute,
 };
 
 use super::UiElementTemplateRegistry;
@@ -94,7 +96,7 @@ pub enum UiControlSubject {
     Parameter,
     /// A binding, on the facet it drives. The value is the name the binding
     /// reads, not the value that name carries.
-    Binding(CompiledBindingTarget),
+    Binding(UiPropertyId),
 }
 
 /// One value an author edits on one element, and the edit that applies it.
@@ -181,7 +183,9 @@ pub fn ui_element_controls(
     }
 
     for (target, kind) in described.bindable() {
-        let attribute = target.attribute();
+        let Some(attribute) = binding_attribute(target) else {
+            continue;
+        };
         controls.push(UiElementControl {
             label: label(attribute.trim_start_matches("data-bind-")),
             field: format!("attr:{attribute}"),

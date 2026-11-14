@@ -11,10 +11,12 @@
 
 use acacia_api_desc::DescriptorKey;
 use acacia_core::Asset;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId};
+use acacia_ui_api::{
+    UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId, UiPropertyId,
+};
 use acacia_ui_core::compiled::{
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledBindingTarget,
-    CompiledUiDocument, CompiledUiDocumentError,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledUiDocument,
+    CompiledUiDocumentError,
 };
 
 use crate::compile::{compile_ui_document, compile_ui_source};
@@ -220,7 +222,7 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     );
     assert_eq!(package_element.package, 0, "it needs the one package");
 
-    let previewed_bindings: Vec<(&str, CompiledBindingTarget)> = description
+    let previewed_bindings: Vec<(&str, UiPropertyId)> = description
         .bindings()
         .iter()
         .map(|binding| (binding.name.as_str(), binding.target))
@@ -228,8 +230,8 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     assert_eq!(
         previewed_bindings,
         [
-            ("status", CompiledBindingTarget::Text),
-            ("health", CompiledBindingTarget::Value),
+            ("status", UiPropertyId::TEXT),
+            ("health", UiPropertyId::VALUE),
         ]
     );
 
@@ -261,14 +263,14 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     assert_eq!(previewed_slots, shipped_slots);
     assert_eq!(mounted_slots, shipped_slots);
 
-    let driven: Vec<CompiledBindingTarget> = mounted
+    let driven: Vec<UiPropertyId> = mounted
         .bindings()
         .iter()
         .map(|binding| binding.target)
         .collect();
     assert_eq!(
         driven,
-        [CompiledBindingTarget::Text, CompiledBindingTarget::Value],
+        [UiPropertyId::TEXT, UiPropertyId::VALUE],
         "the elements the preview said the slots drive are the elements the mount drives"
     );
 }

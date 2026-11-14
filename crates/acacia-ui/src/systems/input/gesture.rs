@@ -106,6 +106,7 @@ impl Contact {
             delta_x: 0.0,
             delta_y: 0.0,
             pressure: acacia_ui_api::UiUnitScalar::ZERO,
+            click_count: 1,
         }
     }
 }
@@ -267,16 +268,16 @@ fn update_pinch(
         .pointers
         .map(|pointer| gestures.contact(pointer).filter(|_| frame.is_held(pointer)));
     let [Some(first), Some(second)] = held else {
-        let kind = if node_accepts_input(state, pinch.node) {
-            UiActionKind::PinchEnd
+        let phase = if node_accepts_input(state, pinch.node) {
+            UiEventPhase::End
         } else {
-            UiActionKind::PinchCancel
+            UiEventPhase::Cancel
         };
-        finish_pinch(state, stream, frame, gestures, kind);
+        finish_pinch(state, stream, frame, gestures, phase);
         return;
     };
     if !node_accepts_input(state, pinch.node) {
-        finish_pinch(state, stream, frame, gestures, UiActionKind::PinchCancel);
+        finish_pinch(state, stream, frame, gestures, UiEventPhase::Cancel);
         return;
     }
     let (distance, angle, center) = pair_geometry(first, second);
@@ -310,7 +311,7 @@ fn update_pinch(
                 stream.as_deref_mut(),
                 frame,
                 gestures,
-                UiActionKind::PanCancel,
+                UiEventPhase::Cancel,
             );
         }
         publish(
@@ -318,7 +319,7 @@ fn update_pinch(
             frame,
             state,
             pinch.node,
-            UiActionKind::PinchStart,
+            UiEventId::Pinch.at(UiEventPhase::Start),
             UiActionPayloadData::Pinch(reported),
         );
         return;
@@ -338,7 +339,7 @@ fn update_pinch(
         frame,
         state,
         pinch.node,
-        UiActionKind::Pinch,
+        UiEventId::Pinch.at(UiEventPhase::Update),
         UiActionPayloadData::Pinch(reported),
     );
 }
@@ -377,7 +378,7 @@ fn finish_pinch(
     stream: Option<&mut UiActionStream>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
-    kind: UiActionKind,
+    phase: UiEventPhase,
 ) {
     let Some(pinch) = gestures.pinch.take() else {
         return;
@@ -391,7 +392,7 @@ fn finish_pinch(
             frame,
             state,
             pinch.node,
-            kind,
+            UiEventId::Pinch.at(phase),
             UiActionPayloadData::Pinch(pinch.reported),
         );
     }
@@ -412,14 +413,14 @@ fn update_pan(
         return None;
     };
     if !node_accepts_input(state, pan.node) {
-        finish_pan(state, stream, frame, gestures, UiActionKind::PanCancel);
+        finish_pan(state, stream, frame, gestures, UiEventPhase::Cancel);
         return None;
     }
     let held = gestures
         .contact(pan.pointer)
         .filter(|_| frame.is_held(pan.pointer));
     let (Some(contact), Some(pointer)) = (held, frame.pointer(pan.pointer)) else {
-        finish_pan(state, stream, frame, gestures, UiActionKind::PanEnd);
+        finish_pan(state, stream, frame, gestures, UiEventPhase::End);
         return None;
     };
     let delta = contact.permitted(pointer.delta);
@@ -431,8 +432,8 @@ fn update_pan(
         frame,
         state,
         pan.node,
-        UiActionKind::Pan,
-        UiActionPayloadData::Pan(pointer_facts(&pointer, UiPointerButton::None, delta)),
+        UiEventId::Pan.at(UiEventPhase::Update),
+        UiActionPayloadData::Pointer(pointer_facts(&pointer, UiPointerButton::None, delta)),
     );
     Some((pan.node, delta))
 }
@@ -469,18 +470,18 @@ fn start_pan(
         frame,
         state,
         contact.node,
-        UiActionKind::PanStart,
-        UiActionPayloadData::Pan(contact.resting_facts(UiPointerButton::None)),
+        UiEventId::Pan.at(UiEventPhase::Start),
+        UiActionPayloadData::Pointer(contact.resting_facts(UiPointerButton::None)),
     );
 }
 
-/// Report the pan's last position under `kind` and stop following it.
+/// Report the pan's last position as its `phase` and stop following it.
 fn finish_pan(
     state: &MountedUiInstance,
     stream: Option<&mut UiActionStream>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
-    kind: UiActionKind,
+    phase: UiEventPhase,
 ) {
     let Some(pan) = gestures.pan.take() else {
         return;
@@ -494,8 +495,8 @@ fn finish_pan(
         frame,
         state,
         pan.node,
-        kind,
-        UiActionPayloadData::Pan(contact.resting_facts(UiPointerButton::None)),
+        UiEventId::Pan.at(phase),
+        UiActionPayloadData::Pointer(contact.resting_facts(UiPointerButton::None)),
     );
 }
 
@@ -529,12 +530,12 @@ fn close_contacts(
         {
             continue;
         }
-        push_ui_action(
+        push_ui_event(
             stream.as_deref_mut(),
             frame.canvas,
             UiActionSource::new(state, contact.node),
             frame.window,
-            UiActionKind::Tap,
+            UiEventId::Click.at(UiEventPhase::End),
             frame.modifiers,
             UiActionPayloadData::Pointer(contact.resting_facts(UiPointerButton::Primary)),
         );
@@ -560,15 +561,15 @@ fn publish(
     frame: &RoutedFrame<'_>,
     state: &MountedUiInstance,
     node: u32,
-    kind: UiActionKind,
+    key: UiEventKey,
     payload: UiActionPayloadData,
 ) {
-    push_ui_action(
+    push_ui_event(
         stream,
         frame.canvas,
         UiActionSource::new(state, node),
         frame.window,
-        kind,
+        key,
         frame.modifiers,
         payload,
     );

@@ -14,8 +14,8 @@
 use std::sync::Arc;
 
 use crate::mounted::compiled::{UiItemBinding, UiItemTemplate, UiTextSlot};
-use acacia_ui_api::UiCollectionId;
-use acacia_ui_core::{CompiledBindingTarget, CompiledItemSource};
+use acacia_ui_api::{UiCollectionId, UiPropertyId};
+use acacia_ui_core::CompiledItemSource;
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder, computed_to_taffy};
 
 use super::collection::{ProjectedItem, UiCollectionRecord, UiProjection};
@@ -481,11 +481,11 @@ fn item_value(
     match binding.source {
         CompiledItemSource::Field(field) => record.field(field).cloned(),
         CompiledItemSource::Key => Some(match binding.target {
-            CompiledBindingTarget::SelectedKey => UiBindingValue::CollectionKey(record.key.clone()),
+            UiPropertyId::SELECTED_KEY => UiBindingValue::CollectionKey(record.key.clone()),
             _ => UiBindingValue::Text(key_text(&record.key)),
         }),
         CompiledItemSource::Index => Some(match binding.target {
-            CompiledBindingTarget::SelectedIndex => UiBindingValue::Integer(position as i64),
+            UiPropertyId::SELECTED_INDEX => UiBindingValue::Integer(position as i64),
             _ => UiBindingValue::Text(position.to_string()),
         }),
     }

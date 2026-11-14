@@ -1,7 +1,8 @@
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId,
-    UiLengthPercentage, UiPointerButton, UiStyleValue, UiStyleValueData, UiValue, UiValueData,
+    UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
+    UiLengthPercentage, UiPointerButton, UiPropertyId, UiPropertyValue, UiPropertyValueData,
+    UiValue, UiValueData,
 };
 use acacia_ui_controls::{
     pointer::{Effect, Event, PointerGesture, Policy},
@@ -129,19 +130,21 @@ impl Slider {
             if !self.edit.editing || self.edit.target != context.target {
                 return None;
             }
-            return Some(match event.kind() {
-                UiActionKind::TextChanged => {
+            return Some(match event.what() {
+                (UiEventId::Change, UiEventPhase::End)
+                    if event.changed() == Some(UiPropertyId::TEXT) =>
+                {
                     self.draft = event.text()?.into();
                     ValueEffect::default()
                 }
-                UiActionKind::Submit | UiActionKind::Blur => {
-                    if event.kind() == UiActionKind::Submit {
+                (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End) => {
+                    if event.what() == (UiEventId::Submit, UiEventPhase::End) {
                         self.focus = Some(self.id.into());
                     }
                     self.edit
                         .transition(ValueEvent::Submit(&self.draft), context)
                 }
-                UiActionKind::Cancel => {
+                (UiEventId::Submit, UiEventPhase::Cancel) => {
                     self.focus = Some(self.id.into());
                     self.edit.transition(ValueEvent::CloseInput, context)
                 }
@@ -152,12 +155,12 @@ impl Slider {
             return None;
         }
         if matches!(
-            event.kind(),
-            UiActionKind::PointerCancel | UiActionKind::Unmounted
+            event.what(),
+            (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
         ) {
             return self.cancel(context);
         }
-        if event.kind() == UiActionKind::ValueChanged {
+        if event.changed() == Some(UiPropertyId::VALUE) {
             if self.cancelled || self.edit.editing {
                 return Some(ValueEffect::default());
             }
@@ -185,8 +188,10 @@ impl Slider {
             return None;
         };
         let point = [pointer.window_x, pointer.window_y];
-        match event.kind() {
-            UiActionKind::PointerDown if pointer.button == UiPointerButton::Primary => {
+        match event.what() {
+            (UiEventId::Press, UiEventPhase::Start)
+                if pointer.button == UiPointerButton::Primary =>
+            {
                 self.cancelled = false;
                 self.clicked = false;
                 self.capture = Some((event.source(), event.window()));
@@ -204,7 +209,7 @@ impl Slider {
                         .transition(ValueEvent::Begin(context.value), context),
                 )
             }
-            UiActionKind::PointerMove if self.edit.dragging => {
+            (UiEventId::Hover, UiEventPhase::Update) if self.edit.dragging => {
                 if point != self.press_point {
                     self.hold_value = false;
                 }
@@ -212,7 +217,7 @@ impl Slider {
                     .transition(Event::Move, context.target, point, true, Policy::DOCK);
                 Some(ValueEffect::default())
             }
-            UiActionKind::PointerUp if pointer.button == UiPointerButton::Primary => {
+            (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
                 self.clicked = self.gesture.transition(
                     Event::Release,
                     context.target,
@@ -226,7 +231,7 @@ impl Slider {
                 self.cancelled = false;
                 Some(self.edit.transition(ValueEvent::Release, context))
             }
-            UiActionKind::Click if self.clicked => {
+            (UiEventId::Click, UiEventPhase::End) if self.clicked => {
                 self.clicked = false;
                 let double = self.last_click.take().is_some_and(|(previous, origin)| {
                     (0.0..=0.5).contains(&(now - previous))
@@ -326,10 +331,10 @@ pub fn paint_value(
     let fraction = acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, value);
     for (suffix, property) in [("fill", "width"), ("knob", "left")] {
         if let Some(element) = element(&format!("{id}-{suffix}")) {
-            commands.set_style(
+            commands.set(
                 element,
                 acacia_ui::longhand_id(property).unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::percent(fraction * 100.0),
                 )),
             );

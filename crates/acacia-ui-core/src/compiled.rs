@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 
 pub use binding::{
     CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface,
-    CompiledBindingTarget,
+    binding_attribute, binding_attributes, binding_selection_mode, bound_property,
 };
 pub use collection::{
     CompiledCollectionField, CompiledCollectionView, CompiledItemBinding, CompiledItemSource,
@@ -55,7 +55,13 @@ pub use text::{CompiledTextSlot, writable_text_slot};
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 1;
+///
+/// Adding a longhand does not change it: a declaration is stored under its
+/// property identifier, so documents written before the longhand existed still
+/// read. Changing how an existing declaration is stored does, and
+/// `compiled/declarations.txt` is what notices. A binding names what it drives
+/// by property identifier for the same reason.
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 4;
 
 /// The tables a compiled document is made of.
 ///

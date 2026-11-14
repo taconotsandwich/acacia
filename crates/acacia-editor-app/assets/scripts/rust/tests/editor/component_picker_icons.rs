@@ -173,8 +173,8 @@ fn component_picker_refreshes_project_icon_handles_after_virtual_scrolling() {
             .write_style(
                 view,
                 acacia_ui::longhand_id("height").unwrap(),
-                &acacia_ui_api::UiStyleValue::new(
-                    acacia_ui_api::UiStyleValueData::LengthPercentage(
+                &acacia_ui_api::UiPropertyValue::new(
+                    acacia_ui_api::UiPropertyValueData::LengthPercentage(
                         acacia_ui_api::UiLengthPercentage::px(60.0),
                     ),
                 ),

@@ -31,6 +31,8 @@ pub(crate) fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocum
                         })
                         .collect(),
                     inline_style: node.inline_style.clone(),
+                    on_events: node.on_events,
+                    stop_events: node.stop_events,
                     children: node
                         .children
                         .iter()

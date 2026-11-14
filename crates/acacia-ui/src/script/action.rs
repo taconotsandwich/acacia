@@ -4,9 +4,9 @@ use acacia_core::Entity;
 use acacia_ecs::{Event, Resource};
 use acacia_ui_api::{
     UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionDrag,
-    UiActionEvent as CanonicalAction, UiActionKind, UiActionModifiers, UiActionPayload,
-    UiActionPayloadData, UiActionSelection, UiCollectionKey, UiElementId, UiOptionValue,
-    UiSliceRef, UiStringRef, UiValue, UiValueData,
+    UiActionEvent as CanonicalAction, UiActionModifiers, UiActionPayload, UiActionPayloadData,
+    UiCollectionKey, UiElementId, UiEventId, UiEventPhase, UiOptionValue, UiPropertyId, UiSliceRef,
+    UiStringRef, UiValue, UiValueData,
 };
 
 use super::arena::{UiMessageArena, arena_slice, arena_str};
@@ -65,9 +65,19 @@ impl UiActionEvent {
         self.arena.bytes()
     }
 
-    /// What happened.
-    pub fn kind(&self) -> UiActionKind {
-        self.action.kind
+    /// What happened: the event and the stage of it.
+    pub fn what(&self) -> (UiEventId, UiEventPhase) {
+        self.action.what()
+    }
+
+    /// The property that changed, when the action reports a change.
+    pub fn changed(&self) -> Option<UiPropertyId> {
+        self.action.changed()
+    }
+
+    /// What the event names, or zero when it names nothing.
+    pub fn subject(&self) -> u32 {
+        self.action.subject
     }
 
     /// The element the action is addressed to.
@@ -100,10 +110,25 @@ impl UiActionEvent {
         self.action.payload.data().ok()
     }
 
-    /// The payload's text, for the kinds that carry text.
+    /// The text a change carries, when the property that changed holds text.
     pub fn text(&self) -> Option<&str> {
-        match self.payload()? {
-            UiActionPayloadData::Text(text) => arena_str(self.arena.bytes(), text),
+        let UiActionPayloadData::Value(value) = self.payload()? else {
+            return None;
+        };
+        match value.data().ok()? {
+            UiValueData::Text(text) => arena_str(self.arena.bytes(), text),
+            _ => None,
+        }
+    }
+
+    /// The keys a change carries, when the property that changed holds a key
+    /// list.
+    pub fn keys(&self) -> Option<Vec<UiCollectionKey>> {
+        let UiActionPayloadData::Value(value) = self.payload()? else {
+            return None;
+        };
+        match value.data().ok()? {
+            UiValueData::CollectionKeys(keys) => arena_slice(self.arena.bytes(), keys),
             _ => None,
         }
     }
@@ -137,15 +162,8 @@ fn copy_payload(
         return payload;
     };
     let copied = match data {
-        UiActionPayloadData::Text(text) => UiActionPayloadData::Text(copy_str(text, source, out)),
         UiActionPayloadData::Value(value) => {
             UiActionPayloadData::Value(copy_value(value, source, out))
-        }
-        UiActionPayloadData::Selection(selection) => {
-            UiActionPayloadData::Selection(UiActionSelection {
-                selected_index: selection.selected_index,
-                selected_keys: copy_keys(selection.selected_keys, source, out),
-            })
         }
         UiActionPayloadData::Command(command) => UiActionPayloadData::Command(UiActionCommand {
             action: command.action,

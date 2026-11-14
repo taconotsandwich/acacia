@@ -1,7 +1,6 @@
-use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId, UiPropertyId};
 use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingTarget, CompiledNodeId, CompiledNodeKind,
-    CompiledUiDocument, writable_text_slot,
+    CompiledBindingKind, CompiledNodeId, CompiledNodeKind, CompiledUiDocument, writable_text_slot,
 };
 use acacia_ui_core::dom::{DomNode, DomTree};
 use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
@@ -60,7 +59,7 @@ pub(crate) struct UiBinding {
     /// The mounted element carrying the binding.
     pub element: u32,
     /// The typed target the binding drives on it.
-    pub target: CompiledBindingTarget,
+    pub target: UiPropertyId,
     /// Which of the document's binding slots supplies the value.
     pub slot: u32,
 }
@@ -261,6 +260,8 @@ pub(crate) fn push_compiled_node(
                 // A compiled declaration is the specified declaration the style
                 // parser produced, so the runtime takes it as it is.
                 dom.inline_style = element.inline_style.clone();
+                dom.on_events = element.on_events;
+                dom.stop_events = element.stop_events;
                 dom
             }
         };

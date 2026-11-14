@@ -11,7 +11,7 @@ fn disclosure() -> CompiledUiDocumentParts {
     parts.binding_slots[0].kind = CompiledBindingKind::Boolean;
     parts.bindings = vec![CompiledBinding {
         element: LABEL,
-        target: CompiledBindingTarget::Expanded,
+        target: UiPropertyId::EXPANDED,
         slot: 0,
     }];
     parts
@@ -52,7 +52,7 @@ fn projected_expansion_rejects_a_key_as_a_boolean_source() {
     parts.item_bindings.push(CompiledItemBinding {
         template: 0,
         element: LABEL,
-        target: CompiledBindingTarget::Expanded,
+        target: UiPropertyId::EXPANDED,
         source: CompiledItemSource::Key,
     });
     assert!(matches!(

@@ -187,7 +187,7 @@ fn settings_page_appears_under_its_path_and_search_matches_keywords() {
         &mut app,
         entity,
         search,
-        acacia_ui_api::UiActionKind::Cancel,
+        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
     );
     assert_eq!(section_titles(&thread), titles);
     assert_eq!(shown_page(&thread).as_deref(), Some("Preferences/Grid"));

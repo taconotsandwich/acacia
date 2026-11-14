@@ -2,7 +2,7 @@ use super::{GUTTER, Timeline, clip_key};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{
-    UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiStyleValue, UiStyleValueData,
+    UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData,
 };
 use std::collections::BTreeMap;
 
@@ -251,11 +251,11 @@ impl Timeline {
 }
 
 fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: f32) {
-    commands.set_style(
+    commands.set(
         element,
         acacia_ui::longhand_id(name).unwrap(),
-        UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-            value,
-        ))),
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
+            UiLengthPercentage::px(value),
+        )),
     );
 }

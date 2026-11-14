@@ -212,7 +212,7 @@ fn the_bottom_of_a_section_header_receives_clicks() {
             .write_style(
                 fields,
                 acacia_ui::longhand_id("max-height").unwrap(),
-                &acacia_ui::UiStyleValue::new(acacia_ui::UiStyleValueData::LengthPercentage(
+                &acacia_ui::UiPropertyValue::new(acacia_ui::UiPropertyValueData::LengthPercentage(
                     acacia_ui_api::UiLengthPercentage::px(26.0),
                 )),
                 &[],

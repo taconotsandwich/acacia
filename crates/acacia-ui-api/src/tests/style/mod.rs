@@ -1,18 +1,20 @@
 //! Typed style payload rules.
 
 use crate::abi::{AbiError, AbiType, AbiUnion};
-use crate::arena::UiSliceRef;
+use crate::arena::{UiSliceRef, UiStringRef};
+use crate::geometry::UiElementRect;
 use crate::ids::{UiKeywordId, UiPropertyId};
 use crate::option::UiOptionLengthPercentage;
 use crate::style::{
     UiAngle, UiClipInset, UiClipPath, UiClipPathData, UiCornerRadii, UiCubicBezier, UiDuration,
     UiEdgeSizes, UiFilterItem, UiFilterItemData, UiFilterList, UiGradient, UiGradientGeometry,
     UiGradientGeometryData, UiGradientRadial, UiGradientStop, UiLengthPercentage,
-    UiLengthPercentageUnit, UiPosition2, UiRadialGradientShape, UiShadow, UiStepPosition, UiSteps,
-    UiStyleValue, UiStyleValueData, UiStyleValueKind, UiTimingFunction, UiTimingFunctionData,
-    UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData, UiTransformList, UiTransformOp,
-    UiTransformOpData, UiTransformScale,
+    UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData, UiPropertyValueKind,
+    UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps, UiTimingFunction,
+    UiTimingFunctionData, UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData, UiTransformList,
+    UiTransformOp, UiTransformOpData, UiTransformScale,
 };
+use crate::value::{UiCollectionKey, UiValue};
 
 fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
     let mut bytes = vec![0u8; T::ABI_SIZE as usize];
@@ -35,59 +37,68 @@ fn a_length_carries_its_unit_and_rejects_non_finite_values() {
 }
 
 #[test]
-fn every_style_value_kind_round_trips() {
+fn every_property_value_kind_round_trips() {
     let values = [
-        UiStyleValueData::Keyword(UiKeywordId::new(3)),
-        UiStyleValueData::Boolean(crate::abi::UiBool::TRUE),
-        UiStyleValueData::Integer(-4),
-        UiStyleValueData::Number(1.5),
-        UiStyleValueData::LengthPercentage(UiLengthPercentage::px(12.0)),
-        UiStyleValueData::Angle(UiAngle::radians(1.0)),
-        UiStyleValueData::Duration(UiDuration::seconds(0.25)),
-        UiStyleValueData::Color([1.0, 0.0, 0.0, 1.0]),
-        UiStyleValueData::AssetId([9u8; 16]),
-        UiStyleValueData::String(crate::arena::UiStringRef {
+        UiPropertyValueData::Keyword(UiKeywordId::new(3)),
+        UiPropertyValueData::Boolean(crate::abi::UiBool::TRUE),
+        UiPropertyValueData::Integer(-4),
+        UiPropertyValueData::Number(1.5),
+        UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(12.0)),
+        UiPropertyValueData::Angle(UiAngle::radians(1.0)),
+        UiPropertyValueData::Duration(UiDuration::seconds(0.25)),
+        UiPropertyValueData::Color([1.0, 0.0, 0.0, 1.0]),
+        UiPropertyValueData::AssetId([9u8; 16]),
+        UiPropertyValueData::String(crate::arena::UiStringRef {
             offset: 64,
             byte_len: 4,
         }),
-        UiStyleValueData::Position2(UiPosition2::ZERO),
-        UiStyleValueData::TrackList(UiSliceRef::EMPTY),
-        UiStyleValueData::TransformList(UiTransformList {
+        UiPropertyValueData::Position2(UiPosition2::ZERO),
+        UiPropertyValueData::TrackList(UiSliceRef::EMPTY),
+        UiPropertyValueData::TransformList(UiTransformList {
             operations: UiSliceRef::EMPTY,
         }),
-        UiStyleValueData::ShadowList(UiSliceRef::EMPTY),
-        UiStyleValueData::Gradient(UiGradient {
+        UiPropertyValueData::ShadowList(UiSliceRef::EMPTY),
+        UiPropertyValueData::Gradient(UiGradient {
             geometry: UiGradientGeometry::new(UiGradientGeometryData::Linear(UiAngle::ZERO)),
             stops: UiSliceRef::new(64, 2),
         }),
-        UiStyleValueData::ClipPath(UiClipPath::new(UiClipPathData::Inset(UiClipInset {
+        UiPropertyValueData::ClipPath(UiClipPath::new(UiClipPathData::Inset(UiClipInset {
             edges: UiEdgeSizes::ZERO,
             radii: UiCornerRadii::ZERO,
         }))),
-        UiStyleValueData::FilterList(UiFilterList {
+        UiPropertyValueData::FilterList(UiFilterList {
             items: UiSliceRef::EMPTY,
         }),
-        UiStyleValueData::TimingFunctionList(UiSliceRef::EMPTY),
-        UiStyleValueData::PropertyIdList(UiSliceRef::<UiPropertyId>::EMPTY),
-        UiStyleValueData::AnimationNameList(UiSliceRef::EMPTY),
+        UiPropertyValueData::TimingFunctionList(UiSliceRef::EMPTY),
+        UiPropertyValueData::PropertyIdList(UiSliceRef::<UiPropertyId>::EMPTY),
+        UiPropertyValueData::AnimationNameList(UiSliceRef::EMPTY),
+        UiPropertyValueData::CollectionKey(UiCollectionKey::integer(7)),
+        UiPropertyValueData::CollectionKeyList(UiSliceRef::new(64, 2)),
+        UiPropertyValueData::Rect(UiElementRect::empty(1)),
+        UiPropertyValueData::Range(UiRange {
+            start: 2,
+            end: 9,
+            class: UiStringRef::EMPTY,
+        }),
+        UiPropertyValueData::RangeList(UiSliceRef::new(64, 3)),
     ];
-    assert_eq!(values.len(), UiStyleValueKind::ALL.len());
+    assert_eq!(values.len(), UiPropertyValueKind::ALL.len());
     for data in values {
-        let value = UiStyleValue::new(data);
+        let value = UiPropertyValue::new(data);
         assert_eq!(value.data(), Ok(data));
-        assert_eq!(UiStyleValue::abi_read(&encoded(&value)), Ok(value));
+        assert_eq!(UiPropertyValue::abi_read(&encoded(&value)), Ok(value));
     }
 }
 
 #[test]
 fn the_widest_style_payload_is_the_clip_path() {
     assert_eq!(
-        <UiStyleValue as AbiUnion>::ABI_PAYLOAD_SIZE,
+        <UiPropertyValue as AbiUnion>::ABI_PAYLOAD_SIZE,
         104,
         "the payload block rounds the widest variant up to its alignment"
     );
     assert_eq!(<UiClipPath as AbiType>::ABI_SIZE, 100);
-    assert_eq!(<UiStyleValue as AbiType>::ABI_SIZE, 112);
+    assert_eq!(<UiPropertyValue as AbiType>::ABI_SIZE, 112);
 }
 
 #[test]
@@ -274,4 +285,65 @@ fn a_shadow_keeps_its_physical_field_order() {
         vec!["offset_x", "offset_y", "blur", "spread", "color", "inset"]
     );
     assert_eq!(UiShadow::abi_read(&encoded(&shadow)), Ok(shadow));
+}
+
+#[test]
+fn the_kinds_a_value_gained_keep_the_numbers_they_were_appended_at() {
+    use UiPropertyValueKind as K;
+    assert_eq!(K::AnimationNameList as u32, 19, "the last style kind");
+    assert_eq!(K::CollectionKey as u32, 20);
+    assert_eq!(K::CollectionKeyList as u32, 21);
+    assert_eq!(K::Rect as u32, 22);
+    assert_eq!(K::Range as u32, 23);
+    assert_eq!(K::RangeList as u32, 24);
+}
+
+#[test]
+fn every_scalar_becomes_the_property_value_that_says_the_same_and_back() {
+    let text = UiStringRef {
+        offset: 64,
+        byte_len: 5,
+    };
+    let scalars = [
+        (UiValue::boolean(true), UiPropertyValueKind::Boolean),
+        (UiValue::integer(-3), UiPropertyValueKind::Integer),
+        (UiValue::number(0.5), UiPropertyValueKind::Number),
+        (UiValue::text(text), UiPropertyValueKind::String),
+        (
+            UiValue::color([0.0, 1.0, 0.0, 1.0]),
+            UiPropertyValueKind::Color,
+        ),
+        (UiValue::asset([4u8; 16]), UiPropertyValueKind::AssetId),
+        (
+            UiValue::new(crate::value::UiValueData::CollectionKey(
+                UiCollectionKey::integer(9),
+            )),
+            UiPropertyValueKind::CollectionKey,
+        ),
+        (
+            UiValue::new(crate::value::UiValueData::CollectionKeys(UiSliceRef::new(
+                64, 2,
+            ))),
+            UiPropertyValueKind::CollectionKeyList,
+        ),
+    ];
+    for (scalar, kind) in scalars {
+        let value = UiPropertyValue::from_value(scalar).expect("a scalar that holds a value");
+        assert_eq!(value.kind(), kind);
+        assert_eq!(value.to_value(), Some(scalar));
+    }
+}
+
+#[test]
+fn the_empty_scalar_and_a_structured_value_have_no_counterpart() {
+    assert_eq!(UiPropertyValue::from_value(UiValue::none()), None);
+    let structured = [
+        UiPropertyValueData::Keyword(UiKeywordId::new(3)),
+        UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(1.0)),
+        UiPropertyValueData::Rect(UiElementRect::empty(1)),
+        UiPropertyValueData::RangeList(UiSliceRef::EMPTY),
+    ];
+    for data in structured {
+        assert_eq!(UiPropertyValue::new(data).to_value(), None);
+    }
 }

@@ -226,7 +226,7 @@ fn a_record_carries_the_box_this_frame_laid_out_not_the_one_it_started_with() {
 
     queue(&mut world, |commands| {
         commands.declare_access(near);
-        commands.set_style(near, width, crate::tests::px_value(48.0))
+        commands.set(near, width, crate::tests::px_value(48.0))
     });
     frame(&mut world);
 

@@ -14,10 +14,11 @@
 
 use acacia_ui_api::{
     SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringManifest,
-    UiAuthoringObligation, UiBindingId, UiSelectionMode,
+    UiAuthoringObligation, UiBindingId, UiPropertyId, UiSelectionMode,
 };
 use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget,
+    CompiledBindingKind, CompiledBindingSurface, binding_attribute, binding_attributes,
+    bound_property,
 };
 use acacia_ui_core::{UiAuthoredElementRole, authored_element_role};
 
@@ -195,16 +196,15 @@ impl UiElementDescription {
     }
 
     /// Every binding this element can carry, with the kind of value each one
-    /// drives, in declaration order.
+    /// drives, in property id order.
     ///
     /// The engine decides this from the tag and the selection mode, so an
     /// editor that offers exactly these offers nothing the compiler would
     /// reject and hides nothing it would accept.
-    pub fn bindable(&self) -> Vec<(CompiledBindingTarget, CompiledBindingKind)> {
+    pub fn bindable(&self) -> Vec<(UiPropertyId, CompiledBindingKind)> {
         let surface = self.binding_surface();
-        CompiledBindingTarget::ALL
-            .into_iter()
-            .filter_map(|target| Some((target, target.kind_on(&surface)?)))
+        binding_attributes()
+            .filter_map(|(target, _)| Some((target, surface.kind_of(target)?)))
             .collect()
     }
 }
@@ -230,7 +230,7 @@ pub enum UiAttributeRole {
     /// element by, and the one attribute an editor never rewrites freely.
     Identity,
     /// A binding attribute, naming the facet it drives.
-    Binding(CompiledBindingTarget),
+    Binding(UiPropertyId),
     /// Anything else an author writes.
     Authored,
 }
@@ -288,7 +288,7 @@ pub struct UiBindingDescription {
     /// The attribute that declared it.
     pub attribute: &'static str,
     /// The facet it drives.
-    pub target: CompiledBindingTarget,
+    pub target: UiPropertyId,
     /// What the slot carries on this element, or `None` when the element
     /// offers the target nothing to drive and the document is rejected.
     pub kind: Option<CompiledBindingKind>,
@@ -366,7 +366,7 @@ fn describe_attributes(
         .map(|(name, value)| UiAttributeDescription {
             name: name.clone(),
             value: value.clone(),
-            role: match CompiledBindingTarget::from_attribute(name) {
+            role: match bound_property(name) {
                 Some(target) => UiAttributeRole::Binding(target),
                 None if name == LOCAL_ID_ATTRIBUTE => UiAttributeRole::Identity,
                 None => UiAttributeRole::Authored,
@@ -387,12 +387,15 @@ fn describe_bindings(elements: &[UiElementDescription]) -> Vec<UiBindingDescript
             let UiAttributeRole::Binding(target) = attribute.role else {
                 continue;
             };
+            let Some(spelling) = binding_attribute(target) else {
+                continue;
+            };
             described.push(UiBindingDescription {
                 name: attribute.value.clone(),
                 id: UiBindingId::from_name(&attribute.value),
-                attribute: target.attribute(),
+                attribute: spelling,
                 target,
-                kind: target.kind_on(&surface),
+                kind: surface.kind_of(target),
                 element: element.source,
                 range: element.range,
             });

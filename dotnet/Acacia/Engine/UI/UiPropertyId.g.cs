@@ -3,7 +3,8 @@
 namespace Acacia.Engine.UI;
 
 /// <summary>
-/// Stable identifier of one canonical style longhand. The numbers are the
+/// Stable identifier of one property of an element: a canonical style
+/// longhand, or a piece of element state from 1000 up. The numbers are the
 /// engine's own property ids and never change; shorthands are expanded before
 /// the cascade, so they have no identifier and cannot be set at runtime.
 /// </summary>
@@ -188,4 +189,24 @@ public enum UiPropertyId : uint
     ScrollbarButtonStep = 300,
     ScrollbarTrackPress = 301,
     ScrollbarTransition = 302,
+
+    Text = 1000,
+    Value = 1001,
+    SelectedIndex = 1002,
+    SelectedKeys = 1003,
+    Checked = 1004,
+    SelectedKey = 1005,
+    Enabled = 1006,
+    Visible = 1007,
+    Expanded = 1008,
+    Readonly = 1009,
+    DigitsOnly = 1010,
+    Image = 1011,
+    Class = 1012,
+    Path = 1013,
+    KeyClaims = 1014,
+    ScrollOffset = 1015,
+    Rect = 1016,
+    FocusWithin = 1017,
+    StrokeWidth = 1018,
 }

@@ -139,8 +139,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             .resource::<UiActionStream>()
             .iter()
             .all(|record| !matches!(
-                record.event.kind,
-                UiActionKind::PointerDown | UiActionKind::PointerUp | UiActionKind::Click
+                record.event.what(),
+                (UiEventId::Press, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::End) | (UiEventId::Click, UiEventPhase::End)
             )),
         "a disabled toggle must not dispatch activation pointer actions"
     );
@@ -177,8 +177,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             .iter()
             .filter(|record| record.event.sequence >= cursor)
             .all(|record| !matches!(
-                record.event.kind,
-                UiActionKind::PointerDown | UiActionKind::PointerUp | UiActionKind::Click
+                record.event.what(),
+                (UiEventId::Press, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::End) | (UiEventId::Click, UiEventPhase::End)
             )),
         "a disabled subtree must not dispatch activation pointer actions"
     );

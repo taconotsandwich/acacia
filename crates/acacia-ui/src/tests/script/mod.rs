@@ -10,8 +10,9 @@
 // -----------------------------------------------------------------------
 
 use acacia_ui_api::{
-    UiActionKind, UiBindingId, UiBindingUpdate, UiCollectionKey, UiCommandError, UiCommandId,
-    UiCommandResultValueData, UiElementId, UiFocusDirection, UiValue, UiValueData,
+    UiBindingId, UiBindingUpdate, UiCollectionKey, UiCommandError, UiCommandId,
+    UiCommandResultValueData, UiElementId, UiFocusDirection, UiLengthPercentage, UiPosition2,
+    UiPropertyValue, UiPropertyValueData, UiValue, UiValueData,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -43,6 +44,7 @@ include!("keyed.rs");
 include!("frame_demand.rs");
 include!("proxy.rs");
 include!("visibility.rs");
+include!("properties.rs");
 
 /// The window every canvas here is placed on.
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
@@ -214,25 +216,27 @@ fn refused(world: &World, command: UiCommandId) -> UiCommandError {
     error.expect("the command was served")
 }
 
-/// The decoded runtime value a served command produced.
+/// The decoded runtime value a served command produced. A property read
+/// answers with a property value, which says the same thing as a scalar.
 fn served_value(world: &World, command: UiCommandId) -> UiValueData {
-    match served(world, command) {
-        UiCommandResultValueData::Value(value) => value.data().expect("a value decodes"),
+    let value = match served(world, command) {
+        UiCommandResultValueData::Value(value) => value,
+        UiCommandResultValueData::Property(value) => {
+            value.to_value().expect("the property value is a scalar")
+        }
         other => panic!("expected a value, got {other:?}"),
-    }
+    };
+    value.data().expect("a value decodes")
 }
 
 /// The text a served result carries, read out of the snapshot's own arena.
 fn served_text(world: &World, command: UiCommandId) -> String {
     let published = snapshot(world);
-    match served(world, command) {
-        UiCommandResultValueData::Value(value) => match value.data().expect("a value decodes") {
-            UiValueData::Text(text) => arena_str(published.arena(), text)
-                .expect("published text names the snapshot's own arena")
-                .to_owned(),
-            other => panic!("expected text, got {other:?}"),
-        },
-        other => panic!("expected a value, got {other:?}"),
+    match served_value(world, command) {
+        UiValueData::Text(text) => arena_str(published.arena(), text)
+            .expect("published text names the snapshot's own arena")
+            .to_owned(),
+        other => panic!("expected text, got {other:?}"),
     }
 }
 
@@ -240,6 +244,10 @@ fn served_text(world: &World, command: UiCommandId) -> String {
 fn served_bool(world: &World, command: UiCommandId) -> bool {
     match served(world, command) {
         UiCommandResultValueData::Boolean(value) => bool::from(value),
+        UiCommandResultValueData::Property(value) => match value.data() {
+            Ok(UiPropertyValueData::Boolean(value)) => bool::from(value),
+            other => panic!("expected a boolean, got {other:?}"),
+        },
         other => panic!("expected a boolean, got {other:?}"),
     }
 }

@@ -32,6 +32,7 @@ pub(super) fn pointer_facts(
         delta_x: delta[0],
         delta_y: delta[1],
         pressure: pointer.pressure,
+        click_count: 1,
     }
 }
 
@@ -110,12 +111,12 @@ pub(super) fn invoke(
     // stands for. It is published as its own action, so a consumer reads the
     // command it subscribed to rather than re-deriving it from the pointer.
     if let Some((owner, action)) = crate::presentation::action_owner_for_node(state.dom(), target) {
-        push_ui_action(
+        push_ui_event(
             stream.as_deref_mut(),
             canvas,
             UiActionSource::new(state, owner),
             window,
-            UiActionKind::Command,
+            UiEventId::Command.at(UiEventPhase::End),
             modifiers,
             UiActionPayloadData::Command(UiActionCommand {
                 action,
@@ -129,12 +130,12 @@ pub(super) fn invoke(
         return;
     }
     if let Some((header, ascending)) = state.sort_table_column(target) {
-        push_ui_action(
+        push_ui_event(
             stream,
             canvas,
             UiActionSource::new(state, header),
             window,
-            UiActionKind::ValueChanged,
+            UiEventKey::change(UiPropertyId::VALUE),
             modifiers,
             UiActionPayloadData::Value(UiValue::boolean(ascending)),
         );
@@ -159,12 +160,12 @@ pub(super) fn invoke(
         // Native toggle: invoking a two-state control flips it.
         Some(ControlKind::Toggle) => {
             let checked = controls::toggle_checked(state, control);
-            push_ui_action(
+            push_ui_event(
                 stream,
                 canvas,
                 UiActionSource::new(state, control),
                 window,
-                UiActionKind::ValueChanged,
+                UiEventKey::change(UiPropertyId::VALUE),
                 modifiers,
                 UiActionPayloadData::Value(UiValue::boolean(checked)),
             );
@@ -190,12 +191,12 @@ pub(super) fn invoke(
                     }
                     _ => return,
                 };
-                push_ui_action(
+                push_ui_event(
                     Some(stream),
                     canvas,
                     UiActionSource::new(state, owner),
                     window,
-                    UiActionKind::ValueChanged,
+                    UiEventKey::change(UiPropertyId::VALUE),
                     modifiers,
                     UiActionPayloadData::Value(value),
                 );
@@ -215,12 +216,12 @@ pub(super) fn tree_expansion(
     root: u32,
     expanded: bool,
 ) {
-    push_ui_action(
+    push_ui_event(
         stream,
         canvas,
         UiActionSource::new(state, root),
         window,
-        UiActionKind::ValueChanged,
+        UiEventKey::change(UiPropertyId::VALUE),
         modifiers,
         UiActionPayloadData::Value(UiValue::boolean(expanded)),
     );
@@ -248,12 +249,12 @@ fn select_radio(
     let Some(text) = stream.push_text(&value) else {
         return;
     };
-    push_ui_action(
+    push_ui_event(
         Some(stream),
         canvas,
         UiActionSource::new(state, group),
         window,
-        UiActionKind::ValueChanged,
+        UiEventKey::change(UiPropertyId::VALUE),
         modifiers,
         UiActionPayloadData::Value(UiValue::text(text)),
     );
@@ -279,23 +280,23 @@ pub(crate) fn push_focus_change(
     let previous_element = related(previous.as_ref());
     let next_element = related(next.as_ref());
     if let Some(previous) = previous {
-        push_ui_action(
+        push_ui_event(
             stream.as_deref_mut(),
             canvas,
             previous,
             window,
-            UiActionKind::Blur,
+            UiEventId::Focus.at(UiEventPhase::End),
             modifiers,
             UiActionPayloadData::Focus(next_element),
         );
     }
     if let Some(next) = next {
-        push_ui_action(
+        push_ui_event(
             stream,
             canvas,
             next,
             window,
-            UiActionKind::Focus,
+            UiEventId::Focus.at(UiEventPhase::Start),
             modifiers,
             UiActionPayloadData::Focus(previous_element),
         );
@@ -316,12 +317,12 @@ pub(crate) fn push_scroll(
     modifiers: UiActionModifiers,
     delta: [f32; 2],
 ) {
-    push_ui_action(
+    push_ui_event(
         stream,
         canvas,
         source,
         window,
-        UiActionKind::Scroll,
+        UiEventId::Scroll.at(UiEventPhase::Update),
         modifiers,
         UiActionPayloadData::Scroll(UiActionScroll {
             delta_x: delta[0],
@@ -339,12 +340,12 @@ pub(super) fn push_number_changed(
     modifiers: UiActionModifiers,
     value: f32,
 ) {
-    push_ui_action(
+    push_ui_event(
         stream,
         canvas,
         source,
         window,
-        UiActionKind::ValueChanged,
+        UiEventKey::change(UiPropertyId::VALUE),
         modifiers,
         UiActionPayloadData::Value(UiValue::new(UiValueData::Number(f64::from(value)))),
     );
@@ -364,13 +365,13 @@ pub(super) fn push_text_changed(
     let Some(text) = stream.push_text(text) else {
         return;
     };
-    push_ui_action(
+    push_ui_event(
         Some(stream),
         canvas,
         source,
         window,
-        UiActionKind::TextChanged,
+        UiEventKey::change(UiPropertyId::TEXT),
         modifiers,
-        UiActionPayloadData::Text(text),
+        UiActionPayloadData::Value(UiValue::text(text)),
     );
 }

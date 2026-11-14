@@ -450,9 +450,9 @@ fn expand_border_image<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, (
     let (slice_sides, fill) = slice.unwrap_or((initial.slice, initial.fill));
     Ok(vec![
         CssProperty::BorderImageSource(source.unwrap_or(initial.source)),
-        CssProperty::BorderImageSlice(slice_sides, fill),
+        CssProperty::BorderImageSlice((slice_sides, fill)),
         CssProperty::BorderImageWidth(width.unwrap_or(initial.width)),
-        CssProperty::BorderImageRepeat,
+        CssProperty::BorderImageRepeat(BorderImageRepeat::Stretch),
     ])
 }
 

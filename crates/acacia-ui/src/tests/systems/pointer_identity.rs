@@ -52,11 +52,11 @@ fn pointer_facts(record: &crate::action_stream::UiActionRecord) -> acacia_ui_api
 }
 
 /// The node the first action of `kind` targets, and the facts it carries.
-fn action_for(world: &World, kind: UiActionKind) -> (u32, acacia_ui_api::UiPointerFacts) {
+fn action_for(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiPointerFacts) {
     let stream = world.resource::<UiActionStream>();
     let record = stream
         .iter()
-        .find(|record| record.event.kind == kind)
+        .find(|record| record.event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published"));
     (record.node, pointer_facts(record))
 }
@@ -69,7 +69,7 @@ fn a_touch_contact_publishes_its_own_identity_kind_and_pressure() {
     drive_touch_contact(&mut world, 3, [8.0, 8.0], 0.5);
     ui_input_system(&mut world);
 
-    let (node, facts) = action_for(&world, UiActionKind::PointerDown);
+    let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
     assert_eq!(node, target, "the contact presses the element it landed on");
     assert_eq!(
         facts.pointer,
@@ -96,7 +96,7 @@ fn the_mouse_cursor_publishes_the_mouse_identity_and_a_full_press() {
     drive_window_pointer(&mut world, [8.0, 8.0], &["LeftButton"]);
     ui_input_system(&mut world);
 
-    let (node, facts) = action_for(&world, UiActionKind::PointerDown);
+    let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
     assert_eq!(node, target);
     assert_eq!(
         facts.pointer,
@@ -118,7 +118,7 @@ fn a_hovering_mouse_reports_no_pressure() {
     drive_window_pointer(&mut world, [8.0, 8.0], &[]);
     ui_input_system(&mut world);
 
-    let (_node, facts) = action_for(&world, UiActionKind::PointerEnter);
+    let (_node, facts) = action_for(&world, (UiEventId::Hover, UiEventPhase::Start));
     assert_eq!(
         facts.pressure.get(),
         0.0,
@@ -140,7 +140,7 @@ fn the_cursor_routes_while_a_contact_is_also_down() {
     }
     ui_input_system(&mut world);
 
-    let (node, facts) = action_for(&world, UiActionKind::PointerDown);
+    let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
     assert_eq!(node, target);
     assert_eq!(
         facts.pointer,
@@ -215,7 +215,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
         let up = stream
             .current_frame_actions()
             .iter()
-            .filter(|record| record.event.kind == UiActionKind::PointerUp)
+            .filter(|record| record.event.what() == (UiEventId::Press, UiEventPhase::End))
             .collect::<Vec<_>>();
         assert_eq!(up.len(), 1);
         assert_eq!(up[0].node, target);
@@ -226,7 +226,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
             stream
                 .current_frame_actions()
                 .iter()
-                .filter(|record| record.event.kind == UiActionKind::Command)
+                .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
                 .count(),
             1
         );
@@ -241,8 +241,8 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
             .current_frame_actions()
             .iter()
             .all(|record| !matches!(
-                record.event.kind,
-                UiActionKind::PointerUp | UiActionKind::Command
+                record.event.what(),
+                (UiEventId::Press, UiEventPhase::End) | (UiEventId::Command, UiEventPhase::End)
             )));
     }
 }
@@ -286,11 +286,11 @@ fn click_lands_when_release_hits_a_descendant_of_the_pressed_element() {
         "the pointer let go over the label"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::Click),
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
         vec![(entity, target)],
         "the release inside the button clicks it"
     );
-    assert_eq!(addressed(&world, UiActionKind::Command).len(), 1);
+    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
 }
 
 /// A mouse let go of over something drawn above the element it pressed still
@@ -306,15 +306,15 @@ fn click_lands_through_an_overlay_above_the_pressed_element() {
         "the pointer let go over the badge"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::Click),
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
         vec![(entity, target)],
         "the release inside the button clicks it"
     );
-    assert_eq!(addressed(&world, UiActionKind::Command).len(), 1);
+    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
 
     // Let go of past the button's end, the press clicks nothing.
     press_drift_release(&mut world, entity, [10.0, 20.0], [150.0, 20.0]);
-    assert_eq!(addressed(&world, UiActionKind::Click), Vec::new());
+    assert_eq!(addressed(&world, (UiEventId::Click, UiEventPhase::End)), Vec::new());
 }
 
 /// A mouse that pressed a part of a control and lets go elsewhere on it clicks
@@ -331,9 +331,9 @@ fn click_lands_when_release_leaves_the_pressed_part_for_its_control() {
         "the pointer let go over the button beside its label"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::Click),
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
         vec![(entity, label)],
         "the release inside the button clicks the label it pressed"
     );
-    assert_eq!(addressed(&world, UiActionKind::Command).len(), 1);
+    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
 }

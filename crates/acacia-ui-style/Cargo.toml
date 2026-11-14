@@ -23,6 +23,7 @@ thiserror = { workspace = true }
 bitflags = { workspace = true }
 
 [dev-dependencies]
+postcard = { workspace = true }
 proptest = { workspace = true }
 
 [lints]

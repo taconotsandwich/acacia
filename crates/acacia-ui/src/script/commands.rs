@@ -8,16 +8,15 @@ use acacia_ui_api::{
     UiCollectionId, UiCollectionKey, UiCollectionRecord, UiCommandBinding, UiCommandBindingUpdates,
     UiCommandBindingValue, UiCommandCollectionChanges, UiCommandCollectionRecords,
     UiCommandHitTest, UiCommandId, UiCommandPopupAnchor, UiCommandTarget, UiCommandTargetClass,
-    UiCommandTargetFlag, UiCommandTargetIndex, UiCommandTargetKey, UiCommandTargetKeys,
-    UiCommandTargetNumber, UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState,
-    UiCommandTargetStateFlag, UiCommandTargetStyle, UiCommandTargetText, UiCommandWindow,
+    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandWindow,
     UiCommandWindowDirection, UiDocumentInstanceId, UiElementId, UiFocusDirection,
-    UiOptionCollectionKey, UiOptionI64, UiPresentationCommand, UiPresentationCommandData,
-    UiPropertyId, UiScrollAlignment, UiStateId, UiStyleValue, UiValue,
+    UiOptionCollectionKey, UiPresentationCommand, UiPresentationCommandData, UiPropertyId,
+    UiPropertyValue, UiPropertyValueData as Data, UiScrollAlignment, UiStateId, UiValue,
 };
 
 use super::arena::UiMessageArena;
 mod collection_focus;
+mod property;
 mod scroll;
 mod tree;
 
@@ -192,115 +191,84 @@ impl UiPresentationCommands {
 
     /// Read an element's text.
     pub fn get_text(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryGetText)
+        self.get(element, UiPropertyId::TEXT)
     }
 
     /// Write an element's text.
     pub fn set_text(&mut self, element: UiElementId, text: &str) -> UiCommandId {
-        let command = self.claim();
-        let text = self.arena.push_str(text);
-        self.push(
-            command,
-            UiPresentationCommandData::TrySetText(UiCommandTargetText {
-                command,
-                element,
-                text,
-            }),
-        )
+        let text = self.text_property(text);
+        self.set(element, UiPropertyId::TEXT, text)
     }
 
     /// Read an element's number.
     pub fn get_number(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryGetNumber)
+        self.get(element, UiPropertyId::VALUE)
     }
 
     /// Write an element's number.
     pub fn set_number(&mut self, element: UiElementId, number: f64) -> UiCommandId {
-        let command = self.claim();
-        self.push(
-            command,
-            UiPresentationCommandData::TrySetNumber(UiCommandTargetNumber {
-                command,
-                element,
-                number,
-            }),
+        self.set(
+            element,
+            UiPropertyId::VALUE,
+            UiPropertyValue::new(Data::Number(number)),
         )
     }
 
     /// Read whether an element is checked.
     pub fn get_checked(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryGetChecked)
+        self.get(element, UiPropertyId::CHECKED)
     }
 
     /// Write whether an element is checked.
     pub fn set_checked(&mut self, element: UiElementId, checked: bool) -> UiCommandId {
-        self.flag(element, checked, UiPresentationCommandData::TrySetChecked)
+        self.set(element, UiPropertyId::CHECKED, flag(checked))
     }
 
     /// Read whether an element is enabled.
     pub fn get_enabled(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryGetEnabled)
+        self.get(element, UiPropertyId::ENABLED)
     }
 
     /// Write whether an element is enabled.
     pub fn set_enabled(&mut self, element: UiElementId, enabled: bool) -> UiCommandId {
-        self.flag(element, enabled, UiPresentationCommandData::TrySetEnabled)
+        self.set(element, UiPropertyId::ENABLED, flag(enabled))
     }
 
     /// Read whether an element is visible.
     pub fn get_visible(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryGetVisible)
+        self.get(element, UiPropertyId::VISIBLE)
     }
 
     /// Read whether an element or one of its descendants holds UI focus.
     pub fn get_focus_within(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryGetFocusWithin)
+        self.get(element, UiPropertyId::FOCUS_WITHIN)
     }
 
     /// Write whether an element is visible.
     pub fn set_visible(&mut self, element: UiElementId, visible: bool) -> UiCommandId {
-        self.flag(element, visible, UiPresentationCommandData::TrySetVisible)
-    }
-
-    fn flag(
-        &mut self,
-        element: UiElementId,
-        enabled: bool,
-        wrap: fn(UiCommandTargetFlag) -> UiPresentationCommandData,
-    ) -> UiCommandId {
-        let command = self.claim();
-        self.push(
-            command,
-            wrap(UiCommandTargetFlag {
-                command,
-                element,
-                enabled: UiBool::from(enabled),
-            }),
-        )
+        self.set(element, UiPropertyId::VISIBLE, flag(visible))
     }
 
     /// Read an element's selected index.
     pub fn get_selected_index(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryGetSelectedIndex)
+        self.get(element, UiPropertyId::SELECTED_INDEX)
     }
 
     /// Write an element's selected index, or clear it with `None`.
     pub fn set_selected_index(&mut self, element: UiElementId, index: Option<i64>) -> UiCommandId {
-        let command = self.claim();
-        let index = UiOptionI64::from(index);
-        self.push(
-            command,
-            UiPresentationCommandData::TrySetSelectedIndex(UiCommandTargetIndex {
-                command,
+        match index {
+            Some(index) => self.set(
                 element,
-                index,
-            }),
-        )
+                UiPropertyId::SELECTED_INDEX,
+                UiPropertyValue::new(Data::Integer(index)),
+            ),
+            None => self.clear(element, UiPropertyId::SELECTED_INDEX),
+        }
     }
 
     /// Read an element's selected key.
     pub fn get_selected_key(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryGetSelectedKey)
+        self.get(element, UiPropertyId::SELECTED_KEY)
     }
 
     /// Write an element's selected key, or clear it with `None`.
@@ -309,21 +277,19 @@ impl UiPresentationCommands {
         element: UiElementId,
         key: Option<UiCollectionKey>,
     ) -> UiCommandId {
-        let command = self.claim();
-        let key = UiOptionCollectionKey::from(key);
-        self.push(
-            command,
-            UiPresentationCommandData::TrySetSelectedKey(UiCommandTargetKey {
-                command,
+        match key {
+            Some(key) => self.set(
                 element,
-                key,
-            }),
-        )
+                UiPropertyId::SELECTED_KEY,
+                UiPropertyValue::new(Data::CollectionKey(key)),
+            ),
+            None => self.clear(element, UiPropertyId::SELECTED_KEY),
+        }
     }
 
     /// Read an element's selected keys.
     pub fn get_selected_keys(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryGetSelectedKeys)
+        self.get(element, UiPropertyId::SELECTED_KEYS)
     }
 
     /// Write an element's selected keys.
@@ -332,15 +298,11 @@ impl UiPresentationCommands {
         element: UiElementId,
         keys: &[UiCollectionKey],
     ) -> UiCommandId {
-        let command = self.claim();
         let keys = self.arena.push_slice(keys);
-        self.push(
-            command,
-            UiPresentationCommandData::TrySetSelectedKeys(UiCommandTargetKeys {
-                command,
-                element,
-                keys,
-            }),
+        self.set(
+            element,
+            UiPropertyId::SELECTED_KEYS,
+            UiPropertyValue::new(Data::CollectionKeyList(keys)),
         )
     }
 
@@ -387,38 +349,6 @@ impl UiPresentationCommands {
                 element,
                 class,
                 enabled: UiBool::from(enabled),
-            }),
-        )
-    }
-
-    /// Write one longhand override on an element.
-    pub fn set_style(
-        &mut self,
-        element: UiElementId,
-        property: UiPropertyId,
-        value: UiStyleValue,
-    ) -> UiCommandId {
-        let command = self.claim();
-        self.push(
-            command,
-            UiPresentationCommandData::TrySetStyle(UiCommandTargetStyle {
-                command,
-                element,
-                property,
-                value,
-            }),
-        )
-    }
-
-    /// Drop one longhand override on an element.
-    pub fn clear_style(&mut self, element: UiElementId, property: UiPropertyId) -> UiCommandId {
-        let command = self.claim();
-        self.push(
-            command,
-            UiPresentationCommandData::TryClearStyle(UiCommandTargetProperty {
-                command,
-                element,
-                property,
             }),
         )
     }
@@ -471,7 +401,7 @@ impl UiPresentationCommands {
 
     /// Read an element's box.
     pub fn get_element_rect(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryGetElementRect)
+        self.get(element, UiPropertyId::RECT)
     }
 
     /// Bring an element into view through the ordinary ancestor scroll state.
@@ -617,6 +547,11 @@ impl UiPresentationCommands {
             }),
         )
     }
+}
+
+/// A flag, as the property value that carries it.
+fn flag(enabled: bool) -> UiPropertyValue {
+    UiPropertyValue::new(Data::Boolean(UiBool::from(enabled)))
 }
 
 #[path = "commands/query.rs"]

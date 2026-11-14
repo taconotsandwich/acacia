@@ -1,4 +1,4 @@
-use acacia_editor_rs::{editor_window, EditorGui, EditorWindow, EditorWindows, WindowHandle, ui::UiActionKind};
+use acacia_editor_rs::{editor_window, EditorGui, EditorWindow, EditorWindows, WindowHandle, ui::{UiEventId, UiEventPhase}};
 
 #[derive(Default)]
 struct Palette { applied: u32 }
@@ -9,7 +9,7 @@ impl EditorWindow for Palette {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         gui.load("assets/editor/Palette.html")?;
         gui.on_action("palette-apply", |window, gui, action| {
-            if action.event.kind == UiActionKind::Click {
+            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 window.applied += 1;
                 let presentation = gui.presentation()?;
                 let status = presentation.find_element("palette-status")?.ok_or("Missing status element")?;
@@ -19,7 +19,7 @@ impl EditorWindow for Palette {
             Ok(())
         })?;
         gui.on_action("palette-new", |_, _, action| {
-            if action.event.kind == UiActionKind::Click { EditorWindows::open_new::<Palette>()?; }
+            if action.event.what() == (UiEventId::Click, UiEventPhase::End) { EditorWindows::open_new::<Palette>()?; }
             Ok(())
         })
     }

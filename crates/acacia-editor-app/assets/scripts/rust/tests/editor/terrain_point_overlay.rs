@@ -20,7 +20,8 @@ use acacia_terrain::terrain2d::{ShapePoint, Terrain2D};
 use acacia_terrain_editor as _;
 use acacia_ui::{UiActionSource, UiActionStream};
 use acacia_ui_api::{
-    UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiValue,
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase,
+    UiPropertyId, UiValue,
 };
 
 const NODE: &str = "ef400d57-941b-48cb-b4e7-cd529d11c85a";
@@ -298,7 +299,7 @@ fn point_overlay_edits_height_and_corner_of_the_selected_point() {
         canvas,
         source,
         0,
-        UiActionKind::ValueChanged,
+        UiEventKey::change(UiPropertyId::VALUE),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(false)))
     ));

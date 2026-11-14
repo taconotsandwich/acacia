@@ -11,10 +11,10 @@ use acacia_graph_view::{
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionKind, UiActionModifiers,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionModifiers,
     UiActionPayload, UiActionPayloadData, UiActionScroll, UiActionStream, UiDocumentStore,
-    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
-    systems::ui_canvas_sync_system,
+    UiEventId, UiEventPhase, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
+    UiPointerType, UiUnitScalar, systems::ui_canvas_sync_system,
 };
 use acacia_ui_style::{CssProperty, LengthPercentageAuto};
 use uuid::Uuid;
@@ -152,7 +152,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
             ..Default::default()
         },
         0,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Pointer(pointer_facts())),
     ));
@@ -164,7 +164,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
             ..Default::default()
         },
         0,
-        UiActionKind::Scroll,
+        UiEventId::Scroll.at(UiEventPhase::Update),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Scroll(UiActionScroll {
             delta_x: 7.0,
@@ -236,7 +236,7 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
             ..Default::default()
         },
         0,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Pointer(pointer_facts()))
     ));
@@ -480,5 +480,6 @@ fn pointer_facts() -> UiPointerFacts {
         delta_x: 0.0,
         delta_y: 0.0,
         pressure: UiUnitScalar::ZERO,
+        click_count: 1,
     }
 }

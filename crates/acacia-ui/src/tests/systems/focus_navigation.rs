@@ -94,10 +94,10 @@ fn tab_key(world: &mut World) {
 }
 
 /// The focus moves this frame published, in the order they went out.
-fn focus_kinds(world: &World) -> Vec<UiActionKind> {
+fn focus_kinds(world: &World) -> Vec<(UiEventId, UiEventPhase)> {
     frame_kinds(world)
         .into_iter()
-        .filter(|kind| matches!(kind, UiActionKind::Blur | UiActionKind::Focus))
+        .filter(|kind| matches!(kind, (UiEventId::Focus, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::Start)))
         .collect()
 }
 
@@ -440,16 +440,16 @@ fn a_move_the_keys_made_says_so_and_is_published() {
     );
     assert_eq!(
         focus_kinds(&world),
-        vec![UiActionKind::Blur, UiActionKind::Focus],
+        vec![(UiEventId::Focus, UiEventPhase::End), (UiEventId::Focus, UiEventPhase::Start)],
         "the move should be published as the pair it is"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::Focus),
+        addressed(&world, (UiEventId::Focus, UiEventPhase::Start)),
         vec![(canvas, three)],
         "the focus should name the element the keys reached"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::Blur),
+        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
         vec![(canvas, one)],
         "the blur should name the element the keys left"
     );

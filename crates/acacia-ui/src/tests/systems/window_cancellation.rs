@@ -90,7 +90,7 @@ fn commands(world: &World) -> Vec<acacia_core::Entity> {
         .resource::<UiActionStream>()
         .current_frame_actions()
         .iter()
-        .filter(|record| record.event.kind == UiActionKind::Command)
+        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .map(|record| record.canvas)
         .collect()
 }
@@ -101,16 +101,15 @@ fn nothing_ends(world: &World, case: &str) {
     assert!(
         kinds.iter().all(|kind| !matches!(
             kind,
-            UiActionKind::Click
-                | UiActionKind::Tap
-                | UiActionKind::Command
-                | UiActionKind::Drop
-                | UiActionKind::DragEnd
-                | UiActionKind::DragCancel
-                | UiActionKind::PanEnd
-                | UiActionKind::PanCancel
-                | UiActionKind::PinchEnd
-                | UiActionKind::PinchCancel
+            (UiEventId::Click, UiEventPhase::End)
+                | (UiEventId::Command, UiEventPhase::End)
+                | (UiEventId::DragOver, UiEventPhase::End)
+                | (UiEventId::Drag, UiEventPhase::End)
+                | (UiEventId::Drag, UiEventPhase::Cancel)
+                | (UiEventId::Pan, UiEventPhase::End)
+                | (UiEventId::Pan, UiEventPhase::Cancel)
+                | (UiEventId::Pinch, UiEventPhase::End)
+                | (UiEventId::Pinch, UiEventPhase::Cancel)
         )),
         "{case}: losing focus ends nothing the pointer holds, got {kinds:?}"
     );
@@ -171,7 +170,7 @@ fn a_drag_held_through_focus_loss_drops_on_its_release() {
     let target = node_index(&world, entity, "#target");
     start_drag(&mut world);
     drag_frame(&mut world, [130.0, 30.0], true);
-    assert!(frame_kinds(&world).contains(&UiActionKind::DragEnter));
+    assert!(frame_kinds(&world).contains(&(UiEventId::DragOver, UiEventPhase::Start)));
 
     lose_focus(&mut world, false);
     nothing_ends(&world, "a drag");
@@ -181,8 +180,14 @@ fn a_drag_held_through_focus_loss_drops_on_its_release() {
     ));
 
     drag_frame(&mut world, [130.0, 30.0], false);
-    assert_eq!(drag_action(&world, UiActionKind::Drop).0, target);
-    assert_eq!(drag_action(&world, UiActionKind::DragEnd).0, source);
+    assert_eq!(
+        drag_action(&world, (UiEventId::DragOver, UiEventPhase::End)).0,
+        target
+    );
+    assert_eq!(
+        drag_action(&world, (UiEventId::Drag, UiEventPhase::End)).0,
+        source
+    );
 }
 
 #[test]
@@ -204,9 +209,15 @@ fn a_pan_or_pinch_held_through_focus_loss_ends_when_its_contacts_lift() {
         drive_contacts(&mut world, &moved);
         route_frame(&mut world);
         let (start, end) = if pinch {
-            (UiActionKind::PinchStart, UiActionKind::PinchEnd)
+            (
+                (UiEventId::Pinch, UiEventPhase::Start),
+                (UiEventId::Pinch, UiEventPhase::End),
+            )
         } else {
-            (UiActionKind::PanStart, UiActionKind::PanEnd)
+            (
+                (UiEventId::Pan, UiEventPhase::Start),
+                (UiEventId::Pan, UiEventPhase::End),
+            )
         };
         assert!(frame_kinds(&world).contains(&start));
 

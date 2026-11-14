@@ -32,7 +32,7 @@ html, body { margin: 0; padding: 0; }
     let stream = app.world.resource::<UiActionStream>();
     let click = stream
         .iter()
-        .find(|record| record.event.kind == UiActionKind::Click)
+        .find(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
         .unwrap();
     assert_eq!(
         click.event.source, label,
@@ -40,7 +40,7 @@ html, body { margin: 0; padding: 0; }
     );
     let commands = stream
         .iter()
-        .filter(|record| record.event.kind == UiActionKind::Command)
+        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .collect::<Vec<_>>();
     assert_eq!(commands.len(), 1);
     assert_eq!(commands[0].event.source, owner);
@@ -90,12 +90,12 @@ span { display: block; width: 100px; height: 40px; }
     let stream = app.world.resource::<UiActionStream>();
     let click = stream
         .iter()
-        .find(|record| record.event.kind == UiActionKind::Click)
+        .find(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
         .unwrap();
     assert_eq!(click.event.source, label);
     let command = stream
         .iter()
-        .find(|record| record.event.kind == UiActionKind::Command)
+        .find(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .unwrap();
     assert_eq!(
         command.event.source, item,

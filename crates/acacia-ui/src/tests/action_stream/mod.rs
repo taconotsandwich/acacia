@@ -1,8 +1,9 @@
 use acacia_core::Entity;
 use acacia_ui_api::{
-    UiActionBatch, UiActionCursor, UiActionKind, UiActionModifiers, UiActionMount, UiActionPayload,
-    UiActionPayloadData, UiActionReadErrorData, UiActionScroll, UiElementId, UiMessage,
-    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    UiActionBatch, UiActionCursor, UiActionModifiers, UiActionMount, UiActionPayload,
+    UiActionPayloadData, UiActionReadErrorData, UiActionScroll, UiElementId, UiEventId, UiEventKey,
+    UiEventPhase, UiMessage, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
+    UiPointerType, UiPropertyId, UiUnitScalar, UiValue, UiValueData,
 };
 
 use super::*;
@@ -26,6 +27,7 @@ fn facts(x: f32, y: f32) -> UiPointerFacts {
         delta_x: 0.0,
         delta_y: 0.0,
         pressure: UiUnitScalar::ZERO,
+        click_count: 1,
     }
 }
 
@@ -38,7 +40,7 @@ fn push_click(stream: &mut UiActionStream, canvas: Entity, node: u32) -> bool {
             ..Default::default()
         },
         0,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Pointer(facts(1.0, 2.0))),
     )
@@ -56,9 +58,9 @@ fn push_text(stream: &mut UiActionStream, canvas: Entity, node: u32, text: &str)
             ..Default::default()
         },
         0,
-        UiActionKind::TextChanged,
+        UiEventKey::change(UiPropertyId::TEXT),
         UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Text(text)),
+        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text))),
     )
 }
 
@@ -189,8 +191,11 @@ fn payload_text_is_copied_into_the_message_and_outlives_its_frame() {
     let root = message.root::<UiActionBatch>().expect("the root decodes");
     let events = message.list(root.events).expect("the events decode");
     let text = match events[0].payload.data().expect("the payload decodes") {
-        UiActionPayloadData::Text(text) => text,
-        other => panic!("a text change carries text, got {other:?}"),
+        UiActionPayloadData::Value(value) => match value.data().expect("the value decodes") {
+            UiValueData::Text(text) => text,
+            other => panic!("a text change carries text, got {other:?}"),
+        },
+        other => panic!("a text change carries a value, got {other:?}"),
     };
     assert_eq!(
         message.string(text).expect("the text decodes"),
@@ -211,7 +216,7 @@ fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
                 ..Default::default()
             },
             0,
-            UiActionKind::Click,
+            UiEventId::Click.at(UiEventPhase::End),
             UiActionModifiers::EMPTY,
             UiActionPayload::new(UiActionPayloadData::Scroll(UiActionScroll {
                 delta_x: 0.0,
@@ -240,7 +245,7 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
                 ..Default::default()
             },
             0,
-            UiActionKind::PointerMove,
+            UiEventId::Hover.at(UiEventPhase::Update),
             UiActionModifiers::EMPTY,
             UiActionPayload::new(UiActionPayloadData::Pointer(facts(f32::NAN, 0.0))),
         ),
@@ -255,9 +260,9 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
                 ..Default::default()
             },
             0,
-            UiActionKind::PanStart,
+            UiEventId::Pan.at(UiEventPhase::Start),
             UiActionModifiers::EMPTY,
-            UiActionPayload::new(UiActionPayloadData::Pan(UiPointerFacts {
+            UiActionPayload::new(UiActionPayloadData::Pointer(UiPointerFacts {
                 delta_x: 4.0,
                 ..facts(1.0, 1.0)
             })),
@@ -303,7 +308,7 @@ fn mount_actions_stay_readable_from_a_later_frame() {
             ..Default::default()
         },
         0,
-        UiActionKind::Mounted,
+        UiEventId::Mount.at(UiEventPhase::Start),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Mount(UiActionMount {
             mounted_generation: generation,
@@ -314,12 +319,72 @@ fn mount_actions_stay_readable_from_a_later_frame() {
     let (error, events, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
     assert!(error.is_none());
     assert_eq!(events.len(), 1);
-    assert_eq!(events[0].kind, UiActionKind::Mounted);
+    assert_eq!(events[0].what(), (UiEventId::Mount, UiEventPhase::Start));
     assert_eq!(
         events[0].payload.data().expect("the payload decodes"),
         UiActionPayloadData::Mount(UiActionMount {
             mounted_generation: generation,
         }),
         "the next frame reads the mount the previous frame published"
+    );
+}
+
+#[test]
+fn a_copy_for_a_listening_ancestor_reads_back_whole() {
+    let mut stream = UiActionStream::new();
+    let text = stream.push_text("héllo").expect("the text fits");
+    let heard_at = UiElementId::new(7, 1);
+    let happened_at = UiElementId::new(3, 1);
+    assert!(stream.push(
+        canvas_entity(),
+        crate::UiActionSource {
+            node: 3,
+            element: happened_at,
+            authored_id: "field".to_owned(),
+            listeners: vec![crate::action_stream::UiActionListener {
+                hears: UiEventId::Change.bit(),
+                source: crate::UiActionSource {
+                    node: 7,
+                    element: heard_at,
+                    authored_id: "form".to_owned(),
+                    ..Default::default()
+                },
+            }],
+            ..Default::default()
+        },
+        0,
+        UiEventKey::change(UiPropertyId::TEXT),
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text))),
+    ));
+
+    let bytes = stream.read(UiActionCursor::new(0), None).expect("reads");
+    let message = UiMessage::parse(&bytes).expect("the message parses");
+    let root = message.root::<UiActionBatch>().expect("the root decodes");
+    let events = message.list(root.events).expect("the events decode");
+    let read: Vec<_> = events
+        .iter()
+        .map(|event| {
+            let text = match event.payload.data().expect("the payload decodes") {
+                UiActionPayloadData::Value(value) => match value.data().expect("decodes") {
+                    UiValueData::Text(text) => message.string(text).expect("the text decodes"),
+                    other => panic!("a text change carries text, got {other:?}"),
+                },
+                other => panic!("a text change carries a value, got {other:?}"),
+            };
+            (
+                event.source,
+                event.origin,
+                message.string(event.authored_id).expect("the name decodes"),
+                text,
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (happened_at, happened_at, "field", "héllo"),
+            (heard_at, happened_at, "form", "héllo"),
+        ]
     );
 }

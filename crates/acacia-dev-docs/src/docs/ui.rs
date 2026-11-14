@@ -9,10 +9,10 @@ use acacia_ui_api::{
     SELECTION_MODE_ATTRIBUTE, UiAuthoringEntry, UiAuthoringEntryKind as Kind, UiAuthoringManifest,
     UiAuthoringObligation, UiSelectionMode,
 };
-use acacia_ui_core::compiled::CompiledBindingSurface;
-use acacia_ui_core::{
-    CompiledBindingTarget, UiAuthoredElementRole, authored_element_is_void, authored_element_role,
+use acacia_ui_core::compiled::{
+    CompiledBindingSurface, binding_attributes, binding_selection_mode, bound_property,
 };
+use acacia_ui_core::{UiAuthoredElementRole, authored_element_is_void, authored_element_role};
 use acacia_ui_style::property::registry::{
     UiDamage, UiPropertyDescriptor, descriptor_by_name, longhand_css_name, shorthand_longhands,
 };
@@ -196,17 +196,17 @@ fn package_facts(
 /// The bindings `tag` accepts before anything else is authored on it. A binding's
 /// kind can still depend on a `type`, and selection can depend on a `selection-mode`,
 /// so what this answers is the name alone. A tag that never mounts has nothing for
-/// a binding to drive.
-fn bindings_on(tag: &str) -> impl Iterator<Item = CompiledBindingTarget> + '_ {
+/// a binding to drive. Each is answered as the attribute that declares it.
+fn bindings_on(tag: &str) -> impl Iterator<Item = &'static str> + '_ {
     let mounts = authored_element_role(tag) == UiAuthoredElementRole::Mounted;
     let surface = CompiledBindingSurface {
         tag,
         input_type: None,
         selection_mode: UiSelectionMode::for_element(tag, None, None),
     };
-    CompiledBindingTarget::ALL
-        .into_iter()
-        .filter(move |target| mounts && target.kind_on(&surface).is_some())
+    binding_attributes()
+        .filter(move |(target, _)| mounts && surface.kind_of(*target).is_some())
+        .map(|(_, attribute)| attribute)
 }
 
 fn element_body(manifest: &UiAuthoringManifest, tag: &str) -> Body {
@@ -220,7 +220,7 @@ fn element_body(manifest: &UiAuthoringManifest, tag: &str) -> Body {
         UiAuthoredElementRole::Mounted => "An element that mounts.",
     };
     let bindings = bindings_on(tag)
-        .map(|target| link(manifest, Kind::Attribute, target.attribute()))
+        .map(|attribute| link(manifest, Kind::Attribute, attribute))
         .collect();
     Body {
         facts: vec![("Role", role.to_string())],
@@ -230,11 +230,11 @@ fn element_body(manifest: &UiAuthoringManifest, tag: &str) -> Body {
 }
 
 fn attribute_body(manifest: &UiAuthoringManifest, name: &str) -> Body {
-    let Some(target) = CompiledBindingTarget::from_attribute(name) else {
+    let Some(target) = bound_property(name) else {
         return Body::default();
     };
     let mut facts = vec![("Binding", "Yes".to_string())];
-    if let Some(mode) = target.selection_mode().authored() {
+    if let Some(mode) = binding_selection_mode(target).authored() {
         let needs = format!("`{SELECTION_MODE_ATTRIBUTE}=\"{mode}\"`, unless listed below");
         facts.push(("Needs", needs));
     }
@@ -242,7 +242,7 @@ fn attribute_body(manifest: &UiAuthoringManifest, name: &str) -> Body {
         .entries()
         .iter()
         .filter(|entry| entry.kind() == Kind::Element)
-        .filter(|entry| bindings_on(entry.name()).any(|bound| bound.attribute() == name))
+        .filter(|entry| bindings_on(entry.name()).any(|bound| bound == name))
         .map(|entry| link(manifest, Kind::Element, entry.name()))
         .collect();
     Body {

@@ -8,7 +8,7 @@
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryKind, UiAuthoringFragment};
 
-use crate::compiled::CompiledBindingTarget;
+use crate::compiled::binding_attributes;
 
 /// The owner key every core entry is filed under.
 pub const CORE_AUTHORING_OWNER: &str = "acacia-ui-core";
@@ -327,13 +327,9 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
     for (names, scenario) in attributes {
         fragment = entries(fragment, UiAuthoringEntryKind::Attribute, names, scenario);
     }
-    for target in CompiledBindingTarget::ALL {
+    for (_, attribute) in binding_attributes() {
         fragment = fragment
-            .core_entry(
-                UiAuthoringEntryKind::Attribute,
-                target.attribute(),
-                BINDING_SCENARIO,
-            )
+            .core_entry(UiAuthoringEntryKind::Attribute, attribute, BINDING_SCENARIO)
             .expect("binding attribute names are descriptor keys");
     }
     fragment

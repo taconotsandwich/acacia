@@ -1,7 +1,7 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiElementId, UiPointerButton};
+use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use crate::{collection_elements::CollectionElements, elements::Elements};
@@ -86,8 +86,8 @@ impl Animation {
             return None;
         }
         if matches!(
-            event.kind(),
-            UiActionKind::PointerCancel | UiActionKind::Unmounted
+            event.what(),
+            (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
         ) {
             self.capture = None;
             return Some(Ok(()));
@@ -100,7 +100,9 @@ impl Animation {
         if let Some(result) = self.editing.handle(event, session) {
             return Some(result);
         }
-        if event.authored_id() == "animation-key" && event.kind() == UiActionKind::Command {
+        if event.authored_id() == "animation-key"
+            && event.what() == (UiEventId::Command, UiEventPhase::End)
+        {
             let index = event.item_text_key()?.parse().ok()?;
             session.with_session(move |session| session.select_animation_key(index))?;
             return Some(Ok(()));
@@ -108,7 +110,7 @@ impl Animation {
         let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
         };
-        if event.kind() == UiActionKind::PointerDown
+        if event.what() == (UiEventId::Press, UiEventPhase::Start)
             && pointer.button == UiPointerButton::Primary
             && matches!(
                 event.authored_id(),
@@ -126,12 +128,12 @@ impl Animation {
         if capture.source != event.source() || capture.window != event.window() {
             return None;
         }
-        match event.kind() {
-            UiActionKind::PointerMove => {
+        match event.what() {
+            (UiEventId::Hover, UiEventPhase::Update) => {
                 self.scrub(session, &snapshot, pointer.window_x);
                 Some(Ok(()))
             }
-            UiActionKind::PointerUp if pointer.button == UiPointerButton::Primary => {
+            (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
                 self.capture = None;
                 Some(Ok(()))
             }

@@ -234,7 +234,12 @@ fn inline_structure_rename_edits_html_id_and_escape_discards_the_draft() {
     command(&mut app, entity, "structure-rename");
     let input = row_source(&app, entity, &target, "structure-rename-input");
     type_field(&mut app, entity, &input, "discarded");
-    finish_field(&mut app, entity, input, acacia_ui_api::UiActionKind::Cancel);
+    finish_field(
+        &mut app,
+        entity,
+        input,
+        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
+    );
     assert_eq!(std::fs::read_to_string(&source_file).unwrap(), after);
     thread.handle().command(|session| session.undo()).unwrap();
     assert_eq!(std::fs::read_to_string(&source_file).unwrap(), before);

@@ -1,7 +1,7 @@
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryKind, UiAuthoringObligation};
 
 use crate::authoring::{CORE_AUTHORING_OWNER, core_authoring_fragment};
-use crate::compiled::CompiledBindingTarget;
+use crate::compiled::binding_attributes;
 
 fn names(kind: UiAuthoringEntryKind) -> Vec<String> {
     core_authoring_fragment()
@@ -64,11 +64,10 @@ fn the_document_elements_the_compiler_reads_are_authorable() {
 fn every_binding_attribute_the_compiler_understands_is_authorable() {
     let attributes = names(UiAuthoringEntryKind::Attribute);
 
-    for target in CompiledBindingTarget::ALL {
+    for (_, attribute) in binding_attributes() {
         assert!(
-            attributes.iter().any(|name| name == target.attribute()),
-            "{}",
-            target.attribute()
+            attributes.iter().any(|name| name == attribute),
+            "{attribute}"
         );
     }
     assert!(

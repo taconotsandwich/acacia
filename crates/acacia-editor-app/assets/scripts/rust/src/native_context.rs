@@ -1,7 +1,7 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::ScriptCtx;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
-use acacia_ui_api::UiActionKind;
+use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_window::{WindowContextMenuId, WindowId, WindowInputFrames, WindowMenus, Windows};
 
 #[derive(Clone)]
@@ -17,7 +17,7 @@ impl crate::EditorShell {
         event: &UiActionEvent,
         cx: &mut ScriptCtx,
     ) -> bool {
-        if event.kind() == UiActionKind::PopupClosed
+        if event.what() == (UiEventId::Popup, UiEventPhase::End)
             && self
                 .pending_native_context
                 .as_ref()
@@ -25,7 +25,7 @@ impl crate::EditorShell {
         {
             self.pending_native_context = None;
         }
-        if event.kind() == UiActionKind::PopupClosed
+        if event.what() == (UiEventId::Popup, UiEventPhase::End)
             && self
                 .native_context
                 .as_ref()
@@ -35,7 +35,7 @@ impl crate::EditorShell {
             // preserve the captured command target until its result arrives.
             return true;
         }
-        if event.kind() != UiActionKind::PopupOpened
+        if event.what() != (UiEventId::Popup, UiEventPhase::Start)
             || !cx
                 .resource::<WindowMenus>()
                 .is_some_and(|menus| menus.native())

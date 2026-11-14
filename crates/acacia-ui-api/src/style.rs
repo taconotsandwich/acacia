@@ -22,7 +22,7 @@ pub use units::{
     UiAngle, UiCornerRadii, UiDuration, UiEdgeSizes, UiLengthPercentage, UiLengthPercentageUnit,
     UiPosition2,
 };
-pub use value::{UiStyleValue, UiStyleValueData, UiStyleValueKind};
+pub use value::{UiPropertyValue, UiPropertyValueData, UiPropertyValueKind, UiRange};
 
 #[cfg(test)]
 #[path = "tests/style/mod.rs"]

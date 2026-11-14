@@ -33,8 +33,8 @@ fn published_scrolls(stream: &UiActionStream) -> Vec<(u32, [f32; 2])> {
     stream
         .iter()
         .map(
-            |record| match (record.event.kind, record.event.payload.data()) {
-                (UiActionKind::Scroll, Ok(UiActionPayloadData::Scroll(scroll))) => {
+            |record| match (record.event.what(), record.event.payload.data()) {
+                ((UiEventId::Scroll, UiEventPhase::Update), Ok(UiActionPayloadData::Scroll(scroll))) => {
                     (record.node, [scroll.delta_x, scroll.delta_y])
                 }
                 other => panic!("showing an element publishes scrolls only, got {other:?}"),

@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation, UiStyleValue, UiStyleValueData};
+use acacia_ui_api::{
+    UiAuthoringEntryKind, UiAuthoringObligation, UiPropertyValue, UiPropertyValueData,
+};
 
 use crate::authoring::{STYLE_AUTHORING_OWNER, style_authoring_fragment};
 use crate::property::registry::{longhands, shorthand_css_names};
@@ -183,7 +185,7 @@ fn a_declared_keyword_reads_the_same_typed_as_it_does_parsed() {
             let parsed = row
                 .parse_value(spelling)
                 .unwrap_or_else(|error| panic!("`{}` parses `{spelling}`: {error}", row.name()));
-            let value = UiStyleValue::new(UiStyleValueData::Keyword(
+            let value = UiPropertyValue::new(UiPropertyValueData::Keyword(
                 crate::authoring::keyword_identity(spelling),
             ));
             assert_eq!(
@@ -209,10 +211,10 @@ fn a_keyword_one_property_accepts_is_not_a_value_for_another() {
         .iter()
         .find(|row| row.name() == "width")
         .expect("width is a longhand");
-    let flex = UiStyleValue::new(UiStyleValueData::Keyword(
+    let flex = UiPropertyValue::new(UiPropertyValueData::Keyword(
         crate::authoring::keyword_identity("flex"),
     ));
-    let auto = UiStyleValue::new(UiStyleValueData::Keyword(
+    let auto = UiPropertyValue::new(UiPropertyValueData::Keyword(
         crate::authoring::keyword_identity("auto"),
     ));
 
@@ -231,7 +233,7 @@ fn background_image_reads_a_catalog_key_from_a_typed_value() {
         .find(|row| row.name() == "background-image")
         .expect("background-image is a longhand");
     let arena = b"..logo.png";
-    let url = UiStyleValue::new(UiStyleValueData::String(acacia_ui_api::UiStringRef {
+    let url = UiPropertyValue::new(UiPropertyValueData::String(acacia_ui_api::UiStringRef {
         offset: 2,
         byte_len: 8,
     }));

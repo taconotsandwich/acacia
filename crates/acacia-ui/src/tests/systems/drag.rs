@@ -42,12 +42,12 @@ fn start_drag(world: &mut World) {
 }
 
 /// The node and drag state of this frame's first action of `kind`.
-fn drag_action(world: &World, kind: UiActionKind) -> (u32, acacia_ui_api::UiActionDrag) {
+fn drag_action(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiActionDrag) {
     let stream = world.resource::<UiActionStream>();
     let record = stream
         .current_frame_actions()
         .iter()
-        .find(|record| record.event.kind == kind)
+        .find(|record| record.event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published, got {:?}", frame_kinds(world)));
     match record.event.payload.data() {
         Ok(UiActionPayloadData::Drag(drag)) => (record.node, drag),
@@ -57,7 +57,7 @@ fn drag_action(world: &World, kind: UiActionKind) -> (u32, acacia_ui_api::UiActi
 
 /// The text one drag action carries, read the way a language surface reads it:
 /// out of a batch message that owns its own bytes.
-fn dragged_text(world: &World, kind: UiActionKind) -> Option<String> {
+fn dragged_text(world: &World, kind: (UiEventId, UiEventPhase)) -> Option<String> {
     let bytes = world
         .resource::<UiActionStream>()
         .read(acacia_ui_api::UiActionCursor::new(0), None)
@@ -69,7 +69,7 @@ fn dragged_text(world: &World, kind: UiActionKind) -> Option<String> {
     let events = message.list(batch.events).expect("the events decode");
     let event = events
         .iter()
-        .find(|event| event.kind == kind)
+        .find(|event| event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published"));
     let drag = match event.payload.data().expect("the payload decodes") {
         UiActionPayloadData::Drag(drag) => drag,
@@ -91,13 +91,13 @@ fn a_press_that_travels_on_a_drag_source_starts_carrying_it() {
 
     drag_frame(&mut world, [10.0, 10.0], true);
     assert!(
-        !frame_kinds(&world).contains(&UiActionKind::DragStart),
+        !frame_kinds(&world).contains(&(UiEventId::Drag, UiEventPhase::Start)),
         "a press that has not travelled is still a press"
     );
 
     drag_frame(&mut world, [40.0, 40.0], true);
 
-    let (node, drag) = drag_action(&world, UiActionKind::DragStart);
+    let (node, drag) = drag_action(&world, (UiEventId::Drag, UiEventPhase::Start));
     assert_eq!(
         node, source,
         "the drag is addressed to the element it lifts"
@@ -113,7 +113,7 @@ fn a_press_that_travels_on_a_drag_source_starts_carrying_it() {
         "a drag that has entered nothing is over no target"
     );
     assert!(
-        !frame_kinds(&world).contains(&UiActionKind::Drag),
+        !frame_kinds(&world).contains(&(UiEventId::Drag, UiEventPhase::Update)),
         "the travel that recognized the drag is the threshold, not movement to follow"
     );
 }
@@ -128,10 +128,10 @@ fn a_press_that_lifts_before_the_threshold_never_carried_anything() {
 
     let kinds = frame_kinds(&world);
     assert!(
-        !kinds.contains(&UiActionKind::DragStart) && !kinds.contains(&UiActionKind::DragEnd),
+        !kinds.contains(&(UiEventId::Drag, UiEventPhase::Start)) && !kinds.contains(&(UiEventId::Drag, UiEventPhase::End)),
         "a press inside the threshold is a click, not a drag, got {kinds:?}"
     );
-    let (node, _) = action_for(&world, UiActionKind::Click);
+    let (node, _) = action_for(&world, (UiEventId::Click, UiEventPhase::End));
     assert_eq!(node, source, "the press it was still clicks");
 }
 
@@ -143,7 +143,7 @@ fn a_press_on_a_plain_element_carries_nothing() {
     drag_frame(&mut world, [130.0, 50.0], true);
 
     assert!(
-        !frame_kinds(&world).contains(&UiActionKind::DragStart),
+        !frame_kinds(&world).contains(&(UiEventId::Drag, UiEventPhase::Start)),
         "only an element the author marked as a source is carried"
     );
 }
@@ -156,7 +156,7 @@ fn a_drag_in_flight_follows_the_pointer() {
 
     drag_frame(&mut world, [50.0, 40.0], true);
 
-    let (node, drag) = drag_action(&world, UiActionKind::Drag);
+    let (node, drag) = drag_action(&world, (UiEventId::Drag, UiEventPhase::Update));
     assert_eq!(
         node, source,
         "movement is reported to the source it carries"
@@ -177,7 +177,7 @@ fn a_drag_enters_and_leaves_the_targets_that_accept_it() {
 
     drag_frame(&mut world, [130.0, 30.0], true);
 
-    let (node, drag) = drag_action(&world, UiActionKind::DragEnter);
+    let (node, drag) = drag_action(&world, (UiEventId::DragOver, UiEventPhase::Start));
     assert_eq!(node, target, "the target it crossed into hears the entry");
     assert_eq!(
         drag.source,
@@ -193,10 +193,10 @@ fn a_drag_enters_and_leaves_the_targets_that_accept_it() {
     drag_frame(&mut world, [30.0, 130.0], true);
 
     let kinds = frame_kinds(&world);
-    let (node, _) = drag_action(&world, UiActionKind::DragLeave);
+    let (node, _) = drag_action(&world, (UiEventId::DragOver, UiEventPhase::Cancel));
     assert_eq!(node, target, "the target it left hears the exit");
     assert!(
-        !kinds.contains(&UiActionKind::DragEnter),
+        !kinds.contains(&(UiEventId::DragOver, UiEventPhase::Start)),
         "a drag over nothing enters nothing, got {kinds:?}"
     );
 }
@@ -210,7 +210,7 @@ fn a_target_that_does_not_accept_the_kind_is_never_entered() {
 
     let kinds = frame_kinds(&world);
     assert!(
-        !kinds.contains(&UiActionKind::DragEnter),
+        !kinds.contains(&(UiEventId::DragOver, UiEventPhase::Start)),
         "an element accepts what it said it accepts and nothing else, got {kinds:?}"
     );
 }
@@ -226,20 +226,20 @@ fn a_release_over_a_compatible_target_drops_on_it_and_then_ends() {
     drag_frame(&mut world, [130.0, 30.0], false);
 
     let kinds = frame_kinds(&world);
-    let drop_at = kinds.iter().position(|kind| *kind == UiActionKind::Drop);
-    let end_at = kinds.iter().position(|kind| *kind == UiActionKind::DragEnd);
+    let drop_at = kinds.iter().position(|kind| *kind == (UiEventId::DragOver, UiEventPhase::End));
+    let end_at = kinds.iter().position(|kind| *kind == (UiEventId::Drag, UiEventPhase::End));
     assert!(
         matches!((drop_at, end_at), (Some(drop_at), Some(end_at)) if drop_at < end_at),
         "the drop lands before the drag closes, got {kinds:?}"
     );
-    let (node, drop) = drag_action(&world, UiActionKind::Drop);
+    let (node, drop) = drag_action(&world, (UiEventId::DragOver, UiEventPhase::End));
     assert_eq!(node, target, "the drop is addressed to what received it");
     assert_eq!(
         drop.source,
         canvas(&world, entity).identify(source),
         "the drop names what was carried onto it"
     );
-    let (node, end) = drag_action(&world, UiActionKind::DragEnd);
+    let (node, end) = drag_action(&world, (UiEventId::Drag, UiEventPhase::End));
     assert_eq!(node, source, "the source learns its drag is over");
     assert_eq!(
         end.target.get(),
@@ -258,10 +258,10 @@ fn a_release_over_nothing_ends_the_drag_without_dropping() {
 
     let kinds = frame_kinds(&world);
     assert!(
-        !kinds.contains(&UiActionKind::Drop),
+        !kinds.contains(&(UiEventId::DragOver, UiEventPhase::End)),
         "a drag let go over nothing drops on nothing, got {kinds:?}"
     );
-    let (node, end) = drag_action(&world, UiActionKind::DragEnd);
+    let (node, end) = drag_action(&world, (UiEventId::Drag, UiEventPhase::End));
     assert_eq!(node, source, "the source still learns the drag is over");
     assert_eq!(end.target.get(), None, "it ended over no target");
 }
@@ -276,15 +276,15 @@ fn a_completed_drag_is_not_also_a_click() {
 
     let kinds = frame_kinds(&world);
     assert!(
-        kinds.contains(&UiActionKind::DragEnd),
+        kinds.contains(&(UiEventId::Drag, UiEventPhase::End)),
         "the drag completes on the element it started on, got {kinds:?}"
     );
     assert!(
-        !kinds.contains(&UiActionKind::Click),
+        !kinds.contains(&(UiEventId::Click, UiEventPhase::End)),
         "a pointer that carried something did not click what it let go of, got {kinds:?}"
     );
     assert!(
-        kinds.contains(&UiActionKind::PointerUp),
+        kinds.contains(&(UiEventId::Press, UiEventPhase::End)),
         "the release itself is still reported, got {kinds:?}"
     );
 }
@@ -295,7 +295,7 @@ fn a_drag_carries_the_value_its_source_holds() {
     start_drag(&mut world);
 
     assert_eq!(
-        dragged_text(&world, UiActionKind::DragStart).as_deref(),
+        dragged_text(&world, (UiEventId::Drag, UiEventPhase::Start)).as_deref(),
         Some("alpha"),
         "the drag carries the value the author put on the source"
     );
@@ -304,7 +304,7 @@ fn a_drag_carries_the_value_its_source_holds() {
     drag_frame(&mut world, [130.0, 30.0], false);
 
     assert_eq!(
-        dragged_text(&world, UiActionKind::Drop).as_deref(),
+        dragged_text(&world, (UiEventId::DragOver, UiEventPhase::End)).as_deref(),
         Some("alpha"),
         "and the drop it lands on receives the same value"
     );
@@ -316,7 +316,7 @@ fn a_source_holding_no_value_carries_none() {
     start_drag(&mut world);
 
     assert_eq!(
-        dragged_text(&world, UiActionKind::DragStart),
+        dragged_text(&world, (UiEventId::Drag, UiEventPhase::Start)),
         None,
         "a source with nothing to carry carries nothing, not something invented"
     );
@@ -341,17 +341,17 @@ fn a_source_that_stops_accepting_input_cancels_the_drag_it_started() {
     let kinds = frame_kinds(&world);
     let leave_at = kinds
         .iter()
-        .position(|kind| *kind == UiActionKind::DragLeave);
+        .position(|kind| *kind == (UiEventId::DragOver, UiEventPhase::Cancel));
     let cancel_at = kinds
         .iter()
-        .position(|kind| *kind == UiActionKind::DragCancel);
+        .position(|kind| *kind == (UiEventId::Drag, UiEventPhase::Cancel));
     assert!(
         matches!((leave_at, cancel_at), (Some(leave_at), Some(cancel_at)) if leave_at < cancel_at),
         "the target learns the drag left before the source learns it is off, got {kinds:?}"
     );
-    let (node, _) = drag_action(&world, UiActionKind::DragLeave);
+    let (node, _) = drag_action(&world, (UiEventId::DragOver, UiEventPhase::Cancel));
     assert_eq!(node, target, "the target it was over hears the exit");
-    let (node, cancel) = drag_action(&world, UiActionKind::DragCancel);
+    let (node, cancel) = drag_action(&world, (UiEventId::Drag, UiEventPhase::Cancel));
     assert_eq!(node, source, "the source hears the cancel");
     assert_eq!(
         cancel.target.get(),
@@ -361,7 +361,7 @@ fn a_source_that_stops_accepting_input_cancels_the_drag_it_started() {
 
     drag_frame(&mut world, [130.0, 30.0], false);
     assert!(
-        !frame_kinds(&world).contains(&UiActionKind::Drop),
+        !frame_kinds(&world).contains(&(UiEventId::DragOver, UiEventPhase::End)),
         "a cancelled drag drops nothing when the pointer finally lifts"
     );
 }
@@ -380,11 +380,11 @@ fn a_canvas_follows_one_drag_at_a_time() {
     route_frame(&mut world);
 
     assert!(
-        !frame_kinds(&world).contains(&UiActionKind::DragStart),
+        !frame_kinds(&world).contains(&(UiEventId::Drag, UiEventPhase::Start)),
         "a second pointer does not open a second drag on the same canvas"
     );
     drag_frame(&mut world, [50.0, 40.0], true);
-    let (node, _) = drag_action(&world, UiActionKind::Drag);
+    let (node, _) = drag_action(&world, (UiEventId::Drag, UiEventPhase::Update));
     assert_eq!(
         node, source,
         "the drag in flight keeps following its source"

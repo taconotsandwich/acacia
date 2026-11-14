@@ -77,5 +77,8 @@ crate::abi_record! {
         pub delta_y: f32,
         /// Contact pressure in the closed interval `[0, 1]`.
         pub pressure: UiUnitScalar,
+        /// How many presses in quick succession this action is the latest of,
+        /// counting itself: one for a single press, two for a double click.
+        pub click_count: u32,
     }
 }

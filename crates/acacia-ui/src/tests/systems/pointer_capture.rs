@@ -30,12 +30,24 @@ fn held_on(world: &World, window: acacia_window::WindowId) -> Vec<(acacia_core::
 
 /// The canvas and element each of this frame's actions of `kind` was addressed
 /// to, in the order they were published.
-fn addressed(world: &World, kind: UiActionKind) -> Vec<(acacia_core::Entity, u32)> {
+fn addressed(world: &World, kind: (UiEventId, UiEventPhase)) -> Vec<(acacia_core::Entity, u32)> {
     world
         .resource::<UiActionStream>()
         .current_frame_actions()
         .iter()
-        .filter(|record| record.event.kind == kind)
+        .filter(|record| record.event.what() == kind)
+        .map(|record| (record.canvas, record.node))
+        .collect()
+}
+
+/// The canvas and element each of this frame's changes of `property` was
+/// addressed to, in the order they were published.
+fn addressed_change(world: &World, property: UiPropertyId) -> Vec<(acacia_core::Entity, u32)> {
+    world
+        .resource::<UiActionStream>()
+        .current_frame_actions()
+        .iter()
+        .filter(|record| record.event.changed() == Some(property))
         .map(|record| (record.canvas, record.node))
         .collect()
 }
@@ -73,7 +85,7 @@ fn an_element_a_pointer_pressed_hears_it_move_away() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &["LeftButton"]);
 
     assert_eq!(
-        addressed(&world, UiActionKind::PointerMove),
+        addressed(&world, (UiEventId::Hover, UiEventPhase::Update)),
         vec![(canvas_entity, field)],
         "the field holding the pointer should hear it move, even off itself"
     );
@@ -89,12 +101,12 @@ fn a_pointer_lets_go_of_what_it_held_when_it_lifts() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &[]);
 
     assert_eq!(
-        addressed(&world, UiActionKind::PointerUp),
+        addressed(&world, (UiEventId::Press, UiEventPhase::End)),
         vec![(canvas_entity, field)],
         "the release belongs to the field that was holding the pointer"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::Click),
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
         Vec::new(),
         "a release away from the field it pressed is not a click"
     );
@@ -218,7 +230,7 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &[]);
 
     assert_eq!(
-        addressed(&world, UiActionKind::PointerMove),
+        addressed(&world, (UiEventId::Hover, UiEventPhase::Update)),
         vec![(canvas_entity, field)],
         "the travel belongs to the field still holding the pointer"
     );
@@ -227,10 +239,10 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
     let index_of = |kind| {
         actions
             .iter()
-            .position(|record| record.event.kind == kind)
+            .position(|record| record.event.what() == kind)
             .unwrap_or_else(|| panic!("{kind:?} should be published"))
     };
-    let travel = pointer_facts(&actions[index_of(UiActionKind::PointerMove)]);
+    let travel = pointer_facts(&actions[index_of((UiEventId::Hover, UiEventPhase::Update))]);
     assert!(
         travel
             .buttons
@@ -242,7 +254,7 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
         [0.0, PAST_FIELD[1] - ON_FIELD[1]]
     );
     assert!(
-        index_of(UiActionKind::PointerMove) < index_of(UiActionKind::PointerUp),
+        index_of((UiEventId::Hover, UiEventPhase::Update)) < index_of((UiEventId::Press, UiEventPhase::End)),
         "the field hears the travel before it hears the release"
     );
 }

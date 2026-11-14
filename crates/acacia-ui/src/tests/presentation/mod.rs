@@ -5,7 +5,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 use super::*;
 use crate::action_stream::UiActionStream;
 use crate::tests::{color_value, integer_value, keyword_value, number_value, px_value};
-use crate::{UiActionKind, UiBindingId, UiFocusDirection, UiSelectionKey};
+use crate::{UiBindingId, UiEventId, UiEventPhase, UiFocusDirection, UiSelectionKey};
 
 /// One document, mounted on a constant-pixel overlay canvas. Every test here
 /// addresses what it mounted by identity, so what the canvas is never varies.
@@ -262,7 +262,7 @@ fn a_longhand_takes_only_the_payload_kinds_and_keywords_its_row_declares() {
     let panel = node(&state, "panel");
     let panel_handle = handle(&state, "panel");
     // No row declares an asset payload, so this is the wrong kind everywhere.
-    let asset = crate::UiStyleValue::new(crate::UiStyleValueData::AssetId([7; 16]));
+    let asset = crate::UiPropertyValue::new(crate::UiPropertyValueData::AssetId([7; 16]));
     for row in acacia_ui_style::longhands() {
         let name = row.name();
         assert_eq!(

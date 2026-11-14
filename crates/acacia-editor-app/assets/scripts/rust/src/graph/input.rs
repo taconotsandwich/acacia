@@ -7,7 +7,8 @@ use acacia_editor_host::{
 };
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{
-    UiActionKind, UiActionModifiers, UiActionPayloadData, UiElementId, UiPointerButton,
+    UiActionModifiers, UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
+    UiPropertyId,
 };
 use acacia_window::{WindowId, WindowInputFrames, WindowWheelUnit, Windows};
 
@@ -184,8 +185,8 @@ impl Graph {
             .or_else(|| self.editing.handle(event, session))
         {
             if matches!(
-                event.kind(),
-                UiActionKind::Focus | UiActionKind::PointerDown
+                event.what(),
+                (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
             ) {
                 self.input.release_focus(session);
             }
@@ -198,7 +199,7 @@ impl Graph {
             id,
             "graph-canvas" | "graph-node" | "graph-port" | "graph-minimap"
         );
-        if event.kind() == UiActionKind::PointerEnter && canvas_control {
+        if event.what() == (UiEventId::Hover, UiEventPhase::Start) && canvas_control {
             self.input.hovered = Some((event.window(), event.source()));
             self.input.hovered_port = (id == "graph-port")
                 .then(|| {
@@ -209,15 +210,15 @@ impl Graph {
                 })
                 .flatten();
         }
-        if event.kind() == UiActionKind::PointerExit
+        if event.what() == (UiEventId::Hover, UiEventPhase::End)
             && self.input.hovered == Some((event.window(), event.source()))
         {
             self.input.hovered = None;
             self.input.hovered_port = None;
         }
         if matches!(
-            event.kind(),
-            UiActionKind::PointerDown | UiActionKind::Focus
+            event.what(),
+            (UiEventId::Press, UiEventPhase::Start) | (UiEventId::Focus, UiEventPhase::Start)
         ) && !canvas_control
         {
             self.input.release_focus(session);
@@ -225,7 +226,7 @@ impl Graph {
         if !id.starts_with("graph-") {
             return None;
         }
-        if event.kind() == UiActionKind::Blur
+        if event.what() == (UiEventId::Focus, UiEventPhase::End)
             && self
                 .input
                 .focus
@@ -235,8 +236,8 @@ impl Graph {
             self.input.release_focus(session);
         }
         if matches!(
-            event.kind(),
-            UiActionKind::PointerCancel | UiActionKind::Unmounted
+            event.what(),
+            (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
         ) {
             return Some({
                 self.cancel(session);
@@ -258,16 +259,15 @@ impl Graph {
         if self.bounds[2] <= 0.0 || self.bounds[3] <= 0.0 {
             return None;
         }
-        if event.kind() == UiActionKind::Focus && id == "graph-canvas" {
+        if event.what() == (UiEventId::Focus, UiEventPhase::Start) && id == "graph-canvas" {
             self.edit_target = Some(panel.asset);
             self.input
                 .claim_focus(event.source(), event.window(), owner?.clone(), session)?;
             return Some(Ok(()));
         }
-        if matches!(
-            event.kind(),
-            UiActionKind::Command | UiActionKind::ValueChanged
-        ) {
+        if event.what() == (UiEventId::Command, UiEventPhase::End)
+            || event.changed() == Some(UiPropertyId::VALUE)
+        {
             return self.toolbar(event, session);
         }
         let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
@@ -282,13 +282,13 @@ impl Graph {
         }
         if canvas_control
             && matches!(
-                event.kind(),
-                UiActionKind::PointerEnter | UiActionKind::PointerExit
+                event.what(),
+                (UiEventId::Hover, UiEventPhase::Start) | (UiEventId::Hover, UiEventPhase::End)
             )
         {
             return Some(Ok(()));
         }
-        if event.kind() == UiActionKind::Click
+        if event.what() == (UiEventId::Click, UiEventPhase::End)
             && id == "graph-canvas"
             && pointer.button == UiPointerButton::Primary
             && std::mem::take(&mut self.input.canvas_click)
@@ -318,7 +318,7 @@ impl Graph {
             }
             return Some(Ok(()));
         }
-        if event.kind() == UiActionKind::PointerDown && canvas_control {
+        if event.what() == (UiEventId::Press, UiEventPhase::Start) && canvas_control {
             self.edit_target = Some(panel.asset);
             if id == "graph-minimap" && pointer.button != UiPointerButton::Primary {
                 return None;
@@ -408,7 +408,7 @@ impl Graph {
             map_point(map, [pointer.window_x, pointer.window_y])
         });
         let mut gesture = std::mem::take(&mut self.input.gesture);
-        if event.kind() == UiActionKind::PointerMove {
+        if event.what() == (UiEventId::Hover, UiEventPhase::Update) {
             let (gesture, preview) = session.with_services(move |services| {
                 let preview = gesture.update(services.graph_surface(), point);
                 (gesture, preview)
@@ -416,7 +416,9 @@ impl Graph {
             self.input.gesture = gesture;
             self.input.preview = preview;
             Some(Ok(()))
-        } else if event.kind() == UiActionKind::PointerUp && pointer.button == capture.button {
+        } else if event.what() == (UiEventId::Press, UiEventPhase::End)
+            && pointer.button == capture.button
+        {
             let end = session.with_services(move |services| {
                 let mut session = services.session().borrow_mut();
                 let end = gesture.finish(&mut session, services.graph_surface(), point, false);
@@ -538,7 +540,7 @@ impl Graph {
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
         let id = event.authored_id();
-        if event.kind() == UiActionKind::Command {
+        if event.what() == (UiEventId::Command, UiEventPhase::End) {
             let step = match id {
                 "graph-zoom-in" => 1.2,
                 "graph-zoom-out" => 1.0 / 1.2,

@@ -62,7 +62,7 @@ pub(super) fn claimed_keys_reach_the_focused_element_without_ui_navigation() {
             "{key}"
         );
         assert!(
-            !frame_kinds(&world).contains(&UiActionKind::Command),
+            !frame_kinds(&world).contains(&(UiEventId::Command, UiEventPhase::End)),
             "{key}"
         );
         let frames = world.resource::<acacia_window::WindowInputFrames>();
@@ -148,7 +148,7 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
         }
         hold_keys(&mut world, &[key]);
         assert!(
-            frame_kinds(&world).contains(&UiActionKind::Command),
+            frame_kinds(&world).contains(&(UiEventId::Command, UiEventPhase::End)),
             "{key}"
         );
     }
@@ -192,7 +192,7 @@ fn key_claims_leave_authored_shortcuts_unchanged() {
     }
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
-        addressed(&world, UiActionKind::Command),
+        addressed(&world, (UiEventId::Command, UiEventPhase::End)),
         vec![(canvas, node_index(&world, canvas, "#right"))]
     );
     assert_eq!(focused(&world, canvas), Some(target));

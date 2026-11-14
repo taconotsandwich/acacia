@@ -8,8 +8,8 @@ use acacia_ui::script::{
     UiPresentationSnapshot,
 };
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
-    UiStyleValue, UiStyleValueData, UiValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
+    UiLengthPercentage, UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 
 use crate::{
@@ -53,10 +53,12 @@ impl GameView {
         if let Some(result) = self.custom.handle(event, session) {
             return Some(result);
         }
-        match (event.authored_id(), event.kind(), event.payload()) {
-            ("game-profile", UiActionKind::Command, _) => self.list.ask(event, Some(snapshot)),
-            ("game-profile-popup", UiActionKind::PopupClosed, _) => self.list.close(),
-            ("game-profile-option", UiActionKind::Command, _) => {
+        match (event.authored_id(), event.what(), event.payload()) {
+            ("game-profile", (UiEventId::Command, UiEventPhase::End), _) => {
+                self.list.ask(event, Some(snapshot))
+            }
+            ("game-profile-popup", (UiEventId::Popup, UiEventPhase::End), _) => self.list.close(),
+            ("game-profile-option", (UiEventId::Command, UiEventPhase::End), _) => {
                 self.list.close();
                 if let Some(result) = event
                     .item_text_key()
@@ -123,14 +125,14 @@ impl GameView {
         if let Some(frame) = elements.get("game-input") {
             let property = acacia_ui::longhand_id("cursor").unwrap();
             match cursor.and_then(|cursor| css_cursor(cursor.icon)) {
-                Some(shape) => commands.set_style(
+                Some(shape) => commands.set(
                     frame,
                     property,
-                    UiStyleValue::new(UiStyleValueData::Keyword(acacia_ui::keyword_identity(
-                        shape,
-                    ))),
+                    UiPropertyValue::new(UiPropertyValueData::Keyword(
+                        acacia_ui::keyword_identity(shape),
+                    )),
                 ),
-                None => commands.clear_style(frame, property),
+                None => commands.clear(frame, property),
             };
         }
         let index = snapshot.presentation.game_view.profile_index;
@@ -304,15 +306,15 @@ impl GameView {
         for (axis, name) in ["left", "top", "width", "height"].into_iter().enumerate() {
             let property = acacia_ui::longhand_id(name).unwrap();
             if let Some(rect) = rect {
-                commands.set_style(
+                commands.set(
                     frame,
                     property,
-                    UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-                        rect[axis],
-                    ))),
+                    UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
+                        UiLengthPercentage::px(rect[axis]),
+                    )),
                 );
             } else {
-                commands.clear_style(frame, property);
+                commands.clear(frame, property);
             }
         }
     }

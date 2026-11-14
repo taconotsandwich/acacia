@@ -69,7 +69,7 @@ fn commands(world: &World) -> Vec<(acacia_core::Entity, u32, acacia_ui_api::UiAc
         .resource::<UiActionStream>()
         .current_frame_actions()
         .iter()
-        .filter(|record| record.event.kind == UiActionKind::Command)
+        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .map(|record| {
             let acacia_ui_api::UiActionPayloadData::Command(command) = record
                 .event
@@ -323,7 +323,7 @@ fn a_chord_does_what_invoking_the_element_does() {
 
     hold_keys(&mut world, &["ControlLeft", "KeyT"]);
     assert_eq!(
-        addressed(&world, UiActionKind::ValueChanged),
+        addressed_change(&world, UiPropertyId::VALUE),
         vec![(canvas, flip)],
         "a chord on a toggle should flip it the way a press does"
     );
@@ -412,7 +412,7 @@ fn meta_shortcuts_preserve_the_modifier_and_field_selection_owns_its_accelerator
         .resource::<UiActionStream>()
         .current_frame_actions()
         .iter()
-        .filter(|record| record.event.kind == UiActionKind::Command)
+        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .all(|record| record
             .event
             .modifiers
@@ -447,7 +447,7 @@ fn a_released_chord_publishes_the_modifiers_held_at_its_key_press() {
         .resource::<UiActionStream>()
         .current_frame_actions()
         .iter()
-        .filter(|record| record.event.kind == UiActionKind::Command)
+        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .all(|record| record
             .event
             .modifiers

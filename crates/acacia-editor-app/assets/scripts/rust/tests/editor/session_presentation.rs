@@ -49,10 +49,11 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
             let text = writer.push_str("ordinary session delivery").unwrap();
             let commands = writer
                 .push_list(&[api::UiPresentationCommand::new(
-                    api::UiPresentationCommandData::TrySetText(api::UiCommandTargetText {
+                    api::UiPresentationCommandData::TrySet(api::UiCommandTargetValue {
                         command: api::UiCommandId::new(1),
                         element: status,
-                        text,
+                        property: api::UiPropertyId::TEXT,
+                        value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
                     }),
                 )])
                 .unwrap();

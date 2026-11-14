@@ -4,7 +4,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
-use acacia_ui_api::UiActionKind;
+use acacia_ui_api::{UiEventId, UiEventPhase, UiPropertyId};
 
 use crate::{actions, elements::Elements};
 
@@ -33,12 +33,16 @@ impl Rename {
         {
             return Some(Ok(()));
         }
-        match event.kind() {
-            UiActionKind::TextChanged => self.draft = Some(event.text()?.to_owned()),
-            UiActionKind::Submit | UiActionKind::Blur => {
+        match event.what() {
+            (UiEventId::Change, UiEventPhase::End)
+                if event.changed() == Some(UiPropertyId::TEXT) =>
+            {
+                self.draft = Some(event.text()?.to_owned());
+            }
+            (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End) => {
                 // Enter takes the field down as Escape does, so it lets go of
                 // the keyboard too; a blur has already moved focus on.
-                if event.kind() == UiActionKind::Submit {
+                if event.what() == (UiEventId::Submit, UiEventPhase::End) {
                     self.clear_focus = Some(event.window());
                 }
                 let text = self.draft.take().unwrap_or_else(|| edit.text.clone());
@@ -53,7 +57,7 @@ impl Rename {
             }
             // Escape keeps the old name and lets go of the keyboard, as
             // Slint's FlatField does once the field closes.
-            UiActionKind::Cancel => {
+            (UiEventId::Submit, UiEventPhase::Cancel) => {
                 self.draft = None;
                 self.clear_focus = Some(event.window());
                 session

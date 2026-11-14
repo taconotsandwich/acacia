@@ -2,8 +2,7 @@ use acacia_ui::script::{
     UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
 };
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiPopupCloseReason,
-    UiPopupOpenReason,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPopupReason,
 };
 use acacia_window::{WindowKeyPress, WindowMenu, WindowMenuEntry};
 
@@ -116,21 +115,23 @@ impl Menus {
             return true;
         }
         match event.payload() {
-            Some(UiActionPayloadData::PopupOpened(opened)) => {
-                if !matches!(
-                    opened.reason,
-                    UiPopupOpenReason::Hover | UiPopupOpenReason::Focus
-                ) && !self.popups.contains(&opened.popup)
+            Some(UiActionPayloadData::Popup(opened))
+                if event.what() == (UiEventId::Popup, UiEventPhase::Start) =>
+            {
+                if !matches!(opened.reason, UiPopupReason::Hover | UiPopupReason::Focus)
+                    && !self.popups.contains(&opened.popup)
                 {
                     self.popups.push(opened.popup);
                 }
                 false
             }
-            Some(UiActionPayloadData::PopupClosed(closed)) => {
+            Some(UiActionPayloadData::Popup(closed))
+                if event.what() == (UiEventId::Popup, UiEventPhase::End) =>
+            {
                 self.popups.retain(|popup| *popup != closed.popup);
                 // The Escape that closes the component picker goes on to the
                 // editor scope and clears the selection, as in Slint.
-                self.escaped |= closed.reason == UiPopupCloseReason::Escape
+                self.escaped |= closed.reason == UiPopupReason::Escape
                     && elements.get("component-picker-popup") != Some(closed.popup);
                 let Some(level) = self
                     .levels
@@ -162,8 +163,8 @@ impl Menus {
         now: f64,
     ) -> bool {
         self.now = now;
-        let kind = event.kind();
-        if kind == UiActionKind::PointerDown {
+        let kind = event.what();
+        if kind == (UiEventId::Press, UiEventPhase::Start) {
             self.pressed = None;
         }
         if let Some(group) = model::GROUPS
@@ -173,17 +174,17 @@ impl Menus {
         {
             let show = match kind {
                 // Slint's `MenuBarItem` shows its menu as the press lands.
-                UiActionKind::PointerDown => {
+                (UiEventId::Press, UiEventPhase::Start) => {
                     self.pressed = Some(group);
                     true
                 }
                 // Moving along the bar while a bar menu is up shows the menu
                 // under the pointer instead.
-                UiActionKind::PointerEnter => self
+                (UiEventId::Hover, UiEventPhase::Start) => self
                     .levels
                     .first()
                     .is_some_and(|open| open.group != group && context::root(open.group).is_none()),
-                UiActionKind::Command => self.pressed.take() != Some(group),
+                (UiEventId::Command, UiEventPhase::End) => self.pressed.take() != Some(group),
                 _ => false,
             };
             if show {
@@ -196,17 +197,17 @@ impl Menus {
                     text_focused,
                 );
             }
-            return show || kind == UiActionKind::Command;
+            return show || kind == (UiEventId::Command, UiEventPhase::End);
         }
         let Some((level, index)) = self.row_of(event, elements) else {
             return false;
         };
         let group = self.levels[level].group;
         match kind {
-            UiActionKind::PointerEnter | UiActionKind::PointerMove => {
+            (UiEventId::Hover, UiEventPhase::Start) | (UiEventId::Hover, UiEventPhase::Update) => {
                 self.hovered = Some((group, index));
             }
-            UiActionKind::PointerExit if self.hovered == Some((group, index)) => {
+            (UiEventId::Hover, UiEventPhase::End) if self.hovered == Some((group, index)) => {
                 self.hovered = None;
             }
             _ => {}
@@ -215,7 +216,9 @@ impl Menus {
         match kind {
             // A row the pointer moves on becomes current and starts the
             // submenu timer, unless the timer already runs.
-            UiActionKind::PointerEnter | UiActionKind::PointerMove if row.is_some() => {
+            (UiEventId::Hover, UiEventPhase::Start) | (UiEventId::Hover, UiEventPhase::Update)
+                if row.is_some() =>
+            {
                 let open = &mut self.levels[level];
                 if open.current == Some(index) {
                     return false;
@@ -225,14 +228,14 @@ impl Menus {
                 self.focus = level;
                 true
             }
-            UiActionKind::PointerExit
+            (UiEventId::Hover, UiEventPhase::End)
                 if row.is_some() && self.levels[level].current == Some(index) =>
             {
                 self.levels[level].current = None;
                 true
             }
             // A submenu opens as its row is pressed.
-            UiActionKind::PointerDown => {
+            (UiEventId::Press, UiEventPhase::Start) => {
                 if let Some(Row::Menu(child)) = row {
                     self.activate(
                         level,
@@ -244,7 +247,7 @@ impl Menus {
                 }
                 true
             }
-            UiActionKind::Command => {
+            (UiEventId::Command, UiEventPhase::End) => {
                 if let Some(row) = row {
                     self.activate(level, row, Some(event.source()), elements, commands);
                 }

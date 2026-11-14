@@ -3,8 +3,9 @@
 // -----------------------------------------------------------------------
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiPointerButton, UiPointerButtons,
-    UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase,
+    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiPropertyId,
+    UiUnitScalar,
 };
 
 use crate::action_stream::UI_RETAINED_ACTION_FRAMES;
@@ -21,6 +22,7 @@ fn facts() -> UiPointerFacts {
         delta_x: 0.0,
         delta_y: 0.0,
         pressure: UiUnitScalar::ZERO,
+        click_count: 1,
     }
 }
 
@@ -34,7 +36,7 @@ fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
             ..Default::default()
         },
         WINDOW,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Pointer(facts())),
     );
@@ -55,9 +57,9 @@ fn push_text(world: &mut World, canvas: Entity, source: UiElementId, text: &str)
             ..Default::default()
         },
         WINDOW,
-        UiActionKind::TextChanged,
+        UiEventKey::change(UiPropertyId::TEXT),
         UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Text(text)),
+        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text))),
     );
     assert!(pushed, "the stream accepts a well-formed action");
 }
@@ -88,11 +90,12 @@ fn row_context_survives_retirement_of_the_producing_frame() {
                 source,
                 crate::UiSelectionKey::Text("row-before-recycle".to_owned())
             )),
+            ..Default::default()
         },
         WINDOW,
-        UiActionKind::TextChanged,
+        UiEventKey::change(UiPropertyId::TEXT),
         UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Text(text))
+        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text)))
     ));
     ui_script_action_publish_system(&mut world);
     let events = published(&world);
@@ -126,7 +129,7 @@ fn an_action_produced_this_frame_is_readable_in_this_frame() {
 
     let events = published(&world);
     assert_eq!(events.len(), 1, "the frame's own action is readable in it");
-    assert_eq!(events[0].kind(), UiActionKind::Click);
+    assert_eq!(events[0].what(), (UiEventId::Click, UiEventPhase::End));
     assert_eq!(events[0].source(), go);
     assert_eq!(events[0].canvas, canvas);
     assert_eq!(events[0].window(), WINDOW);
@@ -206,7 +209,7 @@ fn an_action_carries_its_text_in_an_arena_of_its_own() {
         !world
             .resource::<UiActionStream>()
             .iter()
-            .any(|record| record.event.kind == UiActionKind::TextChanged),
+            .any(|record| record.event.changed() == Some(UiPropertyId::TEXT)),
         "the producing frame has left the retained window"
     );
     assert_eq!(
@@ -319,7 +322,7 @@ fn the_publish_pass_is_quiet_in_a_world_that_never_registered_the_event() {
             ..Default::default()
         },
         WINDOW,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Pointer(facts())),
     );

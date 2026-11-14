@@ -90,15 +90,34 @@ fn proxied_element(proxy: &UiPresentationProxy, canvas: Entity, authored_id: &st
     element
 }
 
+/// The command writing `text` as `element`'s text.
+fn write_text(
+    command: u64,
+    element: UiElementId,
+    text: acacia_ui_api::UiStringRef,
+) -> acacia_ui_api::UiPresentationCommandData {
+    acacia_ui_api::UiPresentationCommandData::TrySet(acacia_ui_api::UiCommandTargetValue {
+        command: UiCommandId::new(command),
+        element,
+        property: acacia_ui_api::UiPropertyId::TEXT,
+        value: acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::String(
+            text,
+        )),
+    })
+}
+
+/// The command reading `element`'s text.
+fn read_text(command: u64, element: UiElementId) -> acacia_ui_api::UiPresentationCommandData {
+    acacia_ui_api::UiPresentationCommandData::TryGet(acacia_ui_api::UiCommandTargetProperty {
+        command: UiCommandId::new(command),
+        element,
+        property: acacia_ui_api::UiPropertyId::TEXT,
+    })
+}
+
 fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
     batch(|writer| {
-        vec![acacia_ui_api::UiPresentationCommandData::TrySetText(
-            acacia_ui_api::UiCommandTargetText {
-                command: UiCommandId::new(3),
-                element,
-                text: writer.push_str(text).unwrap(),
-            },
-        )]
+        vec![write_text(3, element, writer.push_str(text).unwrap())]
     })
 }
 
@@ -140,21 +159,14 @@ fn a_batch_reading_the_live_presentation_is_refused_whole() {
     let note = proxied_element(&proxy, canvas, "note");
     let read = batch(|writer| {
         vec![
-            acacia_ui_api::UiPresentationCommandData::TrySetText(acacia_ui_api::UiCommandTargetText {
-                command: UiCommandId::new(1),
-                element: note,
-                text: writer.push_str("never").unwrap(),
-            }),
-            acacia_ui_api::UiPresentationCommandData::TryGetText(acacia_ui_api::UiCommandTarget {
-                command: UiCommandId::new(2),
-                element: note,
-            }),
+            write_text(1, note, writer.push_str("never").unwrap()),
+            read_text(2, note),
         ]
     });
     assert_eq!(
         proxy.execute(&read),
         Err(UiProxyError::NeedsWorld(
-            acacia_ui_api::UiPresentationCommandKind::TryGetText
+            acacia_ui_api::UiPresentationCommandKind::TryGet
         ))
     );
     assert!(

@@ -8,7 +8,8 @@ use acacia_ui::script::{
     UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
 };
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId,
+    UiValueData,
 };
 
 use crate::{
@@ -53,7 +54,7 @@ impl Inspector {
 
     pub fn take_picker_build(&mut self, event: &UiActionEvent, session: &SessionHandle) -> bool {
         if event.authored_id() == "component-build"
-            && event.kind() == UiActionKind::Command
+            && event.what() == (UiEventId::Command, UiEventPhase::End)
             && self
                 .picker
                 .as_ref()
@@ -375,7 +376,7 @@ impl Inspector {
             // The first Escape in the component search only leaves the search,
             // as Slint's picker does; the popup's own Escape closes it.
             if matches!(event.authored_id(), "component-filter" | "picker-filter")
-                && event.kind() == UiActionKind::Cancel
+                && event.what() == (UiEventId::Submit, UiEventPhase::Cancel)
             {
                 self.clear_focus = Some(event.window());
                 return Some(Ok(()));
@@ -411,7 +412,7 @@ impl Inspector {
         let id = event.authored_id();
         let text_field = matches!(id, "inspector-name" | "inspector-labels" | "field-value")
             || id.starts_with("field-channel-");
-        if event.kind() == UiActionKind::TextChanged && text_field {
+        if event.changed() == Some(UiPropertyId::TEXT) && text_field {
             let edit = if id == "inspector-name" {
                 Edit::Name(self.panel.as_ref()?.target.stamp.clone())
             } else if id == "inspector-labels" {
@@ -444,14 +445,16 @@ impl Inspector {
             ));
             return Some(Ok(()));
         }
-        if matches!(event.kind(), UiActionKind::Blur | UiActionKind::Submit)
-            && self
-                .draft
-                .as_ref()
-                .is_some_and(|(source, _)| *source == event.source())
+        if matches!(
+            event.what(),
+            (UiEventId::Focus, UiEventPhase::End) | (UiEventId::Submit, UiEventPhase::End)
+        ) && self
+            .draft
+            .as_ref()
+            .is_some_and(|(source, _)| *source == event.source())
         {
             return self.finish(
-                if event.kind() == UiActionKind::Submit {
+                if event.what() == (UiEventId::Submit, UiEventPhase::End) {
                     FieldEvent::Accept
                 } else {
                     FieldEvent::Blur
@@ -461,7 +464,7 @@ impl Inspector {
         }
         // Escape restores an edited value and always leaves the field, as
         // Slint's FlatField cancels and then clears its focus.
-        if event.kind() == UiActionKind::Cancel && text_field {
+        if event.what() == (UiEventId::Submit, UiEventPhase::Cancel) && text_field {
             if let Some((source, mut draft)) =
                 self.draft.take_if(|(source, _)| *source == event.source())
                 && let Some(value) = draft.transition(FieldEvent::Cancel).replacement

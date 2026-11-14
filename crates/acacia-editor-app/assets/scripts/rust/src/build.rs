@@ -8,7 +8,7 @@ use acacia_ui::script::{
     UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
     UiPresentationSnapshot,
 };
-use acacia_ui_api::{UiActionId, UiActionKind, UiDocumentInstanceId};
+use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiEventId, UiEventPhase};
 
 use crate::{
     combo::ComboList,
@@ -32,18 +32,18 @@ impl Build {
         workflow: &EditorWorkflow,
         snapshot: Option<&UiPresentationSnapshot>,
     ) -> Option<Result<(), String>> {
-        let release = match (event.authored_id(), event.kind()) {
-            ("build-dev", UiActionKind::Command) => Some(false),
-            ("build-release", UiActionKind::Command) => Some(true),
-            ("build-target", UiActionKind::Command) => {
+        let release = match (event.authored_id(), event.what()) {
+            ("build-dev", (UiEventId::Command, UiEventPhase::End)) => Some(false),
+            ("build-release", (UiEventId::Command, UiEventPhase::End)) => Some(true),
+            ("build-target", (UiEventId::Command, UiEventPhase::End)) => {
                 self.list.ask(event, snapshot);
                 return Some(Ok(()));
             }
-            ("build-target-popup", UiActionKind::PopupClosed) => {
+            ("build-target-popup", (UiEventId::Popup, UiEventPhase::End)) => {
                 self.list.close();
                 return Some(Ok(()));
             }
-            ("build-target-option", UiActionKind::Command) => {
+            ("build-target-option", (UiEventId::Command, UiEventPhase::End)) => {
                 self.list.close();
                 None
             }

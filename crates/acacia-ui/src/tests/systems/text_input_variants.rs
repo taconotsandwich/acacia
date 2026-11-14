@@ -7,11 +7,21 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     )
 }
 
-fn action_count(world: &World, cursor: u64, kind: UiActionKind) -> usize {
+fn action_count(world: &World, cursor: u64, kind: (UiEventId, UiEventPhase)) -> usize {
     world
         .resource::<UiActionStream>()
         .iter()
-        .filter(|record| record.event.sequence >= cursor && record.event.kind == kind)
+        .filter(|record| record.event.sequence >= cursor && record.event.what() == kind)
+        .count()
+}
+
+/// How many changes of `property` were published from `cursor` on.
+fn change_count(world: &World, cursor: u64, property: UiPropertyId) -> usize {
+    world
+        .resource::<UiActionStream>()
+        .iter()
+        .filter(|record| record.event.sequence >= cursor)
+        .filter(|record| record.event.changed() == Some(property))
         .count()
 }
 
@@ -53,7 +63,7 @@ fn textarea_enter_edits_and_control_enter_submits_the_multiline_value() {
     tap_keys(&mut world, &[], &["Enter"]);
     type_key(&mut world, "second");
     assert_eq!(field_text(&world, entity, input), "first\nsecond");
-    assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 0);
+    assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::End)), 0);
     placeholder_frame(&mut world);
     let first_line = canvas(&world, entity).shaped_text[&input].lines[0].top;
     let caret = control_rects(&world, entity, input)
@@ -64,7 +74,7 @@ fn textarea_enter_edits_and_control_enter_submits_the_multiline_value() {
     tap_keys(&mut world, &[], &["ArrowUp"]);
     assert_eq!(canvas(&world, entity).selection().caret(), 5);
     tap_keys(&mut world, &["ControlLeft"], &["Enter"]);
-    assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 1);
+    assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::End)), 1);
     assert_eq!(field_text(&world, entity, input), "first\nsecond");
 }
 
@@ -93,7 +103,7 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
     let cursor = world.resource::<UiActionStream>().next_cursor();
     tap_keys(&mut world, &[], &["ArrowUp"]);
     assert_eq!(field_text(&world, entity, input), "2.5");
-    assert_eq!(action_count(&world, cursor, UiActionKind::ValueChanged), 1);
+    assert_eq!(change_count(&world, cursor, UiPropertyId::VALUE), 1);
     undo(&mut world);
     assert_eq!(field_text(&world, entity, input), "2");
     redo(&mut world);
@@ -103,7 +113,7 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
     assert_eq!(field_text(&world, entity, input), "99");
     tap_keys(&mut world, &[], &["Enter"]);
     assert_eq!(field_text(&world, entity, input), "10");
-    assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 1);
+    assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::End)), 1);
     let handle = canvas(&world, entity).identify(input);
     let state = world
         .resource_mut::<UiDocumentStore>()
@@ -123,7 +133,7 @@ fn search_clears_by_escape_or_its_derived_button_and_undo_restores_text() {
     let (mut world, entity, input) = field_holding(&doc, "needle");
     let cursor = world.resource::<UiActionStream>().next_cursor();
     tap_keys(&mut world, &[], &["Enter"]);
-    assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 1);
+    assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::End)), 1);
     tap_keys(&mut world, &[], &["Escape"]);
     assert_eq!(field_text(&world, entity, input), "");
     undo(&mut world);
@@ -131,8 +141,8 @@ fn search_clears_by_escape_or_its_derived_button_and_undo_restores_text() {
     pointer_frame(&mut world, [230.0, 40.0], &["LeftButton"]);
     pointer_frame(&mut world, [230.0, 40.0], &[]);
     assert_eq!(field_text(&world, entity, input), "");
-    assert_eq!(action_count(&world, cursor, UiActionKind::TextChanged), 3);
-    assert_eq!(action_count(&world, cursor, UiActionKind::Command), 0);
+    assert_eq!(change_count(&world, cursor, UiPropertyId::TEXT), 3);
+    assert_eq!(action_count(&world, cursor, (UiEventId::Command, UiEventPhase::End)), 0);
 }
 
 #[test]
@@ -142,6 +152,6 @@ fn escape_cancels_an_authored_field_without_submitting_or_clearing_its_draft() {
     let cursor = world.resource::<UiActionStream>().next_cursor();
     tap_keys(&mut world, &[], &["Escape"]);
     assert_eq!(field_text(&world, entity, input), "draft");
-    assert_eq!(action_count(&world, cursor, UiActionKind::Cancel), 1);
-    assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 0);
+    assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::Cancel)), 1);
+    assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::End)), 0);
 }

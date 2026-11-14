@@ -123,30 +123,25 @@ internal sealed partial class UiMessageBuilder : IDisposable
             default: throw new ArgumentOutOfRangeException(nameof(value));
         }
     }
-    internal void Style(Span<byte> target, int offset, UiStyleValue value)
+    internal void Style(Span<byte> target, int offset, UiPropertyValue value)
     {
-        Span<byte> encoded = stackalloc byte[UiAbi.UiStyleValue.Size];
+        Span<byte> encoded = stackalloc byte[UiAbi.UiPropertyValue.Size];
         value.WriteTo(encoded);
-        uint start = Push(value.Arena, 8);
-        Span<byte> arena = _bytes.AsSpan((int)start, value.Arena.Length);
-        int payload = UiAbi.UiStyleValue.Payload;
-        int? reference = value.Kind switch
+        Span<byte> payload = encoded[UiAbi.UiPropertyValue.Payload..];
+        if (UiPropertyValueLayout.Of(value.Kind, payload) is { } layout)
         {
-            UiStyleValueKind.String or UiStyleValueKind.TrackList or UiStyleValueKind.TransformList
-                or UiStyleValueKind.ShadowList or UiStyleValueKind.FilterList or UiStyleValueKind.TimingFunctionList
-                or UiStyleValueKind.PropertyIdList or UiStyleValueKind.AnimationNameList => payload,
-            UiStyleValueKind.Gradient => payload + UiAbi.UiGradient.stops,
-            UiStyleValueKind.ClipPath when BinaryPrimitives.ReadUInt32LittleEndian(encoded[payload..]) == UiAbi.UiClipPath.Polygon =>
-                payload + UiAbi.UiClipPath.Payload + UiAbi.UiClipPolygon.points,
-            _ => null,
-        };
-        if (value.Kind == UiStyleValueKind.AnimationNameList)
-        {
-            int at = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(encoded[payload..]));
-            int count = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(encoded[(payload + 4)..]));
-            for (int i = 0; i < count; i++) Relocate(arena, checked(at + i * UiAbi.UiStringRef.Size), start);
+            // The value's references are local to its own arena until here.
+            uint start = Push(value.Arena, 8);
+            if (layout.Text != UiPropertyValueLayout.NoText)
+            {
+                Span<byte> arena = _bytes.AsSpan((int)start, value.Arena.Length);
+                int at = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(payload[layout.Reference..]));
+                int count = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(payload[(layout.Reference + 4)..]));
+                for (int i = 0; i < count; i++)
+                    Relocate(arena, checked(at + i * layout.RecordBytes + layout.Text), start);
+            }
+            Relocate(payload, layout.Reference, start);
         }
-        if (reference is int referenceOffset) Relocate(encoded, referenceOffset, start);
         encoded.CopyTo(target[offset..]);
     }
     private static void Relocate(Span<byte> bytes, int at, uint delta)

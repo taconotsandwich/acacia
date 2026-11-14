@@ -1,7 +1,7 @@
 //! Bindings: what an element offers, and the named slot a consumer writes.
 
-use acacia_ui_api::UiBindingId;
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument};
+use acacia_ui_api::{UiBindingId, UiPropertyId};
+use acacia_ui_core::compiled::{CompiledBindingKind, CompiledUiDocument};
 
 use super::{compile, document, kinds};
 use crate::diagnostic::{UiCompileErrorKind, UiCompileErrors};
@@ -38,7 +38,7 @@ fn a_text_binding_needs_an_unambiguous_slot() {
     let document =
         body(r#"<label data-bind-text="score">0</label>"#).expect("a text slot binding compiles");
     let binding = document.bindings()[0];
-    assert_eq!(binding.target, CompiledBindingTarget::Text);
+    assert_eq!(binding.target, UiPropertyId::TEXT);
     let slot = document
         .binding_slot_of(&binding)
         .expect("the binding names a slot");

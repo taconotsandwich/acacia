@@ -44,7 +44,7 @@ fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
                 ..Default::default()
             },
             0,
-            UiActionKind::Scroll,
+            UiEventId::Scroll.at(UiEventPhase::Update),
             UiActionModifiers::EMPTY,
             UiActionPayload::new(UiActionPayloadData::Scroll(UiActionScroll {
                 delta_x: 0.0,

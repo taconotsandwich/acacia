@@ -7,32 +7,34 @@ use acacia_ui_api::*;
 mod paint;
 mod tracks;
 
-pub(super) fn resolve<'a>(data: UiStyleValueData, arena: &'a [u8]) -> Option<TypedValue<'a>> {
+pub(super) fn resolve<'a>(data: UiPropertyValueData, arena: &'a [u8]) -> Option<TypedValue<'a>> {
     Some(match data {
-        UiStyleValueData::Angle(angle) => TypedValue::Angle(Angle::from_radians(angle.radians)?),
-        UiStyleValueData::Duration(duration) => TypedValue::Duration(finite(duration.seconds)?),
-        UiStyleValueData::TrackList(reference) => {
+        UiPropertyValueData::Angle(angle) => TypedValue::Angle(Angle::from_radians(angle.radians)?),
+        UiPropertyValueData::Duration(duration) => TypedValue::Duration(finite(duration.seconds)?),
+        UiPropertyValueData::TrackList(reference) => {
             TypedValue::Tracks(tracks::resolve(reference, arena)?)
         }
-        UiStyleValueData::TransformList(reference) => TypedValue::Transforms(TransformList::new(
-            list(arena, reference.operations)?
-                .into_iter()
-                .map(|op| {
-                    Some(match op.data().ok()? {
-                        UiTransformOpData::Translate(position) => {
-                            TransformOp::Translate(axis(position.x)?, axis(position.y)?)
-                        }
-                        UiTransformOpData::Scale(scale) => {
-                            TransformOp::Scale(finite(scale.x)?, finite(scale.y)?)
-                        }
-                        UiTransformOpData::Rotate(radians) => {
-                            TransformOp::Rotate(Angle::from_radians(radians)?)
-                        }
+        UiPropertyValueData::TransformList(reference) => {
+            TypedValue::Transforms(TransformList::new(
+                list(arena, reference.operations)?
+                    .into_iter()
+                    .map(|op| {
+                        Some(match op.data().ok()? {
+                            UiTransformOpData::Translate(position) => {
+                                TransformOp::Translate(axis(position.x)?, axis(position.y)?)
+                            }
+                            UiTransformOpData::Scale(scale) => {
+                                TransformOp::Scale(finite(scale.x)?, finite(scale.y)?)
+                            }
+                            UiTransformOpData::Rotate(radians) => {
+                                TransformOp::Rotate(Angle::from_radians(radians)?)
+                            }
+                        })
                     })
-                })
-                .collect::<Option<_>>()?,
-        )),
-        UiStyleValueData::FilterList(reference) => TypedValue::Filters(FilterList::new(
+                    .collect::<Option<_>>()?,
+            ))
+        }
+        UiPropertyValueData::FilterList(reference) => TypedValue::Filters(FilterList::new(
             list(arena, reference.items)?
                 .into_iter()
                 .map(|item| {
@@ -59,13 +61,13 @@ pub(super) fn resolve<'a>(data: UiStyleValueData, arena: &'a [u8]) -> Option<Typ
                 })
                 .collect::<Option<_>>()?,
         )),
-        UiStyleValueData::TimingFunctionList(reference) => TypedValue::Timings(
+        UiPropertyValueData::TimingFunctionList(reference) => TypedValue::Timings(
             list(arena, reference)?
                 .into_iter()
                 .map(timing)
                 .collect::<Option<_>>()?,
         ),
-        UiStyleValueData::PropertyIdList(reference) => TypedValue::Properties(
+        UiPropertyValueData::PropertyIdList(reference) => TypedValue::Properties(
             list(arena, reference)?
                 .into_iter()
                 .map(|id| {
@@ -74,7 +76,7 @@ pub(super) fn resolve<'a>(data: UiStyleValueData, arena: &'a [u8]) -> Option<Typ
                 })
                 .collect::<Option<_>>()?,
         ),
-        UiStyleValueData::AnimationNameList(reference) => TypedValue::AnimationNames(
+        UiPropertyValueData::AnimationNameList(reference) => TypedValue::AnimationNames(
             list(arena, reference)?
                 .into_iter()
                 .map(|name| {
@@ -83,16 +85,16 @@ pub(super) fn resolve<'a>(data: UiStyleValueData, arena: &'a [u8]) -> Option<Typ
                 })
                 .collect::<Option<_>>()?,
         ),
-        UiStyleValueData::ShadowList(reference) => TypedValue::Shadows(
+        UiPropertyValueData::ShadowList(reference) => TypedValue::Shadows(
             list(arena, reference)?
                 .into_iter()
                 .map(paint::shadow)
                 .collect::<Option<_>>()?,
         ),
-        UiStyleValueData::Gradient(gradient) => {
+        UiPropertyValueData::Gradient(gradient) => {
             TypedValue::Gradient(paint::gradient(gradient, arena)?)
         }
-        UiStyleValueData::ClipPath(clip) => TypedValue::Clip(paint::clip(clip, arena)?),
+        UiPropertyValueData::ClipPath(clip) => TypedValue::Clip(paint::clip(clip, arena)?),
         _ => return None,
     })
 }

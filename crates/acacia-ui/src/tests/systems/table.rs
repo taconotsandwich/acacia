@@ -244,6 +244,6 @@ pub(super) fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records()
     assert!(
         stream
             .iter_with_arena()
-            .any(|(record, _)| record.event.kind == acacia_ui_api::UiActionKind::ValueChanged)
+            .any(|(record, _)| record.event.changed() == Some(acacia_ui_api::UiPropertyId::VALUE))
     );
 }

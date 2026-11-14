@@ -45,15 +45,15 @@ fn push_pointer(
     stream: Option<&mut UiActionStream>,
     routed: &RoutedFrame<'_>,
     node: u32,
-    kind: UiActionKind,
+    key: UiEventKey,
     facts: acacia_ui_api::UiPointerFacts,
 ) {
-    push_ui_action(
+    push_ui_event(
         stream,
         routed.canvas,
         UiActionSource::new(state, node),
         routed.window,
-        kind,
+        key,
         routed.modifiers,
         UiActionPayloadData::Pointer(facts),
     );
@@ -73,12 +73,12 @@ pub(super) fn cross(
     }
     let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
     if let Some(previous) = state.hovered_node {
-        let kind = UiActionKind::PointerExit;
-        push_pointer(state, stream.as_deref_mut(), routed, previous, kind, facts);
+        let key = UiEventId::Hover.at(UiEventPhase::End);
+        push_pointer(state, stream.as_deref_mut(), routed, previous, key, facts);
     }
     if let Some(current) = hovering {
-        let kind = UiActionKind::PointerEnter;
-        push_pointer(state, stream, routed, current, kind, facts);
+        let key = UiEventId::Hover.at(UiEventPhase::Start);
+        push_pointer(state, stream, routed, current, key, facts);
     }
     state.hovered_node = hovering;
 }
@@ -99,16 +99,16 @@ pub(super) fn report(
         && pointer.delta != [0.0, 0.0]
     {
         let facts = pointer_facts(pointer, UiPointerButton::None, pointer.delta);
-        let kind = UiActionKind::PointerMove;
-        push_pointer(state, stream.as_deref_mut(), routed, current, kind, facts);
+        let key = UiEventId::Hover.at(UiEventPhase::Update);
+        push_pointer(state, stream.as_deref_mut(), routed, current, key, facts);
     }
     if primary.over_disabled(state.view()) {
         return;
     }
     if let (Some(button), Some(target)) = (pointer.down, primary.hovered) {
         let facts = pointer_facts(pointer, button, [0.0, 0.0]);
-        let kind = UiActionKind::PointerDown;
-        push_pointer(state, stream, routed, target, kind, facts);
+        let key = UiEventId::Press.at(UiEventPhase::Start);
+        push_pointer(state, stream, routed, target, key, facts);
     }
 }
 
@@ -269,16 +269,16 @@ pub(super) fn release(
         return;
     }
     let facts = pointer_facts(pointer, button, [0.0, 0.0]);
-    let kind = UiActionKind::PointerUp;
-    push_pointer(state, stream.as_deref_mut(), routed, target, kind, facts);
+    let key = UiEventId::Press.at(UiEventPhase::End);
+    push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
     let lands = primary
         .position
         .is_some_and(|point| release_lands(state, target, point));
     if !lands || pointer.pointer_type != UiPointerType::Mouse || dragged {
         return;
     }
-    let kind = UiActionKind::Click;
-    push_pointer(state, stream.as_deref_mut(), routed, target, kind, facts);
+    let key = UiEventId::Click.at(UiEventPhase::End);
+    push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
     if button == UiPointerButton::Primary {
         invoke_pointer(
             state,

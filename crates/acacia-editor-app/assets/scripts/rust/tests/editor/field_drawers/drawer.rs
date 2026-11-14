@@ -1,4 +1,4 @@
-use acacia_editor_rs::{field_drawer, FieldDrawer, FieldHandle, EditorGui, PropertyValue, ui::UiActionKind};
+use acacia_editor_rs::{field_drawer, FieldDrawer, FieldHandle, EditorGui, PropertyValue, ui::{UiEventId, UiEventPhase}};
 #[derive(Default)]
 struct Range;
 #[field_drawer(drawer_attributes::RangeSlider)]
@@ -10,7 +10,7 @@ impl FieldDrawer for Range {
         let field = field.clone();
         gui.load("assets/editor/Turret.html")?;
         gui.on_action("turret-fire", move |_,gui,action| {
-            if action.event.kind == UiActionKind::Click {
+            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 assert!(field.set_value(PropertyValue::Array {items:vec![]}).is_err());
                 field.set_value(PropertyValue::Double {value:max})?;
                 if field.get_value()? != (PropertyValue::Double {value:max}) { return Err("Rust field did not change".into()); }

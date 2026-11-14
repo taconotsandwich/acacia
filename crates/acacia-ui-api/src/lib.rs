@@ -35,6 +35,7 @@ pub mod manifest;
 pub mod message;
 pub mod navigation;
 pub mod option;
+mod property;
 pub mod snapshot;
 pub mod style;
 pub mod value;
@@ -44,10 +45,10 @@ pub use abi::{
     AbiVariantDesc, UI_ABI_SCHEMA_VERSION, UiBool, UiBool8, UiExtent, UiReserved32, UiUnitScalar,
 };
 pub use action::{
-    UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag, UiActionEvent,
-    UiActionKind, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind,
-    UiActionPinch, UiActionPopupClosed, UiActionPopupOpened, UiActionReadError,
-    UiActionReadErrorData, UiActionReadErrorKind, UiActionScroll, UiActionSelection,
+    UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag,
+    UiActionEvent, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind,
+    UiActionPinch, UiActionPopup, UiActionReadError, UiActionReadErrorData, UiActionReadErrorKind,
+    UiActionScroll, UiEventId, UiEventKey, UiEventPhase, UiEventRow,
 };
 pub use arena::{UiSliceRef, UiStringRef};
 pub use authoring::{
@@ -65,13 +66,11 @@ pub use command::{
     UiCommandCollection, UiCommandCollectionChanges, UiCommandCollectionFocus,
     UiCommandCollectionRecords, UiCommandError, UiCommandFindElement, UiCommandFindItem,
     UiCommandHitTest, UiCommandPopupAnchor, UiCommandResult, UiCommandResultValue,
-    UiCommandResultValueData, UiCommandResultValueKind, UiCommandScrollOffset, UiCommandStateName,
-    UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag, UiCommandTargetIndex,
-    UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber, UiCommandTargetProperty,
-    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle,
-    UiCommandTargetText, UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow,
-    UiCommandWindowDirection, UiDirectResult, UiPresentationCommand, UiPresentationCommandData,
-    UiPresentationCommandKind, UiPresentationCommands,
+    UiCommandResultValueData, UiCommandResultValueKind, UiCommandStateName, UiCommandTarget,
+    UiCommandTargetClass, UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState,
+    UiCommandTargetStateFlag, UiCommandTargetValue, UiCommandTreeKey, UiCommandTreeKeyFlag,
+    UiCommandWindow, UiCommandWindowDirection, UiDirectResult, UiPresentationCommand,
+    UiPresentationCommandData, UiPresentationCommandKind, UiPresentationCommands,
 };
 pub use geometry::{UiElementRect, UiHitTestResult};
 pub use ids::{
@@ -87,23 +86,24 @@ pub use message::{
     UiMessage, UiMessageRootKind, UiMessageWriter,
 };
 pub use navigation::{
-    SELECTION_MODE_ATTRIBUTE, UiFocusDirection, UiPopupAlignment, UiPopupCloseReason,
-    UiPopupOpenReason, UiPopupPlacement, UiPopupSide, UiScrollAlignment, UiSelectionMode,
+    SELECTION_MODE_ATTRIBUTE, UiFocusDirection, UiPopupAlignment, UiPopupPlacement, UiPopupReason,
+    UiPopupSide, UiScrollAlignment, UiSelectionMode,
 };
 pub use option::{
     UiOptionActionReadError, UiOptionCollectionKey, UiOptionCommandError, UiOptionElementId,
     UiOptionElementRect, UiOptionI64, UiOptionLengthPercentage, UiOptionValue,
 };
+pub use property::{STATE_PROPERTIES, UiPropertyAccess, UiStateProperty};
 pub use snapshot::{UiElementSnapshot, UiPresentationSnapshot};
 pub use style::{
     UiAngle, UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath, UiClipPathData, UiClipPathKind,
     UiClipPolygon, UiCornerRadii, UiCubicBezier, UiDuration, UiEdgeSizes, UiFillRule, UiFilterItem,
     UiFilterItemData, UiFilterItemKind, UiFilterList, UiGradient, UiGradientGeometry,
     UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop, UiLengthPercentage,
-    UiLengthPercentageUnit, UiPosition2, UiRadialGradientShape, UiShadow, UiStepPosition, UiSteps,
-    UiStyleValue, UiStyleValueData, UiStyleValueKind, UiTimingFunction, UiTimingFunctionData,
-    UiTimingFunctionKind, UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData,
-    UiTrackRepeatKind, UiTransformList, UiTransformOp, UiTransformOpData, UiTransformOpKind,
-    UiTransformScale,
+    UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData, UiPropertyValueKind,
+    UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps, UiTimingFunction,
+    UiTimingFunctionData, UiTimingFunctionKind, UiTrack, UiTrackKind, UiTrackRepeat,
+    UiTrackRepeatData, UiTrackRepeatKind, UiTransformList, UiTransformOp, UiTransformOpData,
+    UiTransformOpKind, UiTransformScale,
 };
 pub use value::{UiCollectionKey, UiCollectionKeyKind, UiValue, UiValueData, UiValueKind};

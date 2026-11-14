@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 pub mod declaration;
 pub(crate) mod from_value;
 pub mod registry;
+pub mod to_value;
 
 pub use declaration::CssProperty;
 
@@ -462,6 +463,13 @@ pub enum BorderImageWidthValue {
     /// pixel value; percent slices fall back to the element's `border-width`
     /// (the source image's natural size is not known at paint time).
     Auto,
+}
+
+/// How a border image's edges fill the space between its corners. `stretch` is
+/// the only mode this runtime paints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BorderImageRepeat {
+    Stretch,
 }
 
 /// Resolved `border-image` properties. `source` empty means no border image is

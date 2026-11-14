@@ -69,7 +69,8 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
             .resource::<UiActionStream>()
             .current_frame_actions()
             .iter()
-            .any(|record| record.node == node && record.event.kind == UiActionKind::Command)
+            .any(|record| record.node == node
+                && record.event.what() == (UiEventId::Command, UiEventPhase::End))
     );
     assert_eq!(canvas(&world, entity).identify(node), fresh);
 }

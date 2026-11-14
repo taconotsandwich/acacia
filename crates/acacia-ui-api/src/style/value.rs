@@ -1,25 +1,49 @@
-//! The canonical typed style value. Every payload is structured data; no
+//! The canonical typed property value. Every payload is structured data; no
 //! surface exchanges CSS declaration text.
+//!
+//! One value type serves every property an element has: the style longhands a
+//! stylesheet declares and the element state no stylesheet does. The kinds
+//! only ever grow at the end, so a value written against an older table still
+//! reads.
 
-use crate::abi::{AbiPayload8, UiBool};
+use crate::abi::{AbiPayload8, UiBool, UiBool8};
 use crate::arena::{UiSliceRef, UiStringRef};
+use crate::geometry::UiElementRect;
 use crate::ids::{UiKeywordId, UiPropertyId};
+use crate::value::{UiCollectionKey, UiValue, UiValueData};
 
 use super::effect::{UiFilterList, UiTimingFunction, UiTransformList};
 use super::paint::{UiClipPath, UiGradient, UiShadow};
 use super::track::UiTrack;
 use super::units::{UiAngle, UiDuration, UiLengthPercentage, UiPosition2};
 
+crate::abi_record! {
+    /// A span of an element's text.
+    ///
+    /// The offsets are UTF-8 byte positions in the element's text. `class`
+    /// names what the span carries, such as the stylesheet class a run of
+    /// source code is coloured by, and is empty for a span that carries
+    /// nothing but its two ends, as a selection does.
+    pub struct UiRange {
+        /// Where the span starts.
+        pub start: u32,
+        /// Where the span ends.
+        pub end: u32,
+        /// The class the span carries; empty when it carries none.
+        pub class: UiStringRef,
+    }
+}
+
 crate::abi_union! {
-    /// One canonical typed style value.
+    /// One canonical typed property value.
     ///
     /// A property descriptor declares exactly one accepted kind, or a closed
     /// union of kinds; nothing here is reparsed as a declaration.
-    pub struct UiStyleValue {
-        /// Which payload a [`UiStyleValue`] carries.
-        kind: UiStyleValueKind,
-        /// Decoded payload of a [`UiStyleValue`].
-        data: UiStyleValueData,
+    pub struct UiPropertyValue {
+        /// Which payload a [`UiPropertyValue`] carries.
+        kind: UiPropertyValueKind,
+        /// Decoded payload of a [`UiPropertyValue`].
+        data: UiPropertyValueData,
         payload: AbiPayload8<104>,
         variants {
             /// A property-specific keyword from the checked property manifest.
@@ -62,11 +86,63 @@ crate::abi_union! {
             PropertyIdList = 18 (properties: UiSliceRef<UiPropertyId>),
             /// An ordered animation name list.
             AnimationNameList = 19 (names: UiSliceRef<UiStringRef>),
+            /// One collection key.
+            CollectionKey = 20 (key: UiCollectionKey),
+            /// An ordered list of collection keys.
+            CollectionKeyList = 21 (keys: UiSliceRef<UiCollectionKey>),
+            /// An element box.
+            Rect = 22 (rect: UiElementRect),
+            /// One span of text.
+            Range = 23 (range: UiRange),
+            /// An ordered list of text spans.
+            RangeList = 24 (ranges: UiSliceRef<UiRange>),
         }
     }
 }
 
+impl UiPropertyValue {
+    /// The property value that says what the control and binding scalar
+    /// `value` says, or `None` for the empty scalar, which no property value
+    /// spells: a property with no value is cleared, not set to nothing.
+    ///
+    /// Arena references are carried as they are, so both values read from the
+    /// same message.
+    pub fn from_value(value: UiValue) -> Option<Self> {
+        use UiPropertyValueData as P;
+        let data = match value.data().ok()? {
+            UiValueData::None => return None,
+            UiValueData::Boolean(flag) => P::Boolean(UiBool::new(flag.get())),
+            UiValueData::Integer(integer) => P::Integer(integer),
+            UiValueData::Number(number) => P::Number(number),
+            UiValueData::Text(text) => P::String(text),
+            UiValueData::Color(color) => P::Color(color),
+            UiValueData::AssetId(asset) => P::AssetId(asset),
+            UiValueData::CollectionKey(key) => P::CollectionKey(key),
+            UiValueData::CollectionKeys(keys) => P::CollectionKeyList(keys),
+        };
+        Some(Self::new(data))
+    }
+
+    /// The control and binding scalar that says what this value says, or
+    /// `None` when its kind is one no scalar carries.
+    pub fn to_value(&self) -> Option<UiValue> {
+        use UiPropertyValueData as P;
+        let data = match self.data().ok()? {
+            P::Boolean(flag) => UiValueData::Boolean(UiBool8::new(flag.get())),
+            P::Integer(integer) => UiValueData::Integer(integer),
+            P::Number(number) => UiValueData::Number(number),
+            P::String(text) => UiValueData::Text(text),
+            P::Color(color) => UiValueData::Color(color),
+            P::AssetId(asset) => UiValueData::AssetId(asset),
+            P::CollectionKey(key) => UiValueData::CollectionKey(key),
+            P::CollectionKeyList(keys) => UiValueData::CollectionKeys(keys),
+            _ => return None,
+        };
+        Some(UiValue::new(data))
+    }
+}
+
 const _: () = {
-    assert!(core::mem::size_of::<UiStyleValue>() == 112);
-    assert!(core::mem::align_of::<UiStyleValue>() == 8);
+    assert!(core::mem::size_of::<UiPropertyValue>() == 112);
+    assert!(core::mem::align_of::<UiPropertyValue>() == 8);
 };

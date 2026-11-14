@@ -1,0 +1,129 @@
+//! Property identifiers the UI itself assigns, and what may be done with them.
+//!
+//! One identifier space names everything about an element that can be read,
+//! written, bound, or reported as changed. Style longhands occupy the low
+//! blocks and are assigned by the style registry; the identifiers here name
+//! element state, which no stylesheet declares.
+
+use crate::ids::UiPropertyId;
+use crate::style::UiPropertyValueKind;
+
+/// What may be done with one property.
+///
+/// A property is a row of data, and so is what it allows: a surface asks the
+/// row instead of knowing which properties it may touch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UiPropertyAccess(u8);
+
+impl UiPropertyAccess {
+    /// Nothing may be done with the property from outside the engine.
+    pub const NONE: Self = Self(0);
+    /// Its value may be read back.
+    pub const READ: Self = Self(1);
+    /// Its value may be written.
+    pub const WRITE: Self = Self(1 << 1);
+    /// An authored binding may drive it.
+    pub const BIND: Self = Self(1 << 2);
+    /// Its value may move between two values over time.
+    pub const ANIMATE: Self = Self(1 << 3);
+    /// Its value may be taken away again, leaving the property holding
+    /// nothing: a longhand falls back to the cascade, and a selection selects
+    /// nothing. State that always holds something, as a checkbox is checked or
+    /// it is not, does not allow it.
+    pub const CLEAR: Self = Self(1 << 4);
+
+    /// This access together with `other`.
+    pub const fn with(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    /// Whether everything in `wanted` is allowed.
+    pub const fn allows(self, wanted: Self) -> bool {
+        self.0 & wanted.0 == wanted.0
+    }
+}
+
+/// One property of element state.
+pub struct UiStateProperty {
+    /// The property's stable identifier.
+    pub id: UiPropertyId,
+    /// The name an author and a generated surface spell the property by.
+    pub name: &'static str,
+    /// The value kinds the property takes.
+    pub kinds: &'static [UiPropertyValueKind],
+    /// What may be done with the property.
+    pub access: UiPropertyAccess,
+}
+
+impl UiStateProperty {
+    /// The state property `id` names, or `None` when it names none.
+    pub fn find(id: UiPropertyId) -> Option<&'static Self> {
+        STATE_PROPERTIES.iter().find(|row| row.id == id)
+    }
+}
+
+/// Declare the element state block: one constant and one table row a property.
+macro_rules! state_properties {
+    ($(
+        $(#[$doc:meta])*
+        $constant:ident = $id:literal, $name:literal, [$($kind:ident),+], $($access:ident)|+;
+    )*) => {
+        /// Element state: identifiers 1000 to 1099.
+        impl UiPropertyId {
+            $($(#[$doc])* pub const $constant: Self = Self::new($id);)*
+        }
+
+        /// Every element state property, ordered by identifier.
+        pub const STATE_PROPERTIES: &[UiStateProperty] = &[
+            $(UiStateProperty {
+                id: UiPropertyId::$constant,
+                name: $name,
+                kinds: &[$(UiPropertyValueKind::$kind),+],
+                access: UiPropertyAccess::NONE$(.with(UiPropertyAccess::$access))+,
+            },)*
+        ];
+    };
+}
+
+state_properties! {
+    /// The element's text content.
+    TEXT = 1000, "text", [String], READ | WRITE | BIND;
+    /// The value a control holds.
+    VALUE = 1001, "value", [Number, String], READ | WRITE | BIND;
+    /// The position of the selected item.
+    SELECTED_INDEX = 1002, "selected-index", [Integer], READ | WRITE | CLEAR | BIND;
+    /// The keys of every selected item.
+    SELECTED_KEYS = 1003, "selected-keys", [CollectionKeyList],
+        READ | WRITE | CLEAR | BIND;
+    /// Whether a two-state control is checked.
+    CHECKED = 1004, "checked", [Boolean], READ | WRITE | BIND;
+    /// The key of the selected item.
+    SELECTED_KEY = 1005, "selected-key", [CollectionKey], READ | WRITE | CLEAR | BIND;
+    /// Whether the element takes input.
+    ENABLED = 1006, "enabled", [Boolean], READ | WRITE | BIND;
+    /// Whether the element is shown.
+    VISIBLE = 1007, "visible", [Boolean], READ | WRITE | BIND;
+    /// Whether a disclosure or split pane is expanded.
+    EXPANDED = 1008, "expanded", [Boolean], WRITE | BIND;
+    /// Whether a text field refuses edits while keeping focus and selection.
+    READ_ONLY = 1009, "readonly", [Boolean], WRITE | BIND;
+    /// Whether a text field restricts its draft to ASCII digits.
+    DIGITS_ONLY = 1010, "digits-only", [Boolean], WRITE | BIND;
+    /// The element's image source.
+    IMAGE = 1011, "image", [AssetId], WRITE | BIND;
+    /// The class name a binding puts on the element. A class is added and
+    /// removed by name, which is a verb of its own rather than a value to set.
+    CLASS = 1012, "class", [String], BIND;
+    /// The stroke geometry of a vector-path element.
+    PATH_DATA = 1013, "path", [String], WRITE | BIND;
+    /// The keys the focused element handles itself.
+    KEY_CLAIMS = 1014, "key-claims", [String], WRITE | BIND;
+    /// How far the element's content is scrolled, in local pixels.
+    SCROLL_OFFSET = 1015, "scroll-offset", [Position2], WRITE;
+    /// The element's box.
+    RECT = 1016, "rect", [Rect], READ;
+    /// Whether the element contains keyboard focus.
+    FOCUS_WITHIN = 1017, "focus-within", [Boolean], READ;
+    /// The width of a vector-path stroke, in local pixels.
+    STROKE_WIDTH = 1018, "stroke-width", [Number], WRITE | BIND;
+}

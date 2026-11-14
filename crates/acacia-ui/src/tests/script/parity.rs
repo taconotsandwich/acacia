@@ -32,18 +32,18 @@ fn bindings_and_lookup_are_scoped_to_the_requested_document_instance() {
 #[test]
 fn script_compound_style_payload_lives_in_the_command_queue_arena() {
     use acacia_ui_api::{
-        UiStyleValue, UiStyleValueData, UiTransformList, UiTransformOp, UiTransformOpData,
+        UiPropertyValue, UiPropertyValueData, UiTransformList, UiTransformOp, UiTransformOpData,
     };
     let (mut world, canvas) = world("<div id=panel></div>");
     let panel = element(&world, canvas, "panel");
     let write = queue(&mut world, |commands| {
         commands.text_value("preceding unrelated bytes");
         let value = commands.style_value(|arena| {
-            UiStyleValue::new(UiStyleValueData::TransformList(UiTransformList {
+            UiPropertyValue::new(UiPropertyValueData::TransformList(UiTransformList {
                 operations: arena.push_slice(&[UiTransformOp::new(UiTransformOpData::Rotate(0.5))]),
             }))
         });
-        commands.set_style(panel, crate::longhand_id("transform").unwrap(), value)
+        commands.set(panel, crate::longhand_id("transform").unwrap(), value)
     });
     frame(&mut world);
     served(&world, write);

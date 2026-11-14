@@ -8,8 +8,8 @@ use acacia_editor_host::{
 };
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
-    UiStyleValue, UiStyleValueData, UiValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
+    UiLengthPercentage, UiPropertyId, UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 
 use crate::{
@@ -55,21 +55,21 @@ impl Profiler {
         session: &SessionHandle,
         platform: &mut EditorPlatform,
     ) -> Option<Result<(), String>> {
-        match (event.authored_id(), event.kind(), event.payload()) {
-            ("profiler-export", UiActionKind::Command, _) => {
+        match (event.authored_id(), event.what(), event.payload()) {
+            ("profiler-export", (UiEventId::Command, UiEventPhase::End), _) => {
                 if !platform.dialog_open {
                     platform.requests.push(PlatformRequest::ExportTrace);
                 }
             }
-            ("profiler-frame", UiActionKind::Command, _) => {
+            ("profiler-frame", (UiEventId::Command, UiEventPhase::End), _) => {
                 let frame = event.item_text_key()?.parse::<u64>().ok()?;
                 session.with_services(move |services| services.select_profiler_frame(frame))?;
             }
             (
                 id @ ("profiler-enabled" | "profiler-live"),
-                UiActionKind::ValueChanged,
+                (UiEventId::Change, UiEventPhase::End),
                 Some(UiActionPayloadData::Value(value)),
-            ) => {
+            ) if event.changed() == Some(UiPropertyId::VALUE) => {
                 let UiValueData::Boolean(enabled) = value.data().ok()? else {
                     return None;
                 };
@@ -257,10 +257,10 @@ impl Profiler {
             let Some((property, value)) = geometry.get(key) else {
                 return false;
             };
-            commands.set_style(
+            commands.set(
                 element,
                 acacia_ui::longhand_id(property).unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(*value)),
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(*value)),
             );
             true
         });

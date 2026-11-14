@@ -64,7 +64,7 @@ public sealed partial class EditorApiSurfaceTests
             RegisterGuiWindow();
             EditorWindows.Open<GuiWindow>();
             var window = GuiWindow.Last!;
-            window.Gui!.OnAction("apply", action => window.Handled.Add("second:" + action.Kind));
+            window.Gui!.OnAction("apply", action => window.Handled.Add("second:" + action.Event));
 
             Assert.True(host.Windows.DispatchAction(GuiWindowId, Click("apply")));
             Assert.True(host.Windows.DispatchAction(GuiWindowId, Click("unhandled")));
@@ -137,7 +137,8 @@ public sealed partial class EditorApiSurfaceTests
             Sequence: 1,
             Window: 0,
             Source: new UiElementId(1, 1),
-            Kind: UiActionKind.Click,
+            Event: UiEventId.Click,
+            Phase: UiEventPhase.End,
             Modifiers: UiActionModifiers.None,
             Payload: new UiActionPayload.Mount(1),
             AuthoredId: authoredId,
@@ -158,7 +159,7 @@ public sealed partial class EditorApiSurfaceTests
         {
             Gui = gui;
             gui.Load("Editor/Palette.html");
-            gui.OnAction("apply", action => Handled.Add("first:" + action.Kind));
+            gui.OnAction("apply", action => Handled.Add("first:" + action.Event));
         }
     }
 }

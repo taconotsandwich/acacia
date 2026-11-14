@@ -87,14 +87,14 @@ fn over(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
 }
 
 /// Every popup this frame said had closed, and why.
-fn closed(world: &World) -> Vec<(u32, acacia_ui_api::UiPopupCloseReason)> {
+fn closed(world: &World) -> Vec<(u32, acacia_ui_api::UiPopupReason)> {
     world
         .resource::<UiActionStream>()
         .current_frame_actions()
         .iter()
-        .filter(|record| record.event.kind == UiActionKind::PopupClosed)
+        .filter(|record| record.event.what() == (UiEventId::Popup, UiEventPhase::End))
         .map(|record| {
-            let acacia_ui_api::UiActionPayloadData::PopupClosed(closed) = record
+            let acacia_ui_api::UiActionPayloadData::Popup(closed) = record
                 .event
                 .payload
                 .data()
@@ -195,7 +195,7 @@ fn a_press_away_from_a_menu_closes_it_and_says_why() {
     );
     assert_eq!(
         closed(&world),
-        vec![(menu, acacia_ui_api::UiPopupCloseReason::ClickAway)],
+        vec![(menu, acacia_ui_api::UiPopupReason::ClickAway)],
         "and the close says it was pressed away from"
     );
 }
@@ -237,7 +237,7 @@ fn a_press_away_from_a_menu_closes_it_and_reaches_nothing_else() {
         "a press away from a menu closes it"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::PointerDown),
+        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
         Vec::new(),
         "and the press that closed it reached nothing under it"
     );
@@ -290,7 +290,7 @@ fn a_press_on_what_opened_a_menu_reaches_it_and_keeps_the_menu() {
         "pressing what a menu was opened from is no press away from it"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::PointerDown),
+        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
         vec![(canvas, field)],
         "and what it was opened from still hears the press"
     );
@@ -313,7 +313,7 @@ fn a_press_away_from_a_modal_dialog_reaches_nothing_and_closes_nothing() {
         "a dialog is answered rather than pressed away from"
     );
     assert_eq!(
-        addressed(&world, UiActionKind::PointerDown),
+        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
         Vec::new(),
         "and the press it swallowed reached nothing behind it"
     );
@@ -337,7 +337,7 @@ fn a_press_inside_a_modal_popup_still_reaches_it() {
 
     press_at(&mut world, AT_DIALOG);
     assert_eq!(
-        addressed(&world, UiActionKind::PointerDown),
+        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
         vec![(canvas, node_index(&world, canvas, "#item"))],
         "what a modal owns it owns entirely, presses included"
     );
@@ -393,7 +393,7 @@ fn escape_closes_the_topmost_popup_that_asked_for_it() {
     hold_keys(&mut world, &["Escape"]);
     assert_eq!(
         closed(&world),
-        vec![(menu, acacia_ui_api::UiPopupCloseReason::Escape)],
+        vec![(menu, acacia_ui_api::UiPopupReason::Escape)],
         "one press of Escape closes the one popup on top"
     );
     assert!(up(&world, canvas, dialog), "and no more than that");
@@ -402,7 +402,7 @@ fn escape_closes_the_topmost_popup_that_asked_for_it() {
     hold_keys(&mut world, &["Escape"]);
     assert_eq!(
         closed(&world),
-        vec![(dialog, acacia_ui_api::UiPopupCloseReason::Escape)],
+        vec![(dialog, acacia_ui_api::UiPopupReason::Escape)],
         "the next press closes what is now on top"
     );
 }

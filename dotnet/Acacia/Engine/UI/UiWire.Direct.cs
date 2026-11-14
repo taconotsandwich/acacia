@@ -1,4 +1,3 @@
-using System.Numerics;
 namespace Acacia.Engine.UI;
 
 internal static partial class UiWire
@@ -9,11 +8,11 @@ internal static partial class UiWire
         internal bool Success => Error is null;
         internal UiValue Value { get; init; } = UiValue.None.Instance;
         internal UiElementId? Element { get; init; }
-        internal UiElementRect Rect { get; init; }
         internal bool Boolean { get; init; }
         internal UiPresentationHit Hit { get; init; }
         internal uint State { get; init; }
         internal ulong Document { get; init; }
+        internal UiPropertyValue? Property { get; init; }
     }
 
     internal static Result DecodeResult(ReadOnlySpan<byte> message)
@@ -25,7 +24,7 @@ internal static partial class UiWire
         if (ReadU64(result, UiAbi.UiCommandResult.command) != 1) throw Malformed("result names another command");
         var error = result.Slice(UiAbi.UiCommandResult.error, UiAbi.UiOptionCommandError.Size);
         var value = result.Slice(UiAbi.UiCommandResult.value, UiAbi.UiCommandResultValue.Size);
-        uint kind = ReadEnum(value, 0, UiAbi.UiCommandResultValue.DocumentInstance, "result kind");
+        uint kind = ReadEnum(value, 0, UiAbi.UiCommandResultValue.Property, "result kind");
         RequireZero(value[4..UiAbi.UiCommandResultValue.Payload], "result reserved bytes");
         var data = value[UiAbi.UiCommandResultValue.Payload..];
         int activeBytes = kind switch
@@ -33,12 +32,12 @@ internal static partial class UiWire
             UiAbi.UiCommandResultValue.None => 0,
             UiAbi.UiCommandResultValue.Value => UiAbi.UiValue.Size,
             UiAbi.UiCommandResultValue.Element => UiAbi.UiElementId.Size,
-            UiAbi.UiCommandResultValue.Rect => UiAbi.UiElementRect.Size,
             UiAbi.UiCommandResultValue.Boolean => 4,
             UiAbi.UiCommandResultValue.Binding => UiAbi.UiBindingReadback.Size,
             UiAbi.UiCommandResultValue.HitTest => UiAbi.UiHitTestResult.Size,
             UiAbi.UiCommandResultValue.State => 4,
             UiAbi.UiCommandResultValue.DocumentInstance => 8,
+            UiAbi.UiCommandResultValue.Property => UiAbi.UiPropertyValue.Size,
             _ => throw Malformed("unknown result kind"),
         };
         RequireZero(data[activeBytes..], "result payload");
@@ -46,7 +45,7 @@ internal static partial class UiWire
         {
             if (kind != UiAbi.UiCommandResultValue.None) throw Malformed("refused command carried a value");
             RequireZero(data, "refused result");
-            return new Result { Error = (UiCommandError)ReadEnum(error, UiAbi.UiOptionCommandError.value, (uint)UiCommandError.TransactionRejected, "command error") };
+            return new Result { Error = (UiCommandError)ReadEnum(error, UiAbi.UiOptionCommandError.value, (uint)UiCommandError.PropertyNotReadable, "command error") };
         }
         RequireZero(error[UiAbi.UiOptionCommandError.value..], "absent command error");
         return kind switch
@@ -54,20 +53,13 @@ internal static partial class UiWire
             UiAbi.UiCommandResultValue.None => new(),
             UiAbi.UiCommandResultValue.Value => new() { Value = ReadValue(message, envelope, data[..UiAbi.UiValue.Size]) },
             UiAbi.UiCommandResultValue.Element => new() { Element = ReadElementId(data[..UiAbi.UiElementId.Size]) },
-            UiAbi.UiCommandResultValue.Rect => new() { Rect = ReadRect(data) },
             UiAbi.UiCommandResultValue.Boolean => new() { Boolean = ReadBool(data, 0, "result boolean") },
             UiAbi.UiCommandResultValue.Binding => new() { Value = ReadValue(message, envelope, data.Slice(UiAbi.UiBindingReadback.value, UiAbi.UiValue.Size)) },
             UiAbi.UiCommandResultValue.HitTest => new() { Hit = new UiPresentationHit(ReadU64(data, UiAbi.UiHitTestResult.window), ReadOptionalElementId(data.Slice(UiAbi.UiHitTestResult.element, UiAbi.UiOptionElementId.Size)), new(ReadF32(data, UiAbi.UiHitTestResult.window_x, "window x"), ReadF32(data, UiAbi.UiHitTestResult.window_y, "window y")), new(ReadF32(data, UiAbi.UiHitTestResult.local_x, "local x"), ReadF32(data, UiAbi.UiHitTestResult.local_y, "local y"))) },
             UiAbi.UiCommandResultValue.State => new() { State = ReadU32(data, 0) },
             UiAbi.UiCommandResultValue.DocumentInstance => new() { Document = ReadU64(data, 0) },
+            UiAbi.UiCommandResultValue.Property => new() { Property = ReadPropertyValue(message, envelope, data[..UiAbi.UiPropertyValue.Size]) },
             _ => throw Malformed("unknown result kind"),
         };
-    }
-    private static UiElementRect ReadRect(ReadOnlySpan<byte> data)
-    {
-        var size = new Vector2(ReadF32(data, UiAbi.UiElementRect.width, "rect width"), ReadF32(data, UiAbi.UiElementRect.height, "rect height"));
-        if (size.X < 0 || size.Y < 0) throw Malformed("negative rect extent");
-        return new(ReadU64(data, UiAbi.UiElementRect.window),
-            new Vector2(ReadF32(data, UiAbi.UiElementRect.x, "rect x"), ReadF32(data, UiAbi.UiElementRect.y, "rect y")), size);
     }
 }

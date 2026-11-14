@@ -5,7 +5,8 @@ use acacia_input::{
     provider::{ControlInfo, DeviceInfo, MockProvider},
 };
 use acacia_ui::{
-    UiActionKind, UiActionStream, UiDocumentStore, UiFocusDirection, move_presentation_focus,
+    UiActionStream, UiDocumentStore, UiEventId, UiEventPhase, UiFocusDirection,
+    move_presentation_focus,
 };
 
 use super::fixture::Fixture;
@@ -77,7 +78,8 @@ fn mapped_navigation(fixture: &mut Fixture) {
             .actions()
             .iter()
             .filter(
-                |record| record.event.kind == UiActionKind::Focus && record.event.source == first
+                |record| record.event.what() == (UiEventId::Focus, UiEventPhase::Start)
+                    && record.event.source == first
             )
             .count(),
         1
@@ -92,7 +94,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
         !fixture
             .actions()
             .iter()
-            .any(|record| record.event.kind == UiActionKind::Focus)
+            .any(|record| record.event.what() == (UiEventId::Focus, UiEventPhase::Start))
     );
     assert_eq!(
         poll_and_route(fixture, Some(false)),
@@ -106,7 +108,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
         !fixture
             .actions()
             .iter()
-            .any(|record| record.event.kind == UiActionKind::Focus)
+            .any(|record| record.event.what() == (UiEventId::Focus, UiEventPhase::Start))
     );
     fixture
         .app

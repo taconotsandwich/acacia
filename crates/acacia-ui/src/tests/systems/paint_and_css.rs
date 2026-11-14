@@ -106,7 +106,7 @@ fn set_inline_style_property(
     state: &mut MountedUiInstance,
     node_index: u32,
     property: &str,
-    value: &crate::UiStyleValue,
+    value: &crate::UiPropertyValue,
 ) {
     let longhand =
         crate::longhand_id(property).expect("test property must be a canonical longhand");

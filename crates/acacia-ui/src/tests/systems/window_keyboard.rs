@@ -84,7 +84,7 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
             .resource::<UiActionStream>()
             .current_frame_actions()
             .iter()
-            .filter(|record| record.event.kind == UiActionKind::TextChanged)
+            .filter(|record| record.event.changed() == Some(UiPropertyId::TEXT))
             .map(|record| record.canvas)
             .collect::<Vec<_>>(),
         [secondary]
@@ -125,12 +125,18 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
     let primary_focus = actions
         .current_frame_actions()
         .iter()
-        .find(|record| record.canvas == primary && record.event.kind == UiActionKind::Focus)
+        .find(|record| {
+            record.canvas == primary
+                && record.event.what() == (UiEventId::Focus, UiEventPhase::Start)
+        })
         .unwrap();
     let secondary_focus = actions
         .current_frame_actions()
         .iter()
-        .find(|record| record.canvas == secondary && record.event.kind == UiActionKind::Focus)
+        .find(|record| {
+            record.canvas == secondary
+                && record.event.what() == (UiEventId::Focus, UiEventPhase::Start)
+        })
         .unwrap();
     assert!(
         primary_focus
@@ -155,7 +161,7 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
             .resource::<UiActionStream>()
             .current_frame_actions()
             .iter()
-            .filter(|record| record.event.kind == UiActionKind::Command)
+            .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
             .map(|record| record.canvas)
             .collect::<Vec<_>>(),
         [secondary]
@@ -203,7 +209,7 @@ fn window_focus_loss_discards_only_its_composition_without_committing() {
             .resource::<UiActionStream>()
             .current_frame_actions()
             .iter()
-            .all(|record| record.event.kind != UiActionKind::TextChanged)
+            .all(|record| record.event.changed() != Some(UiPropertyId::TEXT))
     );
 }
 

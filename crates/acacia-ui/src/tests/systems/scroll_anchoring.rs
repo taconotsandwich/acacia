@@ -23,7 +23,7 @@ fn restyle(
     entity: acacia_core::Entity,
     authored_id: &str,
     property: &str,
-    value: &crate::UiStyleValue,
+    value: &crate::UiPropertyValue,
 ) {
     {
         let store = world.resource_mut::<UiDocumentStore>();

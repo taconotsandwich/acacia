@@ -90,42 +90,36 @@ public enum UiValueKind : uint
 /// <summary>Which payload an action carries. One kind per action.</summary>
 public enum UiActionPayloadKind : uint
 {
-    Mount = 0,
-    Pointer = 1,
-    Scroll = 2,
-    Pan = 3,
+    None = 0,
+    Mount = 1,
+    Pointer = 2,
+    Scroll = 3,
     Pinch = 4,
     Focus = 5,
     Value = 6,
-    Text = 7,
-    Selection = 8,
-    Command = 9,
-    Drag = 10,
-    PopupOpened = 11,
-    PopupClosed = 12,
+    Command = 7,
+    Drag = 8,
+    Popup = 9,
 }
 
-/// <summary>Why a popup opened.</summary>
-public enum UiPopupOpenReason : uint
+/// <summary>
+/// Why a popup opened or closed. A popup opens for one of the first five
+/// reasons and closes for the first or one of the last seven.
+/// </summary>
+public enum UiPopupReason : uint
 {
     Programmatic = 0,
     Invoke = 1,
     ContextPointer = 2,
     Focus = 3,
     Hover = 4,
-}
-
-/// <summary>Why a popup closed.</summary>
-public enum UiPopupCloseReason : uint
-{
-    Programmatic = 0,
-    Submit = 1,
-    Cancel = 2,
-    ClickAway = 3,
-    Escape = 4,
-    FocusLost = 5,
-    OwnerUnmounted = 6,
-    Replaced = 7,
+    Submit = 5,
+    Cancel = 6,
+    ClickAway = 7,
+    Escape = 8,
+    FocusLost = 9,
+    OwnerUnmounted = 10,
+    Replaced = 11,
 }
 
 /// <summary>Why an action-stream read could not be served.</summary>
@@ -150,7 +144,8 @@ public readonly record struct UiPointerFacts(
     UiPointerButtons Buttons,
     Vector2 Window,
     Vector2 Delta,
-    float Pressure);
+    float Pressure,
+    uint ClickCount);
 
 /// <summary>One canonical typed control value. The hierarchy is closed.</summary>
 public abstract record UiValue
@@ -230,9 +225,10 @@ public abstract record UiValue
 }
 
 /// <summary>
-/// Everything an action reports beyond its kind. The hierarchy is closed and
-/// each <see cref="UiActionKind"/> permits exactly one case, so a decoded
-/// action never carries a payload that does not belong to it.
+/// Everything an action reports beyond its envelope. The hierarchy is closed
+/// and each published <see cref="UiEventId"/> and <see cref="UiEventPhase"/>
+/// pair permits exactly one case, so a decoded action never carries a payload
+/// that does not belong to it.
 /// </summary>
 public abstract record UiActionPayload
 {
@@ -243,6 +239,13 @@ public abstract record UiActionPayload
     /// <summary>Which payload this is.</summary>
     public abstract UiActionPayloadKind Kind { get; }
 
+    /// <summary>Nothing beyond the envelope.</summary>
+    public sealed record None : UiActionPayload
+    {
+        /// <inheritdoc />
+        public override UiActionPayloadKind Kind => UiActionPayloadKind.None;
+    }
+
     /// <summary>The generation the element was mounted with.</summary>
     public sealed record Mount(uint MountedGeneration) : UiActionPayload
     {
@@ -250,7 +253,10 @@ public abstract record UiActionPayload
         public override UiActionPayloadKind Kind => UiActionPayloadKind.Mount;
     }
 
-    /// <summary>A pointer enter, exit, move, down, up, cancel, click or tap.</summary>
+    /// <summary>
+    /// The pointer behind a hover, press, click, tap or pan. A pan's start, end
+    /// and cancel carry a zero delta.
+    /// </summary>
     public sealed record Pointer(UiPointerFacts Facts) : UiActionPayload
     {
         /// <inheritdoc />
@@ -262,13 +268,6 @@ public abstract record UiActionPayload
     {
         /// <inheritdoc />
         public override UiActionPayloadKind Kind => UiActionPayloadKind.Scroll;
-    }
-
-    /// <summary>A pan gesture. Start, end and cancel carry a zero delta.</summary>
-    public sealed record Pan(UiPointerFacts Facts) : UiActionPayload
-    {
-        /// <inheritdoc />
-        public override UiActionPayloadKind Kind => UiActionPayloadKind.Pan;
     }
 
     /// <summary>A pinch gesture, relative to where the gesture started.</summary>
@@ -285,26 +284,14 @@ public abstract record UiActionPayload
         public override UiActionPayloadKind Kind => UiActionPayloadKind.Focus;
     }
 
-    /// <summary>The control's new value.</summary>
+    /// <summary>
+    /// The new value of the property the action's
+    /// <see cref="UiActionEvent.Subject"/> names.
+    /// </summary>
     public sealed record Value(UiValue Data) : UiActionPayload
     {
         /// <inheritdoc />
         public override UiActionPayloadKind Kind => UiActionPayloadKind.Value;
-    }
-
-    /// <summary>The control's new text.</summary>
-    public sealed record Text(string Data) : UiActionPayload
-    {
-        /// <inheritdoc />
-        public override UiActionPayloadKind Kind => UiActionPayloadKind.Text;
-    }
-
-    /// <summary>The control's new selection.</summary>
-    public sealed record Selection(long? SelectedIndex, ImmutableArray<UiCollectionKey> SelectedKeys)
-        : UiActionPayload
-    {
-        /// <inheritdoc />
-        public override UiActionPayloadKind Kind => UiActionPayloadKind.Selection;
     }
 
     /// <summary>An authored semantic command, submit or cancel.</summary>
@@ -325,23 +312,17 @@ public abstract record UiActionPayload
         public override UiActionPayloadKind Kind => UiActionPayloadKind.Drag;
     }
 
-    /// <summary>A popup opened.</summary>
-    public sealed record PopupOpened(UiElementId Popup, UiPopupOpenReason Reason) : UiActionPayload
+    /// <summary>A popup opened or closed.</summary>
+    public sealed record Popup(UiElementId Element, UiPopupReason Reason) : UiActionPayload
     {
         /// <inheritdoc />
-        public override UiActionPayloadKind Kind => UiActionPayloadKind.PopupOpened;
-    }
-
-    /// <summary>A popup closed.</summary>
-    public sealed record PopupClosed(UiElementId Popup, UiPopupCloseReason Reason) : UiActionPayload
-    {
-        /// <inheritdoc />
-        public override UiActionPayloadKind Kind => UiActionPayloadKind.PopupClosed;
+        public override UiActionPayloadKind Kind => UiActionPayloadKind.Popup;
     }
 }
 
 /// <summary>
-/// One published semantic action. <see cref="Frame"/> and <see cref="Sequence"/>
+/// One published semantic action: <see cref="Phase"/> of <see cref="Event"/>
+/// on <see cref="Source"/>. <see cref="Frame"/> and <see cref="Sequence"/>
 /// order actions across the whole presentation, and <see cref="Sequence"/> is
 /// unique and strictly increasing for the life of the retained stream.
 /// </summary>
@@ -350,12 +331,35 @@ public sealed record UiActionEvent(
     ulong Sequence,
     ulong Window,
     UiElementId Source,
-    UiActionKind Kind,
+    UiEventId Event,
+    UiEventPhase Phase,
     UiActionModifiers Modifiers,
     UiActionPayload Payload,
     string AuthoredId,
     UiElementId? CollectionView,
-    UiCollectionKey? CollectionKey);
+    UiCollectionKey? CollectionKey)
+{
+    /// <summary>
+    /// The deepest element the action happened on. It is <see cref="Source"/>
+    /// itself unless the record is the copy an ancestor asked for.
+    /// </summary>
+    public UiElementId Origin { get; init; } = Source;
+
+    /// <summary>
+    /// What the event names: a property identifier for a change, and zero for
+    /// every event that names nothing.
+    /// </summary>
+    public uint Subject { get; init; }
+
+    /// <summary>
+    /// Whether this record reports <paramref name="phase"/> of
+    /// <paramref name="event"/>. An event that happens at once, such as a
+    /// click or a change, reports only its end, which is what is asked for
+    /// when no phase is named.
+    /// </summary>
+    public bool Is(UiEventId @event, UiEventPhase phase = UiEventPhase.End) =>
+        Event == @event && Phase == phase;
+}
 
 /// <summary>Why an action-stream read could not be served. The hierarchy is closed.</summary>
 public abstract record UiActionReadError

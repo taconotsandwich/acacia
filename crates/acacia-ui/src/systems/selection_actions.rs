@@ -3,8 +3,8 @@ use crate::{MountedSelection, MountedUiInstance, UiDocumentStore, UiSelectionKey
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiActionKind, UiActionModifiers, UiActionPayloadData, UiActionSelection, UiCollectionKey,
-    UiOptionI64,
+    UiActionModifiers, UiActionPayloadData, UiCollectionKey, UiEventKey, UiPropertyId, UiValue,
+    UiValueData,
 };
 
 pub(crate) fn publish(
@@ -33,20 +33,30 @@ pub(crate) fn publish(
     let Some(keys) = stream.push_slice(&keys) else {
         return;
     };
-    super::push_ui_action(
-        Some(stream),
-        canvas,
-        super::UiActionSource::new(state, element),
-        state.target_window,
-        UiActionKind::SelectionChanged,
-        modifiers,
-        UiActionPayloadData::Selection(UiActionSelection {
-            selected_index: selection
-                .index
-                .map_or_else(UiOptionI64::none, UiOptionI64::some),
-            selected_keys: keys,
-        }),
-    );
+    // A selection is two properties, and each one that moved is its own
+    // change: the position when there is one, and the keys when there are any.
+    // A selection that holds neither still reports its keys, so clearing one
+    // is not silent.
+    let mut changed = |property: UiPropertyId, value: UiValue| {
+        super::push_ui_event(
+            Some(&mut *stream),
+            canvas,
+            super::UiActionSource::new(state, element),
+            state.target_window,
+            UiEventKey::change(property),
+            modifiers,
+            UiActionPayloadData::Value(value),
+        );
+    };
+    if let Some(index) = selection.index {
+        changed(UiPropertyId::SELECTED_INDEX, UiValue::integer(index));
+    }
+    if selection.index.is_none() || !selection.keys.is_empty() {
+        changed(
+            UiPropertyId::SELECTED_KEYS,
+            UiValue::new(UiValueData::CollectionKeys(keys)),
+        );
+    }
 }
 
 pub(crate) fn flush(

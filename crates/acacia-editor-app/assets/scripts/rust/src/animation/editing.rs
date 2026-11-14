@@ -1,7 +1,7 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
-use acacia_ui_api::{UiActionKind, UiDocumentInstanceId, UiElementId};
+use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
 
 use crate::presentation::{flag, text};
@@ -143,10 +143,9 @@ impl Editing {
     ) -> Option<Result<(), String>> {
         let kind = Kind::from_id(event.authored_id())?;
         let field = kind.field(&session.read().snapshot);
-        if matches!(
-            event.kind(),
-            UiActionKind::Focus | UiActionKind::TextChanged
-        ) {
+        if event.what() == (UiEventId::Focus, UiEventPhase::Start)
+            || event.changed() == Some(UiPropertyId::TEXT)
+        {
             if !field.editable {
                 return Some(Ok(()));
             }
@@ -161,7 +160,7 @@ impl Editing {
             if draft.source != event.source() {
                 return Some(Ok(()));
             }
-            let next = if event.kind() == UiActionKind::Focus {
+            let next = if event.what() == (UiEventId::Focus, UiEventPhase::Start) {
                 FieldEvent::Focus
             } else {
                 draft.value = event.text()?.to_owned();
@@ -177,11 +176,11 @@ impl Editing {
         {
             return None;
         }
-        let transition = match event.kind() {
-            UiActionKind::Submit => FieldEvent::Accept,
-            UiActionKind::Blur => FieldEvent::Blur,
-            UiActionKind::Cancel => FieldEvent::Cancel,
-            UiActionKind::Unmounted => {
+        let transition = match event.what() {
+            (UiEventId::Submit, UiEventPhase::End) => FieldEvent::Accept,
+            (UiEventId::Focus, UiEventPhase::End) => FieldEvent::Blur,
+            (UiEventId::Submit, UiEventPhase::Cancel) => FieldEvent::Cancel,
+            (UiEventId::Mount, UiEventPhase::End) => {
                 self.draft = None;
                 return Some(Ok(()));
             }

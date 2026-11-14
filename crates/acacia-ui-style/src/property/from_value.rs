@@ -1,7 +1,7 @@
 //! Building a declaration from a canonical typed value.
 //!
 //! The presentation surface writes a longhand by naming it and handing over a
-//! [`UiStyleValue`], never a CSS string. This is where that value becomes the
+//! [`UiPropertyValue`], never a CSS string. This is where that value becomes the
 //! same [`CssProperty`] the parser would have produced, without a parser: a
 //! registry row states which payload kinds it takes and which keywords it
 //! accepts, and the conversion below states what each payload means for the
@@ -17,8 +17,8 @@
 //! says whether the property accepts it at all.
 
 use acacia_ui_api::{
-    UiKeywordId, UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiStyleValue,
-    UiStyleValueData,
+    UiKeywordId, UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue,
+    UiPropertyValueData,
 };
 
 use super::*;
@@ -28,7 +28,7 @@ mod compound;
 
 /// A canonical typed value with its arena references resolved.
 ///
-/// A [`UiStyleValue`] carrying a string names bytes in the message that
+/// A [`UiPropertyValue`] carrying a string names bytes in the message that
 /// carried it, so the value alone is not enough to read one. Resolving once,
 /// here, is what lets every conversion below be a plain match: a kind the
 /// style engine stores no declaration for never reaches them.
@@ -67,20 +67,20 @@ impl<'a> TypedValue<'a> {
     /// inside `arena` as UTF-8, and for every payload kind the cascade has no
     /// declaration for; a caller reports all three the same way, because in
     /// each case there is no declaration to write.
-    pub(crate) fn resolve(value: &UiStyleValue, arena: &'a [u8]) -> Option<Self> {
+    pub(crate) fn resolve(value: &UiPropertyValue, arena: &'a [u8]) -> Option<Self> {
         match value.data().ok()? {
-            UiStyleValueData::Keyword(keyword) => Some(Self::Keyword(keyword)),
-            UiStyleValueData::Integer(value) => Some(Self::Integer(value)),
-            UiStyleValueData::Number(value) => value.is_finite().then_some(Self::Number(value)),
-            UiStyleValueData::LengthPercentage(value) => {
+            UiPropertyValueData::Keyword(keyword) => Some(Self::Keyword(keyword)),
+            UiPropertyValueData::Integer(value) => Some(Self::Integer(value)),
+            UiPropertyValueData::Number(value) => value.is_finite().then_some(Self::Number(value)),
+            UiPropertyValueData::LengthPercentage(value) => {
                 value.value.is_finite().then_some(Self::Length(value))
             }
-            UiStyleValueData::Color(value) => value
+            UiPropertyValueData::Color(value) => value
                 .iter()
                 .all(|c| c.is_finite())
                 .then_some(Self::Color(value)),
-            UiStyleValueData::Position2(value) => Some(Self::Position(value)),
-            UiStyleValueData::String(reference) => {
+            UiPropertyValueData::Position2(value) => Some(Self::Position(value)),
+            UiPropertyValueData::String(reference) => {
                 let start = reference.offset as usize;
                 let end = start.checked_add(reference.byte_len as usize)?;
                 let bytes = arena.get(start..end)?;
@@ -112,7 +112,7 @@ impl<'a> TypedValue<'a> {
     }
 
     /// This value as a pixel length, for a property that stores no percentage.
-    fn pixels(&self) -> Option<f32> {
+    pub(crate) fn pixels(&self) -> Option<f32> {
         match self.length()? {
             LengthPercentage::Px(value) => Some(value),
             LengthPercentage::Percent(_) => None,

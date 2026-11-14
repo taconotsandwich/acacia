@@ -63,6 +63,12 @@ pub struct CompiledElement {
     pub attributes: Vec<CompiledAttribute>,
     /// The `style` attribute's declarations, parsed at compile time.
     pub inline_style: Vec<CompiledDeclaration>,
+    /// The events this element asked to hear from its descendants, one bit
+    /// per event id.
+    pub on_events: u32,
+    /// The events that go no further up than this element, one bit per event
+    /// id.
+    pub stop_events: u32,
     /// Element and text children, in source order.
     pub children: Vec<CompiledNodeId>,
 }

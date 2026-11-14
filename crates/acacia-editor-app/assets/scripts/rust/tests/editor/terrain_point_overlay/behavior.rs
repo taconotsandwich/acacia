@@ -3,10 +3,10 @@ use acacia_editor::panels::{PanelAvailability, VIEWPORT};
 use acacia_terrain::terrain2d::ShapeTangentMode;
 
 impl PointEditor {
-    fn edit(&mut self, id: &str, value: &str, finish: UiActionKind) {
+    fn edit(&mut self, id: &str, value: &str, finish: UiEventKey) {
         let (canvas, source) = self.control(id);
         type_field(&mut self.app, canvas, &source, value);
-        if finish == UiActionKind::Blur {
+        if finish.id == UiEventId::Focus {
             let stream = self.app.world.resource_mut::<UiActionStream>();
             stream.begin_frame();
             assert!(stream.push(
@@ -151,7 +151,7 @@ fn controls_edit_local_values_and_match_keyboard_interpolation() {
     ] {
         let before = editor.points();
         editor.clear_undo();
-        editor.edit(field, value, UiActionKind::Blur);
+        editor.edit(field, value, UiEventId::Focus.at(UiEventPhase::End));
         let after = editor.points();
         assert_eq!(&after[1..], &before[1..]);
         assert_eq!(after[0].height, before[0].height);
@@ -222,11 +222,15 @@ fn invalid_cancelled_and_unchanged_drafts_leave_no_undo_entry() {
         ("point-variant", "1.5"),
         ("point-height", "2.25"),
     ] {
-        editor.edit(field, value, UiActionKind::Submit);
+        editor.edit(field, value, UiEventId::Submit.at(UiEventPhase::End));
         assert_eq!(editor.points(), before, "{field}: {value}");
         assert!(!editor.thread.handle().read().snapshot.can_undo);
     }
-    editor.edit("point-height", "9", UiActionKind::Cancel);
+    editor.edit(
+        "point-height",
+        "9",
+        UiEventId::Submit.at(UiEventPhase::Cancel),
+    );
     assert_eq!(editor.points(), before);
     assert_eq!(editor.text("point-height"), "2.25");
     assert!(!editor.thread.handle().read().snapshot.can_undo);
@@ -320,7 +324,7 @@ fn viewport_recreation_reload_and_node_deletion_retire_old_actions() {
     submit_field(&mut editor.app, new_canvas, new_source);
     assert_eq!(editor.points(), before);
     editor.clear_undo();
-    editor.edit("point-height", "4", UiActionKind::Submit);
+    editor.edit("point-height", "4", UiEventId::Submit.at(UiEventPhase::End));
     assert_eq!(editor.points()[0].height, 4.0);
     editor.undo();
     assert_eq!(editor.points(), before);

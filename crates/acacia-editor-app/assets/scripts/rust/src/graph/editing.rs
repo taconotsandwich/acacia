@@ -2,7 +2,9 @@ use acacia_core::AssetId;
 use acacia_editor::graph_authoring::GraphEditorSnapshot;
 use acacia_editor_host::{graph_projection::GraphProjection, session_thread::SessionHandle};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiElementId, UiValueData};
+use acacia_ui_api::{
+    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
+};
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
 
 #[derive(Clone)]
@@ -146,9 +148,10 @@ impl Editing {
         let key = event.item_text_key()?.strip_prefix("property:")?;
         let (node, property) = key.split_once(':')?;
         if matches!(
-            event.kind(),
-            UiActionKind::Focus | UiActionKind::PointerDown | UiActionKind::TextChanged
-        ) {
+            event.what(),
+            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
+        ) || event.changed() == Some(UiPropertyId::TEXT)
+        {
             if !self
                 .draft
                 .as_ref()
@@ -173,7 +176,7 @@ impl Editing {
                 draft.transition(FieldEvent::Focus);
                 self.draft = Some(draft);
             }
-            if event.kind() == UiActionKind::TextChanged {
+            if event.changed() == Some(UiPropertyId::TEXT) {
                 let draft = self.draft.as_mut()?;
                 draft.value = event.text()?.into();
                 draft.transition(FieldEvent::Edit);
@@ -187,7 +190,7 @@ impl Editing {
         {
             return None;
         }
-        if event.kind() == UiActionKind::ValueChanged
+        if event.changed() == Some(UiPropertyId::VALUE)
             && event.authored_id() == "graph-property-toggle"
         {
             let UiActionPayloadData::Value(value) = event.payload()? else {
@@ -200,11 +203,11 @@ impl Editing {
             draft.value = value.get().to_string();
             return Some(commit(draft, session));
         }
-        let transition = match event.kind() {
-            UiActionKind::Submit => FieldEvent::Accept,
-            UiActionKind::Blur => FieldEvent::Blur,
-            UiActionKind::Cancel => FieldEvent::Cancel,
-            UiActionKind::Unmounted => {
+        let transition = match event.what() {
+            (UiEventId::Submit, UiEventPhase::End) => FieldEvent::Accept,
+            (UiEventId::Focus, UiEventPhase::End) => FieldEvent::Blur,
+            (UiEventId::Submit, UiEventPhase::Cancel) => FieldEvent::Cancel,
+            (UiEventId::Mount, UiEventPhase::End) => {
                 self.draft = None;
                 return Some(Ok(()));
             }

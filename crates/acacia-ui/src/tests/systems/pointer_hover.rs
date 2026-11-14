@@ -133,7 +133,7 @@ fn a_pointer_leaving_a_window_ends_that_windows_hover_and_no_other() {
     );
     assert!(!holds(&world, on_primary, row, PseudoState::HOVER));
     assert_eq!(
-        addressed(&world, UiActionKind::PointerExit),
+        addressed(&world, (UiEventId::Hover, UiEventPhase::End)),
         vec![(on_primary, label)],
         "and tells what it was over that the pointer has gone"
     );
@@ -177,7 +177,7 @@ fn a_held_press_keeps_a_native_window_and_the_web_lets_go_of_it() {
             assert_eq!(canvas(&world, on_primary).hovered_node, None);
             assert!(!holds(&world, on_primary, row, PseudoState::ACTIVE));
             assert!(!holds(&world, on_primary, row, PseudoState::HOVER));
-            assert!(!frame_kinds(&world).contains(&UiActionKind::Click));
+            assert!(!frame_kinds(&world).contains(&(UiEventId::Click, UiEventPhase::End)));
         } else {
             // A native window keeps a held pointer until it lets go.
             assert_eq!(canvas(&world, on_primary).hovered_node, Some(label));

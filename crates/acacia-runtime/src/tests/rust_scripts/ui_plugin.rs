@@ -6,8 +6,8 @@ use acacia_ui::script::{
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use acacia_ui::{
-    UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionStream,
-    UiCommandError, UiDocumentStore, UiElementId, UiPointerButton, UiPointerButtons,
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionStream, UiCommandError,
+    UiDocumentStore, UiElementId, UiEventId, UiEventPhase, UiPointerButton, UiPointerButtons,
     UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
 };
 
@@ -70,7 +70,7 @@ fn push_click(app: &mut App) {
             ..Default::default()
         },
         WINDOW,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Pointer(UiPointerFacts {
             pointer: UiPointerId::new(1),
@@ -82,6 +82,7 @@ fn push_click(app: &mut App) {
             delta_x: 0.0,
             delta_y: 0.0,
             pressure: UiUnitScalar::ZERO,
+            click_count: 1,
         })),
     );
     assert!(pushed, "the stream accepts a well-formed action");
@@ -125,8 +126,8 @@ fn a_linked_script_drives_the_presentation_surface() {
         "the linked script must read the action published by the host"
     );
     assert_eq!(
-        script_fixture::script_ui_plugin_action_kind(),
-        UiActionKind::Click.to_u32(),
+        script_fixture::script_ui_plugin_action_event(),
+        UiEventId::Click.to_u32(),
         "the script read an action, but not the one the host pushed"
     );
     assert_eq!(

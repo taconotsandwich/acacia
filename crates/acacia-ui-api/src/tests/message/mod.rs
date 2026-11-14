@@ -1,6 +1,6 @@
 //! Envelope validation and bounds-checked arena resolution.
 
-use crate::abi::{AbiError, AbiType};
+use crate::abi::{AbiError, AbiType, UI_ABI_SCHEMA_VERSION};
 use crate::action::UiActionBatch;
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::command::UiDirectResult;
@@ -103,12 +103,12 @@ fn a_wrong_schema_version_is_rejected() {
     header.schema_version = u32::MAX;
     let error = header
         .validate(header.total_byte_len as usize)
-        .expect_err("only UI ABI schema 1 is supported");
+        .expect_err("only the current UI ABI schema is supported");
     assert_eq!(error, AbiError::UnsupportedVersion { actual: u32::MAX });
     assert_eq!(
         error.to_string(),
         format!(
-            "UI message header: unsupported version {}; expected 1",
+            "UI message header: unsupported version {}; expected {UI_ABI_SCHEMA_VERSION}",
             u32::MAX
         )
     );
@@ -286,3 +286,6 @@ fn a_root_of_the_wrong_type_is_refused_rather_than_written() {
         .expect_err("a direct result is not an action batch");
     assert!(matches!(error, AbiError::MalformedHeader { .. }));
 }
+
+#[path = "commands.rs"]
+mod commands;

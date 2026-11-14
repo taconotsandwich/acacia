@@ -10,8 +10,8 @@ use acacia_ui::script::{
     UiPresentationSnapshot,
 };
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
-    UiPointerButton, UiStyleValue, UiStyleValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
+    UiLengthPercentage, UiPointerButton, UiPropertyId, UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
 use acacia_window::WindowInputFrames;
@@ -134,8 +134,8 @@ impl AssetBrowser {
             apply_zoom(effect, session);
             return Some(Ok(()));
         }
-        match (event.authored_id(), event.kind(), event.payload()) {
-            ("asset-entry", UiActionKind::Command, _) => {
+        match (event.authored_id(), event.what(), event.payload()) {
+            ("asset-entry", (UiEventId::Command, UiEventPhase::End), _) => {
                 let key = event.item_text_key()?.to_owned();
                 return Some(crate::actions::result(session.command(move |session| {
                     if let Some(folder) = key.strip_prefix("folder:") {
@@ -148,13 +148,16 @@ impl AssetBrowser {
                 })?));
             }
             // One click anywhere on a folder row scopes the browser to it.
-            (_, UiActionKind::Click, Some(UiActionPayloadData::Pointer(pointer)))
-                if pointer.button == UiPointerButton::Primary
-                    && event
-                        .action
-                        .collection_view
-                        .get()
-                        .is_some_and(|view| Some(view) == elements.get("folders")) =>
+            (
+                _,
+                (UiEventId::Click, UiEventPhase::End),
+                Some(UiActionPayloadData::Pointer(pointer)),
+            ) if pointer.button == UiPointerButton::Primary
+                && event
+                    .action
+                    .collection_view
+                    .get()
+                    .is_some_and(|view| Some(view) == elements.get("folders")) =>
             {
                 let folder = event.item_text_key()?.to_owned();
                 if folder != session.read().snapshot.asset_browser_folder {
@@ -163,13 +166,15 @@ impl AssetBrowser {
                     })?));
                 }
             }
-            ("asset-filter", UiActionKind::TextChanged, _) => {
+            ("asset-filter", (UiEventId::Change, UiEventPhase::End), _)
+                if event.changed() == Some(UiPropertyId::TEXT) =>
+            {
                 let text = event.text()?.to_owned();
                 session
                     .with_session(move |session| session.presentation_mut().assets.filter = text)?;
             }
             // Escape empties the search and leaves it, as Slint's field does.
-            ("asset-filter", UiActionKind::Cancel, _) => {
+            ("asset-filter", (UiEventId::Submit, UiEventPhase::Cancel), _) => {
                 session.with_session(|session| session.presentation_mut().assets.filter.clear())?;
                 self.clear_focus = Some(event.window());
             }
@@ -177,11 +182,14 @@ impl AssetBrowser {
             // press and through the drag, as Slint's does.
             ("asset-splitter", kind, Some(UiActionPayloadData::Pointer(pointer))) => {
                 match kind {
-                    UiActionKind::PointerDown if pointer.button == UiPointerButton::Primary => {
+                    (UiEventId::Press, UiEventPhase::Start)
+                        if pointer.button == UiPointerButton::Primary =>
+                    {
                         self.splitting = true
                     }
-                    UiActionKind::PointerMove if self.splitting => {}
-                    UiActionKind::PointerUp | UiActionKind::PointerCancel => {
+                    (UiEventId::Hover, UiEventPhase::Update) if self.splitting => {}
+                    (UiEventId::Press, UiEventPhase::End)
+                    | (UiEventId::Press, UiEventPhase::Cancel) => {
                         self.splitting = false;
                         return Some(Ok(()));
                     }
@@ -190,7 +198,11 @@ impl AssetBrowser {
                 self.folder_width =
                     (pointer.window_x - self.body).clamp(FOLDER_PANE.0, FOLDER_PANE.1);
             }
-            ("asset-splitter", UiActionKind::PointerCancel | UiActionKind::Unmounted, _) => {
+            (
+                "asset-splitter",
+                (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End),
+                _,
+            ) => {
                 self.splitting = false;
             }
             _ => return None,
@@ -411,9 +423,9 @@ fn style(
     property: &str,
     value: UiLengthPercentage,
 ) {
-    commands.set_style(
+    commands.set(
         element,
         acacia_ui::longhand_id(property).unwrap(),
-        UiStyleValue::new(UiStyleValueData::LengthPercentage(value)),
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(value)),
     );
 }

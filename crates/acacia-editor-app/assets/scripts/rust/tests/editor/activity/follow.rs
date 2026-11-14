@@ -8,7 +8,7 @@ fn set_level(app: &mut App, canvas: acacia_core::Entity, id: &str, shown: bool) 
         canvas,
         toggle,
         0,
-        UiActionKind::ValueChanged,
+        UiEventKey::change(UiPropertyId::VALUE),
         acacia_ui_api::UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(shown)))
     ));

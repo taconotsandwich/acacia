@@ -9,6 +9,7 @@ pub mod emit_rust;
 pub mod emit_timeline;
 pub mod emit_ui_contract;
 pub mod emit_ui_properties;
+pub mod emit_ui_property_accessors;
 pub mod emit_web_bridge;
 pub mod loader;
 pub mod schema;

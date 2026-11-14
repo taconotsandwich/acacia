@@ -13,20 +13,19 @@ pub use query::{
 
 pub use manifest::{
     UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
-    UiCommandCollectionRecords, UiCommandHitTest, UiCommandPopupAnchor, UiCommandScrollOffset,
-    UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag, UiCommandTargetIndex,
-    UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber, UiCommandTargetProperty,
-    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle,
-    UiCommandTargetText, UiCommandWindow, UiCommandWindowDirection, UiPresentationCommand,
-    UiPresentationCommandData, UiPresentationCommandKind,
+    UiCommandCollectionRecords, UiCommandHitTest, UiCommandPopupAnchor, UiCommandTarget,
+    UiCommandTargetClass, UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState,
+    UiCommandTargetStateFlag, UiCommandTargetValue, UiCommandWindow, UiCommandWindowDirection,
+    UiPresentationCommand, UiPresentationCommandData, UiPresentationCommandKind,
 };
 
 use crate::abi::{AbiError, AbiPayload8, UiBool};
 use crate::arena::UiSliceRef;
 use crate::binding::UiBindingReadback;
-use crate::geometry::{UiElementRect, UiHitTestResult};
+use crate::geometry::UiHitTestResult;
 use crate::ids::{UiCommandId, UiElementId};
 use crate::option::UiOptionCommandError;
+use crate::style::UiPropertyValue;
 use crate::value::UiValue;
 
 crate::abi_enum! {
@@ -46,6 +45,10 @@ crate::abi_enum! {
         TopologyMutation = 4,
         /// The whole transaction was rejected and nothing was applied.
         TransactionRejected = 5,
+        /// No property has that identifier.
+        UnknownProperty = 6,
+        /// The property cannot be read from a presentation surface.
+        PropertyNotReadable = 7,
     }
 }
 
@@ -56,7 +59,7 @@ crate::abi_union! {
         kind: UiCommandResultValueKind,
         /// Decoded result of a [`UiCommandResultValue`].
         data: UiCommandResultValueData,
-        payload: AbiPayload8<48>,
+        payload: AbiPayload8<112>,
         variants {
             /// The command produced nothing.
             None = 0,
@@ -64,16 +67,16 @@ crate::abi_union! {
             Value = 1 (value: UiValue),
             /// An element identity.
             Element = 2 (element: UiElementId),
-            /// An element box.
-            Rect = 3 (rect: UiElementRect),
             /// A boolean.
-            Boolean = 4 (value: UiBool),
+            Boolean = 3 (value: UiBool),
             /// A binding readback.
-            Binding = 5 (readback: UiBindingReadback),
+            Binding = 4 (readback: UiBindingReadback),
             /// A hit-test result.
-            HitTest = 6 (hit: UiHitTestResult),
-            State = 7 (state: crate::UiStateId),
-            DocumentInstance = 8 (document: crate::UiDocumentInstanceId),
+            HitTest = 5 (hit: UiHitTestResult),
+            State = 6 (state: crate::UiStateId),
+            DocumentInstance = 7 (document: crate::UiDocumentInstanceId),
+            /// The value of one property.
+            Property = 8 (value: UiPropertyValue),
         }
     }
 }

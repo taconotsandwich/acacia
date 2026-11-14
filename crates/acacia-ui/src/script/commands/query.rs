@@ -67,8 +67,8 @@ impl UiPresentationCommands {
     }
     pub fn style_value(
         &mut self,
-        build: impl FnOnce(&mut crate::script::UiMessageArena) -> UiStyleValue,
-    ) -> UiStyleValue {
+        build: impl FnOnce(&mut crate::script::UiMessageArena) -> UiPropertyValue,
+    ) -> UiPropertyValue {
         build(&mut self.arena)
     }
 }

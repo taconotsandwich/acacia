@@ -248,6 +248,7 @@ fn click(app: &mut App, canvas: Entity, element: acacia_ui::UiElementId) {
         delta_x: 0.0,
         delta_y: 0.0,
         pressure: acacia_ui::UiUnitScalar::ZERO,
+        click_count: 1,
     };
     assert!(app.world.resource_mut::<acacia_ui::UiActionStream>().push(
         canvas,
@@ -257,7 +258,7 @@ fn click(app: &mut App, canvas: Entity, element: acacia_ui::UiElementId) {
             ..Default::default()
         },
         SECONDARY.0,
-        acacia_ui::UiActionKind::Click,
+        acacia_ui::UiEventId::Click.at(acacia_ui::UiEventPhase::End),
         acacia_ui::UiActionModifiers::EMPTY,
         acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Pointer(facts)),
     ));

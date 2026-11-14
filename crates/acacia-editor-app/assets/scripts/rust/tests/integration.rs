@@ -115,22 +115,29 @@ fn type_field(
         entity,
         source.clone(),
         0,
-        acacia_ui_api::UiActionKind::TextChanged,
+        acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::TEXT),
         acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Text(value))
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
+            acacia_ui_api::UiValue::text(value)
+        ))
     ));
     run_until_idle(app);
 }
 
 fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui::UiActionSource) {
-    finish_field(app, entity, source, acacia_ui_api::UiActionKind::Submit);
+    finish_field(
+        app,
+        entity,
+        source,
+        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::End),
+    );
 }
 
 fn finish_field(
     app: &mut App,
     entity: acacia_core::Entity,
     source: acacia_ui::UiActionSource,
-    kind: acacia_ui_api::UiActionKind,
+    key: acacia_ui_api::UiEventKey,
 ) {
     let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
     stream.begin_frame();
@@ -138,7 +145,7 @@ fn finish_field(
         entity,
         source,
         0,
-        kind,
+        key,
         acacia_ui_api::UiActionModifiers::EMPTY,
         acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
             acacia_ui_api::UiActionCommand {
@@ -237,7 +244,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         &mut app,
         entity,
         source.clone(),
-        acacia_ui_api::UiActionKind::Cancel,
+        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
     );
     assert_eq!(
         thread.handle().read().snapshot.selected_node_position,

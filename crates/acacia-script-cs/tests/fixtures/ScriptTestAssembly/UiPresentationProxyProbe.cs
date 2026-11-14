@@ -65,7 +65,7 @@ public static class UiPresentationProxyProbe
     {
         var batch = _presented!.ReadActions(UiActionCursor.Start);
         Require(batch.Error is null, $"forwarded actions read cleanly: {batch.Error}");
-        Require(batch.Events.Count(e => e.Kind == UiActionKind.Click && e.Source == _note) == 1, "the forwarded click on the note");
+        Require(batch.Events.Count(e => e.Is(UiEventId.Click) && e.Source == _note) == 1, "the forwarded click on the note");
         Require(batch.NextCursor.Value == batch.Events[^1].Sequence + 1, "the cursor resumes after the last forwarded action");
     }
 }

@@ -10,7 +10,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::UiActionEvent;
-use acacia_ui_api::UiActionKind;
+use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_controls::field::FieldEvent;
 
 use super::{Edit, Inspector, commit};
@@ -28,7 +28,7 @@ impl Inspector {
         event: &UiActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
-        if event.kind() != UiActionKind::PointerDown
+        if event.what() != (UiEventId::Press, UiEventPhase::Start)
             || self
                 .draft
                 .as_ref()

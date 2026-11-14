@@ -67,7 +67,7 @@ fn authored_tabs_address_their_panel_and_native_window() {
         &mut app,
         entity,
         source,
-        acacia_ui_api::UiActionKind::Command,
+        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
     );
     let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
     assert_eq!(requests.len(), 1);

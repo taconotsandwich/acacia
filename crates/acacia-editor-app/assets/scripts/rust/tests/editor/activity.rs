@@ -1,7 +1,10 @@
 use super::*;
 use acacia_editor::state::ConsoleEntry;
 use acacia_ui::script::UiPresentationCommands;
-use acacia_ui_api::{UiActionKind, UiActionPayload, UiActionPayloadData, UiCollectionId, UiValue};
+use acacia_ui_api::{
+    UiActionPayload, UiActionPayloadData, UiCollectionId, UiEventId, UiEventKey, UiEventPhase,
+    UiPropertyId, UiValue,
+};
 
 #[path = "activity/follow.rs"]
 mod follow;
@@ -107,7 +110,12 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
         Some(document.resolve(input.element).unwrap())
     );
     drop(store);
-    finish_field(&mut app, canvas, input.clone(), UiActionKind::Cancel);
+    finish_field(
+        &mut app,
+        canvas,
+        input.clone(),
+        UiEventId::Submit.at(UiEventPhase::Cancel),
+    );
     assert_eq!(
         acacia_ui::presentation_text(
             app.world.resource::<UiDocumentStore>().get(canvas).unwrap(),
@@ -155,7 +163,7 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
         canvas,
         toggle,
         0,
-        UiActionKind::ValueChanged,
+        UiEventKey::change(UiPropertyId::VALUE),
         acacia_ui_api::UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(false)))
     ));
@@ -164,7 +172,12 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
     assert!(!thread.handle().read().snapshot.log_panel.options.show_info);
     show(&mut app, "tasks");
     let clear = source(&app, canvas, "tasks-clear");
-    finish_field(&mut app, canvas, clear, UiActionKind::Command);
+    finish_field(
+        &mut app,
+        canvas,
+        clear,
+        UiEventId::Command.at(UiEventPhase::End),
+    );
     assert_eq!(rows(&app, canvas, "tasks").len(), 1);
     assert_eq!(thread.handle().read().snapshot.jobs[0].id, running);
     app.shutdown().unwrap();
@@ -325,7 +338,12 @@ fn the_entry_the_log_selects_on_its_own_is_lit() {
         "the newest entry is selected and lit"
     );
     let clear = source(&app, canvas, "log-clear");
-    finish_field(&mut app, canvas, clear, UiActionKind::Command);
+    finish_field(
+        &mut app,
+        canvas,
+        clear,
+        UiEventId::Command.at(UiEventPhase::End),
+    );
     thread
         .handle()
         .with_session(|session| {
@@ -356,10 +374,20 @@ fn input_debugger_panel_mounts_with_its_stopped_state() {
     assert!(rows(&app, canvas, "input-debugger").is_empty());
     assert!(rows(&app, canvas, "input-trace").is_empty());
     let pause = source(&app, canvas, "input-trace-pause");
-    finish_field(&mut app, canvas, pause, UiActionKind::Command);
+    finish_field(
+        &mut app,
+        canvas,
+        pause,
+        UiEventId::Command.at(UiEventPhase::End),
+    );
     assert!(thread.handle().read().snapshot.play_input_trace_paused);
     let resume = source(&app, canvas, "input-trace-pause");
-    finish_field(&mut app, canvas, resume, UiActionKind::Command);
+    finish_field(
+        &mut app,
+        canvas,
+        resume,
+        UiEventId::Command.at(UiEventPhase::End),
+    );
     assert!(!thread.handle().read().snapshot.play_input_trace_paused);
     app.shutdown().unwrap();
     thread.stop().unwrap();

@@ -1,141 +1,23 @@
 //! The single semantic action record every language surface reads.
 //!
-//! There is one action envelope and one payload union. Kinds and payloads are
-//! not independent: the schema maps each kind to exactly one payload variant
-//! and decoding rejects any other pair.
+//! There is one action envelope and one payload union. What happened is the
+//! envelope's event and phase; the event table maps each such pair to exactly
+//! one payload shape and decoding rejects any other.
 
+mod event;
 mod payload;
 
+pub use event::{UI_EVENT_TABLE, UiEventId, UiEventKey, UiEventPhase, UiEventRow};
 pub use payload::{
     UiActionCommand, UiActionDrag, UiActionMount, UiActionPayload, UiActionPayloadData,
-    UiActionPayloadKind, UiActionPinch, UiActionPopupClosed, UiActionPopupOpened, UiActionScroll,
-    UiActionSelection,
+    UiActionPayloadKind, UiActionPinch, UiActionPopup, UiActionScroll,
 };
 
 use crate::abi::{AbiError, AbiPayload8, AbiType};
 use crate::arena::{UiSliceRef, UiStringRef};
-use crate::ids::{UiActionCursor, UiElementId};
+use crate::ids::{UiActionCursor, UiElementId, UiPropertyId};
 use crate::input::UiActionModifiers;
 use crate::option::{UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId};
-
-crate::abi_enum! {
-    /// Every semantic action the UI publishes.
-    pub enum UiActionKind {
-        /// The element entered the mounted tree.
-        Mounted = 0,
-        /// The element left the mounted tree.
-        Unmounted = 1,
-        /// A pointer entered the element.
-        PointerEnter = 2,
-        /// A pointer left the element.
-        PointerExit = 3,
-        /// A pointer moved over the element.
-        PointerMove = 4,
-        /// A pointer button went down on the element.
-        PointerDown = 5,
-        /// A pointer button came up on the element.
-        PointerUp = 6,
-        /// A pointer interaction was cancelled by the platform.
-        PointerCancel = 7,
-        /// An indirect pointer completed a click.
-        Click = 8,
-        /// A direct pointer completed a tap.
-        Tap = 9,
-        /// A wheel or trackpad scrolled over the element.
-        Scroll = 10,
-        /// A pan gesture started.
-        PanStart = 11,
-        /// A pan gesture moved.
-        Pan = 12,
-        /// A pan gesture finished.
-        PanEnd = 13,
-        /// A pan gesture was cancelled.
-        PanCancel = 14,
-        /// A pinch gesture started.
-        PinchStart = 15,
-        /// A pinch gesture moved.
-        Pinch = 16,
-        /// A pinch gesture finished.
-        PinchEnd = 17,
-        /// A pinch gesture was cancelled.
-        PinchCancel = 18,
-        /// The element received focus.
-        Focus = 19,
-        /// The element lost focus.
-        Blur = 20,
-        /// The control's value changed.
-        ValueChanged = 21,
-        /// The control's text changed.
-        TextChanged = 22,
-        /// The control's selection changed.
-        SelectionChanged = 23,
-        /// The element submitted.
-        Submit = 24,
-        /// The element cancelled.
-        Cancel = 25,
-        /// An authored semantic command fired.
-        Command = 26,
-        /// A drag started from the element.
-        DragStart = 27,
-        /// A drag moved.
-        Drag = 28,
-        /// A drag entered the element.
-        DragEnter = 29,
-        /// A drag left the element.
-        DragLeave = 30,
-        /// A drag finished.
-        DragEnd = 31,
-        /// A drag was cancelled.
-        DragCancel = 32,
-        /// A drag dropped on the element.
-        Drop = 33,
-        /// A popup owned by the element opened.
-        PopupOpened = 34,
-        /// A popup owned by the element closed.
-        PopupClosed = 35,
-    }
-}
-
-impl UiActionKind {
-    /// The one payload variant this action kind is allowed to carry.
-    pub const fn payload_kind(self) -> UiActionPayloadKind {
-        match self {
-            Self::Mounted | Self::Unmounted => UiActionPayloadKind::Mount,
-            Self::PointerEnter
-            | Self::PointerExit
-            | Self::PointerMove
-            | Self::PointerDown
-            | Self::PointerUp
-            | Self::PointerCancel
-            | Self::Click
-            | Self::Tap => UiActionPayloadKind::Pointer,
-            Self::Scroll => UiActionPayloadKind::Scroll,
-            Self::PanStart | Self::Pan | Self::PanEnd | Self::PanCancel => UiActionPayloadKind::Pan,
-            Self::PinchStart | Self::Pinch | Self::PinchEnd | Self::PinchCancel => {
-                UiActionPayloadKind::Pinch
-            }
-            Self::Focus | Self::Blur => UiActionPayloadKind::Focus,
-            Self::ValueChanged => UiActionPayloadKind::Value,
-            Self::TextChanged => UiActionPayloadKind::Text,
-            Self::SelectionChanged => UiActionPayloadKind::Selection,
-            Self::Submit | Self::Cancel | Self::Command => UiActionPayloadKind::Command,
-            Self::DragStart
-            | Self::Drag
-            | Self::DragEnter
-            | Self::DragLeave
-            | Self::DragEnd
-            | Self::DragCancel
-            | Self::Drop => UiActionPayloadKind::Drag,
-            Self::PopupOpened => UiActionPayloadKind::PopupOpened,
-            Self::PopupClosed => UiActionPayloadKind::PopupClosed,
-        }
-    }
-
-    /// Whether a pan action reports no movement of its own.
-    const fn is_still_pan(self) -> bool {
-        matches!(self, Self::PanStart | Self::PanEnd | Self::PanCancel)
-    }
-}
 
 crate::abi_record! {
     /// One published semantic action.
@@ -150,10 +32,19 @@ crate::abi_record! {
         pub sequence: u64,
         /// Window the action belongs to.
         pub window: u64,
-        /// Element the action is addressed to.
+        /// Element the record is delivered at.
         pub source: UiElementId,
-        /// Which action this is.
-        pub kind: UiActionKind,
+        /// Deepest element the action happened on. It is `source` itself unless
+        /// the record is the copy an ancestor asked for.
+        pub origin: UiElementId,
+        /// What the action is about.
+        pub event: UiEventId,
+        /// Which stage of the event this record reports.
+        pub phase: UiEventPhase,
+        /// What the event names: a property identifier for a change or a
+        /// transition, a keyframes name identifier for an animation, and zero
+        /// for every event that names nothing.
+        pub subject: u32,
         /// Modifier keys held when the action occurred.
         pub modifiers: UiActionModifiers,
         /// Everything else the action reports.
@@ -169,15 +60,16 @@ crate::abi_record! {
         if this.collection_view.is_present() != this.collection_key.is_present() {
             return Err(AbiError::OutOfRange { record: "UiActionEvent", field: "collection_key" });
         }
-        if this.payload.kind() != this.kind.payload_kind() {
+        if this.event.payload_kind(this.phase) != Some(this.payload.kind()) {
             return Err(AbiError::PayloadKindMismatch {
                 union_name: "UiActionPayload",
-                kind: this.kind.to_u32(),
+                kind: this.event.to_u32(),
                 payload: <UiActionPayload as AbiType>::ABI_NAME,
             });
         }
-        if this.kind.is_still_pan()
-            && let UiActionPayloadData::Pan(facts) = this.payload.data()?
+        if this.event == UiEventId::Pan
+            && this.phase != UiEventPhase::Update
+            && let UiActionPayloadData::Pointer(facts) = this.payload.data()?
             && (facts.delta_x != 0.0 || facts.delta_y != 0.0)
         {
             return Err(AbiError::OutOfRange {
@@ -189,19 +81,21 @@ crate::abi_record! {
 }
 
 impl UiActionEvent {
-    /// One action addressed to `source`, carrying `payload`.
+    /// One action that happened on `source` and is delivered there, carrying
+    /// `payload`.
     ///
-    /// Returns `None` when the payload does not belong to the kind.
+    /// Returns `None` when the event table has no row for the pair `key`
+    /// names, or the row carries a different payload.
     pub fn new(
         frame: u64,
         sequence: u64,
         window: u64,
         source: UiElementId,
-        kind: UiActionKind,
+        key: UiEventKey,
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> Option<Self> {
-        if payload.kind() != kind.payload_kind() {
+        if key.id.payload_kind(key.phase) != Some(payload.kind()) {
             return None;
         }
         Some(Self {
@@ -209,13 +103,26 @@ impl UiActionEvent {
             sequence,
             window,
             source,
-            kind,
+            origin: source,
+            event: key.id,
+            phase: key.phase,
+            subject: key.subject,
             modifiers,
             payload,
             authored_id: UiStringRef::EMPTY,
             collection_view: UiOptionElementId::none(),
             collection_key: UiOptionCollectionKey::none(),
         })
+    }
+
+    /// The event this action reports and the stage of it.
+    pub const fn what(&self) -> (UiEventId, UiEventPhase) {
+        (self.event, self.phase)
+    }
+
+    /// The property this action reports a change of, when it reports one.
+    pub fn changed(&self) -> Option<UiPropertyId> {
+        (self.event == UiEventId::Change).then(|| UiPropertyId::new(self.subject))
     }
 }
 

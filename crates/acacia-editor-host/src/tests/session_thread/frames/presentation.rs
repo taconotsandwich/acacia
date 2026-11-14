@@ -5,7 +5,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui::script::{UiPresentationProxy, apply_presentation_messages};
-use acacia_ui::{UiActionKind, UiActionStream, UiDocumentStore, UiElementId};
+use acacia_ui::{UiActionStream, UiDocumentStore, UiElementId, UiEventId, UiEventPhase};
 use acacia_ui_api as api;
 
 use super::*;
@@ -58,11 +58,12 @@ fn text(world: &World, canvas: Entity, element: UiElementId) -> String {
 fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
     let mut writer = api::UiMessageWriter::new(api::UiMessageRootKind::PresentationCommands);
     let text = writer.push_str(text).unwrap();
-    let command = api::UiPresentationCommand::new(api::UiPresentationCommandData::TrySetText(
-        api::UiCommandTargetText {
+    let command = api::UiPresentationCommand::new(api::UiPresentationCommandData::TrySet(
+        api::UiCommandTargetValue {
             command: api::UiCommandId::new(1),
             element,
-            text,
+            property: api::UiPropertyId::TEXT,
+            value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
         },
     ));
     let commands = writer.push_list(&[command]).unwrap();
@@ -86,6 +87,7 @@ fn click(world: &mut World, canvas: Entity, element: UiElementId) {
         delta_x: 0.0,
         delta_y: 0.0,
         pressure: acacia_ui::UiUnitScalar::ZERO,
+        click_count: 1,
     };
     assert!(world.resource_mut::<UiActionStream>().push(
         canvas,
@@ -95,7 +97,7 @@ fn click(world: &mut World, canvas: Entity, element: UiElementId) {
             ..Default::default()
         },
         1,
-        UiActionKind::Click,
+        UiEventId::Click.at(UiEventPhase::End),
         acacia_ui::UiActionModifiers::EMPTY,
         acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Pointer(pointer)),
     ));
@@ -184,7 +186,7 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
         .list(batch.events)
         .unwrap()
         .into_iter()
-        .filter(|event| event.kind == UiActionKind::Click && event.source == go)
+        .filter(|event| event.what() == (UiEventId::Click, UiEventPhase::End) && event.source == go)
         .count();
     assert_eq!(clicks, 1);
     thread.stop().unwrap();

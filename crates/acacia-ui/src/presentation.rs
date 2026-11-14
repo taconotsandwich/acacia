@@ -21,7 +21,7 @@ mod tree;
 mod value;
 
 use acacia_ui_api::{
-    UiActionId, UiCommandError, UiElementId, UiPropertyId, UiStateId, UiStyleValue,
+    UiActionId, UiCommandError, UiElementId, UiPropertyId, UiPropertyValue, UiStateId,
 };
 
 use crate::mounted::UiHandleRefusal;
@@ -142,7 +142,7 @@ pub fn set_presentation_style(
     state: &mut MountedUiInstance,
     element: UiElementId,
     property: UiPropertyId,
-    value: &UiStyleValue,
+    value: &UiPropertyValue,
     arena: &[u8],
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;

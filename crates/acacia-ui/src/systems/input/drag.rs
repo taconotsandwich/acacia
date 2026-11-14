@@ -70,7 +70,7 @@ pub(crate) enum DragState {
 struct Report {
     /// Element the action is addressed to.
     addressee: u32,
-    kind: UiActionKind,
+    key: UiEventKey,
     /// Element the drag started from.
     source: u32,
     /// Compatible drop target under the pointer, when there is one.
@@ -137,7 +137,7 @@ pub(super) fn recognize(
             state,
             Report {
                 addressee: source,
-                kind: UiActionKind::Drag,
+                key: UiEventId::Drag.at(UiEventPhase::Update),
                 source,
                 target,
                 facts: pointer_facts(&pointer, UiPointerButton::None, pointer.delta),
@@ -213,7 +213,7 @@ fn start(
         state,
         Report {
             addressee: source,
-            kind: UiActionKind::DragStart,
+            key: UiEventId::Drag.at(UiEventPhase::Start),
             source,
             target: None,
             facts,
@@ -240,9 +240,9 @@ fn retarget(
         return previous;
     }
     let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
-    for (addressee, kind) in [
-        (previous, UiActionKind::DragLeave),
-        (next, UiActionKind::DragEnter),
+    for (addressee, key) in [
+        (previous, UiEventId::DragOver.at(UiEventPhase::Cancel)),
+        (next, UiEventId::DragOver.at(UiEventPhase::Start)),
     ] {
         let Some(addressee) = addressee.filter(|&node| node_accepts_input(state, node)) else {
             continue;
@@ -253,7 +253,7 @@ fn retarget(
             state,
             Report {
                 addressee,
-                kind,
+                key,
                 source,
                 target: Some(addressee),
                 facts,
@@ -286,7 +286,7 @@ fn finish(
             state,
             Report {
                 addressee: target,
-                kind: UiActionKind::Drop,
+                key: UiEventId::DragOver.at(UiEventPhase::End),
                 source,
                 target: Some(target),
                 facts,
@@ -299,7 +299,7 @@ fn finish(
         state,
         Report {
             addressee: source,
-            kind: UiActionKind::DragEnd,
+            key: UiEventId::Drag.at(UiEventPhase::End),
             source,
             target,
             facts,
@@ -328,9 +328,13 @@ fn cancel(
     target: Option<u32>,
     facts: UiPointerFacts,
 ) {
-    for (addressee, kind, named) in [
-        (target, UiActionKind::DragLeave, target),
-        (Some(source), UiActionKind::DragCancel, target),
+    for (addressee, key, named) in [
+        (target, UiEventId::DragOver.at(UiEventPhase::Cancel), target),
+        (
+            Some(source),
+            UiEventId::Drag.at(UiEventPhase::Cancel),
+            target,
+        ),
     ] {
         let Some(addressee) = addressee.filter(|&node| is_addressable(state, node)) else {
             continue;
@@ -341,7 +345,7 @@ fn cancel(
             state,
             Report {
                 addressee,
-                kind,
+                key,
                 source,
                 target: named,
                 facts,
@@ -366,12 +370,12 @@ fn publish(
         Some(node) => UiOptionElementId::some(state.identify(node)),
         None => UiOptionElementId::none(),
     };
-    push_ui_action(
+    push_ui_event(
         Some(stream),
         frame.canvas,
         UiActionSource::new(state, report.addressee),
         frame.window,
-        report.kind,
+        report.key,
         frame.modifiers,
         UiActionPayloadData::Drag(UiActionDrag {
             source: state.identify(report.source),

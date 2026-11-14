@@ -154,7 +154,7 @@ fn authored_editor_mounts_and_tracks_the_session() {
             ..Default::default()
         },
         0,
-        acacia_ui_api::UiActionKind::Command,
+        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
         acacia_ui_api::UiActionModifiers::EMPTY,
         acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
             acacia_ui_api::UiActionCommand {

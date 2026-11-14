@@ -5,7 +5,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiPointerButton};
+use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
 use crate::{actions, elements::Elements, menus::model::item};
@@ -44,7 +44,9 @@ impl Menus {
         commands: &mut UiPresentationCommands,
     ) -> Option<Result<(), String>> {
         let id = event.authored_id();
-        if event.kind() == UiActionKind::PopupClosed && matches!(id, COMPONENT | OVERRIDES) {
+        if event.what() == (UiEventId::Popup, UiEventPhase::End)
+            && matches!(id, COMPONENT | OVERRIDES)
+        {
             self.cancel();
             return Some(Ok(()));
         }
@@ -57,15 +59,17 @@ impl Menus {
         }
         // As Slint's header, the menu opens from the title, not the chevron.
         let secondary = id == "field-fold"
-            && event.kind() == UiActionKind::PointerDown
+            && event.what() == (UiEventId::Press, UiEventPhase::Start)
             && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer))
                 if pointer.button == UiPointerButton::Secondary);
         let (popup, target) = if id == "inspector-overrides"
-            && event.kind() == UiActionKind::Command
+            && event.what() == (UiEventId::Command, UiEventPhase::End)
             && snapshot.selected_is_node_instance
         {
             (OVERRIDES, Target::Overrides)
-        } else if (id == "field-menu" && event.kind() == UiActionKind::Command) || secondary {
+        } else if (id == "field-menu" && event.what() == (UiEventId::Command, UiEventPhase::End))
+            || secondary
+        {
             let row = panel.rows.iter().find(|row| {
                 Some(row.key.as_str()) == event.item_text_key()
                     && row.editor_kind == "section-header"

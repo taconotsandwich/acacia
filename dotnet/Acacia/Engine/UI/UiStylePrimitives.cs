@@ -18,6 +18,9 @@ public readonly record struct UiLengthPercentage(float Value, UiLengthPercentage
 
 public readonly record struct UiPosition2(UiLengthPercentage X, UiLengthPercentage Y)
 {
+    public static UiPosition2 Pixels(float x, float y) =>
+        new(UiLengthPercentage.Pixels(x), UiLengthPercentage.Pixels(y));
+
     internal void WriteTo(Span<byte> bytes)
     {
         X.WriteTo(bytes);

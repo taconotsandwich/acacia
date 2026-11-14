@@ -14,9 +14,8 @@ pub use authoring::{
     authored_element_is_void, authored_element_role, core_authoring_fragment,
 };
 pub use compiled::{
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledBindingTarget,
-    CompiledItemSource, CompiledUiDocument, CompiledUiDocumentError, CompiledUiDocumentLoader,
-    CompiledUiDocumentParts,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledItemSource,
+    CompiledUiDocument, CompiledUiDocumentError, CompiledUiDocumentLoader, CompiledUiDocumentParts,
 };
 pub use css_loader::{CascadingStyleSheets, CssLoader};
 pub use dom::{DomNode, DomNodeKind, DomTree};

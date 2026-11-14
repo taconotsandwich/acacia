@@ -81,7 +81,7 @@ fn an_action_raised_after_publication_asks_for_the_frame_that_publishes_it() {
     frame(&mut world);
     let events = published(&world);
     assert_eq!(events.len(), 1, "the next frame hands the action over");
-    assert_eq!(events[0].kind(), UiActionKind::Click);
+    assert_eq!(events[0].what(), (UiEventId::Click, UiEventPhase::End));
     assert_eq!(demand.take_work(), NO_FRAME);
 }
 

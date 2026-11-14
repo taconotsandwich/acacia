@@ -3,10 +3,11 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, arena_str,
+use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::{
+    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton,
+    UiPropertyId,
 };
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
 
 use crate::{
@@ -135,14 +136,16 @@ pub(crate) fn row_tooltip(row: &hierarchy::HierarchyRow) -> String {
 
 pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
     match (event.authored_id(), event.payload()?) {
-        ("hierarchy-filter", UiActionPayloadData::Text(text)) => {
-            let text = arena_str(event.arena(), text)?.to_owned();
+        ("hierarchy-filter", UiActionPayloadData::Value(_))
+            if event.changed() == Some(UiPropertyId::TEXT) =>
+        {
+            let text = event.text()?.to_owned();
             session
                 .with_session(move |session| session.presentation_mut().hierarchy.filter = text)?;
         }
         // The chevron folds its row, as Slint's DisclosureChevron does.
         ("hierarchy-disclosure", UiActionPayloadData::Pointer(pointer))
-            if event.kind() == UiActionKind::Click
+            if event.what() == (UiEventId::Click, UiEventPhase::End)
                 && pointer.button == UiPointerButton::Primary =>
         {
             let key = event.item_text_key()?.to_owned();

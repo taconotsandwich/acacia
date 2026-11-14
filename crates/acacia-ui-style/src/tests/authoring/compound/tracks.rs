@@ -35,7 +35,7 @@ fn declaration(
     let mut arena = Vec::new();
     let reference = list(&mut arena, values);
     descriptor_by_name(name).unwrap().declaration_from_value(
-        &UiStyleValue::new(UiStyleValueData::TrackList(reference)),
+        &UiPropertyValue::new(UiPropertyValueData::TrackList(reference)),
         &arena,
     )
 }
@@ -57,7 +57,7 @@ fn flat_composite_tracks_share_the_authored_sizing_model() {
     for name in ["grid-template-columns", "grid-template-rows"] {
         equivalent(
             name,
-            UiStyleValueData::TrackList(reference),
+            UiPropertyValueData::TrackList(reference),
             &arena,
             "repeat(3, minmax(20px, 1fr) fit-content(50%)) 10px",
         );
@@ -69,7 +69,7 @@ fn flat_composite_tracks_share_the_authored_sizing_model() {
     for name in ["grid-auto-columns", "grid-auto-rows"] {
         equivalent(
             name,
-            UiStyleValueData::TrackList(reference),
+            UiPropertyValueData::TrackList(reference),
             &arena,
             "minmax(20px, 1fr) fit-content(50%)",
         );
@@ -90,7 +90,7 @@ fn flat_composite_tracks_share_the_authored_sizing_model() {
         );
         equivalent(
             "grid-template-columns",
-            UiStyleValueData::TrackList(reference),
+            UiPropertyValueData::TrackList(reference),
             &arena,
             &format!("repeat({spelling}, minmax(20px, 1fr)) 10px"),
         );

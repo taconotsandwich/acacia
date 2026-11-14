@@ -1,19 +1,19 @@
 use acacia_binary::typed_payload;
 use acacia_core::Asset;
-use acacia_ui_api::{UiAuthoringDigest, UiBindingId, merge_authoring_fragments};
+use acacia_ui_api::{UiAuthoringDigest, UiBindingId, UiPropertyId, merge_authoring_fragments};
 
 use super::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
-    CompiledBindingTarget, CompiledComponentInstance, CompiledElement, CompiledInstanceId,
-    CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
-    CompiledPackageRequirement, CompiledSource, CompiledStringId, CompiledStringsBuilder,
-    CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentError, CompiledUiDocumentParts,
-    PayloadRef,
+    CompiledComponentInstance, CompiledElement, CompiledInstanceId, CompiledLocalId, CompiledNode,
+    CompiledNodeId, CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement,
+    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledTextSlot, CompiledUiDocument,
+    CompiledUiDocumentError, CompiledUiDocumentParts, PayloadRef,
 };
 use crate::authoring::core_authoring_fragment;
 
 mod binding_targets;
 mod conditions;
+mod declaration_shapes;
 mod selectors;
 
 const BODY: CompiledNodeId = CompiledNodeId::new(0);
@@ -106,6 +106,8 @@ fn element(tag: CompiledStringId, children: Vec<CompiledNodeId>) -> CompiledElem
         local_id: None,
         attributes: Vec::new(),
         inline_style: Vec::new(),
+        on_events: 0,
+        stop_events: 0,
         children,
     }
 }
@@ -233,7 +235,7 @@ fn bound_parts() -> CompiledUiDocumentParts {
     }];
     parts.bindings = vec![CompiledBinding {
         element: LABEL,
-        target: CompiledBindingTarget::Text,
+        target: UiPropertyId::TEXT,
         slot: 0,
     }];
     parts
@@ -364,7 +366,7 @@ fn bytes_from_another_schema_version_are_refused() {
     assert_eq!(
         error.to_string(),
         format!(
-            "compiled ui document: unsupported version {}; expected 1",
+            "compiled ui document: unsupported version {}; expected {COMPILED_UI_DOCUMENT_SCHEMA_VERSION}",
             u32::MAX
         )
     );

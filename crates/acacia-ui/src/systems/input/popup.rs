@@ -26,7 +26,7 @@
 
 use acacia_ui_api::{
     UiActionCommand, UiActionId, UiActionModifiers, UiActionPayloadData, UiOptionValue,
-    UiPointerButton, UiPopupCloseReason, UiPopupOpenReason,
+    UiPointerButton, UiPopupReason,
 };
 
 use acacia_ui_style::Visibility;
@@ -272,9 +272,9 @@ pub(super) fn dismiss(
             break;
         }
         let reason = if by_escape {
-            UiPopupCloseReason::Escape
+            UiPopupReason::Escape
         } else {
-            UiPopupCloseReason::ClickAway
+            UiPopupReason::ClickAway
         };
         close(store, stream, *frame, keyboard.modifiers, reason);
         if escaped {
@@ -290,7 +290,7 @@ fn close(
     stream: &mut Option<&mut UiActionStream>,
     frame: PopupFrame,
     modifiers: UiActionModifiers,
-    reason: UiPopupCloseReason,
+    reason: UiPopupReason,
 ) {
     let Some(state) = store.get_mut(frame.canvas) else {
         return;
@@ -376,7 +376,7 @@ fn tooltips(
             stream.as_deref_mut(),
             canvas,
             hover.tooltip,
-            UiPopupCloseReason::Cancel,
+            UiPopupReason::Cancel,
             modifiers,
         );
         state.tooltip_hover = None;
@@ -396,7 +396,7 @@ fn tooltips(
     {
         return;
     }
-    let opening = PopupOpening::authored(state, tooltip, UiPopupOpenReason::Hover);
+    let opening = PopupOpening::authored(state, tooltip, UiPopupReason::Hover);
     manager::open_as(state, stream, canvas, tooltip, opening, modifiers);
 }
 
@@ -506,11 +506,11 @@ fn context_menu(
             stream.as_deref_mut(),
             canvas,
             node,
-            UiPopupCloseReason::Replaced,
+            UiPopupReason::Replaced,
             modifiers,
         );
     }
-    let mut opening = PopupOpening::authored(state, menu, UiPopupOpenReason::ContextPointer);
+    let mut opening = PopupOpening::authored(state, menu, UiPopupReason::ContextPointer);
     opening.anchor = UiPopupAnchor::Point(position);
     opening.within = Some(target);
     manager::open_as(state, stream, canvas, menu, opening, modifiers);
@@ -564,16 +564,16 @@ pub(super) fn submit_or_cancel(
     let Some(popup) = state.innermost_popup(target) else {
         return false;
     };
-    let Some((kind, reason)) = submission(state, popup, target) else {
+    let Some((key, reason)) = submission(state, popup, target) else {
         return false;
     };
     let source = UiActionSource::new(state, popup);
-    push_ui_action(
+    push_ui_event(
         stream.as_deref_mut(),
         canvas,
         source,
         state.target_window,
-        kind,
+        key,
         modifiers,
         UiActionPayloadData::Command(UiActionCommand {
             // The button may also stand for a named command, which is what a
@@ -592,13 +592,23 @@ fn submission(
     state: &MountedUiInstance,
     popup: u32,
     target: u32,
-) -> Option<(UiActionKind, UiPopupCloseReason)> {
+) -> Option<(UiEventKey, UiPopupReason)> {
     let view = state.view();
     let mut current = Some(target);
     while let Some(node) = current {
         match view.value(node, SUBMISSION_TYPE).map(str::trim) {
-            Some("submit") => return Some((UiActionKind::Submit, UiPopupCloseReason::Submit)),
-            Some("cancel") => return Some((UiActionKind::Cancel, UiPopupCloseReason::Cancel)),
+            Some("submit") => {
+                return Some((
+                    UiEventId::Submit.at(UiEventPhase::End),
+                    UiPopupReason::Submit,
+                ));
+            }
+            Some("cancel") => {
+                return Some((
+                    UiEventId::Submit.at(UiEventPhase::Cancel),
+                    UiPopupReason::Cancel,
+                ));
+            }
             _ => {}
         }
         if node == popup {

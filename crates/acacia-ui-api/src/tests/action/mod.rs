@@ -1,18 +1,20 @@
 //! Semantic action envelope and payload rules.
 
 use crate::abi::{AbiError, AbiType, UiUnitScalar};
-use crate::arena::{UiSliceRef, UiStringRef};
+use crate::arena::UiSliceRef;
 use crate::ids::{UiActionCursor, UiActionId, UiElementId, UiPointerId};
 use crate::input::{
     UiActionModifiers, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType,
 };
-use crate::option::{UiOptionActionReadError, UiOptionElementId, UiOptionI64, UiOptionValue};
+use crate::navigation::UiPopupReason;
+use crate::option::{UiOptionActionReadError, UiOptionElementId, UiOptionValue};
+use crate::value::UiValue;
 
 use crate::action::{
-    UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag, UiActionEvent,
-    UiActionKind, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind,
-    UiActionPinch, UiActionPopupClosed, UiActionPopupOpened, UiActionReadError,
-    UiActionReadErrorData, UiActionScroll, UiActionSelection,
+    UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag,
+    UiActionEvent, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind,
+    UiActionPinch, UiActionPopup, UiActionReadError, UiActionReadErrorData, UiActionScroll,
+    UiEventId, UiEventKey, UiEventPhase,
 };
 
 fn facts(delta_x: f32, delta_y: f32) -> UiPointerFacts {
@@ -26,16 +28,17 @@ fn facts(delta_x: f32, delta_y: f32) -> UiPointerFacts {
         delta_x,
         delta_y,
         pressure: UiUnitScalar::ONE,
+        click_count: 1,
     }
 }
 
-fn event(kind: UiActionKind, payload: UiActionPayload) -> Option<UiActionEvent> {
+fn event(key: UiEventKey, payload: UiActionPayload) -> Option<UiActionEvent> {
     UiActionEvent::new(
         7,
         9,
         1,
         UiElementId::new(3, 1),
-        kind,
+        key,
         UiActionModifiers::SHIFT,
         payload,
     )
@@ -48,35 +51,41 @@ fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
 }
 
 #[test]
-fn every_action_kind_maps_to_exactly_one_payload() {
-    for kind in UiActionKind::ALL {
-        let payload_kind = kind.payload_kind();
-        assert!(UiActionPayloadKind::ALL.contains(&payload_kind));
+fn the_event_table_names_each_pair_once() {
+    for (index, row) in UI_EVENT_TABLE.iter().enumerate() {
+        assert!(
+            !UI_EVENT_TABLE[..index]
+                .iter()
+                .any(|earlier| (earlier.id, earlier.phase) == (row.id, row.phase)),
+            "{:?} {:?} has two rows",
+            row.id,
+            row.phase
+        );
+        assert_eq!(row.id.payload_kind(row.phase), Some(row.payload));
     }
-    assert_eq!(UiActionKind::ALL.len(), 36);
-    assert_eq!(
-        UiActionKind::Mounted.payload_kind(),
-        UiActionPayloadKind::Mount
-    );
-    assert_eq!(
-        UiActionKind::Tap.payload_kind(),
-        UiActionPayloadKind::Pointer
-    );
-    assert_eq!(UiActionKind::Drop.payload_kind(), UiActionPayloadKind::Drag);
-    assert_eq!(
-        UiActionKind::Cancel.payload_kind(),
-        UiActionPayloadKind::Command
-    );
 }
 
 #[test]
-fn every_payload_kind_is_reachable_from_some_action_kind() {
+fn a_pair_with_no_row_carries_nothing() {
+    assert_eq!(UiEventId::Click.payload_kind(UiEventPhase::Start), None);
+    assert_eq!(
+        UiEventId::Click.payload_kind(UiEventPhase::End),
+        Some(UiActionPayloadKind::Pointer)
+    );
+    for phase in UiEventPhase::ALL {
+        assert_eq!(UiEventId::Key.payload_kind(*phase), None);
+        assert_eq!(UiEventId::Load.payload_kind(*phase), None);
+    }
+}
+
+#[test]
+fn every_payload_kind_is_carried_by_some_row() {
     for payload_kind in UiActionPayloadKind::ALL {
         assert!(
-            UiActionKind::ALL
+            UI_EVENT_TABLE
                 .iter()
-                .any(|kind| kind.payload_kind() == *payload_kind),
-            "{payload_kind:?} has no action kind"
+                .any(|row| row.payload == *payload_kind),
+            "{payload_kind:?} has no row"
         );
     }
 }
@@ -84,10 +93,16 @@ fn every_payload_kind_is_reachable_from_some_action_kind() {
 #[test]
 fn an_action_round_trips_with_its_declared_payload() {
     let payload = UiActionPayload::new(UiActionPayloadData::Pointer(facts(1.0, 2.0)));
-    let action = event(UiActionKind::Click, payload).expect("the payload should be accepted");
+    let action = event(UiEventId::Click.at(UiEventPhase::End), payload)
+        .expect("the payload should be accepted");
     let bytes = encoded(&action);
     assert_eq!(UiActionEvent::abi_read(&bytes), Ok(action));
-    assert_eq!(<UiActionEvent as AbiType>::ABI_SIZE, 232);
+    assert_eq!(action.origin, action.source);
+    assert_eq!(
+        (action.event, action.phase),
+        (UiEventId::Click, UiEventPhase::End)
+    );
+    assert_eq!(<UiActionEvent as AbiType>::ABI_SIZE, 264);
 }
 
 #[test]
@@ -96,7 +111,7 @@ fn an_action_carrying_the_wrong_payload_is_refused() {
         delta_x: 1.0,
         delta_y: 0.0,
     }));
-    assert!(event(UiActionKind::Click, payload).is_none());
+    assert!(event(UiEventId::Click.at(UiEventPhase::End), payload).is_none());
 }
 
 #[test]
@@ -104,8 +119,9 @@ fn a_mismatched_pair_is_rejected_on_decode() {
     let payload = UiActionPayload::new(UiActionPayloadData::Mount(UiActionMount {
         mounted_generation: 2,
     }));
-    let mut action = event(UiActionKind::Mounted, payload).expect("mount payload is accepted");
-    action.kind = UiActionKind::Click;
+    let mut action = event(UiEventId::Mount.at(UiEventPhase::Start), payload)
+        .expect("mount payload is accepted");
+    (action.event, action.phase) = (UiEventId::Click, UiEventPhase::End);
     let bytes = encoded(&action);
     assert!(matches!(
         UiActionEvent::abi_read(&bytes),
@@ -114,20 +130,45 @@ fn a_mismatched_pair_is_rejected_on_decode() {
 }
 
 #[test]
+fn a_pair_the_table_does_not_carry_is_rejected_on_decode() {
+    let payload = UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0)));
+    let mut action =
+        event(UiEventId::Click.at(UiEventPhase::End), payload).expect("click payload is accepted");
+    action.phase = UiEventPhase::Start;
+    assert!(matches!(
+        UiActionEvent::abi_read(&encoded(&action)),
+        Err(AbiError::PayloadKindMismatch { .. })
+    ));
+}
+
+#[test]
+fn a_row_of_the_table_is_all_an_event_needs_to_be_published() {
+    let nothing = UiActionPayload::new(UiActionPayloadData::None);
+    let layout = event(UiEventId::Layout.at(UiEventPhase::End), nothing)
+        .expect("the table carries the pair");
+    assert_eq!(layout.what(), (UiEventId::Layout, UiEventPhase::End));
+    assert_eq!(UiActionEvent::abi_read(&encoded(&layout)), Ok(layout));
+    assert!(event(UiEventId::Load.at(UiEventPhase::End), nothing).is_none());
+}
+
+#[test]
 fn a_still_pan_must_report_no_movement() {
-    let moving = UiActionPayload::new(UiActionPayloadData::Pan(facts(3.0, 0.0)));
-    let action = event(UiActionKind::PanStart, moving).expect("the payload kind matches");
+    let moving = UiActionPayload::new(UiActionPayloadData::Pointer(facts(3.0, 0.0)));
+    let action =
+        event(UiEventId::Pan.at(UiEventPhase::Start), moving).expect("the payload kind matches");
     let bytes = encoded(&action);
     assert!(matches!(
         UiActionEvent::abi_read(&bytes),
         Err(AbiError::OutOfRange { .. })
     ));
 
-    let still = UiActionPayload::new(UiActionPayloadData::Pan(facts(0.0, 0.0)));
-    let action = event(UiActionKind::PanEnd, still).expect("the payload kind matches");
+    let still = UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0)));
+    let action =
+        event(UiEventId::Pan.at(UiEventPhase::End), still).expect("the payload kind matches");
     assert!(UiActionEvent::abi_read(&encoded(&action)).is_ok());
-    let moving = UiActionPayload::new(UiActionPayloadData::Pan(facts(3.0, 0.0)));
-    let action = event(UiActionKind::Pan, moving).expect("the payload kind matches");
+    let moving = UiActionPayload::new(UiActionPayloadData::Pointer(facts(3.0, 0.0)));
+    let action =
+        event(UiEventId::Pan.at(UiEventPhase::Update), moving).expect("the payload kind matches");
     assert!(UiActionEvent::abi_read(&encoded(&action)).is_ok());
 }
 
@@ -144,6 +185,7 @@ fn a_pinch_rejects_a_non_positive_scale() {
 #[test]
 fn every_payload_variant_round_trips() {
     let payloads = [
+        UiActionPayloadData::None,
         UiActionPayloadData::Mount(UiActionMount {
             mounted_generation: 4,
         }),
@@ -152,18 +194,9 @@ fn every_payload_variant_round_trips() {
             delta_x: -1.0,
             delta_y: 2.0,
         }),
-        UiActionPayloadData::Pan(facts(1.0, 1.0)),
         UiActionPayloadData::Pinch(UiActionPinch::identity(4.0, 5.0)),
         UiActionPayloadData::Focus(UiOptionElementId::some(UiElementId::new(2, 1))),
-        UiActionPayloadData::Value(crate::value::UiValue::integer(3)),
-        UiActionPayloadData::Text(UiStringRef {
-            offset: 64,
-            byte_len: 3,
-        }),
-        UiActionPayloadData::Selection(UiActionSelection {
-            selected_index: UiOptionI64::some(2),
-            selected_keys: UiSliceRef::EMPTY,
-        }),
+        UiActionPayloadData::Value(UiValue::integer(3)),
         UiActionPayloadData::Command(UiActionCommand {
             action: UiActionId::from_name("play"),
             argument: UiOptionValue::none(),
@@ -172,15 +205,11 @@ fn every_payload_variant_round_trips() {
             source: UiElementId::new(1, 1),
             target: UiOptionElementId::none(),
             facts: facts(0.5, 0.5),
-            value: crate::value::UiValue::none(),
+            value: UiValue::none(),
         }),
-        UiActionPayloadData::PopupOpened(UiActionPopupOpened {
+        UiActionPayloadData::Popup(UiActionPopup {
             popup: UiElementId::new(5, 1),
-            reason: crate::navigation::UiPopupOpenReason::Invoke,
-        }),
-        UiActionPayloadData::PopupClosed(UiActionPopupClosed {
-            popup: UiElementId::new(5, 1),
-            reason: crate::navigation::UiPopupCloseReason::Escape,
+            reason: UiPopupReason::Escape,
         }),
     ];
     assert_eq!(payloads.len(), UiActionPayloadKind::ALL.len());

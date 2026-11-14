@@ -49,21 +49,35 @@ option:active { background-color: red; }
         tab_key(&mut world);
         hold_keys(&mut world, &["ArrowDown"]);
         assert_eq!(selection(&world, canvas).index, Some(2));
-        assert_eq!(addressed(&world, UiActionKind::SelectionChanged).len(), 1);
+        // The position and the keys each report their own change.
+        assert_eq!(addressed_change(&world, UiPropertyId::SELECTED_INDEX).len(), 1);
+        assert_eq!(addressed_change(&world, UiPropertyId::SELECTED_KEYS).len(), 1);
         {
             let stream = world.resource::<UiActionStream>();
-            let (record, arena) = stream
-                .iter_with_arena()
-                .find(|(record, _)| record.event.kind == UiActionKind::SelectionChanged)
-                .unwrap();
-            let acacia_ui_api::UiActionPayloadData::Selection(selection) =
-                record.event.payload.data().unwrap()
-            else {
-                panic!("selection payload")
+            let changed = |subject: acacia_ui_api::UiPropertyId| {
+                let (record, arena) = stream
+                    .iter_with_arena()
+                    .find(|(record, _)| {
+                        matches!(record.event.changed(), Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS))
+                            && record.event.subject == subject.get()
+                    })
+                    .unwrap();
+                let acacia_ui_api::UiActionPayloadData::Value(value) =
+                    record.event.payload.data().unwrap()
+                else {
+                    panic!("selection payload")
+                };
+                (value.data().unwrap(), arena)
             };
-            assert_eq!(selection.selected_index.get(), Some(2));
+            let (index, _) = changed(acacia_ui_api::UiPropertyId::SELECTED_INDEX);
+            assert!(matches!(index, acacia_ui_api::UiValueData::Integer(2)));
+            let (acacia_ui_api::UiValueData::CollectionKeys(keys), arena) =
+                changed(acacia_ui_api::UiPropertyId::SELECTED_KEYS)
+            else {
+                panic!("selection keys")
+            };
             use acacia_ui_api::AbiType;
-            let start = selection.selected_keys.offset() as usize;
+            let start = keys.offset() as usize;
             let key = acacia_ui_api::UiCollectionKey::abi_read(
                 &arena[start..start + acacia_ui_api::UiCollectionKey::ABI_SIZE as usize],
             )
@@ -92,7 +106,8 @@ option:active { background-color: red; }
         hold_keys(&mut world, &["Enter"]);
         assert_eq!(selection(&world, canvas).index, Some(0));
         assert!(!opened(&world, canvas));
-        assert_eq!(addressed(&world, UiActionKind::SelectionChanged).len(), 1);
+        assert_eq!(addressed_change(&world, UiPropertyId::SELECTED_INDEX).len(), 1);
+        assert_eq!(addressed_change(&world, UiPropertyId::SELECTED_KEYS).len(), 1);
     }
 
     #[test]

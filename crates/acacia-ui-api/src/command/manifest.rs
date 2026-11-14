@@ -15,9 +15,9 @@ use crate::arena::{UiSliceRef, UiStringRef};
 use crate::binding::{UiBindingUpdate, UiCollectionChange, UiCollectionRecord};
 use crate::ids::{UiBindingId, UiCollectionId, UiCommandId, UiElementId, UiPropertyId, UiStateId};
 use crate::navigation::{UiFocusDirection, UiScrollAlignment};
-use crate::option::{UiOptionCollectionKey, UiOptionElementId, UiOptionI64};
-use crate::style::UiStyleValue;
-use crate::value::{UiCollectionKey, UiValue};
+use crate::option::UiOptionElementId;
+use crate::style::UiPropertyValue;
+use crate::value::UiValue;
 
 crate::abi_record! {
     /// A command naming only its target element.
@@ -26,78 +26,6 @@ crate::abi_record! {
         pub command: UiCommandId,
         /// Element the command addresses.
         pub element: UiElementId,
-    }
-}
-
-crate::abi_record! {
-    /// A command writing text to its target.
-    pub struct UiCommandTargetText {
-        /// Identity of this command.
-        pub command: UiCommandId,
-        /// Element the command addresses.
-        pub element: UiElementId,
-        /// Text in the owning message arena.
-        pub text: UiStringRef,
-    }
-}
-
-crate::abi_record! {
-    /// A command writing a number to its target.
-    pub struct UiCommandTargetNumber {
-        /// Identity of this command.
-        pub command: UiCommandId,
-        /// Element the command addresses.
-        pub element: UiElementId,
-        /// Value to write.
-        pub number: f64,
-    }
-}
-
-crate::abi_record! {
-    /// A command writing a boolean to its target.
-    pub struct UiCommandTargetFlag {
-        /// Identity of this command.
-        pub command: UiCommandId,
-        /// Element the command addresses.
-        pub element: UiElementId,
-        /// One to enable, zero to disable.
-        pub enabled: UiBool,
-    }
-}
-
-crate::abi_record! {
-    /// A command writing a selected index to its target.
-    pub struct UiCommandTargetIndex {
-        /// Identity of this command.
-        pub command: UiCommandId,
-        /// Element the command addresses.
-        pub element: UiElementId,
-        /// Index to select; absent clears the selection.
-        pub index: UiOptionI64,
-    }
-}
-
-crate::abi_record! {
-    /// A command writing a selected collection key to its target.
-    pub struct UiCommandTargetKey {
-        /// Identity of this command.
-        pub command: UiCommandId,
-        /// Element the command addresses.
-        pub element: UiElementId,
-        /// Key to select; absent clears the selection.
-        pub key: UiOptionCollectionKey,
-    }
-}
-
-crate::abi_record! {
-    /// A command writing a selected collection key list to its target.
-    pub struct UiCommandTargetKeys {
-        /// Identity of this command.
-        pub command: UiCommandId,
-        /// Element the command addresses.
-        pub element: UiElementId,
-        /// Keys in the owning message arena.
-        pub keys: UiSliceRef<UiCollectionKey>,
     }
 }
 
@@ -142,27 +70,27 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
-    /// A command writing one style longhand on its target.
-    pub struct UiCommandTargetStyle {
+    /// A command writing one property of its target.
+    pub struct UiCommandTargetValue {
         /// Identity of this command.
         pub command: UiCommandId,
         /// Element the command addresses.
         pub element: UiElementId,
-        /// Longhand to write.
+        /// Property to write.
         pub property: UiPropertyId,
         /// Typed value to write.
-        pub value: UiStyleValue,
+        pub value: UiPropertyValue,
     }
 }
 
 crate::abi_record! {
-    /// A command naming one style longhand on its target.
+    /// A command naming one property of its target.
     pub struct UiCommandTargetProperty {
         /// Identity of this command.
         pub command: UiCommandId,
         /// Element the command addresses.
         pub element: UiElementId,
-        /// Longhand the command addresses.
+        /// Property the command addresses.
         pub property: UiPropertyId,
     }
 }
@@ -186,16 +114,6 @@ crate::abi_record! {
         pub window: u64,
         /// Direction focus travels in.
         pub direction: UiFocusDirection,
-    }
-}
-
-crate::abi_record! {
-    /// A scroll container's requested offset in logical pixels.
-    pub struct UiCommandScrollOffset {
-        pub command: UiCommandId,
-        pub element: UiElementId,
-        pub x: f32,
-        pub y: f32,
     }
 }
 
@@ -311,88 +229,53 @@ crate::abi_union! {
         data: UiPresentationCommandData,
         payload: AbiPayload8<144>,
         variants {
-            /// Read the target's text.
-            TryGetText = 0 (arguments: UiCommandTarget),
-            /// Write the target's text.
-            TrySetText = 1 (arguments: UiCommandTargetText),
-            /// Read the target's number.
-            TryGetNumber = 2 (arguments: UiCommandTarget),
-            /// Write the target's number.
-            TrySetNumber = 3 (arguments: UiCommandTargetNumber),
-            /// Read whether the target is checked.
-            TryGetChecked = 4 (arguments: UiCommandTarget),
-            /// Set whether the target is checked.
-            TrySetChecked = 5 (arguments: UiCommandTargetFlag),
-            /// Read the target's selected index.
-            TryGetSelectedIndex = 6 (arguments: UiCommandTarget),
-            /// Write the target's selected index.
-            TrySetSelectedIndex = 7 (arguments: UiCommandTargetIndex),
-            /// Read the target's selected key.
-            TryGetSelectedKey = 8 (arguments: UiCommandTarget),
-            /// Write the target's selected key.
-            TrySetSelectedKey = 9 (arguments: UiCommandTargetKey),
-            /// Read the target's selected keys.
-            TryGetSelectedKeys = 10 (arguments: UiCommandTarget),
-            /// Write the target's selected keys.
-            TrySetSelectedKeys = 11 (arguments: UiCommandTargetKeys),
-            /// Read whether the target is enabled.
-            TryGetEnabled = 12 (arguments: UiCommandTarget),
-            /// Set whether the target is enabled.
-            TrySetEnabled = 13 (arguments: UiCommandTargetFlag),
-            /// Read whether the target is visible.
-            TryGetVisible = 14 (arguments: UiCommandTarget),
-            /// Set whether the target is visible.
-            TrySetVisible = 15 (arguments: UiCommandTargetFlag),
+            /// Read one property of the target.
+            TryGet = 0 (arguments: UiCommandTargetProperty),
+            /// Write one property of the target.
+            TrySet = 1 (arguments: UiCommandTargetValue),
+            /// Return one property of the target to having no value of its own.
+            TryClear = 2 (arguments: UiCommandTargetProperty),
             /// Read one custom presentation state.
-            TryGetState = 16 (arguments: UiCommandTargetState),
+            TryGetState = 3 (arguments: UiCommandTargetState),
             /// Write one custom presentation state.
-            TrySetState = 17 (arguments: UiCommandTargetStateFlag),
+            TrySetState = 4 (arguments: UiCommandTargetStateFlag),
             /// Add or remove one class.
-            TrySetClass = 18 (arguments: UiCommandTargetClass),
-            /// Write one style longhand.
-            TrySetStyle = 19 (arguments: UiCommandTargetStyle),
-            /// Clear one style longhand.
-            TryClearStyle = 20 (arguments: UiCommandTargetProperty),
+            TrySetClass = 5 (arguments: UiCommandTargetClass),
             /// Focus the target.
-            TryFocus = 21 (arguments: UiCommandTarget),
+            TryFocus = 6 (arguments: UiCommandTarget),
             /// Clear focus in one window.
-            ClearFocus = 22 (arguments: UiCommandWindow),
+            ClearFocus = 7 (arguments: UiCommandWindow),
             /// Move focus in one window.
-            MoveFocus = 23 (arguments: UiCommandWindowDirection),
-            /// Read the target's box.
-            TryGetElementRect = 24 (arguments: UiCommandTarget),
+            MoveFocus = 8 (arguments: UiCommandWindowDirection),
             /// Scroll the target into view.
-            TryScrollIntoView = 25 (arguments: UiCommandTargetScroll),
+            TryScrollIntoView = 9 (arguments: UiCommandTargetScroll),
             /// Open one popup.
-            TryOpenPopup = 26 (arguments: UiCommandPopupAnchor),
+            TryOpenPopup = 10 (arguments: UiCommandPopupAnchor),
             /// Close one popup.
-            TryClosePopup = 27 (arguments: UiCommandTarget),
+            TryClosePopup = 11 (arguments: UiCommandTarget),
             /// Write one binding slot.
-            TrySetBinding = 28 (arguments: UiCommandBindingValue),
+            TrySetBinding = 12 (arguments: UiCommandBindingValue),
             /// Read one binding slot.
-            TryGetBinding = 29 (arguments: UiCommandBinding),
+            TryGetBinding = 13 (arguments: UiCommandBinding),
             /// Write many binding slots atomically.
-            ApplyBindings = 30 (arguments: UiCommandBindingUpdates),
+            ApplyBindings = 14 (arguments: UiCommandBindingUpdates),
             /// Replace a collection's contents.
-            ReplaceCollection = 31 (arguments: UiCommandCollectionRecords),
+            ReplaceCollection = 15 (arguments: UiCommandCollectionRecords),
             /// Apply an ordered collection diff.
-            ApplyCollectionDiff = 32 (arguments: UiCommandCollectionChanges),
+            ApplyCollectionDiff = 16 (arguments: UiCommandCollectionChanges),
             /// Hit test one window point.
-            HitTestWindow = 33 (arguments: UiCommandHitTest),
-            TryGetDocumentInstance = 34 (arguments: UiCommandCanvas),
-            TryFindElement = 35 (arguments: UiCommandFindElement),
-            TryFindCollectionItem = 36 (arguments: UiCommandFindItem),
-            TryGetCollectionCount = 37 (arguments: UiCommandCollection),
-            ResolveState = 38 (arguments: UiCommandStateName),
+            HitTestWindow = 17 (arguments: UiCommandHitTest),
+            TryGetDocumentInstance = 18 (arguments: UiCommandCanvas),
+            TryFindElement = 19 (arguments: UiCommandFindElement),
+            TryFindCollectionItem = 20 (arguments: UiCommandFindItem),
+            TryGetCollectionCount = 21 (arguments: UiCommandCollection),
+            ResolveState = 22 (arguments: UiCommandStateName),
             /// Read whether one tree record is expanded.
-            TryGetTreeExpanded = 39 (arguments: UiCommandTreeKey),
+            TryGetTreeExpanded = 23 (arguments: UiCommandTreeKey),
             /// Expand or collapse one tree record.
-            TrySetTreeExpanded = 40 (arguments: UiCommandTreeKeyFlag),
+            TrySetTreeExpanded = 24 (arguments: UiCommandTreeKeyFlag),
             /// Materialize and focus a keyed record local element.
-            TryFocusCollectionItem = 41 (arguments: UiCommandCollectionFocus),
-            TrySetScrollOffset = 42 (arguments: UiCommandScrollOffset),
-            /// Read whether the target contains keyboard focus.
-            TryGetFocusWithin = 43 (arguments: UiCommandTarget),
+            TryFocusCollectionItem = 25 (arguments: UiCommandCollectionFocus),
         }
     }
 }
@@ -417,21 +300,14 @@ const _: () = {
     assert!(starts_with_command(UiCommandCollectionFocus::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTreeKey::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTreeKeyFlag::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandTargetText::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandTargetNumber::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandTargetFlag::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandTargetIndex::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandTargetKey::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandTargetKeys::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetState::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetStateFlag::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetClass::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandTargetStyle::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandTargetValue::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetProperty::ABI_FIELDS));
     assert!(starts_with_command(UiCommandWindow::ABI_FIELDS));
     assert!(starts_with_command(UiCommandWindowDirection::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetScroll::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandScrollOffset::ABI_FIELDS));
     assert!(starts_with_command(UiCommandPopupAnchor::ABI_FIELDS));
     assert!(starts_with_command(UiCommandBindingValue::ABI_FIELDS));
     assert!(starts_with_command(UiCommandBinding::ABI_FIELDS));
