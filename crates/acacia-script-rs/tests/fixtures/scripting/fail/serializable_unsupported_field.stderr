@@ -1,0 +1,58 @@
+error[E0277]: ACASER001: `Widget` cannot be stored in a value tree
+ --> tests/fixtures/scripting/fail/serializable_unsupported_field.rs:9:13
+  |
+6 | #[serializable]
+  | --------------- required by a bound introduced by this call
+...
+9 |     widget: Widget,
+  |             ^^^^^^ the type has no tree encoding
+  |
+help: the trait `TreeCodec` is not implemented for `Widget`
+ --> tests/fixtures/scripting/fail/serializable_unsupported_field.rs:4:1
+  |
+4 | struct Widget;
+  | ^^^^^^^^^^^^^
+  = note: mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`
+  = help: the following other types implement trait `TreeCodec`:
+            BTreeMap<K, V>
+            BTreeSet<T>
+            Box<T>
+            Color
+            Color32
+            HashMap<K, V, S>
+            HashSet<T, S>
+            Option<T>
+          and $N others
+note: required by a bound in `TreeWriter::field`
+ --> $WORKSPACE/crates/acacia-tree/src/writer.rs
+  |
+  |     pub fn field<T: TreeCodec>(
+  |                     ^^^^^^^^^ required by this bound in `TreeWriter::field`
+
+error[E0277]: ACASER001: `Widget` cannot be stored in a value tree
+ --> tests/fixtures/scripting/fail/serializable_unsupported_field.rs:9:13
+  |
+9 |     widget: Widget,
+  |             ^^^^^^ the type has no tree encoding
+  |
+help: the trait `TreeCodec` is not implemented for `Widget`
+ --> tests/fixtures/scripting/fail/serializable_unsupported_field.rs:4:1
+  |
+4 | struct Widget;
+  | ^^^^^^^^^^^^^
+  = note: mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`
+  = help: the following other types implement trait `TreeCodec`:
+            BTreeMap<K, V>
+            BTreeSet<T>
+            Box<T>
+            Color
+            Color32
+            HashMap<K, V, S>
+            HashSet<T, S>
+            Option<T>
+          and $N others
+note: required by a bound in `acacia_script_rs::acacia_tree::__private::UpgradeFallback::field`
+ --> $WORKSPACE/crates/acacia-tree/src/probe.rs
+  |
+  |     fn field<'a, F: TreeCodec>(
+  |                     ^^^^^^^^^ required by this bound in `UpgradeFallback::field`

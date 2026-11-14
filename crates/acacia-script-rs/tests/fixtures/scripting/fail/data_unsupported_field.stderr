@@ -1,3 +1,62 @@
+error[E0277]: ACASER001: `Widget` cannot be stored in a value tree
+  --> tests/fixtures/scripting/fail/data_unsupported_field.rs:12:12
+   |
+ 8 | #[data]
+   | ------- required by a bound introduced by this call
+...
+12 |     value: Widget,
+   |            ^^^^^^ the type has no tree encoding
+   |
+help: the trait `TreeCodec` is not implemented for `Widget`
+  --> tests/fixtures/scripting/fail/data_unsupported_field.rs:6:1
+   |
+ 6 | struct Widget;
+   | ^^^^^^^^^^^^^
+   = note: mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`
+   = help: the following other types implement trait `TreeCodec`:
+             BTreeMap<K, V>
+             BTreeSet<T>
+             Box<T>
+             Color
+             Color32
+             HashMap<K, V, S>
+             HashSet<T, S>
+             IVec2
+           and $N others
+note: required by a bound in `TreeWriter::field`
+  --> $WORKSPACE/crates/acacia-tree/src/writer.rs
+   |
+   |     pub fn field<T: TreeCodec>(
+   |                     ^^^^^^^^^ required by this bound in `TreeWriter::field`
+
+error[E0277]: ACASER001: `Widget` cannot be stored in a value tree
+  --> tests/fixtures/scripting/fail/data_unsupported_field.rs:12:12
+   |
+12 |     value: Widget,
+   |            ^^^^^^ the type has no tree encoding
+   |
+help: the trait `TreeCodec` is not implemented for `Widget`
+  --> tests/fixtures/scripting/fail/data_unsupported_field.rs:6:1
+   |
+ 6 | struct Widget;
+   | ^^^^^^^^^^^^^
+   = note: mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`
+   = help: the following other types implement trait `TreeCodec`:
+             BTreeMap<K, V>
+             BTreeSet<T>
+             Box<T>
+             Color
+             Color32
+             HashMap<K, V, S>
+             HashSet<T, S>
+             IVec2
+           and $N others
+note: required by a bound in `acacia_script_rs::acacia_tree::__private::UpgradeFallback::field`
+  --> $WORKSPACE/crates/acacia-tree/src/probe.rs
+   |
+   |     fn field<'a, F: TreeCodec>(
+   |                     ^^^^^^^^^ required by this bound in `UpgradeFallback::field`
+
 error[E0277]: `Widget` is not a supported `#[field]` type
   --> tests/fixtures/scripting/fail/data_unsupported_field.rs:12:12
    |
@@ -10,16 +69,17 @@ help: the trait `acacia_script_rs::__private::FieldValue` is not implemented for
  6 | struct Widget;
    | ^^^^^^^^^^^^^
    = note: supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeRef and AssetRef<T>
-   = note: a `Vec<T>` of any one of those is also supported; no other collection is
+   = note: a `#[serializable]` struct whose members are all supported `#[field]` types, and a `#[serializable]` unit enum, are supported too
+   = note: a `Vec<T>`, `BTreeSet<T>`, `HashSet<T>`, `BTreeMap<K, V>` or `HashMap<K, V>` of those is also supported; no other collection is
    = help: the following other types implement trait `acacia_script_rs::__private::FieldValue`:
+             BTreeMap<K, V>
+             BTreeSet<T>
+             HashMap<K, V, S>
+             HashSet<T, S>
              Vec<T>
              acacia_core::asset_id::AssetRef<T>
              acacia_script_rs::NodeRef
              acacia_scripting_core::glam::Quat
-             acacia_scripting_core::glam::Vec2
-             acacia_scripting_core::glam::Vec3
-             acacia_scripting_core::glam::Vec4
-             bool
            and $N others
 
 error[E0277]: `Widget` is not a supported `#[field]` type
@@ -34,16 +94,17 @@ help: the trait `acacia_script_rs::__private::FieldValue` is not implemented for
  6 | struct Widget;
    | ^^^^^^^^^^^^^
    = note: supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeRef and AssetRef<T>
-   = note: a `Vec<T>` of any one of those is also supported; no other collection is
+   = note: a `#[serializable]` struct whose members are all supported `#[field]` types, and a `#[serializable]` unit enum, are supported too
+   = note: a `Vec<T>`, `BTreeSet<T>`, `HashSet<T>`, `BTreeMap<K, V>` or `HashMap<K, V>` of those is also supported; no other collection is
    = help: the following other types implement trait `acacia_script_rs::__private::FieldValue`:
+             BTreeMap<K, V>
+             BTreeSet<T>
+             HashMap<K, V, S>
+             HashSet<T, S>
              Vec<T>
              acacia_core::asset_id::AssetRef<T>
              acacia_script_rs::NodeRef
              acacia_scripting_core::glam::Quat
-             acacia_scripting_core::glam::Vec2
-             acacia_scripting_core::glam::Vec3
-             acacia_scripting_core::glam::Vec4
-             bool
            and $N others
 note: required by a bound in `__assert_field`
   --> tests/fixtures/scripting/fail/data_unsupported_field.rs:8:1

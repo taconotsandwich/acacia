@@ -1,0 +1,5 @@
+error: ACASER003: `formerly_named` name 'health' is already used by another field
+ --> tests/fixtures/scripting/fail/serializable_former_claim.rs:8:22
+  |
+8 |     #[formerly_named("health")]
+  |                      ^^^^^^^^

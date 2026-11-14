@@ -118,8 +118,7 @@ fn assert_script_plugin_data_manifest(manifest: &serde_json::Value) {
 
     let data_type = &types[0];
     assert_eq!(data_type["fullName"], "script_plugin::WeaponStatsV2");
-    assert_eq!(data_type["name"], "WeaponStatsV2");
-    assert_eq!(data_type["catalogId"], "script_plugin.weaponstatsv2");
+    assert_eq!(data_type["name"], "script_plugin::WeaponStatsV2");
     assert_eq!(
         data_type["typeId"],
         acacia_scripting_core::ScriptTypeId::from_name("script_plugin::WeaponStatsV2").0
@@ -392,7 +391,7 @@ fn refreshing_without_native_plugins_removes_stale_manifests() {
     );
     let data_manifest_path = write_stale_data_manifest(
         project.path(),
-        r#"{"schemaVersion":1,"types":[{"fullName":"gone::GhostData","name":"GhostData","typeId":2,"catalogId":"gone.ghostdata","fields":[]}]}"#,
+        r#"{"schemaVersion":1,"types":[{"fullName":"gone::GhostData","name":"GhostData","typeId":2,"fields":[]}]}"#,
     );
 
     let outcome = refresh_native_script_manifest(project.path()).unwrap();
@@ -542,27 +541,33 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
             name: DAMAGE_FIELD,
             asset_type: None,
             kind: acacia_script_rs::FieldKind::U32,
-            list: false,
+            container: acacia_script_rs::FieldContainer::Single,
             attributes: &[],
             former_names: &[],
+            children: &[],
+            variants: &[],
         },
         acacia_script_rs::FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: ICON_FIELD,
             asset_type: Some(ASSET_TYPE),
             kind: acacia_script_rs::FieldKind::AssetRef,
-            list: false,
+            container: acacia_script_rs::FieldContainer::Single,
             attributes: &[],
             former_names: &[],
+            children: &[],
+            variants: &[],
         },
         acacia_script_rs::FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: TEXTURES_FIELD,
             asset_type: Some(ASSET_TYPE),
             kind: acacia_script_rs::FieldKind::AssetRef,
-            list: true,
+            container: acacia_script_rs::FieldContainer::List,
             attributes: &[],
             former_names: &[],
+            children: &[],
+            variants: &[],
         },
     ];
     // A record borrows its defaults for as long as the plugin image lives; the
@@ -593,12 +598,11 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     let written = read_native_data_manifest(project.path());
     assert_eq!(written["schemaVersion"], 1);
     assert_eq!(written["types"][0]["fullName"], DATA_NAME);
-    assert_eq!(written["types"][0]["name"], "WeaponStatsV2");
+    assert_eq!(written["types"][0]["name"], DATA_NAME);
     assert_eq!(
         written["types"][0]["typeId"],
         acacia_script_rs::ScriptTypeId::from_name(DATA_NAME).0
     );
-    assert_eq!(written["types"][0]["catalogId"], "data_only.weaponstatsv2");
     assert_eq!(written["types"][0]["fields"][0]["ty"]["kind"], "u32");
     assert_eq!(written["types"][0]["fields"][0]["defaultValue"], 7);
     let icon_type = &written["types"][0]["fields"][1]["ty"];

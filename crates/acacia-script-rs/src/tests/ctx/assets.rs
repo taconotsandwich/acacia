@@ -33,13 +33,13 @@ mod with_the_asset_stack {
     /// A catalog assembled entry by entry, so a test can state the one thing it
     /// needs stated - which asset type an id is filed under - without going
     /// through an authored file.
-    struct TestCatalog {
+    pub(super) struct TestCatalog {
         entries: Vec<CatalogEntry>,
         groups: Vec<GroupDescriptor>,
     }
 
     impl TestCatalog {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             Self {
                 entries: Vec::new(),
                 groups: vec![GroupDescriptor {
@@ -51,7 +51,7 @@ mod with_the_asset_stack {
             }
         }
 
-        fn with_entry(mut self, id: AssetId, key: &str, type_name: &str) -> Self {
+        pub(super) fn with_entry(mut self, id: AssetId, key: &str, type_name: &str) -> Self {
             self.entries.push(CatalogEntry {
                 asset_id: id,
                 type_name: type_name.to_string(),
@@ -145,11 +145,11 @@ mod with_the_asset_stack {
 
     /// The seams a host hands a script: the asset entries point at this image's
     /// own table, which is the table these tests then observe.
-    fn seams() -> ScriptSeams {
+    pub(super) fn seams() -> ScriptSeams {
         ScriptSeams::default().with_assets(AssetSeam::local())
     }
 
-    fn exclusive_ctx<'w>(world: &'w mut World, seams: &'w ScriptSeams) -> ScriptCtx<'w> {
+    pub(super) fn exclusive_ctx<'w>(world: &'w mut World, seams: &'w ScriptSeams) -> ScriptCtx<'w> {
         let entity = world.spawn();
         ScriptCtx::new(
             entity,
@@ -434,6 +434,10 @@ mod with_the_asset_stack {
         assert_eq!(ctx.asset_path(fixture.text).unwrap(), TEXT_KEY);
     }
 }
+
+#[cfg(feature = "assets")]
+#[path = "assets/data.rs"]
+mod data;
 
 /// A build with no asset stack of its own and no host seam installed still
 /// answers every world-side entry, with a failure a script can branch on rather

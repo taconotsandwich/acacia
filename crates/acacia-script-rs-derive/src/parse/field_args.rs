@@ -144,7 +144,7 @@ pub(super) fn parse_field_args(
 
 /// `formerly_named("..", ..)`: the names a field or script was authored under
 /// before, as C# `[FormerlyNamed]` gives them. Each is non-empty and given once.
-pub(super) fn parse_former_names(
+pub(crate) fn parse_former_names(
     entry: &Meta,
     former_names: &mut Vec<syn::LitStr>,
 ) -> syn::Result<()> {

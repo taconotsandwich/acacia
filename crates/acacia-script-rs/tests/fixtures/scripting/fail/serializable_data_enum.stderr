@@ -1,0 +1,5 @@
+error: ACASER005: 'Shape' cannot be stored as a value tree: an enum stored by value holds unit variants only; mark it `#[serializable(reference)]` to hold one of several implementations
+ --> tests/fixtures/scripting/fail/serializable_data_enum.rs:6:11
+  |
+6 |     Circle(f32),
+  |           ^^^^^

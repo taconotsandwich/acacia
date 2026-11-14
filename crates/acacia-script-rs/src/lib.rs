@@ -177,9 +177,13 @@ pub mod rpc;
 
 // The author-facing macros. `#[script]` marks and registers a Rust script;
 // `#[data]` does the same for a data-asset type; `#[inspector_attribute]`
-// declares a field attribute. All generated paths go through `__private`.
+// declares a field attribute; `#[serializable]` gives a type a value-tree
+// codec through `tree`. The others' generated paths go through `__private`.
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs_derive::{data, inspector_attribute, script};
+pub use acacia_script_rs_derive::{data, inspector_attribute, script, serializable};
+
+// The value-tree codecs `#[serializable]` generates code against.
+pub use acacia_tree as tree;
 
 pub use access::{
     AccessAxis, AccessResolveError, EventAccessRegistry, EventAccessor, ResourceAccessRegistry,
@@ -198,8 +202,9 @@ pub use callbacks::{
     OnApplicationQuit, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
 pub use ctx::{
-    AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, EventIds,
-    EventStream, NodeAsset, ResourceIds, ScriptCtx, ScriptSeams, SpawnOptions, SpawnPlacement,
+    AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, DataError, EventIds,
+    EventStream, NodeAsset, PersistenceError, PersistenceSeam, ResourceIds, SaveSlot, ScriptCtx,
+    ScriptSeams, SpawnOptions, SpawnPlacement, StoredSave,
 };
 pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};
 pub use identity::{CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR, ScriptName, ScriptNameError};
@@ -218,8 +223,9 @@ pub use registry::records::{
     AccessList, AccessName, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE,
     CLAIM_AXIS_COUNT, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
     CallbackStatus, CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus, DeserializeThunk,
-    FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorAttribute, InspectorValue,
-    LayoutClaim, OptCallbackThunk, SCRIPT_ABI_REVISION, ScriptPresentation, ScriptRecord,
+    FieldAttribute, FieldContainer, FieldKind, FieldMeta, InspectorArgument, InspectorAttribute,
+    InspectorValue, LayoutClaim, OptCallbackThunk, SCRIPT_ABI_REVISION, ScriptPresentation,
+    ScriptRecord,
 };
 pub use registry::{
     DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims,

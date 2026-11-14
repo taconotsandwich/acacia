@@ -1,15 +1,13 @@
 //! Host-side registration for plugin-declared Rust data-asset types.
 
 use alloc::borrow::ToOwned;
-use alloc::format;
-use alloc::string::String;
 use alloc::vec::Vec;
 
 use acacia_core::__private::collections::HashMap;
 
 use acacia_scripting_core::ScriptTypeId;
 
-use crate::identity::{RUST_PATH_SEPARATOR, ScriptName};
+use crate::identity::ScriptName;
 use crate::registry::records::{ConstructThunk, DataRecord, DeserializeThunk, ScriptRecord};
 
 use super::manifest::decode_record_fields;
@@ -30,7 +28,8 @@ pub struct DataTypeEntry {
 }
 
 impl DataTypeEntry {
-    /// The derived `<crate>::<TypeIdent>` name.
+    /// The canonical name: the derived `<crate>::<TypeIdent>`, or the dotted
+    /// name `#[data(name)]` gives. Its last `.` segment is the asset header.
     pub fn name(&self) -> &ScriptName {
         &self.name
     }
@@ -38,16 +37,6 @@ impl DataTypeEntry {
     /// The type's id in the shared native identity hash space.
     pub fn type_id(&self) -> ScriptTypeId {
         self.type_id
-    }
-
-    /// The catalog id written into this Rust data type's `.acaciadata` header.
-    pub fn catalog_id(&self) -> String {
-        let (crate_name, type_ident) = self
-            .name
-            .as_str()
-            .split_once(RUST_PATH_SEPARATOR)
-            .expect("registered data names have exactly two segments");
-        format!("{crate_name}.{}", type_ident.to_ascii_lowercase())
     }
 
     /// `size_of` the data type.
@@ -175,7 +164,7 @@ pub(super) fn commit_native(
 /// Validate one data record and build its safe host-side entry.
 pub(super) fn build_entry(record: &DataRecord) -> Result<DataTypeEntry, RegistryError> {
     let name =
-        ScriptName::parse_rust(record.name).map_err(|source| RegistryError::InvalidName {
+        ScriptName::parse_data(record.name).map_err(|source| RegistryError::InvalidName {
             raw: record.name.to_owned(),
             source,
         })?;

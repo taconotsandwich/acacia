@@ -45,6 +45,7 @@ mod components;
 mod declared_view;
 mod events;
 mod hierarchy;
+mod persistence;
 mod resolve;
 mod resources;
 mod violation;
@@ -67,10 +68,12 @@ use declared_view::DeclaredView;
 use violation::INSTANTIATE_GUIDANCE;
 
 pub use assets::{
-    AssetError, AssetHandle, AssetSeam, AssetState, NodeAsset, SpawnOptions, SpawnPlacement,
+    AssetError, AssetHandle, AssetSeam, AssetState, DataError, NodeAsset, SpawnOptions,
+    SpawnPlacement,
 };
 pub use commands::CommandSeam;
 pub use events::EventStream;
+pub use persistence::{PersistenceError, PersistenceSeam, SaveSlot, StoredSave};
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
 /// Context passed by reference into every lifecycle callback.

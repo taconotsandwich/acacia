@@ -4,12 +4,91 @@ error[E0277]: the trait bound `Invalid: Default` is not satisfied
 5 | struct Invalid;
   |        ^^^^^^^ the trait `Default` is not implemented for `Invalid`
   |
+note: required by a bound in `TreeObject`
+ --> $WORKSPACE/crates/acacia-tree/src/codec.rs
+  |
+  | pub trait TreeObject: TreeCodec + Default {
+  |                                   ^^^^^^^ required by this bound in `TreeObject`
+help: consider annotating `Invalid` with `#[derive(Default)]`
+  |
+5 + #[derive(Default)]
+6 | struct Invalid;
+  |
+
+error[E0277]: the trait bound `Invalid: Default` is not satisfied
+ --> tests/fixtures/scripting/fail/data_missing_default.rs:3:1
+  |
+3 | #[data]
+  | ^^^^^^^ the trait `Default` is not implemented for `Invalid`
+  |
+note: required by a bound in `SIMPLE_NAME`
+ --> $WORKSPACE/crates/acacia-tree/src/codec.rs
+  |
+  | pub trait TreeObject: TreeCodec + Default {
+  |                                   ^^^^^^^ required by this bound in `TreeObject::SIMPLE_NAME`
+...
+  |     const SIMPLE_NAME: &'static str = simple_name(Self::NAME);
+  |           ----------- required by a bound in this associated constant
+  = note: this error originates in the attribute macro `data` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider annotating `Invalid` with `#[derive(Default)]`
+  |
+5 + #[derive(Default)]
+6 | struct Invalid;
+  |
+
+error[E0277]: the trait bound `Invalid: Default` is not satisfied
+ --> tests/fixtures/scripting/fail/data_missing_default.rs:3:1
+  |
+3 | #[data]
+  | ^^^^^^^ the trait `Default` is not implemented for `Invalid`
+  |
+note: required by a bound in `VERSION`
+ --> $WORKSPACE/crates/acacia-tree/src/codec.rs
+  |
+  | pub trait TreeObject: TreeCodec + Default {
+  |                                   ^^^^^^^ required by this bound in `TreeObject::VERSION`
+...
+  |     const VERSION: i32 = 1;
+  |           ------- required by a bound in this associated constant
+  = note: this error originates in the attribute macro `data` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider annotating `Invalid` with `#[derive(Default)]`
+  |
+5 + #[derive(Default)]
+6 | struct Invalid;
+  |
+
+error[E0277]: the trait bound `Invalid: Default` is not satisfied
+ --> tests/fixtures/scripting/fail/data_missing_default.rs:5:8
+  |
+5 | struct Invalid;
+  |        ^^^^^^^ the trait `Default` is not implemented for `Invalid`
+  |
 note: required by a bound in `__assert_default`
  --> tests/fixtures/scripting/fail/data_missing_default.rs:3:1
   |
 3 | #[data]
   | ^^^^^^^ required by this bound in `__assert_default`
   = note: this error originates in the attribute macro `data` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider annotating `Invalid` with `#[derive(Default)]`
+  |
+5 + #[derive(Default)]
+6 | struct Invalid;
+  |
+
+error[E0277]: the trait bound `Invalid: Default` is not satisfied
+ --> tests/fixtures/scripting/fail/data_missing_default.rs:5:8
+  |
+5 | struct Invalid;
+  |        ^^^^^^^ the trait `Default` is not implemented for `Invalid`
+  |
+note: required by a bound in `acacia_script_rs::acacia_tree::TreeObject::NAME`
+ --> $WORKSPACE/crates/acacia-tree/src/codec.rs
+  |
+  | pub trait TreeObject: TreeCodec + Default {
+  |                                   ^^^^^^^ required by this bound in `TreeObject::NAME`
+  |     /// The canonical name: `$type` of a reference implementation, the source of the type id.
+  |     const NAME: &'static str;
+  |           ---- required by a bound in this associated constant
 help: consider annotating `Invalid` with `#[derive(Default)]`
   |
 5 + #[derive(Default)]

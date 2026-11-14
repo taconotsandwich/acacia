@@ -39,14 +39,15 @@ use acacia_core::__private::collections::HashMap;
 use acacia_binary::Value;
 use acacia_ecs::{Access, ComponentTypeId};
 use acacia_scripting_core::{
-    CallbackMask, ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptTypeId,
+    CallbackMask, ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
+    ScriptReferenceValueShape, ScriptTypeId,
 };
 
 use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 use crate::registry::records::{
-    CallbackThunk, ConstructThunk, DeserializeThunk, FieldKind, RegisterColumnFn,
+    CallbackThunk, ConstructThunk, DeserializeThunk, FieldContainer, FieldKind, RegisterColumnFn,
     ScriptPresentation, ScriptRecord,
 };
 
@@ -71,14 +72,14 @@ pub struct ScriptFieldInfo {
     pub replication: acacia_scripting_core::ReplicationPolicy,
     /// The field's authored key (the struct member name).
     pub name: String,
-    /// The field's editor kind. For a list field this is the *element* kind.
+    /// The field's editor kind. For a list or set field this is the *element*
+    /// kind; a dictionary is a [`FieldKind::Table`] of `Key` and `Value`.
     pub kind: FieldKind,
     /// The validated catalog type targeted by an asset reference. Present
     /// exactly when [`Self::kind`] is [`FieldKind::AssetRef`].
     pub asset_type: Option<String>,
-    /// Whether the field holds a `Vec` of [`Self::kind`] rather than a single
-    /// value.
-    pub list: bool,
+    /// Whether the field holds one value of [`Self::kind`] or a collection.
+    pub container: FieldContainer,
     /// The field's `Default`-rendered authored value, decoded from the record's
     /// defaults blob and validated against [`Self::kind`] at registration.
     /// `None` when the record shipped no defaults blob. Drives the editor's
@@ -93,6 +94,14 @@ pub struct ScriptFieldInfo {
     /// read tries them, validated at registration: non-empty, unreserved, and
     /// claimed by no other field's name or former key.
     pub former_names: &'static [&'static str],
+    /// A struct field's members, or a dictionary's `Key` and `Value`, validated
+    /// like top-level fields, in declaration order; empty for every other kind.
+    /// Members carry no default of their own: the struct's default table holds
+    /// theirs.
+    pub children: Vec<ScriptFieldInfo>,
+    /// An enum field's variant names, in declaration order; empty for every
+    /// other kind.
+    pub variants: &'static [&'static str],
 }
 
 /// A registered script's layout claim on one declared access name: the
@@ -474,8 +483,15 @@ impl NativeScriptRegistry {
             let fields = script
                 .fields()
                 .iter()
-                .filter(|field| field.kind == FieldKind::NodeRef)
-                .map(|field| ScriptReferenceField::direct(field.name.clone()))
+                .filter_map(|field| {
+                    let map_value = field.children.get(1).map(|value| value.kind);
+                    node_ref_field(
+                        &field.name,
+                        field.container,
+                        field.kind == FieldKind::NodeRef,
+                        map_value == Some(FieldKind::NodeRef),
+                    )
+                })
                 .collect();
             references.register_script(script.name().as_str(), fields)?;
             let renamed = script
@@ -483,7 +499,7 @@ impl NativeScriptRegistry {
                 .iter()
                 .filter(|field| !field.former_names.is_empty())
                 .map(|field| {
-                    let former = field.former_names.iter().map(|name| (*name).to_owned());
+                    let former = field.former_names.iter().map(|name| String::from(*name));
                     (field.name.clone(), former.collect())
                 })
                 .collect();
@@ -547,6 +563,35 @@ impl NativeScriptRegistry {
             None => Err(RegistryError::NotRegistered { id: script }),
         }
     }
+}
+
+/// The remap entry of a field that holds node references, or `None` when it
+/// holds none. `node_ref` says the field's own kind is a node reference and
+/// `map_value_node_ref` that a dictionary's value is: the value itself is the
+/// id, for a list or set each element is, and for a dictionary each value is.
+/// A dictionary key is never a node reference; registration rejects one.
+pub(crate) fn node_ref_field(
+    name: &str,
+    container: FieldContainer,
+    node_ref: bool,
+    map_value_node_ref: bool,
+) -> Option<ScriptReferenceField> {
+    let direct = ScriptReferenceValueShape::Direct;
+    let shape = match container {
+        FieldContainer::Single if node_ref => ScriptReferenceFieldShape::Value(direct),
+        FieldContainer::List | FieldContainer::Set if node_ref => {
+            ScriptReferenceFieldShape::Sequence(direct)
+        }
+        FieldContainer::Dictionary if map_value_node_ref => ScriptReferenceFieldShape::Dictionary {
+            key: None,
+            value: Some(direct),
+        },
+        _ => return None,
+    };
+    Some(ScriptReferenceField {
+        name: String::from(name),
+        shape,
+    })
 }
 
 #[cfg(test)]

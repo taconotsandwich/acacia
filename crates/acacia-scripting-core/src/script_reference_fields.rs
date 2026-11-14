@@ -120,7 +120,7 @@ impl ScriptReferenceFieldRegistry {
     ) {
         for former in former_names {
             self.former_script_names
-                .insert(former, script_name.to_owned());
+                .insert(former, String::from(script_name));
         }
     }
 

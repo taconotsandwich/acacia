@@ -9,10 +9,12 @@ extern crate alloc;
 
 mod codec;
 mod collections;
+mod contract;
 mod enums;
 mod error;
 mod leaves;
 mod math;
+mod probe;
 mod reader;
 // Reference reads build `Shared` values, which need `std`.
 #[cfg_attr(not(feature = "std"), allow(dead_code))]
@@ -48,12 +50,15 @@ pub use shared::Shared;
 pub use upgrade::{SerializationCallbacks, StoredFields, Upgradable};
 pub use writer::{
     ID_KEY, MAX_DEPTH, NULL_KEY, REF_KEY, TYPE_KEY, TreeWriter, VERSION_KEY, identify,
-    index_segment, is_null, key_of, key_segment, null, reference, sort_set, version,
+    index_segment, is_null, key_of, key_segment, null, reference, sort_set, sort_set_by, version,
 };
 
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::contract::{former_name_in_use, same_name, stores_key};
+    pub use crate::probe::{CallbacksFallback, CallbacksSlot, Probe, UpgradeFallback, UpgradeSlot};
     pub use alloc::string::String;
+    pub use core::marker::PhantomData;
 }
 
 /// The `AVAL` bytes of `value`.
@@ -111,6 +116,38 @@ pub fn read_data_asset<T: TreeObject>(table: &Table) -> Result<T, TreeError> {
 pub fn read_data_asset_into<T: TreeObject>(table: &Table, target: &mut T) -> Result<(), TreeError> {
     let mut reader = TreeReader::new(LoadMode::Strict, table, true);
     target.read_fields(&mut reader, table, 0)
+}
+
+/// The `AVAL` bytes of a root tree whose fields `write` adds: for an owner that picks the
+/// fields it stores instead of being a [`TreeObject`], such as an editor window.
+pub fn write_fields_with(
+    write: impl FnOnce(&mut TreeWriter, &mut Table) -> Result<(), TreeError>,
+) -> Result<Vec<u8>, TreeError> {
+    let mut writer = TreeWriter::new();
+    let mut table = Table::new();
+    writer.enter()?;
+    write(&mut writer, &mut table)?;
+    writer.exit();
+    for item in table.values() {
+        require_depth(item, 1)?;
+    }
+    encode_table(&table).map_err(|error| TreeError::new(error.to_string()))
+}
+
+/// Reads `bytes` as a root tree with `read`, which reads the fields it knows and counts
+/// each key it finds. A Strict read then fails on the first key outside `known`, the
+/// fields' names and former names.
+pub fn read_fields_with(
+    bytes: &[u8],
+    mode: LoadMode,
+    known: &[&str],
+    read: impl for<'a> FnOnce(&mut TreeReader<'a>, &'a Table, &mut usize) -> Result<(), TreeError>,
+) -> Result<(), TreeError> {
+    let table = decode_table(bytes).map_err(|error| TreeError::new(error.to_string()))?;
+    let mut reader = TreeReader::new(mode, &table, false);
+    let mut found = 0;
+    read(&mut reader, &table, &mut found)?;
+    reader.end_table(&table, found, known, false)
 }
 
 fn require_depth(value: &Value, depth: usize) -> Result<(), TreeError> {
@@ -292,6 +329,30 @@ mod tests {
             error.detail(),
             "objects nest deeper than 64 levels; a by-value class may refer back to itself."
         );
+    }
+
+    #[test]
+    fn a_field_list_writes_a_root_tree_and_reads_against_its_known_keys() {
+        let mut first = Count(4);
+        let bytes = super::write_fields_with(|w, table| w.field(table, "first", &mut first))
+            .expect("writes");
+        assert_eq!(
+            acacia_binary::binary_value::decode_table(&bytes).expect("decodes"),
+            entries(&[("first", Value::Integer(4))])
+        );
+
+        let mut read = Count(0);
+        super::read_fields_with(&bytes, LoadMode::Strict, &["first"], |r, table, found| {
+            r.field(table, found, "first", &[], &mut read)
+        })
+        .expect("reads");
+        assert_eq!(read, Count(4));
+
+        let error = super::read_fields_with(&bytes, LoadMode::Strict, &[], |_, _, _| Ok(()))
+            .expect_err("unknown key");
+        assert_eq!(error.to_string(), "first: unknown key.");
+        super::read_fields_with(&bytes, LoadMode::Lenient, &[], |_, _, _| Ok(()))
+            .expect("lenient reads drop the key");
     }
 
     #[test]

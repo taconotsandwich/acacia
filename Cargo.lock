@@ -1105,6 +1105,7 @@ dependencies = [
 name = "acacia-editor-rs"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-core",
  "acacia-dylib",
  "acacia-editor-protocol",
@@ -2647,8 +2648,11 @@ dependencies = [
  "acacia-script-rs-derive",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-tree",
+ "glam 0.34.2",
  "linkme",
  "rayon",
+ "serde",
  "serde_json",
  "toml",
  "trybuild",

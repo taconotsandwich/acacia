@@ -41,7 +41,7 @@ impl EditorWindow for Palette {
 struct Capture;
 #[editor_window(id = "fixture.capture")]
 impl EditorWindow for Capture {
-    fn capture_fields(&self) -> Result<Vec<u8>, String> { if control() == "capture" { Err("fixture capture refused".into()) } else { acacia_editor_rs::__private::WindowFieldsWriter::default().finish() } }
+    fn capture_fields(&mut self) -> Result<Vec<u8>, String> { if control() == "capture" { Err("fixture capture refused".into()) } else { acacia_editor_rs::__private::capture_window(|_, _| Ok(())) } }
 }
 
 #[acacia_script_rs::editor::menu_item("Fixture/Dirty Window")]

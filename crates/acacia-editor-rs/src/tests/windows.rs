@@ -308,11 +308,10 @@ fn reload_captures_before_disable_and_restores_before_enable_without_user_close(
     let captured = old.call("windowCapture", &Value::Null).unwrap();
     let fields: Vec<u8> = serde_json::from_value(captured["windows"][0]["fields"].clone()).unwrap();
     assert_eq!(
-        crate::window_state::WindowFieldsReader::new(&fields)
+        acacia_binary::binary_value::decode_table(&fields)
             .unwrap()
-            .field::<i32>("value")
-            .unwrap(),
-        Some(1)
+            .get("value"),
+        Some(&acacia_binary::Value::Integer(1))
     );
     names(&calls);
     old.shutdown();

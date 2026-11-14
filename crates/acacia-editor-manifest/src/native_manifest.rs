@@ -61,8 +61,6 @@ struct NativeDataEntry {
     name: String,
     #[serde(rename = "typeId")]
     type_id: u64,
-    #[serde(rename = "catalogId")]
-    catalog_id: String,
     fields: Vec<FieldDescriptor>,
 }
 
@@ -242,12 +240,18 @@ fn document_data(data: &DataJson) -> Result<NativeDataEntry, String> {
     let fields = document_fields(&data.fields, &data.name)?;
     let full_name = data.name.clone();
     Ok(NativeDataEntry {
-        name: short_name(&full_name),
+        name: data_header(&full_name).to_owned(),
         full_name,
         type_id: data.type_id,
-        catalog_id: data.catalog_id.clone(),
         fields,
     })
+}
+
+/// The header a data type's `.acaciadata` files give: the last `.` segment of its
+/// canonical name, as a managed data class gives its simple name. A derived
+/// `<crate>::<Ident>` name has no `.` and is its own header.
+fn data_header(full_name: &str) -> &str {
+    full_name.rsplit('.').next().unwrap_or(full_name)
 }
 
 fn short_name(full_name: &str) -> String {
@@ -271,7 +275,7 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
                     field.name, field.kind
                 )
             })?;
-            let ty = field_type_for(kind, field.list, field.asset_type.as_deref())
+            let ty = field_type_for(kind, field, owner)
                 .map_err(|error| format!("{owner}.{}: {error}", field.name))?;
             let attributes: Vec<FieldAttribute> = field
                 .attributes
@@ -350,15 +354,19 @@ fn display_name(name: &str) -> String {
     }
 }
 
-/// The editor-facing type of one `#[field]`. A list field records its *element*
-/// kind and sets `list`, so the array wrapper is rebuilt here rather than
-/// carried as a distinct kind by either producer.
-fn field_type_for(
-    kind: FieldKind,
-    list: bool,
-    asset_type: Option<&str>,
-) -> Result<FieldType, String> {
+/// The editor-facing type of one `#[field]`. A collection field records its
+/// *element* kind and its container, so the array wrapper is rebuilt here
+/// rather than carried as a distinct kind by either producer. A struct field's
+/// members become the table's own field descriptors, an enum's variants its
+/// choices; a dictionary is a table of its `Key` and `Value`.
+fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<FieldType, String> {
     let element = match kind {
+        FieldKind::Table => FieldType::Table {
+            fields: document_fields(&field.fields, &format!("{owner}.{}", field.name))?,
+        },
+        FieldKind::Enum => FieldType::Enum {
+            variants: field.variants.clone(),
+        },
         FieldKind::Bool => FieldType::Bool,
         FieldKind::I8 | FieldKind::I16 | FieldKind::I32 => FieldType::I32,
         FieldKind::I64 => FieldType::I64,
@@ -373,7 +381,9 @@ fn field_type_for(
         FieldKind::Quat => FieldType::Quat,
         FieldKind::NodeRef => FieldType::EntityRef,
         FieldKind::AssetRef => {
-            let name = asset_type
+            let name = field
+                .asset_type
+                .as_deref()
                 .ok_or_else(|| "an asset reference field names no asset type".to_owned())?;
             let key = DescriptorKey::new(name)
                 .map_err(|error| format!("asset type '{name}' is not a descriptor key: {error}"))?;
@@ -382,7 +392,9 @@ fn field_type_for(
             }
         }
     };
-    Ok(if list {
+    // A set and a dictionary of `{ Key, Value }` rows are arrays to the editor,
+    // as a C# script's descriptor carries them.
+    Ok(if !field.container.is_single() {
         FieldType::Array {
             element: Box::new(element),
         }

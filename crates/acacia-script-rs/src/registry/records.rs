@@ -4,11 +4,11 @@ use alloc::boxed::Box;
 use core::any::Any;
 use core::mem::{align_of, size_of};
 
-use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
+use crate::ctx::{AssetSeam, CommandSeam, PersistenceSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x5C21_B94E;
+pub const SCRIPT_ABI_REVISION: u32 = 0x9E3D_5A61;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -130,6 +130,31 @@ pub enum FieldKind {
     NodeRef = 17,
     /// An asset reference (`acacia_core::AssetRef<T>`): an authored asset UUID.
     AssetRef = 18,
+    /// A `#[serializable]` struct: its members are [`FieldMeta::children`],
+    /// authored as a nested table or as literal dotted keys (`stats.hp`).
+    Table = 19,
+    /// A `#[serializable]` unit enum: authored as one of
+    /// [`FieldMeta::variants`] by name.
+    Enum = 20,
+}
+
+/// The arity of one authored `#[field]`.
+///
+/// A dictionary is a [`FieldKind::Table`] field whose two
+/// [`FieldMeta::children`] are its `Key` and `Value`: it is authored as an
+/// array of `{ Key, Value }` rows, the shape C# authors a dictionary in.
+#[repr(u32)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FieldContainer {
+    /// One value.
+    Single = 0,
+    /// A `Vec`: an authored array, in order.
+    List = 1,
+    /// A `BTreeSet` or `HashSet`: an authored array of distinct elements.
+    Set = 2,
+    /// A `BTreeMap` or `HashMap`: an authored array of `{ Key, Value }` rows
+    /// with distinct keys.
+    Dictionary = 3,
 }
 
 /// One authored `#[field]`'s metadata: its authored key, its referenced asset
@@ -145,23 +170,30 @@ pub struct FieldMeta {
     /// The referenced asset type's catalog name, or `None` when this field is
     /// not a [`FieldKind::AssetRef`].
     pub asset_type: Option<&'static str>,
-    /// The field's kind - the *element* kind when [`Self::list`] is set.
+    /// The field's kind - the *element* kind when [`Self::container`] is a
+    /// list or set, [`FieldKind::Table`] for a dictionary.
     pub kind: FieldKind,
-    /// Whether the field holds a `Vec` of [`Self::kind`] rather than a single
-    /// value.
+    /// Whether the field holds one value of [`Self::kind`] or a collection of
+    /// them.
     ///
-    /// Arity is its own field and not nineteen more [`FieldKind`] variants
-    /// because the two axes really are independent - element type and arity -
-    /// and keeping them independent means every consumer that already maps a
-    /// kind to an editor type keeps working, gaining one orthogonal question to
-    /// ask instead of a doubled match.
-    pub list: bool,
+    /// Arity is its own field and not more [`FieldKind`] variants because the
+    /// two axes really are independent - element type and arity - and keeping
+    /// them independent means every consumer that already maps a kind to an
+    /// editor type keeps working, gaining one orthogonal question to ask
+    /// instead of a doubled match.
+    pub container: FieldContainer,
     /// The field's `#[field(..)]` inspector arguments, in the order written.
     pub attributes: &'static [FieldAttribute],
     /// The keys `#[field(formerly_named(..))]` lists: the field was authored
     /// under these before, and an authored read tries them in this order when
     /// [`Self::name`] is not stored.
     pub former_names: &'static [&'static str],
+    /// The members of a [`FieldKind::Table`] field, in declaration order; empty
+    /// for every other kind.
+    pub children: &'static [FieldMeta],
+    /// The declared member names of a [`FieldKind::Enum`] field; empty for
+    /// every other kind.
+    pub variants: &'static [&'static str],
 }
 
 /// One inspector argument of an authored `#[field]`. Nothing at runtime reads
@@ -459,12 +491,17 @@ const _: () = {
     assert!(size_of::<CommandSeam>() == 7 * PTR);
     assert!(align_of::<CommandSeam>() == PTR);
 
-    // The asset seam, on the same terms: twelve function pointers, ordered by
+    // The asset seam, on the same terms: thirteen function pointers, ordered by
     // `#[repr(C)]`, sized here. A plugin loading an asset must land in the
     // host's handle table, and a wrong-slot call there would hand a script a
     // handle that stands for nothing.
-    assert!(size_of::<AssetSeam>() == 12 * PTR);
+    assert!(size_of::<AssetSeam>() == 13 * PTR);
     assert!(align_of::<AssetSeam>() == PTR);
+
+    // The persistence seam, on the same terms: eight function pointers. A
+    // plugin writing a save must land in the host's store.
+    assert!(size_of::<PersistenceSeam>() == 8 * PTR);
+    assert!(align_of::<PersistenceSeam>() == PTR);
 };
 
 /// One data-asset type's complete manifest record: everything the host needs to

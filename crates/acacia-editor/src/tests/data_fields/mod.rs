@@ -34,14 +34,13 @@ const WEAPON_MANIFEST: &str = r#"{
     ]
 }"#;
 
-fn native_manifest(full_name: &str, name: &str, catalog_id: &str) -> String {
+fn native_manifest(full_name: &str, name: &str) -> String {
     serde_json::json!({
         "schemaVersion": NATIVE_DATA_MANIFEST_SCHEMA_V1,
         "types": [{
             "fullName": full_name,
             "name": name,
             "typeId": 90210,
-            "catalogId": catalog_id,
             "fields": [{
                 "name": "damage",
                 "displayName": "damage",
@@ -69,17 +68,15 @@ fn loads_managed_and_native_manifests_into_one_lookup_space() {
     write_manifest(
         directory.path(),
         NATIVE_DATA_MANIFEST_FILE,
-        &native_manifest("mygame::WeaponStats", "WeaponStats", "mygame.weaponstats"),
+        &native_manifest("mygame::WeaponStats", "mygame::WeaponStats"),
     );
 
     let manifest = DataAssetManifest::load(directory.path()).unwrap();
 
     let managed = manifest.lookup("WeaponStatsData").unwrap();
     assert_eq!(managed.full_name, "Game.Scripts.WeaponStatsData");
-    assert_eq!(managed.catalog_id, None);
-    let native = manifest.lookup("mygame.weaponstats").unwrap();
+    let native = manifest.lookup("mygame::WeaponStats").unwrap();
     assert_eq!(native.full_name, "mygame::WeaponStats");
-    assert_eq!(native.catalog_id.as_deref(), Some("mygame.weaponstats"));
     assert_eq!(native.fields[0].key, "damage");
     assert_eq!(native.fields[0].ty, FieldType::F32);
 }
@@ -90,12 +87,12 @@ fn loads_native_manifest_when_managed_manifest_is_missing() {
     write_manifest(
         directory.path(),
         NATIVE_DATA_MANIFEST_FILE,
-        &native_manifest("mygame::WeaponStats", "WeaponStats", "mygame.weaponstats"),
+        &native_manifest("mygame::WeaponStats", "mygame::WeaponStats"),
     );
 
     let manifest = DataAssetManifest::load(directory.path()).unwrap();
 
-    assert!(manifest.lookup("mygame.weaponstats").is_some());
+    assert!(manifest.lookup("mygame::WeaponStats").is_some());
     assert!(manifest.lookup("WeaponStatsData").is_none());
 }
 
@@ -107,7 +104,7 @@ fn loads_managed_manifest_when_native_manifest_is_missing() {
     let manifest = DataAssetManifest::load(directory.path()).unwrap();
 
     assert!(manifest.lookup("WeaponStatsData").is_some());
-    assert!(manifest.lookup("mygame.weaponstats").is_none());
+    assert!(manifest.lookup("mygame::WeaponStats").is_none());
 }
 
 #[test]
@@ -126,16 +123,33 @@ fn native_type_name_round_trips_through_lookup() {
     write_manifest(
         directory.path(),
         NATIVE_DATA_MANIFEST_FILE,
-        &native_manifest("mygame::WeaponStats", "WeaponStats", "mygame.weaponstats"),
+        &native_manifest("mygame::WeaponStats", "mygame::WeaponStats"),
     );
     let manifest = DataAssetManifest::load(directory.path()).unwrap();
 
     let type_names = manifest.type_names();
 
-    assert_eq!(type_names, ["mygame.weaponstats"]);
+    assert_eq!(type_names, ["mygame::WeaponStats"]);
     assert_eq!(
         manifest.lookup(&type_names[0]).unwrap().full_name,
         "mygame::WeaponStats"
+    );
+}
+
+#[test]
+fn a_native_type_named_after_a_managed_class_resolves_by_its_simple_name() {
+    let directory = tempfile::tempdir().unwrap();
+    write_manifest(
+        directory.path(),
+        NATIVE_DATA_MANIFEST_FILE,
+        &native_manifest("Game.Items.Weapon", "Weapon"),
+    );
+    let manifest = DataAssetManifest::load(directory.path()).unwrap();
+
+    assert_eq!(manifest.type_names(), ["Weapon"]);
+    assert_eq!(
+        manifest.lookup("Weapon").unwrap().full_name,
+        "Game.Items.Weapon"
     );
 }
 
@@ -155,7 +169,7 @@ fn managed_native_lookup_collision_is_a_hard_error() {
     write_manifest(
         directory.path(),
         NATIVE_DATA_MANIFEST_FILE,
-        &native_manifest("mygame::WeaponStats", "WeaponStats", "mygame.weaponstats"),
+        &native_manifest("Mods.WeaponStats", "WeaponStats"),
     );
 
     let error = DataAssetManifest::load(directory.path()).unwrap_err();
@@ -170,12 +184,12 @@ fn managed_native_lookup_collision_is_a_hard_error() {
             native_manifest: NATIVE_DATA_MANIFEST_FILE,
         } if key == "WeaponStats"
             && managed_type == "Game.Scripts.WeaponStats"
-            && native_type == "mygame::WeaponStats"
+            && native_type == "Mods.WeaponStats"
     ));
     let message = error.to_string();
     for expected in [
         "Game.Scripts.WeaponStats",
-        "mygame::WeaponStats",
+        "Mods.WeaponStats",
         DATA_MANIFEST_FILE,
         NATIVE_DATA_MANIFEST_FILE,
     ] {
@@ -214,7 +228,6 @@ fn parses_scalar_schema_and_looks_up_by_short_and_full_name() {
     let weapon = manifest.lookup("WeaponStatsData").unwrap();
     assert_eq!(weapon.full_name, "Game.Scripts.WeaponStatsData");
     assert_eq!(weapon.type_id, 12237972924346918120);
-    assert_eq!(weapon.catalog_id, None);
     let keys: Vec<&str> = weapon
         .fields
         .iter()

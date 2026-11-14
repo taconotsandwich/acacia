@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: ACASER002: '[Reference]' base 'Ability' has two implementations with one short name: 'FireDash' and 'IceDash'
+  --> tests/fixtures/scripting/fail/serializable_reference_short_name.rs:18:9
+   |
+18 |     Ice(IceDash),
+   |         ^^^^^^^ evaluation of `_::_` failed here

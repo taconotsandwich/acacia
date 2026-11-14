@@ -3,7 +3,7 @@
 //! `Default`-rendered defaults baked into the manifest.
 
 use acacia_binary::{Table, Value, binary_value::encode_table};
-use acacia_script_rs::FieldKind;
+use acacia_script_rs::{FieldContainer, FieldKind};
 use acacia_scripting_core::glam::Vec3;
 
 use super::{Collector, Holder, Mover, derived, id_of, load};
@@ -68,7 +68,7 @@ fn the_derive_emits_runtime_field_metadata() {
     let fields = holder.fields();
     let named: Vec<(&str, FieldKind, bool)> = fields
         .iter()
-        .map(|f| (f.name.as_str(), f.kind, f.list))
+        .map(|f| (f.name.as_str(), f.kind, f.container == FieldContainer::List))
         .collect();
     assert_eq!(
         named,
@@ -96,7 +96,7 @@ fn the_derive_stamps_list_fields_as_element_kind_plus_arity() {
     let named: Vec<(&str, FieldKind, bool)> = collector
         .fields()
         .iter()
-        .map(|f| (f.name.as_str(), f.kind, f.list))
+        .map(|f| (f.name.as_str(), f.kind, f.container == FieldContainer::List))
         .collect();
     assert_eq!(
         named,
@@ -206,7 +206,7 @@ fn the_derive_bakes_default_values_into_the_manifest() {
     // from an absent default.
     let collector = registry.get(id_of(&derived("Collector"))).unwrap();
     for field in collector.fields() {
-        let expected = if field.list {
+        let expected = if field.container == FieldContainer::List {
             Value::Array(Vec::new())
         } else {
             Value::String(String::new())

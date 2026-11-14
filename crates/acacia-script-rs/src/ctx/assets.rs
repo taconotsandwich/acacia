@@ -20,7 +20,7 @@
 //! every context, and a script's asset operation is an ordinary in-process
 //! indirect call into the image that owns the table.
 //!
-//! The seam names the twelve *operations* rather than forwarding an
+//! The seam names the thirteen *operations* rather than forwarding an
 //! `AssetOpError` or a `HandleState`, for the reason
 //! [`CommandSeam`](super::CommandSeam) names the five verbs rather than
 //! forwarding a `CoreCommand`: both of those types come from `acacia-loader`,
@@ -31,7 +31,7 @@
 //!
 //! # Why owned buffers cross as out-parameters
 //!
-//! Five entries answer with text or bytes, and none of them returns an owned
+//! Six entries answer with text or bytes, and none of them returns an owned
 //! `String` or `Vec<u8>`. The answer would be allocated in the image that owns
 //! the table and dropped in the image that called, so the buffer would be freed
 //! through allocator state that never allocated it. So the caller allocates and
@@ -62,12 +62,15 @@ use acacia_loader::HandleState;
 #[cfg(feature = "assets")]
 use acacia_scripting_core::assets::{
     AssetOpError, add_asset_ref, asset_path, binary_asset, handle_error_message, handle_progress,
-    handle_state, load_by_id, load_by_key, release_asset_handle, text_asset, type_name_for_id,
+    handle_state, load_by_id, load_by_key, raw_bytes, release_asset_handle, text_asset,
+    type_name_for_id,
 };
 
 mod ctx_api;
+mod data;
 mod handle;
 
+pub use data::DataError;
 pub use handle::AssetHandle;
 
 #[cfg(test)]
@@ -219,6 +222,9 @@ pub struct AssetSeam {
     type_name: fn(&World, AssetId, &mut String) -> Result<(), AssetError>,
     /// Replace the buffer with the first catalog key recorded for an asset id.
     path: fn(&World, AssetId, &mut String) -> Result<(), AssetError>,
+    /// Replace the buffer with the bytes an asset id is stored as, read without
+    /// a load or a handle.
+    raw_bytes: fn(&World, AssetId, &mut Vec<u8>) -> Result<(), AssetError>,
 }
 
 impl AssetSeam {
@@ -245,6 +251,7 @@ impl AssetSeam {
             text: |_, _| Err(AssetError::Unavailable),
             type_name: |_, _, _| Err(AssetError::Unavailable),
             path: |_, _, _| Err(AssetError::Unavailable),
+            raw_bytes: |_, _, _| Err(AssetError::Unavailable),
         }
     }
 
@@ -294,6 +301,12 @@ impl AssetSeam {
                 let path = asset_path(world, id).map_err(flatten)?;
                 out.clear();
                 out.push_str(&path);
+                Ok(())
+            },
+            raw_bytes: |world, id, out| {
+                let bytes = raw_bytes(world, id).map_err(flatten)?;
+                out.clear();
+                out.extend_from_slice(&bytes);
                 Ok(())
             },
         }
@@ -367,6 +380,17 @@ impl AssetSeam {
     /// Replace `out` with the first catalog key recorded for `id`.
     pub fn path(&self, world: &World, id: AssetId, out: &mut String) -> Result<(), AssetError> {
         (self.path)(world, id, out)
+    }
+
+    /// Replace `out` with the bytes `id` is stored as, read from its provider
+    /// without a load or a handle.
+    pub fn raw_bytes(
+        &self,
+        world: &World,
+        id: AssetId,
+        out: &mut Vec<u8>,
+    ) -> Result<(), AssetError> {
+        (self.raw_bytes)(world, id, out)
     }
 }
 

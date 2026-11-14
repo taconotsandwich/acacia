@@ -57,6 +57,7 @@ use glam::{Quat, Vec2, Vec3, Vec4};
 use acacia_binary::binary_value::decode_table;
 use acacia_binary::{Table, Value};
 
+mod nested;
 mod values;
 
 pub use values::AuthoredElement;
@@ -132,9 +133,10 @@ impl AuthoredScriptFields {
         self.fields.len()
     }
 
-    /// Whether `key` was authored.
+    /// Whether `key` was authored: under exactly `key`, or for a struct field
+    /// as one of its literal dotted member keys (`key.hp`).
     pub fn contains(&self, key: &str) -> bool {
-        self.fields.contains_key(key)
+        self.fields.contains_key(key) || self.dotted(key).next().is_some()
     }
 
     /// The key a renamed field is read from: `key` when it was authored, else the

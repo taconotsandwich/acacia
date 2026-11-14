@@ -244,6 +244,7 @@ dependencies = [
  "acacia-script-manifest",
  "acacia-script-rs-derive",
  "acacia-scripting-core",
+ "acacia-tree",
  "linkme",
  "serde_json",
  "uuid",
@@ -276,6 +277,19 @@ dependencies = [
  "serde_json",
  "thiserror",
  "tracing",
+ "uuid",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-tree"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-core",
+ "glam",
+ "libm",
+ "serde",
  "uuid",
  "xxhash-rust",
 ]
