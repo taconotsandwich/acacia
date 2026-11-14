@@ -96,5 +96,5 @@ _submit-run run:
         atomic "$CI_RUN/job.json" ci _job "$1"
         kube create -f "$CI_RUN/job.json"
     else
-        ci _podman "$1"
+        ci _container "$1"
     fi

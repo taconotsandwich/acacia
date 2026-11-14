@@ -1,5 +1,5 @@
 # Options: --source commit|worktree, --revision REF, --root PATH, --image DIGEST,
-# --backend kubernetes|podman, --tier NAME, --only FILTER, --artifact PATH,
+# --backend kubernetes|container, --tier NAME, --only FILTER, --artifact PATH,
 # --cpus N, --memory-mib N, --disk-mib N, --output-mib N, --jobs N, --deadline SECONDS,
 # --submission-deadline SECONDS, --iterations N, --cache-prefix PREFIX, --command ARGV...
 # Capture an immutable source snapshot and enqueue one verification workload.
@@ -42,7 +42,7 @@ _capture *args:
     done
     image_check "$image"; name_check "$name"
     [[ $mode == commit || $mode == worktree ]] || die "source must be commit or worktree"
-    jq -e --argjson config "$CI_CONFIG" '.backend == "kubernetes" or .backend == "podman"' <<<"$spec" >/dev/null || die "unknown backend"
+    jq -e --argjson config "$CI_CONFIG" '.backend == "kubernetes" or .backend == "container"' <<<"$spec" >/dev/null || die "unknown backend"
     jq -e --argjson config "$CI_CONFIG" '.cpus <= $config.cpus and .memory_mib <= $config.memory_mib and .jobs <= .cpus' <<<"$spec" >/dev/null || die "worker or verifier exceeds configured resources"
     jq -e '.output_mib <= .disk_mib' <<<"$spec" >/dev/null || die "output reservation exceeds the disk budget"
     mkdir -p "$CI_STATE/runs"

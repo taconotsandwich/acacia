@@ -15,22 +15,24 @@ _test-controller:
     trap cleanup EXIT
     mkdir -p "$temporary/bin" "$CI_STATE" "$CI_CONTROL_FIXTURE"
     atomic "$CI_STATE/config.json" jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",cpus:4,memory_mib:4096,max_runs:4}'
-    cat >"$temporary/bin/podman" <<'SH'
+    cat >"$temporary/bin/engine-stub" <<'SH'
     #!/usr/bin/env bash
     set -eu
-    name=${*: -1}; directory=$CI_CONTROL_FIXTURE/$name
-    [[ -d $directory ]] || exit 1
+    listing=false
+    if [[ "$1 $2" == 'container ls' ]]; then listing=true; name=${5#name=}; else name=${*: -1}; fi
+    directory=$CI_CONTROL_FIXTURE/$name
+    if [[ ! -d $directory ]]; then $listing; exit; fi
     mode=$(cat "$directory/mode")
     case "$1 $2" in
-        'container exists')
+        'container ls')
             if [[ $mode == lock ]]; then
                 if mkdir "$directory/first" 2>/dev/null; then
                     touch "$directory/entered"
                     until [[ -f $directory/release ]]; do sleep 0.02; done
                 fi
-                exit 1
+                exit 0
             fi
-            [[ ! -f $directory/removed ]] ;;
+            [[ -f $directory/removed ]] || printf '%s\n' "$name" ;;
         'container inspect') jq -n '[{Id:"container-fixture",Config:{Env:["ACACIA_ATTEMPT=attempt"],Labels:{"acacia.ci.owner":"fixture"}},State:{Status:"exited",Running:false,ExitCode:0}}]' ;;
         *)
             if [[ $1 == logs && $mode == logs || $1 == rm && $mode == remove ]]; then
@@ -43,7 +45,7 @@ _test-controller:
             ;;
     esac
     SH
-    chmod +x "$temporary/bin/podman"
+    engine_stub "$temporary/bin/engine-stub"
     export PATH="$temporary/bin:$PATH"
     check() { "$@" >/dev/null || die "controller assertion failed: $*"; }
     printf '#!/usr/bin/env bash\nexit 1\n' >"$temporary/bin/kind"
@@ -52,8 +54,8 @@ _test-controller:
     check jq -e --arg kind "$temporary/bin/kind" '.kind==$kind' "$temporary/fresh/config.json"
     fixture() {
         mkdir -p "$CI_STATE/runs/$1/input" "$CI_STATE/runs/$1/results/attempt" "$CI_CONTROL_FIXTURE/$1"
-        jq -n --arg id "$1" '{id:$id,backend:"podman",cpus:1,memory_mib:1024}' >"$CI_STATE/runs/$1/input/spec.json"
-        fixture_input "$1" podman
+        jq -n --arg id "$1" '{id:$id,backend:"container",cpus:1,memory_mib:1024}' >"$CI_STATE/runs/$1/input/spec.json"
+        fixture_input "$1" container
         fixture_result "$1"
         printf '{}\n' >"$CI_STATE/runs/$1/submitted.json"
         printf '%s\n' "$2" >"$CI_CONTROL_FIXTURE/$1/mode"

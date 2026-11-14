@@ -15,9 +15,16 @@ fixture_input() {
     seal_input "$directory/input"
 }
 
+# A stub engine answers under both names, whichever containers/engine picks.
+engine_stub() {
+    chmod +x "$1"
+    ln -s "${1##*/}" "${1%/*}/podman"
+    ln -s "${1##*/}" "${1%/*}/docker"
+}
+
 fixture_result() {
     local name=$1 attempt=${2:-attempt} outcome=${3:-passed} directory=$CI_STATE/runs/$1 contract
-    if [[ -f $directory/launch.json && $(jq -r .backend "$directory/input/spec.json") == podman ]]; then attempt=$(jq -r .execution_attempt "$directory/launch.json"); fi
+    if [[ -f $directory/launch.json && $(jq -r .backend "$directory/input/spec.json") == container ]]; then attempt=$(jq -r .execution_attempt "$directory/launch.json"); fi
     mkdir -p "$directory/results/$attempt"
     contract=$(jq -r .input_sha256 "$directory/contract.json")
     atomic "$directory/results/$attempt/started.json" jq -n --arg run "$name" --arg attempt "$attempt" --arg contract "$contract" '{schema:1,run:$run,attempt:$attempt,input_sha256:$contract,started:1}'

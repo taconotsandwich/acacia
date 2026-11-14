@@ -79,20 +79,23 @@ _job run:
           [{name:"output",emptyDir:{medium:"Memory",sizeLimit:"\($s.output_mib // 64)Mi"}}]}}}}'
 
 [private]
-_podman run:
+_container run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
     share=$(jq '.cpus/.jobs|floor' <<<"$CI_SPEC")
-    podman run -d --init --name "$1" --label "acacia.ci.owner=$CI_OWNER" --network kind \
-        --cpus "$(jq -r .cpus <<<"$CI_SPEC")" --memory "$(jq -r .memory_mib <<<"$CI_SPEC")m" --timeout "$(jq '.deadline+60' <<<"$CI_SPEC")" \
-        --read-only --read-only-tmpfs=false --security-opt label=disable --volume /root --volume /tmp --volume /var/tmp --volume /workspace --tmpfs /run \
+    # timeout kills the worker a minute past the deadline, and the container
+    # ends with it. just runs shebang recipes from XDG_RUNTIME_DIR under /run,
+    # which docker would mount noexec.
+    engine run -d --init --name "$1" --label "acacia.ci.owner=$CI_OWNER" --network kind \
+        --cpus "$(jq -r .cpus <<<"$CI_SPEC")" --memory "$(jq -r .memory_mib <<<"$CI_SPEC")m" \
+        --read-only --security-opt label=disable --volume /root --volume /tmp --volume /var/tmp --volume /workspace --tmpfs /run:rw,nosuid,nodev,exec \
         --tmpfs "/output:size=$(jq -r '.output_mib // 64' <<<"$CI_SPEC")m" --env ACACIA_OUTPUT=/output \
         --volume "$CI_RUN/input:/input:ro" --volume "$CI_RUN/results:/results" --env "ACACIA_ATTEMPT=$(jq -r .execution_attempt "$CI_RUN/launch.json")" --env "ACACIA_CONTRACT=$(jq -r .input_sha256 "$CI_RUN/contract.json")" \
-        --env RUSTC_WRAPPER=sccache --env SCCACHE_IDLE_TIMEOUT=0 --env "SCCACHE_REDIS_ENDPOINT=$(jq -r .podman_cache_endpoint <<<"$CI_CONFIG")" \
+        --env RUSTC_WRAPPER=sccache --env SCCACHE_IDLE_TIMEOUT=0 --env "SCCACHE_REDIS_ENDPOINT=$(jq -r .container_cache_endpoint <<<"$CI_CONFIG")" \
         --env "SCCACHE_REDIS_KEY_PREFIX=$(jq -r .cache_prefix <<<"$CI_SPEC")" --env CARGO_INCREMENTAL=0 \
         --env "CARGO_BUILD_JOBS=$share" --env "RUST_TEST_THREADS=$share" --env "NEXTEST_TEST_THREADS=$share" --workdir /input "$(jq -r .image <<<"$CI_SPEC")" \
-        bash /input/bootstrap just --tempdir /tmp --justfile /input/recipes/mod.just _worker
+        timeout --signal=KILL "$(jq '.deadline+60' <<<"$CI_SPEC")" bash /input/bootstrap just --tempdir /tmp --justfile /input/recipes/mod.just _worker
 
 [private]
 _start:

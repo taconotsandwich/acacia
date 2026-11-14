@@ -40,7 +40,7 @@ verify *args:
     done
     jq -e '(map(.started)|max) < (map(.finished)|min)' <<<"$windows" >/dev/null || die "independent workers did not overlap"
     record 'concurrent isolated workers share cached compilation' "$(jq -cn --args '$ARGS.positional' -- "${pair[@]}")"
-    for backend in kubernetes podman; do
+    for backend in kubernetes container; do
         record "$backend bounds collection and reconciles uncertain removal" "$(ci _verify-controller "$directory/source" "$backend" "$name")"
         record "$backend reconciles stalled submissions and preserves cancellation intent" "$(ci _verify-submission "$directory/source" "$backend" "$name")"
         record "$backend bounds stdout, stderr, detached and late pipe holders" "$(ci _verify-pipes "$directory/source" "$backend" "$name")"
@@ -71,7 +71,7 @@ verify *args:
     # Each submission exits before waiting. All three request the full worker
     # CPU budget, so the detached coordinator must serialize both backends.
     queued=()
-    for backend in kubernetes podman kubernetes; do
+    for backend in kubernetes container kubernetes; do
         queued+=("$(submit --backend "$backend" --cpus "$(jq -r .cpus <<<"$CI_CONFIG")" --command bash -c 'printf "queued worker\n"; sleep 8')")
     done
     ci drain

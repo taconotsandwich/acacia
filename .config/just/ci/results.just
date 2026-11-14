@@ -37,7 +37,7 @@ _observe run:
         elif ! jq -e 'all(.items[]; .status.phase == "Succeeded" or .status.phase == "Failed")' <<<"$pods" >/dev/null; then completed=false; fi
         runtime=$(jq -n --argjson job "${object:-null}" --argjson pods "$pods" '{job:$job,pods:$pods}')
     else
-        observation=$(ci _podman-observe "$1" "$CI_RUN/runtime-read.json")
+        observation=$(ci _container-observe "$1" "$CI_RUN/runtime-read.json")
         if [[ $(jq -r .state <<<"$observation") == unknown ]]; then
             jq -n --arg id "$1" --argjson attempts "$attempts" --argjson observation "$observation" \
                 '{id:$id,terminal:false,outcome:"unknown",reason:"runtime inspection failed; reservation retained",attempts:$attempts,runtime:{observation:$observation}}'
@@ -115,7 +115,7 @@ collect run:
         done < <(jq -r '.items[].metadata.name' <<<"$pods")
         atomic "$evidence/events.json" kube get events -n "$CI_NAMESPACE" -o json
     else
-        retained_log "$evidence/container.log" podman logs "$1" || true
+        retained_log "$evidence/container.log" engine logs "$1" || true
     fi
     files=$(inventory "$CI_RUN/results" | jq -s .) || die "cannot inventory results; retention refused"
     jq -e --argjson files "$files" '.attempt_inventory == ($files | map(select(.path|startswith("controller/")|not)))' <<<"$result" >/dev/null || die "attempt inventory changed before retention; reconcile again"
@@ -164,16 +164,16 @@ cleanup run:
         pods=$(kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json)
         [[ -z $object ]] && jq -e '.items|length == 0' <<<"$pods" >/dev/null || die "execution removal is not confirmed"
     else
-        observation=$(ci _podman-observe "$1" "$CI_RUN/runtime-read.json")
+        observation=$(ci _container-observe "$1" "$CI_RUN/runtime-read.json")
         [[ $(jq -r .state <<<"$observation") != unknown ]] || die "runtime inspection failed; cleanup and reservation retained"
         if [[ $(jq -r .state <<<"$observation") == present ]]; then
             owned "$(jq -r '.container.Config.Labels["acacia.ci.owner"]' <<<"$observation")"
             [[ $(jq -r .container.Id <<<"$observation") == "$(jq -r .container_id "$CI_RUN/results/controller/execution.json")" ]] || die "container identity changed after retention"
             jq -e '.container.State.Running == false' <<<"$observation" >/dev/null || die "refusing to remove a running worker"
             code=0
-            podman rm --volumes "$1" >&2 || code=$?
+            engine rm --volumes "$1" >&2 || code=$?
             atomic "$CI_RUN/removal.json" jq -n --argjson code "$code" '{exit_code:$code,state:"reconciling"}'
-            observation=$(ci _podman-observe "$1" "$CI_RUN/runtime-read.json")
+            observation=$(ci _container-observe "$1" "$CI_RUN/runtime-read.json")
             [[ $(jq -r .state <<<"$observation") == absent ]] || die "removal outcome is uncertain; reservation retained"
         fi
     fi
@@ -212,7 +212,7 @@ cancel run:
         kube delete job "$1" -n "$CI_NAMESPACE" --ignore-not-found --cascade=foreground --wait=false >&2
         while IFS= read -r name; do kube delete pod "$name" -n "$CI_NAMESPACE" --ignore-not-found --wait=false >&2; done < <(jq -r '.items[].metadata.name' "$CI_RUN/results/controller/cancel-pods.json")
     else
-        ACACIA_CI_HOST_TIMEOUT=${ACACIA_CI_HOST_TIMEOUT:-30} podman stop --time 20 "$1" >&2
+        ACACIA_CI_HOST_TIMEOUT=${ACACIA_CI_HOST_TIMEOUT:-30} engine stop --time 20 "$1" >&2
     fi
     flock -u 6
     ci status "$1"

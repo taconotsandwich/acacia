@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Shared headless setup for Podman and Kubernetes. The caller supplies a
-# writable HOME (seeded from the image), /run, /tmp and /var/tmp. Session-only
-# services live in acacia-session; neither path launches another container.
+# Shared headless setup for the container and Kubernetes backends. The caller
+# supplies a writable HOME (seeded from the image), /run, /tmp and /var/tmp.
+# Session-only services live in acacia-session; neither path launches another
+# container.
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 0700 "$XDG_RUNTIME_DIR"

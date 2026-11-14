@@ -9,18 +9,19 @@ _test-runtime:
     CI_STATE=$ACACIA_CI_STATE
     mkdir -p "$temporary/bin" "$CI_STATE/runs/worker/input" "$CI_STATE/runs/worker/results"
     jq -n '{owner:"fixture",cpus:1,memory_mib:1024,max_runs:1}' >"$CI_STATE/config.json"
-    jq -n '{id:"worker",backend:"podman",cpus:1,memory_mib:1024}' >"$CI_STATE/runs/worker/input/spec.json"
-    fixture_input worker podman
+    jq -n '{id:"worker",backend:"container",cpus:1,memory_mib:1024}' >"$CI_STATE/runs/worker/input/spec.json"
+    fixture_input worker container
     printf '{}\n' >"$CI_STATE/runs/worker/submitted.json"
-    cat >"$temporary/bin/podman" <<'SH'
+    cat >"$temporary/bin/engine-stub" <<'SH'
     #!/usr/bin/env bash
     set -eu
     mode=$(cat "$CI_RUNTIME_FIXTURE/mode")
     printf '%s\n' "$*" >>"$CI_RUNTIME_FIXTURE/calls"
     case "$1 $2" in
-        'container exists')
-            if [[ $mode == storage-error ]]; then echo 'storage access denied' >&2; exit 125; fi
-            [[ $mode != absent ]] || exit 1 ;;
+        'container ls')
+            if [[ $mode == storage-error ]]; then echo 'storage access denied' >&2; exit 1; fi
+            echo worker-other
+            [[ $mode == absent ]] || echo worker ;;
         'container inspect')
             if [[ $mode == inspect-error ]]; then echo 'inspection connection lost' >&2; exit 125; fi
             jq -n --arg mode "$mode" '[{Id:"container-worker",Config:{Env:["ACACIA_ATTEMPT=attempt"],Labels:{"acacia.ci.owner":"fixture"}},State:{Running:($mode == "running"),Status:(if $mode == "running" then "running" else "exited" end),ExitCode:0,OOMKilled:false}}]' ;;
@@ -30,7 +31,7 @@ _test-runtime:
         *) exit 125 ;;
     esac
     SH
-    chmod +x "$temporary/bin/podman"
+    engine_stub "$temporary/bin/engine-stub"
     export PATH="$temporary/bin:$PATH"
     directory=$CI_STATE/runs/worker
     check() { "$@" >/dev/null || die "runtime assertion failed: $*"; }

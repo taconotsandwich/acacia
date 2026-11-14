@@ -5,7 +5,7 @@ benchmark run:
     config; run_dir "$1"
     name=$(identity bench); path=$CI_STATE/benchmarks/$name.json
     jq -n --arg id "$name" --arg source "$1" '{id:$id,source_run:$source,runs:[],complete:false}' | atomic "$path"
-    for backend in podman kubernetes; do
+    for backend in container kubernetes; do
         prefix=$name-$backend
         for temperature in cold-worker shared-cache-worker; do
             spec=$(ci _repeat "$1" "$backend" "$prefix" 2)
