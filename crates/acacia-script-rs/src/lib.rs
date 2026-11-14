@@ -203,8 +203,9 @@ pub use callbacks::{
 };
 pub use ctx::{
     AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, DataError, EventIds,
-    EventStream, NodeAsset, PersistenceError, PersistenceSeam, ResourceIds, SaveSlot, ScriptCtx,
-    ScriptSeams, SpawnOptions, SpawnPlacement, StoredSave,
+    EventStream, NodeAsset, OptionsStore, PersistenceError, PersistenceSeam, ResourceIds,
+    SaveMetadata, SaveSlot, Saves, ScriptCtx, ScriptSeams, SpawnOptions, SpawnPlacement,
+    StoreError, StoredSave,
 };
 pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};
 pub use identity::{CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR, ScriptName, ScriptNameError};

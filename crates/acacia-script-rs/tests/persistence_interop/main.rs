@@ -5,6 +5,9 @@
 
 #![forbid(unsafe_code)]
 
+#[path = "../tree_interop/golden.rs"]
+mod golden;
+mod scripts;
 mod seam;
 
 use std::path::Path;
