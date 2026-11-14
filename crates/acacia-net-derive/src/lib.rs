@@ -24,6 +24,7 @@ use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, parse_macro_input};
 
+mod net_serializable;
 mod net_wire;
 mod network_methods;
 
@@ -37,6 +38,21 @@ mod network_methods;
 pub fn derive_net_wire(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     net_wire::expand(input)
+        .unwrap_or_else(|error| error.to_compile_error())
+        .into()
+}
+
+/// Derive the wire impls of a struct that writes and reads itself through a
+/// hand-written `NetSerializable` impl, as a C# `INetSerializable` struct
+/// does. The derive writes the serde impls; do not also derive `Serialize`
+/// or `Deserialize`.
+///
+/// `#[net_serializable(name = "...")]` gives the C# type's full name, which
+/// the RPC signature names; the Rust path names it otherwise.
+#[proc_macro_derive(NetSerializable, attributes(net_serializable))]
+pub fn derive_net_serializable(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    net_serializable::expand(input)
         .unwrap_or_else(|error| error.to_compile_error())
         .into()
 }

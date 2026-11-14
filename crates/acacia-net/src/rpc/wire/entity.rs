@@ -29,26 +29,37 @@ text_types! { EntityRef = "entityref"; }
 
 const OUTSIDE: &str = "an EntityRef is encoded and decoded only as an RPC argument";
 
+impl EntityRef {
+    /// The network id the entity travels as in the encode pass running on
+    /// this thread.
+    pub(crate) fn send(self) -> Result<Option<NetworkEntityId>, &'static str> {
+        match self.0 {
+            None => Ok(None),
+            Some(entity) => meet(&SENDING, entity).ok_or(OUTSIDE),
+        }
+    }
+
+    /// The entity a received network id names in the decode pass running on
+    /// this thread.
+    pub(crate) fn receive(id: Option<NetworkEntityId>) -> Result<Self, &'static str> {
+        match id {
+            None => Ok(Self(None)),
+            Some(id) => meet(&RECEIVING, id).map(Self).ok_or(OUTSIDE),
+        }
+    }
+}
+
 impl Serialize for EntityRef {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let id = match self.0 {
-            None => None,
-            Some(entity) => {
-                meet(&SENDING, entity).ok_or_else(|| <S::Error as ser::Error>::custom(OUTSIDE))?
-            }
-        };
+        let id = self.send().map_err(<S::Error as ser::Error>::custom)?;
         id.serialize(serializer)
     }
 }
 
 impl<'de> Deserialize<'de> for EntityRef {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match Option::<NetworkEntityId>::deserialize(deserializer)? {
-            None => Ok(Self(None)),
-            Some(id) => meet(&RECEIVING, id)
-                .map(Self)
-                .ok_or_else(|| <D::Error as de::Error>::custom(OUTSIDE)),
-        }
+        let id = Option::<NetworkEntityId>::deserialize(deserializer)?;
+        Self::receive(id).map_err(<D::Error as de::Error>::custom)
     }
 }
 

@@ -13,7 +13,7 @@ namespace Acacia.Engine.Tests;
 /// fixed arrays of <c>u8</c>, <c>i32</c> and <c>f32</c>, so the engine and
 /// framework value types read and write the bytes their Rust mirrors do.
 /// </summary>
-public class NetworkingWireFormTests
+public partial class NetworkingWireFormTests
 {
     private static readonly AssetId IconId = new(Guid.Parse("5f0c1e2d-3b4a-4c5d-8e6f-708192a3b4c5"));
 

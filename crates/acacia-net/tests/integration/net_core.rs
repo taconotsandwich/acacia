@@ -45,3 +45,5 @@ struct ConflictMsg {
 mod codec;
 mod lifecycle;
 mod loopback;
+#[cfg(feature = "native-script-replication")]
+mod net_serializable;

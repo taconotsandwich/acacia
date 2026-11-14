@@ -18,6 +18,8 @@
 //! Additional compactness gains live in the replication delta encoder (W4),
 //! not here.
 
+use std::cell::Cell;
+
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -136,6 +138,80 @@ pub(crate) fn decode_internal_control(
     Ok(Some(InternalControlFrame::AssignClientId(client_id)))
 }
 
+thread_local! {
+    /// The bytes left in the innermost decode this thread runs through
+    /// [`take_tracked`]; 0 outside one.
+    static REMAINING: Cell<usize> = const { Cell::new(0) };
+}
+
+/// The bytes left in the decode this thread is running, by which a
+/// hand-written codec bounds a sequence before it allocates; 0 outside the
+/// decode helpers here.
+#[cfg(feature = "native-script-replication")]
+pub(crate) fn decode_remaining() -> usize {
+    REMAINING.get()
+}
+
+/// A postcard input that publishes how many bytes it has left as it reads,
+/// and hands the outer decode's count back when it ends.
+struct Tracked<'de> {
+    bytes: &'de [u8],
+    outer: usize,
+}
+
+impl<'de> Tracked<'de> {
+    fn new(bytes: &'de [u8]) -> Self {
+        Self {
+            bytes,
+            outer: REMAINING.replace(bytes.len()),
+        }
+    }
+
+    fn take(&mut self, count: usize) -> postcard::Result<&'de [u8]> {
+        let (taken, rest) = self
+            .bytes
+            .split_at_checked(count)
+            .ok_or(postcard::Error::DeserializeUnexpectedEnd)?;
+        self.bytes = rest;
+        REMAINING.set(rest.len());
+        Ok(taken)
+    }
+}
+
+impl Drop for Tracked<'_> {
+    fn drop(&mut self) {
+        REMAINING.set(self.outer);
+    }
+}
+
+impl<'de> postcard::de_flavors::Flavor<'de> for Tracked<'de> {
+    type Remainder = &'de [u8];
+    type Source = &'de [u8];
+
+    fn pop(&mut self) -> postcard::Result<u8> {
+        Ok(self.take(1)?[0])
+    }
+
+    fn size_hint(&self) -> Option<usize> {
+        Some(self.bytes.len())
+    }
+
+    fn try_take_n(&mut self, count: usize) -> postcard::Result<&'de [u8]> {
+        self.take(count)
+    }
+
+    fn finalize(self) -> postcard::Result<&'de [u8]> {
+        Ok(self.bytes)
+    }
+}
+
+/// `postcard::take_from_bytes`, publishing the bytes left as it reads.
+fn take_tracked<'de, T: Deserialize<'de>>(bytes: &'de [u8]) -> postcard::Result<(T, &'de [u8])> {
+    let mut deserializer = postcard::Deserializer::from_flavor(Tracked::new(bytes));
+    let value = T::deserialize(&mut deserializer)?;
+    Ok((value, deserializer.finalize()?))
+}
+
 /// Decode one value from `bytes`, tolerating trailing bytes.
 ///
 /// The explicit length check is the decode budget. Postcard reads varint
@@ -149,7 +225,7 @@ pub fn decode_bounded<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, NetError> 
             bytes.len()
         )));
     }
-    postcard::take_from_bytes(bytes)
+    take_tracked(bytes)
         .map(|(value, _)| value)
         .map_err(|error| NetError::Codec(error.to_string()))
 }
@@ -166,7 +242,7 @@ pub fn decode_bounded_str<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, String
             bytes.len()
         ));
     }
-    postcard::take_from_bytes(bytes)
+    take_tracked(bytes)
         .map(|(value, _)| value)
         .map_err(|error| error.to_string())
 }
@@ -181,7 +257,7 @@ pub fn take_bounded_str<T: DeserializeOwned>(cursor: &mut &[u8]) -> Result<T, St
             cursor.len()
         ));
     }
-    let (value, rest) = postcard::take_from_bytes(cursor).map_err(|error| error.to_string())?;
+    let (value, rest) = take_tracked(cursor).map_err(|error| error.to_string())?;
     *cursor = rest;
     Ok(value)
 }
