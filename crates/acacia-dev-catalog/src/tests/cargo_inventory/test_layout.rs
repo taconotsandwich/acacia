@@ -108,7 +108,14 @@ fn unit_tests_are_modules_under_src_tests() {
             violations.push(format!("{relative}: a tests/ folder inside src/tests/"));
         }
     }
-    let roots = source_modules::workspace_roots(&root).unwrap();
+    let mut roots = source_modules::workspace_roots(&root).unwrap();
+    // Fixture packages outside the workspace wire their own files too.
+    let fixture_roots = files
+        .iter()
+        .map(PathBuf::from)
+        .filter(|path| !roots.contains(path) && is_default_package_root(&root, path))
+        .collect::<Vec<_>>();
+    roots.extend(fixture_roots);
     let tree = source_modules::walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok());
     violations.extend(tree.errors);
     for wiring in &tree.wiring {
@@ -193,6 +200,16 @@ fn split_crate_source(relative: &str) -> Option<(&str, &str)> {
     let rest = relative.strip_prefix("crates/")?;
     let (name, inside) = rest.split_once("/src/")?;
     (!name.contains('/')).then(|| (&relative[..("crates/".len() + name.len())], inside))
+}
+
+// Whether `path` is the `src/lib.rs` or `src/main.rs` beside a package's
+// `Cargo.toml`, a root Cargo picks without a target table naming it.
+fn is_default_package_root(root: &Path, path: &Path) -> bool {
+    let Some(package) = path.parent().and_then(Path::parent) else {
+        return false;
+    };
+    (path.ends_with("src/lib.rs") || path.ends_with("src/main.rs"))
+        && root.join(package).join("Cargo.toml").is_file()
 }
 
 // Whether a file lies under some crate's `src/tests/`.
