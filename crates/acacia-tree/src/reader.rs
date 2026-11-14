@@ -27,7 +27,7 @@ pub const DATA_TYPE_KEY: &str = "type";
 /// One read over the tree rooted at `root`, with the reference objects read so far.
 #[derive(Debug)]
 pub struct TreeReader<'a> {
-    mode: LoadMode,
+    pub(crate) mode: LoadMode,
     data_asset: bool,
     #[cfg_attr(not(feature = "std"), allow(dead_code))]
     pub(crate) graph: ReferenceGraph<'a>,

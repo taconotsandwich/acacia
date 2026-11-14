@@ -20,6 +20,7 @@ mod references;
 #[cfg(feature = "std")]
 mod shared;
 pub mod text;
+mod upgrade;
 mod values;
 mod writer;
 
@@ -43,6 +44,7 @@ pub use reader::{
 pub use references::{Implementation, TreeReference};
 #[cfg(feature = "std")]
 pub use shared::Shared;
+pub use upgrade::{SerializationCallbacks, StoredFields, Upgradable};
 pub use writer::{
     ID_KEY, MAX_DEPTH, NULL_KEY, REF_KEY, TYPE_KEY, TreeWriter, VERSION_KEY, identify,
     index_segment, is_null, key_of, key_segment, null, reference, sort_set, version,
@@ -92,6 +94,21 @@ pub fn read_table_into<T: TreeObject>(
     mode: LoadMode,
 ) -> Result<(), TreeError> {
     let mut reader = TreeReader::new(mode, table, false);
+    target.read_fields(&mut reader, table, 0)
+}
+
+/// A new data asset read from its tree, starting from its default. A data asset reads
+/// Strict, holds a tree that shares no object, and names a reference implementation with
+/// `type`; `table` is the asset's fields, without the root `type` that names the asset.
+pub fn read_data_asset<T: TreeObject>(table: &Table) -> Result<T, TreeError> {
+    let mut value = T::default();
+    read_data_asset_into(table, &mut value)?;
+    Ok(value)
+}
+
+/// Reads a data asset's tree into `target`, as [`read_data_asset`] does.
+pub fn read_data_asset_into<T: TreeObject>(table: &Table, target: &mut T) -> Result<(), TreeError> {
+    let mut reader = TreeReader::new(LoadMode::Strict, table, true);
     target.read_fields(&mut reader, table, 0)
 }
 

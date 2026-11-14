@@ -2,8 +2,12 @@
 //! written by hand-written mirrors of the managed test types: the same bytes both ways and
 //! the same Strict error paths.
 
+mod callbacks;
 mod collections;
+mod data_asset;
 mod leaves;
 mod references;
 mod support;
 mod types;
+mod upgrade_references;
+mod versions;

@@ -16,6 +16,7 @@ use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::collections::btree_map::Entry;
 use alloc::format;
+use alloc::vec::Vec;
 use core::any::Any;
 
 /// One implementation of a reference contract, by the names a stored object may give it.
@@ -83,12 +84,13 @@ struct Registered<'a> {
     source: &'a Table,
 }
 
-/// The reference objects one read has built, by `$id`, and, once a `$ref` comes before its
-/// object, every table in the tree that holds an `$id`.
+/// The reference objects one read has built, by `$id` and in the order it built them, and,
+/// once a `$ref` comes before its object, every table in the tree that holds an `$id`.
 #[derive(Debug)]
 pub(crate) struct ReferenceGraph<'a> {
     root: &'a Table,
     objects: BTreeMap<i64, Registered<'a>>,
+    order: Vec<i64>,
     sites: Option<BTreeMap<i64, &'a Table>>,
 }
 
@@ -97,7 +99,20 @@ impl<'a> ReferenceGraph<'a> {
         Self {
             root,
             objects: BTreeMap::new(),
+            order: Vec::new(),
             sites: None,
+        }
+    }
+
+    /// How many objects the read has built.
+    pub(crate) fn count(&self) -> usize {
+        self.order.len()
+    }
+
+    /// Forgets the objects built after the first `count`, which a failed read built.
+    pub(crate) fn rollback(&mut self, count: usize) {
+        for id in self.order.drain(count.min(self.order.len())..) {
+            self.objects.remove(&id);
         }
     }
 
@@ -247,6 +262,7 @@ impl<'a> TreeReader<'a> {
         match self.graph.objects.entry(id) {
             Entry::Occupied(_) => Err(TreeError::new(format!("'$id' {id} appears twice."))),
             Entry::Vacant(slot) => {
+                self.graph.order.push(id);
                 slot.insert(Registered {
                     value: Box::new(value),
                     type_name,

@@ -7,12 +7,12 @@ use acacia_tree::{
 };
 use std::collections::{HashMap, HashSet};
 
-type Ability = Shared<ITreeAbility>;
+pub type Ability = Shared<ITreeAbility>;
 
 /// The managed `TreeDash : ITreeAbility`.
 #[derive(Debug, PartialEq)]
-struct TreeDash {
-    distance: f32,
+pub struct TreeDash {
+    pub distance: f32,
 }
 
 impl Default for TreeDash {
@@ -25,16 +25,16 @@ tree_object!(TreeDash, "Acacia.Engine.Tests.TreeDash", [distance]);
 
 /// The managed `TreeChain : ITreeAbility`, whose `next` may point back along the chain.
 #[derive(Debug, Default)]
-struct TreeChain {
-    label: String,
-    next: Option<Ability>,
+pub struct TreeChain {
+    pub label: String,
+    pub next: Option<Ability>,
 }
 
 tree_object!(TreeChain, "Acacia.Engine.Tests.TreeChain", [label, next]);
 
 /// The managed `TreeLink : ITreeAbility`, whose set may hold a link that holds it back.
 #[derive(Debug, Default)]
-struct TreeLink {
+pub struct TreeLink {
     label: String,
     links: HashSet<Ability>,
 }
@@ -43,7 +43,7 @@ tree_object!(TreeLink, "Acacia.Engine.Tests.TreeLink", [label, links]);
 
 /// The managed `ITreeAbility` contract.
 #[derive(Debug)]
-enum ITreeAbility {
+pub enum ITreeAbility {
     Dash(TreeDash),
     Chain(TreeChain),
     Link(TreeLink),

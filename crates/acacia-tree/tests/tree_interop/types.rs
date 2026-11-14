@@ -74,3 +74,26 @@ impl Default for TreeStats {
 }
 
 tree_object!(TreeStats, "Acacia.Engine.Tests.TreeStats", [health, speed]);
+
+/// The managed `TreeQuiet`, whose callbacks are the default ones, which do nothing.
+#[derive(Debug, PartialEq)]
+pub struct TreeQuiet {
+    pub value: i32,
+}
+
+impl Default for TreeQuiet {
+    fn default() -> Self {
+        Self { value: 1 }
+    }
+}
+
+impl acacia_tree::SerializationCallbacks for TreeQuiet {}
+
+tree_object!(
+    TreeQuiet,
+    "Acacia.Engine.Tests.TreeQuiet",
+    version = 1,
+    upgrade = false,
+    callbacks = true,
+    [value]
+);
