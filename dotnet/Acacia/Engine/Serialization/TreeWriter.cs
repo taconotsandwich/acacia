@@ -31,11 +31,19 @@ public sealed class TreeWriter
     /// <summary>The deepest object nesting a write follows; a by-value cycle stops here.</summary>
     private const int MaxObjectDepth = BinaryValueReader.MaxDepth;
 
-    private readonly Dictionary<object, long> _ids = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<object, long> _ids;
     private int _depth;
 
     internal TreeWriter()
     {
+        _ids = new Dictionary<object, long>(ReferenceEqualityComparer.Instance);
+    }
+
+    /// <summary>A write that starts where <paramref name="current"/> stands: same ids, same depth.</summary>
+    private TreeWriter(TreeWriter current)
+    {
+        _ids = new Dictionary<object, long>(current._ids, ReferenceEqualityComparer.Instance);
+        _depth = current._depth;
     }
 
     /// <summary>Runs <see cref="ISerializationCallbacks.OnBeforeSave"/> on the value about to be written, in place.</summary>
@@ -127,8 +135,9 @@ public sealed class TreeWriter
     /// The elements of a set of <c>[Reference]</c> objects in the order they are written, so
     /// two sets of equal objects write the same bytes whatever order they were added in.
     /// Objects already written come first, by id; the rest follow by the bytes each one
-    /// writes alone, which runs its <c>OnBeforeSave</c> once more. Equal bytes keep the
-    /// set's order.
+    /// would write next, which runs its <c>OnBeforeSave</c> once more. An object the write
+    /// is inside of is a <c>$ref</c> there, so a set in a cycle orders without writing the
+    /// cycle again. Equal bytes keep the set's order.
     /// </summary>
     public List<T> OrderReferenceSet<T>(IReadOnlyCollection<T> set, Func<T, TreeWriter, object> write)
     {
@@ -138,7 +147,7 @@ public sealed class TreeWriter
             int index = keyed.Count;
             keyed.Add(item is not null && TryGetId(item, out long id)
                 ? (id, [], index, item)
-                : (long.MaxValue, WrittenAlone(item, write, index), index, item));
+                : (long.MaxValue, WrittenNext(item, write, index), index, item));
         }
 
         keyed.Sort(static (left, right) =>
@@ -151,14 +160,14 @@ public sealed class TreeWriter
         return keyed.ConvertAll(static entry => entry.Item);
     }
 
-    private static byte[] WrittenAlone<T>(T item, Func<T, TreeWriter, object> write, int index)
+    private byte[] WrittenNext<T>(T item, Func<T, TreeWriter, object> write, int index)
     {
         if (item is null)
             return [];
         object tree;
         try
         {
-            tree = write(item, new TreeWriter());
+            tree = write(item, new TreeWriter(this));
         }
         catch (Exception e) when (IsValueError(e))
         {

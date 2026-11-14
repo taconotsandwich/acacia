@@ -141,6 +141,58 @@ public partial class SerializationGoldenTests
     }
 
     [Fact]
+    public void TreeReferenceSetCycle_MatchesTheFixture()
+    {
+        static TreeAbilitySet Linked(bool reversed)
+        {
+            var left = new TreeLink { label = "left" };
+            var right = new TreeLink { label = "right" };
+            var dash = new TreeDash { distance = 1f };
+            left.links.Add(right);
+            var value = new TreeAbilitySet();
+            if (reversed)
+            {
+                right.links.Add(left);
+                right.links.Add(dash);
+                value.set.Add(left);
+                value.set.Add(right);
+            }
+            else
+            {
+                right.links.Add(dash);
+                right.links.Add(left);
+                value.set.Add(right);
+                value.set.Add(left);
+            }
+
+            return value;
+        }
+
+        byte[] fixture = SerializationFixtures.AssertBytes(
+            "aval/tree/reference_set_cycle.aval", TreeSerializer.Write(Linked(reversed: false)));
+
+        // Each element orders by the bytes it would write next, where an object the write is
+        // inside of is a $ref: "left" sorts before "right", and inside "right" the written
+        // "left" comes before the unwritten dash.
+        const string LinkType = "Acacia.Engine.Tests.TreeLink";
+        Dictionary<string, object> table = BinaryValueReader.DecodeTable(fixture);
+        Dictionary<string, object> right = Table(
+            ("$id", 2L), ("$type", LinkType), ("label", "right"), ("links", Items(
+                TreeRef(1),
+                Table(("$id", 3L), ("$type", "Acacia.Engine.Tests.TreeDash"), ("distance", 1.0)))));
+        Assert.Equal(
+            Items(Table(("$id", 1L), ("$type", LinkType), ("label", "left"), ("links", Items(right))), TreeRef(2)),
+            table["set"]);
+        AssertRewritesTo(fixture, Linked(reversed: true));
+
+        TreeAbilitySet copy = TreeSerializer.Read<TreeAbilitySet>(fixture, TreeLoadMode.Strict);
+        var copyLeft = Assert.IsType<TreeLink>(copy.set.First());
+        var copyRight = Assert.IsType<TreeLink>(Assert.Single(copyLeft.links));
+        Assert.Contains(copyLeft, copyRight.links);
+        AssertRewritesTo(fixture, copy);
+    }
+
+    [Fact]
     public void TreeCallbacks_MatchTheFixture()
     {
         var inventory = new TreeInventory { items = new List<string> { "sword", "shield" } };

@@ -134,6 +134,14 @@ public sealed class TreeChain : ITreeAbility
     [Reference] public ITreeAbility? next;
 }
 
+/// <summary>Links to other abilities through a set, so two links may hold each other.</summary>
+[Serializable]
+public sealed class TreeLink : ITreeAbility
+{
+    public string label = "";
+    [Reference] public HashSet<ITreeAbility> links = new();
+}
+
 /// <summary>Not <c>[Serializable]</c>, so no <c>[Reference]</c> field may hold it.</summary>
 public sealed class TreeBlink : ITreeAbility
 {
