@@ -71,6 +71,40 @@ fn immediate_success_exits_once_before_the_parent_continues() {
 }
 
 #[test]
+fn a_running_task_that_succeeds_exits_once_with_its_status() {
+    let mut driver = Driver::new(sequence_graph());
+    assert_eq!(driver.tick(), LayerStatus::Running);
+    driver.take_trace();
+
+    driver.succeeding_tasks = vec!["First"];
+    assert_eq!(driver.tick(), LayerStatus::Running);
+
+    assert_eq!(
+        driver.take_trace(),
+        ["task:First", "exited:First:Completed", "task:Second"]
+    );
+    assert_eq!(driver.exits.len(), 1);
+    assert_eq!(driver.exits[0].status, LayerStatus::Success);
+}
+
+#[test]
+fn a_failing_task_exits_once_and_fails_its_parent() {
+    let mut driver = Driver::new(sequence_graph());
+    assert_eq!(driver.tick(), LayerStatus::Running);
+    driver.take_trace();
+
+    driver.failing_tasks = vec!["First"];
+    assert_eq!(driver.tick(), LayerStatus::Failure);
+
+    assert_eq!(
+        driver.take_trace(),
+        ["task:First", "exited:First:Completed"]
+    );
+    assert_eq!(driver.exits.len(), 1);
+    assert_eq!(driver.exits[0].status, LayerStatus::Failure);
+}
+
+#[test]
 fn tasks_that_never_started_receive_no_exit() {
     let mut driver = Driver::new(sequence_graph());
     driver.tick();

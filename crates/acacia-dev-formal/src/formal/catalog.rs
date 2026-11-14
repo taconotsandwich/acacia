@@ -26,6 +26,10 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "deterministic acceptance contracts",
     },
     DomainDefinition {
+        id: "behavior",
+        subject: "behavior lifecycle contracts",
+    },
+    DomainDefinition {
         id: "breadth",
         subject: "workspace breadth contracts",
     },

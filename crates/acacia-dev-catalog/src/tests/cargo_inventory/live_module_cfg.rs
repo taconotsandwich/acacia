@@ -352,6 +352,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-script-cs",
                 "script_lifecycle",
+                "behavior_lifecycle",
+                "+acacia-behavior",
+            ),
+            (
+                "acacia-script-cs",
+                "script_lifecycle",
                 "network",
                 "+acacia-networking",
             ),

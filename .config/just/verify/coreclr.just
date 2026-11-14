@@ -42,7 +42,7 @@ coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration managed_and_native_scripts_run_in_one_session -- --ignored --exact
 
 # Behavior inspection in a running CoreCLR Play session
-[group("coreclr"), group("dev-only-host")]
+[group("behavior"), group("coreclr"), group("dev-only-host")]
 [metadata("id=coreclr.behavior-inspection", "timeout=1200", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]

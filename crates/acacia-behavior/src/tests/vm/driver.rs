@@ -13,6 +13,7 @@ pub(super) struct Driver {
     pub(super) vm: BehaviorVm,
     pub(super) true_conditions: Vec<&'static str>,
     pub(super) succeeding_tasks: Vec<&'static str>,
+    pub(super) failing_tasks: Vec<&'static str>,
     pub(super) trace: Vec<String>,
     pub(super) exits: Vec<TaskExit>,
     pub(super) tasks: Vec<(String, ExecutionId, bool)>,
@@ -27,6 +28,7 @@ impl Driver {
             vm: BehaviorVm::new(BehaviorGraph::from_runtime_bytes(&bytes).expect("test graph")),
             true_conditions: Vec::new(),
             succeeding_tasks: Vec::new(),
+            failing_tasks: Vec::new(),
             trace: Vec::new(),
             exits: Vec::new(),
             tasks: Vec::new(),
@@ -84,7 +86,9 @@ impl Driver {
                             self.tasks
                                 .push((name.clone(), execution, request.just_entered));
                             self.task_deltas.push(self.vm.evaluation_delta());
-                            LeafResult::Task(if self.succeeding_tasks.contains(&name.as_str()) {
+                            LeafResult::Task(if self.failing_tasks.contains(&name.as_str()) {
+                                LayerStatus::Failure
+                            } else if self.succeeding_tasks.contains(&name.as_str()) {
                                 LayerStatus::Success
                             } else {
                                 LayerStatus::Running
