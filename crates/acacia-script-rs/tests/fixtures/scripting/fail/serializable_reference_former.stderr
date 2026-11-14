@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: ACASER003: a `formerly_named` name of 'Blink' is already used by another implementation of 'Ability'
+  --> tests/fixtures/scripting/fail/serializable_reference_former.rs:18:11
+   |
+18 |     Blink(Blink),
+   |           ^^^^^ evaluation of `_::_` failed here

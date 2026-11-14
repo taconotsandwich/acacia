@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: ACASER004: 'type' is a reserved key in data assets; '[Reference]' implementations cannot have a field named 'type', and 'Dash' has one
+  --> tests/fixtures/scripting/fail/serializable_reference_type_field.rs:11:10
+   |
+11 |     Dash(Dash),
+   |          ^^^^ evaluation of `_::_` failed here

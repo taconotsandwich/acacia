@@ -1,13 +1,15 @@
-//! `#[serializable]`: the value-tree codec of a struct or unit enum, with the rules of the
-//! managed `[Serializable]` generator, so one logical type reads and writes the same tree
-//! from Rust and C#.
+//! `#[serializable]`: the value-tree codec of a struct, a unit enum or a reference contract,
+//! with the rules of the managed `[Serializable]` generator, so one logical type reads and
+//! writes the same tree from Rust and C#.
 //!
 //! A struct stores its fields under their keys in UTF-8 key order, writes `$version` when
 //! its version is above 1, reads a missing key as "keep the value", and runs the
 //! `SerializationCallbacks` and `Upgradable` hooks it implements. A unit enum stores member
-//! names. Every generated path goes through `::acacia_script_rs::tree`.
+//! names; a reference contract delegates to the implementation a variant holds. Every
+//! generated path goes through `::acacia_script_rs::tree`.
 
 mod args;
+mod reference;
 mod shape;
 
 use proc_macro2::TokenStream;
@@ -21,6 +23,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         Ok(input) => match &input.shape {
             Shape::Object(fields) => object(&input, fields),
             Shape::Enum(members) => unit_enum(&input, members),
+            Shape::Reference(implementations) => reference::contract(&input, implementations),
         },
         Err(error) => error.to_compile_error(),
     }
@@ -50,6 +53,7 @@ fn object(input: &Serializable, fields: &[StoredField]) -> TokenStream {
     let version = input.version;
     let writes = fields.iter().map(write_field);
     let reads = fields.iter().map(read_field);
+    let keys = fields.iter().map(|field| &field.key);
     let known = fields.iter().flat_map(|field| {
         let key = &field.key;
         let former = &field.former_names;
@@ -70,6 +74,7 @@ fn object(input: &Serializable, fields: &[StoredField]) -> TokenStream {
                 const FORMER_NAMES: &'static [&'static ::core::primitive::str] =
                     &[#(#former_type_names),*];
                 const VERSION: ::core::primitive::i32 = #version;
+                const KEYS: &'static [&'static ::core::primitive::str] = &[#(#keys),*];
 
                 fn write_fields(
                     &mut self,

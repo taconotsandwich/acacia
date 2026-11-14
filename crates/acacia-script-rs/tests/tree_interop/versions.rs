@@ -1,6 +1,7 @@
 //! `version`, former type names and the `Upgradable` hook, found by the derive like the
 //! callbacks: an older tree is upgraded with every key it stored, before `on_after_load`.
 
+use crate::support::authored_fixture;
 use acacia_script_rs::serializable;
 use acacia_script_rs::tree::{
     self, LoadMode, SerializationCallbacks, StoredFields, Table, TreeObject, Upgradable, Value,
@@ -112,4 +113,49 @@ fn a_newer_tree_is_a_strict_error() {
         read(&stored, LoadMode::Lenient).expect("lenient"),
         Hero::default()
     );
+}
+
+/// The managed `TreeStat`, at its current version 2.
+#[serializable(name = "Acacia.Engine.Tests.TreeStat", version = 2)]
+#[derive(Debug, Default, PartialEq)]
+struct TreeStat {
+    value: i32,
+    bonus: i32,
+}
+
+/// The managed `TreeHero` as an older build stored it, at version 1: the `rank` and
+/// `legacyTitles` the version-3 type upgrades from, around a current `TreeStat`.
+#[serializable(name = "Acacia.Engine.Tests.TreeHero", rename_all = "camelCase")]
+#[derive(Debug, Default, PartialEq)]
+struct LegacyHero {
+    level: i32,
+    legacy_titles: Vec<String>,
+    rank: i32,
+    stat: TreeStat,
+}
+
+#[test]
+fn an_older_tree_the_rust_side_writes_is_the_one_the_managed_side_upgrades() {
+    let mut legacy = LegacyHero {
+        level: 3,
+        legacy_titles: vec![String::from("Squire"), String::from("Knight")],
+        rank: 4,
+        stat: TreeStat { value: 9, bonus: 1 },
+    };
+    let written = tree::write_table(&mut legacy).expect("writes");
+    assert!(!written.contains_key("$version"));
+    assert_eq!(
+        written["stat"],
+        Value::Table(table(&[
+            ("$version", Value::Integer(2)),
+            ("bonus", Value::Integer(1)),
+            ("value", Value::Integer(9)),
+        ]))
+    );
+    let bytes = authored_fixture(
+        "aval/tree/versioned.rust.aval",
+        &tree::write(&mut legacy).expect("writes"),
+    );
+    let read: LegacyHero = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    assert_eq!(read, legacy);
 }

@@ -11,6 +11,7 @@ mod collections;
 mod leaves;
 mod naming;
 mod persistence;
+mod references;
 mod support;
 mod types;
 mod versions;

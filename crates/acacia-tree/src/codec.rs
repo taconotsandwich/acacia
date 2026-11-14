@@ -70,6 +70,9 @@ pub trait TreeObject: TreeCodec + Default {
     /// The id persistence keys this type by: XXH64 of [`TreeObject::NAME`], seed 0, the id
     /// the managed side derives from the same name.
     const TYPE_ID: u64 = type_id(Self::NAME);
+    /// The keys the fields are stored under, in UTF-8 order: a reference contract checks
+    /// that none is the `type` key a data asset names an implementation with.
+    const KEYS: &'static [&'static str] = &[];
 
     /// The fields as a table, in UTF-8 key order, so reference ids follow the byte order.
     fn write_fields(&mut self, writer: &mut TreeWriter) -> Result<Table, TreeError>;

@@ -13,7 +13,7 @@ use crate::parse::{int_literal, parse_former_names};
 use super::shape::nested_list;
 
 const ARGUMENTS: &str = "`#[serializable]` takes `name = \"..\"`, `version = <int>`, \
-     `formerly_named(\"..\")` and `rename_all = \"camelCase\" | \"PascalCase\"`";
+     `formerly_named(\"..\")`, `rename_all = \"camelCase\" | \"PascalCase\"` and `reference`";
 
 /// A parsed `#[serializable]` item.
 pub struct Serializable {
@@ -32,6 +32,14 @@ pub enum Shape {
     Object(Vec<StoredField>),
     /// A unit enum: its members in declaration order.
     Enum(Vec<Member>),
+    /// A reference contract: its implementations in variant order.
+    Reference(Vec<Implementation>),
+}
+
+/// One implementation of a reference contract: a variant holding one object type.
+pub struct Implementation {
+    pub ident: syn::Ident,
+    pub ty: Type,
 }
 
 /// One stored field of a struct.
@@ -63,6 +71,7 @@ struct TypeArgs {
     version: Option<(i32, Span)>,
     former_names: Vec<LitStr>,
     rename: Option<(Rename, Span)>,
+    reference: Option<Span>,
 }
 
 impl Serializable {
@@ -91,13 +100,31 @@ impl Serializable {
             None => 1,
         };
         let rename = args.rename.map_or(Rename::AsWritten, |(rename, _)| rename);
-        let shape = match &mut input.data {
-            Data::Struct(data) => Shape::Object(stored_fields(&mut data.fields, rename, &owner)?),
-            Data::Enum(data) => {
-                reject_object_arguments(&args)?;
+        let shape = match (&mut input.data, args.reference) {
+            (Data::Enum(data), Some(_)) => {
+                reject_object_arguments(
+                    &args,
+                    "a reference contract takes only `name`: its implementations store the fields",
+                )?;
+                Shape::Reference(implementations(data, &owner)?)
+            }
+            (_, Some(span)) => {
+                return Err(syn::Error::new(
+                    span,
+                    "`reference` marks an enum whose variants each hold one implementation",
+                ));
+            }
+            (Data::Struct(data), None) => {
+                Shape::Object(stored_fields(&mut data.fields, rename, &owner)?)
+            }
+            (Data::Enum(data), None) => {
+                reject_object_arguments(
+                    &args,
+                    "an enum takes only `name`: it stores member names, not fields",
+                )?;
                 Shape::Enum(members(data, &owner)?)
             }
-            Data::Union(_) => {
+            (Data::Union(_), None) => {
                 return Err(unstorable(&input.ident, &owner, "a union has no codec"));
             }
         };
@@ -139,6 +166,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<TypeArgs> {
                 set_once(&mut args.version, version, entry)?;
             }
             ("formerly_named", Meta::List(_)) => parse_former_names(entry, &mut args.former_names)?,
+            ("reference", Meta::Path(path)) => set_once(&mut args.reference, path.span(), entry)?,
             ("rename_all", Meta::NameValue(value)) => {
                 let rule = string_value(&value.value, "rename_all")?;
                 let rename = match rule.value().as_str() {
@@ -184,9 +212,9 @@ fn string_value(expr: &syn::Expr, name: &str) -> syn::Result<LitStr> {
     }
 }
 
-/// An enum stores member names only: it has no version, former type names or keys.
-fn reject_object_arguments(args: &TypeArgs) -> syn::Result<()> {
-    let message = "an enum takes only `name`: it stores member names, not fields";
+/// An enum stores member names, and a reference contract its implementations' fields: neither
+/// has a version, former type names or keys of its own.
+fn reject_object_arguments(args: &TypeArgs, message: &str) -> syn::Result<()> {
     if let Some((_, span)) = args.version {
         return Err(syn::Error::new(span, message));
     }
@@ -388,7 +416,8 @@ fn members(data: &mut syn::DataEnum, owner: &str) -> syn::Result<Vec<Member>> {
             return Err(unstorable(
                 &variant.fields,
                 owner,
-                "an enum stored by value holds unit variants only",
+                "an enum stored by value holds unit variants only; mark it \
+                 `#[serializable(reference)]` to hold one of several implementations",
             ));
         }
         let mut former_names = Vec::new();
@@ -417,6 +446,48 @@ fn members(data: &mut syn::DataEnum, owner: &str) -> syn::Result<Vec<Member>> {
         "enum member",
     )?;
     Ok(members)
+}
+
+/// The implementations of a reference contract: each variant holds one object type, whose
+/// own name and former names are the ones a stored object gives.
+fn implementations(data: &syn::DataEnum, owner: &str) -> syn::Result<Vec<Implementation>> {
+    if data.variants.is_empty() {
+        return Err(unstorable(
+            &data.variants,
+            owner,
+            "a reference contract needs at least one implementation",
+        ));
+    }
+    let mut implementations = Vec::new();
+    for variant in &data.variants {
+        let ty = match &variant.fields {
+            Fields::Unnamed(fields) if fields.unnamed.len() == 1 => &fields.unnamed[0].ty,
+            fields => {
+                return Err(unstorable(
+                    fields,
+                    owner,
+                    "each variant of a reference contract holds one implementation, as \
+                     `Name(Type)`",
+                ));
+            }
+        };
+        if let Some(attr) = variant
+            .attrs
+            .iter()
+            .find(|attr| attr.path().is_ident("formerly_named"))
+        {
+            return Err(syn::Error::new_spanned(
+                attr,
+                "an implementation's former names are its type's: mark the type \
+                 `#[serializable(formerly_named(..))]`",
+            ));
+        }
+        implementations.push(Implementation {
+            ident: variant.ident.clone(),
+            ty: ty.clone(),
+        });
+    }
+    Ok(implementations)
 }
 
 fn unstorable_message(owner: &str, reason: &str) -> String {

@@ -9,6 +9,7 @@ extern crate alloc;
 
 mod codec;
 mod collections;
+mod contract;
 mod enums;
 mod error;
 mod leaves;
@@ -54,6 +55,7 @@ pub use writer::{
 
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::contract::{former_name_in_use, same_name, stores_key};
     pub use crate::probe::{CallbacksFallback, CallbacksSlot, Probe, UpgradeFallback, UpgradeSlot};
     pub use alloc::string::String;
     pub use core::marker::PhantomData;
