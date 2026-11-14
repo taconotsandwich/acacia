@@ -184,6 +184,12 @@ fast-script-rs-parallel-tests:
 fast-script-rs-doc-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-script-rs --doc
 
+# Rust scripting saves and options on a real persistence store
+[group("fast"), group("any")]
+[metadata("id=fast.script-rs-persistence-tests", "timeout=900", "host=any", "kind=libtest")]
+fast-script-rs-persistence-tests:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-script-rs --features persistence --test persistence_interop
+
 # default-feature import format contracts
 [group("fast"), group("host")]
 [metadata("id=fast.import-format-contracts", "timeout=900", "host=per-host", "kind=libtest")]

@@ -49,6 +49,11 @@ assets = [
     "acacia-node/script-spawn",
     "acacia-scripting-core/assets",
 ]
+# The persistence seam's local arm. With this on, `PersistenceSeam::local`
+# points its entries at the `acacia_storage::PersistenceManager` the world
+# holds, which is what the image that links the store wants. A plugin builds
+# without it and takes the host's seam instead.
+persistence = ["std", "dep:acacia-storage"]
 # What a script requires (`#[script(requires(..))]`) from the engine: with this
 # on, the attach adds a missing engine component with its defaults through the
 # node component registry, and a member of a component group satisfies a
@@ -79,6 +84,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
+acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-tree = { path = "../acacia-tree", default-features = false }
 linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -102,11 +108,18 @@ toml = { workspace = true, features = ["parse", "display"] }
 # The tree interop tests mirror the managed fixture types, math leaves and serde types.
 glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+# The persistence interop tests give each case a store of its own.
+tempfile = { workspace = true }
 
 [[test]]
 name = "tree_interop"
 path = "tests/tree_interop/main.rs"
 required-features = ["std", "plugin"]
+
+[[test]]
+name = "persistence_interop"
+path = "tests/persistence_interop/main.rs"
+required-features = ["persistence"]
 
 [[test]]
 name = "scripting_diagnostics"

@@ -4,8 +4,9 @@
 //! The managed `SaveSystem` and options stores write through the engine's
 //! persistence manager. A Rust script reaches the same store through
 //! [`PersistenceSeam`], carried by every [`ScriptSeams`](super::ScriptSeams) on
-//! the same terms as [`AssetSeam`](super::AssetSeam): a host installs the seam
-//! for its own store, and a build with nothing to point at answers
+//! the same terms as [`AssetSeam`](super::AssetSeam): the image that links the
+//! store (feature `persistence`) builds [`PersistenceSeam::local`] and hands it
+//! to plugins, and a build with nothing to point at answers
 //! [`PersistenceError::Unavailable`].
 //!
 //! The seam moves bytes only. What a save or an options document holds is the
@@ -17,6 +18,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use acacia_ecs::World;
+
+#[cfg(feature = "persistence")]
+mod local;
 
 /// Why a persistence operation could not be carried out.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -180,9 +184,17 @@ impl PersistenceSeam {
 }
 
 impl Default for PersistenceSeam {
-    /// The seam an image builds for itself, which reaches no store until a
-    /// host installs one.
+    /// The seam an image builds for itself: [`local`](Self::local) where the
+    /// image links the store, [`unavailable`](Self::unavailable) where it does
+    /// not.
     fn default() -> Self {
-        Self::unavailable()
+        #[cfg(feature = "persistence")]
+        {
+            Self::local()
+        }
+        #[cfg(not(feature = "persistence"))]
+        {
+            Self::unavailable()
+        }
     }
 }
