@@ -18,6 +18,8 @@ fn document(kind: &str) -> ScriptManifestJson {
                 default: Some(serde_json::json!(["texture-id"])),
                 attributes: Vec::new(),
                 former_names: Vec::new(),
+                fields: Vec::new(),
+                variants: Vec::new(),
             }],
         }],
     }
@@ -79,6 +81,8 @@ fn mover() -> ScriptJson {
             default: Some(serde_json::json!(2.0)),
             attributes: Vec::new(),
             former_names: Vec::new(),
+            fields: Vec::new(),
+            variants: Vec::new(),
         }],
         layout_claims: Vec::new(),
         menu: None,
@@ -448,4 +452,60 @@ fn rust_inspector_attributes_reach_the_field_descriptor() {
 fn a_derived_data_name_is_its_own_header() {
     assert_eq!(data_header("Project.Art.Palette"), "Palette");
     assert_eq!(data_header("project::Palette"), "project::Palette");
+}
+
+#[test]
+fn rust_struct_and_enum_fields_lower_to_table_and_enum() {
+    let member = |name: &str, kind: &str| FieldJson {
+        name: name.into(),
+        kind: kind.into(),
+        list: false,
+        asset_type: None,
+        default: None,
+        attributes: Vec::new(),
+        former_names: Vec::new(),
+        fields: Vec::new(),
+        variants: Vec::new(),
+    };
+    let mut script = mover();
+    script.fields = vec![
+        FieldJson {
+            fields: vec![
+                member("hp", "i32"),
+                FieldJson {
+                    fields: vec![member("x", "f32")],
+                    ..member("inner", "table")
+                },
+            ],
+            ..member("stats", "table")
+        },
+        FieldJson {
+            variants: vec!["Calm".into(), "Angry".into()],
+            ..member("mood", "enum")
+        },
+        FieldJson {
+            list: true,
+            variants: vec!["Calm".into()],
+            ..member("moods", "enum")
+        },
+    ];
+    let descriptor = behavior_descriptor(script).unwrap();
+    let fields = &descriptor["fields"];
+    assert_eq!(fields[0]["ty"]["kind"], "table");
+    assert_eq!(fields[0]["ty"]["fields"][0]["name"], "hp");
+    assert_eq!(fields[0]["ty"]["fields"][0]["ty"]["kind"], "i32");
+    assert_eq!(fields[0]["ty"]["fields"][1]["ty"]["kind"], "table");
+    assert_eq!(
+        fields[0]["ty"]["fields"][1]["ty"]["fields"][0]["ty"]["kind"],
+        "f32"
+    );
+    assert_eq!(
+        fields[1]["ty"],
+        serde_json::json!({"kind": "enum", "variants": ["Calm", "Angry"]})
+    );
+    assert_eq!(fields[2]["ty"]["kind"], "array");
+    assert_eq!(fields[2]["ty"]["element"]["kind"], "enum");
+    let parsed: acacia_api_desc::ComponentDescriptor =
+        serde_json::from_value(descriptor.clone()).unwrap();
+    parsed.validate().unwrap();
 }

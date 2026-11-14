@@ -147,6 +147,12 @@ pub struct FieldJson {
     /// read tries them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub former_names: Vec<String>,
+    /// A `table` field's members, in declaration order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<FieldJson>,
+    /// An `enum` field's variant names, in declaration order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<String>,
 }
 
 /// One inspector attribute of an authored `#[field]`, in the shape a C#
@@ -230,11 +236,15 @@ pub enum FieldKind {
     NodeRef,
     /// A reference to an asset of the field's declared asset type.
     AssetRef,
+    /// A `#[serializable]` struct, its members in [`FieldJson::fields`].
+    Table,
+    /// A `#[serializable]` unit enum, its members in [`FieldJson::variants`].
+    Enum,
 }
 
 impl FieldKind {
     /// Every kind, in the order the vocabulary is spelled.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 21] = [
         Self::Bool,
         Self::I8,
         Self::I16,
@@ -254,6 +264,8 @@ impl FieldKind {
         Self::Quat,
         Self::NodeRef,
         Self::AssetRef,
+        Self::Table,
+        Self::Enum,
     ];
 
     /// The stable document name of this kind.
@@ -278,6 +290,8 @@ impl FieldKind {
             Self::Quat => "quat",
             Self::NodeRef => "node_ref",
             Self::AssetRef => "asset_ref",
+            Self::Table => "table",
+            Self::Enum => "enum",
         }
     }
 

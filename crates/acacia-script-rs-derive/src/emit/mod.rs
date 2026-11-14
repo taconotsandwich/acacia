@@ -15,9 +15,10 @@ use quote::quote;
 use crate::parse::{DataInput, Presentation, ScriptInput};
 use crate::serializable::{ObjectCodec, StoredField, object_codec};
 
+pub(crate) use fields::field_meta;
 use fields::{
     bound_assertions, capture_fields, deserialize_fields, field_defaults, field_metadata,
-    field_parts, read_keys,
+    field_parts,
 };
 use record::{access_axis, callback_slots, layout_claims};
 
@@ -39,8 +40,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     // names), and the field types (whose `FieldValue` impl reads each value).
     let (field_idents, field_keys, field_types) = field_parts(&input.fields);
     let field_count = field_idents.len();
-    let read_keys = read_keys(&input.fields);
-    let deserialize_impl = deserialize_fields(ident, &field_idents, &read_keys, &field_types);
+    let deserialize_impl = deserialize_fields(ident, &input.fields);
     let capture_impl = capture_fields(ident, &field_idents, &field_keys, &field_types);
     let bound_assertions = bound_assertions(ident, &field_types, true);
     let fields_static = field_metadata(&field_keys, &field_types, field_count, &input.fields);
@@ -179,8 +179,7 @@ pub fn data(input: &DataInput) -> TokenStream {
     let codec = data_codec(input);
     let (field_idents, field_keys, field_types) = field_parts(&input.fields);
     let field_count = field_idents.len();
-    let read_keys = read_keys(&input.fields);
-    let deserialize_impl = deserialize_fields(ident, &field_idents, &read_keys, &field_types);
+    let deserialize_impl = deserialize_fields(ident, &input.fields);
     let bound_assertions = bound_assertions(ident, &field_types, false);
     let fields_static = field_metadata(&field_keys, &field_types, field_count, &input.fields);
     let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
@@ -298,12 +297,14 @@ fn data_codec(input: &DataInput) -> TokenStream {
     let mut fields: Vec<StoredField> = input
         .fields
         .iter()
-        .map(|field| StoredField {
+        .enumerate()
+        .map(|(order, field)| StoredField {
             ident: field.ident.clone(),
             key: field.ident.to_string(),
             ty: field.ty.clone(),
             former_names: field.former_names.clone(),
             via_serde: false,
+            order,
         })
         .collect();
     fields.sort_by(|left, right| left.key.cmp(&right.key));

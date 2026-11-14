@@ -39,7 +39,8 @@ use acacia_core::__private::collections::HashMap;
 use acacia_binary::Value;
 use acacia_ecs::{Access, ComponentTypeId};
 use acacia_scripting_core::{
-    CallbackMask, ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptTypeId,
+    CallbackMask, ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
+    ScriptReferenceValueShape, ScriptTypeId,
 };
 
 use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
@@ -93,6 +94,13 @@ pub struct ScriptFieldInfo {
     /// read tries them, validated at registration: non-empty, unreserved, and
     /// claimed by no other field's name or former key.
     pub former_names: &'static [&'static str],
+    /// A struct field's members, validated like top-level fields, in
+    /// declaration order; empty for every other kind. Members carry no default
+    /// of their own: the struct's default table holds theirs.
+    pub children: Vec<ScriptFieldInfo>,
+    /// An enum field's variant names, in declaration order; empty for every
+    /// other kind.
+    pub variants: &'static [&'static str],
 }
 
 /// A registered script's layout claim on one declared access name: the
@@ -475,7 +483,7 @@ impl NativeScriptRegistry {
                 .fields()
                 .iter()
                 .filter(|field| field.kind == FieldKind::NodeRef)
-                .map(|field| ScriptReferenceField::direct(field.name.clone()))
+                .map(|field| node_ref_field(field.name.clone(), field.list))
                 .collect();
             references.register_script(script.name().as_str(), fields)?;
             let renamed = script
@@ -546,6 +554,18 @@ impl NativeScriptRegistry {
             }
             None => Err(RegistryError::NotRegistered { id: script }),
         }
+    }
+}
+
+/// The remap entry of a node-reference field: the value itself is the id, or
+/// for a list each element is.
+pub(crate) fn node_ref_field(name: String, list: bool) -> ScriptReferenceField {
+    if !list {
+        return ScriptReferenceField::direct(name);
+    }
+    ScriptReferenceField {
+        name,
+        shape: ScriptReferenceFieldShape::Sequence(ScriptReferenceValueShape::Direct),
     }
 }
 

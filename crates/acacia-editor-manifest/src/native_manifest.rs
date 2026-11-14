@@ -275,7 +275,7 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
                     field.name, field.kind
                 )
             })?;
-            let ty = field_type_for(kind, field.list, field.asset_type.as_deref())
+            let ty = field_type_for(kind, field, owner)
                 .map_err(|error| format!("{owner}.{}: {error}", field.name))?;
             let attributes: Vec<FieldAttribute> = field
                 .attributes
@@ -356,13 +356,16 @@ fn display_name(name: &str) -> String {
 
 /// The editor-facing type of one `#[field]`. A list field records its *element*
 /// kind and sets `list`, so the array wrapper is rebuilt here rather than
-/// carried as a distinct kind by either producer.
-fn field_type_for(
-    kind: FieldKind,
-    list: bool,
-    asset_type: Option<&str>,
-) -> Result<FieldType, String> {
+/// carried as a distinct kind by either producer. A struct field's members
+/// become the table's own field descriptors, an enum's variants its choices.
+fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<FieldType, String> {
     let element = match kind {
+        FieldKind::Table => FieldType::Table {
+            fields: document_fields(&field.fields, &format!("{owner}.{}", field.name))?,
+        },
+        FieldKind::Enum => FieldType::Enum {
+            variants: field.variants.clone(),
+        },
         FieldKind::Bool => FieldType::Bool,
         FieldKind::I8 | FieldKind::I16 | FieldKind::I32 => FieldType::I32,
         FieldKind::I64 => FieldType::I64,
@@ -377,7 +380,9 @@ fn field_type_for(
         FieldKind::Quat => FieldType::Quat,
         FieldKind::NodeRef => FieldType::EntityRef,
         FieldKind::AssetRef => {
-            let name = asset_type
+            let name = field
+                .asset_type
+                .as_deref()
                 .ok_or_else(|| "an asset reference field names no asset type".to_owned())?;
             let key = DescriptorKey::new(name)
                 .map_err(|error| format!("asset type '{name}' is not a descriptor key: {error}"))?;
@@ -386,7 +391,7 @@ fn field_type_for(
             }
         }
     };
-    Ok(if list {
+    Ok(if field.list {
         FieldType::Array {
             element: Box::new(element),
         }

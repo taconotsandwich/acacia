@@ -99,6 +99,7 @@ include!("registration.rs");
 include!("thunks.rs");
 include!("fields.rs");
 include!("former_script_names.rs");
+include!("nested_fields.rs");
 
 mod asset_types;
 mod data_registration;

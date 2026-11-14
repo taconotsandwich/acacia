@@ -49,6 +49,8 @@ pub struct StoredField {
     pub ty: Type,
     pub former_names: Vec<LitStr>,
     pub via_serde: bool,
+    /// The field's position among the stored fields as declared.
+    pub order: usize,
 }
 
 /// One member of a unit enum.
@@ -270,6 +272,7 @@ fn stored_fields(
             ty: field.ty.clone(),
             former_names: markers.former_names,
             via_serde: markers.via_serde,
+            order: stored.len(),
         });
     }
     reject_duplicate_keys(&stored)?;

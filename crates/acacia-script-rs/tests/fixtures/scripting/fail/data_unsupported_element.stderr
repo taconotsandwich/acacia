@@ -73,7 +73,7 @@ help: the trait `acacia_script_rs::__private::FieldElement` is not implemented f
    |
  6 | struct Widget;
    | ^^^^^^^^^^^^^
-   = note: a `Vec<T>` `#[field]` element must be one of the supported scalar or reference `#[field]` types
+   = note: a `Vec<T>` `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types
    = note: nested collections (a `Vec` of `Vec`) are not supported
    = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
              acacia_core::asset_id::AssetRef<T>
@@ -98,7 +98,7 @@ help: the trait `acacia_script_rs::__private::FieldElement` is not implemented f
    |
  6 | struct Widget;
    | ^^^^^^^^^^^^^
-   = note: a `Vec<T>` `#[field]` element must be one of the supported scalar or reference `#[field]` types
+   = note: a `Vec<T>` `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types
    = note: nested collections (a `Vec` of `Vec`) are not supported
    = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
              acacia_core::asset_id::AssetRef<T>

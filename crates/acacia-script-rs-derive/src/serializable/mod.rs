@@ -9,6 +9,7 @@
 //! generated path goes through `::acacia_script_rs::tree`.
 
 mod args;
+mod field;
 mod reference;
 mod shape;
 
@@ -54,10 +55,13 @@ fn object(input: &Serializable, fields: &[StoredField]) -> TokenStream {
         version: input.version,
         fields,
     });
+    let field = field::object(&input.ident, fields);
     quote! {
         #item
 
         #codec
+
+        #field
     }
 }
 
@@ -213,6 +217,7 @@ fn unit_enum(input: &Serializable, members: &[Member]) -> TokenStream {
     };
     let variants: Vec<&syn::Ident> = members.iter().map(|member| &member.ident).collect();
     let names: Vec<String> = variants.iter().map(ToString::to_string).collect();
+    let field = field::unit_enum(ident, &names);
     let former = members.iter().flat_map(|member| {
         let current = member.ident.to_string();
         member
@@ -240,5 +245,7 @@ fn unit_enum(input: &Serializable, members: &[Member]) -> TokenStream {
 
             #tree::enum_codec!(#ident);
         };
+
+        #field
     }
 }

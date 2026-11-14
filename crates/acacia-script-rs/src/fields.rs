@@ -4,7 +4,8 @@
 //!
 //! - [`FieldValue`] is implemented once per *supported field type* (the scalar
 //!   numbers, `bool`, `char`, `String`, the glam vectors, the two reference
-//!   kinds, and a `Vec` of any of those). Each impl reads one value from an
+//!   kinds, `#[serializable]` structs and unit enums, and a `Vec` of any of
+//!   those). Each impl reads one value from an
 //!   [`AuthoredScriptFields`] table by key, delegating to that type's strict
 //!   reader in `acacia-scripting-core`. A `#[field]` whose type is not one of
 //!   these fails to compile, with a message from the
@@ -13,8 +14,8 @@
 //! - [`FieldElement`] marks the subset of those types allowed *inside* a `Vec`.
 //!   It is the whole of the collection rule: `Vec<T>` is a [`FieldValue`] exactly
 //!   when `T: FieldElement`, and no `Vec<T>` is ever a [`FieldElement`], so
-//!   `Vec<Vec<f32>>` and `Vec<SomeEnum>` alike fail the same clean trait
-//!   resolution a bare unsupported scalar fails.
+//!   `Vec<Vec<f32>>` fails the same clean trait resolution a bare unsupported
+//!   scalar fails.
 //! - [`DeserializeFields`] is implemented *per script type* by the `#[script]`
 //!   derive: its body reads each declared `#[field]` through [`FieldValue`] and
 //!   assigns it onto `self`, leaving non-`#[field]` members at their `Default`.
@@ -51,7 +52,14 @@ use uuid::Uuid;
 pub use acacia_scripting_core::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 
 use crate::reference::NodeRef;
-use crate::registry::records::{DeserializeStatus, FieldKind};
+use crate::registry::records::{DeserializeStatus, FieldKind, FieldMeta};
+
+mod nested;
+
+pub use nested::{
+    FieldTable, enum_to_authored, read_enum_field, read_enum_list, read_table, read_table_into,
+    read_table_list, table_to_authored,
+};
 
 /// A Rust type that can be read from an authored script-field table and declares
 /// its [`FieldKind`].
@@ -68,6 +76,7 @@ use crate::registry::records::{DeserializeStatus, FieldKind};
     message = "`{Self}` is not a supported `#[field]` type",
     label = "unsupported `#[field]` type",
     note = "supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeRef and AssetRef<T>",
+    note = "a `#[serializable]` struct whose members are all supported `#[field]` types, and a `#[serializable]` unit enum, are supported too",
     note = "a `Vec<T>` of any one of those is also supported; no other collection is"
 )]
 pub trait FieldValue: Sized {
@@ -85,6 +94,14 @@ pub trait FieldValue: Sized {
     /// [`FieldMeta::list`](crate::registry::records::FieldMeta::list).
     const IS_LIST: bool = false;
 
+    /// The members of a `#[serializable]` struct field, in declaration order;
+    /// empty for every other kind. A `Vec<T>` forwards its element's members.
+    const CHILDREN: &'static [FieldMeta] = &[];
+
+    /// The member names of a `#[serializable]` unit enum field, in declaration
+    /// order; empty for every other kind. A `Vec<T>` forwards its element's.
+    const VARIANTS: &'static [&'static str] = &[];
+
     /// Read this type's value for `key`, or `None` if the field was not authored
     /// (in which case the member keeps its `Default`). A present-but-invalid
     /// value is a hard [`AuthoredFieldError`].
@@ -92,6 +109,22 @@ pub trait FieldValue: Sized {
         fields: &AuthoredScriptFields,
         key: &str,
     ) -> Result<Option<Self>, AuthoredFieldError>;
+
+    /// Overlay the value authored for `key` onto `self`, reading from the first
+    /// of `former_keys` that was authored when `key` was not. A field left
+    /// unauthored keeps its value. A struct field overlays member by member,
+    /// so one authored member leaves the others alone.
+    fn read_authored_into(
+        &mut self,
+        fields: &AuthoredScriptFields,
+        key: &str,
+        former_keys: &[&str],
+    ) -> Result<(), AuthoredFieldError> {
+        if let Some(value) = Self::read_authored(fields, fields.stored_key(key, former_keys))? {
+            *self = value;
+        }
+        Ok(())
+    }
 
     /// Render this value as its authored form - the exact inverse of
     /// [`read_authored`](Self::read_authored): encoding the result and reading
@@ -112,7 +145,7 @@ pub trait FieldValue: Sized {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a supported `#[field]` element type",
     label = "unsupported `Vec<..>` `#[field]` element",
-    note = "a `Vec<T>` `#[field]` element must be one of the supported scalar or reference `#[field]` types",
+    note = "a `Vec<T>` `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types",
     note = "nested collections (a `Vec` of `Vec`) are not supported"
 )]
 pub trait FieldElement: FieldValue {
@@ -134,6 +167,8 @@ impl<T: FieldElement> FieldValue for Vec<T> {
     const KIND: FieldKind = T::KIND;
     const ASSET_TYPE: Option<&'static str> = T::ASSET_TYPE;
     const IS_LIST: bool = true;
+    const CHILDREN: &'static [FieldMeta] = T::CHILDREN;
+    const VARIANTS: &'static [&'static str] = T::VARIANTS;
 
     fn read_authored(
         fields: &AuthoredScriptFields,

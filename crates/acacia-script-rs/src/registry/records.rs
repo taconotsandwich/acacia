@@ -4,11 +4,11 @@ use alloc::boxed::Box;
 use core::any::Any;
 use core::mem::{align_of, size_of};
 
-use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
+use crate::ctx::{AssetSeam, CommandSeam, PersistenceSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x7A3E_D51C;
+pub const SCRIPT_ABI_REVISION: u32 = 0x4C91_E2B7;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -130,6 +130,12 @@ pub enum FieldKind {
     NodeRef = 17,
     /// An asset reference (`acacia_core::AssetRef<T>`): an authored asset UUID.
     AssetRef = 18,
+    /// A `#[serializable]` struct: its members are [`FieldMeta::children`],
+    /// authored as a nested table or as literal dotted keys (`stats.hp`).
+    Table = 19,
+    /// A `#[serializable]` unit enum: authored as one of
+    /// [`FieldMeta::variants`] by name.
+    Enum = 20,
 }
 
 /// One authored `#[field]`'s metadata: its authored key, its referenced asset
@@ -162,6 +168,12 @@ pub struct FieldMeta {
     /// under these before, and an authored read tries them in this order when
     /// [`Self::name`] is not stored.
     pub former_names: &'static [&'static str],
+    /// The members of a [`FieldKind::Table`] field, in declaration order; empty
+    /// for every other kind.
+    pub children: &'static [FieldMeta],
+    /// The declared member names of a [`FieldKind::Enum`] field; empty for
+    /// every other kind.
+    pub variants: &'static [&'static str],
 }
 
 /// One inspector argument of an authored `#[field]`. Nothing at runtime reads
@@ -465,6 +477,11 @@ const _: () = {
     // handle that stands for nothing.
     assert!(size_of::<AssetSeam>() == 13 * PTR);
     assert!(align_of::<AssetSeam>() == PTR);
+
+    // The persistence seam, on the same terms: eight function pointers. A
+    // plugin writing a save must land in the host's store.
+    assert!(size_of::<PersistenceSeam>() == 8 * PTR);
+    assert!(align_of::<PersistenceSeam>() == PTR);
 };
 
 /// One data-asset type's complete manifest record: everything the host needs to

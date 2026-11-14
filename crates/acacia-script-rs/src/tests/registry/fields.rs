@@ -15,6 +15,8 @@ fn field_metadata_round_trips_through_the_registry() {
             list: false,
             attributes: &[],
             former_names: &[],
+            children: &[],
+            variants: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -24,6 +26,8 @@ fn field_metadata_round_trips_through_the_registry() {
             list: false,
             attributes: &[],
             former_names: &[],
+            children: &[],
+            variants: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -33,6 +37,8 @@ fn field_metadata_round_trips_through_the_registry() {
             list: true,
             attributes: &[],
             former_names: &[],
+            children: &[],
+            variants: &[],
         },
     ];
     let record = ScriptRecord {
@@ -97,6 +103,8 @@ fn field_attributes_reach_the_host_and_bad_ones_fail() {
         list: false,
         attributes: &ATTRIBUTES,
         former_names: &[],
+        children: &[],
+        variants: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -178,6 +186,8 @@ fn empty_field_name_is_rejected() {
         list: false,
         attributes: &[],
         former_names: &[],
+        children: &[],
+        variants: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -201,6 +211,8 @@ fn reserved_metadata_field_name_is_rejected() {
         list: false,
         attributes: &[],
         former_names: &[],
+        children: &[],
+        variants: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -225,6 +237,8 @@ fn duplicate_field_names_are_rejected() {
             list: false,
             attributes: &[],
             former_names: &[],
+            children: &[],
+            variants: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -234,6 +248,8 @@ fn duplicate_field_names_are_rejected() {
             list: false,
             attributes: &[],
             former_names: &[],
+            children: &[],
+            variants: &[],
         },
     ];
     let record = ScriptRecord {
@@ -329,6 +345,8 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
         list: false,
         attributes: &[],
         former_names: &[],
+        children: &[],
+        variants: &[],
     },
     FieldMeta {
         replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -338,6 +356,8 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
         list: true,
         attributes: &[],
         former_names: &[],
+        children: &[],
+        variants: &[],
     },
 ];
 
@@ -448,6 +468,8 @@ static REF_FIELD: [FieldMeta; 1] = [FieldMeta {
     list: false,
     attributes: &[],
     former_names: &[],
+    children: &[],
+    variants: &[],
 }];
 
 /// A `bare_record` with the single `REF_FIELD` reference and the given defaults.
@@ -579,6 +601,8 @@ fn former_names_reach_the_host_and_claimed_ones_are_rejected() {
             list: false,
             attributes: &[],
             former_names,
+            children: &[],
+            variants: &[],
         };
         ScriptRecord {
             fields: alloc::boxed::Box::leak(alloc::boxed::Box::new([

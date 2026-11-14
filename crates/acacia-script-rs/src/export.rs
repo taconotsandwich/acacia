@@ -79,8 +79,9 @@ pub use acacia_scripting_core::ReplicationPolicy;
 // thunk it registers, the scripting-core parse view / error the two use, and the
 // default-field payload builder the derive fills from a `Default` instance.
 pub use crate::fields::{
-    AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldElement, FieldValue,
-    field_deserialize_thunk,
+    AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldElement, FieldTable,
+    FieldValue, enum_to_authored, field_deserialize_thunk, read_enum_field, read_enum_list,
+    read_table, read_table_into, read_table_list, table_to_authored,
 };
 
 // The reference `#[field]` type, re-exported so the derive names it (and any
@@ -271,30 +272,6 @@ pub const fn layout_claim<T>(name: &'static str, axis: usize) -> LayoutClaim {
         axis,
         size: core::mem::size_of::<T>(),
         align: core::mem::align_of::<T>(),
-    }
-}
-
-/// Wrap a `'static` field key, its [`FieldKind`], list-ness, optional asset
-/// target, inspector attributes and former keys as a [`FieldMeta`] (a `const`
-/// the generated per-type static array is built from). For a `Vec<T>` field,
-/// the kind and asset target are `T`'s and `list` is `true`.
-pub const fn field_meta(
-    name: &'static str,
-    kind: FieldKind,
-    list: bool,
-    asset_type: Option<&'static str>,
-    replication: ReplicationPolicy,
-    attributes: &'static [FieldAttribute],
-    former_names: &'static [&'static str],
-) -> FieldMeta {
-    FieldMeta {
-        replication,
-        name,
-        asset_type,
-        kind,
-        list,
-        attributes,
-        former_names,
     }
 }
 

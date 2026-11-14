@@ -17,32 +17,16 @@ pub(super) fn field_parts(
     (idents, keys, types)
 }
 
-/// The key each authored field is read from: its own name, or for a field with
-/// `formerly_named` keys the first of its own and its former keys that was
-/// authored, so its own key wins when both are.
-pub(super) fn read_keys(fields: &[FieldSpec]) -> Vec<TokenStream> {
-    fields
-        .iter()
-        .map(|field| {
-            let key = field.ident.to_string();
-            if field.former_names.is_empty() {
-                return quote!(#key);
-            }
-            let former = &field.former_names;
-            quote!(__acacia_fields.stored_key(#key, &[ #(#former),* ]))
-        })
-        .collect()
-}
-
 /// Emit the authored-`#[field]` deserializer shared by script and data types.
-/// Members without `#[field]` keep their `Default`; an empty field list emits a
-/// no-op body.
-pub(super) fn deserialize_fields(
-    ident: &syn::Ident,
-    field_idents: &[&syn::Ident],
-    field_keys: &[TokenStream],
-    field_types: &[&syn::Type],
-) -> TokenStream {
+/// Each field overlays the value authored under its own key or, when that was
+/// not authored, under the first of its former keys that was. Members without
+/// `#[field]` keep their `Default`; an empty field list emits a no-op body.
+pub(super) fn deserialize_fields(ident: &syn::Ident, fields: &[FieldSpec]) -> TokenStream {
+    let (field_idents, field_keys, field_types) = field_parts(fields);
+    let former_names = fields.iter().map(|field| {
+        let former = &field.former_names;
+        quote!(&[ #(#former),* ])
+    });
     quote! {
         impl ::acacia_script_rs::__private::DeserializeFields for #ident {
             fn acacia_deserialize_fields(
@@ -50,14 +34,12 @@ pub(super) fn deserialize_fields(
                 __acacia_fields: &::acacia_script_rs::__private::AuthoredScriptFields,
             ) -> ::core::result::Result<(), ::acacia_script_rs::__private::AuthoredFieldError> {
                 #(
-                    if let ::core::option::Option::Some(__acacia_value) =
-                        <#field_types as ::acacia_script_rs::__private::FieldValue>::read_authored(
-                            __acacia_fields,
-                            #field_keys,
-                        )?
-                    {
-                        self.#field_idents = __acacia_value;
-                    }
+                    <#field_types as ::acacia_script_rs::__private::FieldValue>::read_authored_into(
+                        &mut self.#field_idents,
+                        __acacia_fields,
+                        #field_keys,
+                        #former_names,
+                    )?;
                 )*
                 ::core::result::Result::Ok(())
             }
@@ -121,47 +103,58 @@ pub(super) fn bound_assertions(
 }
 
 /// Emit one `FieldMeta` per authored field, in declaration order. The metadata
-/// uses the field type's element kind and independent list flag, and carries
-/// the field's `#[field(..)]` inspector arguments in the order written and its
-/// former keys.
+/// takes the kind, list flag, asset target, struct members and enum variants
+/// from the field type, and carries the field's `#[field(..)]` inspector
+/// arguments in the order written and its former keys.
 pub(super) fn field_metadata(
     field_keys: &[String],
     field_types: &[&syn::Type],
     field_count: usize,
     fields: &[FieldSpec],
 ) -> TokenStream {
-    let policies = fields.iter().map(|field| {
-        if field.replicated {
+    let metas = fields.iter().zip(field_keys).zip(field_types).map(|((field, key), ty)| {
+        let policy = if field.replicated {
             let predict = field.predict;
             let interpolate = field.interpolate;
             quote!(::acacia_script_rs::__private::ReplicationPolicy::replicated(#predict, #interpolate))
         } else {
             quote!(::acacia_script_rs::__private::ReplicationPolicy::NONE)
-        }
-    });
-    let attributes = fields.iter().map(|field| {
+        };
         let attributes = field.attributes.iter().map(field_attribute);
-        quote!(&[ #(#attributes),* ])
-    });
-    let former_names = fields.iter().map(|field| {
         let former = &field.former_names;
-        quote!(&[ #(#former),* ])
+        field_meta(key, ty, &policy, &quote!(&[ #(#attributes),* ]), &quote!(&[ #(#former),* ]))
     });
     quote! {
         static __ACACIA_FIELDS:
-            [::acacia_script_rs::__private::FieldMeta; #field_count] = [
-            #(
-                ::acacia_script_rs::__private::field_meta(
-                    #field_keys,
-                    <#field_types as ::acacia_script_rs::__private::FieldValue>::KIND,
-                    <#field_types as ::acacia_script_rs::__private::FieldValue>::IS_LIST,
-                    <#field_types as ::acacia_script_rs::__private::FieldValue>::ASSET_TYPE,
-                    #policies,
-                    #attributes,
-                    #former_names,
-                )
-            ),*
-        ];
+            [::acacia_script_rs::__private::FieldMeta; #field_count] = [#(#metas),*];
+    }
+}
+
+/// The `FieldMeta` literal of one field of type `ty` under `key`. The kind,
+/// list flag, asset target, struct members and enum variants are the type's
+/// `FieldValue` constants, read in place so an unsupported type reports only
+/// its `FieldValue` error.
+pub(crate) fn field_meta(
+    key: &str,
+    ty: &syn::Type,
+    policy: &TokenStream,
+    attributes: &TokenStream,
+    former_names: &TokenStream,
+) -> TokenStream {
+    let private = quote!(::acacia_script_rs::__private);
+    let value = quote!(<#ty as #private::FieldValue>);
+    quote! {
+        #private::FieldMeta {
+            replication: #policy,
+            name: #key,
+            asset_type: #value::ASSET_TYPE,
+            kind: #value::KIND,
+            list: #value::IS_LIST,
+            attributes: #attributes,
+            former_names: #former_names,
+            children: #value::CHILDREN,
+            variants: #value::VARIANTS,
+        }
     }
 }
 

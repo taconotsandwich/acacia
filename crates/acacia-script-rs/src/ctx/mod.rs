@@ -45,6 +45,7 @@ mod components;
 mod declared_view;
 mod events;
 mod hierarchy;
+mod persistence;
 mod resolve;
 mod resources;
 mod violation;
@@ -72,6 +73,7 @@ pub use assets::{
 };
 pub use commands::CommandSeam;
 pub use events::EventStream;
+pub use persistence::{PersistenceError, PersistenceSeam, SaveSlot, StoredSave};
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
 /// Context passed by reference into every lifecycle callback.

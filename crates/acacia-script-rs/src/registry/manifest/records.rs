@@ -66,6 +66,14 @@ fn read_field_metas(
                 reason: format!("{owner_kind} `{owner_name}` has an empty authored field name"),
             });
         }
+        if name.contains('.') {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` field `{name}` has a '.' in its name, which \
+                     separates struct members"
+                ),
+            });
+        }
         if name == "__acacia" {
             return Err(RegistryError::MalformedManifest {
                 reason: format!(
@@ -83,6 +91,9 @@ fn read_field_metas(
         }
         let asset_type = read_asset_type(meta, owner_kind, owner_name)?;
         check_field_attributes(meta, owner_kind, owner_name)?;
+        check_shape(meta, owner_kind, owner_name)?;
+        let children =
+            read_field_metas(meta.children, owner_kind, &format!("{owner_name}.{name}"))?;
         out.push(ScriptFieldInfo {
             replication: meta.replication,
             name: name.to_owned(),
@@ -92,10 +103,56 @@ fn read_field_metas(
             default: None,
             attributes: meta.attributes,
             former_names: meta.former_names,
+            children,
+            variants: meta.variants,
         });
     }
     check_former_names(fields, &names, owner_kind, owner_name)?;
     Ok(out)
+}
+
+/// Check that a field carries members exactly when it is a struct and variants
+/// exactly when it is an enum, and that an enum's variants are distinct,
+/// non-empty names. A list of structs stores each element as one flat
+/// row of scalar leaves, so its elements must hold at least one leaf and no list.
+fn check_shape(meta: &FieldMeta, owner_kind: &str, owner_name: &str) -> Result<(), RegistryError> {
+    let variants = meta.variants;
+    let problem = if meta.kind != FieldKind::Table && !meta.children.is_empty() {
+        "struct members on a field that is not a struct"
+    } else if meta.kind != FieldKind::Enum && !variants.is_empty() {
+        "enum variants on a field that is not an enum"
+    } else if meta.kind == FieldKind::Enum && variants.is_empty() {
+        "an enum with no variants"
+    } else if variants.iter().any(|variant| variant.is_empty()) {
+        "an empty variant name"
+    } else if (1..variants.len()).any(|index| variants[..index].contains(&variants[index])) {
+        "a variant name more than once"
+    } else if meta.list
+        && meta.kind == FieldKind::Table
+        && !matches!(element_leaves(meta.children), Some(1..))
+    {
+        "struct elements that hold a list or no member"
+    } else {
+        return Ok(());
+    };
+    Err(RegistryError::MalformedManifest {
+        reason: format!(
+            "{owner_kind} `{owner_name}` field `{}` lists {problem}",
+            meta.name
+        ),
+    })
+}
+
+/// The number of scalar leaves a struct element flattens to, or `None` when a
+/// member at any depth is a list.
+fn element_leaves(members: &[FieldMeta]) -> Option<usize> {
+    members
+        .iter()
+        .try_fold(0, |count, member| match (member.list, member.kind) {
+            (true, _) => None,
+            (false, FieldKind::Table) => Some(count + element_leaves(member.children)?),
+            _ => Some(count + 1),
+        })
 }
 
 /// Check each field's former keys for what the derive rules out but a

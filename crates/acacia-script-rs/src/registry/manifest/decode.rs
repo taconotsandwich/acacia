@@ -5,6 +5,7 @@ use alloc::borrow::ToOwned;
 use alloc::format;
 use alloc::string::{String, ToString};
 
+use acacia_binary::Value;
 use acacia_scripting_core::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 use acacia_scripting_core::glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
@@ -45,6 +46,27 @@ pub(super) fn check_default_value(
                 }
                 Ok(())
             }
+            FieldKind::Table => {
+                let elements = table.nested_list(key, &[], "struct")?;
+                for (index, members) in elements.iter().flatten().enumerate() {
+                    check_members(members, field)
+                        .map_err(|e| e.within(&format!("{key}[{index}]")))?;
+                }
+                Ok(())
+            }
+            FieldKind::Enum => match table.value(key) {
+                None => Ok(()),
+                Some(Value::Array(items)) => {
+                    items.iter().enumerate().try_for_each(|(index, item)| {
+                        check_variant(item, field.variants, &format!("{key}[{index}]"))
+                    })
+                }
+                Some(_) => Err(AuthoredFieldError::TypeMismatch {
+                    field: key.to_owned(),
+                    expected: "enum member",
+                    detail: "expected an array of enum members".to_owned(),
+                }),
+            },
         }
     } else {
         match field.kind {
@@ -71,7 +93,39 @@ pub(super) fn check_default_value(
                 }
                 Ok(())
             }
+            FieldKind::Table => match table.nested(key, &[], "struct")? {
+                Some(members) => check_members(&members, field).map_err(|e| e.within(key)),
+                None => Ok(()),
+            },
+            FieldKind::Enum => match table.value(key) {
+                Some(value) => check_variant(value, field.variants, key),
+                None => Ok(()),
+            },
         }
+    }
+}
+
+/// Run each member default of a struct field through its own check.
+fn check_members(
+    members: &AuthoredScriptFields,
+    field: &ScriptFieldInfo,
+) -> Result<(), AuthoredFieldError> {
+    field
+        .children
+        .iter()
+        .try_for_each(|child| check_default_value(members, child))
+}
+
+/// Validate an enum default: the name of one of its variants, as the plugin
+/// renders it.
+fn check_variant(value: &Value, variants: &[&str], slot: &str) -> Result<(), AuthoredFieldError> {
+    match value {
+        Value::String(name) if variants.contains(&name.as_str()) => Ok(()),
+        other => Err(AuthoredFieldError::TypeMismatch {
+            field: slot.to_owned(),
+            expected: "enum member",
+            detail: format!("expected one of {variants:?}, found {other:?}"),
+        }),
     }
 }
 

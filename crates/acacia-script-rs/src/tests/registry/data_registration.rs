@@ -75,6 +75,8 @@ static FIELD_METADATA: [FieldMeta; 2] = [
         list: false,
         attributes: &[],
         former_names: &[],
+        children: &[],
+        variants: &[],
     },
     FieldMeta {
         replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -84,6 +86,8 @@ static FIELD_METADATA: [FieldMeta; 2] = [
         list: false,
         attributes: &[],
         former_names: &[],
+        children: &[],
+        variants: &[],
     },
 ];
 
@@ -133,6 +137,8 @@ fn data_records_round_trip_layout_fields_and_defaults() {
                 default: Some(Value::Integer(11)),
                 attributes: &[],
                 former_names: &[],
+                children: Vec::new(),
+                variants: &[],
             },
             ScriptFieldInfo {
                 replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -143,6 +149,8 @@ fn data_records_round_trip_layout_fields_and_defaults() {
                 default: Some(Value::String("starter".to_owned())),
                 attributes: &[],
                 former_names: &[],
+                children: Vec::new(),
+                variants: &[],
             },
         ]
     );

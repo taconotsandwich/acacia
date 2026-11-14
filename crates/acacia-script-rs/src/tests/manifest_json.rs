@@ -169,7 +169,7 @@ fn a_parsed_document_projects_the_node_reference_fields() {
 /// crossed arm here would publish a field under a kind it is not.
 #[test]
 fn every_abi_field_kind_renders_as_its_document_kind() {
-    const KINDS: [FieldKind; 19] = [
+    const KINDS: [FieldKind; 21] = [
         FieldKind::Bool,
         FieldKind::I8,
         FieldKind::I16,
@@ -189,6 +189,8 @@ fn every_abi_field_kind_renders_as_its_document_kind() {
         FieldKind::Quat,
         FieldKind::NodeRef,
         FieldKind::AssetRef,
+        FieldKind::Table,
+        FieldKind::Enum,
     ];
     for kind in KINDS {
         let rendered = field_kind_json(kind);
@@ -230,6 +232,8 @@ fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
                 default: None,
                 attributes: Vec::new(),
                 former_names: Vec::new(),
+                fields: Vec::new(),
+                variants: Vec::new(),
             })
             .collect(),
         layout_claims: Vec::new(),

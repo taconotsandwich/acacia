@@ -27,6 +27,7 @@ mod data;
 mod editor;
 mod field_access;
 mod fields;
+mod nested;
 mod shadowing;
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
@@ -218,7 +219,7 @@ struct Spy {
 /// The number of `#[script]` types in this test binary - the ones declared
 /// above plus the two name-shadowing scripts in [`shadowing`]. Registration is
 /// per-binary, so every module's scripts land in the one record slice.
-const SCRIPT_COUNT: usize = 9;
+const SCRIPT_COUNT: usize = 10;
 
 fn crate_name() -> &'static str {
     env!("CARGO_CRATE_NAME")

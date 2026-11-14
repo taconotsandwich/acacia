@@ -83,7 +83,7 @@ fn every_field_kind_name_maps_back_to_its_kind() {
             kind.as_str()
         );
     }
-    assert_eq!(FieldKind::ALL.len(), 19);
+    assert_eq!(FieldKind::ALL.len(), 21);
     assert_eq!(FieldKind::from_name("entity_ref"), None);
 }
 
@@ -111,6 +111,8 @@ fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
                 default: None,
                 attributes: Vec::new(),
                 former_names: Vec::new(),
+                fields: Vec::new(),
+                variants: Vec::new(),
             })
             .collect(),
         layout_claims: Vec::new(),
