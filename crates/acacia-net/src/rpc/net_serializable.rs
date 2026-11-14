@@ -8,6 +8,11 @@
 //! prefix, as in C#: [`serialize`] writes it into a scratch buffer and hands
 //! the bytes on as a tuple of raw `u8`s, and [`deserialize`] reads it from a
 //! tuple with no end, pulling bytes one at a time as the value asks for them.
+//! `#[derive(NetSerializable)]` writes a struct's serde impls over the two,
+//! and its [`NetWire`](super::wire::NetWire) impl, which names it
+//! `netserializable<Name>` in RPC signatures as C# does. As in C#, a script
+//! field cannot be `#[replicated]` with such a type: replication copies the
+//! field's storage and never calls its codec.
 
 use std::fmt;
 use std::marker::PhantomData;
@@ -20,6 +25,9 @@ use uuid::Uuid;
 
 use super::wire::{Color, EntityRef};
 use crate::replication::NetworkEntityId;
+
+/// Re-exported so `#[derive(NetSerializable)]` works without naming it.
+pub use acacia_net_derive::NetSerializable;
 
 /// A type that writes and reads its own wire form.
 #[diagnostic::on_unimplemented(
@@ -383,6 +391,9 @@ impl<'de, T: NetSerializable> Visitor<'de> for Inline<T> {
     }
 }
 
+#[cfg(doctest)]
+#[path = "../tests/rpc/net_serializable/derive.rs"]
+mod derive;
 #[cfg(test)]
 #[path = "../tests/rpc/net_serializable/mod.rs"]
 mod tests;
