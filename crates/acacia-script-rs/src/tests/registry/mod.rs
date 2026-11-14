@@ -68,6 +68,8 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         network_type_id: acacia_scripting_core::ScriptTypeId::from_name(name).0,
         rpc_methods: &[],
         invoke_rpc: None,
+        methods: &[],
+        invoke_method: None,
         component_reads: &[],
         component_writes: &[],
         resource_reads: &[],

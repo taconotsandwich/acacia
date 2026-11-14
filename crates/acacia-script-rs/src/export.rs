@@ -187,6 +187,8 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         network_type_id: acacia_scripting_core::ScriptTypeId::from_name(name).0,
         rpc_methods: &[],
         invoke_rpc: None,
+        methods: &[],
+        invoke_method: None,
         component_reads: access[0],
         component_writes: access[1],
         resource_reads: access[2],
@@ -345,6 +347,7 @@ pub fn deserialize_thunk<T: 'static>(instance: &mut dyn Any, _payload: &[u8]) ->
 /// the unconditional `…SlotFallback` impl otherwise.
 pub struct Probe<T>(pub PhantomData<T>);
 pub use crate::behavior::export::{BehaviorSlot, BehaviorSlotFallback, behavior_thunk};
+pub use crate::methods::export::{MethodSlot, MethodSlotFallback};
 
 pub trait RpcSlot {
     fn rpc_slot(

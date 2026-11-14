@@ -207,6 +207,8 @@ pub struct ScriptTypeEntry {
     network_type_id: u64,
     rpc_methods: Vec<crate::rpc::ScriptRpcMethod>,
     invoke_rpc: Option<crate::rpc::RpcThunk>,
+    methods: Vec<String>,
+    invoke_method: Option<crate::methods::MethodThunk>,
     component_reads: Vec<String>,
     component_writes: Vec<String>,
     resource_reads: Vec<String>,
@@ -303,6 +305,21 @@ impl ScriptTypeEntry {
 
     pub fn rpc_thunk(&self) -> Option<crate::rpc::RpcThunk> {
         self.invoke_rpc
+    }
+
+    /// Methods a timeline method-call clip may fire, in ordinal order.
+    pub fn methods(&self) -> &[String] {
+        &self.methods
+    }
+
+    pub fn has_method(&self, method: &str) -> bool {
+        self.methods
+            .binary_search_by(|name| name.as_str().cmp(method))
+            .is_ok()
+    }
+
+    pub fn method_thunk(&self) -> Option<crate::methods::MethodThunk> {
+        self.invoke_method
     }
 
     /// Components the script declared it reads (empty => none).

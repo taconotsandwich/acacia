@@ -139,6 +139,9 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                     (&::acacia_script_rs::__private::Probe::<#ident>(::core::marker::PhantomData)).rpc_slot();
                 __acacia_record.rpc_methods = __acacia_rpc_methods;
                 __acacia_record.invoke_rpc = __acacia_rpc_thunk;
+                use ::acacia_script_rs::__private::{MethodSlot as _, MethodSlotFallback as _};
+                (__acacia_record.methods, __acacia_record.invoke_method) =
+                    (&::acacia_script_rs::__private::Probe::<#ident>(::core::marker::PhantomData)).method_slot();
                 __acacia_record.field_access = ::core::option::Option::Some(
                     ::acacia_script_rs::__private::field_access::<#ident>(),
                 );

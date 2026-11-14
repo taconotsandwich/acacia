@@ -1,0 +1,23 @@
+error: script method `set`: script methods take `&mut self` or `&self`, optionally one `&mut ScriptCtx`, and return nothing; they must be synchronous, safe and not generic
+  --> tests/fixtures/scripting/fail/script_methods_signature.rs:11:5
+   |
+11 |     fn set(&mut self, open: bool) {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: script method `speed`: script methods take `&mut self` or `&self`, optionally one `&mut ScriptCtx`, and return nothing; they must be synchronous, safe and not generic
+  --> tests/fixtures/scripting/fail/script_methods_signature.rs:24:5
+   |
+24 |     fn speed(&self) -> f32 {
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+
+error: #[script_methods] found no methods in this impl
+  --> tests/fixtures/scripting/fail/script_methods_signature.rs:36:6
+   |
+36 | impl Gate {}
+   |      ^^^^
+
+error: #[script_methods] takes no arguments
+  --> tests/fixtures/scripting/fail/script_methods_signature.rs:38:18
+   |
+38 | #[script_methods(fast)]
+   |                  ^^^^

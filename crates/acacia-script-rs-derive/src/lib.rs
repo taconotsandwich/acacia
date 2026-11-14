@@ -87,6 +87,7 @@ mod editor_windows;
 mod emit;
 mod inspector_attribute;
 mod parse;
+mod script_methods;
 
 use parse::{DataInput, ScriptInput};
 
@@ -113,6 +114,14 @@ pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
         Ok(input) => emit::data(&input).into(),
         Err(err) => err.to_compile_error().into(),
     }
+}
+
+/// List a script's methods for timeline method-call clips: `#[script_methods]`
+/// on an inherent impl whose every method takes `&mut self` or `&self`, at most
+/// one `&mut ScriptCtx`, and returns nothing.
+#[proc_macro_attribute]
+pub fn script_methods(attr: TokenStream, item: TokenStream) -> TokenStream {
+    script_methods::expand(attr.into(), item.into()).into()
 }
 
 /// Declare an inspector attribute: `#[inspector_attribute]` on a non-generic

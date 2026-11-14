@@ -146,6 +146,7 @@ pub(in crate::registry) fn build_entry(
             ),
         });
     }
+    let methods = record_methods(record, name.as_str())?;
     Ok(ScriptTypeEntry {
         name,
         type_id,
@@ -161,6 +162,8 @@ pub(in crate::registry) fn build_entry(
         network_type_id: record.network_type_id,
         rpc_methods: record.rpc_methods.to_vec(),
         invoke_rpc: record.invoke_rpc,
+        methods,
+        invoke_method: record.invoke_method,
         component_reads,
         component_writes,
         resource_reads,
@@ -174,6 +177,24 @@ pub(in crate::registry) fn build_entry(
         component_type_id: None,
         resolved_access: None,
     })
+}
+
+/// Validate the record's method table: at most 4096 Rust identifiers in
+/// strictly ascending order, with a dispatch thunk exactly when there are any.
+fn record_methods(record: &ScriptRecord, script: &str) -> Result<Vec<String>, RegistryError> {
+    let methods = record.methods;
+    if methods.len() > 4096
+        || methods.is_empty() != record.invoke_method.is_none()
+        || methods.iter().any(|method| !is_rust_ident(method))
+        || methods.windows(2).any(|pair| pair[0] >= pair[1])
+    {
+        return Err(RegistryError::MalformedManifest {
+            reason: alloc::format!(
+                "script '{script}' has an invalid method table or no method dispatch thunk"
+            ),
+        });
+    }
+    Ok(methods.iter().map(|method| (*method).to_owned()).collect())
 }
 
 /// Own a declared-access list as the `Vec<String>` a [`ScriptTypeEntry`]
