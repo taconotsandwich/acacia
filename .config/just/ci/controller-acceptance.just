@@ -5,15 +5,16 @@ _verify-controller root backend prefix:
     config
     temporary=$(mktemp -d)
     trap 'rm -rf "$temporary"' EXIT
-    export CI_CONTROLLER_PODMAN CI_CONTROLLER_KUBECTL
-    CI_CONTROLLER_PODMAN=$(type -P podman); CI_CONTROLLER_KUBECTL=$(type -P kubectl)
+    engine_select
+    export CI_CONTROLLER_ENGINE CI_CONTROLLER_KUBECTL
+    CI_CONTROLLER_ENGINE=$(type -P "$engine"); CI_CONTROLLER_KUBECTL=$(type -P kubectl)
     mkdir "$temporary/bin"
     cat >"$temporary/bin/runtime" <<'SH'
     #!/usr/bin/env bash
     set -eu
     action=
-    if [[ ${0##*/} == podman ]]; then
-        real=$CI_CONTROLLER_PODMAN
+    if [[ ${0##*/} != kubectl ]]; then
+        real=$CI_CONTROLLER_ENGINE
         [[ $1 != logs ]] || action=logs
         [[ $1 != rm ]] || action=remove
     else
@@ -28,7 +29,7 @@ _verify-controller root backend prefix:
     exec "$real" "$@"
     SH
     chmod +x "$temporary/bin/runtime"
-    ln -s runtime "$temporary/bin/podman"
+    ln -s runtime "$temporary/bin/$engine"
     ln -s runtime "$temporary/bin/kubectl"
     spec=$(ci _capture --root "$1" --backend "$2" --cache-prefix "$3" --cpus 1 --memory-mib 1024 --deadline 30 --command true)
     run=$(jq -r .id <<<"$spec")

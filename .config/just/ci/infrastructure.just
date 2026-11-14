@@ -1,6 +1,9 @@
 # Options: --cluster NAME, --registry-port PORT, --cpus N, --memory-mib N,
 # --max-runs N, --node-image DIGEST. ACACIA_KIND selects the Kind executable.
 # Start the dedicated Kind cluster, registry and Redis cache. Saved settings win.
+# Docker without user-namespace mapping, such as rootful docker or Docker Desktop's
+# WSL integration, leaves the results workers write owned by root and readable
+# only by root, so the CI runs as root there.
 up *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -31,18 +34,20 @@ up *args:
         jq '{kind:"Cluster", apiVersion:"kind.x-k8s.io/v1alpha4", nodes:[{role:"control-plane", image:.node_image, extraMounts:[{hostPath:.state, containerPath:"/acacia-ci"}]}]}' <<<"$CI_CONFIG" | atomic "$CI_STATE/kind.json"
         kind create cluster --name "$CI_CLUSTER" --config "$CI_STATE/kind.json" --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" --wait 180s >&2
     fi
-    podman update --cpus "$(jq '.cpus+2' <<<"$CI_CONFIG")" --memory "$(jq '.memory_mib+2048' <<<"$CI_CONFIG")m" "$CI_CLUSTER-control-plane" >&2
+    # Docker changes a memory limit only with its swap limit; twice the memory is either engine's default for a new container.
+    memory=$(jq '.memory_mib+2048' <<<"$CI_CONFIG")
+    engine update --cpus "$(jq '.cpus+2' <<<"$CI_CONFIG")" --memory "${memory}m" --memory-swap "$((2*memory))m" "$CI_CLUSTER-control-plane" >&2
     port=$(jq -r .registry_port <<<"$CI_CONFIG")
     ci _service registry docker.io/library/registry@sha256:21078ecfcba8a0cd7e1a384f75b3509899661dd21823bf1da21b5a4674aaceb9 "$CI_STATE/registry:/var/lib/registry" --publish "127.0.0.1:$port:5000" -- >/dev/null
     cache=$(ci _service cache docker.io/library/redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499 "$CI_STATE/cache:/data" --user 0 -- redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru)
     ip=$(jq -r '.[0].NetworkSettings.Networks.kind.IPAddress' <<<"$cache")
-    CI_CONFIG=$(jq --arg cache "redis://$ip:6379" --arg podman "redis://$CI_CLUSTER-cache:6379" '.cache_endpoint=$cache | .podman_cache_endpoint=$podman' <<<"$CI_CONFIG")
+    CI_CONFIG=$(jq --arg cache "redis://$ip:6379" --arg container "redis://$CI_CLUSTER-cache:6379" '.cache_endpoint=$cache | .container_cache_endpoint=$container' <<<"$CI_CONFIG")
     path=/etc/containerd/certs.d/localhost:$port
-    podman exec "$CI_CLUSTER-control-plane" mkdir -p "$path"
-    printf '[host."http://%s-registry:5000"]\n  capabilities = ["pull", "resolve"]\n' "$CI_CLUSTER" | podman exec -i "$CI_CLUSTER-control-plane" cp /dev/stdin "$path/hosts.toml"
+    engine exec "$CI_CLUSTER-control-plane" mkdir -p "$path"
+    printf '[host."http://%s-registry:5000"]\n  capabilities = ["pull", "resolve"]\n' "$CI_CLUSTER" | engine exec -i "$CI_CLUSTER-control-plane" cp /dev/stdin "$path/hosts.toml"
     jq -n --arg name "$CI_NAMESPACE" --arg owner "$CI_OWNER" '{apiVersion:"v1",kind:"Namespace",metadata:{name:$name,labels:{"acacia.ci.owner":$owner}}}' | kube apply -f - >&2
     jq '{apiVersion:"v1",kind:"ResourceQuota",metadata:{name:"workers",namespace:.namespace},spec:{hard:{"requests.cpu":(.cpus|tostring),"limits.cpu":(.cpus|tostring),"requests.memory":"\(.memory_mib)Mi","limits.memory":"\(.memory_mib)Mi",pods:(.max_runs|tostring)}}}' <<<"$CI_CONFIG" | kube apply -f - >&2
-    podman exec "$CI_CLUSTER-cache" redis-cli ping >&2
+    engine exec "$CI_CLUSTER-cache" redis-cli ping >&2
     curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 --max-time 2 "http://localhost:$port/v2/" >/dev/null
     printf '%s\n' "$CI_CONFIG" | atomic "$CI_STATE/config.json"
     exec 8>"$CI_STATE/.admission.lock"
@@ -60,47 +65,52 @@ _service suffix image mount +args:
     config
     suffix=$1; image=$2; mount=$3; shift 3
     name=$CI_CLUSTER-$suffix
-    observation=$(ci _podman-observe "$name" "$CI_STATE/$suffix-read.json")
+    observation=$(ci _container-observe "$name" "$CI_STATE/$suffix-read.json")
     [[ $(jq -r .state <<<"$observation") != unknown ]] || die "service runtime state is unknown"
     if [[ $(jq -r .state <<<"$observation") == present ]]; then
         owned "$(jq -r '.container.Config.Labels["acacia.ci.owner"]' <<<"$observation")"
-        podman start "$name" >&2
+        engine start "$name" >&2
     else
         extra=()
         while [[ $1 != -- ]]; do extra+=("$1"); shift; done
         shift
         mkdir -p "${mount%%:*}"
-        podman run -d --name "$name" --network kind --restart unless-stopped --label "acacia.ci.owner=$CI_OWNER" \
+        engine run -d --name "$name" --network kind --restart unless-stopped --label "acacia.ci.owner=$CI_OWNER" \
             --security-opt label=disable --cpus 1 --memory 1g --volume "$mount" "${extra[@]}" "$image" "$@" >&2
     fi
-    podman container inspect "$name"
+    engine container inspect "$name"
 
 # Publish an existing host-built worker image and record its immutable digest.
 image local-image:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config
-    info=$(podman image inspect "$1")
+    info=$(engine image inspect "$1")
     jq -e '.[0] | .Os == "linux" and .Architecture == "amd64"' <<<"$info" >/dev/null || die "worker must be Linux amd64"
     image_id=$(jq -r '.[0].Id | sub("^sha256:"; "")' <<<"$info")
-    repository=localhost:$(jq -r .registry_port <<<"$CI_CONFIG")/acacia-worker
-    temporary=$(mktemp "$CI_STATE/push.XXXXXX")
-    trap 'rm -f "$temporary"' EXIT
-    podman push --tls-verify=false --digestfile "$temporary" "$image_id" "docker://$repository:$image_id" >&2
-    reference=$repository@$(cat "$temporary")
+    port=$(jq -r .registry_port <<<"$CI_CONFIG")
+    repository=localhost:$port/acacia-worker
+    # Podman speaks plain HTTP only to a registry registries.conf marks insecure; docker trusts 127.0.0.0/8 itself.
+    printf '[[registry]]\nlocation = "localhost:%s"\ninsecure = true\n' "$port" >"$CI_STATE/registries.conf"
+    export CONTAINERS_REGISTRIES_CONF=$CI_STATE/registries.conf
+    engine tag "$image_id" "$repository:$image_id"
+    engine push "$repository:$image_id" >&2
+    accept=application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.docker.distribution.manifest.v2+json
+    digest=$(curl -fsSI --max-time 30 -H "Accept: $accept" "http://localhost:$port/v2/acacia-worker/manifests/$image_id" | tr -d '\r' | sed -n 's/^docker-content-digest:[[:space:]]*//Ip')
+    reference=$repository@$digest
     image_check "$reference"
-    podman pull --tls-verify=false "$reference" >&2
-    actual=$(podman image inspect "$reference" | jq -r '.[0].Id | sub("^sha256:"; "")')
+    engine pull "$reference" >&2
+    actual=$(engine image inspect "$reference" | jq -r '.[0].Id | sub("^sha256:"; "")')
     [[ $actual == "$image_id" ]] || die "published image differs from selected image"
     jq -n --arg id "sha256:$image_id" --arg reference "$reference" '{image_id:$id,reference:$reference}' | atomic "$CI_STATE/worker-image.json"
     cat "$CI_STATE/worker-image.json"
 
-# Print shared-cache settings for the existing direct Podman launcher.
+# Print shared-cache settings for containers/fedora/run.
 cache-env:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config
-    printf 'export SCCACHE_REDIS_ENDPOINT=%q\nexport SCCACHE_REDIS_KEY_PREFIX=acacia-ci\nexport ACACIA_CACHE_NETWORK=kind\n' "$(jq -r .podman_cache_endpoint <<<"$CI_CONFIG")"
+    printf 'export SCCACHE_REDIS_ENDPOINT=%q\nexport SCCACHE_REDIS_KEY_PREFIX=acacia-ci\nexport ACACIA_CACHE_NETWORK=kind\n' "$(jq -r .container_cache_endpoint <<<"$CI_CONFIG")"
 
 # Remove idle cluster nodes after retaining results. Registry/cache data survives.
 down:

@@ -19,7 +19,7 @@ _execution run:
         current='{"attempts":[]}'
         errors='["runtime did not provide valid execution identities"]'
     fi
-    if [[ -f $CI_RUN/launch.json && $(jq -r .backend <<<"$CI_SPEC") == podman ]] && jq -e '.container != null' <<<"$runtime" >/dev/null; then
+    if [[ -f $CI_RUN/launch.json && $(jq -r .backend <<<"$CI_SPEC") == container ]] && jq -e '.container != null' <<<"$runtime" >/dev/null; then
         expected=$(jq -r .execution_attempt "$CI_RUN/launch.json")
         if ! jq -e --arg expected "$expected" '.attempts == [$expected]' <<<"$current" >/dev/null; then errors=$(jq '. + ["container attempt differs from submission intent"]' <<<"$errors"); fi
     fi

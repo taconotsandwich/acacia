@@ -29,14 +29,15 @@ _verify-submission root backend prefix:
     config
     temporary=$(mktemp -d)
     trap 'rm -rf "$temporary"' EXIT
-    export CI_REAL_PODMAN CI_REAL_KUBECTL CI_SUBMISSION_GATE=$temporary/gate
-    CI_REAL_PODMAN=$(type -P podman); CI_REAL_KUBECTL=$(type -P kubectl)
+    engine_select
+    export CI_REAL_ENGINE CI_REAL_KUBECTL CI_SUBMISSION_GATE=$temporary/gate
+    CI_REAL_ENGINE=$(type -P "$engine"); CI_REAL_KUBECTL=$(type -P kubectl)
     mkdir "$temporary/bin"
     cat >"$temporary/bin/runtime" <<'SH'
     #!/usr/bin/env bash
     set -eu
     name=${0##*/}; submit=false
-    if [[ $name == podman ]]; then real=$CI_REAL_PODMAN; [[ $1 != run ]] || submit=true
+    if [[ $name != kubectl ]]; then real=$CI_REAL_ENGINE; [[ $1 != run ]] || submit=true
     else real=$CI_REAL_KUBECTL; for argument in "$@"; do [[ $argument != create ]] || submit=true; done; fi
     if ! $submit; then exec "$real" "$@"; fi
     printf 'submit\n' >>"$CI_SUBMISSION_GATE.calls"
@@ -46,7 +47,7 @@ _verify-submission root backend prefix:
     while :; do sleep 1; done
     SH
     chmod +x "$temporary/bin/runtime"
-    ln -s runtime "$temporary/bin/podman"
+    ln -s runtime "$temporary/bin/$engine"
     ln -s runtime "$temporary/bin/kubectl"
     runs='[]'
     for mode in before after; do

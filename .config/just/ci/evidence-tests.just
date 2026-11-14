@@ -16,9 +16,9 @@ _test-evidence:
             cp "$CI_EVIDENCE_FIXTURE/published/"*.json "$ACACIA_CI_STATE/runs/worker/results/attempt/"
         fi
     }
-    if [[ ${0##*/} == podman ]]; then
+    if [[ ${0##*/} != kubectl ]]; then
         case "$1 $2" in
-            'container exists') [[ ! -f $CI_EVIDENCE_FIXTURE/removed ]] ;;
+            'container ls') [[ -f $CI_EVIDENCE_FIXTURE/removed ]] || printf '%s\n' "${5#name=}" ;;
             'container inspect') publish; jq -n --arg mode "$CI_EVIDENCE_MODE" '[{Id:(if $mode=="replaced" then "replacement" else "container-fixture" end),Config:{Env:["ACACIA_ATTEMPT=attempt"],Labels:{"acacia.ci.owner":"fixture"}},State:{Status:"exited",Running:false,ExitCode:0}}]' ;;
             'logs worker') : ;;
             'rm --volumes') touch "$CI_EVIDENCE_FIXTURE/removed" ;;
@@ -35,8 +35,7 @@ _test-evidence:
         *) exit 1 ;;
     esac
     SH
-    chmod +x "$temporary/bin/runtime"
-    ln -s runtime "$temporary/bin/podman"
+    engine_stub "$temporary/bin/runtime"
     ln -s runtime "$temporary/bin/kubectl"
     for operation in find sha256sum stat; do
         executable=$(command -v "$operation")
@@ -49,7 +48,7 @@ _test-evidence:
         CI_STATE=$ACACIA_CI_STATE
         mkdir -p "$CI_STATE"
         atomic "$CI_STATE/config.json" jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",cpus:1,memory_mib:1024,max_runs:1}'
-        fixture_input worker "${2:-podman}"
+        fixture_input worker "${2:-container}"
         fixture_result worker
         directory=$CI_STATE/runs/worker
         printf '{}\n' >"$directory/submitted.json"
@@ -71,7 +70,7 @@ _test-evidence:
     rm "$directory/results/controller/pending"
     ci collect worker >/dev/null
     check jq -e '.outcome=="passed"' "$directory/retained.json"
-    for backend in podman kubernetes; do
+    for backend in container kubernetes; do
         for timing in before during; do
             fixture "$backend-$timing" "$backend"
             if [[ $timing == during ]]; then mv "$directory/results/attempt" "$CI_EVIDENCE_FIXTURE/published"; CI_EVIDENCE_MODE=during; fi
@@ -121,7 +120,7 @@ _test-evidence:
         ci collect worker >/dev/null
         check jq -e '.outcome=="infrastructure-failed" and (.evidence_errors|index("captured input contract is invalid"))!=null' "$directory/retained.json"
     done
-    for backend in podman kubernetes; do
+    for backend in container kubernetes; do
         fixture "replacement-$backend" "$backend"
         ci collect worker >/dev/null
         CI_EVIDENCE_MODE=replaced

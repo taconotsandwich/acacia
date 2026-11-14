@@ -16,14 +16,14 @@
 # The image shares containers/fedora's build cache mounts for downloads: dnf's
 # package cache, and the download cache acacia-fetch keeps
 # (containers/fedora/fetch), where each zip is checked against its sha256 pin
-# before it is used. So a build after podman rmi downloads none of them again.
+# before it is used. So a build after the image is removed downloads none of
+# them again.
 
 # The pins, read in a stage of their own. A missing one fails here, before
 # anything is downloaded.
 FROM docker.io/library/fedora:45 AS pins
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 COPY .config/dev-tools.toml /pins/
-RUN set -eu \
+RUN set -euo pipefail \
     && pin() { \
            value="$(sed -nE "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*\"([^\"]*)\".*/\1/p" /pins/dev-tools.toml)"; \
            if [ -z "$value" ]; then echo "no $2 in .config/dev-tools.toml" >&2; exit 1; fi; \
@@ -41,8 +41,6 @@ RUN set -eu \
 
 FROM docker.io/library/fedora:45
 
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-
 ENV ANDROID_HOME=/opt/android-sdk \
     PATH=/opt/android-sdk/platform-tools:/opt/android-sdk/emulator:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
@@ -58,7 +56,7 @@ COPY --chmod=0755 containers/fedora/fetch /usr/local/bin/acacia-fetch
 COPY --from=pins /pins/device.env /tmp/acacia/device.env
 RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
     --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
-    set -eu \
+    set -euo pipefail \
     && . /tmp/acacia/device.env \
     && api="${system_image%%_r*}" \
     && image="$ANDROID_HOME/system-images/android-$api/google_apis/x86_64" \
@@ -114,7 +112,7 @@ RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
 # libraries and these, and fails the build naming each file and each library
 # still not found.
 RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
-    set -eu \
+    set -euo pipefail \
     && dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False \
         dbus-libs fontconfig libX11 libXcomposite libXcursor libXdamage libXext \
         libXfixes libXi libglvnd-glx libxcb ncurses-compat-libs nss pulseaudio-libs \

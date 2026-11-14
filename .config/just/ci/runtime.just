@@ -1,7 +1,7 @@
 # Runtime reads distinguish absence from failure. Unknown reads keep their
 # reservation and retry with capped backoff; no observation timeout releases it.
 [private]
-_podman-observe name record:
+_container-observe name record:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     name=$1; record=$2
@@ -18,9 +18,16 @@ _podman-observe name record:
     temporary=$(mktemp -d "${record%/*}/read.XXXXXX")
     trap 'rm -rf "$temporary"' EXIT
     state=unknown; object=null; operation=exists; code=0
-    if ACACIA_CI_HOST_TIMEOUT=${ACACIA_CI_HOST_TIMEOUT:-15} podman container exists "$name" >"$temporary/stdout" 2>"$temporary/error"; then
+    # Exit status 1 alone means absent. The name filter matches substrings, so
+    # the listing is searched for the name; a failed listing is not absence, so
+    # its status 1 becomes 125.
+    exists() {
+        engine container ls --all --filter "name=$name" --format '{{{{.Names}}' >"$temporary/names" || { code=$?; return $((code == 1 ? 125 : code)); }
+        grep -Fqx -- "$name" "$temporary/names"
+    }
+    if ACACIA_CI_HOST_TIMEOUT=${ACACIA_CI_HOST_TIMEOUT:-15} exists >"$temporary/stdout" 2>"$temporary/error"; then
         operation=inspect
-        if ACACIA_CI_HOST_TIMEOUT=${ACACIA_CI_HOST_TIMEOUT:-15} podman container inspect "$name" >"$temporary/object" 2>"$temporary/error"; then
+        if ACACIA_CI_HOST_TIMEOUT=${ACACIA_CI_HOST_TIMEOUT:-15} engine container inspect "$name" >"$temporary/object" 2>"$temporary/error"; then
             if object=$(jq -e 'if type == "array" and length == 1 and (.[0].State|type) == "object" then .[0] else error("invalid container inspection") end' "$temporary/object" 2>"$temporary/error"); then state=present; else code=125; object=null; fi
         else code=$?; fi
     else

@@ -57,11 +57,11 @@ _test-launch:
     esac
     SH
     chmod +x "$temporary/bin/kubectl"
-    cat >"$temporary/bin/podman" <<'SH'
+    cat >"$temporary/bin/engine-stub" <<'SH'
     #!/usr/bin/env bash
     set -eu
     case "$1 $2" in
-        'container exists') [[ -f $CI_LAUNCH_FIXTURE/$3/container ]] ;;
+        'container ls') name=${5#name=}; [[ ! -f $CI_LAUNCH_FIXTURE/$name/container ]] || printf '%s\n' "$name" ;;
         'container inspect')
             running=true; status=running
             if [[ -f $CI_LAUNCH_FIXTURE/$3/completed ]]; then running=false; status=exited; fi
@@ -79,7 +79,7 @@ _test-launch:
         *) exit 125 ;;
     esac
     SH
-    chmod +x "$temporary/bin/podman"
+    engine_stub "$temporary/bin/engine-stub"
     export PATH="$temporary/bin:$PATH"
     check() { "$@" >/dev/null || die "launch assertion failed: $*"; }
     fixture() {
@@ -164,7 +164,7 @@ _test-launch:
     jq '.cpus=2 | .memory_mib=2048 | .max_runs=2' "$CI_STATE/config.json" | atomic "$CI_STATE/config.json"
     for name in stalled accepted-stall; do
         fixture "$name" "$name"
-        jq '.backend="podman" | .submission_deadline=2' "$CI_STATE/runs/$name/input/spec.json" | atomic "$CI_STATE/runs/$name/input/spec.json"
+        jq '.backend="container" | .submission_deadline=2' "$CI_STATE/runs/$name/input/spec.json" | atomic "$CI_STATE/runs/$name/input/spec.json"
         seal_input "$CI_STATE/runs/$name/input"
         started=$SECONDS
         ci _launch "$name" &

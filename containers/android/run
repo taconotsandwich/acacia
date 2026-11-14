@@ -11,8 +11,8 @@ set -euo pipefail
 # stops the device again. The container is --rm, so every `up` boots a clean
 # device and `down` leaves nothing behind. While the device runs,
 # containers/fedora/run joins its network and sets
-# ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID=emulator-5554. The host needs only
-# podman, git and /dev/kvm.
+# ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID=emulator-5554. The host needs only git,
+# /dev/kvm and podman or docker, whichever containers/engine picks.
 
 name=acacia-android
 
@@ -26,7 +26,7 @@ die() {
 }
 
 running() {
-    [[ "$(podman container inspect --format '{{.State.Running}}' "$name" 2>/dev/null || true)" == true ]]
+    [[ "$("$engine" container inspect --format '{{.State.Running}}' "$name" 2>/dev/null || true)" == true ]]
 }
 
 # Globals, so the exit trap can read them after up returns.
@@ -37,7 +37,7 @@ cleanup() {
         rm -f "$iid"
     fi
     if [[ -n "$launched" ]]; then
-        podman stop --ignore "$name" >/dev/null || true
+        "$engine" stop "$name" >/dev/null 2>&1 || true
     fi
 }
 trap cleanup EXIT
@@ -52,23 +52,21 @@ up() {
     fi
     top="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
     iid="$(mktemp)"
-    # Docker format: the OCI format drops the Containerfile's SHELL, and
-    # with it pipefail.
-    podman build --quiet --format docker --iidfile "$iid" --tag acacia-android-device \
+    "$engine" build --quiet --iidfile "$iid" --tag acacia-android-device \
         --file "$top/containers/android/Containerfile" "$top" >/dev/null \
-        || die "the image build failed; without --quiet, podman shows each step:" \
-            "podman build --format docker --tag acacia-android-device --file $top/containers/android/Containerfile $top"
+        || die "the image build failed; without --quiet, $engine shows each step:" \
+            "$engine build --tag acacia-android-device --file $top/containers/android/Containerfile $top"
     image="$(<"$iid")"
     image="${image#sha256:}"
-    [[ -n "$image" ]] || die "podman build wrote no image ID"
+    [[ -n "$image" ]] || die "$engine build wrote no image ID"
 
     say "starting $name"
-    podman run --detach --rm --name "$name" --init --device /dev/kvm "$image" >/dev/null \
-        || die "podman run failed"
+    "$engine" run --detach --rm --name "$name" --init --device /dev/kvm "$image" >/dev/null \
+        || die "$engine run failed"
     launched=1
     start=$SECONDS
     while ((SECONDS - start < 600)); do
-        value="$(podman exec "$name" adb shell getprop sys.boot_completed 2>/dev/null || true)"
+        value="$("$engine" exec "$name" adb shell getprop sys.boot_completed 2>/dev/null || true)"
         if [[ "${value%$'\r'}" == 1 ]]; then
             launched=""
             say "$name booted in $((SECONDS - start)) s; its serial is emulator-5554"
@@ -77,25 +75,27 @@ up() {
         if ! running; then
             launched=""
             die "$name stopped before the device booted, and --rm took its log;" \
-                "podman run --rm --device /dev/kvm $image shows the emulator's output"
+                "$engine run --rm --device /dev/kvm $image shows the emulator's output"
         fi
         sleep 2
     done
     say "the device did not boot within 600 s; the end of its log:"
-    podman logs --tail 20 "$name" >&2 || true
+    "$engine" logs --tail 20 "$name" >&2 || true
     die "stopping $name"
 }
 
 down() {
     if running; then
         say "stopping $name"
-        podman stop "$name" >/dev/null
+        "$engine" stop "$name" >/dev/null
     else
         say "$name is not running"
     fi
 }
 
-command -v podman >/dev/null 2>&1 || die "podman is not on PATH"
+# shellcheck source=containers/engine
+source "$(dirname "$0")/../engine"
+container_engine
 case "$#:${1:-}" in
     1:up) up ;;
     1:down) down ;;

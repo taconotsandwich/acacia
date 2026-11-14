@@ -211,7 +211,7 @@ test:
     reject ci cleanup "$name"
     record 'cleanup refuses missing or changed retained evidence'
     ci _test-runtime
-    record 'unknown Podman state retains capacity and cleanup recovers after confirmed absence'
+    record 'unknown container state retains capacity, a failed listing is not absence, and cleanup recovers after confirmed absence'
     ci _test-controller
     record 'draining and bounded host operations preserve independent progress and reservations'
     ci _test-orphans
