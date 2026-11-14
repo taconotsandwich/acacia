@@ -10,6 +10,7 @@ members = [
     "crates/acacia-app",
     "crates/acacia-node",
     "crates/acacia-binary",
+    "crates/acacia-tree",
     "crates/acacia-loader",
     "crates/acacia-boot",
     "crates/acacia-boot-linkcheck",

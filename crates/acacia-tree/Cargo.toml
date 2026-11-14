@@ -1,0 +1,16 @@
+[package]
+name = "acacia-tree"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["std"]
+std = ["acacia-binary/std"]
+
+[dependencies]
+acacia-binary = { path = "../acacia-binary", default-features = false }
+xxhash-rust = { workspace = true, features = ["const_xxh64"] }
+
+[lints]
+workspace = true
