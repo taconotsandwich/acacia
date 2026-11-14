@@ -25,15 +25,15 @@
 #
 # Each tool is installed in a stage of its own, into a path of its own, and the
 # final stage copies those paths in. A pin change rebuilds only the stage that
-# reads it, and the builder runs independent stages at the same time
-# (containers/fedora/run passes --jobs 0). Build cache mounts outlive the image
-# and its stage layers, so a build after podman rmi installs nothing it already
-# has: dnf's package cache; the download cache acacia-fetch keeps
-# (containers/fedora/fetch), where every pinned archive is checked against its
-# digest before it is used; crates.io's registry; and one install root per
-# stage for the Rust toolchain, the miri nightly, and cargo install's tools
-# with kani's bundle and nightly. Those stages install into their mount, drop
-# what no pin names, and copy the pinned install out.
+# reads it, and docker's BuildKit builds independent stages at the same time.
+# Build cache mounts outlive the image and its stage layers, so a build after
+# the image is removed installs nothing it already has: dnf's package cache;
+# the download cache acacia-fetch keeps (containers/fedora/fetch), where every
+# pinned archive is checked against its digest before it is used; crates.io's
+# registry; and one install root per stage for the Rust toolchain, the miri
+# nightly, and cargo install's tools with kani's bundle and nightly. Those
+# stages install into their mount, drop what no pin names, and copy the pinned
+# install out.
 #
 # Network-impairment tests need unshare, which the default OCI seccomp profile
 # blocks: without --security-opt seccomp=unconfined, unshare fails with
@@ -49,12 +49,11 @@
 # without its comments and blank lines, so a comment edit leaves the package
 # layer cached. image.env records every version for /etc/acacia-image.env.
 FROM docker.io/library/fedora:45 AS pins
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN if [ "$(uname -m)" != x86_64 ]; then echo "this image is x86_64 only, not $(uname -m)" >&2; exit 1; fi
 COPY .config/dev-tools.toml .config/nextest.toml containers/fedora/packages.txt \
     rust-toolchain.toml global.json crates/acacia-scripting-build/dotnet-sdk.toml \
     crates/acacia-build/src/bundle/android/gradle-wrapper/gradle-wrapper.properties /pins/
-RUN set -eu \
+RUN set -euo pipefail \
     && cd /pins \
     && sed -E 's/#.*//; s/[[:space:]]+//g; /^$/d' packages.txt >packages.list \
     && value() { \
@@ -172,7 +171,6 @@ RUN set -eu \
 # What the tool stages need beyond the base image: gcc links cargo install's
 # builds, and unzip opens the Android and browser zips.
 FROM docker.io/library/fedora:45 AS base
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
     dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False gcc unzip
 
@@ -184,7 +182,7 @@ COPY --chmod=0755 containers/fedora/fetch /usr/local/bin/acacia-fetch
 FROM fetcher AS jdk
 COPY --from=pins /pins/jdk.env /tmp/acacia/jdk.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
-    set -eu \
+    set -euo pipefail \
     && . /tmp/acacia/jdk.env \
     && major="${jdk%%.*}" \
     && archive="$(acacia-fetch "https://github.com/adoptium/temurin$major-binaries/releases/download/jdk-${jdk/+/%2B}/OpenJDK${major}U-jdk_x64_linux_hotspot_${jdk/+/_}.tar.gz" sha256 "$jdk_sha256")" \
@@ -210,7 +208,7 @@ FROM fetcher AS android
 ENV ANDROID_HOME=/opt/android-sdk
 COPY --from=pins /pins/android.env /tmp/acacia/android.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
-    set -eu \
+    set -euo pipefail \
     && . /tmp/acacia/android.env \
     && expect() { \
            if [ "$2" != "$3" ]; then echo "$1 is ${2:-missing}, not $3" >&2; exit 1; fi; \
@@ -272,7 +270,7 @@ FROM fetcher AS gradle
 COPY --from=jdk /opt/jdk /opt/jdk
 COPY --from=pins /pins/gradle.env /tmp/acacia/gradle.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
-    set -eu \
+    set -euo pipefail \
     && . /tmp/acacia/gradle.env \
     && archive="$(acacia-fetch "$gradle_url" sha256 "$gradle_sha256")" \
     && name="$(basename "$gradle_url" .zip)" \
@@ -290,7 +288,7 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
 FROM fetcher AS chrome
 COPY --from=pins /pins/browser.env /tmp/acacia/browser.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
-    set -eu \
+    set -euo pipefail \
     && . /tmp/acacia/browser.env \
     && archive="$(acacia-fetch "https://storage.googleapis.com/chrome-for-testing-public/$chrome/linux64/chrome-linux64.zip" sha256 "$chrome_sha256")" \
     && mkdir -p /opt/chrome-for-testing \
@@ -303,7 +301,7 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
 FROM fetcher AS dotnet
 COPY --from=pins /pins/dotnet.env /tmp/acacia/dotnet.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
-    set -eu \
+    set -euo pipefail \
     && . /tmp/acacia/dotnet.env \
     && archive="$(acacia-fetch "$url" sha512 "$sha512")" \
     && mkdir -p /opt/dotnet \
@@ -316,7 +314,7 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
 FROM fetcher AS cargo-tools
 COPY --from=pins /pins/prebuilt.env /tmp/acacia/prebuilt.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
-    set -eu \
+    set -euo pipefail \
     && . /tmp/acacia/prebuilt.env \
     && triple=x86_64-unknown-linux-musl \
     && mkdir -p /out/bin \
@@ -344,7 +342,7 @@ ENV RUSTUP_HOME=/opt/rustup \
     PATH=/opt/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 COPY --from=pins /pins/rustup.env /tmp/acacia/rustup.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
-    set -eu \
+    set -euo pipefail \
     && . /tmp/acacia/rustup.env \
     && archive="$(acacia-fetch "https://static.rust-lang.org/rustup/archive/$rustup/x86_64-unknown-linux-gnu/rustup-init" sha256 "$rustup_sha256")" \
     && install -m 0755 "$archive" /tmp/acacia/rustup-init \
@@ -358,7 +356,7 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
 FROM rustup AS rust
 COPY rust-toolchain.toml /tmp/acacia/toolchain/rust-toolchain.toml
 RUN --mount=type=cache,id=acacia-rustup-rust,target=/var/cache/acacia-rustup,sharing=locked \
-    set -eu \
+    set -euo pipefail \
     && cd /tmp/acacia/toolchain \
     && channel="$(sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' rust-toolchain.toml | head -n 1)" \
     && name="$channel-x86_64-unknown-linux-gnu" \
@@ -382,7 +380,7 @@ RUN --mount=type=cache,id=acacia-rustup-rust,target=/var/cache/acacia-rustup,sha
 FROM rustup AS miri
 COPY --from=pins /pins/miri.env /tmp/acacia/miri.env
 RUN --mount=type=cache,id=acacia-rustup-miri,target=/var/cache/acacia-rustup,sharing=locked \
-    set -eu \
+    set -euo pipefail \
     && . /tmp/acacia/miri.env \
     && name="$miri-x86_64-unknown-linux-gnu" \
     && export RUSTUP_HOME=/var/cache/acacia-rustup \
@@ -408,7 +406,7 @@ COPY --from=pins /pins/crates.env /tmp/acacia/crates.env
 RUN --mount=type=cache,id=acacia-cargo-registry,target=/opt/cargo/registry,sharing=locked \
     --mount=type=cache,id=acacia-cargo-install,target=/var/cache/acacia-cargo-install,sharing=locked \
     --mount=type=cache,id=acacia-kani,target=/var/cache/acacia-kani,sharing=locked \
-    set -eu \
+    set -euo pipefail \
     && . /tmp/acacia/crates.env \
     && root=/var/cache/acacia-cargo-install \
     && cargo install --root "$root" --list \
@@ -437,8 +435,6 @@ RUN --mount=type=cache,id=acacia-cargo-registry,target=/opt/cargo/registry,shari
     && rm -rf /tmp/acacia
 
 FROM docker.io/library/fedora:45
-
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # The tools are read-only under /opt at run time. HOME and CARGO_HOME are the
 # run's own: containers/fedora/run mounts a fresh volume at /root, filled from
@@ -484,7 +480,7 @@ ENV LANG=en_US.UTF-8 \
 COPY --from=pins /pins/packages.list /tmp/acacia/packages.list
 COPY --from=pins /pins/llvmpipe.env /tmp/acacia/llvmpipe.env
 RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
-    set -eu \
+    set -euo pipefail \
     && dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False \
         $(cat /tmp/acacia/packages.list) \
         procps-ng findutils which ca-certificates tar gzip zstd curl jq \
@@ -535,7 +531,7 @@ COPY --from=pins /pins/image.env /etc/acacia-image.env
 COPY containers/fedora/session /usr/local/bin/acacia-session
 COPY containers/fedora/worker /usr/local/bin/acacia-worker
 COPY containers/fedora/image-smoke-test /usr/local/bin/image-smoke-test
-RUN set -eu \
+RUN set -euo pipefail \
     && chmod 0755 /usr/local/bin/acacia-session /usr/local/bin/acacia-worker /usr/local/bin/image-smoke-test \
     && libs="$(ldd "$ACACIA_CHROME_FOR_TESTING_PATH" 2>&1 \
            | sed -nE 's/^[[:space:]]*([^[:space:]]+) => not found.*/\1/p' | tr '\n' ' ')" \
