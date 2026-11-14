@@ -1105,6 +1105,7 @@ dependencies = [
 name = "acacia-editor-rs"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-core",
  "acacia-dylib",
  "acacia-editor-protocol",

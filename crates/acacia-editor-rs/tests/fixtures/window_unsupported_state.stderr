@@ -1,47 +1,47 @@
-error[E0277]: Unsupported editor window state field shape
- --> tests/fixtures/window_unsupported_state.rs:5:1
+error[E0277]: ACASER001: `PathBuf` cannot be stored in a value tree
+ --> tests/fixtures/window_unsupported_state.rs:5:47
   |
 5 | #[editor_window(id = "unsupported", fields = [path])]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `WindowStateValue` is not implemented for `PathBuf`
+  |                                               ^^^^ the type has no tree encoding
   |
-  = note: Use a supported value or an #[editor_serializable] owned data type; paths, handles, pointers and callbacks cannot be saved
-  = help: the following other types implement trait `WindowStateValue`:
-            (K, V)
+  = help: the trait `TreeCodec` is not implemented for `PathBuf`
+  = note: mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`
+  = help: the following other types implement trait `TreeCodec`:
             BTreeMap<K, V>
             BTreeSet<T>
             Box<T>
+            Color32
             HashMap<K, V, S>
             HashSet<T, S>
             Option<T>
-            Vec<T>
+            RangeInt
           and $N others
-note: required by a bound in `acacia_editor_rs::__private::WindowFieldsWriter::field`
- --> src/window_state.rs
+note: required by a bound in `TreeWriter::field`
+ --> $WORKSPACE/crates/acacia-tree/src/writer.rs
   |
-  |     pub fn field<T: WindowStateValue>(&mut self, name: &str, value: &T) -> Result<(), String> {
-  |                     ^^^^^^^^^^^^^^^^ required by this bound in `WindowFieldsWriter::field`
-  = note: this error originates in the attribute macro `editor_window` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     pub fn field<T: TreeCodec>(
+  |                     ^^^^^^^^^ required by this bound in `TreeWriter::field`
 
-error[E0277]: Unsupported editor window state field shape
- --> tests/fixtures/window_unsupported_state.rs:5:1
+error[E0277]: ACASER001: `PathBuf` cannot be stored in a value tree
+ --> tests/fixtures/window_unsupported_state.rs:5:47
   |
 5 | #[editor_window(id = "unsupported", fields = [path])]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `WindowStateValue` is not implemented for `PathBuf`
+  |                                               ^^^^ the type has no tree encoding
   |
-  = note: Use a supported value or an #[editor_serializable] owned data type; paths, handles, pointers and callbacks cannot be saved
-  = help: the following other types implement trait `WindowStateValue`:
-            (K, V)
+  = help: the trait `TreeCodec` is not implemented for `PathBuf`
+  = note: mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`
+  = help: the following other types implement trait `TreeCodec`:
             BTreeMap<K, V>
             BTreeSet<T>
             Box<T>
+            Color32
             HashMap<K, V, S>
             HashSet<T, S>
             Option<T>
-            Vec<T>
+            RangeInt
           and $N others
-note: required by a bound in `acacia_editor_rs::__private::WindowFieldsReader::<'a>::field`
- --> src/window_state.rs
+note: required by a bound in `TreeReader::<'a>::field`
+ --> $WORKSPACE/crates/acacia-tree/src/reader.rs
   |
-  |     pub fn field<T: WindowStateValue>(&self, name: &str) -> Result<Option<T>, String> {
-  |                     ^^^^^^^^^^^^^^^^ required by this bound in `WindowFieldsReader::<'a>::field`
-  = note: this error originates in the attribute macro `editor_window` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     pub fn field<T: TreeCodec>(
+  |                     ^^^^^^^^^ required by this bound in `TreeReader::<'a>::field`

@@ -41,7 +41,6 @@
 //! compile it, or linkme's duplicate-slice guard rejects the merged binary.
 
 use ::linkme::distributed_slice;
-pub use acacia_script_rs_derive::editor_serializable;
 mod gizmo;
 pub use gizmo::{EDITOR_GIZMO_CALLBACKS, EditorGizmoCallback, GizmoInput, GizmoTarget, GizmoType};
 

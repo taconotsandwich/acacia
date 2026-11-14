@@ -266,8 +266,3 @@ pub fn asset_postprocessor(attr: TokenStream, item: TokenStream) -> TokenStream 
 }
 
 mod editor_window_state;
-
-#[proc_macro_attribute]
-pub fn editor_serializable(attr: TokenStream, item: TokenStream) -> TokenStream {
-    editor_window_state::serializable(attr.into(), item.into()).into()
-}
