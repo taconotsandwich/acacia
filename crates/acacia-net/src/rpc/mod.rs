@@ -46,6 +46,8 @@
 #[cfg(feature = "native-script-replication")]
 #[doc(hidden)]
 pub mod generated;
+#[cfg(feature = "native-script-replication")]
+pub mod net_serializable;
 mod plugin;
 mod sender;
 #[cfg(feature = "native-script-replication")]
