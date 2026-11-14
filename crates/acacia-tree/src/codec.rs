@@ -7,7 +7,7 @@
 
 use crate::error::TreeError;
 use crate::reader::{TreeReader, table_of};
-use crate::writer::TreeWriter;
+use crate::writer::{TreeWriter, is_null};
 use acacia_binary::{Table, Value};
 use alloc::string::String;
 
@@ -30,6 +30,20 @@ pub trait TreeCodec: Sized {
 
     /// A new value read from `value`: an object starts from its default.
     fn read_new<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Self, TreeError>;
+
+    /// A value read where null may stand, as an `Option` field or element reads it: `None`
+    /// for `{"$null": true}`. A shared reference also gives `None` for a reference a
+    /// Lenient read cannot resolve.
+    fn read_nullable<'a>(
+        reader: &mut TreeReader<'a>,
+        value: &'a Value,
+    ) -> Result<Option<Self>, TreeError> {
+        if is_null(value) {
+            Ok(None)
+        } else {
+            Self::read_new(reader, value).map(Some)
+        }
+    }
 
     /// The allocation a shared reference points at, which gives it its identity in a tree.
     fn identity(&self) -> Option<usize> {

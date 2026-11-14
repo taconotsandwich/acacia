@@ -33,28 +33,50 @@ pub fn describe(value: &Value) -> String {
 }
 
 /// The shortest text that reads back as `value`, laid out the way .NET's invariant `"R"`
-/// format lays it out: fixed point while the decimal point stays within the digits (or
-/// 15 places) and the value is at least 0.0001, else `d.dddE+xx`.
+/// format lays out a double: fixed point while the decimal point stays within the digits
+/// (or 15 places) and the value is at least 0.0001, else `d.dddE+xx`.
 pub fn round_trip(value: f64) -> String {
+    special(value).unwrap_or_else(|| lay_out(&format!("{value:e}"), 15))
+}
+
+/// [`round_trip`] for a single, which .NET lays out within 7 places.
+pub fn round_trip_single(value: f32) -> String {
+    special(f64::from(value)).unwrap_or_else(|| lay_out(&format!("{value:e}"), 7))
+}
+
+fn special(value: f64) -> Option<String> {
     if value.is_nan() {
-        return String::from("NaN");
+        Some(String::from("NaN"))
+    } else if value.is_infinite() {
+        Some(String::from(if value > 0.0 {
+            "Infinity"
+        } else {
+            "-Infinity"
+        }))
+    } else if value == 0.0 {
+        Some(String::from(if value.is_sign_negative() {
+            "-0"
+        } else {
+            "0"
+        }))
+    } else {
+        None
     }
-    if value.is_infinite() {
-        return String::from(if value > 0.0 { "Infinity" } else { "-Infinity" });
-    }
-    if value == 0.0 {
-        return String::from(if value.is_sign_negative() { "-0" } else { "0" });
-    }
-    let scientific = format!("{value:e}");
+}
+
+/// Lays out Rust's shortest scientific text (`-1.5e-7`) in the .NET form.
+fn lay_out(scientific: &str, precision: i32) -> String {
     let (negative, body) = match scientific.strip_prefix('-') {
         Some(body) => (true, body),
-        None => (false, scientific.as_str()),
+        None => (false, scientific),
     };
     let (mantissa, exponent) = body.split_once('e').unwrap_or((body, "0"));
     let exponent: i32 = exponent.parse().unwrap_or(0);
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
     let scale = exponent + 1;
-    let widest = i32::try_from(digits.len()).unwrap_or(i32::MAX).max(15);
+    let widest = i32::try_from(digits.len())
+        .unwrap_or(i32::MAX)
+        .max(precision);
 
     let mut text = String::with_capacity(digits.len() + 8);
     if negative {
@@ -102,7 +124,7 @@ pub fn snake_case(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{round_trip, snake_case};
+    use super::{round_trip, round_trip_single, snake_case};
 
     #[test]
     fn numbers_read_like_the_managed_round_trip_format() {
@@ -125,6 +147,23 @@ mod tests {
         ];
         for (value, text) in cases {
             assert_eq!(round_trip(value), text, "{value:e}");
+        }
+    }
+
+    #[test]
+    fn singles_switch_to_exponents_past_seven_places() {
+        let cases = [
+            (1.5f32, "1.5"),
+            (0.1, "0.1"),
+            (16_777_216.0, "16777216"),
+            (1e7, "1E+07"),
+            (1_234_567.0, "1234567"),
+            (-0.25, "-0.25"),
+            (0.00001, "1E-05"),
+            (f32::MAX, "3.4028235E+38"),
+        ];
+        for (value, text) in cases {
+            assert_eq!(round_trip_single(value), text, "{value:e}");
         }
     }
 

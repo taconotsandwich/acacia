@@ -32,6 +32,15 @@ impl TreeError {
         }
     }
 
+    /// A stored enum name that is not a member: an upgradable field skips it so the
+    /// upgrade can map the old name.
+    pub(crate) fn unknown_enum_name(detail: impl Into<String>) -> Self {
+        Self {
+            unknown_enum_name: true,
+            ..Self::new(detail)
+        }
+    }
+
     /// The same problem one level up, under `segment`: a field name, or an `[index]` or
     /// `["key"]` element. A field segment ends the unknown-enum-name mark, so only the
     /// field the name was read for can skip it.
@@ -99,5 +108,12 @@ mod tests {
         let nested = TreeError::at_path("next", "bad.").at("first", true);
         assert_eq!(nested.to_string(), "first.next: bad.");
         assert_eq!(TreeError::new("whole.").to_string(), "whole.");
+    }
+
+    #[test]
+    fn a_field_segment_ends_the_unknown_name_mark() {
+        let element = TreeError::unknown_enum_name("x").at("[0]", false);
+        assert!(element.is_unknown_enum_name());
+        assert!(!element.at("list", true).is_unknown_enum_name());
     }
 }

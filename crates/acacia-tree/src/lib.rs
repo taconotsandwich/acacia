@@ -8,9 +8,13 @@
 extern crate alloc;
 
 mod codec;
+mod enums;
 mod error;
+mod leaves;
+mod math;
 mod reader;
 pub mod text;
+mod values;
 mod writer;
 
 use acacia_binary::binary_value::{decode_table, encode_table};
@@ -21,7 +25,9 @@ pub use acacia_binary::{Table, Value};
 pub use codec::{
     TreeCodec, TreeKey, TreeObject, read_new_object, read_object, type_id, write_object,
 };
+pub use enums::{TreeEnum, decode_enum_key, encode_enum_key, read_enum, write_enum};
 pub use error::TreeError;
+pub use math::{Color, Color32, RangeInt, Rect, RectInt};
 pub use reader::{
     DATA_TYPE_KEY, LoadMode, TreeReader, array_of, duplicate, integer_key, lookup, narrow_key,
     string_key, table_of, uint64_key,
@@ -30,6 +36,11 @@ pub use writer::{
     ID_KEY, MAX_DEPTH, NULL_KEY, REF_KEY, TYPE_KEY, TreeWriter, VERSION_KEY, identify,
     index_segment, is_null, key_of, key_segment, null, reference, sort_set, version,
 };
+
+#[doc(hidden)]
+pub mod __private {
+    pub use alloc::string::String;
+}
 
 /// The `AVAL` bytes of `value`.
 pub fn write<T: TreeObject>(value: &mut T) -> Result<Vec<u8>, TreeError> {
