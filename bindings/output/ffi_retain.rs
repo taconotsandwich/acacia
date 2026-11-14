@@ -1192,6 +1192,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_mesh_renderer_set_color();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_update_from_data();
+        fn acacia_native_script_invoke_method();
+        fn acacia_native_script_method_lookup();
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_get_desired_velocity();
         #[cfg(feature = "acacia-navigation2d")]
@@ -3461,6 +3463,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_mesh_renderer_set_color as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_update_from_data as *const () as usize);
+    black_box(acacia_native_script_invoke_method as *const () as usize);
+    black_box(acacia_native_script_method_lookup as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_get_desired_velocity as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]

@@ -19814,6 +19814,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Resolve a script type name against the Rust script method tables: match kind, script type id and whether the method exists.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_native_script_method_lookup")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_native_script_method_lookup_native(IntPtr type_ptr, int type_len, IntPtr method_ptr, int method_len, IntPtr out_match, IntPtr out_script_type, IntPtr out_has_method);
+
+    internal static StatusCode acacia_native_script_method_lookup(IntPtr type_ptr, int type_len, IntPtr method_ptr, int method_len, IntPtr out_match, IntPtr out_script_type, IntPtr out_has_method)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_native_script_method_lookup_native(type_ptr, type_len, method_ptr, method_len, out_match, out_script_type, out_has_method);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_native_script_method_lookup_native(type_ptr, type_len, method_ptr, method_len, out_match, out_script_type, out_has_method);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_native_script_method_lookup", __ffiStart);
+        }
+    }
+
+    /// <summary>Run a named method on an entity's Rust script instance.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_native_script_invoke_method")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_native_script_invoke_method_native(Entity entity, ScriptTypeId script_type, IntPtr method_ptr, int method_len);
+
+    internal static StatusCode acacia_native_script_invoke_method(Entity entity, ScriptTypeId script_type, IntPtr method_ptr, int method_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_native_script_invoke_method_native(entity, script_type, method_ptr, method_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_native_script_invoke_method_native(entity, script_type, method_ptr, method_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_native_script_invoke_method", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_sprite")]
