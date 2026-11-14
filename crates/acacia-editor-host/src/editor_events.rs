@@ -79,30 +79,58 @@ pub enum EditorEvent {
     AssetsChanged(ImportedAssetChanges),
 }
 
+/// Every [`EditorEvent::kind`].
+pub const EDITOR_EVENT_KINDS: [&str; 10] = [
+    "playModeChanged",
+    "worldChanged",
+    "hierarchyChanged",
+    "selectionChanged",
+    "undoChanged",
+    "terrain2dPointSelectionChanged",
+    "tilemap3dBrushChanged",
+    "buildStarted",
+    "buildFinished",
+    "assetsChanged",
+];
+
 impl EditorEvent {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::PlayModeChanged(_) => "playModeChanged",
+            Self::WorldChanged(_) => "worldChanged",
+            Self::HierarchyChanged => "hierarchyChanged",
+            Self::SelectionChanged { .. } => "selectionChanged",
+            Self::UndoChanged => "undoChanged",
+            Self::Terrain2DPointSelectionChanged => "terrain2dPointSelectionChanged",
+            Self::Tilemap3DBrushChanged => "tilemap3dBrushChanged",
+            Self::BuildStarted(_) => "buildStarted",
+            Self::BuildFinished(_) => "buildFinished",
+            Self::AssetsChanged(_) => "assetsChanged",
+        }
+    }
+
     pub fn to_json(&self) -> String {
+        let kind = self.kind();
         match self {
             Self::PlayModeChanged(state) => {
-                serde_json::json!({ "kind": "playModeChanged", "state": state })
+                serde_json::json!({ "kind": kind, "state": state })
             }
-            Self::WorldChanged(path) => serde_json::json!({ "kind": "worldChanged", "path": path }),
-            Self::HierarchyChanged => serde_json::json!({ "kind": "hierarchyChanged" }),
+            Self::WorldChanged(path) => serde_json::json!({ "kind": kind, "path": path }),
+            Self::HierarchyChanged
+            | Self::UndoChanged
+            | Self::Terrain2DPointSelectionChanged
+            | Self::Tilemap3DBrushChanged => serde_json::json!({ "kind": kind }),
             Self::SelectionChanged { previous, current } => serde_json::json!({
-                "kind": "selectionChanged",
+                "kind": kind,
                 "previous": previous,
                 "current": current,
             }),
-            Self::UndoChanged => serde_json::json!({ "kind": "undoChanged" }),
-            Self::Terrain2DPointSelectionChanged => {
-                serde_json::json!({ "kind": "terrain2dPointSelectionChanged" })
-            }
-            Self::Tilemap3DBrushChanged => serde_json::json!({"kind": "tilemap3dBrushChanged"}),
             Self::BuildStarted(build) => {
-                serde_json::json!({ "kind": "buildStarted", "build": build.to_json() })
+                serde_json::json!({ "kind": kind, "build": build.to_json() })
             }
-            Self::BuildFinished(report) => report.to_json("kind", "buildFinished"),
+            Self::BuildFinished(report) => report.to_json("kind", kind),
             Self::AssetsChanged(changes) => serde_json::json!({
-                "kind": "assetsChanged",
+                "kind": kind,
                 "changes": asset_changes_json(changes),
             }),
         }

@@ -320,4 +320,6 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
 }
 
 mod metadata;
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
+mod native_plugin_import;
 mod state;

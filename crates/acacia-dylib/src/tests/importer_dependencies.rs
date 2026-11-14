@@ -5,7 +5,9 @@ fn runtime_name_policy_rejects_private_libraries_and_path_aliases() {
     for (platform, accepted, rejected) in [
         (Platform::Elf, "libc.so.6", "libprivate.so"),
         (
-            Platform::MachO,
+            Platform::MachO {
+                system_frameworks: false,
+            },
             "/usr/lib/libSystem.B.dylib",
             "@loader_path/libprivate.dylib",
         ),
@@ -17,7 +19,9 @@ fn runtime_name_policy_rejects_private_libraries_and_path_aliases() {
     }
     assert!(!allowed_dependency(Platform::Elf, "/tmp/libc.so.6"));
     assert!(!allowed_dependency(
-        Platform::MachO,
+        Platform::MachO {
+            system_frameworks: false,
+        },
         "/usr/lib/../local/lib/private.dylib"
     ));
     assert!(!allowed_dependency(
@@ -103,6 +107,30 @@ fn macho_checks_dependencies_and_embedded_search_paths() {
         assert!(
             matches!(validate_importer_dependencies(&path), Err(ImporterDependencyError::UnsupportedSearchPath { search_path, .. }) if search_path == "@loader_path")
         );
+    }
+}
+
+#[test]
+fn only_an_editor_plugin_may_link_a_system_framework() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("plugin.dylib");
+    let metal = "/System/Library/Frameworks/Metal.framework/Versions/A/Metal";
+    std::fs::write(&path, macho_image(true, macho::LC_LOAD_DYLIB, metal)).unwrap();
+    validate_editor_plugin_dependencies(&path).unwrap();
+    assert_private_dependency(&path, metal);
+
+    let frameworks = Platform::MachO {
+        system_frameworks: true,
+    };
+    assert!(allowed_dependency(frameworks, "/usr/lib/libSystem.B.dylib"));
+    for rejected in [
+        "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight",
+        "/System/Library/Frameworks/Metal.framework/../../../../usr/local/lib/libprivate.dylib",
+        "/System/Library/Frameworks/.framework/Metal",
+        "/Library/Frameworks/Third.framework/Third",
+        "@rpath/Metal.framework/Metal",
+    ] {
+        assert!(!allowed_dependency(frameworks, rejected), "{rejected}");
     }
 }
 
@@ -325,7 +353,7 @@ fn pe_forwarded_image(is_64: bool, target: &str) -> Vec<u8> {
     u32_at(&mut data, 0x240, 0x1080);
     u32_at(&mut data, 0x244, 0x10c0);
     data[0x280..0x280 + target.len()].copy_from_slice(target.as_bytes());
-    let export_name = b"_acacia_manifest";
+    let export_name = b"acacia_plugin_entry_fixture";
     data[0x2c0..0x2c0 + export_name.len()].copy_from_slice(export_name);
     data
 }

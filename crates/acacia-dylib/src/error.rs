@@ -30,8 +30,11 @@ pub enum DylibError {
     #[cfg(feature = "native-importer")]
     #[error(transparent)]
     ImporterDependencies(#[from] crate::importer_dependencies::ImporterDependencyError),
-    #[error("ABI version mismatch: expected {expected}, got {got}")]
-    AbiMismatch { expected: u64, got: u64 },
+    #[error(transparent)]
+    Plugin(#[from] crate::description::PluginFault),
+
+    #[error("library at {path} has no plugin entry symbol `{symbol}`")]
+    EntryNotFound { path: PathBuf, symbol: String },
 
     #[error("symbol not found in library `{library}`: `{symbol}`")]
     SymbolNotFound { library: String, symbol: String },
@@ -45,12 +48,6 @@ pub enum DylibError {
         symbol: String,
         source: libloading::Error,
     },
-
-    #[error("library `{library}` declares zero exports")]
-    EmptyManifest { library: String },
-
-    #[error("_acacia_manifest() panicked in library `{library}`")]
-    ManifestPanic { library: String },
 
     #[error("failed to load library at {path}: {}", format_error_chain(source))]
     LoadFailed {
@@ -85,7 +82,7 @@ pub enum DylibError {
     UnverifiedNativeImporterLibrary { library: String, path: PathBuf },
 
     #[cfg(feature = "hot-reload")]
-    #[error("reload for library `{expected}` returned manifest name `{got}`")]
+    #[error("reload for library `{expected}` returned plugin name `{got}`")]
     ReloadNameMismatch { expected: String, got: String },
 
     #[cfg(feature = "native-importer")]

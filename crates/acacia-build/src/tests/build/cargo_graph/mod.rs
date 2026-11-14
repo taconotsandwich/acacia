@@ -109,6 +109,7 @@ fn tool_projects_admit_authoring_without_weakening_runtime_or_backend_guards() {
         TargetPlatform::Linux,
         BuildHostKind::Std,
         ProjectKind::Tool,
+        false,
     )
     .unwrap();
     assert!(
@@ -116,7 +117,8 @@ fn tool_projects_admit_authoring_without_weakening_runtime_or_backend_guards() {
             &graph,
             TargetPlatform::Linux,
             BuildHostKind::Std,
-            ProjectKind::Runtime
+            ProjectKind::Runtime,
+            false
         )
         .is_err()
     );
@@ -125,7 +127,8 @@ fn tool_projects_admit_authoring_without_weakening_runtime_or_backend_guards() {
             &graph,
             TargetPlatform::MacOS,
             BuildHostKind::Std,
-            ProjectKind::Tool
+            ProjectKind::Tool,
+            false
         )
         .is_err()
     );
@@ -134,7 +137,8 @@ fn tool_projects_admit_authoring_without_weakening_runtime_or_backend_guards() {
             &graph,
             TargetPlatform::Linux,
             BuildHostKind::NoStd,
-            ProjectKind::Tool
+            ProjectKind::Tool,
+            false
         )
         .is_err()
     );
@@ -164,6 +168,7 @@ fn tool_offscreen_backends_do_not_change_the_application_backend() {
         TargetPlatform::Linux,
         BuildHostKind::Std,
         ProjectKind::Tool,
+        false,
     )
     .unwrap();
     assert!(
@@ -171,7 +176,8 @@ fn tool_offscreen_backends_do_not_change_the_application_backend() {
             &graph,
             TargetPlatform::Linux,
             BuildHostKind::Std,
-            ProjectKind::Runtime
+            ProjectKind::Runtime,
+            false
         )
         .is_err()
     );
@@ -185,7 +191,8 @@ fn tool_offscreen_backends_do_not_change_the_application_backend() {
             &graph,
             TargetPlatform::Linux,
             BuildHostKind::Std,
-            ProjectKind::Tool
+            ProjectKind::Tool,
+            false
         )
         .is_err()
     );
@@ -203,17 +210,30 @@ fn only_tools_may_link_the_wgpu_alternative_next_to_the_native_backend() {
             .get_mut("acacia-gpu")
             .unwrap()
             .insert("wgpu-alternative".into());
-        validate_release_graph(&graph, target, BuildHostKind::Std, ProjectKind::Tool).unwrap();
+        validate_release_graph(&graph, target, BuildHostKind::Std, ProjectKind::Tool, false)
+            .unwrap();
         assert!(
-            validate_release_graph(&graph, target, BuildHostKind::Std, ProjectKind::Runtime)
-                .is_err()
+            validate_release_graph(
+                &graph,
+                target,
+                BuildHostKind::Std,
+                ProjectKind::Runtime,
+                false
+            )
+            .is_err()
         );
     }
 }
 
 fn assert_no_std_error(graph: &ReleaseGraph, target: TargetPlatform, finding: &str) {
-    let error = validate_release_graph(graph, target, BuildHostKind::NoStd, ProjectKind::Runtime)
-        .unwrap_err();
+    let error = validate_release_graph(
+        graph,
+        target,
+        BuildHostKind::NoStd,
+        ProjectKind::Runtime,
+        false,
+    )
+    .unwrap_err();
     assert!(matches!(
         &error,
         CliError::GeneratedNoStdHostGraphStdWidening {
@@ -271,6 +291,7 @@ fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
         TargetPlatform::MacOS,
         BuildHostKind::Std,
         ProjectKind::Runtime,
+        false,
     )
     .unwrap();
 
@@ -290,7 +311,8 @@ fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
             &widened,
             TargetPlatform::MacOS,
             BuildHostKind::Std,
-            ProjectKind::Runtime
+            ProjectKind::Runtime,
+            false
         )
         .is_err()
     );
@@ -319,6 +341,7 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
         TargetPlatform::Linux,
         BuildHostKind::Std,
         ProjectKind::Runtime,
+        false,
     )
     .unwrap();
 
@@ -332,7 +355,8 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
             &graph,
             TargetPlatform::Linux,
             BuildHostKind::Std,
-            ProjectKind::Runtime
+            ProjectKind::Runtime,
+            false
         )
         .is_err()
     );
@@ -351,10 +375,45 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
             &graph,
             TargetPlatform::Linux,
             BuildHostKind::Std,
-            ProjectKind::Runtime
+            ProjectKind::Runtime,
+            false
         )
         .is_err()
     );
+}
+
+#[test]
+fn release_graph_loads_plugins_only_when_built_libraries_ship() {
+    let mut graph = graph_with_packages(&["acacia-app", "acacia-runtime", "acacia-dylib"]);
+    for (package, feature) in [
+        ("acacia-app", "native-plugin-dylib"),
+        ("acacia-runtime", "native-plugin-dylib"),
+        ("acacia-dylib", "loader"),
+    ] {
+        graph
+            .packages
+            .get_mut(package)
+            .unwrap()
+            .insert(feature.into());
+    }
+    let validate = |graph: &ReleaseGraph, dylib_plugins| {
+        validate_release_graph(
+            graph,
+            TargetPlatform::MacOS,
+            BuildHostKind::Std,
+            ProjectKind::Runtime,
+            dylib_plugins,
+        )
+    };
+
+    validate(&graph, true).unwrap();
+    assert!(validate(&graph, false).is_err());
+    graph
+        .packages
+        .get_mut("acacia-runtime")
+        .unwrap()
+        .insert("hot-reload".into());
+    assert!(validate(&graph, true).is_err());
 }
 
 #[test]
@@ -373,6 +432,7 @@ fn release_graph_requires_the_platform_backend_for_gpu() {
             target,
             BuildHostKind::Std,
             ProjectKind::Runtime,
+            false,
         )
         .unwrap();
 
@@ -382,7 +442,8 @@ fn release_graph_requires_the_platform_backend_for_gpu() {
                     &graph_with_packages(&["acacia-gpu", other]),
                     target,
                     BuildHostKind::Std,
-                    ProjectKind::Runtime
+                    ProjectKind::Runtime,
+                    false
                 )
                 .is_err(),
                 "{target:?} must reject the '{other}' backend"
@@ -392,7 +453,8 @@ fn release_graph_requires_the_platform_backend_for_gpu() {
                     &graph_with_packages(&["acacia-gpu", expected, other]),
                     target,
                     BuildHostKind::Std,
-                    ProjectKind::Runtime
+                    ProjectKind::Runtime,
+                    false
                 )
                 .is_err(),
                 "{target:?} must reject '{other}' alongside '{expected}'"
@@ -404,7 +466,8 @@ fn release_graph_requires_the_platform_backend_for_gpu() {
                 &graph_with_packages(&["acacia-gpu"]),
                 target,
                 BuildHostKind::Std,
-                ProjectKind::Runtime
+                ProjectKind::Runtime,
+                false
             )
             .is_err(),
             "{target:?} must reject a GPU graph missing '{expected}'"
@@ -419,6 +482,7 @@ fn release_graph_allows_a_headless_graph_without_any_backend() {
         TargetPlatform::Linux,
         BuildHostKind::Std,
         ProjectKind::Runtime,
+        false,
     )
     .unwrap();
 
@@ -428,7 +492,8 @@ fn release_graph_allows_a_headless_graph_without_any_backend() {
             &graph_with_packages(&["acacia-rhi-metal"]),
             TargetPlatform::Linux,
             BuildHostKind::Std,
-            ProjectKind::Runtime
+            ProjectKind::Runtime,
+            false
         )
         .is_err()
     );
@@ -483,6 +548,7 @@ fn no_std_graph_allows_libc_for_desktop_shells_only() {
         TargetPlatform::Linux,
         BuildHostKind::NoStd,
         ProjectKind::Runtime,
+        false,
     )
     .unwrap();
     assert_no_std_error(
@@ -515,6 +581,7 @@ fn std_graph_rules_are_unchanged() {
         TargetPlatform::Linux,
         BuildHostKind::Std,
         ProjectKind::Runtime,
+        false,
     )
     .unwrap();
 
@@ -527,7 +594,8 @@ fn std_graph_rules_are_unchanged() {
             &existing_widening,
             TargetPlatform::Linux,
             BuildHostKind::Std,
-            ProjectKind::Runtime
+            ProjectKind::Runtime,
+            false
         )
         .unwrap_err()
         .to_string(),

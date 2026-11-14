@@ -181,7 +181,7 @@ fn script_crates_below_assets(project_dir: &Path, manifest: &ProjectManifest) ->
     manifest
         .native_plugins
         .values()
-        .filter_map(|plugin| project_dir.join(&plugin.path).canonicalize().ok())
+        .filter_map(|plugin| project_dir.join(plugin.crate_path()?).canonicalize().ok())
         .filter_map(|crate_dir| {
             let relative = crate_dir.strip_prefix(&assets).ok()?.to_str()?;
             if relative.is_empty() {

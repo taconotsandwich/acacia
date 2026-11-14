@@ -98,12 +98,21 @@ pub fn launch_project(
 }
 
 /// The editor is always told which backend to start on, so a value the
-/// launcher itself inherited never decides it.
+/// launcher itself inherited never decides it. It also finds Rustup's `cargo`
+/// when the launcher was opened from the desktop, whose `PATH` leaves it out,
+/// since plugin and script builds run `cargo` and `rustc` from `PATH`.
 pub(crate) fn editor_command(plan: &EditorLaunchPlan, graphics: GraphicsBackend) -> Command {
     let mut command = Command::new(&plan.executable);
     command
         .env("ACACIA_EDITOR_PROJECT", &plan.project_path)
         .env("ACACIA_GRAPHICS_BACKEND", graphics.name());
+    if let Some(path) = acacia_engine_identity::toolchain::path_with_cargo(
+        std::env::var_os("PATH").as_deref(),
+        std::env::var_os("CARGO_HOME").as_deref(),
+        std::env::home_dir().as_deref(),
+    ) {
+        command.env("PATH", path);
+    }
     command
 }
 

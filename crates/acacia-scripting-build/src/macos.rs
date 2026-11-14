@@ -3,7 +3,9 @@
 /// `allow-jit` permits CoreCLR's JIT compiler, `allow-unsigned-executable-memory`
 /// covers runtime-generated executable pages, and `disable-library-validation`
 /// permits framework-dependent development builds to load the pinned external
-/// `hostfxr` selected by the Acacia toolchain.
+/// `hostfxr` selected by the Acacia toolchain. The editor needs it as well for
+/// the native plugins it loads, which are built on the user's machine and signed
+/// by no team.
 pub const CORECLR_HARDENED_RUNTIME_ENTITLEMENTS: [&str; 3] = [
     "com.apple.security.cs.allow-jit",
     "com.apple.security.cs.allow-unsigned-executable-memory",

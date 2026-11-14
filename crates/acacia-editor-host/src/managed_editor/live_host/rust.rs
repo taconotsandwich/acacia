@@ -33,8 +33,27 @@ pub(crate) unsafe extern "C" fn dispatch(
 /// The linked package editors call the host here, in process: the request
 /// and its result stay values, read as an image reads its exchanged response.
 pub(crate) fn linked_dispatch(request: HostRequest) -> Result<serde_json::Value, String> {
-    let response = serde_json::to_value(execute(request, ExtensionProvider::Linked))
-        .map_err(|error| error.to_string())?;
+    in_process(request, ExtensionProvider::Linked)
+}
+
+/// A native plugin calls an editor API here, on the thread it was called on. Any
+/// other thread has no host, so its call fails.
+pub(crate) fn native_dispatch(
+    api: String,
+    arguments: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    in_process(
+        HostRequest::Editor { api, arguments },
+        ExtensionProvider::Native,
+    )
+}
+
+fn in_process(
+    request: HostRequest,
+    provider: ExtensionProvider,
+) -> Result<serde_json::Value, String> {
+    let response =
+        serde_json::to_value(execute(request, provider)).map_err(|error| error.to_string())?;
     if !response["error"].is_null() {
         return Err(response["error"]["message"]
             .as_str()
@@ -92,6 +111,15 @@ fn execute(request: HostRequest, provider: ExtensionProvider) -> EditorHostRespo
             canvas,
             operation,
         } => presentation(&services, provider, &owner, instance, canvas, operation),
+        HostRequest::PluginFunction { plugin, function } => Ok(acacia_dylib::find_export(
+            &plugin, &function,
+        )
+        .map_or(serde_json::Value::Null, |export| {
+            serde_json::json!({
+                "address": export.address as u64,
+                "signature": export.signature,
+            })
+        })),
     };
     match result {
         Ok(value) => EditorHostResponse::success(Some(EditorHostValue::from_json(value))),

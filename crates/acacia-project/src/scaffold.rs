@@ -47,6 +47,21 @@ pub struct EnginePaths {
     /// time) the target is omitted and a later `acacia build` regenerates the
     /// props with it wired in.
     pub weaver_dll: Option<PathBuf>,
+    /// Path to the `Acacia.Editor.dll` built with `engine_dll`: the one
+    /// beside it, or for an editor run out of cargo output, the one that
+    /// editor loads. When present, `Directory.Build.props` references it for
+    /// builds that set `AcaciaEditor=true`, which only the editor's own script
+    /// build does.
+    pub editor_dll: Option<PathBuf>,
+}
+
+/// The `Acacia.Editor.dll` shipped in the same directory as `engine_dll`.
+///
+/// The editor assembly is compiled against one engine build, so it is taken
+/// only from beside that build and never searched for elsewhere.
+pub fn editor_dll_beside(engine_dll: &Path) -> Option<PathBuf> {
+    let editor_dll = engine_dll.with_file_name("Acacia.Editor.dll");
+    editor_dll.is_file().then_some(editor_dll)
 }
 
 /// Derive a valid C# namespace root from a project name.

@@ -111,6 +111,25 @@ pub unsafe fn dispatch(
     .unwrap_or(-3)
 }
 
+/// Where this image's `acacia_dylib::plugin_function` finds the plugins the editor
+/// runs. It answers only during a callback from the editor, on the editor's thread.
+fn plugin_function_from_host(
+    plugin: &str,
+    function: &str,
+) -> Option<acacia_dylib::ExportedFunction> {
+    let export = crate::EditorContext::current()
+        .ok()?
+        .transport(crate::native::HostRequest::PluginFunction {
+            plugin: plugin.to_owned(),
+            function: function.to_owned(),
+        })
+        .ok()?;
+    Some(acacia_dylib::ExportedFunction {
+        address: usize::try_from(export["address"].as_u64()?).ok()?,
+        signature: export["signature"].as_str().map(str::to_owned),
+    })
+}
+
 fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
     let operation = request["operation"]
         .as_str()
@@ -124,6 +143,7 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
             if session().is_some() {
                 return Err("The Rust editor session is already initialized".into());
             }
+            acacia_dylib::exports::connect_function_source(plugin_function_from_host);
             let session = EditorPluginSession::stage(
                 PluginScope::default(),
                 move |request| {

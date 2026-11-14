@@ -5,20 +5,35 @@ use std::{
     process::Command,
 };
 
-use acacia_asset::{Sha256Digest, hash_file};
+use acacia_asset::Sha256Digest;
 
-use crate::manifest::ProjectManifest;
+use crate::manifest::{NativePluginDep, NativePluginSource, ProjectManifest};
 
 mod cargo_graph;
 pub mod editor_image;
+pub mod editor_native;
 mod engine_source;
+mod host_artifact;
 mod image_manifest;
 pub mod play_image;
 mod runtime_build;
 mod shared_build;
 
 pub use engine_source::EngineSource;
+pub use host_artifact::prepare_host_importer_artifacts;
 pub use runtime_build::build_runtime_plugins;
+
+#[cfg(test)]
+use host_artifact::importer_command;
+
+/// The target this process was built for, whose built plugin libraries it loads.
+pub const TARGET_TRIPLE: &str = env!("ACACIA_PROJECT_TARGET");
+
+/// The sources of a plugin crate whose `build.rs` compiles C, C++, Objective-C
+/// or Swift.
+pub const NATIVE_SOURCE_EXTENSIONS: [&str; 10] = [
+    "c", "cc", "cpp", "cxx", "h", "hh", "hpp", "m", "mm", "swift",
+];
 
 #[derive(Clone, Debug)]
 pub struct ResolvedNativePlugin {
@@ -28,7 +43,10 @@ pub struct ResolvedNativePlugin {
     pub crate_dir: PathBuf,
     pub workspace_root: PathBuf,
     pub cargo_manifest: toml::Value,
-    pub carries_rust_scripts: bool,
+    /// Whether `acacia-script-rs` is in this crate's resolved graph. That makes
+    /// Play link the crate statically, and says nothing else: the crate may
+    /// declare no scripts, and it may also export C functions.
+    pub links_script_api: bool,
     pub features: crate::native_plugin_features::NativePluginFeatures,
 }
 
@@ -47,7 +65,7 @@ impl ResolvedNativePlugin {
     /// Explicit test builds also link crates whose script API is optional.
     /// This does not change the resolved ordinary gameplay graph.
     pub fn needs_script_host(&self, project_tests: bool) -> bool {
-        self.carries_rust_scripts || (project_tests && self.declares_test_feature())
+        self.links_script_api || (project_tests && self.declares_test_feature())
     }
 
     pub fn declares_cdylib(&self) -> bool {
@@ -61,6 +79,15 @@ impl ResolvedNativePlugin {
                     .any(|crate_type| crate_type.as_str() == Some("cdylib"))
             })
     }
+}
+
+/// A plugin the project ships built: its library for one target, checked.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PrebuiltNativePlugin {
+    pub key: String,
+    pub path: PathBuf,
+    pub importers: bool,
+    pub editor: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -194,6 +221,14 @@ pub enum NativePluginError {
     )]
     MissingImporterCdylib { plugin: String, path: PathBuf },
 
+    #[error(
+        "native plugin '{plugin}' is marked for the editor but {path} [lib].crate-type does not include 'cdylib'"
+    )]
+    MissingEditorCdylib { plugin: String, path: PathBuf },
+
+    #[error("failed to publish the editor's native plugins to {path}: {message}")]
+    PublishEditorImage { path: PathBuf, message: String },
+
     #[error("native plugin '{plugin}': failed to snapshot host artifact {path}: {source}")]
     SnapshotArtifact {
         plugin: String,
@@ -205,6 +240,15 @@ pub enum NativePluginError {
     UnsupportedImporterDependencies {
         plugin: String,
         source: acacia_dylib::importer_dependencies::ImporterDependencyError,
+    },
+
+    #[error("native plugin '{plugin}' lists no library for {target} in its `library` table")]
+    MissingPrebuiltLibrary { plugin: String, target: String },
+
+    #[error("native plugin '{plugin}': {source}")]
+    InvalidPrebuiltLibrary {
+        plugin: String,
+        source: acacia_dylib::prebuilt_library::PrebuiltLibraryError,
     },
 
     #[error(
@@ -229,7 +273,11 @@ pub fn resolve_native_plugins(
         deadline,
         should_cancel,
     )?;
-    if manifest.native_plugins.is_empty() {
+    if !manifest
+        .native_plugins
+        .values()
+        .any(|plugin| plugin.crate_path().is_some())
+    {
         return Ok(Vec::new());
     }
     resolve_native_plugins_for_target(
@@ -256,7 +304,7 @@ pub fn resolve_native_plugins_for_target(
         should_cancel,
     )?;
     let project_dir = resolve_project_dir(project_dir)?;
-    let mut plugins = resolve_native_plugins_at(&project_dir, manifest, true)?;
+    let mut plugins = resolve_native_plugins_at(&project_dir, manifest, |_| true)?;
     for plugin in &mut plugins {
         let (scripts, workspace_root) = cargo_graph::resolve(
             &project_dir,
@@ -266,29 +314,65 @@ pub fn resolve_native_plugins_for_target(
             deadline,
             should_cancel,
         )?;
-        plugin.carries_rust_scripts = scripts;
+        plugin.links_script_api = scripts;
         plugin.workspace_root = workspace_root.into_std_path_buf();
     }
     Ok(plugins)
 }
 
+/// Whether the plugin crate at `crate_path` names `acacia-script-rs` in its own
+/// Cargo manifest, read without running Cargo. `#[script]` expands to paths
+/// through `::acacia_script_rs`, so a crate that does not name it declares no
+/// scripts. `None` when the manifest cannot be read or parsed.
+pub fn crate_names_script_api(project_dir: &Path, crate_path: &str) -> Option<bool> {
+    const SCRIPT_API: &str = "acacia-script-rs";
+    let text = std::fs::read_to_string(project_dir.join(crate_path).join("Cargo.toml")).ok()?;
+    let manifest = toml::from_str::<toml::Value>(&text).ok()?;
+    let names = |dependencies: Option<&toml::Value>| {
+        dependencies
+            .and_then(toml::Value::as_table)
+            .is_some_and(|dependencies| {
+                dependencies.iter().any(|(name, dependency)| {
+                    name == SCRIPT_API
+                        || dependency.get("package").and_then(toml::Value::as_str)
+                            == Some(SCRIPT_API)
+                })
+            })
+    };
+    let targets = manifest.get("target").and_then(toml::Value::as_table);
+    Some(
+        names(manifest.get("dependencies"))
+            || targets.is_some_and(|targets| {
+                targets
+                    .values()
+                    .any(|target| names(target.get("dependencies")))
+            }),
+    )
+}
+
+/// The selected plugins the engine builds from crates. Built libraries are
+/// [`prebuilt_native_plugins`].
 fn resolve_native_plugins_at(
     project_dir: &Path,
     manifest: &ProjectManifest,
-    include_runtime_only: bool,
+    select: impl Fn(&NativePluginDep) -> bool,
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
     let mut entries = manifest
         .native_plugins
         .iter()
-        .filter(|(_, dependency)| include_runtime_only || dependency.importers)
+        .filter(|(_, dependency)| select(dependency))
+        .filter_map(|(key, dependency)| match &dependency.source {
+            NativePluginSource::Crate { path, features } => Some((key, path, features)),
+            NativePluginSource::Library(_) => None,
+        })
         .collect::<Vec<_>>();
-    entries.sort_by_key(|&(name, _)| name);
+    entries.sort_by_key(|&(name, ..)| name);
 
     entries
         .into_iter()
-        .map(|(key, dependency)| {
+        .map(|(key, path, features)| {
             validate_plugin_key(key)?;
-            let crate_dir_path = project_dir.join(&dependency.path);
+            let crate_dir_path = project_dir.join(path);
             let crate_dir = std::fs::canonicalize(&crate_dir_path).map_err(|source| {
                 NativePluginError::ResolvePluginDirectory {
                     plugin: key.clone(),
@@ -334,114 +418,61 @@ fn resolve_native_plugins_at(
                 workspace_root: crate_dir.clone(),
                 crate_dir,
                 cargo_manifest,
-                carries_rust_scripts: false,
-                features: dependency.cargo.clone(),
+                links_script_api: false,
+                features: features.clone(),
             })
         })
         .collect()
 }
 
-pub fn prepare_host_importer_artifacts(
+/// The selected plugins the project ships built, each as its library for
+/// `target`, checked to be one the loader can use there.
+pub fn prebuilt_native_plugins(
     project_dir: &Path,
     manifest: &ProjectManifest,
-    role: HostPluginRole,
-    deadline: Option<std::time::Instant>,
-    should_cancel: &(dyn Fn() -> bool + Send + Sync),
-) -> Result<Vec<HostPluginArtifact>, NativePluginError> {
-    acacia_process_supervisor::check_cancellation(
-        "prepare native importers",
-        deadline,
-        should_cancel,
-    )?;
-    let project_dir = resolve_project_dir(project_dir)?;
-    let importer_plugins = resolve_native_plugins_at(&project_dir, manifest, false)?;
-    if importer_plugins.is_empty() {
+    target: &str,
+    select: impl Fn(&NativePluginDep) -> bool,
+) -> Result<Vec<PrebuiltNativePlugin>, NativePluginError> {
+    let mut entries = manifest
+        .native_plugins
+        .iter()
+        .filter(|(_, plugin)| select(plugin))
+        .filter_map(|(key, plugin)| match &plugin.source {
+            NativePluginSource::Library(libraries) => Some((key, plugin, libraries)),
+            NativePluginSource::Crate { .. } => None,
+        })
+        .collect::<Vec<_>>();
+    if entries.is_empty() {
         return Ok(Vec::new());
     }
-
-    let host_target = rustc_host_target(deadline, should_cancel)?;
-    validate_host_target(&host_target)?;
-    let mut artifacts = Vec::with_capacity(importer_plugins.len());
-    for plugin in importer_plugins {
-        acacia_process_supervisor::check_cancellation(
-            "prepare native importer",
-            deadline,
-            should_cancel,
-        )?;
-        if !plugin.declares_cdylib() {
-            return Err(NativePluginError::MissingImporterCdylib {
-                plugin: plugin.key,
-                path: plugin.crate_dir.join("Cargo.toml"),
-            });
-        }
-        let plugin_cache_dir = acacia_paths::project_cache_dir(&project_dir)
-            .join("native-importers")
-            .join(&plugin.key);
-        std::fs::create_dir_all(&plugin_cache_dir).map_err(|source| {
-            NativePluginError::PrepareBuildDirectory {
-                plugin: plugin.key.clone(),
-                path: plugin_cache_dir.clone(),
-                source,
-            }
-        })?;
-        let build_lock_path = plugin_cache_dir.join("build.lock");
-        let _build_lock = acacia_process_supervisor::lock_file(
-            open_build_lock(&plugin.key, &build_lock_path)?,
-            "lock native importer build",
-            deadline,
-            should_cancel,
-        )?;
-
-        let target_dir = plugin_cache_dir.join("target");
-        let mut command = importer_command(&project_dir, &plugin, &host_target, &target_dir, role)?;
-        let output = acacia_process_supervisor::run_captured(
-            &mut command,
-            "build native importer",
-            deadline,
-            should_cancel,
-        )?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let message = if stderr.trim().is_empty() {
-                stdout.trim().to_string()
-            } else {
-                stderr.trim().to_string()
-            };
-            return Err(NativePluginError::BuildFailed {
-                plugin: plugin.key,
-                message,
-            });
-        }
-
-        let artifact_path = target_dir
-            .join(&host_target)
-            .join("debug")
-            .join(acacia_dylib::dylib_filename(&plugin.library_name));
-        if !artifact_path.is_file() {
-            return Err(NativePluginError::MissingArtifact {
-                plugin: plugin.key,
-                path: artifact_path,
-            });
-        }
-        acacia_process_supervisor::check_cancellation(
-            "publish native importer",
-            deadline,
-            should_cancel,
-        )?;
-        let (snapshot_path, library_sha256) = snapshot_host_artifact(
-            &plugin.key,
-            &artifact_path,
-            &plugin_cache_dir.join("artifacts"),
-        )?;
-        artifacts.push(HostPluginArtifact {
-            key: plugin.key,
-            package_name: plugin.package_name,
-            path: snapshot_path,
-            library_sha256,
-        });
-    }
-    Ok(artifacts)
+    entries.sort_by_key(|&(key, ..)| key);
+    let project_dir = resolve_project_dir(project_dir)?;
+    entries
+        .into_iter()
+        .map(|(key, plugin, libraries)| {
+            validate_plugin_key(key)?;
+            let library =
+                libraries
+                    .get(target)
+                    .ok_or_else(|| NativePluginError::MissingPrebuiltLibrary {
+                        plugin: key.clone(),
+                        target: target.to_owned(),
+                    })?;
+            let path = project_dir.join(library.replace('\\', "/"));
+            acacia_dylib::prebuilt_library::validate_prebuilt_library(&path, target, key).map_err(
+                |source| NativePluginError::InvalidPrebuiltLibrary {
+                    plugin: key.clone(),
+                    source,
+                },
+            )?;
+            Ok(PrebuiltNativePlugin {
+                key: key.clone(),
+                path,
+                importers: plugin.importers,
+                editor: plugin.editor,
+            })
+        })
+        .collect()
 }
 
 fn resolve_project_dir(project_dir: &Path) -> Result<PathBuf, NativePluginError> {
@@ -450,78 +481,6 @@ fn resolve_project_dir(project_dir: &Path) -> Result<PathBuf, NativePluginError>
             path: project_dir.to_path_buf(),
             source,
         }
-    })
-}
-
-fn snapshot_host_artifact(
-    plugin: &str,
-    artifact_path: &Path,
-    snapshot_root: &Path,
-) -> Result<(PathBuf, Sha256Digest), NativePluginError> {
-    acacia_dylib::importer_dependencies::validate_importer_dependencies(artifact_path).map_err(
-        |source| NativePluginError::UnsupportedImporterDependencies {
-            plugin: plugin.into(),
-            source,
-        },
-    )?;
-    let digest = host_artifact_digest(plugin, artifact_path)?;
-    let snapshot_dir = snapshot_root.join(digest.as_str());
-    std::fs::create_dir_all(&snapshot_dir).map_err(|source| {
-        NativePluginError::SnapshotArtifact {
-            plugin: plugin.to_owned(),
-            path: snapshot_dir.clone(),
-            source,
-        }
-    })?;
-    let filename = artifact_path
-        .file_name()
-        .expect("a Cargo dynamic library path always has a file name");
-    let snapshot_path = snapshot_dir.join(filename);
-    if snapshot_path.exists() {
-        let existing_digest = host_artifact_digest(plugin, &snapshot_path)?;
-        if existing_digest == digest {
-            return Ok((snapshot_path, digest));
-        }
-        return Err(NativePluginError::SnapshotDigestMismatch {
-            plugin: plugin.to_owned(),
-            path: snapshot_path,
-            expected: digest,
-            actual: existing_digest,
-        });
-    }
-
-    let temporary_path = snapshot_dir.join(format!(".{}.tmp", filename.to_string_lossy()));
-    std::fs::copy(artifact_path, &temporary_path).map_err(|source| {
-        NativePluginError::SnapshotArtifact {
-            plugin: plugin.to_owned(),
-            path: temporary_path.clone(),
-            source,
-        }
-    })?;
-    std::fs::rename(&temporary_path, &snapshot_path).map_err(|source| {
-        NativePluginError::SnapshotArtifact {
-            plugin: plugin.to_owned(),
-            path: snapshot_path.clone(),
-            source,
-        }
-    })?;
-    let snapshot_digest = host_artifact_digest(plugin, &snapshot_path)?;
-    if snapshot_digest != digest {
-        return Err(NativePluginError::SnapshotDigestMismatch {
-            plugin: plugin.to_owned(),
-            path: snapshot_path,
-            expected: digest,
-            actual: snapshot_digest,
-        });
-    }
-    Ok((snapshot_path, digest))
-}
-
-fn host_artifact_digest(plugin: &str, path: &Path) -> Result<Sha256Digest, NativePluginError> {
-    hash_file(path).map_err(|source| NativePluginError::SnapshotArtifact {
-        plugin: plugin.to_owned(),
-        path: path.to_path_buf(),
-        source,
     })
 }
 
@@ -599,30 +558,6 @@ fn validate_host_target(host_target: &str) -> Result<(), NativePluginError> {
 #[cfg(test)]
 #[path = "tests/native_plugins/mod.rs"]
 mod tests;
-
-fn importer_command(
-    project_dir: &Path,
-    plugin: &ResolvedNativePlugin,
-    host_target: &str,
-    target_dir: &Path,
-    role: HostPluginRole,
-) -> Result<Command, NativePluginError> {
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-    let mut command = Command::new(cargo);
-    command
-        .arg("build")
-        .arg("--manifest-path")
-        .arg(plugin.crate_dir.join("Cargo.toml"))
-        .arg("--target")
-        .arg(host_target)
-        .arg("--target-dir")
-        .arg(target_dir)
-        .current_dir(&plugin.crate_dir);
-    plugin.configure_build(&mut command, role == HostPluginRole::Server);
-    acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
-        .map_err(NativePluginError::Toolchain)?;
-    Ok(command)
-}
 
 #[cfg(test)]
 #[path = "tests/native_plugins/toolchain.rs"]

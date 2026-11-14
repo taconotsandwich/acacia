@@ -11,7 +11,9 @@ use acacia_project::manifest::load_persistence_settings;
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
-use acacia_project::native_plugins::ResolvedNativePlugin;
+use acacia_project::native_plugins::{
+    PrebuiltNativePlugin, ResolvedNativePlugin, TARGET_TRIPLE, prebuilt_native_plugins,
+};
 use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
 
@@ -245,6 +247,21 @@ pub(super) fn resolve_native_plugins(
                 "failed to resolve native plugins for play mode: {err}"
             ))
         })
+}
+
+/// The libraries the source project ships built for the target this process
+/// runs on, each checked against it. They load where they are, so nothing is
+/// built before Play; a map that leaves this target out is an error naming the
+/// plugin.
+pub(super) fn resolve_prebuilt_plugins(
+    project_root: &Path,
+) -> Result<Vec<PrebuiltNativePlugin>, PlayError> {
+    let manifest = load_manifest(project_root, "play mode native plugins")?;
+    prebuilt_native_plugins(project_root, &manifest, TARGET_TRIPLE, |_| true).map_err(|err| {
+        PlayError::backend(format!(
+            "failed to resolve native plugins for play mode: {err}"
+        ))
+    })
 }
 
 /// The save data the built player of the project at `project_root` keeps, or

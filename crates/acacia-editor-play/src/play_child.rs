@@ -29,6 +29,9 @@ pub struct PlayChild {
     /// again ahead of the target naming that ring.
     frame_slots: Option<SharedFrameSlots>,
     project_root: Option<PathBuf>,
+    /// The executable the child is running, to compare with the project's current
+    /// one when scripts reload.
+    executable: Option<PathBuf>,
     /// The mode the host last set, so a session restarted under it -- a Rust
     /// script reload -- keeps running the way the host left it.
     run_mode: PlayRunMode,
@@ -63,6 +66,7 @@ impl PlayChild {
             child.set_present(present.clone())?;
         }
         self.child = Some(child);
+        self.executable = Some(executable);
         self.project_root = Some(
             project_root
                 .canonicalize()
@@ -73,6 +77,7 @@ impl PlayChild {
 
     fn stop_child(&mut self) -> Result<(), PlayError> {
         self.project_root = None;
+        self.executable = None;
         match self.child.take() {
             Some(mut child) => child.exit(),
             None => Ok(()),
@@ -100,6 +105,7 @@ impl PlayModeBackend for PlayChild {
         if result.is_err() {
             self.child.take();
             self.project_root = None;
+            self.executable = None;
         }
         result
     }
@@ -192,7 +198,8 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
-        if project_has_rust_scripts(project_root)? {
+        let current = project_executable(project_root)?;
+        if reload_needs_restart(self.executable.as_deref(), &current) {
             let world = self.proxy()?.snapshot()?;
             let run_mode = self.run_mode;
             self.enter(&world, project_root)?;
@@ -300,6 +307,13 @@ fn installed_child() -> Result<PathBuf, PlayError> {
     }))
 }
 
+/// Code linked into the child can only change by starting a new executable. If the
+/// running one is still current, only C# changed, and it reloads in place: a project
+/// having Rust scripts is no reason to throw away its C# Patch and Full reloads.
+pub(crate) fn reload_needs_restart(running: Option<&Path>, current: &Path) -> bool {
+    running != Some(current)
+}
+
 fn project_has_rust_scripts(project_root: &Path) -> Result<bool, PlayError> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
         .map_err(|error| PlayError::backend(error.to_string()))?;
@@ -310,7 +324,7 @@ fn project_has_rust_scripts(project_root: &Path) -> Result<bool, PlayError> {
         &|| false,
     )
     .map_err(|error| PlayError::backend(error.to_string()))?;
-    Ok(plugins.iter().any(|plugin| plugin.carries_rust_scripts))
+    Ok(plugins.iter().any(|plugin| plugin.links_script_api))
 }
 
 fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {

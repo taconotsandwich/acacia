@@ -26,6 +26,12 @@ fn main() {
         }
         Ok("windows") => {
             println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols");
+            // GNU ld for PE has no root for a `linkme` element's section, so
+            // `--gc-sections` empties every registration slice: linked plugins and
+            // `#[script]` and `#[data]` records. Tests collect them too.
+            if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
+                println!("cargo:rustc-link-arg=-Wl,--no-gc-sections");
+            }
         }
         _ => {}
     }

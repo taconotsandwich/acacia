@@ -1,7 +1,7 @@
 //! Test fixture: a native plugin that also carries a Rust-script payload.
 //!
-//! It exports the ordinary plugin manifest (`_acacia_manifest`, via
-//! `export_lib!`) so the acacia-dylib loader accepts it as a native plugin, and
+//! It exports the ordinary plugin entry symbol (via
+//! `export_plugin!`) so the acacia-dylib loader accepts it as a native plugin, and
 //! its `#[script]` types register into the linked-in record slices, which the
 //! runtime's boot wiring registers, minting the `Ticker` script's ECS column and
 //! driving its lifecycle. The exported counter getters let the host
@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use acacia_core::{Asset, AssetRef, Resource};
-use acacia_dylib::export_lib;
+use acacia_dylib::export_plugin;
 use acacia_input::{ControlId, InputResource};
 use acacia_script_rs::{data, script, NodeRef, OnDestroy, ScriptCtx, TimeResource, Update};
 
@@ -301,7 +301,7 @@ pub extern "C" fn script_plugin_reset() {
 // The ordinary plugin manifest, so the acacia-dylib loader accepts this as a
 // native plugin (it requires at least one export). The counter getters double as
 // the exports.
-export_lib! {
+export_plugin! {
     name: "script_plugin",
     version: "0.1.0",
     exports: [

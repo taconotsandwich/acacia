@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
-use acacia_project::native_plugins::ResolvedNativePlugin;
+use acacia_project::native_plugins::{PrebuiltNativePlugin, ResolvedNativePlugin};
 use acacia_runtime::NativeScriptHost;
 use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry};
 
@@ -12,12 +12,24 @@ pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
 }
 
 /// Load native extensions, then register the Rust scripts linked into this image.
+/// A crate with the script API is linked into this image, so its C exports are too.
+/// A library the project ships built loads where it is, under its key.
 pub(super) fn load_and_wire(
     app: &mut App,
     plugins: &[ResolvedNativePlugin],
+    prebuilt: &[PrebuiltNativePlugin],
 ) -> Result<(), PlayError> {
+    let linked = plugins
+        .iter()
+        .filter(|plugin| plugin.links_script_api)
+        .map(|plugin| plugin.key.as_str())
+        .collect::<Vec<_>>();
+    if !linked.is_empty() {
+        app.load_linked_native_plugins(linked)
+            .map_err(|error| PlayError::backend(format!("load a linked plugin: {error}")))?;
+    }
     for plugin in plugins {
-        if plugin.carries_rust_scripts {
+        if plugin.links_script_api {
             continue;
         }
         // The refusal names the package (what the user typed into Cargo.toml),
@@ -39,6 +51,16 @@ pub(super) fn load_and_wire(
                 PlayError::backend(format!(
                     "load native plugin '{name}' from {}: {error}",
                     dylib.display()
+                ))
+            })?;
+    }
+    for plugin in prebuilt {
+        app.load_dylib_plugin(&plugin.key, &plugin.path)
+            .map_err(|error| {
+                PlayError::backend(format!(
+                    "load native plugin '{}' from {}: {error}",
+                    plugin.key,
+                    plugin.path.display()
                 ))
             })?;
     }

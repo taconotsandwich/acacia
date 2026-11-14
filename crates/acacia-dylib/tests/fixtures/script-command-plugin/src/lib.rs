@@ -18,7 +18,7 @@
 
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
-use acacia_dylib::export_lib;
+use acacia_dylib::export_plugin;
 use acacia_script_rs::{script, ScriptCtx, Update};
 
 static UPDATE_COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -94,7 +94,7 @@ pub extern "C" fn script_command_plugin_reset() {
     LAST_CLONE_INDEX.store(NO_CLONE, Ordering::SeqCst);
 }
 
-export_lib! {
+export_plugin! {
     name: "script_command_plugin",
     version: "0.1.0",
     exports: [

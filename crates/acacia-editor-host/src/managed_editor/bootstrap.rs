@@ -3,12 +3,13 @@ use std::sync::Mutex;
 
 use super::declarations::{ManagedEditorDeclarations, parse_declarations};
 use super::paths::{EditorPluginPaths, editor_plugin_paths, resolve_dotnet_dir};
-use super::producer::{DeclarationProducer, default_declaration_producer};
+use super::producer::{DeclarationProducer, NativeLibraries, default_declaration_producer};
 use super::{ManagedEditorLoadError, required_file, shared_managed_editor_host};
 
 pub(super) type LoadStartupDeclarationsFn = StartupStringResultFn;
 pub(super) type FreeStartupDeclarationsFn = extern "C" fn();
-type CommitStartupDeclarationsFn = StartupResultFn;
+type StopStartupSessionFn = extern "C" fn() -> i32;
+type CommitStartupDeclarationsFn = StartupStringResultFn;
 /// A call that writes a pinned UTF-8 result the managed side keeps until the
 /// next call of its kind.
 pub(super) type StartupResultFn = unsafe extern "C" fn(*mut *mut u8, *mut i32) -> i32;
@@ -41,29 +42,37 @@ pub fn load_startup_declarations(
 /// session from the new assemblies' declaration tables without running their
 /// code. The shared decoder validates those before commit retires the previous
 /// session, so a failed candidate leaves its declarations and callbacks intact.
-/// Commit then runs the reload in its fixed order (the old code's
+/// The reload then runs in its fixed order. Stop runs the old code's
 /// `[OnCodeDeinitializing]`, window OnDisable and field capture,
-/// `[OnCodeUnloading]` and unload; the new code's `[OnCodeLoaded]`, field
-/// restore, `[OnCodeInitializing]` and window OnEnable) and returns the full
-/// document, which is decoded and validated again.
+/// `[OnCodeUnloading]` and unload. `replace_native_plugins` runs next, while no
+/// editor code is running, and says which libraries the new code can import.
+/// Commit runs the new code's `[OnCodeLoaded]`, field restore,
+/// `[OnCodeInitializing]` and window OnEnable, and returns the full document,
+/// which is decoded and validated again.
 pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
     window_state: Option<&super::EditorWindowStateLocation>,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+    replace_native_plugins: &dyn Fn() -> NativeLibraries,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let mut paths = editor_plugin_paths(extra_plugin_assembly);
     paths.state = window_state.cloned();
-    coreclr_declarations(&paths, validate)
+    coreclr_declarations(&paths, validate, replace_native_plugins)
 }
 
 pub(super) fn coreclr_builtin_declarations()
 -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    coreclr_declarations(&EditorPluginPaths::default(), &|_| Ok(()))
+    coreclr_declarations(
+        &EditorPluginPaths::default(),
+        &|_| Ok(()),
+        &NativeLibraries::new,
+    )
 }
 
 pub(super) fn coreclr_declarations(
     plugin_paths: &EditorPluginPaths,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+    replace_native_plugins: &dyn Fn() -> NativeLibraries,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let _load = STARTUP_LOAD_GATE
         .lock()
@@ -85,6 +94,9 @@ pub(super) fn coreclr_declarations(
     let free: FreeStartupDeclarationsFn = unsafe {
         runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "FreeStartupDeclarations")
     }?;
+    // SAFETY: as above.
+    let stop: StopStartupSessionFn =
+        unsafe { runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "StopStartupSession") }?;
     // SAFETY: as above.
     let commit: CommitStartupDeclarationsFn = unsafe {
         runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "CommitStartupDeclarations")
@@ -111,10 +123,31 @@ pub(super) fn coreclr_declarations(
         // commit or free below.
         let candidate = parse_declarations(unsafe { result_json(result_ptr, result_len) }?)?;
         validate(&candidate)?;
+        let code = stop();
+        if code != 0 {
+            return Err(ManagedEditorLoadError::BootstrapFailed {
+                code,
+                detail: read_error(host.runtime(), &editor_dll),
+            });
+        }
+        // The old code is gone and the new code has not started, so a plugin
+        // never sees editor code that outlives it or that came before it.
+        let libraries = serde_json::to_vec(&replace_native_plugins())
+            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
+        let libraries_len =
+            i32::try_from(libraries.len()).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
         let mut committed_ptr: *mut u8 = std::ptr::null_mut();
         let mut committed_len: i32 = 0;
-        // SAFETY: both out-parameters point to live locals.
-        let code = unsafe { commit(&mut committed_ptr, &mut committed_len) };
+        // SAFETY: `libraries` is live for `libraries_len` bytes and both
+        // out-parameters point to live locals.
+        let code = unsafe {
+            commit(
+                libraries.as_ptr(),
+                libraries_len,
+                &mut committed_ptr,
+                &mut committed_len,
+            )
+        };
         if code != 0 {
             return Err(ManagedEditorLoadError::BootstrapFailed {
                 code,

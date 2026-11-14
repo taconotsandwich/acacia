@@ -42,9 +42,7 @@ pub(super) fn root(group: &str) -> Option<&'static str> {
 
 /// The popup named `id`, bar or context menu.
 pub(super) fn group(id: &str) -> Option<&'static str> {
-    model::GROUPS
-        .iter()
-        .map(|(_, group)| *group)
+    model::popups()
         .chain(CHAINS.iter().flat_map(|chain| chain.iter().copied()))
         .find(|group| *group == id)
 }

@@ -1,0 +1,16 @@
+[package]
+name = "linked-host"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+members = ["linked-plugin-a", "linked-plugin-b"]
+
+[dependencies]
+acacia-dylib = { path = "../../../", features = ["host", "host-symbol"] }
+linked-plugin-a = { path = "linked-plugin-a" }
+linked-plugin-b = { path = "linked-plugin-b" }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

@@ -24,6 +24,12 @@ pub enum HostRequest {
         canvas: u64,
         operation: PresentationOperation,
     },
+    /// A separately compiled image holds its own empty table of plugin exports, so
+    /// it asks the editor for a function's address and signature.
+    PluginFunction {
+        plugin: String,
+        function: String,
+    },
 }
 
 #[doc(hidden)]

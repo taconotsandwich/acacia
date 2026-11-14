@@ -12,6 +12,8 @@ pub enum ExtensionProvider {
     Rust,
     /// The package editor crates linked into the editor.
     Linked,
+    /// The native plugins running in the editor process, for their commands.
+    Native,
 }
 
 impl ExtensionProvider {
@@ -24,6 +26,7 @@ impl ExtensionProvider {
             Self::CoreClr => "CoreClr",
             Self::Rust => "Rust",
             Self::Linked => "Linked",
+            Self::Native => "Native",
         }
     }
 }

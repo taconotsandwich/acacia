@@ -8,7 +8,7 @@ publish = false
 default = ["plugin"]
 terrain2d = ["dep:acacia-terrain"]
 tilemap3d = ["dep:acacia-tilemap"]
-plugin = ["dep:acacia-script-rs", "acacia-script-rs/plugin"]
+plugin = ["dep:acacia-dylib", "acacia-dylib/std", "dep:acacia-script-rs", "acacia-script-rs/plugin"]
 host = ["dep:acacia-dylib", "acacia-dylib/library"]
 
 [dependencies]

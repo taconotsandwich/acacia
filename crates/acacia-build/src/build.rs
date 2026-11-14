@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 #[cfg(test)]
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
+use acacia_project::manifest::NativePluginSource;
 
 use crate::error::BuildError as CliError;
 use crate::platform::{
@@ -276,7 +277,15 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
                 "plugin '{key}' provides importers; select its features in acacia.toml so asset imports and runtime builds use the same graph"
             )));
         }
-        plugin.cargo = features.clone();
+        let NativePluginSource::Crate {
+            features: selected, ..
+        } = &mut plugin.source
+        else {
+            return Err(CliError::Other(format!(
+                "plugin '{key}' ships a built library, which has no features to select"
+            )));
+        };
+        *selected = features.clone();
     }
     validate_host_build_config(&ctx, managed_mode.is_some())?;
     window_config::validate_window_build_config(

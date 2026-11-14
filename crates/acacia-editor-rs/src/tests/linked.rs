@@ -21,6 +21,7 @@ fn host(requests: &Rc<RefCell<Vec<String>>>) -> Box<dyn Fn(HostRequest) -> Resul
         }
         HostRequest::ClaimToken => Ok(json!(1_u64 << 63)),
         HostRequest::Presentation { .. } => Err("No presentation in this test".into()),
+        HostRequest::PluginFunction { .. } => Err("No plugins in this test".into()),
     })
 }
 

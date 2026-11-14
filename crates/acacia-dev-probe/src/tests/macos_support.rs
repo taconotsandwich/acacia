@@ -181,6 +181,20 @@ fn launch_macos_editor_app(
         .env("ACACIA_EDITOR_PROJECT", project)
         .stdout(Stdio::from(log))
         .stderr(Stdio::from(stderr));
+    // Rustup, Cargo and NuGet keep their toolchains and caches under HOME by
+    // default, so the isolated HOME would hide them from plugin and C# builds.
+    // Point those at the host's copies instead.
+    if let Some(real_home) = std::env::var_os("HOME").map(PathBuf::from) {
+        for (variable, default) in [
+            ("RUSTUP_HOME", ".rustup"),
+            ("CARGO_HOME", ".cargo"),
+            ("NUGET_PACKAGES", ".nuget/packages"),
+        ] {
+            if std::env::var_os(variable).is_none() && real_home.join(default).is_dir() {
+                command.env(variable, real_home.join(default));
+            }
+        }
+    }
     if std::env::var_os("ACACIA_EDITOR_DOTNET_DIR").is_none() {
         let dotnet_dir = bundle.dotnet_dir();
         if dotnet_dir.join("Acacia.Editor.dll").is_file()

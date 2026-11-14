@@ -1,12 +1,12 @@
 use acacia_app::App;
 
 use crate::StartupFailure;
+#[cfg(feature = "native-plugin-embedded")]
+use crate::managed_scripts::load_embedded_native_plugins;
 #[cfg(feature = "scripting")]
 use crate::managed_scripts::load_managed_scripts;
 #[cfg(feature = "native-plugin-dylib")]
 use crate::managed_scripts::load_native_plugins;
-#[cfg(feature = "native-plugin-embedded")]
-use crate::managed_scripts::register_embedded_native_plugins;
 #[cfg(feature = "acacia-persistence")]
 use crate::persistence::configure_persistence;
 #[cfg(feature = "acacia-rendering")]
@@ -148,6 +148,18 @@ pub(crate) fn boot_project(
         );
         return;
     }
+    // Plugins come before managed scripts: managed startup code can call one, and
+    // loading it is what lets a plugin refuse to run before any game code starts.
+    #[cfg(feature = "native-plugin-dylib")]
+    if let Err(err) = load_native_plugins(app, data_dir, &config.native_plugins) {
+        StartupFailure::record(app, err);
+        return;
+    }
+    #[cfg(feature = "native-plugin-embedded")]
+    if let Err(err) = load_embedded_native_plugins(app, &config.embedded_native_plugins) {
+        StartupFailure::record(app, err);
+        return;
+    }
     #[cfg(feature = "scripting")]
     {
         if let Err(err) = load_managed_scripts(app, data_dir) {
@@ -155,13 +167,6 @@ pub(crate) fn boot_project(
             return;
         }
     }
-    #[cfg(feature = "native-plugin-dylib")]
-    if let Err(err) = load_native_plugins(app, data_dir, &config.native_plugins) {
-        StartupFailure::record(app, err);
-        return;
-    }
-    #[cfg(feature = "native-plugin-embedded")]
-    register_embedded_native_plugins(app, &config.embedded_native_plugins);
     // Rust scripts are compiled into this binary, so wiring no longer depends on
     // a native-plugin vehicle being selected.
     #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
@@ -251,34 +256,30 @@ pub(crate) fn boot_project(
     install_pending_script_attach_pass(app);
 }
 
+/// A product boots the plugin lists it was built to load. One built with both
+/// features links some plugins and loads built libraries beside them.
 fn validate_native_plugin_product(config: &RuntimeConfig) -> Result<(), String> {
-    #[cfg(feature = "native-plugin-dylib")]
-    {
-        if !config.embedded_native_plugins.is_empty() {
-            return Err(
-                "dylib runtime product cannot boot embedded native plugin metadata".to_string(),
-            );
-        }
+    let dylib = cfg!(feature = "native-plugin-dylib");
+    let embedded = cfg!(feature = "native-plugin-embedded");
+    if !dylib && !config.native_plugins.is_empty() {
+        return Err(if embedded {
+            "embedded runtime product cannot boot native plugin dylib metadata".to_string()
+        } else {
+            "runtime product was built without native plugin support".to_string()
+        });
     }
-    #[cfg(feature = "native-plugin-embedded")]
-    {
-        if !config.native_plugins.is_empty() {
-            return Err(
-                "embedded runtime product cannot boot native plugin dylib metadata".to_string(),
-            );
-        }
-        if config.embedded_native_plugins.is_empty() {
-            return Err(format!(
-                "embedded runtime product requires at least one native plugin, found {}",
-                config.embedded_native_plugins.len()
-            ));
-        }
+    if !embedded && !config.embedded_native_plugins.is_empty() {
+        return Err(if dylib {
+            "dylib runtime product cannot boot embedded native plugin metadata".to_string()
+        } else {
+            "runtime product was built without native plugin support".to_string()
+        });
     }
-    #[cfg(not(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded")))]
-    {
-        if !config.native_plugins.is_empty() || !config.embedded_native_plugins.is_empty() {
-            return Err("runtime product was built without native plugin support".to_string());
-        }
+    if embedded && config.embedded_native_plugins.is_empty() {
+        return Err(format!(
+            "embedded runtime product requires at least one native plugin, found {}",
+            config.embedded_native_plugins.len()
+        ));
     }
     Ok(())
 }
@@ -348,7 +349,12 @@ pub(crate) fn encode_runtime_manifest_with_packages(packages: &[&str]) -> Vec<u8
         persistence_encryption: "none".to_string(),
         persistence_integrity: "none".to_string(),
         persistence_secret_key_env: None,
-        embedded_native_plugins: Vec::new(),
+        // An embedded product refuses a manifest that names no linked plugin.
+        embedded_native_plugins: if cfg!(feature = "native-plugin-embedded") {
+            vec!["gameplay".to_string()]
+        } else {
+            Vec::new()
+        },
         native_plugins: Vec::new(),
         renderers: RendererManifest::default(),
     })

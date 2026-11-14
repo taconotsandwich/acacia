@@ -1,21 +1,28 @@
-use acacia_dylib::{ExportEntry, LibManifest};
+use acacia_dylib::{PluginExport, PluginInfo};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn dummy() -> i32 {
     0
 }
 
-const EXPORTS: &[ExportEntry] = &[ExportEntry {
-    name: b"dummy\0".as_ptr(),
+const EXPORTS: &[PluginExport] = &[PluginExport {
+    name: c"dummy".as_ptr(),
+    function: dummy as *const (),
+    signature: std::ptr::null(),
 }];
 
+const INFO: &PluginInfo = &PluginInfo {
+    struct_size: size_of::<PluginInfo>() as u32,
+    abi_version: u32::MAX,
+    name: c"bad_abi_plugin".as_ptr(),
+    version: c"0.1.0".as_ptr(),
+    exports: EXPORTS.as_ptr(),
+    export_count: EXPORTS.len(),
+    load: None,
+    unload: None,
+};
+
 #[unsafe(no_mangle)]
-pub extern "C-unwind" fn _acacia_manifest() -> LibManifest {
-    LibManifest {
-        name: b"bad_abi_plugin\0".as_ptr(),
-        version: b"0.1.0\0".as_ptr(),
-        abi_version: u64::MAX,
-        exports: EXPORTS.as_ptr(),
-        export_count: EXPORTS.len(),
-    }
+pub extern "C" fn acacia_plugin_entry_bad_abi_plugin() -> *const PluginInfo {
+    INFO
 }

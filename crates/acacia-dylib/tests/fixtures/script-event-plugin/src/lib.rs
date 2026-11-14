@@ -1,7 +1,7 @@
 //! Test fixture: a native plugin whose scripts read engine event streams.
 //!
-//! Same shape as the `script-plugin` fixture - it exports the plugin manifest
-//! (`_acacia_manifest`) and registers its scripts into the linked-in record
+//! Same shape as the `script-plugin` fixture - it exports the plugin entry
+//! symbol and registers its scripts into the linked-in record
 //! slices - but its two scripts exist to exercise one thing: polling an event stream
 //! from inside a real plugin dylib, on both script arms.
 //!
@@ -43,7 +43,7 @@
 use std::mem::{align_of, offset_of, size_of};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
-use acacia_dylib::export_lib;
+use acacia_dylib::export_plugin;
 use acacia_physics3d::events::{
     CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D, TriggerEventKind3D,
 };
@@ -343,7 +343,7 @@ pub extern "C" fn script_event_plugin_reset() {
 // The ordinary plugin manifest, so the acacia-dylib loader accepts this as a
 // native plugin (it requires at least one export). The observation getters
 // double as the exports.
-export_lib! {
+export_plugin! {
     name: "script_event_plugin",
     version: "0.1.0",
     exports: [

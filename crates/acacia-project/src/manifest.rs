@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 mod build_config;
 mod graphics_config;
+mod native_plugin_dep;
 pub use build_config::{
     BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
     DEFAULT_BARE_HEAP_BYTES, HostSelection, Lto, OptLevel, PackCompression, PanicStrategy,
@@ -15,6 +16,7 @@ pub use build_config::{
 pub use graphics_config::{
     GraphicsDevicePreference, GraphicsSection, GraphicsSoftwareAdapterPolicy,
 };
+pub use native_plugin_dep::{NativePluginDep, NativePluginSource};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
@@ -45,6 +47,9 @@ pub enum ManifestError {
         path: String,
         reason: &'static str,
     },
+
+    #[error("invalid native plugin '{plugin}': {reason}")]
+    InvalidNativePluginLibrary { plugin: String, reason: String },
 
     #[error("{0}")]
     EnginePackages(#[from] EnginePackageError),
@@ -157,15 +162,6 @@ pub struct BundleMacosSection {
 pub struct BundleIosSection {
     #[serde(default)]
     pub info_plist: HashMap<String, toml::Value>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct NativePluginDep {
-    pub path: String,
-    pub importers: bool,
-    #[serde(flatten)]
-    pub cargo: crate::native_plugin_features::NativePluginFeatures,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -453,6 +449,7 @@ impl ProjectManifest {
         let mut manifest: Self = raw.try_into()?;
         validate_project_name(&manifest.project.name)?;
         manifest.validate_bundle_paths()?;
+        native_plugin_dep::validate_native_plugin_libraries(&manifest.native_plugins)?;
         manifest.resolve_engine_packages()?;
         Ok(manifest)
     }

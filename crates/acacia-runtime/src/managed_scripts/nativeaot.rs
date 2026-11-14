@@ -29,6 +29,13 @@ pub(super) fn load_native_scripts(
 
     let play_dispatcher = runtime.play_dispatcher();
     let (register, unregister) = runtime.plugin_library_hooks();
+    #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+    app.connect_plugin_library_notifier(acacia_app::app::PluginLibraryNotifier {
+        register,
+        unregister,
+    });
+    #[cfg(not(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded")))]
+    let _ = (register, unregister);
     app.world.insert_resource(play_dispatcher);
     app.world.insert_resource(ManagedNativeRuntimeResource {
         runtime: std::sync::Arc::new(runtime),
@@ -79,11 +86,6 @@ pub(super) fn load_native_scripts(
     };
     app.world.insert_resource(dispatcher);
     app.world.insert_resource(data_dispatcher);
-    app.world
-        .insert_resource(acacia_app::app::PluginLibraryNotifier {
-            register,
-            unregister,
-        });
     acacia_script_cs::reconcile_managed_lifecycle_graph(app);
     tracing::info!("loaded NativeAOT scripts from {source}");
     Ok(true)

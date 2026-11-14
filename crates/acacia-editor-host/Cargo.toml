@@ -211,6 +211,7 @@ acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] 
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
+acacia-dylib = { path = "../acacia-dylib", features = ["loader"] }
 acacia-core = { path = "../acacia-core" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }

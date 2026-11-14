@@ -67,7 +67,7 @@ impl ProjectPlayImage {
         let expected = super::resolve_native_plugins(&project_root, &manifest, None, &|| false)
             .map_err(|error| error.to_string())?
             .into_iter()
-            .filter(|plugin| plugin.carries_rust_scripts)
+            .filter(|plugin| plugin.links_script_api)
             .map(|plugin| plugin.crate_dir)
             .collect::<Vec<_>>();
         let owned = image_root(&project_root)

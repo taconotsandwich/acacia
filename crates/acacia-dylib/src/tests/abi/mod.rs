@@ -1,4 +1,4 @@
-use super::{ExportEntry, LibManifest};
+use super::{PluginExport, PluginInfo};
 
 // `_` infers only when exactly one impl applies, so each probe compiles only
 // while the type lacks the auto trait. A raw-pointer descriptor that regains an
@@ -16,11 +16,11 @@ impl<T: ?Sized> AmbiguousIfSync<()> for T {}
 impl<T: ?Sized + Sync> AmbiguousIfSync<u8> for T {}
 
 #[test]
-fn manifest_descriptors_take_their_auto_traits_from_raw_pointer_fields() {
-    <LibManifest as AmbiguousIfSend<_>>::probe();
-    <LibManifest as AmbiguousIfSync<_>>::probe();
-    <ExportEntry as AmbiguousIfSend<_>>::probe();
-    <ExportEntry as AmbiguousIfSync<_>>::probe();
+fn plugin_descriptors_take_their_auto_traits_from_raw_pointer_fields() {
+    <PluginInfo as AmbiguousIfSend<_>>::probe();
+    <PluginInfo as AmbiguousIfSync<_>>::probe();
+    <PluginExport as AmbiguousIfSend<_>>::probe();
+    <PluginExport as AmbiguousIfSync<_>>::probe();
 }
 
 #[cfg(feature = "native-importer")]

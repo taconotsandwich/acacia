@@ -105,6 +105,11 @@ pub fn setup_managed_play(
     .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
     let engine_bridge_dll = shared_coreclr_engine_bridge_dll(&engine_dll)
         .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
+    // Play loads the game assembly from the engine's own load context, so the
+    // engine's hooks reach its imports.
+    #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+    super::native_plugins::connect_coreclr_plugin_imports(app, host, &engine_bridge_dll)
+        .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
     let play_dispatcher = host
         .resolve_play_dispatcher(&engine_bridge_dll)
         .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;

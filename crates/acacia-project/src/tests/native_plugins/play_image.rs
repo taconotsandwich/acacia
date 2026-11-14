@@ -485,7 +485,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         crate_dir: PathBuf::from("/authored/scripts"),
         workspace_root: PathBuf::from("/authored"),
         cargo_manifest: toml::from_str("[features]\nserver = []\nacacia-tests = []\n").unwrap(),
-        carries_rust_scripts: true,
+        links_script_api: true,
         features: Default::default(),
     };
     for server in [false, true] {
@@ -566,7 +566,7 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
         cargo_manifest: toml::from_str(
             "[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\nacacia-test = { version = \"0.1\", optional = true }\n",
         ).unwrap(),
-        carries_rust_scripts: false,
+        links_script_api: false,
         features: Default::default(),
     };
     for tests in [false, true] {
@@ -597,7 +597,7 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
     let mut no_tests = plugin.clone();
     no_tests.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
     assert!(!no_tests.needs_script_host(true));
-    no_tests.carries_rust_scripts = true;
+    no_tests.links_script_api = true;
     assert!(no_tests.needs_script_host(false));
     assert!(no_tests.needs_script_host(true));
 }

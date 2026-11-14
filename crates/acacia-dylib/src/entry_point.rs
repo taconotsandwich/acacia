@@ -1,9 +1,12 @@
 #[cfg(feature = "std")]
-use alloc::{format, string::String};
+use alloc::format;
+use alloc::string::String;
 #[cfg(feature = "std")]
 use core::{any::Any, panic::AssertUnwindSafe};
 #[cfg(feature = "std")]
 use std::panic::catch_unwind;
+
+use crate::abi::{PLUGIN_LOAD_FAILED, PLUGIN_OK, PluginHost};
 
 /// A panic caught before it could leave a plugin entry point.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -36,6 +39,45 @@ pub fn guard_entry_point<R>(
     call: impl FnOnce() -> R,
 ) -> Result<R, EntryPointFault> {
     Ok(call())
+}
+
+/// Run a Rust plugin's `load` on behalf of [`export_plugin!`](crate::export_plugin),
+/// handing a failure or panic to the host as its error message.
+///
+/// # Safety
+/// `host` must point to the host table the engine passed to `load`.
+#[doc(hidden)]
+pub unsafe fn run_plugin_load(
+    host: *const PluginHost,
+    load: impl FnOnce(&PluginHost) -> Result<(), String>,
+) -> i32 {
+    // SAFETY: this function's `# Safety` section requires `host` to point to the
+    // engine's host table, which outlives the call to `load`.
+    let host = unsafe { &*host };
+    crate::last_error::connect_host(host.set_error);
+    match guard_entry_point("load", || load(host)) {
+        Ok(Ok(())) => PLUGIN_OK,
+        Ok(Err(message)) => {
+            crate::set_last_error(message);
+            PLUGIN_LOAD_FAILED
+        }
+        // The guard already reported the panic.
+        Err(EntryPointFault) => PLUGIN_LOAD_FAILED,
+    }
+}
+
+/// The `load` of a Rust plugin that declares none. It still runs, because
+/// connecting to the host is what lets `set_last_error` reach C#.
+#[doc(hidden)]
+pub fn no_plugin_load(_host: &PluginHost) -> Result<(), String> {
+    Ok(())
+}
+
+/// Run a Rust plugin's `unload` on behalf of [`export_plugin!`](crate::export_plugin).
+/// A panic stops here: the engine is already done with the plugin.
+#[doc(hidden)]
+pub fn run_plugin_unload(unload: impl FnOnce()) {
+    let _ = guard_entry_point("unload", unload);
 }
 
 #[cfg(feature = "std")]

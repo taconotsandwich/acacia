@@ -1,9 +1,10 @@
 use std::{
-    ffi::OsStr,
+    ffi::{OsStr, OsString},
     format, fs, io,
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
     string::{String, ToString},
+    vec::Vec,
 };
 
 pub fn configure(command: &mut Command, engine_root: &Path) -> Result<(), String> {
@@ -12,6 +13,35 @@ pub fn configure(command: &mut Command, engine_root: &Path) -> Result<(), String
         engine_root,
         std::env::var_os("RUSTUP_TOOLCHAIN").is_some(),
     )
+}
+
+/// `path` with Rustup's `bin` directory appended, when `path` finds no `cargo`
+/// but that directory has one; `None` otherwise.
+///
+/// An app opened from the desktop inherits the login session's `PATH`, which on
+/// macOS leaves out the directory where Rustup installs `cargo` and `rustc`.
+/// `cargo_home` is `CARGO_HOME`, and `home` the user's home directory, whose
+/// `.cargo` Rustup uses when `CARGO_HOME` is unset.
+pub fn path_with_cargo(
+    path: Option<&OsStr>,
+    cargo_home: Option<&OsStr>,
+    home: Option<&Path>,
+) -> Option<OsString> {
+    let cargo = format!("cargo{}", std::env::consts::EXE_SUFFIX);
+    let dirs: Vec<PathBuf> = path
+        .map(|path| std::env::split_paths(path).collect())
+        .unwrap_or_default();
+    if dirs.iter().any(|dir| dir.join(&cargo).is_file()) {
+        return None;
+    }
+    let bin = match cargo_home {
+        Some(cargo_home) => Path::new(cargo_home).join("bin"),
+        None => home?.join(".cargo").join("bin"),
+    };
+    if !bin.join(&cargo).is_file() {
+        return None;
+    }
+    std::env::join_paths(dirs.into_iter().chain([bin])).ok()
 }
 
 fn configure_with_environment(

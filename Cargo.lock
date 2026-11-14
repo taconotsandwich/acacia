@@ -767,11 +767,14 @@ dependencies = [
  "acacia-import-protocol",
  "insta",
  "libloading 0.9.0",
+ "linkme",
  "object",
  "serde_json",
  "spin 0.12.3",
  "tempfile",
  "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -945,6 +948,7 @@ dependencies = [
  "acacia-binary",
  "acacia-console",
  "acacia-core",
+ "acacia-dylib",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-manifest",
@@ -1685,6 +1689,7 @@ name = "acacia-launcher"
 version = "0.1.0"
 dependencies = [
  "acacia-editor-protocol",
+ "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-paths",
  "acacia-project",

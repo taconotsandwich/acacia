@@ -1,4 +1,4 @@
-use acacia_dylib::{export_lib, NativeImporterManifest};
+use acacia_dylib::{export_plugin, NativeImporterManifest};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn replacement_value() -> i32 {
@@ -15,7 +15,7 @@ pub extern "C-unwind" fn _acacia_importers() -> NativeImporterManifest {
     }
 }
 
-export_lib! {
+export_plugin! {
     name: "renamed_plugin",
     version: "0.2.0",
     exports: [replacement_value],

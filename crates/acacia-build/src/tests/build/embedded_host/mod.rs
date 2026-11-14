@@ -2,6 +2,36 @@ use super::*;
 use crate::platform::BuildProfile;
 
 #[test]
+fn a_duplicate_export_at_link_time_names_the_linked_plugins() {
+    let plugin = |key: &str| EmbeddedNativePlugin {
+        key: key.to_owned(),
+        package_name: key.to_owned(),
+        crate_dir: PathBuf::from("/project/plugins").join(key),
+        server_feature: false,
+        tests_feature: false,
+        features: Default::default(),
+    };
+    let plugins = [plugin("physics"), plugin("audio")];
+    let linker_error = "rust-lld: error: multiple definition of `step'";
+
+    let note = duplicate_export_note(linker_error, &plugins);
+    assert!(
+        note.contains("physics, audio") && note.contains("export the same function name"),
+        "{note}"
+    );
+
+    assert_eq!(
+        duplicate_export_note("error: mismatched types", &plugins),
+        ""
+    );
+    assert_eq!(
+        duplicate_export_note(linker_error, &plugins[..1]),
+        "",
+        "one plugin can't collide with another"
+    );
+}
+
+#[test]
 fn portable_test_hosts_generate_the_platform_library_and_runtime_services() {
     for (target, kind, file) in [
         (TargetPlatform::Android, "cdylib", "libacacia_runtime.so"),

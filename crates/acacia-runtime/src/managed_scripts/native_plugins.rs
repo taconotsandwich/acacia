@@ -1,12 +1,34 @@
 #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 use acacia_app::App;
 
+/// Tell C#'s import resolver about the plugins already loaded, and any to come.
+///
+/// `assembly` has to reach the scripts' load context: see
+/// `CoreClrHost::plugin_library_hooks`.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "scripting",
+    any(feature = "native-plugin-dylib", feature = "native-plugin-embedded")
+))]
+pub(crate) fn connect_coreclr_plugin_imports(
+    app: &mut App,
+    host: &acacia_script_cs::hosting::bridge::CoreClrHost,
+    assembly: &std::path::Path,
+) -> Result<(), acacia_script_cs::hosting::runtime::ScriptingError> {
+    let (register, unregister) = host.plugin_library_hooks(assembly)?;
+    app.connect_plugin_library_notifier(acacia_app::app::PluginLibraryNotifier {
+        register: Some(register),
+        unregister: Some(unregister),
+    });
+    Ok(())
+}
+
 /// Load each configured native C-ABI plugin dylib from the data dir.
 ///
-/// Each `load_dylib_plugin` call notifies the scripting host's DllImport
-/// resolver via the `PluginLibraryNotifier` resource installed by
-/// `load_native_scripts`. Hot-reload builds also watch every reloadable plugin;
-/// watcher failures abort startup instead of leaving a plugin loaded unwatched.
+/// This runs before managed scripts start, so that a plugin is ready for the first
+/// managed call into it. The scripting host hears about these plugins when it
+/// connects. Hot-reload builds also watch every reloadable plugin; watcher failures
+/// abort startup instead of leaving a plugin loaded unwatched.
 #[cfg(feature = "native-plugin-dylib")]
 pub(crate) fn load_native_plugins(
     app: &mut App,
@@ -69,14 +91,17 @@ pub(crate) fn load_native_plugins(
     }
 }
 
-/// Register release-embedded native plugins with the scripting host.
+/// Load the plugins linked into this executable, and register them with the
+/// scripting host.
 ///
 /// Unlike `load_native_plugins`, there is nothing to `dlopen`: the plugin is a
 /// dependency in the host cargo graph, so each name is resolved from `@main`.
 #[cfg(feature = "native-plugin-embedded")]
-pub(crate) fn register_embedded_native_plugins(app: &App, names: &[String]) {
+pub(crate) fn load_embedded_native_plugins(app: &mut App, names: &[String]) -> Result<(), String> {
+    app.load_linked_native_plugins(names.iter().map(String::as_str))
+        .map_err(|error| format!("failed to load an embedded native plugin: {error}"))?;
     for name in names {
-        app.register_embedded_native_plugin(name);
         tracing::info!("registered embedded native plugin '{name}'");
     }
+    Ok(())
 }

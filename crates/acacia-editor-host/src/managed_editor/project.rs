@@ -72,7 +72,8 @@ fn linked_editor_declarations(linked: &LinkedDeclarations) -> LoadedEditorDeclar
 /// Load one complete startup set: the managed declarations, those of the
 /// `linked` package editor plugins and the project's Rust declarations. Rust
 /// artifacts are validated before asking the managed host to reload, and
-/// callers install the result only on success.
+/// callers install the result only on success. `replace_native_plugins` runs
+/// once between the old code stopping and the new code starting.
 pub fn load_project_startup_declarations(
     project_root: &Path,
     managed: Option<&dyn DeclarationProducer>,
@@ -80,6 +81,7 @@ pub fn load_project_startup_declarations(
     user_paths: Option<&acacia_paths::AcaciaPaths>,
     linked: &LinkedDeclarations,
     retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
+    replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
     let linked = linked_editor_declarations(linked);
     let mut window_state = user_paths
@@ -116,9 +118,17 @@ pub fn load_project_startup_declarations(
         rust.append(editor, "Rust game metadata", "Rust editor code")?;
     }
     let retired = std::cell::Cell::new(false);
+    let replaced = std::cell::Cell::new(false);
+    let replace_native = || {
+        if replaced.replace(true) {
+            Default::default()
+        } else {
+            replace_native_plugins()
+        }
+    };
     let mut declarations = match managed {
         Some(producer) => LoadedEditorDeclarations::from_provider(
-            producer.startup_declarations(
+            producer.reload_declarations(
                 extra_plugin_assembly,
                 window_state.as_ref(),
                 &|candidate| {
@@ -134,6 +144,7 @@ pub fn load_project_startup_declarations(
                     }
                     Ok(())
                 },
+                &replace_native,
             )?,
             ExtensionProvider::CoreClr,
         ),
@@ -150,6 +161,7 @@ pub fn load_project_startup_declarations(
     if !retired.replace(true) {
         retire_rust()?;
     }
+    replace_native();
     Ok(declarations)
 }
 
@@ -230,6 +242,7 @@ pub fn load_project_editor_declarations(
     user_paths: Option<&acacia_paths::AcaciaPaths>,
     linked: &LinkedDeclarations,
     retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
+    replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
 ) -> Result<LoadedEditorDeclarations, super::ManagedEditorLoadError> {
     let assembly = match extra_plugin_assembly {
         Some(path) => Some(path.to_path_buf()),
@@ -253,5 +266,6 @@ pub fn load_project_editor_declarations(
         user_paths,
         linked,
         retire_rust,
+        replace_native_plugins,
     )
 }

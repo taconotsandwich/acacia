@@ -39,10 +39,14 @@ pub(super) fn rewrite_native_plugin_dependency_paths(
     }
 
     let mut unresolved = Vec::new();
-    for plugin in manifest.native_plugins.values() {
+    for path in manifest
+        .native_plugins
+        .values()
+        .filter_map(|plugin| plugin.crate_path())
+    {
         unresolved.extend(rewrite_crate_manifest(
-            &project_dir.join(&plugin.path),
-            &template_dir.join(&plugin.path),
+            &project_dir.join(path),
+            &template_dir.join(path),
         )?);
     }
     if !unresolved.is_empty() {
@@ -126,8 +130,12 @@ pub(super) fn apply_engine_package_features(
     }
     let manifest = crate::manifest::ProjectManifest::load(project_dir)
         .map_err(|err| ProjectError::Other(err.to_string()))?;
-    for plugin in manifest.native_plugins.values() {
-        apply_crate_features(&project_dir.join(&plugin.path), &features)?;
+    for path in manifest
+        .native_plugins
+        .values()
+        .filter_map(|plugin| plugin.crate_path())
+    {
+        apply_crate_features(&project_dir.join(path), &features)?;
     }
     Ok(())
 }

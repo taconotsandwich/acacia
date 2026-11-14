@@ -227,6 +227,16 @@ pub fn generate_directory_build_props(
     let output_properties = output_build_properties(project_dir)?;
     let input_sources =
         input_sources::additional_files(project_dir, packages, managed_project_references)?;
+    // Only the editor's script build sets `AcaciaEditor`, so player, package
+    // and test builds neither see `Acacia.Editor` nor copy it to their output.
+    let editor_reference = match &paths.editor_dll {
+        Some(editor_dll) => format!(
+            "\n    <Reference Include=\"Acacia.Editor\" Condition=\"'$(AcaciaEditor)' == 'true'\">\n      \
+             <HintPath>{}</HintPath>\n      <Private>false</Private>\n    </Reference>",
+            xml_escape(&editor_dll.to_string_lossy())
+        ),
+        None => String::new(),
+    };
     let analyzer_section = match &paths.source_generator_dll {
         Some(p) => format!(
             "\n    <Analyzer Include=\"{}\" />",
@@ -450,6 +460,14 @@ pub fn generate_directory_build_props(
   <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
     <DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(AcaciaEditor)' == 'true'">
+    <DefineConstants>$(DefineConstants);ACACIA_EDITOR</DefineConstants>
+  </PropertyGroup>
+  <!-- Props load before the SDK defaults Configuration to Debug, so a build
+       that names no configuration reads it empty here. -->
+  <PropertyGroup Condition="'$(Configuration)' != 'Release'">
+    <DefineConstants>$(DefineConstants);ACACIA_DEBUG</DefineConstants>
+  </PropertyGroup>
   <!-- Props load before SDK Compile globs. The test-build wrapper opts in
        before importing this file, leaving normal builds free of test sources. -->
   <PropertyGroup Condition="'$(AcaciaTestAssembly)' != 'true'">
@@ -469,7 +487,7 @@ pub fn generate_directory_build_props(
     <CompilerVisibleProperty Include="MSBuildProjectDirectory" />
     <Reference Include="Acacia.Engine">
       <HintPath>{engine_path}</HintPath>
-    </Reference>{analyzer_section}
+    </Reference>{editor_reference}{analyzer_section}
 {input_sources}
     <Using Include="System.Numerics" />
   </ItemGroup>{managed_project_reference_section}{weave_target}{import_target}{metadata_target}

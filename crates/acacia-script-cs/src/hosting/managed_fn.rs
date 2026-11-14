@@ -42,9 +42,14 @@ managed_fn! {
     extern "C" fn() -> i32,
     // Play-mode result release.
     unsafe extern "C" fn(*mut u8),
-    // Editor live-host binding: the dispatch and report callbacks.
+    // Editor live-host binding: the dispatch, report, plugin error and plugin
+    // signature check callbacks.
     unsafe extern "C" fn(unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32),
     unsafe extern "C" fn(unsafe extern "C" fn(i32, *const u8, i32)),
+    unsafe extern "C" fn(extern "C" fn() -> *const u8),
+    unsafe extern "C" fn(
+        unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32,
+    ),
     // Error and handler readers that copy into a caller buffer.
     unsafe extern "C" fn(*mut u8, i32) -> i32,
     // Terrain probe results in the script-cs tests.
@@ -73,6 +78,9 @@ managed_fn! {
     unsafe extern "C" fn(i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32,
     // Editor tool pointer events.
     unsafe extern "C" fn(i32, i32, i32, *const f32) -> i32,
+    // Native plugin library registration with the managed import resolver.
+    unsafe extern "C" fn(*const u8, i32, *const u8, i32),
+    unsafe extern "C" fn(*const u8, i32),
     // The script-cs test fixtures below take only plain values, or raw
     // pointers where the type is `unsafe`.
     unsafe extern "C" fn(*const u8) -> i32,

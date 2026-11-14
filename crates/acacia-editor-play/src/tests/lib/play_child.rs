@@ -1,3 +1,6 @@
+use std::path::Path;
+
+use crate::play_child::reload_needs_restart;
 use crate::{PlayChild, PlayError, PlayModeBackend, PlayViewport};
 
 #[test]
@@ -15,4 +18,17 @@ fn editor_defers_child_selection_until_a_project_is_known() {
     assert!(matches!(backend.step(1), Err(PlayError::NotActive)));
     assert!(matches!(backend.snapshot(), Err(PlayError::NotActive)));
     backend.exit().unwrap();
+}
+
+#[test]
+fn a_reload_restarts_the_child_only_for_a_new_executable() {
+    let running = Path::new("/project/images/first/acacia-project-play");
+    let rebuilt = Path::new("/project/images/second/acacia-project-play");
+
+    assert!(
+        !reload_needs_restart(Some(running), running),
+        "with the same executable only C# changed, which reloads in place"
+    );
+    assert!(reload_needs_restart(Some(running), rebuilt));
+    assert!(reload_needs_restart(None, running));
 }

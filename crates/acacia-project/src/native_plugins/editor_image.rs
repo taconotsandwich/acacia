@@ -175,9 +175,10 @@ fn game_identities(project: &Path, manifest: &ProjectManifest) -> Result<Vec<Pat
     let mut games = manifest
         .native_plugins
         .values()
-        .map(|entry| {
+        .filter_map(|entry| entry.crate_path())
+        .map(|path| {
             project
-                .join(&entry.path)
+                .join(path)
                 .canonicalize()
                 .map_err(|error| error.to_string())
         })
@@ -303,7 +304,7 @@ fn reject_game_dependencies(
         .values()
         .filter_map(|entry| {
             project
-                .join(&entry.path)
+                .join(entry.crate_path()?)
                 .join("Cargo.toml")
                 .canonicalize()
                 .ok()

@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use acacia_editor::session::EditorSession;
+use acacia_project::{manifest::NativePluginSource, native_plugins::TARGET_TRIPLE};
 
 const SCAN_INTERVAL: Duration = Duration::from_millis(100);
 const SAVE_DEBOUNCE: Duration = Duration::from_millis(400);
@@ -23,14 +24,18 @@ pub(crate) struct ScriptRefresh {
 }
 
 impl ScriptRefresh {
+    /// An editor plugin image that is missing or outdated when the project
+    /// opens gets built once the save debounce passes, as an edit would.
     pub(crate) fn new(session: &EditorSession) -> Self {
         let project = PathBuf::from(session.project_path());
+        let sources = script_sources(&project).unwrap_or_default();
+        let outdated = editor_image_outdated(&project, &sources);
         Self {
-            sources: script_sources(&project).unwrap_or_default(),
+            sources,
             project,
             scanned_at: None,
-            changed_at: None,
-            native_changed: false,
+            changed_at: outdated.then(Instant::now),
+            native_changed: outdated,
         }
     }
 
@@ -77,6 +82,9 @@ impl ScriptRefresh {
             native_changed |= enabled && native_sources_changed(&self.sources, &sources);
             self.sources = sources;
         }
+        // Any build brings the editor's plugins up to date, whether or not
+        // edits are watched.
+        native_changed |= editor_image_outdated(&self.project, &self.sources);
         self.changed_at = None;
         self.native_changed = false;
         native_changed
@@ -85,6 +93,29 @@ impl ScriptRefresh {
     pub(crate) fn native_build_failed(&mut self) {
         self.native_changed = true;
     }
+}
+
+/// Whether the project opts plugins in to the editor and their published image
+/// is missing, built for other plugins, or older than a watched native source.
+/// It reads the manifest and the image pointer only; Cargo never runs.
+fn editor_image_outdated(project: &Path, sources: &BTreeMap<PathBuf, SourceStamp>) -> bool {
+    if project.as_os_str().is_empty() {
+        return false;
+    }
+    let Ok(manifest) = acacia_project::manifest::ProjectManifest::load(project) else {
+        return false;
+    };
+    if !manifest.native_plugins.values().any(|plugin| plugin.editor) {
+        return false;
+    }
+    let pointer = acacia_project::native_plugins::editor_native::pointer(project);
+    let Ok(built) = pointer.metadata().and_then(|metadata| metadata.modified()) else {
+        return true;
+    };
+    acacia_project::native_plugins::editor_native::EditorNativeImage::load(project).is_err()
+        || sources
+            .values()
+            .any(|stamp| stamp.native && stamp.modified.is_some_and(|modified| modified > built))
 }
 
 fn native_sources_changed(
@@ -143,28 +174,51 @@ fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {
             });
         }
     }
-    if manifest
+    let rust_scripts = manifest
         .resolve_engine_packages()
-        .is_ok_and(|packages| packages.contains("acacia-script-rs"))
+        .is_ok_and(|packages| packages.contains("acacia-script-rs"));
+    for path in manifest
+        .native_plugins
+        .values()
+        .filter(|plugin| rust_scripts || plugin.editor)
+        .filter_map(|plugin| plugin.crate_path())
     {
-        for plugin in manifest.native_plugins.values() {
-            let root = project.join(&plugin.path);
-            walk(&root, &mut |path| {
-                if path.extension().is_some_and(|ext| ext == "rs") || is_cargo_manifest(path) {
-                    note_native_source(&mut sources, path);
-                }
-            });
-            let mut ancestor = root.parent();
-            while let Some(directory) = ancestor.filter(|directory| directory.starts_with(project))
-            {
-                for name in ["Cargo.toml", "Cargo.lock"] {
-                    note_native_source(&mut sources, &directory.join(name));
-                }
-                ancestor = directory.parent();
+        let root = project.join(path);
+        walk(&root, &mut |path| {
+            if is_native_source(path) || is_cargo_manifest(path) {
+                note_native_source(&mut sources, path);
             }
+        });
+        let mut ancestor = root.parent();
+        while let Some(directory) = ancestor.filter(|directory| directory.starts_with(project)) {
+            for name in ["Cargo.toml", "Cargo.lock"] {
+                note_native_source(&mut sources, &directory.join(name));
+            }
+            ancestor = directory.parent();
+        }
+    }
+    // A built library the editor loads is a source of its image as it stands.
+    for plugin in manifest
+        .native_plugins
+        .values()
+        .filter(|plugin| plugin.editor)
+    {
+        if let NativePluginSource::Library(libraries) = &plugin.source
+            && let Some(library) = libraries.get(TARGET_TRIPLE)
+        {
+            note_native_source(&mut sources, &project.join(library.replace('\\', "/")));
         }
     }
     Some(sources)
+}
+
+fn is_native_source(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            extension == "rs"
+                || acacia_project::native_plugins::NATIVE_SOURCE_EXTENSIONS.contains(&extension)
+        })
 }
 
 fn is_cargo_manifest(path: &Path) -> bool {
@@ -211,3 +265,7 @@ fn walk(root: &Path, visit: &mut impl FnMut(&Path)) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/import_watcher/script_refresh.rs"]
+mod tests;

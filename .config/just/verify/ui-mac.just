@@ -16,3 +16,10 @@ ui-mac-editor-bundle: ui-mac-preflight
 [env("ACACIA_REQUIRE_GPU", "1")]
 ui-mac-native-editor-smoke: ui-mac-editor-bundle
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-probe --bin acacia-dev-probe tests::mac_ui_native_editor_smoke -- --ignored --exact
+
+# macOS editor plugin, editor C# and Play on a real project in the staged bundle
+[group("ui"), group("macos")]
+[metadata("id=ui-mac.native-plugin-editor", "timeout=1800", "host=macos-aarch64", "probe=macos-gui", "resource=gpu,ui-session", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+ui-mac-native-plugin-editor: ui-mac-editor-bundle
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-probe --bin acacia-dev-probe tests::mac_ui_native_plugin_editor -- --ignored --exact

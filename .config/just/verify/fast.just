@@ -276,6 +276,18 @@ fast-runtime-pending-script-diagnostics:
 fast-runtime-plugin-dylib-scripts:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-runtime --no-default-features --features scripting-rs,native-plugin-dylib,acacia-physics3d --lib rust_scripts::tests::
 
+# native plugin embedded host without C#
+[group("fast"), group("host")]
+[metadata("id=fast.runtime-plugin-embedded-host", "timeout=900", "host=per-host")]
+fast-runtime-plugin-embedded-host:
+    env -u CARGO_BUILD_TARGET cargo check -p acacia-runtime --no-default-features --features native-plugin-embedded
+
+# editor runtime in a native plugin embedded host, as the editor app links it
+[group("fast"), group("host")]
+[metadata("id=fast.editor-runtime-plugin-embedded-host", "timeout=900", "host=per-host")]
+fast-editor-runtime-plugin-embedded-host:
+    env -u CARGO_BUILD_TARGET cargo check -p acacia-editor-runtime --features acacia-runtime/native-plugin-embedded
+
 # editor application library tests
 [group("fast"), group("dev-only-host")]
 [metadata("id=fast.editor-app-tests", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

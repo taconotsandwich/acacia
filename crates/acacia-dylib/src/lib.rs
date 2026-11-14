@@ -13,58 +13,85 @@ extern crate std;
 use alloc::{format, string::String};
 
 pub mod abi;
+#[cfg(feature = "host")]
+mod description;
 #[cfg(feature = "library")]
 pub mod dynamic;
 mod entry_point;
 #[cfg(feature = "library")]
 pub mod error;
+#[cfg(feature = "std")]
+pub mod exports;
+#[cfg(feature = "host")]
+mod host;
 #[cfg(feature = "host-symbol")]
 pub mod host_symbol;
 #[cfg(feature = "importer-validation")]
 pub mod importer_dependencies;
 pub mod last_error;
+#[cfg(feature = "std")]
+pub mod linked;
 #[cfg(feature = "loader")]
 pub(crate) mod loader;
 #[cfg(feature = "native-importer")]
 pub mod native_importer;
+#[cfg(feature = "importer-validation")]
+pub mod prebuilt_library;
 #[cfg(feature = "loader")]
 pub mod registry;
 #[cfg(feature = "hot-reload")]
 pub mod watcher;
 
-pub use abi::{ABI_V1, ExportEntry, LibManifest, LibMeta, NativePluginEntry};
+pub use abi::{
+    EDITOR_FAILED, EDITOR_SERVICE, EditorCommandFn, EditorEventFn, EditorV1, LOG_DEBUG, LOG_ERROR,
+    LOG_INFO, LOG_SERVICE, LOG_TRACE, LOG_WARN, LibMeta, LogV1, NativePluginEntry, PLUGIN_ABI,
+    PLUGIN_ENTRY_PREFIX, PLUGIN_LOAD_FAILED, PLUGIN_OK, PROFILER_SERVICE, PluginExport, PluginHost,
+    PluginInfo, ProfilerV1,
+};
+#[cfg(feature = "host")]
+pub use description::PluginFault;
 #[cfg(feature = "library")]
 pub use dynamic::DynamicLibrary;
 pub use entry_point::{EntryPointFault, guard_entry_point};
+#[doc(hidden)]
+pub use entry_point::{no_plugin_load, run_plugin_load, run_plugin_unload};
 #[cfg(feature = "library")]
 pub use error::{DylibError, format_error_chain};
+#[cfg(all(feature = "std", any(feature = "loader", feature = "host-symbol")))]
+pub use exports::acacia_plugin_check_export;
+#[cfg(feature = "std")]
+pub use exports::{ExportedFunction, PluginFunctionError, find_export, plugin_function};
+#[cfg(feature = "host")]
+pub use host::register_service;
 #[cfg(feature = "host-symbol")]
 pub use host_symbol::main_program_symbol_value;
+#[cfg(any(feature = "loader", feature = "host-symbol"))]
+pub use last_error::acacia_plugin_last_error;
 pub use last_error::{get_last_error, set_last_error};
+#[cfg(feature = "std")]
+#[doc(hidden)]
+pub use linkme as __linkme;
 #[cfg(feature = "native-importer")]
 pub use native_importer::{
-    LoadedNativeImporter, NATIVE_IMPORTER_MANIFEST_SYMBOL, NATIVE_IMPORTER_RESPONSE_ERROR,
-    NATIVE_IMPORTER_RESPONSE_OK, NativeBytes, NativeImporterCallback, NativeImporterDeclaration,
-    NativeImporterManifest, NativeImporterManifestCallback, NativeImporterReleaseCallback,
-    NativeImporterResponse, release_owned_native_importer_response,
+    LoadedNativeImporter, NATIVE_IMPORTER_ABI, NATIVE_IMPORTER_MANIFEST_SYMBOL,
+    NATIVE_IMPORTER_RESPONSE_ERROR, NATIVE_IMPORTER_RESPONSE_OK, NativeBytes,
+    NativeImporterCallback, NativeImporterDeclaration, NativeImporterManifest,
+    NativeImporterManifestCallback, NativeImporterReleaseCallback, NativeImporterResponse,
+    release_owned_native_importer_response,
 };
 #[cfg(feature = "loader")]
 pub use registry::{FunctionRegistry, LoadedLibrary};
 #[cfg(feature = "hot-reload")]
 pub use watcher::{LibWatcher, WatchEvent};
 
-/// Declares the plugin manifest and validates that all listed exports exist as symbols.
-///
-/// In addition to `_acacia_manifest`, this also emits an
-/// `acacia_plugin_get_last_error` C symbol so a C# caller can read the
-/// per-thread error message set by [`set_last_error`] after a failed plugin
-/// call. It is a dlsym-able symbol, not a declared export, so it does not
-/// appear in the manifest's `exports` list.
+/// Declares a Rust plugin: its description, and the entry symbol the engine finds
+/// it by, named after this crate's library. Once the engine has loaded the plugin,
+/// [`set_last_error`] reaches the engine, where C#'s `PluginError` reads it.
 ///
 /// # Example
 ///
 /// ```ignore
-/// use acacia_dylib::export_lib;
+/// use acacia_dylib::export_plugin;
 ///
 /// #[unsafe(no_mangle)]
 /// pub extern "C" fn add(a: i32, b: i32) -> i32 { a + b }
@@ -72,54 +99,144 @@ pub use watcher::{LibWatcher, WatchEvent};
 /// #[unsafe(no_mangle)]
 /// pub extern "C" fn get_value() -> i32 { 42 }
 ///
-/// export_lib! {
+/// export_plugin! {
 ///     name: "my_plugin",
 ///     version: "0.1.0",
 ///     exports: [add, get_value],
 /// }
 /// ```
+///
+/// A list like that exports the functions without signatures, so generated
+/// bindings refuse to call them. A plugin with an API file instead names the table
+/// acacia-bindgen generates from it, which carries each signature and doesn't
+/// compile unless each function has the type the API file gives it:
+///
+/// ```ignore
+/// include!("my_plugin_exports.rs");
+///
+/// export_plugin! {
+///     name: "my_plugin",
+///     version: "0.1.0",
+///     exports: MY_PLUGIN_EXPORTS,
+/// }
+/// ```
+///
+/// `load` and `unload` are optional. `load` takes `&PluginHost` and returns
+/// `Result<(), String>`, and `unload` takes nothing. A panic in either stays inside
+/// the plugin, and in `load` it refuses the plugin like an `Err`:
+///
+/// ```ignore
+/// export_plugin! {
+///     name: "my_plugin",
+///     version: "0.1.0",
+///     exports: [add],
+///     load: on_load,
+///     unload: on_unload,
+/// }
+/// ```
 #[macro_export]
-macro_rules! export_lib {
+macro_rules! export_plugin {
     (
         name: $name:expr,
         version: $version:expr,
         exports: [$($fn_name:ident),* $(,)?],
+        $(load: $load:path,)?
+        $(unload: $unload:path,)?
     ) => {
-        // Build a static array of ExportEntry from the listed names.
-        const _ACACIA_EXPORT_ENTRIES: &[$crate::ExportEntry] = &[
-            $($crate::ExportEntry {
-                name: concat!(stringify!($fn_name), "\0").as_ptr(),
-            },)*
-        ];
-
-        /// Plugin manifest entry point. Called by the engine at load time.
-        ///
-        /// The manifest uses `extern "C-unwind"` so the loader can catch
-        /// manifest panics before they cross into engine code.
-        #[unsafe(no_mangle)]
-        pub extern "C-unwind" fn _acacia_manifest() -> $crate::LibManifest {
-            $crate::LibManifest {
-                name: concat!($name, "\0").as_ptr(),
-                version: concat!($version, "\0").as_ptr(),
-                abi_version: $crate::ABI_V1,
-                exports: _ACACIA_EXPORT_ENTRIES.as_ptr(),
-                export_count: _ACACIA_EXPORT_ENTRIES.len(),
-            }
+        $crate::export_plugin! {
+            name: $name,
+            version: $version,
+            exports: &[
+                $($crate::PluginExport {
+                    name: concat!(stringify!($fn_name), "\0").as_ptr().cast(),
+                    function: $fn_name as *const (),
+                    signature: ::core::ptr::null(),
+                },)*
+            ],
+            $(load: $load,)?
+            $(unload: $unload,)?
         }
-
-        /// Per-thread last-error getter. Called by the engine (via C#) after a
-        /// failed plugin call to read the message set by `set_last_error`.
-        ///
-        /// Returns a pointer to a NUL-terminated UTF-8 string, or an empty
-        /// string if no error has been set on the calling thread.
-        #[unsafe(no_mangle)]
-        pub extern "C" fn acacia_plugin_get_last_error() -> *const u8 {
-            $crate::get_last_error()
-        }
-
-        // Compile-time verification that each listed name is a function item.
-        $(const _: *const () = $fn_name as *const ();)*
     };
+    (
+        name: $name:expr,
+        version: $version:expr,
+        exports: $exports:expr,
+        $(load: $load:path,)?
+        $(unload: $unload:path,)?
+    ) => {
+        const _: () = {
+            const EXPORTS: &[$crate::PluginExport] = $exports;
+
+            // A const reference, like `EXPORTS`, not a static: the descriptor holds
+            // raw pointers, so it is not `Sync`, and the referent lives in static
+            // memory for the program's life.
+            const INFO: &$crate::PluginInfo = &$crate::PluginInfo {
+                struct_size: ::core::mem::size_of::<$crate::PluginInfo>() as u32,
+                abi_version: $crate::PLUGIN_ABI,
+                name: concat!($name, "\0").as_ptr().cast(),
+                version: concat!($version, "\0").as_ptr().cast(),
+                exports: EXPORTS.as_ptr(),
+                export_count: EXPORTS.len(),
+                load: $crate::__plugin_hook!(load $($load)?),
+                unload: $crate::__plugin_hook!(unload $($unload)?),
+            };
+
+            /// The plugin's entry point. Called by the engine at load time.
+            #[unsafe(export_name = concat!("acacia_plugin_entry_", env!("CARGO_CRATE_NAME")))]
+            pub extern "C" fn entry() -> *const $crate::PluginInfo {
+                INFO
+            }
+
+            $crate::__plugin_link_record!(entry);
+        };
+    };
+}
+
+/// Records a plugin's entry for a host it links into. A no-std host has no plugin
+/// lifecycle to run, so it carries no records.
+#[cfg(feature = "std")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __plugin_link_record {
+    ($entry:ident) => {
+        #[$crate::__linkme::distributed_slice($crate::linked::LINKED_PLUGINS)]
+        #[linkme(crate = $crate::__linkme)]
+        static LINKED_ENTRY: extern "C" fn() -> *const $crate::PluginInfo = $entry;
+    };
+}
+
+#[cfg(not(feature = "std"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __plugin_link_record {
+    ($entry:ident) => {};
+}
+
+/// One hook of [`export_plugin!`]: a C thunk around the plugin's Rust function, or
+/// for an `unload` it doesn't declare, nothing.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __plugin_hook {
+    (load) => {
+        $crate::__plugin_hook!(load $crate::no_plugin_load)
+    };
+    (unload) => {
+        None
+    };
+    (load $load:path) => {{
+        unsafe extern "C" fn load(host: *const $crate::PluginHost) -> i32 {
+            // SAFETY: the engine calls `load` only with its own host table, the
+            // pointer `run_plugin_load` requires.
+            unsafe { $crate::run_plugin_load(host, $load) }
+        }
+        Some(load)
+    }};
+    (unload $unload:path) => {{
+        unsafe extern "C" fn unload() {
+            $crate::run_plugin_unload($unload)
+        }
+        Some(unload)
+    }};
 }
 
 /// Managed import names owned by the engine's dedicated resolvers.

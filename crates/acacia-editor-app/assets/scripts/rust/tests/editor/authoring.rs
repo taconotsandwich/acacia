@@ -153,22 +153,37 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
         false
     ));
     run_until_idle(&mut app);
-    menus::open(&mut app, entity, "menu-managed");
-    // Slint titles the item with its declared path, with no reason appended.
+    // The item opens a Test menu on the bar, titled with the last segment of
+    // its path and no reason appended; the bar shows no other declared menu.
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let width = |name: &str| {
+            let title = document.element_handle(name).unwrap();
+            acacia_ui::presentation_element_rect(&app.world, document, title)
+                .map_or(0.0, |rect| rect.width.get())
+        };
+        assert!(
+            width("menu-declared-bar-0-open") > 0.0,
+            "the Test title shows"
+        );
+        assert_eq!(width("menu-declared-bar-1-open"), 0.0);
+    }
+    menus::open(&mut app, entity, "menu-declared-bar-0");
     assert_eq!(
         menu_items::row_text(
             &app,
             entity,
-            "menu-managed",
+            "menu-declared-bar-0",
             "managed:fixture.command",
             "label"
         ),
-        "Test/Fixture"
+        "Fixture"
     );
     let point = menus::point(
         &app,
         entity,
-        "menu-managed",
+        "menu-declared-bar-0",
         Some("managed:fixture.command"),
     );
     click_at(&mut app, point);

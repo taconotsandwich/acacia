@@ -1,5 +1,5 @@
 ---
 source: crates/acacia-dylib/tests/integration/main.rs
-expression: ABI_V1
+expression: PLUGIN_ABI
 ---
-1
+2

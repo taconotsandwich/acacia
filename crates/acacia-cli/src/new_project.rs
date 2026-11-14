@@ -96,6 +96,7 @@ pub(crate) fn resolve_engine_paths(
     }
 
     Some(EnginePaths {
+        editor_dll: acacia_project::scaffold::editor_dll_beside(&engine_dll),
         engine_dll,
         source_generator_dll,
         // Scaffolding runs before anything is built, and `acacia build` /

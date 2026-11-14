@@ -73,7 +73,8 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
                 None,
                 None,
                 &Default::default(),
-                &|| panic!("invalid declarations retired the window")
+                &|| panic!("invalid declarations retired the window"),
+                &crate::managed_editor::NativeLibraries::new,
             )
             .is_err()
         );
@@ -222,6 +223,7 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
             None,
             &Default::default(),
             &|| services.retire_rust_editor_for_reload(),
+            &crate::managed_editor::NativeLibraries::new,
         );
         assert!(
             rejected

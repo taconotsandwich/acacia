@@ -58,7 +58,7 @@ fn classify(
         plugins[0].workspace_root.file_name(),
         directory.path().file_name()
     );
-    Ok(plugins[0].carries_rust_scripts)
+    Ok(plugins[0].links_script_api)
 }
 
 #[cfg(unix)]
@@ -76,7 +76,7 @@ fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
         workspace_root: crate_dir.clone(),
         crate_dir,
         cargo_manifest: toml::Value::Table(Default::default()),
-        carries_rust_scripts: false,
+        links_script_api: false,
         features: Default::default(),
     };
     let error = super::resolve(
@@ -120,7 +120,7 @@ fn declared_plugin_features_control_inspection_and_play_dependencies() {
             &|| false,
         )
         .unwrap();
-        assert_eq!(plugins[0].carries_rust_scripts, expected_scripts);
+        assert_eq!(plugins[0].links_script_api, expected_scripts);
         let dependencies =
             crate::native_plugins::image_manifest::script_dependencies(&plugins, false, false)
                 .unwrap();
@@ -219,7 +219,7 @@ fn optional_test_api_is_selected_without_changing_shipping_classification() {
     )
     .unwrap();
     let plugin = &plugins[0];
-    assert!(!plugin.carries_rust_scripts);
+    assert!(!plugin.links_script_api);
     assert!(!plugin.needs_script_host(false));
     assert!(plugin.declares_test_feature());
     assert!(plugin.needs_script_host(true));

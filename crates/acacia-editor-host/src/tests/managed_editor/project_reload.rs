@@ -36,9 +36,17 @@ fn fixture() -> tempfile::TempDir {
 }
 
 fn load(project: &Path) -> ManagedEditorDeclarations {
-    load_project_startup_declarations(project, None, None, None, &Default::default(), &|| Ok(()))
-        .unwrap()
-        .document
+    load_project_startup_declarations(
+        project,
+        None,
+        None,
+        None,
+        &Default::default(),
+        &|| Ok(()),
+        &crate::managed_editor::NativeLibraries::new,
+    )
+    .unwrap()
+    .document
 }
 
 #[test]
@@ -99,7 +107,8 @@ fn removed_plugins_and_other_projects_do_not_reuse_a_previous_declaration_set() 
             None,
             None,
             &Default::default(),
-            &|| Ok(())
+            &|| Ok(()),
+            &crate::managed_editor::NativeLibraries::new,
         )
         .is_err()
     );
@@ -381,6 +390,7 @@ public static class Zeta
             project: None,
         },
         &|_| Ok(()),
+        &crate::managed_editor::NativeLibraries::new,
     )
     .unwrap();
 

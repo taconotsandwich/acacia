@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Windows;
+using Acacia.Engine;
 
 namespace Acacia.Editor;
 
@@ -20,6 +21,9 @@ public static partial class EditorPluginBootstrap
     private static System.Runtime.InteropServices.GCHandle assetFailuresHandle;
     private static EditorPluginStartupSession? startupSession;
     private static EditorPluginStartupSession? pendingSession;
+    private static EditorPluginStartupSession? stoppedSession;
+    private static IReadOnlyList<EditorWindowState>? stoppedWindows;
+    private static readonly List<string> nativePlugins = new();
 
     [UnmanagedCallersOnly(EntryPoint = nameof(LoadStartupDeclarations))]
     public static unsafe int LoadStartupDeclarations(
@@ -61,17 +65,60 @@ public static partial class EditorPluginBootstrap
             FreeResultHandle();
             pendingSession?.Dispose();
             pendingSession = null;
+            stoppedSession = null;
+            stoppedWindows = null;
         }
     }
 
     /// <summary>
-    /// Retire the running session and start the prepared one, in the reload
-    /// order: the old session's unload side, then the new one's load side.
-    /// The result is the new session's full declaration document, with what
-    /// its <c>[OnCodeInitializing]</c> hooks registered.
+    /// Run the unload side of the running session, for a prepared session to
+    /// replace. The host loads and unloads native plugins before it commits,
+    /// so no editor code is running while they change.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(StopStartupSession))]
+    public static int StopStartupSession()
+    {
+        try
+        {
+            startupError = null;
+            lock (StartupGate)
+            {
+                if (pendingSession is null)
+                {
+                    return -1;
+                }
+
+                FreeResultHandle();
+                var previous = startupSession;
+                startupSession = null;
+                stoppedWindows = previous?.Stop();
+                stoppedSession = previous;
+            }
+
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            var message = ex.ToString();
+            startupError = Encoding.UTF8.GetBytes(message);
+            Console.Error.WriteLine("Acacia editor plugin stop failed: " + message);
+            return -2;
+        }
+    }
+
+    /// <summary>
+    /// Start the prepared session, after <see cref="StopStartupSession"/>: the
+    /// load side of the reload. The new code can import the native plugins named in
+    /// the JSON object <paramref name="librariesJsonPtr"/> points at, of project keys
+    /// and library paths. The result is the new session's full declaration document,
+    /// with what its <c>[OnCodeInitializing]</c> hooks registered.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(CommitStartupDeclarations))]
-    public static unsafe int CommitStartupDeclarations(byte** resultJsonPtr, int* resultJsonLen)
+    public static unsafe int CommitStartupDeclarations(
+        byte* librariesJsonPtr,
+        int librariesJsonLen,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
     {
         if (resultJsonPtr is null || resultJsonLen is null)
         {
@@ -92,10 +139,11 @@ public static partial class EditorPluginBootstrap
 
                 var next = pendingSession;
                 pendingSession = null;
-                FreeResultHandle();
-                var previous = startupSession;
-                startupSession = null;
-                var windows = previous?.Stop();
+                var previous = stoppedSession;
+                var windows = stoppedWindows;
+                stoppedSession = null;
+                stoppedWindows = null;
+                PublishNativePlugins(DecodeString(librariesJsonPtr, librariesJsonLen));
                 startupSession = next;
                 next.Start(previous is not null && next.SharesProjectWith(previous) ? windows : null);
                 WatchUnload(previous, EditorReports.Warn);
@@ -292,6 +340,22 @@ public static partial class EditorPluginBootstrap
 
         var json = DecodeString(pluginPathsJsonPtr, pluginPathsJsonLen);
         return JsonSerializer.Deserialize<EditorPluginPaths>(json, JsonOptions) ?? EditorPluginPaths.None;
+    }
+
+    private static void PublishNativePlugins(string librariesJson)
+    {
+        foreach (var name in nativePlugins)
+        {
+            NativeLibraryResolver.UnregisterPluginLibrary(name);
+        }
+
+        nativePlugins.Clear();
+        var libraries = JsonSerializer.Deserialize<Dictionary<string, string>>(librariesJson);
+        foreach (var (name, path) in libraries ?? new())
+        {
+            NativeLibraryResolver.RegisterPluginLibrary(name, path);
+            nativePlugins.Add(name);
+        }
     }
 
     private static unsafe string DecodeString(byte* valuePtr, int valueLen)

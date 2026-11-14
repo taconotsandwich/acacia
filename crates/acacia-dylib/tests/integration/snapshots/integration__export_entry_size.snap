@@ -1,5 +1,0 @@
----
-source: crates/acacia-dylib/tests/integration/main.rs
-expression: "std::mem::size_of::<ExportEntry>()"
----
-8

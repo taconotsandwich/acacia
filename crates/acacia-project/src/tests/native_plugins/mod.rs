@@ -2,8 +2,10 @@ use super::*;
 
 #[cfg(unix)]
 mod control;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod dependency_contract;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod prebuilt;
 
 fn write_importer_plugin(project_dir: &Path, key: &str, package_name: &str) {
     write_importer_plugin_with_options(project_dir, key, package_name, None, false);
@@ -355,4 +357,47 @@ fn client_and_server_builds_keep_distinct_immutable_snapshots() {
     assert_ne!(std::fs::read(&server.path).unwrap(), client_bytes);
     assert!(client.path.is_file());
     assert!(server.path.is_file());
+}
+
+#[test]
+fn a_crate_names_the_script_api_only_through_its_own_dependencies() {
+    let project = tempfile::tempdir().unwrap();
+    let write = |name: &str, dependencies: &str| {
+        let dir = project.path().join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\n{dependencies}"),
+        )
+        .unwrap();
+    };
+    write(
+        "direct",
+        "[dependencies]\nacacia-script-rs = { path = \"../x\" }\n",
+    );
+    write(
+        "renamed",
+        "[dependencies]\nscripts = { package = \"acacia-script-rs\", path = \"../x\" }\n",
+    );
+    write(
+        "per_target",
+        "[target.'cfg(unix)'.dependencies]\nacacia-script-rs = { path = \"../x\" }\n",
+    );
+    write(
+        "native_only",
+        "[dependencies]\nacacia-dylib = { path = \"../x\" }\n[dev-dependencies]\nacacia-script-rs = { path = \"../x\" }\n",
+    );
+
+    for scripted in ["direct", "renamed", "per_target"] {
+        assert_eq!(
+            crate_names_script_api(project.path(), scripted),
+            Some(true),
+            "{scripted}"
+        );
+    }
+    assert_eq!(
+        crate_names_script_api(project.path(), "native_only"),
+        Some(false)
+    );
+    assert_eq!(crate_names_script_api(project.path(), "missing"), None);
 }

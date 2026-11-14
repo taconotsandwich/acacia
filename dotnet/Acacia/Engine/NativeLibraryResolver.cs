@@ -188,7 +188,13 @@ internal static class NativeLibraryResolver
 
             NativeLibrary.SetDllImportResolver(
                 assembly,
-                static (libraryName, _, searchPath) => Resolve(libraryName, searchPath));
+                static (libraryName, importing, searchPath) =>
+                {
+                    // Before loading, so a refused import holds no reference to
+                    // the library.
+                    NativePluginSignatures.Verify(importing, libraryName);
+                    return Resolve(libraryName, searchPath);
+                });
             InstalledResolvers.Add(assembly, InstalledResolverMarker);
         }
 #endif
@@ -202,7 +208,6 @@ internal static class NativeLibraryResolver
         {
             PluginLibraryMap[name] = path;
         }
-        PluginError.ClearCachedGetter(name);
     }
 
     internal static void UnregisterPluginLibrary(string name)
@@ -211,8 +216,10 @@ internal static class NativeLibraryResolver
         {
             PluginLibraryMap.Remove(name);
         }
-        PluginError.ClearCachedGetter(name);
     }
+
+    /// <summary>The library carrying the engine's exports in this process.</summary>
+    internal static IntPtr EngineLibraryHandle() => Resolve("acacia_ffi", null);
 
     /// <summary>
     /// Override the handle the resolver returns for <c>acacia_ffi</c>. Used by
@@ -240,9 +247,7 @@ internal static class NativeLibraryResolver
     }
 
     // Looks up the absolute dylib path registered for a plugin via
-    // `RegisterPluginLibrary`. Lets callers (e.g. `PluginError`) load the
-    // plugin cdylib directly to read its thread-local error symbol without
-    // going through the per-assembly import resolver.
+    // `RegisterPluginLibrary`.
     internal static bool TryGetPluginPath(string name, out string? path)
     {
         lock (Gate)
@@ -323,10 +328,9 @@ internal static class NativeLibraryResolver
             PluginLibraryMap.TryGetValue(libraryName, out path);
         }
 
-        // A release embedded-host product links its sole plugin into the host
-        // executable, so it is registered with the `@main` token instead of a
-        // file path. Resolve it to the host process, mirroring the
-        // `acacia_ffi` path above.
+        // An embedded plugin is linked into the host executable, so it is
+        // registered with the `@main` token instead of a file path. Resolve it to
+        // the host process, mirroring the `acacia_ffi` path above.
         if (path == "@main")
             return NativeLibrary.GetMainProgramHandle();
 

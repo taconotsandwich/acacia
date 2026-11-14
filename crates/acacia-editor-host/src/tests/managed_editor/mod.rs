@@ -174,11 +174,12 @@ const PRODUCER_FIXTURE_JSON: &str = r#"{
 struct FixedJsonProducer(&'static str);
 
 impl DeclarationProducer for FixedJsonProducer {
-    fn startup_declarations(
+    fn reload_declarations(
         &self,
         _extra_plugin_assembly: Option<&Path>,
         _window_state: Option<&super::EditorWindowStateLocation>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+        _replace_native_plugins: &dyn Fn() -> NativeLibraries,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         let declarations = parse_declarations(self.0)?;
         validate(&declarations)?;

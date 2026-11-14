@@ -1,0 +1,12 @@
+[package]
+name = "native-editor-plugin"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+acacia-dylib = { path = "../../../../acacia-dylib" }

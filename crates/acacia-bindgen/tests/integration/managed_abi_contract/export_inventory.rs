@@ -37,11 +37,6 @@ const NON_RUNTIME_IMPORTS: &[ExcludedManagedImport] = &[
         library: "PluginName",
         symbol: "add",
     },
-    ExcludedManagedImport {
-        path: "dotnet/Acacia/Engine/Tests/PluginErrorTests.cs",
-        library: "PluginName",
-        symbol: "trigger_error",
-    },
 ];
 
 const RUNTIME_LIBRARY_EXPRESSIONS: &[&str] = &[
@@ -225,10 +220,6 @@ fn validate_library_constants(root: &Path, errors: &mut Vec<String>) {
         (
             "dotnet/Acacia/Engine/Tests/NativePluginPInvokeTests.cs",
             "const string PluginName = \"test_plugin\";",
-        ),
-        (
-            "dotnet/Acacia/Engine/Tests/PluginErrorTests.cs",
-            "const string PluginName = \"error_plugin\";",
         ),
     ];
     for (path, declaration) in contracts {

@@ -345,6 +345,7 @@ fn package_driven_scaffold_writes_managed_package_defines() {
         engine_dll,
         source_generator_dll: Some(generator_dll),
         weaver_dll: None,
+        editor_dll: None,
     };
 
     create_project_with_packages(

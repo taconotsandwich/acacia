@@ -126,3 +126,15 @@ fn failed_rust_build_keeps_the_running_code() {
         ScriptReloadState::ReloadFailed
     );
 }
+
+#[test]
+fn opening_a_project_whose_editor_plugins_never_built_builds_them_once() {
+    let mut f = Fixture::with_editor_plugin();
+    f.tick(QUIET);
+    f.tick(QUIET);
+    assert_eq!(f.builds(), 1);
+    f.finish();
+    assert_eq!(*f.builder.requests.lock().unwrap(), [true]);
+    f.tick(QUIET * 2);
+    assert_eq!(f.builds(), 1);
+}

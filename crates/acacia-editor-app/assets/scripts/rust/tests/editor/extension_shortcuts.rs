@@ -172,7 +172,7 @@ fn bracket_and_digit_chords_read_as_their_characters_and_run_their_items() {
             menu_items::row_text(
                 &app,
                 entity,
-                "menu-managed",
+                "menu-declared-bar-0",
                 &format!("managed:{id}"),
                 "shortcut",
             )

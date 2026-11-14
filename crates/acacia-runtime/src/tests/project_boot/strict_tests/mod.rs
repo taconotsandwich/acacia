@@ -43,7 +43,10 @@ fn runtime_config_without_startup_world_remains_valid() {
     assert!(app.world.get_resource::<StartupFailure>().is_none());
 }
 
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(
+    feature = "native-plugin-dylib",
+    not(feature = "native-plugin-embedded")
+))]
 #[test]
 fn dylib_product_rejects_embedded_plugin_metadata() {
     let config = RuntimeConfig {
@@ -78,7 +81,10 @@ fn embedded_product_requires_linked_plugins() {
     assert_eq!(validate_native_plugin_product(&multiple), Ok(()));
 }
 
-#[cfg(feature = "native-plugin-embedded")]
+#[cfg(all(
+    feature = "native-plugin-embedded",
+    not(feature = "native-plugin-dylib")
+))]
 #[test]
 fn embedded_product_rejects_dylib_plugin_metadata() {
     let mut native_plugins = std::collections::HashMap::new();
@@ -95,6 +101,30 @@ fn embedded_product_rejects_dylib_plugin_metadata() {
     assert_eq!(
         validate_native_plugin_product(&config),
         Err("embedded runtime product cannot boot native plugin dylib metadata".to_string())
+    );
+}
+
+#[cfg(all(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+#[test]
+fn a_product_with_both_features_boots_linked_plugins_and_libraries() {
+    let mut native_plugins = std::collections::HashMap::new();
+    native_plugins.insert(
+        "fastnoise".to_string(),
+        "plugins/libfastnoise.dylib".to_string(),
+    );
+    let config = RuntimeConfig {
+        native_plugins,
+        embedded_native_plugins: vec!["gameplay".to_string()],
+        ..RuntimeConfig::default()
+    };
+
+    assert_eq!(validate_native_plugin_product(&config), Ok(()));
+    assert_eq!(
+        validate_native_plugin_product(&RuntimeConfig {
+            embedded_native_plugins: Vec::new(),
+            ..config
+        }),
+        Err("embedded runtime product requires at least one native plugin, found 0".to_string())
     );
 }
 

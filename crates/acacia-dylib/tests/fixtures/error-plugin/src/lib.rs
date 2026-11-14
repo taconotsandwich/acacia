@@ -1,4 +1,4 @@
-use acacia_dylib::{export_lib, set_last_error};
+use acacia_dylib::{export_plugin, set_last_error};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn trigger_error() -> i32 {
@@ -6,7 +6,7 @@ pub extern "C" fn trigger_error() -> i32 {
     -1
 }
 
-export_lib! {
+export_plugin! {
     name: "error_plugin",
     version: "0.1.0",
     exports: [trigger_error],

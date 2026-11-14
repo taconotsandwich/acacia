@@ -29,6 +29,22 @@ unsafe extern "C" fn unregister(name: *const u8, len: i32) {
 }
 
 fn fixture() -> (tempfile::TempDir, PathBuf) {
+    let dependency = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-dylib");
+    let source =
+        std::fs::read_to_string(dependency.join("tests/fixtures/error-plugin/src/lib.rs")).unwrap();
+    build_plugin(&format!(
+        "{source}\n{}",
+        r#"
+static VALUE: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
+#[unsafe(no_mangle)]
+pub extern "C" fn fixture_exchange(value: i32) -> i32 {
+    VALUE.swap(value, core::sync::atomic::Ordering::Relaxed)
+}
+"#
+    ))
+}
+
+fn build_plugin(source: &str) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let dependency = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../acacia-dylib")
@@ -36,22 +52,7 @@ fn fixture() -> (tempfile::TempDir, PathBuf) {
         .unwrap();
     let manifest = dir.path().join("Cargo.toml");
     std::fs::create_dir(dir.path().join("src")).unwrap();
-    let source =
-        std::fs::read_to_string(dependency.join("tests/fixtures/error-plugin/src/lib.rs")).unwrap();
-    std::fs::write(
-        dir.path().join("src/lib.rs"),
-        format!(
-            "{source}\n{}",
-            r#"
-static VALUE: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
-#[unsafe(no_mangle)]
-pub extern "C" fn fixture_exchange(value: i32) -> i32 {
-    VALUE.swap(value, core::sync::atomic::Ordering::Relaxed)
-}
-"#
-        ),
-    )
-    .unwrap();
+    std::fs::write(dir.path().join("src/lib.rs"), source).unwrap();
     std::fs::write(
         &manifest,
         format!(
@@ -143,7 +144,7 @@ fn reloaded_plugin_notifier_selects_the_same_stateful_image() {
     app.reload_native_plugin("error_plugin", &source).unwrap();
     let first_path = REGISTRATIONS.with_borrow(|log| PathBuf::from(&log.last().unwrap().1));
     assert_ne!(first_path, source.canonicalize().unwrap());
-    // SAFETY: `trigger_error` and the `export_lib!` getter `acacia_plugin_get_last_error` are
+    // SAFETY: `trigger_error` and the `export_plugin!` getter `acacia_plugin_get_last_error` are
     // exported as `extern "C" fn() -> i32` and `extern "C" fn() -> *const u8` (`*const c_char` has
     // the same ABI). `trigger` is called only while the registry still holds that image. `managed`
     // opens `first_path`, the image the registry already mapped, so no initializer runs again and
@@ -151,33 +152,78 @@ fn reloaded_plugin_notifier_selects_the_same_stateful_image() {
     // second reload. Each `getter()` result is that NUL-terminated thread-local string, which
     // nothing on this thread replaces before `CStr::from_ptr` reads it.
     unsafe {
-        let trigger = app
+        let exchange = app
             .world
             .resource::<DylibRegistry>()
-            .symbol_value::<extern "C" fn() -> i32>("error_plugin", b"trigger_error\0")
+            .symbol_value::<extern "C" fn(i32) -> i32>("error_plugin", b"fixture_exchange\0")
             .unwrap()
             .unwrap();
-        assert_eq!(trigger(), -1);
+        assert_eq!(exchange(73), 0);
         let managed = acacia_dylib::DynamicLibrary::load(&first_path).unwrap();
-        let getter = managed
-            .symbol_value::<extern "C" fn() -> *const core::ffi::c_char>(
-                b"acacia_plugin_get_last_error\0",
-            )
+        let published = managed
+            .symbol_value::<extern "C" fn(i32) -> i32>(b"fixture_exchange\0")
             .unwrap();
-        assert_eq!(
-            core::ffi::CStr::from_ptr(getter()).to_str().unwrap(),
-            "error-plugin failure: boom"
-        );
+        assert_eq!(published(73), 73, "the path must name the same image");
         app.reload_native_plugin("error_plugin", &source).unwrap();
         assert!(
             first_path.is_file(),
             "published generation must survive a subsequent reload"
         );
-        assert_eq!(
-            core::ffi::CStr::from_ptr(getter()).to_str().unwrap(),
-            "error-plugin failure: boom"
-        );
+        assert_eq!(published(73), 73, "the old generation must stay callable");
     }
+}
+
+#[test]
+fn a_host_connected_after_loading_is_told_about_loaded_plugins() {
+    let (_directory, path) = fixture();
+    let mut app = App::new();
+    let name = app.load_dylib_plugin("late_host", &path).unwrap();
+    REGISTRATIONS.with_borrow(|log| assert!(log.is_empty()));
+
+    app.connect_plugin_library_notifier(PluginLibraryNotifier {
+        register: Some(register),
+        unregister: Some(unregister),
+    });
+
+    let registered = REGISTRATIONS.with_borrow(|log| {
+        assert_eq!(log.len(), 1);
+        assert_eq!(log[0].0, "late_host");
+        PathBuf::from(&log[0].1)
+    });
+    assert!(registered.is_file());
+
+    app.unload_native_plugin(&name).unwrap();
+    REMOVALS.with_borrow(|log| assert_eq!(log.last().unwrap(), "late_host"));
+    #[cfg(feature = "hot-reload")]
+    assert!(
+        registered.is_file(),
+        "an image managed code may have imported must survive unload"
+    );
+
+    // An unloaded plugin is not replayed to a host that connects after it.
+    REGISTRATIONS.with_borrow_mut(Vec::clear);
+    app.connect_plugin_library_notifier(PluginLibraryNotifier {
+        register: Some(register),
+        unregister: Some(unregister),
+    });
+    REGISTRATIONS.with_borrow(|log| assert!(log.is_empty()));
+}
+
+#[test]
+#[cfg(feature = "native-plugin-embedded")]
+fn a_host_connected_after_registration_is_told_about_embedded_plugins() {
+    let mut app = App::new();
+    app.register_embedded_native_plugin("embedded");
+    REGISTRATIONS.with_borrow(|log| assert!(log.is_empty()));
+
+    app.connect_plugin_library_notifier(PluginLibraryNotifier {
+        register: Some(register),
+        unregister: Some(unregister),
+    });
+
+    REGISTRATIONS.with_borrow(|log| {
+        assert_eq!(log.as_slice(), &[("embedded".into(), "@main".into())]);
+    });
 }
 
 #[test]
@@ -226,6 +272,44 @@ fn managed_plugin_without_reload_loads_from_read_only_directory() {
             path.canonicalize().unwrap()
         );
     });
+}
+
+#[test]
+#[cfg(feature = "profiler")]
+fn a_plugin_loaded_through_the_app_can_profile() {
+    let (_directory, path) = build_plugin(
+        r#"
+use acacia_dylib::{export_plugin, PluginHost, ProfilerV1, PROFILER_SERVICE};
+
+fn on_load(host: &PluginHost) -> Result<(), String> {
+    // SAFETY: `get_service` is the host's own function, and the name is a C string.
+    let table = unsafe { (host.get_service)(PROFILER_SERVICE.as_ptr(), 1) };
+    // SAFETY: a host that offers the service offers a `'static` `ProfilerV1`.
+    let profiler = unsafe { table.cast::<ProfilerV1>().as_ref() }.ok_or("no profiler service")?;
+    // SAFETY: both are the host's own functions, and the name is a C string.
+    unsafe {
+        (profiler.begin_scope)(c"plugin_scope".as_ptr());
+        (profiler.end_scope)();
+    }
+    Ok(())
+}
+
+export_plugin! {
+    name: "profiled_plugin",
+    version: "0.1.0",
+    exports: [],
+    load: on_load,
+}
+"#,
+    );
+
+    App::new().load_dylib_plugin("profiled", &path).unwrap();
+
+    let spans = acacia_profiler::take_spans();
+    assert!(
+        spans.iter().any(|span| span.name == "plugin_scope"),
+        "the plugin's scope should reach the engine's profiler: {spans:?}"
+    );
 }
 
 #[test]

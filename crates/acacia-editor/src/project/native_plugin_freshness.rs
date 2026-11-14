@@ -3,6 +3,8 @@ use std::time::SystemTime;
 
 use acacia_project::manifest::ProjectManifest;
 use acacia_project::native_plugins::{
+    NATIVE_SOURCE_EXTENSIONS,
+    editor_native::{self, EditorNativeImage},
     play_image::{ProjectPlayImage, image_root},
     resolve_native_plugins,
 };
@@ -26,10 +28,11 @@ const CARGO_TARGET_DIR: &str = "target";
 /// their compiled library's modification time.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NativePluginBuildState {
-    /// The project declares no native plugin crates, so there is nothing to
-    /// build. Every project that never adopted Rust scripting lands here, as does
-    /// one whose manifest cannot be read or resolved - the real, actionable error
-    /// belongs to the build or the play enter, not to a freshness probe.
+    /// The project declares no native plugin crates and no built library for
+    /// the editor, so there is nothing to build. Every project that never
+    /// adopted Rust scripting lands here, as does one whose manifest cannot be
+    /// read or resolved - the real, actionable error belongs to the build or
+    /// the play enter, not to a freshness probe.
     NoPlugins,
     /// A declared plugin has no compiled dynamic library at all, so entering play
     /// would fail outright. A freshly cloned project is the common case:
@@ -80,26 +83,52 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
     let Ok(plugins) = resolve_native_plugins(project_dir, &manifest, None, &|| false) else {
         return NativePluginBuildState::NoPlugins;
     };
-    if plugins.is_empty() {
+    // A built library needs no Cargo build, only its snapshot in the editor
+    // image, whose digest check notices a replaced library.
+    let editor_library = manifest
+        .native_plugins
+        .iter()
+        .filter(|(_, plugin)| plugin.editor && plugin.crate_path().is_none())
+        .map(|(key, _)| key)
+        .min()
+        .cloned();
+    if plugins.is_empty() && editor_library.is_none() {
         return NativePluginBuildState::NoPlugins;
     }
 
     for plugin in plugins {
-        let artifact = if plugin.carries_rust_scripts {
+        let artifact = if plugin.links_script_api {
             // Identical executable bytes reuse an immutable image, whose
             // timestamp can predate the sources of a successful rebuild.
             image_root(project_dir).join("current.json")
         } else {
             acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
         };
-        let Some(built) = modified_time(&artifact) else {
+        let in_editor = manifest
+            .native_plugins
+            .get(&plugin.key)
+            .is_some_and(|declared| declared.editor);
+        let editor_build = in_editor.then(|| modified_time(&editor_native::pointer(project_dir)));
+        // Its oldest build decides, when the plugin is built for the editor too.
+        let built = match (modified_time(&artifact), editor_build) {
+            (Some(built), None) => Some(built),
+            (Some(built), Some(Some(editor))) => Some(built.min(editor)),
+            _ => None,
+        };
+        let Some(built) = built else {
             return NativePluginBuildState::NeverBuilt {
                 plugin: plugin.package_name,
             };
         };
-        if plugin.carries_rust_scripts
+        if plugin.links_script_api
             && let Err(reason) = ProjectPlayImage::load(project_dir)
         {
+            return NativePluginBuildState::InvalidImage {
+                plugin: plugin.package_name,
+                reason,
+            };
+        }
+        if in_editor && let Err(reason) = EditorNativeImage::load(project_dir) {
             return NativePluginBuildState::InvalidImage {
                 plugin: plugin.package_name,
                 reason,
@@ -120,6 +149,13 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
                 plugin: plugin.package_name,
                 newest_source,
             };
+        }
+    }
+    if let Some(plugin) = editor_library {
+        match EditorNativeImage::load(project_dir) {
+            Ok(Some(_)) => {}
+            Ok(None) => return NativePluginBuildState::NeverBuilt { plugin },
+            Err(reason) => return NativePluginBuildState::InvalidImage { plugin, reason },
         }
     }
     NativePluginBuildState::Fresh
@@ -168,7 +204,10 @@ fn is_plugin_source(path: &Path) -> bool {
         || path
             .extension()
             .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| PLUGIN_SOURCE_EXTENSIONS.contains(&extension))
+            .is_some_and(|extension| {
+                PLUGIN_SOURCE_EXTENSIONS.contains(&extension)
+                    || NATIVE_SOURCE_EXTENSIONS.contains(&extension)
+            })
 }
 
 fn modified_time(path: &Path) -> Option<SystemTime> {
