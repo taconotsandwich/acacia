@@ -11,8 +11,9 @@ mod field_args;
 mod presentation;
 pub(crate) use presentation::project_asset_path_error;
 
+use field_args::parse_field_args;
+pub(crate) use field_args::parse_former_names;
 pub use field_args::{FieldAttr, InspectorAttr, InspectorLit};
-use field_args::{parse_field_args, parse_former_names};
 pub use presentation::Presentation;
 use presentation::PresentationArgs;
 
@@ -364,7 +365,7 @@ fn parse_execution_order(list: &syn::MetaList) -> syn::Result<i32> {
 /// Read a possibly-negated integer literal that fits an `i32`. `usage` is the
 /// error for any other expression; `name` names the argument when the value
 /// overflows.
-fn int_literal(expr: &syn::Expr, usage: &str, name: &str) -> syn::Result<i32> {
+pub(crate) fn int_literal(expr: &syn::Expr, usage: &str, name: &str) -> syn::Result<i32> {
     let (negated, lit) = match expr {
         syn::Expr::Lit(lit) => (false, lit),
         syn::Expr::Unary(syn::ExprUnary {

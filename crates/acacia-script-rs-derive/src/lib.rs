@@ -87,6 +87,7 @@ mod editor_windows;
 mod emit;
 mod inspector_attribute;
 mod parse;
+mod serializable;
 
 use parse::{DataInput, ScriptInput};
 
@@ -113,6 +114,16 @@ pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
         Ok(input) => emit::data(&input).into(),
         Err(err) => err.to_compile_error().into(),
     }
+}
+
+/// Give a struct or unit enum a value-tree codec with the managed `[Serializable]`
+/// rules: `#[serializable(name = "Game.Inventory", version = 2,
+/// formerly_named("Game.Bag"), rename_all = "camelCase")]`. Fields take
+/// `#[formerly_named(..)]`, `#[key = ".."]`, `#[non_serialized]` and
+/// `#[via_serde]`; enum members take `#[formerly_named(..)]`.
+#[proc_macro_attribute]
+pub fn serializable(attr: TokenStream, item: TokenStream) -> TokenStream {
+    serializable::expand(attr.into(), item.into()).into()
 }
 
 /// Declare an inspector attribute: `#[inspector_attribute]` on a non-generic

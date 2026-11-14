@@ -13,6 +13,7 @@ mod enums;
 mod error;
 mod leaves;
 mod math;
+mod probe;
 mod reader;
 // Reference reads build `Shared` values, which need `std`.
 #[cfg_attr(not(feature = "std"), allow(dead_code))]
@@ -53,7 +54,9 @@ pub use writer::{
 
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::probe::{CallbacksFallback, CallbacksSlot, Probe, UpgradeFallback, UpgradeSlot};
     pub use alloc::string::String;
+    pub use core::marker::PhantomData;
 }
 
 /// The `AVAL` bytes of `value`.

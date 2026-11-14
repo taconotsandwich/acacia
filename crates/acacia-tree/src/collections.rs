@@ -18,6 +18,11 @@ use alloc::vec::Vec;
 
 /// A type a set holds: text, an integer, an enum or a shared reference, as a managed set
 /// holds. Writing a set clones its elements, which a set cannot hand out mutably.
+#[diagnostic::on_unimplemented(
+    message = "ACASER001: `{Self}` cannot be a set element in a value tree",
+    label = "not a set element",
+    note = "a set holds strings, enums or integers"
+)]
 pub trait TreeSetElement: TreeCodec + Clone {}
 
 macro_rules! set_elements {

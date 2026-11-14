@@ -1,0 +1,5 @@
+error: ACASER005: 'Game.Hero' cannot be stored as a value tree: the type's version must be at least 1
+ --> tests/fixtures/scripting/fail/serializable_version.rs:3:46
+  |
+3 | #[serializable(name = "Game.Hero", version = 0)]
+  |                                              ^

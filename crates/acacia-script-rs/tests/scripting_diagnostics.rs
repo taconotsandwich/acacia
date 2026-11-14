@@ -33,6 +33,11 @@ fn scripting_diagnostics() {
     cases.compile_fail("tests/fixtures/scripting/fail/script_unknown_axis.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_unsupported_element.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_unsupported_field.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/serializable_data_enum.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/serializable_former_claim.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/serializable_nested_vec.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/serializable_unsupported_field.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/serializable_version.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/unresolved_event_read.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/unresolved_resource_read.rs");
 }

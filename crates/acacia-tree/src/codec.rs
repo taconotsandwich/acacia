@@ -12,6 +12,11 @@ use acacia_binary::{Table, Value};
 use alloc::string::String;
 
 /// One value in a tree.
+#[diagnostic::on_unimplemented(
+    message = "ACASER001: `{Self}` cannot be stored in a value tree",
+    label = "the type has no tree encoding",
+    note = "mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`"
+)]
 pub trait TreeCodec: Sized {
     /// True for a shared reference, whose sets order by id and written bytes.
     const IS_REFERENCE: bool = false;
@@ -80,6 +85,11 @@ pub trait TreeObject: TreeCodec + Default {
 }
 
 /// A dictionary key: text as is, an integer in canonical decimal, an enum by name.
+#[diagnostic::on_unimplemented(
+    message = "ACASER001: `{Self}` cannot be a dictionary key in a value tree",
+    label = "not a dictionary key",
+    note = "a dictionary key is a string, an enum or an integer"
+)]
 pub trait TreeKey: Sized {
     fn encode_key(&self) -> Result<String, TreeError>;
     fn decode_key(key: &str) -> Result<Self, TreeError>;

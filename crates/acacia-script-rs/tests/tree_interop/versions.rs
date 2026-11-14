@@ -1,0 +1,115 @@
+//! `version`, former type names and the `Upgradable` hook, found by the derive like the
+//! callbacks: an older tree is upgraded with every key it stored, before `on_after_load`.
+
+use acacia_script_rs::serializable;
+use acacia_script_rs::tree::{
+    self, LoadMode, SerializationCallbacks, StoredFields, Table, TreeObject, Upgradable, Value,
+};
+
+#[serializable(name = "Tests.Hero", version = 2, formerly_named("Tests.Champion"))]
+#[derive(Debug, Default, PartialEq)]
+struct Hero {
+    #[formerly_named("hp")]
+    health: i32,
+    rank: Rank,
+    #[non_serialized]
+    log: Vec<String>,
+}
+
+#[serializable]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Rank {
+    #[default]
+    Squire,
+    Knight,
+}
+
+impl Upgradable for Hero {
+    fn upgrade(&mut self, from_version: i32, stored: &mut StoredFields<'_, '_>) {
+        if from_version < 2 {
+            if let Some(mana) = stored.try_get::<i32>("mana") {
+                self.health += mana;
+            }
+            if stored.try_get::<String>("rank").as_deref() == Some("Paladin") {
+                self.rank = Rank::Knight;
+            }
+        }
+        self.log.push(format!("upgrade v{from_version}"));
+    }
+}
+
+impl SerializationCallbacks for Hero {
+    fn on_after_load(&mut self) {
+        self.log.push(String::from("load"));
+    }
+}
+
+fn table(entries: &[(&str, Value)]) -> Table {
+    entries
+        .iter()
+        .map(|(key, value)| (String::from(*key), value.clone()))
+        .collect()
+}
+
+fn read(stored: &Table, mode: LoadMode) -> Result<Hero, tree::TreeError> {
+    let mut hero = Hero::default();
+    tree::read_table_into(stored, &mut hero, mode).map(|()| hero)
+}
+
+#[test]
+fn the_version_and_former_names_are_the_type_constants() {
+    assert_eq!(Hero::VERSION, 2);
+    assert_eq!(Hero::FORMER_NAMES, ["Tests.Champion"]);
+    assert_eq!(Hero::SIMPLE_NAME, "Hero");
+    assert_eq!(Hero::TYPE_ID, tree::type_id("Tests.Hero"));
+}
+
+#[test]
+fn a_version_above_one_is_stored() {
+    let mut hero = Hero {
+        health: 7,
+        ..Hero::default()
+    };
+    assert_eq!(
+        tree::write_table(&mut hero).expect("writes"),
+        table(&[
+            ("$version", Value::Integer(2)),
+            ("health", Value::Integer(7)),
+            ("rank", Value::String(String::from("Squire"))),
+        ])
+    );
+}
+
+#[test]
+fn an_older_tree_is_upgraded_before_after_load() {
+    let stored = table(&[
+        ("$version", Value::Integer(1)),
+        ("hp", Value::Integer(10)),
+        ("mana", Value::Integer(5)),
+        ("rank", Value::String(String::from("Paladin"))),
+    ]);
+    let hero = read(&stored, LoadMode::Strict).expect("reads");
+    assert_eq!((hero.health, hero.rank), (15, Rank::Knight));
+    assert_eq!(hero.log, ["upgrade v1", "load"]);
+}
+
+#[test]
+fn a_current_tree_still_runs_the_upgrade_at_its_version() {
+    let stored = table(&[
+        ("$version", Value::Integer(2)),
+        ("health", Value::Integer(3)),
+    ]);
+    let hero = read(&stored, LoadMode::Strict).expect("reads");
+    assert_eq!(hero.health, 3);
+    assert_eq!(hero.log, ["upgrade v2", "load"]);
+}
+
+#[test]
+fn a_newer_tree_is_a_strict_error() {
+    let stored = table(&[("$version", Value::Integer(3))]);
+    assert!(read(&stored, LoadMode::Strict).is_err());
+    assert_eq!(
+        read(&stored, LoadMode::Lenient).expect("lenient"),
+        Hero::default()
+    );
+}
