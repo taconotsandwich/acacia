@@ -158,12 +158,18 @@ fast-ecs-tests:
 fast-lightbake-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-lightbake --features scene
 
+# Value-tree codecs, serde bridge and C#-authored golden fixtures
+[group("fast"), group("any")]
+[metadata("id=fast.tree-tests", "timeout=900", "host=any", "kind=libtest")]
+fast-tree-tests:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-tree
+
 # Rust scripting sequential executor tests
 [group("fast"), group("any")]
 [metadata("id=fast.script-rs-tests", "timeout=900", "host=any", "kind=libtest")]
 [env("ACACIA_TEST_SCRIPT_EXECUTOR", "sequential")]
 fast-script-rs-tests:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-script-rs --lib --test plugin --test data_only -- --include-ignored
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-script-rs --lib --test plugin --test data_only --test tree_interop --test former_names -- --include-ignored
 
 # Rust scripting parallel executor tests
 [group("fast"), group("any")]
