@@ -14,8 +14,8 @@ use acacia_scripting_core::authored_fields::AuthoredScriptFields;
 use crate::access::AccessAxis;
 use crate::identity::ScriptName;
 use crate::registry::records::{
-    CLAIM_AXIS_COUNT, FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorValue,
-    ScriptRecord,
+    CLAIM_AXIS_COUNT, FieldAttribute, FieldContainer, FieldKind, FieldMeta, InspectorArgument,
+    InspectorValue, ScriptRecord,
 };
 use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
 
@@ -99,7 +99,7 @@ fn read_field_metas(
             name: name.to_owned(),
             kind: meta.kind,
             asset_type,
-            list: meta.list,
+            container: meta.container,
             default: None,
             attributes: meta.attributes,
             former_names: meta.former_names,
@@ -113,8 +113,10 @@ fn read_field_metas(
 
 /// Check that a field carries members exactly when it is a struct and variants
 /// exactly when it is an enum, and that an enum's variants are distinct,
-/// non-empty names. A list of structs stores each element as one flat
-/// row of scalar leaves, so its elements must hold at least one leaf and no list.
+/// non-empty names. A dictionary is a table of one single `Key` and one single
+/// `Value`, and its key is no reference, as C# requires. A collection of
+/// structs stores each element, key or value as one flat row of scalar leaves,
+/// so each must hold at least one leaf and no collection.
 fn check_shape(meta: &FieldMeta, owner_kind: &str, owner_name: &str) -> Result<(), RegistryError> {
     let variants = meta.variants;
     let problem = if meta.kind != FieldKind::Table && !meta.children.is_empty() {
@@ -127,10 +129,16 @@ fn check_shape(meta: &FieldMeta, owner_kind: &str, owner_name: &str) -> Result<(
         "an empty variant name"
     } else if (1..variants.len()).any(|index| variants[..index].contains(&variants[index])) {
         "a variant name more than once"
-    } else if meta.list
-        && meta.kind == FieldKind::Table
-        && !matches!(element_leaves(meta.children), Some(1..))
+    } else if meta.container == FieldContainer::Dictionary && !dictionary_rows(meta.children) {
+        "a dictionary whose rows are not one `Key` and one `Value`"
+    } else if meta.container == FieldContainer::Dictionary
+        && matches!(
+            meta.children[0].kind,
+            FieldKind::NodeRef | FieldKind::AssetRef
+        )
     {
+        "a dictionary key that is a reference"
+    } else if !elements_flatten(meta) {
         "struct elements that hold a list or no member"
     } else {
         return Ok(());
@@ -143,15 +151,43 @@ fn check_shape(meta: &FieldMeta, owner_kind: &str, owner_name: &str) -> Result<(
     })
 }
 
+/// Whether a dictionary's members are exactly one single `Key` and one single
+/// `Value`, in that order.
+fn dictionary_rows(members: &[FieldMeta]) -> bool {
+    matches!(members, [key, value]
+        if key.name == "Key"
+            && value.name == "Value"
+            && key.container == FieldContainer::Single
+            && value.container == FieldContainer::Single)
+}
+
+/// Whether every struct a collection field holds - each list or set element,
+/// each dictionary key or value - flattens to a row of at least one leaf.
+fn elements_flatten(meta: &FieldMeta) -> bool {
+    let row = |members: &[FieldMeta]| matches!(element_leaves(members), Some(1..));
+    match meta.container {
+        FieldContainer::Single => true,
+        FieldContainer::List | FieldContainer::Set => {
+            meta.kind != FieldKind::Table || row(meta.children)
+        }
+        FieldContainer::Dictionary => meta
+            .children
+            .iter()
+            .all(|role| role.kind != FieldKind::Table || row(role.children)),
+    }
+}
+
 /// The number of scalar leaves a struct element flattens to, or `None` when a
-/// member at any depth is a list.
+/// member at any depth is a collection.
 fn element_leaves(members: &[FieldMeta]) -> Option<usize> {
     members
         .iter()
-        .try_fold(0, |count, member| match (member.list, member.kind) {
-            (true, _) => None,
-            (false, FieldKind::Table) => Some(count + element_leaves(member.children)?),
-            _ => Some(count + 1),
+        .try_fold(0, |count, member| match (member.container, member.kind) {
+            (FieldContainer::Single, FieldKind::Table) => {
+                Some(count + element_leaves(member.children)?)
+            }
+            (FieldContainer::Single, _) => Some(count + 1),
+            _ => None,
         })
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_script_manifest::FieldContainer;
 
 fn document(kind: &str) -> ScriptManifestJson {
     ScriptManifestJson {
@@ -13,7 +14,7 @@ fn document(kind: &str) -> ScriptManifestJson {
             fields: vec![FieldJson {
                 name: "textures".into(),
                 kind: kind.into(),
-                list: true,
+                container: FieldContainer::List,
                 asset_type: Some("acacia.image.texture".into()),
                 default: Some(serde_json::json!(["texture-id"])),
                 attributes: Vec::new(),
@@ -76,7 +77,7 @@ fn mover() -> ScriptJson {
         fields: vec![FieldJson {
             name: "speed".into(),
             kind: "f32".into(),
-            list: false,
+            container: FieldContainer::Single,
             asset_type: None,
             default: Some(serde_json::json!(2.0)),
             attributes: Vec::new(),
@@ -459,7 +460,7 @@ fn rust_struct_and_enum_fields_lower_to_table_and_enum() {
     let member = |name: &str, kind: &str| FieldJson {
         name: name.into(),
         kind: kind.into(),
-        list: false,
+        container: FieldContainer::Single,
         asset_type: None,
         default: None,
         attributes: Vec::new(),
@@ -484,7 +485,7 @@ fn rust_struct_and_enum_fields_lower_to_table_and_enum() {
             ..member("mood", "enum")
         },
         FieldJson {
-            list: true,
+            container: FieldContainer::List,
             variants: vec!["Calm".into()],
             ..member("moods", "enum")
         },
@@ -505,6 +506,48 @@ fn rust_struct_and_enum_fields_lower_to_table_and_enum() {
     );
     assert_eq!(fields[2]["ty"]["kind"], "array");
     assert_eq!(fields[2]["ty"]["element"]["kind"], "enum");
+    let parsed: acacia_api_desc::ComponentDescriptor =
+        serde_json::from_value(descriptor.clone()).unwrap();
+    parsed.validate().unwrap();
+}
+
+#[test]
+fn rust_set_and_dictionary_fields_lower_to_arrays_of_elements_and_rows() {
+    let field = |name: &str, kind: &str, container: FieldContainer| FieldJson {
+        name: name.into(),
+        kind: kind.into(),
+        container,
+        asset_type: None,
+        default: None,
+        attributes: Vec::new(),
+        former_names: Vec::new(),
+        fields: Vec::new(),
+        variants: Vec::new(),
+    };
+    let mut script = mover();
+    script.fields = vec![
+        field("tags", "string", FieldContainer::Set),
+        FieldJson {
+            fields: vec![
+                field("Key", "string", FieldContainer::Single),
+                field("Value", "i32", FieldContainer::Single),
+            ],
+            ..field("counts", "table", FieldContainer::Dictionary)
+        },
+    ];
+    let descriptor = behavior_descriptor(script).unwrap();
+    let fields = &descriptor["fields"];
+    assert_eq!(
+        fields[0]["ty"],
+        serde_json::json!({"kind": "array", "element": {"kind": "string"}})
+    );
+    assert_eq!(fields[1]["ty"]["kind"], "array");
+    let row = &fields[1]["ty"]["element"];
+    assert_eq!(row["kind"], "table");
+    assert_eq!(row["fields"][0]["name"], "Key");
+    assert_eq!(row["fields"][0]["ty"]["kind"], "string");
+    assert_eq!(row["fields"][1]["name"], "Value");
+    assert_eq!(row["fields"][1]["ty"]["kind"], "i32");
     let parsed: acacia_api_desc::ComponentDescriptor =
         serde_json::from_value(descriptor.clone()).unwrap();
     parsed.validate().unwrap();

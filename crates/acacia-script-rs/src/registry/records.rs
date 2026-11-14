@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, PersistenceSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x4C91_E2B7;
+pub const SCRIPT_ABI_REVISION: u32 = 0x9E3D_5A61;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -138,6 +138,25 @@ pub enum FieldKind {
     Enum = 20,
 }
 
+/// The arity of one authored `#[field]`.
+///
+/// A dictionary is a [`FieldKind::Table`] field whose two
+/// [`FieldMeta::children`] are its `Key` and `Value`: it is authored as an
+/// array of `{ Key, Value }` rows, the shape C# authors a dictionary in.
+#[repr(u32)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FieldContainer {
+    /// One value.
+    Single = 0,
+    /// A `Vec`: an authored array, in order.
+    List = 1,
+    /// A `BTreeSet` or `HashSet`: an authored array of distinct elements.
+    Set = 2,
+    /// A `BTreeMap` or `HashMap`: an authored array of `{ Key, Value }` rows
+    /// with distinct keys.
+    Dictionary = 3,
+}
+
 /// One authored `#[field]`'s metadata: its authored key, its referenced asset
 /// catalog type when applicable, its element [`FieldKind`], its arity and its
 /// inspector attributes. The derive emits a `static [FieldMeta; N]` per
@@ -151,17 +170,18 @@ pub struct FieldMeta {
     /// The referenced asset type's catalog name, or `None` when this field is
     /// not a [`FieldKind::AssetRef`].
     pub asset_type: Option<&'static str>,
-    /// The field's kind - the *element* kind when [`Self::list`] is set.
+    /// The field's kind - the *element* kind when [`Self::container`] is a
+    /// list or set, [`FieldKind::Table`] for a dictionary.
     pub kind: FieldKind,
-    /// Whether the field holds a `Vec` of [`Self::kind`] rather than a single
-    /// value.
+    /// Whether the field holds one value of [`Self::kind`] or a collection of
+    /// them.
     ///
-    /// Arity is its own field and not nineteen more [`FieldKind`] variants
-    /// because the two axes really are independent - element type and arity -
-    /// and keeping them independent means every consumer that already maps a
-    /// kind to an editor type keeps working, gaining one orthogonal question to
-    /// ask instead of a doubled match.
-    pub list: bool,
+    /// Arity is its own field and not more [`FieldKind`] variants because the
+    /// two axes really are independent - element type and arity - and keeping
+    /// them independent means every consumer that already maps a kind to an
+    /// editor type keeps working, gaining one orthogonal question to ask
+    /// instead of a doubled match.
+    pub container: FieldContainer,
     /// The field's `#[field(..)]` inspector arguments, in the order written.
     pub attributes: &'static [FieldAttribute],
     /// The keys `#[field(formerly_named(..))]` lists: the field was authored

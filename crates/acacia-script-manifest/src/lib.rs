@@ -127,13 +127,16 @@ pub struct DataJson {
 pub struct FieldJson {
     /// The field's authored key (the struct member name).
     pub name: String,
-    /// The field's kind ([`FieldKind`]); the *element* kind for a list. Kept as
-    /// text rather than the enum, because the document is a contract other tools
-    /// read: a kind this build does not know stays readable as itself instead of
-    /// failing the whole document at parse time.
+    /// The field's kind ([`FieldKind`]); the *element* kind for a list or set,
+    /// `table` for a dictionary. Kept as text rather than the enum, because the
+    /// document is a contract other tools read: a kind this build does not know
+    /// stays readable as itself instead of failing the whole document at parse
+    /// time.
     pub kind: String,
-    /// Whether the field holds a `Vec` of [`Self::kind`].
-    pub list: bool,
+    /// Whether the field holds one value of [`Self::kind`] or a collection;
+    /// absent for one value.
+    #[serde(default, skip_serializing_if = "FieldContainer::is_single")]
+    pub container: FieldContainer,
     /// The referenced asset type's catalog name, present exactly for an asset
     /// reference field.
     pub asset_type: Option<String>,
@@ -153,6 +156,30 @@ pub struct FieldJson {
     /// An `enum` field's variant names, in declaration order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<String>,
+}
+
+/// The arity of one authored `#[field]`. A dictionary's [`FieldJson::fields`]
+/// are its `Key` and `Value`; it is authored as an array of `{ Key, Value }`
+/// rows.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldContainer {
+    /// One value.
+    #[default]
+    Single,
+    /// An ordered list.
+    List,
+    /// A set of distinct elements.
+    Set,
+    /// A dictionary of distinct keys.
+    Dictionary,
+}
+
+impl FieldContainer {
+    /// Whether this is one value rather than a collection.
+    pub fn is_single(&self) -> bool {
+        *self == Self::Single
+    }
 }
 
 /// One inspector attribute of an authored `#[field]`, in the shape a C#

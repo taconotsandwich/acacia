@@ -22,8 +22,8 @@ use crate::identity::ScriptNameError;
 use crate::mask::Callback;
 use crate::registry::records::{
     AccessList, AccessName, CLAIM_AXIS_RESOURCE_READ, CallbackStatus, DeserializeStatus,
-    FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorValue, LayoutClaim,
-    ScriptRecord,
+    FieldAttribute, FieldContainer, FieldKind, FieldMeta, InspectorArgument, InspectorValue,
+    LayoutClaim, ScriptRecord,
 };
 
 // ---- A real test script and its hand-written ABI thunks --------------------

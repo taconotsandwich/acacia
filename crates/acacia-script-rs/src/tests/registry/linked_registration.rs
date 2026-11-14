@@ -72,7 +72,7 @@ fn the_combined_entry_point_stages_exactly_as_the_script_path_does() {
         name: "speed",
         asset_type: None,
         kind: FieldKind::F32,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &[],
         former_names: &[],
         children: &[],

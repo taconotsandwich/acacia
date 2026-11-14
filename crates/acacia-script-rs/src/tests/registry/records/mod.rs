@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn abi_revision_is_pinned() {
-    assert_eq!(SCRIPT_ABI_REVISION, 0x4C91_E2B7);
+    assert_eq!(SCRIPT_ABI_REVISION, 0x9E3D_5A61);
 }
 
 #[test]
@@ -44,9 +44,24 @@ fn field_kind_discriminants_are_pinned_and_dense() {
         FieldKind::Quat,
         FieldKind::NodeRef,
         FieldKind::AssetRef,
+        FieldKind::Table,
+        FieldKind::Enum,
     ];
     for (expected, kind) in kinds.into_iter().enumerate() {
         assert_eq!(kind as u32, expected as u32);
+    }
+}
+
+#[test]
+fn field_container_discriminants_are_pinned_and_dense() {
+    let containers = [
+        FieldContainer::Single,
+        FieldContainer::List,
+        FieldContainer::Set,
+        FieldContainer::Dictionary,
+    ];
+    for (expected, container) in containers.into_iter().enumerate() {
+        assert_eq!(container as u32, expected as u32);
     }
 }
 

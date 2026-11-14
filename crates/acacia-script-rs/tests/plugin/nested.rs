@@ -5,6 +5,7 @@
 
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
+use acacia_script_manifest::FieldContainer;
 use acacia_script_rs::__private::{
     AuthoredFieldError, AuthoredScriptFields, CaptureScriptFields, DeserializeFields,
 };
@@ -262,7 +263,10 @@ fn the_manifest_lists_struct_members_and_enum_variants() {
     };
 
     let stats = field("stats");
-    assert_eq!((stats.kind.as_str(), stats.list), ("table", false));
+    assert_eq!(
+        (stats.kind.as_str(), stats.container),
+        ("table", FieldContainer::Single)
+    );
     let members: Vec<(&str, &str)> = stats
         .fields
         .iter()
@@ -280,12 +284,12 @@ fn the_manifest_lists_struct_members_and_enum_variants() {
     assert_eq!(mood.variants, ["Calm", "Angry"]);
     assert_eq!(mood.default, Some(serde_json::json!("Calm")));
     assert_eq!(
-        (field("members").kind.as_str(), field("members").list),
-        ("table", true)
+        (field("members").kind.as_str(), field("members").container),
+        ("table", FieldContainer::List)
     );
     assert_eq!(
-        (field("moods").kind.as_str(), field("moods").list),
-        ("enum", true)
+        (field("moods").kind.as_str(), field("moods").container),
+        ("enum", FieldContainer::List)
     );
 }
 

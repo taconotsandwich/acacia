@@ -29,14 +29,16 @@ use alloc::vec::Vec;
 
 use acacia_binary::Value;
 use acacia_script_manifest::{
-    DataJson, FieldAttributeJson, FieldJson, FieldKind as DocumentFieldKind, LayoutClaimJson,
-    SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
+    DataJson, FieldAttributeJson, FieldContainer as DocumentContainer, FieldJson,
+    FieldKind as DocumentFieldKind, LayoutClaimJson, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
+    ScriptManifestJson,
 };
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
 use crate::access::AccessAxis;
 use crate::registry::records::{
-    FieldAttribute, FieldKind, InspectorArgument, InspectorValue, SCRIPT_ABI_REVISION,
+    FieldAttribute, FieldContainer, FieldKind, InspectorArgument, InspectorValue,
+    SCRIPT_ABI_REVISION,
 };
 use crate::registry::{
     DataTypeEntry, DeclaredLayoutClaim, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo,
@@ -109,8 +111,15 @@ pub fn document_script_reference_fields(
         let fields = script
             .fields
             .iter()
-            .filter(|field| field.kind == node_ref)
-            .map(|field| node_ref_field(field.name.clone(), field.list))
+            .filter_map(|field| {
+                let map_value = field.fields.get(1).map(|value| value.kind.as_str());
+                node_ref_field(
+                    &field.name,
+                    record_container(field.container),
+                    field.kind == node_ref,
+                    map_value == Some(node_ref),
+                )
+            })
             .collect();
         references.register_script(script.name.as_str(), fields)?;
         let renamed = script
@@ -212,11 +221,29 @@ fn data_json(entry: &DataTypeEntry) -> DataJson {
     }
 }
 
+fn document_container(container: FieldContainer) -> DocumentContainer {
+    match container {
+        FieldContainer::Single => DocumentContainer::Single,
+        FieldContainer::List => DocumentContainer::List,
+        FieldContainer::Set => DocumentContainer::Set,
+        FieldContainer::Dictionary => DocumentContainer::Dictionary,
+    }
+}
+
+fn record_container(container: DocumentContainer) -> FieldContainer {
+    match container {
+        DocumentContainer::Single => FieldContainer::Single,
+        DocumentContainer::List => FieldContainer::List,
+        DocumentContainer::Set => FieldContainer::Set,
+        DocumentContainer::Dictionary => FieldContainer::Dictionary,
+    }
+}
+
 fn field_json(field: &ScriptFieldInfo) -> FieldJson {
     FieldJson {
         name: field.name.clone(),
         kind: field_kind_name(field.kind).to_owned(),
-        list: field.list,
+        container: document_container(field.container),
         asset_type: field.asset_type.clone(),
         default: field.default.as_ref().map(authored_json),
         attributes: field.attributes.iter().map(attribute_json).collect(),

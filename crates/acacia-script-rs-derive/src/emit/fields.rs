@@ -103,7 +103,7 @@ pub(super) fn bound_assertions(
 }
 
 /// Emit one `FieldMeta` per authored field, in declaration order. The metadata
-/// takes the kind, list flag, asset target, struct members and enum variants
+/// takes the kind, container, asset target, struct members and enum variants
 /// from the field type, and carries the field's `#[field(..)]` inspector
 /// arguments in the order written and its former keys.
 pub(super) fn field_metadata(
@@ -131,7 +131,7 @@ pub(super) fn field_metadata(
 }
 
 /// The `FieldMeta` literal of one field of type `ty` under `key`. The kind,
-/// list flag, asset target, struct members and enum variants are the type's
+/// container, asset target, struct members and enum variants are the type's
 /// `FieldValue` constants, read in place so an unsupported type reports only
 /// its `FieldValue` error.
 pub(crate) fn field_meta(
@@ -149,7 +149,7 @@ pub(crate) fn field_meta(
             name: #key,
             asset_type: #value::ASSET_TYPE,
             kind: #value::KIND,
-            list: #value::IS_LIST,
+            container: #value::CONTAINER,
             attributes: #attributes,
             former_names: #former_names,
             children: #value::CHILDREN,

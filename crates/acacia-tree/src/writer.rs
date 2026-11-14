@@ -181,7 +181,13 @@ pub fn key_of(key: &str) -> String {
 /// Orders encoded set elements: null first, then integers by value, then strings by their
 /// UTF-8 bytes. Sets of reference objects use [`TreeWriter::order_reference_set`].
 pub fn sort_set(items: &mut [Value]) {
-    items.sort_by(compare_set_elements);
+    sort_set_by(items, |item| item);
+}
+
+/// Orders items by the encoded set element `key` gives for each, by the same rule as
+/// [`sort_set`]; items whose keys rank equal keep their order.
+pub fn sort_set_by<T>(items: &mut [T], key: impl Fn(&T) -> &Value) {
+    items.sort_by(|left, right| compare_set_elements(key(left), key(right)));
 }
 
 fn compare_set_elements(left: &Value, right: &Value) -> Ordering {

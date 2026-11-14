@@ -12,7 +12,10 @@ use acacia_scripting_core::field_map::{
 use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields, ReplicationPolicy};
 
 use crate::registry::ScriptFieldInfo;
-use crate::{FieldKind, ScriptFieldValues, ScriptTypeEntry, field_access::PreparedScriptFields};
+use crate::{
+    FieldContainer, FieldKind, ScriptFieldValues, ScriptTypeEntry,
+    field_access::PreparedScriptFields,
+};
 
 use acacia_scripting_core::ScriptFieldSnapshot;
 
@@ -63,15 +66,16 @@ pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, 
 /// Add one authored field to the canonical metadata. A struct field adds each
 /// of its members under its dotted path, as its own fixed or dynamic leaf with
 /// the root's replication policy, the way C# stages an aggregate root's leaves
-/// one by one; a list of structs is one dynamic field whose elements are flat
-/// rows of the struct's leaves.
+/// one by one. A collection is one dynamic field: a list or set of its
+/// elements, a dictionary of its `Key` and `Value`, each struct among them a
+/// flat row of the struct's leaves.
 fn push_field(
     metadata: &mut FieldBlobEntry,
     name: String,
     field: &ScriptFieldInfo,
     replication: ReplicationPolicy,
 ) -> Result<(), String> {
-    if field.kind == FieldKind::Table && !field.list {
+    if field.kind == FieldKind::Table && field.container == FieldContainer::Single {
         for member in &field.children {
             push_field(
                 metadata,
@@ -82,33 +86,67 @@ fn push_field(
         }
         return Ok(());
     }
-    let tag = field_tag(field.kind);
-    if field.list || tag == DYNAMIC_TAG_STRING {
-        let mut layout = Vec::new();
-        if field.kind == FieldKind::Table {
-            aggregate_layout(&field.children, "", &mut layout);
+    let mut dynamic = DynamicFieldEntry {
+        former_names: Vec::new(),
+        kind: DynamicFieldKind::Scalar,
+        replication,
+        element_tag: 0,
+        key_tag: 0,
+        value_tag: 0,
+        name,
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+    };
+    match field.container {
+        FieldContainer::Single => {
+            let tag = field_tag(field.kind);
+            if tag != DYNAMIC_TAG_STRING {
+                return push_fixed(metadata, dynamic.name, tag, replication);
+            }
+            dynamic.value_tag = tag;
         }
-        let (kind, element_tag, value_tag, element_layout, value_layout) = if field.list {
-            (DynamicFieldKind::List, tag, 0, layout, Vec::new())
-        } else {
-            (DynamicFieldKind::Scalar, 0, tag, Vec::new(), layout)
-        };
-        metadata.dynamic_fields.push(DynamicFieldEntry {
-            former_names: Vec::new(),
-            kind,
-            replication,
-            element_tag,
-            key_tag: 0,
-            value_tag,
-            name,
-            element_layout,
-            key_layout: Vec::new(),
-            value_layout,
-        });
-        return Ok(());
+        FieldContainer::List | FieldContainer::Set => {
+            dynamic.kind = if field.container == FieldContainer::List {
+                DynamicFieldKind::List
+            } else {
+                DynamicFieldKind::Set
+            };
+            (dynamic.element_tag, dynamic.element_layout) = role(field);
+        }
+        FieldContainer::Dictionary => {
+            let [key, value] = field.children.as_slice() else {
+                return Err(format!(
+                    "dictionary field {} has no Key and Value",
+                    dynamic.name
+                ));
+            };
+            dynamic.kind = DynamicFieldKind::Dictionary;
+            (dynamic.key_tag, dynamic.key_layout) = role(key);
+            (dynamic.value_tag, dynamic.value_layout) = role(value);
+        }
     }
-    let size = element_fixed_size(tag)
-        .ok_or_else(|| format!("unsupported field kind {:?}", field.kind))?;
+    metadata.dynamic_fields.push(dynamic);
+    Ok(())
+}
+
+/// The tag and, for a struct, the flat leaf row of one collection role.
+fn role(field: &ScriptFieldInfo) -> (u8, Vec<AggregateLeaf>) {
+    let mut layout = Vec::new();
+    if field.kind == FieldKind::Table {
+        aggregate_layout(&field.children, "", &mut layout);
+    }
+    (field_tag(field.kind), layout)
+}
+
+/// Add one fixed-size leaf at the end of the blob.
+fn push_fixed(
+    metadata: &mut FieldBlobEntry,
+    name: String,
+    tag: u8,
+    replication: ReplicationPolicy,
+) -> Result<(), String> {
+    let size = element_fixed_size(tag).ok_or_else(|| format!("unsupported field tag {tag}"))?;
     let offset = u16::try_from(metadata.blob_size)
         .map_err(|_| "native script field layout exceeds u16 offsets")?;
     metadata.fields.push(FieldEntry {
@@ -126,7 +164,7 @@ fn push_field(
 }
 
 /// The flat leaf row of one struct element, paths relative to the element.
-/// Registration guarantees the members hold no list.
+/// Registration guarantees the members hold no collection.
 fn aggregate_layout(members: &[ScriptFieldInfo], prefix: &str, out: &mut Vec<AggregateLeaf>) {
     for member in members {
         let path = if prefix.is_empty() {

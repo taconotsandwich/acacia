@@ -3,7 +3,8 @@
 //! two-way.
 
 use super::{
-    DataJson, FieldJson, FieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
+    DataJson, FieldContainer, FieldJson, FieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
+    ScriptManifestJson,
 };
 
 /// The canonical text is what two builds compare, so its object keys are sorted
@@ -87,6 +88,29 @@ fn every_field_kind_name_maps_back_to_its_kind() {
     assert_eq!(FieldKind::from_name("entity_ref"), None);
 }
 
+/// A field's container is written only when it is not a single value, by its
+/// snake-case name, and reads back to the same container.
+#[test]
+fn a_field_container_renders_only_when_it_is_a_collection() {
+    let mut script = script_json("fixture::Alpha", &[("counts", "table"), ("speed", "f32")]);
+    script.fields[0].container = FieldContainer::Dictionary;
+    let text = serde_json::to_string(&script.fields).expect("fields render");
+    assert!(text.contains(r#""container":"dictionary""#), "{text}");
+    assert_eq!(text.matches("container").count(), 1, "{text}");
+
+    for container in [
+        FieldContainer::List,
+        FieldContainer::Set,
+        FieldContainer::Dictionary,
+    ] {
+        script.fields[0].container = container;
+        let text = serde_json::to_string(&script).expect("script renders");
+        let parsed: ScriptJson = serde_json::from_str(&text).expect("script parses back");
+        assert_eq!(parsed.fields[0].container, container);
+        assert_eq!(parsed.fields[1].container, FieldContainer::Single);
+    }
+}
+
 /// A minimal script entry carrying `fields`, given as `(name, kind)` pairs.
 fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
     ScriptJson {
@@ -106,7 +130,7 @@ fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
             .map(|(name, kind)| FieldJson {
                 name: name.to_string(),
                 kind: kind.to_string(),
-                list: false,
+                container: FieldContainer::Single,
                 asset_type: None,
                 default: None,
                 attributes: Vec::new(),

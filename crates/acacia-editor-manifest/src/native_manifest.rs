@@ -354,10 +354,11 @@ fn display_name(name: &str) -> String {
     }
 }
 
-/// The editor-facing type of one `#[field]`. A list field records its *element*
-/// kind and sets `list`, so the array wrapper is rebuilt here rather than
-/// carried as a distinct kind by either producer. A struct field's members
-/// become the table's own field descriptors, an enum's variants its choices.
+/// The editor-facing type of one `#[field]`. A collection field records its
+/// *element* kind and its container, so the array wrapper is rebuilt here
+/// rather than carried as a distinct kind by either producer. A struct field's
+/// members become the table's own field descriptors, an enum's variants its
+/// choices; a dictionary is a table of its `Key` and `Value`.
 fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<FieldType, String> {
     let element = match kind {
         FieldKind::Table => FieldType::Table {
@@ -391,7 +392,9 @@ fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<Fie
             }
         }
     };
-    Ok(if field.list {
+    // A set and a dictionary of `{ Key, Value }` rows are arrays to the editor,
+    // as a C# script's descriptor carries them.
+    Ok(if !field.container.is_single() {
         FieldType::Array {
             element: Box::new(element),
         }

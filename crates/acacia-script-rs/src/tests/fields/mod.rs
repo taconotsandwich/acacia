@@ -9,6 +9,7 @@ use crate::test_prelude::*;
 use alloc::{format, vec};
 
 use super::*;
+use crate::registry::records::FieldContainer;
 use acacia_binary::Value;
 
 /// Author fields as TOML and encode them to the AVAL payload the runtime stages.
@@ -298,13 +299,13 @@ fn asset_ref_reads_an_authored_uuid() {
 #[test]
 fn a_vec_field_carries_its_element_kind_and_the_list_arity() {
     // The kind axis and the arity axis are independent: `Vec<T>` reports `T`'s
-    // kind, and only `IS_LIST` distinguishes it from a bare `T`. `IS_LIST` is a
-    // const, so assert it as one - the derive reads it in const position too.
-    const {
-        assert!(<Vec<f32> as FieldValue>::IS_LIST);
-        assert!(!<f32 as FieldValue>::IS_LIST);
-        assert!(<Vec<AssetRef<TestAsset>> as FieldValue>::IS_LIST);
-    }
+    // kind, and only `CONTAINER` distinguishes it from a bare `T`.
+    assert_eq!(<Vec<f32> as FieldValue>::CONTAINER, FieldContainer::List);
+    assert_eq!(<f32 as FieldValue>::CONTAINER, FieldContainer::Single);
+    assert_eq!(
+        <Vec<AssetRef<TestAsset>> as FieldValue>::CONTAINER,
+        FieldContainer::List
+    );
 
     assert_eq!(<Vec<f32> as FieldValue>::KIND, FieldKind::F32);
     assert_eq!(<Vec<String> as FieldValue>::KIND, FieldKind::String);

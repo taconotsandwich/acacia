@@ -12,7 +12,7 @@ fn field_metadata_round_trips_through_the_registry() {
             name: "speed",
             asset_type: None,
             kind: FieldKind::F32,
-            list: false,
+            container: FieldContainer::Single,
             attributes: &[],
             former_names: &[],
             children: &[],
@@ -23,7 +23,7 @@ fn field_metadata_round_trips_through_the_registry() {
             name: "target",
             asset_type: None,
             kind: FieldKind::NodeRef,
-            list: false,
+            container: FieldContainer::Single,
             attributes: &[],
             former_names: &[],
             children: &[],
@@ -34,7 +34,7 @@ fn field_metadata_round_trips_through_the_registry() {
             name: "waypoints",
             asset_type: None,
             kind: FieldKind::Vec3,
-            list: true,
+            container: FieldContainer::List,
             attributes: &[],
             former_names: &[],
             children: &[],
@@ -55,15 +55,15 @@ fn field_metadata_round_trips_through_the_registry() {
     assert_eq!(fields.len(), 3);
     assert_eq!(fields[0].name, "speed");
     assert_eq!(fields[0].kind, FieldKind::F32);
-    assert!(!fields[0].list);
+    assert_eq!(fields[0].container, FieldContainer::Single);
     assert_eq!(fields[1].name, "target");
     assert_eq!(fields[1].kind, FieldKind::NodeRef);
-    assert!(!fields[1].list);
+    assert_eq!(fields[1].container, FieldContainer::Single);
     // The list field keeps its element kind and adds the arity, so a consumer
     // that only understands kinds still reads `Vec3` here.
     assert_eq!(fields[2].name, "waypoints");
     assert_eq!(fields[2].kind, FieldKind::Vec3);
-    assert!(fields[2].list);
+    assert_eq!(fields[2].container, FieldContainer::List);
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn field_attributes_reach_the_host_and_bad_ones_fail() {
         name: "speed",
         asset_type: None,
         kind: FieldKind::F32,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &ATTRIBUTES,
         former_names: &[],
         children: &[],
@@ -183,7 +183,7 @@ fn empty_field_name_is_rejected() {
         name: "",
         asset_type: None,
         kind: FieldKind::Bool,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &[],
         former_names: &[],
         children: &[],
@@ -208,7 +208,7 @@ fn reserved_metadata_field_name_is_rejected() {
         name: "__acacia",
         asset_type: None,
         kind: FieldKind::Bool,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &[],
         former_names: &[],
         children: &[],
@@ -234,7 +234,7 @@ fn duplicate_field_names_are_rejected() {
             name: "target",
             asset_type: None,
             kind: FieldKind::NodeRef,
-            list: false,
+            container: FieldContainer::Single,
             attributes: &[],
             former_names: &[],
             children: &[],
@@ -245,7 +245,7 @@ fn duplicate_field_names_are_rejected() {
             name: "target",
             asset_type: None,
             kind: FieldKind::NodeRef,
-            list: false,
+            container: FieldContainer::Single,
             attributes: &[],
             former_names: &[],
             children: &[],
@@ -342,7 +342,7 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
         name: "speed",
         asset_type: None,
         kind: FieldKind::F32,
-        list: false,
+        container: FieldContainer::Single,
         attributes: &[],
         former_names: &[],
         children: &[],
@@ -353,7 +353,7 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
         name: "tags",
         asset_type: None,
         kind: FieldKind::String,
-        list: true,
+        container: FieldContainer::List,
         attributes: &[],
         former_names: &[],
         children: &[],
@@ -465,7 +465,7 @@ static REF_FIELD: [FieldMeta; 1] = [FieldMeta {
     name: "target",
     asset_type: None,
     kind: FieldKind::NodeRef,
-    list: false,
+    container: FieldContainer::Single,
     attributes: &[],
     former_names: &[],
     children: &[],
@@ -598,7 +598,7 @@ fn former_names_reach_the_host_and_claimed_ones_are_rejected() {
             name,
             asset_type: None,
             kind: FieldKind::F32,
-            list: false,
+            container: FieldContainer::Single,
             attributes: &[],
             former_names,
             children: &[],

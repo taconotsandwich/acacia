@@ -9,7 +9,9 @@ use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetRef};
 use acacia_script_rs::__private::{AuthoredScriptFields, DATA_RECORD_BUILDERS, DeserializeFields};
 use acacia_script_rs::tree::{self, TreeObject};
-use acacia_script_rs::{DataRecord, FieldKind, NativeDataRegistry, ScriptTypeId, data};
+use acacia_script_rs::{
+    DataRecord, FieldContainer, FieldKind, NativeDataRegistry, ScriptTypeId, data,
+};
 
 use super::derived;
 
@@ -115,7 +117,13 @@ fn a_data_record_carries_derived_name_layout_and_fields() {
     let fields: Vec<(&str, FieldKind, bool)> = record
         .fields
         .iter()
-        .map(|field| (field.name, field.kind, field.list))
+        .map(|field| {
+            (
+                field.name,
+                field.kind,
+                field.container == FieldContainer::List,
+            )
+        })
         .collect();
     assert_eq!(
         fields,
@@ -149,7 +157,7 @@ fn the_data_macro_records_round_trip_through_the_native_registry() {
             .map(|field| (
                 field.name.as_str(),
                 field.kind,
-                field.list,
+                field.container == FieldContainer::List,
                 field.default.as_ref()
             ))
             .collect::<Vec<_>>(),
@@ -240,7 +248,7 @@ fn data_asset_ref_field_carries_target_type_through_record_and_registry() {
     assert_eq!(fields.len(), 1);
     assert_eq!(fields[0].name, "stats");
     assert_eq!(fields[0].kind, FieldKind::AssetRef);
-    assert!(!fields[0].list);
+    assert_eq!(fields[0].container, FieldContainer::Single);
     assert_eq!(fields[0].asset_type, Some(WeaponStats::TYPE_NAME));
 
     let registry = native_data_registry();

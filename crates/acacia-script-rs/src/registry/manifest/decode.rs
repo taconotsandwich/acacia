@@ -11,7 +11,7 @@ use acacia_scripting_core::glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
 use crate::registry::ScriptFieldInfo;
-use crate::registry::records::FieldKind;
+use crate::registry::records::{FieldContainer, FieldKind};
 
 /// Run one declared field's default through the same typed reader the attach
 /// path applies to authored values, discarding the decoded result.
@@ -20,7 +20,9 @@ pub(super) fn check_default_value(
     field: &ScriptFieldInfo,
 ) -> Result<(), AuthoredFieldError> {
     let key = field.name.as_str();
-    if field.list {
+    // A set reads like a list; a dictionary is a list of `{ Key, Value }`
+    // rows, its two members the row's.
+    if field.container != FieldContainer::Single {
         match field.kind {
             FieldKind::Bool => table.read_list::<bool>(key).map(drop),
             FieldKind::I8 => table.read_list::<i8>(key).map(drop),
@@ -49,8 +51,11 @@ pub(super) fn check_default_value(
             FieldKind::Table => {
                 let elements = table.nested_list(key, &[], "struct")?;
                 for (index, members) in elements.iter().flatten().enumerate() {
-                    check_members(members, field)
-                        .map_err(|e| e.within(&format!("{key}[{index}]")))?;
+                    let slot = format!("{key}[{index}]");
+                    if field.container == FieldContainer::Dictionary {
+                        check_row(members, field, &slot)?;
+                    }
+                    check_members(members, field).map_err(|e| e.within(&slot))?;
                 }
                 Ok(())
             }
@@ -114,6 +119,26 @@ fn check_members(
         .children
         .iter()
         .try_for_each(|child| check_default_value(members, child))
+}
+
+/// Check that a dictionary row holds both its `Key` and its `Value`.
+fn check_row(
+    row: &AuthoredScriptFields,
+    field: &ScriptFieldInfo,
+    slot: &str,
+) -> Result<(), AuthoredFieldError> {
+    match field
+        .children
+        .iter()
+        .find(|role| row.value(&role.name).is_none())
+    {
+        None => Ok(()),
+        Some(role) => Err(AuthoredFieldError::TypeMismatch {
+            field: slot.to_owned(),
+            expected: "dictionary",
+            detail: format!("the row has no `{}`", role.name),
+        }),
+    }
 }
 
 /// Validate an enum default: the name of one of its variants, as the plugin

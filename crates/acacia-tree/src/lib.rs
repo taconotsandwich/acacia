@@ -50,7 +50,7 @@ pub use shared::Shared;
 pub use upgrade::{SerializationCallbacks, StoredFields, Upgradable};
 pub use writer::{
     ID_KEY, MAX_DEPTH, NULL_KEY, REF_KEY, TYPE_KEY, TreeWriter, VERSION_KEY, identify,
-    index_segment, is_null, key_of, key_segment, null, reference, sort_set, version,
+    index_segment, is_null, key_of, key_segment, null, reference, sort_set, sort_set_by, version,
 };
 
 #[doc(hidden)]

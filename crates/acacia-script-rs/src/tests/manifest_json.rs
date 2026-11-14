@@ -7,8 +7,8 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use acacia_script_manifest::{
-    FieldJson, FieldKind as DocumentFieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
-    ScriptManifestJson,
+    FieldContainer, FieldJson, FieldKind as DocumentFieldKind, SCRIPT_MANIFEST_JSON_SCHEMA,
+    ScriptJson, ScriptManifestJson,
 };
 use acacia_scripting_core::ScriptReferenceField;
 
@@ -227,7 +227,7 @@ fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
             .map(|(name, kind)| FieldJson {
                 name: name.to_string(),
                 kind: kind.to_string(),
-                list: false,
+                container: FieldContainer::Single,
                 asset_type: None,
                 default: None,
                 attributes: Vec::new(),

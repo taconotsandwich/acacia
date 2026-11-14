@@ -223,8 +223,9 @@ pub use registry::records::{
     AccessList, AccessName, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE,
     CLAIM_AXIS_COUNT, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
     CallbackStatus, CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus, DeserializeThunk,
-    FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorAttribute, InspectorValue,
-    LayoutClaim, OptCallbackThunk, SCRIPT_ABI_REVISION, ScriptPresentation, ScriptRecord,
+    FieldAttribute, FieldContainer, FieldKind, FieldMeta, InspectorArgument, InspectorAttribute,
+    InspectorValue, LayoutClaim, OptCallbackThunk, SCRIPT_ABI_REVISION, ScriptPresentation,
+    ScriptRecord,
 };
 pub use registry::{
     DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims,
