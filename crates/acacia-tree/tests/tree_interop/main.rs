@@ -4,5 +4,6 @@
 
 mod collections;
 mod leaves;
+mod references;
 mod support;
 mod types;

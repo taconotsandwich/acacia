@@ -14,6 +14,11 @@ mod error;
 mod leaves;
 mod math;
 mod reader;
+// Reference reads build `Shared` values, which need `std`.
+#[cfg_attr(not(feature = "std"), allow(dead_code))]
+mod references;
+#[cfg(feature = "std")]
+mod shared;
 pub mod text;
 mod values;
 mod writer;
@@ -24,7 +29,8 @@ use alloc::vec::Vec;
 
 pub use acacia_binary::{Table, Value};
 pub use codec::{
-    TreeCodec, TreeKey, TreeObject, read_new_object, read_object, type_id, write_object,
+    TreeCodec, TreeKey, TreeObject, read_new_object, read_object, simple_name, type_id,
+    write_object,
 };
 pub use collections::TreeSetElement;
 pub use enums::{TreeEnum, decode_enum_key, encode_enum_key, read_enum, write_enum};
@@ -34,6 +40,9 @@ pub use reader::{
     DATA_TYPE_KEY, LoadMode, TreeReader, array_of, duplicate, integer_key, lookup, narrow_key,
     string_key, table_of, uint64_key,
 };
+pub use references::{Implementation, TreeReference};
+#[cfg(feature = "std")]
+pub use shared::Shared;
 pub use writer::{
     ID_KEY, MAX_DEPTH, NULL_KEY, REF_KEY, TYPE_KEY, TreeWriter, VERSION_KEY, identify,
     index_segment, is_null, key_of, key_segment, null, reference, sort_set, version,

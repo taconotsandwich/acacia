@@ -5,6 +5,7 @@
 
 use crate::codec::TreeCodec;
 use crate::error::TreeError;
+use crate::references::ReferenceGraph;
 use crate::text::kind;
 use crate::writer::{ID_KEY, TYPE_KEY, VERSION_KEY};
 use acacia_binary::{Table, Value};
@@ -23,13 +24,13 @@ pub enum LoadMode {
 /// The data-asset type key: a data asset names a reference implementation with `type`.
 pub const DATA_TYPE_KEY: &str = "type";
 
-/// One read over the tree rooted at `root`.
+/// One read over the tree rooted at `root`, with the reference objects read so far.
 #[derive(Debug)]
 pub struct TreeReader<'a> {
     mode: LoadMode,
     data_asset: bool,
-    #[allow(dead_code)]
-    root: &'a Table,
+    #[cfg_attr(not(feature = "std"), allow(dead_code))]
+    pub(crate) graph: ReferenceGraph<'a>,
 }
 
 impl<'a> TreeReader<'a> {
@@ -37,7 +38,7 @@ impl<'a> TreeReader<'a> {
         Self {
             mode,
             data_asset,
-            root,
+            graph: ReferenceGraph::new(root),
         }
     }
 

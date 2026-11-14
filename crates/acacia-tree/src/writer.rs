@@ -80,15 +80,16 @@ impl TreeWriter {
     /// The elements of a set of reference objects in the order they are written, so two
     /// sets of equal objects write the same bytes whatever order they were added in.
     /// Objects already written come first, by id; the rest follow by the bytes each one
-    /// writes alone, which runs its before-save hook once more. Equal bytes keep the set's
-    /// order.
+    /// would write next, which runs its before-save hook once more. An object the write is
+    /// inside of is a `$ref` there, so a set in a cycle orders without writing the cycle
+    /// again. Equal bytes keep the set's order.
     pub fn order_reference_set<T: TreeCodec>(&self, items: Vec<T>) -> Result<Vec<T>, TreeError> {
         let mut keyed = Vec::with_capacity(items.len());
         for (index, mut item) in items.into_iter().enumerate() {
             let entry = match item.identity().and_then(|identity| self.id_of(identity)) {
                 Some(id) => (id, Vec::new(), index, item),
                 None => {
-                    let bytes = written_alone(&mut item, index)?;
+                    let bytes = self.written_next(&mut item, index)?;
                     (i64::MAX, bytes, index, item)
                 }
             };
@@ -102,18 +103,23 @@ impl TreeWriter {
         });
         Ok(keyed.into_iter().map(|entry| entry.3).collect())
     }
-}
 
-fn written_alone<T: TreeCodec>(item: &mut T, index: usize) -> Result<Vec<u8>, TreeError> {
-    let tree = item
-        .write(&mut TreeWriter::new())
-        .map_err(|error| error.at(&index_segment(index), false))?;
-    if is_null(&tree) {
-        return Ok(Vec::new());
+    /// The bytes `item` writes from where this write stands: same ids, same depth.
+    fn written_next<T: TreeCodec>(&self, item: &mut T, index: usize) -> Result<Vec<u8>, TreeError> {
+        let mut next = Self {
+            ids: self.ids.clone(),
+            depth: self.depth,
+        };
+        let tree = item
+            .write(&mut next)
+            .map_err(|error| error.at(&index_segment(index), false))?;
+        if is_null(&tree) {
+            return Ok(Vec::new());
+        }
+        let mut wrapper = Table::new();
+        wrapper.insert(String::from("v"), tree);
+        encode_table(&wrapper).map_err(|error| TreeError::new(error.to_string()))
     }
-    let mut wrapper = Table::new();
-    wrapper.insert(String::from("v"), tree);
-    encode_table(&wrapper).map_err(|error| TreeError::new(error.to_string()))
 }
 
 /// Adds `$version` when the type's version is not 1.

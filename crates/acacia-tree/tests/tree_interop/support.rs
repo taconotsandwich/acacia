@@ -12,7 +12,7 @@ pub fn fixture(name: &str) -> Vec<u8> {
 /// order given, which is the UTF-8 key order the generated managed codec uses.
 #[macro_export]
 macro_rules! tree_object {
-    ($type:ident, $name:literal, [$($field:ident),* $(,)?]) => {
+    ($type:ty, $name:literal, [$($field:ident),* $(,)?]) => {
         acacia_tree::object_codec!($type);
 
         impl acacia_tree::TreeObject for $type {

@@ -55,6 +55,11 @@ pub trait TreeCodec: Sized {
 pub trait TreeObject: TreeCodec + Default {
     /// The canonical name: `$type` of a reference implementation, the source of the type id.
     const NAME: &'static str;
+    /// The short name a data asset may name a reference implementation by: the last
+    /// segment of [`TreeObject::NAME`].
+    const SIMPLE_NAME: &'static str = simple_name(Self::NAME);
+    /// Old canonical names a stored `$type` may still give, newest first.
+    const FORMER_NAMES: &'static [&'static str] = &[];
     /// The stored-data version; a tree with a smaller `$version` is upgraded on read.
     const VERSION: i32 = 1;
     /// The id persistence keys this type by: XXH64 of [`TreeObject::NAME`], seed 0, the id
@@ -78,6 +83,19 @@ pub trait TreeObject: TreeCodec + Default {
 pub trait TreeKey: Sized {
     fn encode_key(&self) -> Result<String, TreeError>;
     fn decode_key(key: &str) -> Result<Self, TreeError>;
+}
+
+/// The last `.`-separated segment of a canonical name: `"Game.Weapon"` gives `"Weapon"`.
+pub const fn simple_name(name: &str) -> &str {
+    let bytes = name.as_bytes();
+    let mut start = bytes.len();
+    while start > 0 && bytes[start - 1] != b'.' {
+        start -= 1;
+    }
+    match core::str::from_utf8(bytes.split_at(start).1) {
+        Ok(segment) => segment,
+        Err(_) => name,
+    }
 }
 
 /// The id persistence keys a type by: XXH64 of its canonical name, seed 0.
