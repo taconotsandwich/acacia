@@ -22,6 +22,7 @@ mod shared;
 pub mod text;
 mod upgrade;
 mod values;
+pub mod via_serde;
 mod writer;
 
 use acacia_binary::binary_value::{decode_table, encode_table};

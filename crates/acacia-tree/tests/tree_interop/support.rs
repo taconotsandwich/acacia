@@ -89,3 +89,42 @@ macro_rules! tree_object {
         $reader.end_table($table, $found, &[$(stringify!($field)),*], $reserved != 0)?;
     };
 }
+
+/// A `TreeObject` whose fields all go through the serde bridge, in the order given: the
+/// shape the derive gives `#[via_serde]` fields.
+#[macro_export]
+macro_rules! bridged_object {
+    ($type:ty, $name:literal, [$($field:ident),* $(,)?]) => {
+        acacia_tree::object_codec!($type);
+
+        impl acacia_tree::TreeObject for $type {
+            const NAME: &'static str = $name;
+
+            fn write_fields(
+                &mut self,
+                writer: &mut acacia_tree::TreeWriter,
+            ) -> Result<acacia_tree::Table, acacia_tree::TreeError> {
+                let mut table = acacia_tree::Table::new();
+                writer.enter()?;
+                $(acacia_tree::via_serde::write_field(
+                    writer, &mut table, stringify!($field), &self.$field,
+                )?;)*
+                writer.exit();
+                Ok(table)
+            }
+
+            fn read_fields<'a>(
+                &mut self,
+                reader: &mut acacia_tree::TreeReader<'a>,
+                table: &'a acacia_tree::Table,
+                reserved: usize,
+            ) -> Result<(), acacia_tree::TreeError> {
+                let mut found = reserved;
+                $(acacia_tree::via_serde::read_field(
+                    reader, table, &mut found, stringify!($field), &[], &mut self.$field,
+                )?;)*
+                reader.end_table(table, found, &[$(stringify!($field)),*], reserved != 0)
+            }
+        }
+    };
+}

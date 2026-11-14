@@ -118,7 +118,7 @@ leaf_codec!(f64, |value| double_value(*value), |tree| to_double(tree));
 leaf_codec!(char, |value| char_value(*value), |tree| to_char(tree));
 
 /// A managed `char` holds one UTF-16 unit, so a character past U+FFFF has no stored form.
-fn char_value(value: char) -> Result<Value, TreeError> {
+pub(crate) fn char_value(value: char) -> Result<Value, TreeError> {
     let code = u32::from(value);
     if code > 0xFFFF {
         return Err(TreeError::new(format!(

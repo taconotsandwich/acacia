@@ -2,6 +2,8 @@
 //! written by hand-written mirrors of the managed test types: the same bytes both ways and
 //! the same Strict error paths.
 
+mod bridge;
+mod bridge_rules;
 mod callbacks;
 mod collections;
 mod data_asset;

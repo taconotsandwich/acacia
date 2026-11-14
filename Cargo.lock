@@ -3078,6 +3078,7 @@ dependencies = [
  "acacia-core",
  "glam 0.34.2",
  "libm",
+ "serde",
  "uuid",
  "xxhash-rust",
 ]
