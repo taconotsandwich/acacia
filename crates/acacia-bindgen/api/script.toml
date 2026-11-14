@@ -184,3 +184,28 @@ params = [
     { name = "network_type", type = "u64" },
 ]
 doc = "Assign the shared wire contract to a script in the transactional registration set."
+
+[[functions]]
+name = "acacia_native_script_method_lookup"
+returns = "StatusCode"
+params = [
+    { name = "type_ptr", type = "*const u8" },
+    { name = "type_len", type = "i32" },
+    { name = "method_ptr", type = "*const u8" },
+    { name = "method_len", type = "i32" },
+    { name = "out_match", type = "*mut u32" },
+    { name = "out_script_type", type = "*mut u64" },
+    { name = "out_has_method", type = "*mut u8" },
+]
+doc = "Resolve a script type name against the Rust script method tables: match kind, script type id and whether the method exists."
+
+[[functions]]
+name = "acacia_native_script_invoke_method"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "script_type", type = "ScriptTypeId" },
+    { name = "method_ptr", type = "*const u8" },
+    { name = "method_len", type = "i32" },
+]
+doc = "Run a named method on an entity's Rust script instance."

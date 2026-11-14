@@ -28,6 +28,7 @@ fn scripting_diagnostics() {
     cases.compile_fail("tests/fixtures/scripting/fail/script_invalid_icon.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_invalid_order.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_missing_default.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_methods_signature.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_nested_vec.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_unknown_argument.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_unknown_axis.rs");

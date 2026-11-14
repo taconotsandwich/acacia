@@ -87,6 +87,7 @@ pub mod identity;
 mod inspector_keys;
 pub mod lifecycle;
 pub mod mask;
+pub mod methods;
 pub mod parallel;
 pub mod reference;
 pub mod registry;
@@ -179,7 +180,7 @@ pub mod rpc;
 // `#[data]` does the same for a data-asset type; `#[inspector_attribute]`
 // declares a field attribute. All generated paths go through `__private`.
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs_derive::{data, inspector_attribute, script};
+pub use acacia_script_rs_derive::{data, inspector_attribute, script, script_methods};
 
 pub use access::{
     AccessAxis, AccessResolveError, EventAccessRegistry, EventAccessor, ResourceAccessRegistry,

@@ -12,6 +12,7 @@ help: the trait `acacia_script_rs::__private::Resource` is not implemented for `
  3 | struct WrongType;
    | ^^^^^^^^^^^^^^^^
    = help: the following other types implement trait `acacia_script_rs::__private::Resource`:
+             NativeScriptMethods
              NativeScriptStates
              NodeAsset
              TimeResource
@@ -19,7 +20,6 @@ help: the trait `acacia_script_rs::__private::Resource` is not implemented for `
              acacia_app::app::native_plugins::PluginLibraryNotifier
              acacia_app::app::signals::ApplicationFocus
              acacia_app::frame_demand::FrameDemand
-             acacia_app::layer_settings::CollisionSettings
            and $N others
 note: required by a bound in `ctx::resources::<impl ScriptCtx<'_>>::resource`
   --> src/ctx/resources.rs

@@ -65,6 +65,7 @@ pub mod managed_script_store;
 pub mod native_script_claims;
 #[doc(hidden)]
 pub mod native_script_fields;
+pub mod native_script_methods;
 pub mod node_guard;
 pub mod pending_script_fields;
 #[cfg(feature = "managed")]

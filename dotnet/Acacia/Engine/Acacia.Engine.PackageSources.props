@@ -707,6 +707,7 @@
     <Compile Include="Timeline/Generated/TrackTypeIds.g.cs" />
     <Compile Include="Timeline/ITrackBinder.cs" />
     <Compile Include="Timeline/MethodCallBinder.cs" />
+    <Compile Include="Timeline/NativeScriptMethods.cs" />
     <Compile Include="Timeline/PlaybackState.cs" />
     <Compile Include="Timeline/TimelineActivationClip.cs" />
     <Compile Include="Timeline/TimelineAdvancedBinders.cs" />

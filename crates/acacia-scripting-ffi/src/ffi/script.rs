@@ -1,4 +1,6 @@
+mod methods;
 mod rpc;
+pub use methods::{acacia_native_script_invoke_method, acacia_native_script_method_lookup};
 pub use rpc::{acacia_script_register_network_contract, acacia_script_register_rpc};
 
 mod attach;

@@ -15,7 +15,7 @@ use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_script_rs::{
     AccessAxis, Awake, Callback, FixedUpdate, LateUpdate, NativeScriptRegistry, NodeRef,
     OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy, OnDisable,
-    OnEnable, ScriptCtx, ScriptName, ScriptSeams, Start, Update, combine, script,
+    OnEnable, ScriptCtx, ScriptName, ScriptSeams, Start, Update, combine, script, script_methods,
 };
 use acacia_scripting_core::glam::Vec3;
 
@@ -27,6 +27,7 @@ mod data;
 mod editor;
 mod field_access;
 mod fields;
+mod methods;
 mod shadowing;
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
@@ -216,9 +217,10 @@ struct Spy {
 // --- Harness ---------------------------------------------------------------
 
 /// The number of `#[script]` types in this test binary - the ones declared
-/// above plus the two name-shadowing scripts in [`shadowing`]. Registration is
-/// per-binary, so every module's scripts land in the one record slice.
-const SCRIPT_COUNT: usize = 9;
+/// above, the two name-shadowing scripts in [`shadowing`] and the method-table
+/// script in [`methods`]. Registration is per-binary, so every module's scripts
+/// land in the one record slice.
+const SCRIPT_COUNT: usize = 10;
 
 fn crate_name() -> &'static str {
     env!("CARGO_CRATE_NAME")
@@ -275,6 +277,7 @@ fn the_linked_records_register_every_script() {
         "Spy",
         "Probe",
         "UpdateSlot",
+        "Hatch",
     ] {
         assert!(
             registry.contains(id_of(&derived(ty))),

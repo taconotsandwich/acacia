@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x1A5F_A77E;
+pub const SCRIPT_ABI_REVISION: u32 = 0x1A5F_A77F;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -386,6 +386,9 @@ pub struct ScriptRecord {
     pub network_type_id: u64,
     pub rpc_methods: &'static [crate::rpc::ScriptRpcMethod],
     pub invoke_rpc: Option<crate::rpc::RpcThunk>,
+    /// Methods a timeline method-call clip may fire, in ordinal order.
+    pub methods: &'static [&'static str],
+    pub invoke_method: Option<crate::methods::MethodThunk>,
     /// Components the script declares it reads.
     pub component_reads: AccessList,
     /// Components the script declares it writes.
