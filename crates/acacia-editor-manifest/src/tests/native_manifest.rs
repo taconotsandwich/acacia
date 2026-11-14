@@ -6,9 +6,8 @@ fn document(kind: &str) -> ScriptManifestJson {
         abi_revision: 1,
         scripts: Vec::new(),
         data: vec![DataJson {
-            name: "project::Palette".into(),
+            name: "Project.Art.Palette".into(),
             type_id: 17,
-            catalog_id: "project.palette".into(),
             size: 8,
             align: 8,
             fields: vec![FieldJson {
@@ -33,6 +32,7 @@ fn published_data_keeps_asset_types_lists_and_defaults() {
             .unwrap();
     let field = &json["types"][0]["fields"][0];
     assert_eq!(json["types"][0]["name"], "Palette");
+    assert_eq!(json["types"][0]["fullName"], "Project.Art.Palette");
     assert_eq!(field["ty"]["kind"], "array");
     assert_eq!(field["ty"]["element"]["kind"], "assetRef");
     assert_eq!(
@@ -49,7 +49,7 @@ fn invalid_data_keeps_both_previous_manifests() {
         std::fs::write(output.path().join(file), "previous metadata").unwrap();
     }
     let error = write_documents(&[document("unknown")], output.path()).unwrap_err();
-    assert!(error.contains("project::Palette.textures"));
+    assert!(error.contains("Project.Art.Palette.textures"));
     for file in [FILE_NAME, DATA_FILE_NAME] {
         assert_eq!(
             std::fs::read_to_string(output.path().join(file)).unwrap(),
@@ -442,4 +442,10 @@ fn rust_inspector_attributes_reach_the_field_descriptor() {
         serde_json::json!([{ "name": slider, "arguments": { "max": 5.0 } }]),
         "a field the literal leaves to its default is not an argument"
     );
+}
+
+#[test]
+fn a_derived_data_name_is_its_own_header() {
+    assert_eq!(data_header("Project.Art.Palette"), "Palette");
+    assert_eq!(data_header("project::Palette"), "project::Palette");
 }

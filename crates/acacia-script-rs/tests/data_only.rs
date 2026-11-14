@@ -35,7 +35,6 @@ fn linked_and_explicit_data_registration_match() {
     for entry in explicit.iter() {
         let other = linked.get(entry.type_id()).unwrap();
         assert_eq!(entry.name(), other.name());
-        assert_eq!(entry.catalog_id(), other.catalog_id());
         assert_eq!(entry.size(), other.size());
         assert_eq!(entry.align(), other.align());
         assert_eq!(entry.fields(), other.fields());

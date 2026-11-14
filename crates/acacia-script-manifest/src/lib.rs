@@ -109,12 +109,11 @@ fn is_zero(value: &i32) -> bool {
 /// One registered data-asset type.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DataJson {
-    /// The derived `<crate>::<TypeIdent>` name.
+    /// The canonical name: the derived `<crate>::<TypeIdent>`, or the dotted
+    /// name `#[data(name)]` gives. Its last `.` segment is the asset header.
     pub name: String,
     /// The type's id in the shared cross-language hash space.
     pub type_id: u64,
-    /// The asset catalog id the type is loaded under.
-    pub catalog_id: String,
     /// `size_of` the data type.
     pub size: usize,
     /// `align_of` the data type.

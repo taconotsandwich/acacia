@@ -20,7 +20,6 @@ fn canonical_text_sorts_object_keys() {
         data: vec![DataJson {
             name: "fixture::Palette".to_string(),
             type_id: 3,
-            catalog_id: "palette".to_string(),
             size: 4,
             align: 4,
             fields: Vec::new(),

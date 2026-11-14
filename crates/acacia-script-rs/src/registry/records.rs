@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x5C21_B94E;
+pub const SCRIPT_ABI_REVISION: u32 = 0x7A3E_D51C;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -459,11 +459,11 @@ const _: () = {
     assert!(size_of::<CommandSeam>() == 7 * PTR);
     assert!(align_of::<CommandSeam>() == PTR);
 
-    // The asset seam, on the same terms: twelve function pointers, ordered by
+    // The asset seam, on the same terms: thirteen function pointers, ordered by
     // `#[repr(C)]`, sized here. A plugin loading an asset must land in the
     // host's handle table, and a wrong-slot call there would hand a script a
     // handle that stands for nothing.
-    assert!(size_of::<AssetSeam>() == 12 * PTR);
+    assert!(size_of::<AssetSeam>() == 13 * PTR);
     assert!(align_of::<AssetSeam>() == PTR);
 };
 

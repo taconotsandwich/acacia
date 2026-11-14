@@ -62,6 +62,25 @@ impl ScriptName {
         Ok(parsed)
     }
 
+    /// Validate and wrap a data type's canonical name: the derived
+    /// `<crate>::<TypeIdent>`, or the dotted name of the managed data class
+    /// that shares its assets (`Game.Items.Weapon`), which `#[data(name)]`
+    /// gives.
+    pub fn parse_data(name: &str) -> Result<Self, ScriptNameError> {
+        if name.contains(RUST_PATH_SEPARATOR) || !name.contains(CS_PATH_SEPARATOR) {
+            return Self::parse_rust(name);
+        }
+        if let Some(segment) = name
+            .split(CS_PATH_SEPARATOR)
+            .find(|segment| !is_rust_ident(segment))
+        {
+            return Err(ScriptNameError::InvalidSegment {
+                segment: segment.to_owned(),
+            });
+        }
+        Ok(Self(name.to_owned()))
+    }
+
     /// Validate and wrap a `<crate>::<TypeIdent>` name or a single
     /// identifier (a C# type in the global namespace).
     pub fn parse(name: &str) -> Result<Self, ScriptNameError> {

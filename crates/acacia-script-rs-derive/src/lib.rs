@@ -103,9 +103,11 @@ pub fn script(attr: TokenStream, item: TokenStream) -> TokenStream {
     }
 }
 
-/// Mark a struct as a Rust data-asset type and auto-register it. Takes no
-/// arguments; requires `Default`, `Send`, `Sync`, and `'static`, but not
-/// `Clone`. Names are derived, not authored.
+/// Mark a struct as a Rust data-asset type and auto-register it. Takes only
+/// `name = "Game.Weapon"`, the canonical name of the managed data class that
+/// shares its assets; without it the name is the derived `<crate>::<Ident>`.
+/// The asset header is the name's last `.` segment. Requires `Default`,
+/// `Send`, `Sync`, and `'static`, but not `Clone`.
 #[proc_macro_attribute]
 pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr = proc_macro2::TokenStream::from(attr);

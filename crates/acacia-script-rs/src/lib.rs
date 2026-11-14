@@ -202,7 +202,7 @@ pub use callbacks::{
     OnApplicationQuit, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
 pub use ctx::{
-    AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, EventIds,
+    AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, DataError, EventIds,
     EventStream, NodeAsset, ResourceIds, ScriptCtx, ScriptSeams, SpawnOptions, SpawnPlacement,
 };
 pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};

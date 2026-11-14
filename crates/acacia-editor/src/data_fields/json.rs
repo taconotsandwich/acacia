@@ -24,7 +24,6 @@ pub(super) fn decode_managed(text: &str) -> Result<DataAssetManifest, DataManife
             full_name: raw.full_name,
             name: raw.name,
             type_id: raw.type_id,
-            catalog_id: None,
             fields: raw
                 .fields
                 .into_iter()
@@ -53,7 +52,6 @@ pub(super) fn decode_native(text: &str) -> Result<DataAssetManifest, DataManifes
             full_name: raw.full_name,
             name: raw.name,
             type_id: raw.type_id,
-            catalog_id: Some(raw.catalog_id),
             fields: raw
                 .fields
                 .into_iter()
@@ -141,7 +139,5 @@ struct NativeTypeRaw {
     name: String,
     #[serde(rename = "typeId")]
     type_id: u64,
-    #[serde(rename = "catalogId")]
-    catalog_id: String,
     fields: Vec<FieldDescriptor>,
 }

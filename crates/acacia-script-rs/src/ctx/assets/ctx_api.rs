@@ -37,7 +37,7 @@ use super::{AssetError, AssetHandle, AssetSeam};
 impl ScriptCtx<'_> {
     /// The asset seam these operations route through, copied out of the host
     /// identity seams so a handle can outlive this context.
-    fn asset_seam(&self) -> AssetSeam {
+    pub(super) fn asset_seam(&self) -> AssetSeam {
         *self.seams().assets()
     }
 
@@ -51,7 +51,7 @@ impl ScriptCtx<'_> {
     /// residency map, the handle table - is read shared and mutated only
     /// through interior synchronization, so it aliases no concurrent worker's
     /// projection either.
-    fn with_world<R>(&self, operation: impl FnOnce(&World) -> R) -> R {
+    pub(super) fn with_world<R>(&self, operation: impl FnOnce(&World) -> R) -> R {
         operation(self.world_ref())
     }
 

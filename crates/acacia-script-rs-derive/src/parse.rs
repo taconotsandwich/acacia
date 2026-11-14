@@ -7,10 +7,12 @@ use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Field, Meta, Path, Token, Type};
 
+mod data_args;
 mod field_args;
 mod presentation;
 pub(crate) use presentation::project_asset_path_error;
 
+use data_args::parse_data_name;
 use field_args::parse_field_args;
 pub(crate) use field_args::parse_former_names;
 pub use field_args::{FieldAttr, InspectorAttr, InspectorLit};
@@ -133,6 +135,9 @@ impl ScriptInput {
 pub struct DataInput {
     /// The struct identifier (source of the derived name).
     pub ident: syn::Ident,
+    /// The canonical name `#[data(name = "..")]` gives; the derived
+    /// `<crate>::<Ident>` without one.
+    pub name: Option<syn::LitStr>,
     /// The struct re-emitted with `#[field]` markers stripped.
     pub item: TokenStream,
     /// Members marked `#[field]`: the authored fields deserialized from the
@@ -141,15 +146,9 @@ pub struct DataInput {
 }
 
 impl DataInput {
-    /// Parse the argument-free `#[data] <item>` application.
+    /// Parse a `#[data] <item>` or `#[data(name = "..")] <item>` application.
     pub fn parse(attr: TokenStream, item: TokenStream) -> syn::Result<Self> {
-        if !attr.is_empty() {
-            return Err(syn::Error::new_spanned(
-                attr,
-                "#[data] takes no arguments: a data type declares no access and runs in no stage",
-            ));
-        }
-
+        let name = parse_data_name(attr)?;
         let parsed = parse_struct(
             item,
             "#[data]",
@@ -163,6 +162,7 @@ impl DataInput {
         }
         Ok(Self {
             ident: parsed.ident,
+            name,
             item: parsed.item,
             fields: parsed.fields,
         })

@@ -61,8 +61,6 @@ struct NativeDataEntry {
     name: String,
     #[serde(rename = "typeId")]
     type_id: u64,
-    #[serde(rename = "catalogId")]
-    catalog_id: String,
     fields: Vec<FieldDescriptor>,
 }
 
@@ -242,12 +240,18 @@ fn document_data(data: &DataJson) -> Result<NativeDataEntry, String> {
     let fields = document_fields(&data.fields, &data.name)?;
     let full_name = data.name.clone();
     Ok(NativeDataEntry {
-        name: short_name(&full_name),
+        name: data_header(&full_name).to_owned(),
         full_name,
         type_id: data.type_id,
-        catalog_id: data.catalog_id.clone(),
         fields,
     })
+}
+
+/// The header a data type's `.acaciadata` files give: the last `.` segment of its
+/// canonical name, as a managed data class gives its simple name. A derived
+/// `<crate>::<Ident>` name has no `.` and is its own header.
+fn data_header(full_name: &str) -> &str {
+    full_name.rsplit('.').next().unwrap_or(full_name)
 }
 
 fn short_name(full_name: &str) -> String {

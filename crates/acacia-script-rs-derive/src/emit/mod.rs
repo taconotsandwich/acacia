@@ -13,6 +13,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use crate::parse::{DataInput, Presentation, ScriptInput};
+use crate::serializable::{ObjectCodec, StoredField, object_codec};
 
 use fields::{
     bound_assertions, capture_fields, deserialize_fields, field_defaults, field_metadata,
@@ -170,13 +171,12 @@ pub fn script(input: &ScriptInput) -> TokenStream {
 }
 
 /// Expand a `#[data]` application: the struct (`#[field]` stripped), its
-/// authored-field deserializer, and registration into the plugin's data-record
-/// slice. Data types carry no component identity or script dispatch machinery.
+/// value-tree codec, its authored-field deserializer, and registration into the
+/// plugin's data-record slice. Data types carry no component identity or script dispatch machinery.
 pub fn data(input: &DataInput) -> TokenStream {
     let ident = &input.ident;
     let item = &input.item;
-    let name = derived_name(ident);
-    let catalog_id = data_catalog_id(ident);
+    let codec = data_codec(input);
     let (field_idents, field_keys, field_types) = field_parts(&input.fields);
     let field_count = field_idents.len();
     let read_keys = read_keys(&input.fields);
@@ -191,15 +191,19 @@ pub fn data(input: &DataInput) -> TokenStream {
         impl ::acacia_script_rs::__private::Resource for #ident {}
 
         impl ::acacia_script_rs::__private::Asset for #ident {
-            const TYPE_NAME: &'static ::core::primitive::str = #catalog_id;
+            const TYPE_NAME: &'static ::core::primitive::str =
+                <Self as ::acacia_script_rs::tree::TreeObject>::SIMPLE_NAME;
         }
+
+        #codec
 
         #deserialize_impl
 
         const _: () = {
             #bound_assertions
 
-            const __ACACIA_DATA_NAME: &::core::primitive::str = #name;
+            const __ACACIA_DATA_NAME: &::core::primitive::str =
+                <#ident as ::acacia_script_rs::tree::TreeObject>::NAME;
 
             #fields_static
 
@@ -283,11 +287,33 @@ fn derived_name(ident: &syn::Ident) -> TokenStream {
     quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #ident_str))
 }
 
-/// A data type's catalog id: the crate name verbatim and the struct identifier
-/// lowercased with the same ASCII rule as the host registry.
-fn data_catalog_id(ident: &syn::Ident) -> TokenStream {
-    let ident_lower = ident.to_string().to_ascii_lowercase();
-    quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), ".", #ident_lower))
+/// A data type's value-tree codec, the one its asset payload is read with: the
+/// `#[field]` members under their keys, in UTF-8 key order, named by the given
+/// `name` or the derived `<crate>::<Ident>`.
+fn data_codec(input: &DataInput) -> TokenStream {
+    let name = match &input.name {
+        Some(name) => quote!(#name),
+        None => derived_name(&input.ident),
+    };
+    let mut fields: Vec<StoredField> = input
+        .fields
+        .iter()
+        .map(|field| StoredField {
+            ident: field.ident.clone(),
+            key: field.ident.to_string(),
+            ty: field.ty.clone(),
+            former_names: field.former_names.clone(),
+            via_serde: false,
+        })
+        .collect();
+    fields.sort_by(|left, right| left.key.cmp(&right.key));
+    object_codec(&ObjectCodec {
+        ident: &input.ident,
+        name,
+        former_names: &[],
+        version: 1,
+        fields: &fields,
+    })
 }
 
 #[cfg(test)]

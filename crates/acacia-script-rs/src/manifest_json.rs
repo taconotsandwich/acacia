@@ -203,7 +203,6 @@ fn data_json(entry: &DataTypeEntry) -> DataJson {
     DataJson {
         name: entry.name().as_str().to_owned(),
         type_id: entry.type_id().0,
-        catalog_id: entry.catalog_id(),
         size: entry.size(),
         align: entry.align(),
         fields: entry.fields().iter().map(field_json).collect(),

@@ -16,7 +16,8 @@ use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
 
-use args::{Member, Serializable, Shape, StoredField};
+pub(crate) use args::StoredField;
+use args::{Member, Serializable, Shape};
 
 pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     match Serializable::parse(attr, item) {
@@ -45,12 +46,43 @@ fn canonical_name(input: &Serializable) -> TokenStream {
 }
 
 fn object(input: &Serializable, fields: &[StoredField]) -> TokenStream {
-    let tree = tree();
     let item = &input.item;
-    let ident = &input.ident;
-    let name = canonical_name(input);
-    let former_type_names = &input.former_names;
-    let version = input.version;
+    let codec = object_codec(&ObjectCodec {
+        ident: &input.ident,
+        name: canonical_name(input),
+        former_names: &input.former_names,
+        version: input.version,
+        fields,
+    });
+    quote! {
+        #item
+
+        #codec
+    }
+}
+
+/// What the codec of a struct is built from.
+pub(crate) struct ObjectCodec<'a> {
+    pub ident: &'a syn::Ident,
+    /// The canonical name, as an expression of type `&'static str`.
+    pub name: TokenStream,
+    pub former_names: &'a [syn::LitStr],
+    pub version: i32,
+    /// The stored fields, in UTF-8 key order.
+    pub fields: &'a [StoredField],
+}
+
+/// The `TreeObject` impl and the codec of a struct, shared by `#[serializable]` and
+/// `#[data]`.
+pub(crate) fn object_codec(codec: &ObjectCodec<'_>) -> TokenStream {
+    let tree = tree();
+    let ObjectCodec {
+        ident,
+        name,
+        former_names: former_type_names,
+        version,
+        fields,
+    } = codec;
     let writes = fields.iter().map(write_field);
     let reads = fields.iter().map(read_field);
     let keys = fields.iter().map(|field| &field.key);
@@ -60,8 +92,6 @@ fn object(input: &Serializable, fields: &[StoredField]) -> TokenStream {
         core::iter::once(quote!(#key)).chain(former.iter().map(|name| quote!(#name)))
     });
     quote! {
-        #item
-
         const _: () = {
             use #tree::__private::{
                 CallbacksFallback as _, CallbacksSlot as _, UpgradeFallback as _, UpgradeSlot as _,

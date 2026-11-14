@@ -67,7 +67,8 @@ use declared_view::DeclaredView;
 use violation::INSTANTIATE_GUIDANCE;
 
 pub use assets::{
-    AssetError, AssetHandle, AssetSeam, AssetState, NodeAsset, SpawnOptions, SpawnPlacement,
+    AssetError, AssetHandle, AssetSeam, AssetState, DataError, NodeAsset, SpawnOptions,
+    SpawnPlacement,
 };
 pub use commands::CommandSeam;
 pub use events::EventStream;
