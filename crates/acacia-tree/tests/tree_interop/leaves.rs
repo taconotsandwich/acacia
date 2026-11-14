@@ -2,38 +2,11 @@
 
 use crate::support::fixture;
 use crate::tree_object;
+use crate::types::{TreeAction, TreeDamage};
 use acacia_core::{AssetRef, Entity, Resource};
-use acacia_tree::{Color, Color32, LoadMode, RangeInt, Rect, RectInt, TreeEnum};
+use acacia_tree::{Color, Color32, LoadMode, RangeInt, Rect, RectInt};
 use glam::{IVec2, IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
-
-/// The managed `TreeDamage { Blunt, Fire = 3, Ice }`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum TreeDamage {
-    #[default]
-    Blunt,
-    Fire,
-    Ice,
-}
-
-impl TreeEnum for TreeDamage {
-    const TYPE_NAME: &'static str = "TreeDamage";
-    const MEMBERS: &'static [(&'static str, i64, Self)] = &[
-        ("Blunt", 0, Self::Blunt),
-        ("Fire", 3, Self::Fire),
-        ("Ice", 4, Self::Ice),
-    ];
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::Blunt => "Blunt",
-            Self::Fire => "Fire",
-            Self::Ice => "Ice",
-        }
-    }
-}
-
-acacia_tree::enum_codec!(TreeDamage);
 
 pub struct TextureAsset;
 impl Resource for TextureAsset {}
@@ -148,30 +121,6 @@ tree_object!(
         v3i,
         v4,
     ]
-);
-
-/// The managed `TreeAction`.
-#[derive(Debug, PartialEq)]
-struct TreeAction {
-    damageType: TreeDamage,
-    name: String,
-    power: i32,
-}
-
-impl Default for TreeAction {
-    fn default() -> Self {
-        Self {
-            damageType: TreeDamage::Blunt,
-            name: String::new(),
-            power: 5,
-        }
-    }
-}
-
-tree_object!(
-    TreeAction,
-    "Acacia.Engine.Tests.TreeAction",
-    [damageType, name, power]
 );
 
 fn uuid(text: &str) -> Uuid {

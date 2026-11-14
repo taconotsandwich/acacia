@@ -2,5 +2,7 @@
 //! written by hand-written mirrors of the managed test types: the same bytes both ways and
 //! the same Strict error paths.
 
+mod collections;
 mod leaves;
 mod support;
+mod types;

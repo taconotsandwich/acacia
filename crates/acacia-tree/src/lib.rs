@@ -8,6 +8,7 @@
 extern crate alloc;
 
 mod codec;
+mod collections;
 mod enums;
 mod error;
 mod leaves;
@@ -25,6 +26,7 @@ pub use acacia_binary::{Table, Value};
 pub use codec::{
     TreeCodec, TreeKey, TreeObject, read_new_object, read_object, type_id, write_object,
 };
+pub use collections::TreeSetElement;
 pub use enums::{TreeEnum, decode_enum_key, encode_enum_key, read_enum, write_enum};
 pub use error::TreeError;
 pub use math::{Color, Color32, RangeInt, Rect, RectInt};

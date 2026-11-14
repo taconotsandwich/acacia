@@ -90,7 +90,8 @@ pub fn decode_enum_key<T: TreeEnum>(key: &str) -> Result<T, TreeError> {
     read_enum(&Value::String(String::from(key)))
 }
 
-/// Implements [`crate::TreeCodec`] and [`crate::TreeKey`] for a [`TreeEnum`].
+/// Implements [`crate::TreeCodec`], [`crate::TreeSetElement`] and [`crate::TreeKey`] for a
+/// [`TreeEnum`].
 #[macro_export]
 macro_rules! enum_codec {
     ($type:ty) => {
@@ -119,6 +120,8 @@ macro_rules! enum_codec {
             }
         }
 
+        impl $crate::TreeSetElement for $type {}
+
         impl $crate::TreeKey for $type {
             fn encode_key(
                 &self,
@@ -142,7 +145,7 @@ pub(crate) mod tests {
     use alloc::string::{String, ToString};
 
     /// The managed `TreeDamage { Blunt, Fire = 3, Ice }`, with `Ice` once named `Frost`.
-    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
     pub(crate) enum Damage {
         #[default]
         Blunt,
