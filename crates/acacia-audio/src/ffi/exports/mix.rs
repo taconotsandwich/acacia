@@ -49,3 +49,7 @@ macro_rules! with_mix_exports {
     };
 }
 pub(super) use with_mix_exports;
+
+#[cfg(test)]
+#[path = "../../tests/ffi_mix.rs"]
+mod tests;

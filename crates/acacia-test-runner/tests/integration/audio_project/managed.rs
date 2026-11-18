@@ -8,6 +8,9 @@ use crate::support::import_worker;
 #[path = "bank_assets.rs"]
 mod bank_assets;
 
+#[path = "managed_abi.rs"]
+mod managed_abi;
+
 #[test]
 #[ignore = "compiles C# and runs both audio APIs in the production script host"]
 fn managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup() {
