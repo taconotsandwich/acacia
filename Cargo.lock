@@ -271,6 +271,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-asset",
  "acacia-audio-plugin-api",
  "acacia-binary",
  "acacia-browser-test-support",

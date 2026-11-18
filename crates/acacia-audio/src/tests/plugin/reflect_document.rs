@@ -1,9 +1,11 @@
+use std::path::Path;
 use std::time::{Duration, Instant};
 
+use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{
-    AssetError, AssetServer, Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId,
-    MemoryProvider,
+    AssetError, AssetServer, BinaryCatalog, Catalog, CatalogEntry, Compression, GroupDescriptor,
+    GroupId, LocalProvider, MemoryProvider,
 };
 
 use super::*;
@@ -86,6 +88,42 @@ fn mount(app: &mut App, text: &str) -> AssetId {
     mount_as(app, AudioReflectSettings::TYPE_NAME, text)
 }
 
+/// Pack the document as a build does, then mount the result as a shipped game
+/// does: a catalog and a group file under the game's data directory.
+fn ship(app: &mut App, data: &Path, text: &str) {
+    let id = AssetId::new();
+    let bytes = baked(text);
+    let packed =
+        encode_asset_group_v1(AssetGroupCompressionV1::None, &[(id, bytes.as_slice())]).unwrap();
+    let record = &packed.records()[0];
+    let group = GroupDescriptor {
+        id: GroupId(1),
+        file: "groups/default.group".into(),
+        compression: Compression::None,
+        always_loaded: false,
+    };
+    let entry = CatalogEntry {
+        asset_id: id,
+        type_name: AudioReflectSettings::TYPE_NAME.into(),
+        content_group: group.id,
+        offset: record.offset,
+        compressed_size: record.compressed_size,
+        uncompressed_size: bytes.len() as u32,
+        dependencies: Vec::new(),
+        keys: vec![format!("project://{}", AudioReflectSettings::DOCUMENT_PATH)],
+        labels: Vec::new(),
+    };
+    std::fs::create_dir_all(data.join("groups")).unwrap();
+    std::fs::write(data.join(&group.file), packed.as_bytes()).unwrap();
+    let catalog = BinaryCatalog::encode(&[entry], &[group]).unwrap();
+    std::fs::write(data.join("catalog.bin"), catalog).unwrap();
+
+    let catalog = std::fs::read(data.join("catalog.bin")).unwrap();
+    let server = app.world.resource_mut::<AssetServer>();
+    server.add_catalog(BinaryCatalog::from_bytes(&catalog).unwrap());
+    server.add_provider(LocalProvider::new(data));
+}
+
 fn change_file(app: &App, id: AssetId, text: &str) -> Result<(), AssetError> {
     app.world
         .resource::<AssetServer>()
@@ -136,6 +174,46 @@ fn wait_heard_at(app: &mut App, voice: VoiceId, level_db: f32) {
         );
         app.run_once();
         std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// The settled mean of each output channel. The voice is constant, so what it
+/// and its reflections put there adds up sample for sample.
+fn rendered(app: &mut App) -> [f32; 2] {
+    app.run_once();
+    render(app, 19_200);
+    let samples = render(app, 4_800);
+    [0, 1].map(|channel| {
+        let sum: f32 = samples.iter().skip(channel).step_by(2).sum();
+        sum / 4_800.0
+    })
+}
+
+/// What a game shipped with the document at `level_db` renders.
+fn shipped_at(level_db: f32) -> [f32; 2] {
+    let data = tempfile::tempdir().unwrap();
+    let (mut app, voice) = scene();
+    ship(&mut app, data.path(), &file(level_db));
+    wait_heard_at(&mut app, voice, level_db);
+    rendered(&mut app)
+}
+
+#[test]
+fn a_shipped_game_renders_the_reflections_its_packed_file_was_edited_to() {
+    let (mut app, _) = scene();
+    let plain = rendered(&mut app);
+
+    let before = shipped_at(-6.0);
+    let after = shipped_at(-18.0);
+    for channel in 0..2 {
+        let reflected = before[channel] - plain[channel];
+        assert!(reflected.abs() > 1e-3, "channel {channel}: {reflected}");
+        let edited = (after[channel] - plain[channel]) / reflected;
+        let expected = level(-18.0) / level(-6.0);
+        assert!(
+            (edited - expected).abs() < 1e-3,
+            "channel {channel}: {edited} != {expected}"
+        );
     }
 }
 
