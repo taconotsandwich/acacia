@@ -1166,6 +1166,15 @@ pub struct FfiMidiSamplerStatus {
     pub late_messages: u64,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioMusicTriggerStatus {
+    pub last_start_sample: u64,
+    pub pending: u8,
+    pub has_last_start: u8,
+    pub has_error: u8,
+}
+
 pub use acacia_audio_plugin_api::FfiAudioProcessorFormat;
 
 pub use acacia_audio_plugin_api::FfiAudioProcessorValue;

@@ -117,6 +117,7 @@ typedef struct acacia_midi_file_dispatch_info acacia_midi_file_dispatch_info;
 typedef struct acacia_midi_file_playback_status acacia_midi_file_playback_status;
 typedef struct acacia_midi_sampler_options acacia_midi_sampler_options;
 typedef struct acacia_midi_sampler_status acacia_midi_sampler_status;
+typedef struct acacia_audio_music_trigger_status acacia_audio_music_trigger_status;
 typedef struct acacia_audio_processor_format acacia_audio_processor_format;
 typedef struct acacia_audio_processor_value acacia_audio_processor_value;
 typedef struct acacia_audio_processor_parameter acacia_audio_processor_parameter;
@@ -1523,6 +1524,13 @@ struct acacia_midi_sampler_status {
     uint64_t unmapped_notes;
     uint64_t rejected_messages;
     uint64_t late_messages;
+};
+
+struct acacia_audio_music_trigger_status {
+    uint64_t last_start_sample;
+    uint8_t pending;
+    uint8_t has_last_start;
+    uint8_t has_error;
 };
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_processor_frames)(uint8_t* instance, uint64_t* frames);
@@ -3263,6 +3271,8 @@ acacia_status_code acacia_audio_voice_set_midi_looping(uint32_t voice, uint8_t l
 acacia_status_code acacia_audio_voice_seek_midi(uint32_t voice, uint64_t frame);
 acacia_status_code acacia_audio_mix_set_bus_hdr(uint32_t bus_id, uint8_t enabled, float threshold_db, float ratio, float attack_seconds, float release_seconds, uint8_t release_mode);
 acacia_status_code acacia_audio_music_post_trigger(uint32_t event, const uint8_t* trigger, int32_t len);
+acacia_status_code acacia_audio_music_get_trigger_status(uint32_t event, const uint8_t* trigger, int32_t len, acacia_audio_music_trigger_status* out);
+int32_t acacia_audio_music_get_trigger_error(uint32_t event, const uint8_t* trigger, int32_t len, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_output_open_secondary(const uint8_t* name, int32_t name_len, const uint8_t* bus, int32_t bus_len, const uint8_t* device, int32_t device_len, uint8_t backend, float volume_db);
 acacia_status_code acacia_audio_output_close_secondary(const uint8_t* name, int32_t name_len);
 acacia_status_code acacia_audio_output_set_secondary_volume(const uint8_t* name, int32_t name_len, float volume_db);

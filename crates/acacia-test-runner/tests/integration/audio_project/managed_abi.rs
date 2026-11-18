@@ -5,7 +5,7 @@ use acacia_test_runner::{TestRunRequest, TestRuntime};
 
 use crate::support::{import_worker, project as project_support};
 
-const ABI_CASES: usize = 1;
+const ABI_CASES: usize = 2;
 
 #[test]
 #[ignore = "compiles C# and reads audio ABI results back in the production script host"]
@@ -51,6 +51,10 @@ fn managed_audio_abi_reads_back_through_the_production_runtime() {
     for field in ["window_rendered", "refused_window_kept", "cleared_rendered"] {
         assert_eq!(hdr[field], true, "{field}: {hdr}");
     }
+    let trigger = observation("music_trigger");
+    for field in ["pending_read", "start_sample_read", "error_read"] {
+        assert_eq!(trigger[field], true, "{field}: {trigger}");
+    }
 }
 
 // Kept out of add_to_project so the shared acceptance project keeps its case count. The App host
@@ -70,6 +74,16 @@ fn add_abi_to_project(project: &Path) {
     fs::write(
         project.join("assets/scripts/csharp/Tests/ManagedHdr.cs"),
         include_str!("ManagedHdr.cs"),
+    )
+    .unwrap();
+    fs::write(
+        project.join("assets/scripts/csharp/Tests/ManagedMusicTrigger.cs"),
+        include_str!("ManagedMusicTrigger.cs"),
+    )
+    .unwrap();
+    fs::write(
+        project.join("assets/audio/music_trigger_event.acaciadata"),
+        include_str!("music_trigger_event.acaciadata"),
     )
     .unwrap();
 }

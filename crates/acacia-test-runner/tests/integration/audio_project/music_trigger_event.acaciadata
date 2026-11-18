@@ -1,0 +1,23 @@
+type = "acacia.audio.audioevent"
+name = "managed-music-trigger"
+bus = "Master"
+priority = 128
+max_instances = 4
+stealing = "none"
+
+[instrument]
+type = "scatterer"
+clips = ["project://assets/audio/bank_tone.wav"]
+interval_seconds = [60.0, 60.0]
+spread = 0.0
+count = 8
+
+[[timeline.stingers.entries]]
+trigger = "hit"
+event = "project://assets/audio/bank_event.acaciadata"
+
+# A scatterer has no clip timeline, so a stinger on its exit cue cannot start.
+[[timeline.stingers.entries]]
+trigger = "broken"
+event = "project://assets/audio/bank_event.acaciadata"
+sync = { type = "exit_cue" }

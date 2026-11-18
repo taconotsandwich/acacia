@@ -1186,6 +1186,15 @@ internal struct FfiMidiSamplerStatus
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioMusicTriggerStatus
+{
+    public ulong LastStartSample;
+    public byte Pending;
+    public byte HasLastStart;
+    public byte HasError;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioProcessorFormat
 {
     public uint MaxFrames;

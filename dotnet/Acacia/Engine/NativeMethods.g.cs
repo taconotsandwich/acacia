@@ -15839,6 +15839,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read what a named trigger has done on an event since it started. A trigger never posted reads as empty.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_music_get_trigger_status")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_music_get_trigger_status_native(uint @event, IntPtr trigger, int len, IntPtr @out);
+
+    internal static StatusCode acacia_audio_music_get_trigger_status(uint @event, IntPtr trigger, int len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_music_get_trigger_status_native(@event, trigger, len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_music_get_trigger_status_native(@event, trigger, len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_music_get_trigger_status", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Copy why the last post of a named trigger could not start its stinger. Returns the UTF-8 byte count, or -1 on failure.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_music_get_trigger_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_music_get_trigger_error_native(uint @event, IntPtr trigger, int len, IntPtr @out, int capacity);
+
+    internal static int acacia_audio_music_get_trigger_error(uint @event, IntPtr trigger, int len, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_music_get_trigger_error_native(@event, trigger, len, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_music_get_trigger_error_native(@event, trigger, len, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_music_get_trigger_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Open a named output fed from a bus, post-fader. An empty device uses the backend's default, and backend 255 infers it from the device. Realtime output opens the device at the mix rate; a device without that rate is refused. A failure leaves the main output running.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_open_secondary")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

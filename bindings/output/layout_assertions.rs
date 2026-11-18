@@ -715,6 +715,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiMidiSamplerStatus, unmapped_notes) == 72);
     assert!(std::mem::offset_of!(FfiMidiSamplerStatus, rejected_messages) == 80);
     assert!(std::mem::offset_of!(FfiMidiSamplerStatus, late_messages) == 88);
+    assert!(std::mem::size_of::<FfiAudioMusicTriggerStatus>() == 16);
+    assert!(std::mem::offset_of!(FfiAudioMusicTriggerStatus, last_start_sample) == 0);
+    assert!(std::mem::offset_of!(FfiAudioMusicTriggerStatus, pending) == 8);
+    assert!(std::mem::offset_of!(FfiAudioMusicTriggerStatus, has_last_start) == 9);
+    assert!(std::mem::offset_of!(FfiAudioMusicTriggerStatus, has_error) == 10);
     assert!(std::mem::size_of::<FfiAudioProcessorFormat>() == 12);
     assert!(std::mem::offset_of!(FfiAudioProcessorFormat, max_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioProcessorFormat, channels) == 4);
