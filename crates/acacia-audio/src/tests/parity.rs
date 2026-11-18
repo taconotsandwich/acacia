@@ -169,6 +169,39 @@
 //!   `output_secondary.rs`: `offline_renders_the_main_and_the_secondary_output`,
 //!   `device_loss_on_a_secondary_keeps_the_main_running`. Differs: by Decision
 //!   4 no object reaches an OS endpoint, so only the fallback is proved.
+//!
+//! # Plug-ins
+//!
+//! - EXISTS, the built-in effects and the native plug-in API.
+//!   `command_capture/effects.rs`:
+//!   `command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edits`,
+//!   `bus_presets_capture_and_replay_effects_sends_modulation_and_removal`;
+//!   `processor/plugin.rs`:
+//!   `plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks`.
+//! - PARTIAL, Mastering Suite. R70. `plugins`: a chain on the music bus lifts
+//!   the sixth EQ band and trims the fourth dynamics band as authored;
+//!   `dsp/band_growth/response.rs`:
+//!   `each_eq_band_matches_its_peaking_response_alone_and_together`,
+//!   `four_bands_sum_flat_and_follow_their_crossovers`. Differs: the suite is
+//!   a chain of `Eq`, `MultibandDynamics` and `Limiter`, not one effect.
+//! - PARTIAL, Expander. R70. `plugins`: a quiet hum on the ambience bus falls
+//!   by the lower ratio and a loud one passes; `dsp/band_growth/response.rs`:
+//!   `lower_ratio_below_one_expands_by_measurement`. Differs: expansion is a
+//!   dynamics band's lower ratio below one, not an effect of its own.
+//! - MISSING, Harmonizer. R71. `plugins`: an octave up on the music bus with
+//!   none of the melody left dry; `dsp/harmonizer.rs`:
+//!   `each_voice_alone_sounds_at_its_transposition`.
+//! - MISSING, SoundSeed Air. R72. `plugins`: wind the game speeds up gets
+//!   louder by the authored amount; `source_graph_wind.rs`:
+//!   `the_level_follows_the_speed_pin_by_the_authored_amount`. Differs: wind is
+//!   a source graph node, not a source plug-in.
+//! - MISSING, Motion. R63. `output_haptics.rs`:
+//!   `a_known_bus_level_reaches_the_provider_scaled_by_each_gain`. Differs: a
+//!   haptic bus drives the motors through a provider, not a Motion source.
+//! - MISSING, SoundSeed Impact. R73. `plugins`: a strike rings from its sample
+//!   at its mode and decays as authored; `source_graph_modal.rs`:
+//!   `each_mode_rings_at_its_authored_frequency_gain_and_decay`. Differs: the
+//!   modal bank is a source graph node with authored or material modes.
 
 use super::*;
 
@@ -180,6 +213,8 @@ mod game_syncs;
 mod mix;
 #[path = "parity/music.rs"]
 mod music;
+#[path = "parity/plugins.rs"]
+mod plugins;
 #[cfg(feature = "dimension-3d")]
 #[path = "parity/spatial.rs"]
 mod spatial;
