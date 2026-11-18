@@ -89,17 +89,15 @@ pub(in crate::audio_authoring) fn listed(editor: &Documents, path: &'static str)
 }
 
 fn open(path: &str) -> Documents {
-    let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
-    for (name, asset) in [
-        ("intro", "assets/audio/intro.acaciadata"),
-        ("verse", "assets/audio/verse.acaciadata"),
-        ("outro", OUTRO_ASSET),
-    ] {
-        add_asset(&editor, asset, event_text(name));
-    }
-    add_asset(&editor, SCORE, score_text());
-    editor.settle("the project lists what was added", |editor| {
-        listed(editor, OUTRO_ASSET) && listed(editor, SCORE)
+    let mut editor = Documents::window_on(AUDIO_WINDOW, |root| {
+        for (name, asset) in [
+            ("intro", "assets/audio/intro.acaciadata"),
+            ("verse", "assets/audio/verse.acaciadata"),
+            ("outro", OUTRO_ASSET),
+        ] {
+            std::fs::write(root.join(asset), event_text(name)).unwrap();
+        }
+        std::fs::write(root.join(SCORE), score_text()).unwrap();
     });
     editor.open_asset(path);
     editor.open_panel(ROWS);

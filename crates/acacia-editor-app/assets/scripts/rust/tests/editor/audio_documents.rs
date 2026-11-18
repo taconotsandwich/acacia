@@ -171,6 +171,16 @@ impl Documents {
         Self::start(Backend::Rust, std::rc::Rc::new(project), window, prepare)
     }
 
+    /// The package's window `window` on a project holding what `write` adds,
+    /// imported before the editor opens it, so no import runs behind the test.
+    pub(super) fn window_on(window: &'static str, write: impl FnOnce(&std::path::Path)) -> Self {
+        let project = tempfile::tempdir().unwrap();
+        write_documents(project.path());
+        write(project.path());
+        import_project(project.path());
+        Self::start(Backend::Rust, std::rc::Rc::new(project), window, |_| {})
+    }
+
     fn start(
         backend: Backend,
         project: std::rc::Rc<tempfile::TempDir>,
