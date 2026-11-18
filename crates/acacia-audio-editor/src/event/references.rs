@@ -41,7 +41,7 @@ pub(crate) fn referenced_asset(reference: &str) -> Result<Option<AssetInfo>, Str
 
 /// The event document a reference names, with the path that identifies it
 /// whichever way it is referred to. Anything else starts nothing further.
-fn load_event(reference: &str) -> Option<(String, AudioEventDefinition)> {
+pub(crate) fn load_event(reference: &str) -> Option<(String, AudioEventDefinition)> {
     let asset = referenced_asset(reference).ok()??;
     if !asset.path.ends_with(".acaciadata") {
         return None;

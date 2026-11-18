@@ -23,8 +23,12 @@ const TO: &str = "matrix-to";
 const ANSWER: &str = "matrix-answer";
 const NOTE: &str = "matrix-note";
 const MAKE: &str = "matrix-make";
+const CHILD_PARAMETERS: &str = "matrix-child-parameters";
 
 const HIT_PATH: &str = "assets/audio/hit.acaciadata";
+const HIT: &str = "project://assets/audio/hit.acaciadata";
+const PLAIN_PATH: &str = "assets/audio/plain.acaciadata";
+const PLAIN: &str = "project://assets/audio/plain.acaciadata";
 const WET: &str = "Wet, slick grass";
 const GRASS: &str = "project://assets/audio/combat.acaciadata";
 const STONE: &str = "project://assets/audio/brick.acaciadata";
@@ -351,5 +355,54 @@ fn a_music_switch_is_made_here_and_saves_once_it_has_its_cases() {
     assert!(saved.contains("type = \"music_switch\""), "{saved}");
     assert!(!saved.contains("clip ="), "{saved}");
     assert_eq!(first_jump(&heard_moving_to(&saved, "stone")), (BEAT, 0));
+    editor.stop();
+}
+
+#[test]
+fn an_override_a_segment_lacks_is_refused_with_its_reason_until_every_segment_takes_it() {
+    let _turn = managed_session_turn();
+    let plain = SINGLE.replace(
+        "[[parameters]]\nname = \"surface\"\n\n[parameters.kind]\ntype = \"labeled\"\nlabels = [\"grass\", \"stone\"]\ndefault = 0\n\n",
+        "",
+    );
+    assert!(!plain.contains("surface"), "{plain}");
+    let mut editor = Documents::package_window(AUDIO_WINDOW, |session| {
+        for (path, text) in [(HIT_PATH, SINGLE), (PLAIN_PATH, plain.as_str())] {
+            let (result, _) = session.write_asset_bytes(path, text.as_bytes(), "Add document");
+            assert!(result.is_success(), "{path}: {result:?}");
+        }
+    });
+    let seed = SEED
+        .replace(GRASS, HIT)
+        .replace(STONE, HIT)
+        .replace(BRIDGE, PLAIN);
+    editor.write_outside(EVENT_PATH, &seed);
+    editor.open_asset(EVENT_PATH);
+    editor.open_panel(CHILD_PARAMETERS);
+    editor.settle("the panel shows the switch", |editor| {
+        editor.shown(PARAMETER) == "surface"
+    });
+
+    editor.type_into(CHILD_PARAMETERS, "surface=1");
+    editor.settle_status("Unsaved changes");
+    editor.click(SAVE);
+    editor.settle_diagnostic(&format!("{PLAIN} cannot take the override 'surface'"));
+    editor.settle_diagnostic("unknown event parameter override");
+    assert_eq!(editor.shown(STATUS), "Unsaved changes");
+    assert_eq!(editor.disk(EVENT_PATH), seed);
+
+    // Once every segment has the parameter, the same override saves.
+    editor.type_into(
+        CASES,
+        &format!("{WET} = {HIT}\nstone = {HIT}\nwater = {HIT}"),
+    );
+    editor.settle("the refusal clears", |editor| {
+        editor.shown(DIAGNOSTICS).is_empty()
+    });
+    editor.click(SAVE);
+    editor.settle_status("Saved");
+    assert!(editor.shown(DIAGNOSTICS).is_empty());
+    let saved = editor.disk(EVENT_PATH);
+    assert!(saved.contains("surface = 1"), "{saved}");
     editor.stop();
 }

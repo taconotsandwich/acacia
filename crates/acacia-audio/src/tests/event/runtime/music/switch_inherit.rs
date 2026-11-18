@@ -131,3 +131,16 @@ fn without_the_option_a_segment_keeps_its_own_parameters() {
     h.tick();
     assert_eq!(h.events.parameter(child, "weight"), Some(0.0));
 }
+
+#[test]
+fn a_segment_refuses_the_start_its_definition_says_it_would() {
+    let mut h = harness();
+    let refusal = segment("grass")
+        .validate_override("ghost", 0.5)
+        .unwrap_err();
+    let mut switch = container(vec![rule(ANY, ANY, MusicSync::NextBeat)]);
+    switch.child.parameters = [("ghost".to_string(), 0.5)].into_iter().collect();
+    let root = begin(&mut h, switching(switch));
+    assert_eq!(h.events.child(root).unwrap(), None);
+    assert_eq!(error_of(&h, root), Some(refusal.to_string()));
+}

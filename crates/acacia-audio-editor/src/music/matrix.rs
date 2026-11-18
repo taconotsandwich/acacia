@@ -7,6 +7,7 @@
 //! writes nothing and waits with its text, and the next edit tries them together.
 
 pub(super) mod order;
+pub(super) mod overrides;
 pub(super) mod rows;
 
 use std::collections::BTreeMap;

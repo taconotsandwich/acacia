@@ -36,6 +36,25 @@ pub(super) fn refuse_cycle(
     Ok(())
 }
 
+impl AudioEventDefinition {
+    /// Whether an event that starts this one may set its parameter `name` to
+    /// `value`. A start that may not is refused, so nothing plays.
+    pub fn validate_override(&self, name: &str, value: f32) -> Result<(), AudioError> {
+        let parameter = self
+            .parameters
+            .iter()
+            .find(|parameter| parameter.name == name)
+            .ok_or_else(|| invalid("unknown event parameter override"))?;
+        if parameter
+            .flags
+            .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
+        {
+            return Err(invalid("event parameter overrides must be local"));
+        }
+        ParameterValue::new(parameter).set(parameter, value)
+    }
+}
+
 impl AudioEvents {
     pub(super) fn start_referenced(
         &mut self,
@@ -68,18 +87,7 @@ impl AudioEvents {
         definition.validate()?;
         super::nested::parameters::validate(source, &definition, source.nested.inherit_parameters)?;
         for (name, value) in parameters {
-            let parameter = definition
-                .parameters
-                .iter()
-                .find(|parameter| &parameter.name == name)
-                .ok_or_else(|| invalid("unknown event parameter override"))?;
-            if parameter
-                .flags
-                .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
-            {
-                return Err(invalid("event parameter overrides must be local"));
-            }
-            ParameterValue::new(parameter).set(parameter, *value)?;
+            definition.validate_override(name, *value)?;
         }
         let prepared = super::nested::storage::PreparedReference::new(
             source,
