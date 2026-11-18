@@ -69,7 +69,9 @@ impl UiPresentationForwarder {
     ///
     /// A canvas that is no longer alive is not presented. A document is
     /// described again only when its canvas mounts a different instance or
-    /// remounts it; otherwise the facts already sent stand.
+    /// remounts it; otherwise the facts already sent stand. A stream that moved
+    /// on is news even when none of its actions are presented: the proxy's
+    /// readers follow the window, and one left behind would read as overrun.
     pub fn forward(&mut self, world: &World) -> Option<UiPresentationForward> {
         let resources = world.resources();
         let canvases = {
@@ -80,11 +82,12 @@ impl UiPresentationForwarder {
             self.sent = Some(canvases.clone());
             canvases
         });
+        let forwarded = self.cursor;
         let (window, actions) = match resources.borrow::<UiActionStream>() {
             Some(stream) => self.actions(&stream),
             None => (UiActionWindow::default(), Vec::new()),
         };
-        (canvases.is_some() || !actions.is_empty()).then_some(UiPresentationForward {
+        (canvases.is_some() || self.cursor != forwarded).then_some(UiPresentationForward {
             canvases,
             window,
             actions,
