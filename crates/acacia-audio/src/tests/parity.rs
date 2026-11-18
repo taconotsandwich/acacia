@@ -202,9 +202,50 @@
 //!   at its mode and decays as authored; `source_graph_modal.rs`:
 //!   `each_mode_rings_at_its_authored_frequency_gain_and_decay`. Differs: the
 //!   modal bank is a source graph node with authored or material modes.
+//!
+//! # Banks and tooling
+//!
+//! - EXISTS, audio memory, streaming and External Sources. `memory.rs`:
+//!   `total_and_category_limits_reject_without_consuming_headroom`;
+//!   `acacia-import`, in `tests/audio_importer/mod.rs`:
+//!   `import_wav_settings_force_streaming`; `event/runtime.rs`:
+//!   `programmer_requests_once_then_plays_the_supplied_clip`.
+//! - PARTIAL, SoundBanks. A25. `banks.rs`:
+//!   `banks_count_shared_allocations_until_the_last_owner_is_released`;
+//!   `banks/residency.rs`:
+//!   `leases_protect_entries_and_defer_unload_until_the_last_release`. Differs:
+//!   a bank is a content group, with no Auto-Defined bank per event.
+//! - MISSING, conversion ShareSets. R50. `acacia-import`, in
+//!   `tests/audio_importer/conversion.rs`:
+//!   `every_encodable_profile_decodes_through_the_runtime`,
+//!   `a_failed_conversion_keeps_the_previous_artifact`.
+//! - MISSING, stream prefetch. R51. `stream/prefetch.rs`:
+//!   `a_prefetched_voice_plays_through_a_throttled_decoder_without_starving`.
+//! - MISSING, localization. R52. `banks`: each language of a line plays from a
+//!   bank of its own; `event/runtime/language.rs`:
+//!   `one_event_plays_the_pcm_of_the_current_language`.
+//! - MISSING, Dynamic Dialogue. R53. `banks`: the arguments pick the hero's
+//!   line or the fallback; `event/runtime/container/dialogue.rs`:
+//!   `the_most_specific_entry_plays_whatever_the_list_order`. Differs: the
+//!   arguments are labeled parameters of the event.
+//! - PARTIAL, profiler. A27, A28 and A29 add the missing UI. Its data, from
+//!   `inspection.rs`:
+//!   `inspection_owns_values_preserves_effect_order_and_does_not_send_commands`;
+//!   `acacia-audio-editor`, in `tests/live/views/profiler.rs`:
+//!   `what_it_shows_is_what_the_game_reported`. Its replay, from
+//!   `command_capture/pcm.rs`:
+//!   `command_capture_replays_voice_and_bus_pcm_pressure_timestamps_and_retirement`;
+//!   `tests/live/views/recording.rs`:
+//!   `a_whole_capture_replays_what_the_game_played`. Its transport, from
+//!   `live_update.rs`:
+//!   `live_update_authentication_runtime_identity_and_queue_errors_preserve_controls`;
+//!   `tests/remote.rs`:
+//!   `a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again`.
 
 use super::*;
 
+#[path = "parity/banks.rs"]
+mod banks;
 #[path = "parity/events.rs"]
 mod events;
 #[path = "parity/game_syncs.rs"]
