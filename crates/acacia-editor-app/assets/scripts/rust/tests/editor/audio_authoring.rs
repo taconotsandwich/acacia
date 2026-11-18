@@ -9,6 +9,7 @@ mod audio_media;
 mod audio_mixer;
 mod audio_monitor;
 mod audio_music;
+mod audio_qualification;
 mod audio_remote;
 mod audio_spatial;
 mod audio_sync;

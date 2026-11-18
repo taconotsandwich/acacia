@@ -3,7 +3,7 @@
 #[path = "audio_monitor/analysis.rs"]
 mod analysis;
 #[path = "audio_monitor/game.rs"]
-mod game;
+pub(super) mod game;
 #[path = "audio_monitor/profiler.rs"]
 mod profiler;
 #[path = "audio_monitor/recording.rs"]

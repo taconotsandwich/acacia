@@ -7,16 +7,16 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use acacia_audio_editor::audio::{
-    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioLiveCaptureHost,
-    AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState,
-    Fade, PlayOptions, VoiceId,
+    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError,
+    AudioLiveCaptureHost, AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer,
+    AudioPlugin, AudioState, Fade, PlayOptions, VoiceId,
 };
 use acacia_audio_editor::live::endpoint_path;
 
 use crate::audio_documents::Documents;
 use crate::*;
 
-pub(super) const RATE: usize = 48_000;
+pub(in crate::audio_authoring) const RATE: usize = 48_000;
 const TOKEN: &str = "12345678901234567890123456789012";
 
 fn shown_canvas(editor: &mut Documents, id: &str) -> acacia_core::Entity {
@@ -49,7 +49,7 @@ pub(super) fn bound_text(editor: &mut Documents, id: &str, binding: &str) -> Str
 }
 
 /// A window on an empty world Play can start from.
-pub(super) fn editor(window: &'static str) -> Documents {
+pub(in crate::audio_authoring) fn editor(window: &'static str) -> Documents {
     let editor = Documents::package_window(window, |_| {});
     // After the services start, which install the default backend of their own.
     editor
@@ -65,10 +65,10 @@ pub(super) fn editor(window: &'static str) -> Documents {
     editor
 }
 
-pub(super) struct Game {
+pub(in crate::audio_authoring) struct Game {
     _app: App,
-    pub(super) state: AudioState,
-    pub(super) mixer: AudioMixer,
+    pub(in crate::audio_authoring) state: AudioState,
+    pub(in crate::audio_authoring) mixer: AudioMixer,
     service: AudioLiveUpdate,
     captures: Option<Captures>,
 }
@@ -106,9 +106,21 @@ impl AudioLiveCaptureHost for Captures {
 
 impl Game {
     /// A game of the project, its service published for the editor to find.
-    pub(super) fn start(project: &Path) -> RefCell<Self> {
+    pub(in crate::audio_authoring) fn start(project: &Path) -> RefCell<Self> {
+        Self::start_on(project, AudioConfig::default())
+    }
+
+    /// The game of [`Self::start`], on the mix of `config`.
+    pub(in crate::audio_authoring) fn start_on(
+        project: &Path,
+        config: AudioConfig,
+    ) -> RefCell<Self> {
         let mut app = App::new();
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
+        app.add_resource(AudioConfig {
+            sample_rate: RATE as u32,
+            ..config
+        });
         app.add_plugin(AudioPlugin::without_output());
         let state = app.world.remove_resource::<AudioState>().unwrap();
         let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
@@ -135,7 +147,7 @@ impl Game {
     }
 
     /// Answer capture edits, keeping the logs where the project's are read from.
-    pub(super) fn keep_captures(&mut self, project: &Path) {
+    pub(in crate::audio_authoring) fn keep_captures(&mut self, project: &Path) {
         self.captures = Some(Captures {
             directory: project.join("caches").join("audio_captures"),
             running: None,
@@ -144,7 +156,7 @@ impl Game {
     }
 
     /// A centered, looping sine whose loop lands on a whole cycle.
-    pub(super) fn tone(&mut self, hz: f32, level: f32) -> VoiceId {
+    pub(in crate::audio_authoring) fn tone(&mut self, hz: f32, level: f32) -> VoiceId {
         self.play_looping(sine(hz, level, RATE / 5).into())
     }
 
@@ -169,12 +181,12 @@ impl Game {
         self.state.play(&clip, &options).unwrap()
     }
 
-    pub(super) fn silence(&mut self, voice: VoiceId) {
+    pub(in crate::audio_authoring) fn silence(&mut self, voice: VoiceId) {
         self.state.stop(voice, Fade::NONE).unwrap();
     }
 
     /// A tenth of a second of the game: its sound, then its service.
-    pub(super) fn frame(&mut self) {
+    pub(in crate::audio_authoring) fn frame(&mut self) {
         self.state.render(RATE / 10).unwrap();
         self.state.reconcile_voices();
         let mut context = AudioLiveContext {

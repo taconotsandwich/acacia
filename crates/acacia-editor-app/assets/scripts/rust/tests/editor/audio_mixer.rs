@@ -46,7 +46,7 @@ fn mixer_editor() -> Documents {
 }
 
 /// Press `id` at `fraction` of its width and let go.
-fn drag(editor: &mut Documents, id: &str, fraction: f32) {
+pub(super) fn drag(editor: &mut Documents, id: &str, fraction: f32) {
     editor.settle(&format!("{id} is shown"), |editor| {
         editor.canvas(id).is_some()
     });

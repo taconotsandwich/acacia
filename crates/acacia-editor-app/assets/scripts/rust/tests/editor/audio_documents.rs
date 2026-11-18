@@ -29,6 +29,8 @@ mod paired;
 mod panels;
 #[path = "audio_documents/picker.rs"]
 mod picker;
+#[path = "audio_documents/workflow.rs"]
+mod workflow;
 
 const MANAGED_WINDOW: &str = "fixture.audio-documents";
 const MANAGED_SOURCE: &str = include_str!("audio_documents/documents_window.cs");

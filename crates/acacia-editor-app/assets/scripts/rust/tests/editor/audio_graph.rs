@@ -16,7 +16,7 @@ mod audition;
 mod authoring;
 
 const WINDOW: &str = "acacia-audio.graph";
-const GRAPH_PATH: &str = "assets/graphs/blank.acaciadata";
+pub(super) const GRAPH_PATH: &str = "assets/graphs/blank.acaciadata";
 const CLIP_PATH: &str = "assets/step.wav";
 
 fn open_window() -> Documents {
@@ -49,7 +49,7 @@ fn graph(editor: &Documents) -> GraphEditorSnapshot {
 }
 
 /// A blank graph, from the window, open in the graph panel.
-fn new_empty_graph(editor: &mut Documents) {
+pub(super) fn new_empty_graph(editor: &mut Documents) {
     editor.type_into("graph-new-name", "blank");
     editor.click("graph-new-empty");
     editor.settle("the window creates the graph", |editor| {
@@ -59,7 +59,7 @@ fn new_empty_graph(editor: &mut Documents) {
 }
 
 /// Add the palette's entry `label` at `position`, as the panel's menu does.
-fn add(editor: &Documents, label: &'static str, position: [f32; 2]) -> NodeId {
+pub(super) fn add(editor: &Documents, label: &'static str, position: [f32; 2]) -> NodeId {
     with_session(editor, move |session| {
         let kind = session
             .graph_node_create_options()
@@ -114,7 +114,7 @@ fn try_connect(
     })
 }
 
-fn connect(editor: &Documents, from: (NodeId, &str), to: (NodeId, &str)) {
+pub(super) fn connect(editor: &Documents, from: (NodeId, &str), to: (NodeId, &str)) {
     let result = try_connect(editor, from, to);
     assert!(result.is_success(), "{result:?}");
 }
@@ -124,7 +124,7 @@ fn property(field: &str) -> String {
 }
 
 /// Set a property from text, as the panel's row does.
-fn set_text(editor: &Documents, node: NodeId, field: &str, value: &str) {
+pub(super) fn set_text(editor: &Documents, node: NodeId, field: &str, value: &str) {
     let (node, property, value) = (node.to_string(), property(field), value.to_owned());
     command(editor, move |session| {
         session
