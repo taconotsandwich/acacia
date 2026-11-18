@@ -2,7 +2,23 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-public enum AudioBankAssetKind : byte { Clip, Event, SourceGraph, Snapshot, LanguageVariants }
+public enum AudioBankAssetKind : byte { Clip, Event, SourceGraph, Snapshot, LanguageVariants, SurfaceMaterial }
+
+/// <summary>How a surface treats sound passing through it and reflecting off it.
+/// Insert it into a bank to keep it resident for the rooms and rays that name it.</summary>
+[AssetCatalogType("acacia.audio.audiosurfacematerial")]
+public sealed class AudioSurfaceMaterialAsset : Asset
+{
+    private readonly AssetServerAssetState _state;
+
+    internal AudioSurfaceMaterialAsset(AssetId id, ulong handle)
+    {
+        Id = id;
+        _state = new AssetServerAssetState(handle);
+    }
+
+    internal ulong Handle => _state.Handle;
+}
 
 public enum AudioCodec : byte { Wav, Vorbis, Opus, Flac, Qoa, Mp3 }
 
@@ -132,6 +148,7 @@ public readonly record struct AudioBank(ulong Id)
             AudioSourceGraphAsset graph => graph.Handle,
             AudioSnapshotAsset snapshot => snapshot.Handle,
             AudioLanguageVariantsAsset language => language.Handle,
+            AudioSurfaceMaterialAsset material => material.Handle,
             _ => throw new ArgumentException("Asset is not an audio bank asset.", nameof(asset)),
         };
         byte[] utf8 = AudioBanks.Name(name);
@@ -148,6 +165,7 @@ public readonly record struct AudioBank(ulong Id)
             : typeof(T) == typeof(AudioSourceGraphAsset) ? AudioBankAssetKind.SourceGraph
             : typeof(T) == typeof(AudioSnapshotAsset) ? AudioBankAssetKind.Snapshot
             : typeof(T) == typeof(AudioLanguageVariantsAsset) ? AudioBankAssetKind.LanguageVariants
+            : typeof(T) == typeof(AudioSurfaceMaterialAsset) ? AudioBankAssetKind.SurfaceMaterial
             : throw new ArgumentException("Type is not an audio bank asset.");
         byte[] utf8 = AudioBanks.Name(name);
         byte* bytes = stackalloc byte[16];
@@ -164,6 +182,7 @@ public readonly record struct AudioBank(ulong Id)
                 AudioBankAssetKind.SourceGraph => new AudioSourceGraphAsset(id, handle),
                 AudioBankAssetKind.Snapshot => new AudioSnapshotAsset(id, handle),
                 AudioBankAssetKind.LanguageVariants => new AudioLanguageVariantsAsset(id, handle),
+                AudioBankAssetKind.SurfaceMaterial => new AudioSurfaceMaterialAsset(id, handle),
                 _ => throw new InvalidOperationException("Unknown bank asset kind."),
             };
             return new AssetHandle<T>(AssetRef<T>.From(id), handle, (T)value);

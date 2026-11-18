@@ -290,12 +290,17 @@ fn a_language_document_reaches_a_surface_material_in_its_closure() {
 }
 
 #[test]
-fn surface_materials_stay_out_of_the_audio_asset_list_but_count_in_their_bank() {
+fn inspection_lists_a_surface_material_with_the_bank_assets() {
     let banks = AudioBanks::default();
     let walls = banks.create("walls").unwrap();
-    let material = AudioBankAsset::SurfaceMaterial(AssetId::new(), Arc::new(surface(0.5)));
-    banks.insert(walls, "wall", material).unwrap();
+    let source = loaded(surface(0.5));
+    banks
+        .insert(walls, "wall", AudioBankAsset::try_from(&source).unwrap())
+        .unwrap();
     let (infos, assets) = banks.inspect();
     assert_eq!(infos[0].asset_count, 1);
-    assert!(assets.is_empty(), "{assets:?}");
+    assert_eq!(assets.len(), 1, "{assets:?}");
+    assert_eq!(assets[0].id, source.id());
+    assert_eq!(assets[0].name, "wall");
+    assert_eq!(assets[0].kind, crate::AudioBankAssetKind::SurfaceMaterial);
 }

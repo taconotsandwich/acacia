@@ -19,6 +19,7 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
         "acacia.audio.audioclip",
         "acacia.audio.audioevent",
         "acacia.audio.audiosnapshot",
+        "acacia.audio.audiosurfacematerial",
         "acacia.video.videoclip",
         "acacia.animation3d.animationclip3d",
         "acacia.animation3d.montage",

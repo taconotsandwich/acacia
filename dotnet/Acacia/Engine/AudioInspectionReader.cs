@@ -58,6 +58,7 @@ internal static class AudioInspectionReader
             "Event" => AudioBankAssetKind.Event,
             "SourceGraph" => AudioBankAssetKind.SourceGraph,
             "Snapshot" => AudioBankAssetKind.Snapshot,
+            "SurfaceMaterial" => AudioBankAssetKind.SurfaceMaterial,
             _ => throw new JsonException("Unknown bank asset kind."),
         }, Text(value, "reference"));
 

@@ -2,9 +2,8 @@ use super::{AudioBankAssetKind, AudioBankInfo, AudioBanks, Registry};
 use crate::AudioBankAssetInspection;
 
 impl AudioBanks {
-    /// Language documents and surface materials are left out of the asset list:
-    /// its readers know the kinds that hold audio. `inspect_language` lists the
-    /// documents, and `AudioBankInfo::asset_count` counts them all.
+    /// Language documents are left out of the asset list: `inspect_language`
+    /// lists them, and `AudioBankInfo::asset_count` counts them with the rest.
     pub(crate) fn inspect(&self) -> (Vec<AudioBankInfo>, Vec<AudioBankAssetInspection>) {
         let registry = self.lock();
         let banks = registry
@@ -12,12 +11,7 @@ impl AudioBanks {
             .iter()
             .map(|(&id, bank)| bank.info(id))
             .collect();
-        let assets = registry.assets_where(|kind| {
-            !matches!(
-                kind,
-                AudioBankAssetKind::LanguageVariants | AudioBankAssetKind::SurfaceMaterial
-            )
-        });
+        let assets = registry.assets_where(|kind| kind != AudioBankAssetKind::LanguageVariants);
         (banks, assets)
     }
 
