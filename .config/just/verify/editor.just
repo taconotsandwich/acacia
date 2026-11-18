@@ -63,6 +63,13 @@ editor-declaration-reload: import-fixture-worker editor-play-child-fixture edito
 editor-workflows: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration -- workflows::
 
+# one session authoring, playing and shipping audio in the real editor
+[group("editor"), group("dev-only-host")]
+[metadata("id=editor.audio-qualification", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+editor-audio-qualification: import-fixture-worker
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-ui --test integration audio_qualification
+
 # editor UX snapshot tests
 [group("editor"), group("dev-only-host")]
 [metadata("id=editor.ux-snapshots", "timeout=600", "host=dev-only-host", "kind=libtest")]
