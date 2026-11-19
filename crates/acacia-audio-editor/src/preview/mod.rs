@@ -7,6 +7,7 @@
 mod audition;
 mod counters;
 mod engine;
+#[cfg(feature = "graph")]
 pub mod graph;
 
 use std::cell::{Cell, RefCell};

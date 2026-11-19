@@ -61,6 +61,7 @@ default	-	-	acacia	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acaci
 default	-	-	acacia-acceptance	-	-	1200	acceptance-executables	none
 default	-	-	acacia-api-desc	-	-	300	none	none
 default	-	-	acacia-api-manifest	-	-	300	none	none
+default	-	-	acacia-audio-editor	test|-p|acacia-audio-editor|--features|graph,timeline	-	600	none	none
 default	-	-	acacia-binary	-	-	300	none	none
 default	-	-	acacia-build	-	-	600	sibling-import-worker	none
 default	-	-	acacia-cloth	test|-p|acacia-cloth|--no-default-features|--features|runtime	-	600	none	none

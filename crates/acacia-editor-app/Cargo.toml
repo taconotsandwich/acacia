@@ -175,6 +175,7 @@ editor-package-acacia-timeline = [
     "acacia-editor?/editor-package-acacia-timeline",
     "acacia-editor-host/editor-package-acacia-timeline",
     "acacia-editor-runtime/editor-package-acacia-timeline",
+    "acacia-audio-editor?/timeline",
 ]
 editor-package-acacia-cameras = [
     "editor-package-acacia-tweening",
@@ -250,6 +251,7 @@ editor-package-acacia-graph = [
     "acacia-editor?/editor-package-acacia-graph",
     "acacia-editor-host/editor-package-acacia-graph",
     "acacia-editor-runtime/editor-package-acacia-graph",
+    "acacia-audio-editor?/graph",
     "dep:acacia-graph-editor",
 ]
 editor-package-acacia-tilemap = [

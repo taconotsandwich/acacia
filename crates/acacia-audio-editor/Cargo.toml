@@ -12,12 +12,21 @@ publish = false
 [package.metadata.cargo-machete]
 ignored = ["acacia-script-rs"]
 
+# The parts that join the editors of other packages, each switched on by that
+# package so an editor without it builds none of it.
+[features]
+# The Audio Graph window and its audition, which the acacia-graph package
+# enables: audio graphs import only with that package.
+graph = ["dep:acacia-graph", "acacia-audio/graph-authoring", "acacia-editor-rs/graph"]
+# The Audio track of the scene timeline, which the acacia-timeline package
+# enables.
+timeline = ["dep:acacia-editor", "acacia-editor/editor-package-acacia-timeline"]
+
 [dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", features = [
     "analysis",
     "authoring",
-    "graph-authoring",
     "wav",
     "vorbis",
     "flac",
@@ -26,10 +35,10 @@ acacia-audio = { path = "../acacia-audio", features = [
     "qoa",
 ] }
 acacia-bindgen = { path = "../acacia-bindgen" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-timeline"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
-acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"] }
-acacia-graph = { path = "../acacia-graph" }
+acacia-editor-rs = { path = "../acacia-editor-rs" }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-loader = { path = "../acacia-loader" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
@@ -43,6 +52,8 @@ toml_edit.workspace = true
 
 [dev-dependencies]
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
+# The play child the live update test drives.
+acacia-editor = { path = "../acacia-editor", default-features = false }
 crossbeam-channel.workspace = true
 tempfile.workspace = true
 

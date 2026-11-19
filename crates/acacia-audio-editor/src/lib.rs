@@ -9,6 +9,7 @@
 pub mod delivery;
 pub mod document;
 pub mod event;
+#[cfg(feature = "graph")]
 pub mod graph;
 pub mod live;
 pub mod media;
@@ -18,6 +19,7 @@ pub mod preview;
 pub mod remote;
 pub mod spatial;
 pub mod sync;
+#[cfg(feature = "timeline")]
 pub mod timeline;
 
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
@@ -77,14 +79,8 @@ impl EditorWindow for AudioWindow {
         hub_button(gui, "audio-new-snapshot", |window, gui| {
             window.create_document(gui, "New Audio Snapshot", event::snapshot_template)
         })?;
-        hub_button(gui, "audio-new-graph", |window, _| {
-            graph::create_graph(window.new_name.trim()).map(|_| ())
-        })?;
-        hub_button(gui, "audio-new-empty-graph", |window, _| {
-            graph::create_empty_graph(window.new_name.trim()).map(|_| ())
-        })?;
+        graph_buttons(gui)?;
         hub_opens::<mixer::AudioMixerWindow>(gui, "audio-open-mixer")?;
-        hub_opens::<graph::AudioGraphWindow>(gui, "audio-open-graph")?;
         hub_opens::<sync::GameSyncWindow>(gui, "audio-open-game-syncs")?;
         hub_opens::<spatial::SpatialWindow>(gui, "audio-open-spatial")?;
         hub_opens::<delivery::AudioDeliveryWindow>(gui, "audio-open-delivery")?;
@@ -173,6 +169,34 @@ fn live_line(live: &LiveLink) -> String {
         Some(LiveStatus::Stalled { .. }) => "The game's audio is not answering.".to_owned(),
         Some(LiveStatus::Refused { message }) => message,
     }
+}
+
+/// The hub's Audio Graph buttons.
+#[cfg(feature = "graph")]
+fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
+    hub_button(gui, "audio-new-graph", |window, _| {
+        graph::create_graph(window.new_name.trim()).map(|_| ())
+    })?;
+    hub_button(gui, "audio-new-empty-graph", |window, _| {
+        graph::create_empty_graph(window.new_name.trim()).map(|_| ())
+    })?;
+    hub_opens::<graph::AudioGraphWindow>(gui, "audio-open-graph")
+}
+
+/// An editor built without the acacia-graph package has no Audio Graph window,
+/// so the hub's graph buttons say why instead.
+#[cfg(not(feature = "graph"))]
+fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
+    for id in [
+        "audio-new-graph",
+        "audio-new-empty-graph",
+        "audio-open-graph",
+    ] {
+        hub_button(gui, id, |_, _| {
+            Err("Audio graphs need an editor built with the Graph package.".to_owned())
+        })?;
+    }
+    Ok(())
 }
 
 /// A hub button that opens the window `W`, or brings it forward.
