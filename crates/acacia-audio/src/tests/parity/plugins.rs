@@ -52,9 +52,10 @@ fn amplitude_at(samples: &[f32], hertz: f64) -> f64 {
 /// The mean amplitude of the `hertz` component over windows short enough that
 /// a pitch within the Harmonizer's own 0.1% still reads at full level.
 fn amplitude_over(samples: &[f32], hertz: f64) -> f64 {
-    let windows = samples.chunks_exact(8_192);
+    let (windows, _) = samples.as_chunks::<8_192>();
     let count = windows.len() as f64;
     windows
+        .iter()
         .map(|window| amplitude_at(window, hertz))
         .sum::<f64>()
         / count
