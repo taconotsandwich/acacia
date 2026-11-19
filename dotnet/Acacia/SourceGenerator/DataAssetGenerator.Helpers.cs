@@ -130,6 +130,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("            DataBridge.RegisterDataType(");
                 sb.AppendLine($"                0x{d.TypeId:X16}UL,");
                 sb.AppendLine($"                \"{GeneratorStrings.LiteralBody(d.SimpleName)}\",");
+                sb.AppendLine($"                typeof({d.CodeQualifiedName}),");
                 sb.AppendLine($"                static () => new {d.CodeQualifiedName}(),");
                 sb.AppendLine("                static (instance, fields) =>");
                 sb.AppendLine("                {");

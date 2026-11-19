@@ -29,6 +29,7 @@ namespace Acacia.Engine
             DataBridge.RegisterDataType(
                 0xE3008782672BD30BUL,
                 "WeaponData",
+                typeof(global::SnapshotData.WeaponData),
                 static () => new global::SnapshotData.WeaponData(),
                 static (instance, fields) =>
                 {

@@ -19,17 +19,33 @@ public static class DataBridge
 
     public static void RegisterEngineDataTypes() => DataRegistration.RegisterAll();
 
+    /// <summary>
+    /// Registers the data type a data file names as <paramref name="typeName"/>. A file
+    /// carries only that short name, so a second, different type under the same name is
+    /// refused rather than allowed to take over the first one's files.
+    /// </summary>
     public static void RegisterDataType(
         ulong typeId,
         string typeName,
+        Type dataType,
         Func<AcaciaData> create,
         Action<AcaciaData, Dictionary<string, object>> populate)
     {
         RuntimeReferenceGuards.RequireName(typeName, nameof(typeName));
+        ArgumentNullException.ThrowIfNull(dataType);
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(populate);
 
+        if (_typesByName.TryGetValue(typeName, out var existing) && existing.TypeId != typeId)
+        {
+            throw new InvalidOperationException(
+                $"Data types '{existing.DataType.FullName}' and '{dataType.FullName}' are both named " +
+                $"'{typeName}'. A data file names its type by that name alone, so rename one of them.");
+        }
+
         var registration = new DataTypeRegistration(
+            typeId,
+            dataType,
             create,
             populate,
             GameplayRegistrationOwner.Resolve(create, populate));
@@ -375,6 +391,8 @@ public static class DataBridge
 #endif
 
     private sealed record DataTypeRegistration(
+        ulong TypeId,
+        Type DataType,
         Func<AcaciaData> Create,
         Action<AcaciaData, Dictionary<string, object>> Populate,
         AssemblyLoadContext? Owner);
