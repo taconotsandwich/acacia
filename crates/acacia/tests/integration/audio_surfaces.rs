@@ -405,7 +405,7 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
                 AudioBankAsset::SurfaceMaterial(reference, material),
             )
             .unwrap();
-        scene.wall_named(0.5, reference.to_string());
+        let wall = scene.wall_named(0.5, reference.to_string());
         let mut playing = scene.play(dc(), true);
         close(playing.loss(), params(THIN));
         close(playing.loss(), params(THIN));
@@ -419,10 +419,40 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
             [] as [String; 0]
         );
 
+        // The wall leases the bank, so the unload waits and the ray still pays
+        // the material.
         banks.unload(bank).unwrap();
+        close(playing.loss(), params(THIN));
+        assert!(banks.info(bank).unwrap().unloading);
+        assert_eq!(
+            playing
+                .scene
+                .app
+                .world
+                .resource::<AudioState>()
+                .room_issues(),
+            [] as [String; 0]
+        );
+
+        // Once the wall names nothing, the unload finishes.
+        playing
+            .scene
+            .app
+            .world
+            .remove_component::<AudioSurface>(wall);
         close(playing.loss(), blocked);
-        close(playing.loss(), blocked);
+        assert!(banks.info(bank).is_err(), "the bank unloaded");
         assert!(version.upgrade().is_none(), "nothing retains the material");
+
+        // Named again, the material is one no bank holds.
+        playing.scene.app.world.add_component(
+            wall,
+            AudioSurface {
+                material: reference.to_string(),
+            },
+        );
+        close(playing.loss(), blocked);
+        close(playing.loss(), blocked);
         assert_eq!(
             playing
                 .scene
