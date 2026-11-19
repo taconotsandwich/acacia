@@ -23,6 +23,7 @@ pub struct VulkanInterop {
     device: ash::Device,
     physical_device: vk::PhysicalDevice,
     api_version: u32,
+    render_queue: (u32, vk::Queue),
     video_decode: Option<(VideoDecodeQueue, vk::Queue)>,
     enabled_extensions: Arc<[&'static CStr]>,
 }
@@ -39,6 +40,7 @@ impl VulkanInterop {
             device: device_owner.raw().clone(),
             physical_device: device_owner.physical_device(),
             api_version: device_owner.api_version(),
+            render_queue: (device_owner.queue_family_index(), device_owner.queue()),
             video_decode: device_owner.video_decode_queue(),
             enabled_extensions: Arc::clone(device_owner.enabled_extensions()),
             owner: Arc::clone(&owner),
@@ -70,6 +72,12 @@ impl VulkanInterop {
     /// commands above it are unavailable even when the physical device reports them.
     pub fn api_version(&self) -> u32 {
         self.api_version
+    }
+
+    /// Queue family of the queue the device renders on. It supports graphics
+    /// and compute, so it also accepts transfer commands.
+    pub fn render_queue_family_index(&self) -> u32 {
+        self.render_queue.0
     }
 
     /// Queue family requested for video decode during logical-device creation.
@@ -107,6 +115,14 @@ impl VulkanInterop {
     pub fn with_video_queue<T>(&self, operation: impl FnOnce(vk::Queue) -> T) -> Option<T> {
         let native = self.owner.as_any().downcast_ref::<VulkanDevice>()?;
         let (_, queue) = self.video_decode?;
+        Some(native.serialized(|| operation(queue)))
+    }
+
+    /// Runs one externally synchronized operation against the rendering queue,
+    /// under the gate that protects the device's own submissions and presents.
+    pub fn with_render_queue<T>(&self, operation: impl FnOnce(vk::Queue) -> T) -> Option<T> {
+        let native = self.owner.as_any().downcast_ref::<VulkanDevice>()?;
+        let (_, queue) = self.render_queue;
         Some(native.serialized(|| operation(queue)))
     }
 }

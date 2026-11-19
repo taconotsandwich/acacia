@@ -93,9 +93,15 @@ fn the_interop_hands_out_the_device_it_was_taken_from() {
         return;
     };
     let expected = device.owner.raw().handle();
+    let render_queue = (device.owner.queue_family_index(), device.owner.queue());
     let owner: Arc<dyn RhiDevice> = Arc::new(device);
     let interop = VulkanInterop::from_rhi(Arc::clone(&owner)).expect("an ash device");
     assert_eq!(interop.device().handle(), expected);
+    assert_eq!(interop.render_queue_family_index(), render_queue.0);
+    assert_eq!(
+        interop.with_render_queue(|queue| queue),
+        Some(render_queue.1)
+    );
     assert!(interop.api_version() >= vk::API_VERSION_1_1);
     let clone = interop.clone();
     drop(owner);
