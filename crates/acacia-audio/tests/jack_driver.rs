@@ -7,7 +7,9 @@ use acacia_audio::{AudioBackend, AudioDeviceKind, AudioDevices};
 use cpal::traits::{DeviceTrait, HostTrait};
 
 #[test]
-#[ignore = "requires an isolated JACK server, or an explicitly absent server"]
+#[ignore = "requires an isolated JACK server, or an explicitly absent server; fails on cpal 0.18.2, \
+            whose JACK host always reports itself available and gives each JACK device both \
+            input and output configs"]
 fn jack_discovery_matches_server_availability_and_device_direction() {
     let available = match std::env::var("ACACIA_JACK_TEST_SERVER").as_deref() {
         Ok("present") => true,

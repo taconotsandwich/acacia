@@ -86,7 +86,9 @@ fn duplex_routes_stereo_through_buffer_changes_and_releases_only_owned_ports() {
 }
 
 #[test]
-#[ignore = "requires the isolated JACK fixture"]
+#[ignore = "requires the isolated JACK fixture; segfaults on libjack 1.9.22, which frees a client \
+            still held when another client opens after a server restart, as \
+            fixtures/jack/native_lifecycle.c reproduces"]
 fn duplex_recovers_after_server_restart_and_sample_rate_change() {
     let _test = SERVER_TEST
         .lock()
@@ -140,7 +142,8 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
 }
 
 #[test]
-#[ignore = "requires the isolated JACK fixture"]
+#[ignore = "requires the isolated JACK fixture; fails on cpal 0.18.2, whose JACK input stream \
+            returns Ok from play() after a server restart invalidated it"]
 fn invalidated_stream_handles_cannot_be_resumed_after_server_restart() {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let _test = SERVER_TEST
@@ -215,7 +218,9 @@ fn invalidated_stream_handles_cannot_be_resumed_after_server_restart() {
 }
 
 #[test]
-#[ignore = "requires the isolated JACK fixture"]
+#[ignore = "requires the isolated JACK fixture; segfaults on libjack 1.9.22, which frees a client \
+            still held when another client opens after a server restart, as \
+            fixtures/jack/native_lifecycle.c reproduces"]
 fn server_restart_during_discovery_keeps_native_stream_drop_safe() {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let _test = SERVER_TEST

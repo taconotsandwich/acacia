@@ -27,7 +27,8 @@ fn assert_released() {
 }
 
 #[test]
-#[ignore = "requires the isolated JACK fixture with --activation-failure"]
+#[ignore = "requires the isolated JACK fixture with --activation-failure; fails on cpal 0.18.2, \
+            which keeps the data callback alive after JACK rejects the client activation"]
 fn rejected_activations_release_callbacks_ports_and_allow_duplex_after_restart() {
     assert_eq!(
         std::env::var("ACACIA_JACK_ACTIVATION_FAULTS").as_deref(),
