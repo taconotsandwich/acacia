@@ -115,4 +115,26 @@ public partial class SourceGeneratorTests
         Assert.Contains("TreeSerializer.ReadDataAsset(ref value, fields);", registration, StringComparison.Ordinal);
         Assert.DoesNotContain("__PopulateNested_", registration, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void DataAssets_RegisterNativelyUnderTheNameTheirFilesCarry()
+    {
+        const string source = """
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                public sealed class Weapon : AcaciaData
+                {
+                    public int Level;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunDataAssetGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+
+        AssertNoErrors(diagnostics, output);
+        string registration = Assert.Single(result.GeneratedSources, g => g.HintName == "DataRegistration.g.cs").SourceText.ToString();
+        Assert.Matches("""ScriptRuntime\.RegisterDataType\(0x[0-9A-F]{16}UL, "Weapon"\);""", registration);
+    }
 }

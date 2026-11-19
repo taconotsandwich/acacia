@@ -115,7 +115,7 @@ namespace Acacia.SourceGenerator
             {
                 if (d.IsAbstract)
                     continue;
-                sb.AppendLine($"            ScriptRuntime.RegisterDataType(0x{d.TypeId:X16}UL, \"{d.FullyQualifiedName}\");");
+                sb.AppendLine($"            ScriptRuntime.RegisterDataType(0x{d.TypeId:X16}UL, \"{GeneratorStrings.LiteralBody(d.SimpleName)}\");");
             }
             sb.AppendLine("        }");
             sb.AppendLine();
