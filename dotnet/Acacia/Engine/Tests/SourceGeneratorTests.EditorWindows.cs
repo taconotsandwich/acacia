@@ -89,7 +89,7 @@ public partial class SourceGeneratorTests
         Assert.Empty(fixture.Errors);
         fixture.Run(declared => Assert.Equal(new[]
         {
-            "window Palette creatable []",
+            "window Palette creatable",
             "declared acme.palette|Palette|General|Right|Single",
             "opens acme.palette|PaletteData|acaciadata|2",
             "opens acme.palette|SwatchData|swatch|-1",
