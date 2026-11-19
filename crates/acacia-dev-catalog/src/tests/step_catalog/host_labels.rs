@@ -2,8 +2,8 @@
 //! earns the label by pinning a native `--target`, or by naming only packages
 //! whose own sources, tests included, test no platform cfg that can tell two
 //! hosts apart; the packages they depend on do not count. A device or adapter
-//! probe ties the result to the host, so an `any` step takes only a tool
-//! probe. It runs after only `any` steps, since a step that consumes a
+//! probe ties the result to the host, so an `any` step takes only tool
+//! probes. It runs after only `any` steps, since a step that consumes a
 //! host-built artifact depends on the host. A step that runs anywhere but
 //! fails this is `per-host`, and one that builds for a wasm32 or
 //! `aarch64-unknown-none` target is `web` or `no-std`. Some steps are labelled
@@ -22,9 +22,9 @@ const PLATFORM_TARGETS: &[(&str, &str)] = &[("wasm32-", "web"), ("aarch64-unknow
 /// first platform cfg, or `None` when it cannot.
 fn host_dependence(step: &CatalogStep, cfgs: &BTreeMap<String, String>) -> Option<String> {
     if let Some(probe) = step
-        .probe
-        .as_deref()
-        .filter(|probe| !TOOL_PROBES.contains(probe))
+        .probes
+        .iter()
+        .find(|probe| !TOOL_PROBES.contains(&probe.as_str()))
     {
         return Some(format!("probe `{probe}` looks for a device"));
     }
@@ -140,9 +140,9 @@ fn a_pinned_target_or_a_tool_probe_keeps_a_step_any() {
         ],
     );
     assert_eq!(host_dependence(&step, &cfgs), None);
-    step.probe = Some("qemu".to_owned());
+    step.probes = vec!["qemu".to_owned()];
     assert_eq!(host_dependence(&step, &cfgs), None);
-    step.probe = Some("gpu-adapter-any".to_owned());
+    step.probes.push("gpu-adapter-any".to_owned());
     assert_eq!(
         host_dependence(&step, &cfgs).as_deref(),
         Some("probe `gpu-adapter-any` looks for a device")

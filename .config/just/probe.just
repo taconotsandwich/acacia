@@ -65,3 +65,15 @@ chrome-for-testing:
 # Ready when qemu-system-aarch64 is on PATH.
 qemu:
     @cargo run -p acacia-dev-probe -- qemu
+
+# Ready when a Docker or Podman engine answers `info`.
+oci-engine:
+    @cargo run -p acacia-dev-probe -- oci-engine
+
+# Ready when kind is on PATH.
+kind:
+    @cargo run -p acacia-dev-probe -- kind
+
+# Ready when kubectl is on PATH.
+kubectl:
+    @cargo run -p acacia-dev-probe -- kubectl

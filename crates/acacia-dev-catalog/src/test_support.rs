@@ -85,7 +85,7 @@ pub fn catalog_step(id: &str, kind: Option<&str>, command: &[&str]) -> CatalogSt
         id: id.to_owned(),
         tiers: Vec::new(),
         host: "any".to_owned(),
-        probe: None,
+        probes: Vec::new(),
         resources: Vec::new(),
         exclusive: false,
         kind: kind.map(str::to_owned),

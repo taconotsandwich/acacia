@@ -78,7 +78,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 "id=fixture.consumer",
                 "timeout=60",
                 "host=macos-aarch64",
-                "probe=macos-gui",
+                "probe=macos-gui,gpu-adapter-hardware",
                 "resource=gpu,ui-session",
                 "kind=libtest",
                 "optional=true",
@@ -112,7 +112,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 id: "fixture.consumer".to_owned(),
                 tiers: owned(&["all", "fast"]),
                 host: "macos-aarch64".to_owned(),
-                probe: Some("macos-gui".to_owned()),
+                probes: owned(&["macos-gui", "gpu-adapter-hardware"]),
                 resources: owned(&["gpu", "ui-session"]),
                 exclusive: true,
                 kind: Some("libtest".to_owned()),
@@ -245,8 +245,12 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
             "host `moon` is not one of",
         ),
         (
-            json!({ "a": metadata(&["id=fixture.step", "host=any", "probe=macos-gui,linux-kde-gui"]) }),
-            "a step names at most one probe",
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "probe=macos-gui,"]) }),
+            "probe lists an empty kind",
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "probe=qemu,qemu"]) }),
+            "probe `qemu` is named twice",
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "resource=gpu,disk"]) }),
@@ -396,10 +400,10 @@ fn a_step_needs_its_probe_session_else_its_host() {
         assert_eq!(step.required_environment(), *host);
     }
     step.host = "linux-x86_64".to_owned();
-    step.probe = Some("gpu-adapter-hardware".to_owned());
+    step.probes = vec!["gpu-adapter-hardware".to_owned()];
     assert_eq!(step.required_environment(), "linux-x86_64");
     for probe in ["linux-kde-gui", "macos-gui"] {
-        step.probe = Some(probe.to_owned());
+        step.probes = vec!["gpu-adapter-hardware".to_owned(), probe.to_owned()];
         assert_eq!(step.required_environment(), probe);
     }
 }

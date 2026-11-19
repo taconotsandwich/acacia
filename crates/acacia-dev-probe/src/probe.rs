@@ -1,7 +1,8 @@
 use std::{
     ffi::OsString,
+    io::ErrorKind,
     path::PathBuf,
-    process::{Command, ExitCode},
+    process::{Command, ExitCode, Output},
     sync::OnceLock,
 };
 
@@ -17,7 +18,29 @@ use crate::ui_session::{linux_kde_session_unavailable, macos_gui_session_unavail
 const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
 const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
 const WINDOWS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID";
-const QEMU: &str = "qemu-system-aarch64";
+const QEMU: Tool = Tool {
+    program: "qemu-system-aarch64",
+    version: &["--version"],
+};
+const KIND: Tool = Tool {
+    program: "kind",
+    version: &["version"],
+};
+// Without --client it also asks a cluster, which the step creates later.
+const KUBECTL: Tool = Tool {
+    program: "kubectl",
+    version: &["version", "--client"],
+};
+/// The engines acacia-cli's server image tests and scripts look for, in the
+/// order build-base-images tries them; each takes whichever answers `info`.
+const OCI_ENGINES: [&str; 2] = ["docker", "podman"];
+
+/// A program a step runs, ready when its version query runs.
+#[derive(Clone, Copy, Debug)]
+struct Tool {
+    program: &'static str,
+    version: &'static [&'static str],
+}
 
 // The step runner reads these statuses; 77 is the automake convention for a
 // test that could not run here.
@@ -54,10 +77,13 @@ enum ProbeKind {
     MacOsGui,
     ChromeForTesting,
     Qemu,
+    OciEngine,
+    Kind,
+    Kubectl,
 }
 
 impl ProbeKind {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 15] = [
         Self::GpuAdapter,
         Self::Av1VideoDecodeQueue,
         Self::AppleHardwareAv1Decoder,
@@ -70,6 +96,9 @@ impl ProbeKind {
         Self::MacOsGui,
         Self::ChromeForTesting,
         Self::Qemu,
+        Self::OciEngine,
+        Self::Kind,
+        Self::Kubectl,
     ];
 
     const fn name(self) -> &'static str {
@@ -86,6 +115,9 @@ impl ProbeKind {
             Self::MacOsGui => "macos-gui",
             Self::ChromeForTesting => "chrome-for-testing",
             Self::Qemu => "qemu",
+            Self::OciEngine => "oci-engine",
+            Self::Kind => "kind",
+            Self::Kubectl => "kubectl",
         }
     }
 
@@ -131,7 +163,14 @@ impl ProbeKind {
             Self::ChromeForTesting => {
                 classify_chrome_for_testing(acacia_chrome_for_testing::chrome_for_testing())
             }
-            Self::Qemu => classify_qemu(Command::new(QEMU).arg("--version").output()),
+            Self::Qemu => tool_preflight(self, QEMU),
+            Self::OciEngine => classify_oci_engines(
+                OCI_ENGINES
+                    .into_iter()
+                    .map(|engine| (engine, Command::new(engine).arg("info").output())),
+            ),
+            Self::Kind => tool_preflight(self, KIND),
+            Self::Kubectl => tool_preflight(self, KUBECTL),
         }
     }
 }
@@ -462,21 +501,74 @@ fn classify_chrome_for_testing(
     }
 }
 
-fn classify_qemu(version: std::io::Result<std::process::Output>) -> CapabilityPreflight {
+fn tool_preflight(kind: ProbeKind, tool: Tool) -> CapabilityPreflight {
+    classify_tool(
+        kind,
+        tool,
+        Command::new(tool.program).args(tool.version).output(),
+    )
+}
+
+/// A tool missing from PATH leaves the host without the capability; one that
+/// is there but does not run is a broken setup.
+fn classify_tool(
+    kind: ProbeKind,
+    tool: Tool,
+    version: std::io::Result<Output>,
+) -> CapabilityPreflight {
+    let (kind, program) = (kind.name(), tool.program);
     match version {
         Ok(output) if output.status.success() => CapabilityPreflight::Ready,
         Ok(output) => CapabilityPreflight::Failed(format!(
-            "qemu capability preflight failed: {QEMU} --version exited with {}",
+            "{kind} capability preflight failed: {program} {} exited with {}",
+            tool.version.join(" "),
             output.status
         )),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            CapabilityPreflight::Unavailable(format!(
-                "required qemu capability is unavailable: {QEMU} is not on PATH"
-            ))
-        }
+        Err(error) if error.kind() == ErrorKind::NotFound => CapabilityPreflight::Unavailable(
+            format!("required {kind} capability is unavailable: {program} is not on PATH"),
+        ),
         Err(error) => CapabilityPreflight::Failed(format!(
-            "qemu capability preflight failed: could not run {QEMU}: {error}"
+            "{kind} capability preflight failed: could not run {program}: {error}"
         )),
+    }
+}
+
+/// Ready once an engine answers `info`. Engines that are not installed, or
+/// whose `info` finds nothing serving them, leave the host without one; an
+/// engine that cannot be started for another reason is a broken setup.
+fn classify_oci_engines(
+    answers: impl IntoIterator<Item = (&'static str, std::io::Result<Output>)>,
+) -> CapabilityPreflight {
+    let mut absent = Vec::new();
+    let mut broken = Vec::new();
+    for (engine, answer) in answers {
+        match answer {
+            Ok(output) if output.status.success() => return CapabilityPreflight::Ready,
+            Ok(output) => {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let said = stderr
+                    .lines()
+                    .rev()
+                    .find(|line| !line.trim().is_empty())
+                    .map_or_else(String::new, |line| format!(": {}", line.trim()));
+                absent.push(format!("{engine} info exited with {}{said}", output.status));
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                absent.push(format!("{engine} is not on PATH"));
+            }
+            Err(error) => broken.push(format!("could not run {engine}: {error}")),
+        }
+    }
+    if broken.is_empty() {
+        CapabilityPreflight::Unavailable(format!(
+            "required oci-engine capability is unavailable: {}",
+            absent.join("; ")
+        ))
+    } else {
+        CapabilityPreflight::Failed(format!(
+            "oci-engine capability preflight failed: {}",
+            broken.join("; ")
+        ))
     }
 }
 

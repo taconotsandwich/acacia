@@ -57,9 +57,9 @@ fn every_discovered_gpu_source_has_one_required_step() {
     let steps = crate::step_catalog::live_catalog_steps()
         .into_iter()
         .filter(|step| {
-            step.probe
-                .as_deref()
-                .is_some_and(|probe| probe.starts_with("gpu-adapter-"))
+            step.probes
+                .iter()
+                .any(|probe| probe.starts_with("gpu-adapter-"))
                 && step.kind.as_deref() == Some("libtest")
         })
         .collect::<Vec<_>>();
@@ -155,8 +155,8 @@ fn every_discovered_gpu_source_has_one_required_step() {
             assert_eq!(ids.len(), 1, "{source} needs one adapter-neutral GPU step");
             let step = steps.iter().find(|step| step.id == ids[0]).unwrap();
             assert_eq!(
-                step.probe.as_deref(),
-                Some("gpu-adapter-any"),
+                step.probes,
+                ["gpu-adapter-any"],
                 "{source} needs an adapter-neutral correctness owner"
             );
         }

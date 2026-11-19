@@ -9,7 +9,7 @@ use super::*;
 /// The resources a step must hold. Tags beyond these, such as
 /// `project-play-build`, come from review, not from the command.
 fn required_resources(step: &CatalogStep) -> BTreeSet<&'static str> {
-    let probe = step.probe.as_deref().unwrap_or_default();
+    let probes = |kinds: &[&str]| kinds.iter().any(|kind| step.needs_probe(kind));
     let requires = |name: &str| step.env.get(name) == Some(&EnvValue::Literal("1".to_owned()));
     let names = |folder: &str| {
         step.command_words()
@@ -23,12 +23,15 @@ fn required_resources(step: &CatalogStep) -> BTreeSet<&'static str> {
         ),
         (
             "gpu",
-            probe.starts_with("gpu-adapter") || requires("ACACIA_REQUIRE_GPU"),
+            step.probes
+                .iter()
+                .any(|probe| probe.starts_with("gpu-adapter"))
+                || requires("ACACIA_REQUIRE_GPU"),
         ),
-        ("ui-session", matches!(probe, "linux-kde-gui" | "macos-gui")),
+        ("ui-session", probes(&["linux-kde-gui", "macos-gui"])),
         (
             "target-device",
-            matches!(probe, "ios-device" | "windows-device") || step.host == "android",
+            probes(&["ios-device", "windows-device"]) || step.host == "android",
         ),
         ("runtime-wasm", names("target/acacia-dev/runtime-wasm32")),
         ("nostd-host", names("target/acacia-dev/nostd-host")),
@@ -70,11 +73,11 @@ fn every_step_holds_the_resources_it_shares() {
 #[test]
 fn a_step_that_shares_a_resource_without_holding_it_is_named() {
     let mut gpu = catalog_step("gpu.capture", Some("libtest"), &["cargo", "test"]);
-    gpu.probe = Some("gpu-adapter-hardware".to_owned());
+    gpu.probes = vec!["gpu-adapter-hardware".to_owned()];
     let mut dotnet = catalog_step("fast.weaver", Some("dotnet"), &["dotnet", "test"]);
     dotnet.resources = vec!["dotnet-output".to_owned()];
     let mut ui = catalog_step("ui-mac.preflight", Some("libtest"), &["cargo", "test"]);
-    ui.probe = Some("macos-gui".to_owned());
+    ui.probes = vec!["macos-gui".to_owned()];
     ui.env.insert(
         "ACACIA_REQUIRE_DOTNET".to_owned(),
         EnvValue::Literal("1".to_owned()),
@@ -102,7 +105,7 @@ fn a_step_that_shares_a_resource_without_holding_it_is_named() {
 /// can disturb: the device rows and the browser's WebAudio and AudioWorklet
 /// run.
 fn must_run_alone(step: &CatalogStep) -> bool {
-    step.probe.as_deref() == Some("audio-output-device")
+    step.needs_probe("audio-output-device")
         || step
             .command_words()
             .iter()
@@ -135,7 +138,7 @@ fn an_audio_output_step_that_runs_beside_others_is_named() {
         Some("libtest"),
         &["cargo", "test"],
     );
-    device.probe = Some("audio-output-device".to_owned());
+    device.probes = vec!["audio-output-device".to_owned()];
     let web = catalog_step(
         "web.audio-output",
         Some("libtest"),
@@ -152,7 +155,7 @@ fn an_audio_output_step_that_runs_beside_others_is_named() {
         Some("libtest"),
         &["cargo", "test"],
     );
-    alone.probe = Some("audio-output-device".to_owned());
+    alone.probes = vec!["audio-output-device".to_owned()];
     alone.exclusive = true;
     let plain = catalog_step("fast.rustfmt", None, &["cargo", "fmt", "--check"]);
 

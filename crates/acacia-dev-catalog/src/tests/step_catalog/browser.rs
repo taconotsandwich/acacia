@@ -32,7 +32,7 @@ fn unprobed(steps: &[CatalogStep]) -> Vec<String> {
         findings.extend(
             browser_steps
                 .into_iter()
-                .filter(|step| step.probe.as_deref() != Some("chrome-for-testing"))
+                .filter(|step| !step.needs_probe("chrome-for-testing"))
                 .map(|step| step.id.clone()),
         );
     }
@@ -56,19 +56,19 @@ fn a_browser_step_without_the_probe_is_named() {
         Some("libtest"),
         &["cargo", "test", "audio_web_output::"],
     );
-    audio.probe = Some("chrome-for-testing".to_owned());
+    audio.probes = vec!["chrome-for-testing".to_owned()];
     let mut managed = catalog_step(
         "web.project-tests-managed",
         Some("libtest"),
         &["cargo", "test", "managed_web_project::managed_cases"],
     );
-    managed.probe = Some("gpu-adapter-hardware".to_owned());
+    managed.probes = vec!["gpu-adapter-hardware".to_owned()];
     let mut server = catalog_step(
         "net.server-images",
         Some("libtest"),
         &["cargo", "test", "server_images::server_images"],
     );
-    server.probe = Some("chrome-for-testing".to_owned());
+    server.probes = vec!["oci-engine".to_owned(), "chrome-for-testing".to_owned()];
     let plain = catalog_step("fast.rustfmt", None, &["cargo", "fmt", "--check"]);
 
     assert_eq!(

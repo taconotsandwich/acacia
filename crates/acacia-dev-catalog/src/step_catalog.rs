@@ -42,7 +42,9 @@ pub struct CatalogStep {
     pub tiers: Vec<String>,
     /// Where it runs: the step runner's host gate.
     pub host: String,
-    pub probe: Option<String>,
+    /// The capabilities it needs, each a `probe::<kind>` recipe the step
+    /// runner checks before it, in order.
+    pub probes: Vec<String>,
     /// What it holds while it runs: steps that share a resource never run at
     /// once.
     pub resources: Vec<String>,
@@ -112,14 +114,23 @@ impl CatalogStep {
         self.command[1..].iter().map(String::as_str).collect()
     }
 
-    /// The environment its evidence needs: a graphical session its probe
+    /// Whether it needs the capability `probe::<kind>` checks.
+    pub fn needs_probe(&self, kind: &str) -> bool {
+        self.probes.iter().any(|probe| probe == kind)
+    }
+
+    /// The environment its evidence needs: a graphical session a probe of it
     /// asks for, else its host, headless when that is `any` or `per-host`.
     pub fn required_environment(&self) -> &'static str {
-        match (self.probe.as_deref(), self.host.as_str()) {
-            (Some("linux-kde-gui"), _) => "linux-kde-gui",
-            (Some("macos-gui"), _) => "macos-gui",
-            (_, "any" | "per-host") => "headless",
-            (_, host) => HOSTS
+        if let Some(session) = ["linux-kde-gui", "macos-gui"]
+            .into_iter()
+            .find(|session| self.needs_probe(session))
+        {
+            return session;
+        }
+        match self.host.as_str() {
+            "any" | "per-host" => "headless",
+            host => HOSTS
                 .iter()
                 .copied()
                 .find(|known| *known == host)
@@ -277,12 +288,17 @@ fn recipe_step(
     if !HOSTS.contains(&host.as_str()) {
         return Err(format!("{what}: host `{host}` is not one of {HOSTS:?}"));
     }
-    let probe = metadata.get("probe").cloned();
-    if probe
-        .as_deref()
-        .is_some_and(|probe| probe.is_empty() || probe.contains(','))
-    {
-        return Err(format!("{what}: a step names at most one probe"));
+    let probes = metadata
+        .get("probe")
+        .map(|kinds| kinds.split(',').map(str::to_owned).collect::<Vec<_>>())
+        .unwrap_or_default();
+    for (index, kind) in probes.iter().enumerate() {
+        if kind.is_empty() {
+            return Err(format!("{what}: probe lists an empty kind"));
+        }
+        if probes[..index].contains(kind) {
+            return Err(format!("{what}: probe `{kind}` is named twice"));
+        }
     }
     let resources = metadata
         .get("resource")
@@ -345,7 +361,7 @@ fn recipe_step(
         id: id.clone(),
         tiers: attributes.groups.clone(),
         host,
-        probe,
+        probes,
         resources,
         exclusive,
         kind,
@@ -429,7 +445,7 @@ fn row_step(row: &Row) -> CatalogStep {
         id: row.id.to_owned(),
         tiers: row.tiers.iter().map(|tier| (*tier).to_owned()).collect(),
         host: row.host.name().to_owned(),
-        probe: row.probe().map(str::to_owned),
+        probes: row.probe().into_iter().map(str::to_owned).collect(),
         resources: row
             .resources()
             .iter()

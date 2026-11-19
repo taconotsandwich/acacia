@@ -347,7 +347,7 @@ impl Reader<'_> {
             id: "cargo".to_owned(),
             tiers: Vec::new(),
             host: "any".to_owned(),
-            probe: None,
+            probes: Vec::new(),
             resources: Vec::new(),
             exclusive: false,
             kind: None,

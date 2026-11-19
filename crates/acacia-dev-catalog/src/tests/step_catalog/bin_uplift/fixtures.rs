@@ -463,7 +463,7 @@ fn a_probe_builds_without_the_steps_environment() {
     )
     .unwrap();
     let mut probed = step("probed", LINUX, &["true"]);
-    probed.probe = Some("tool".to_owned());
+    probed.probes = vec!["tool".to_owned()];
     probed.env.insert(
         "CARGO_INCREMENTAL".to_owned(),
         crate::step_catalog::EnvValue::Literal("0".to_owned()),

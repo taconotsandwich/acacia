@@ -7,7 +7,7 @@ fn args(values: &[&str]) -> Vec<String> {
 fn usage() -> String {
     "usage: acacia-dev-probe <gpu-adapter|av1-video-decode-queue|apple-hardware-av1-decoder|\
      audio-output-device|linux-network-isolation|packed-player-host|ios-device|windows-device|\
-     linux-kde-gui|macos-gui|chrome-for-testing|qemu>"
+     linux-kde-gui|macos-gui|chrome-for-testing|qemu|oci-engine|kind|kubectl>"
         .to_owned()
 }
 
@@ -231,41 +231,106 @@ fn audio_output_probe_controls_capability_availability() {
     assert!(reason.contains("injected missing output device"));
 }
 
-#[test]
-fn qemu_is_unavailable_only_when_it_is_not_on_path() {
-    use std::{
-        io::{Error, ErrorKind},
-        os::unix::process::ExitStatusExt,
-        process::{ExitStatus, Output},
-    };
+fn exited(code: i32, stderr: &str) -> std::process::Output {
+    use std::os::unix::process::ExitStatusExt;
 
-    let output = |code| Output {
-        status: ExitStatus::from_raw(code),
+    std::process::Output {
+        status: std::process::ExitStatus::from_raw(code),
         stdout: Vec::new(),
-        stderr: Vec::new(),
-    };
-    assert_eq!(classify_qemu(Ok(output(0))), CapabilityPreflight::Ready);
-    let CapabilityPreflight::Unavailable(reason) =
-        classify_qemu(Err(Error::from(ErrorKind::NotFound)))
-    else {
-        panic!("a missing qemu-system-aarch64 must be unavailable");
+        stderr: stderr.as_bytes().to_vec(),
+    }
+}
+
+#[test]
+fn a_tool_is_unavailable_only_when_it_is_not_on_path() {
+    use std::io::Error;
+
+    for (kind, tool) in [
+        (ProbeKind::Qemu, QEMU),
+        (ProbeKind::Kind, KIND),
+        (ProbeKind::Kubectl, KUBECTL),
+    ] {
+        let name = kind.name();
+        assert_eq!(
+            classify_tool(kind, tool, Ok(exited(0, ""))),
+            CapabilityPreflight::Ready
+        );
+        let CapabilityPreflight::Unavailable(reason) =
+            classify_tool(kind, tool, Err(Error::from(ErrorKind::NotFound)))
+        else {
+            panic!("a missing {} must be unavailable", tool.program);
+        };
+        assert_eq!(
+            reason,
+            format!(
+                "required {name} capability is unavailable: {} is not on PATH",
+                tool.program
+            )
+        );
+        for broken in [
+            classify_tool(kind, tool, Ok(exited(1 << 8, ""))),
+            classify_tool(kind, tool, Err(Error::from(ErrorKind::PermissionDenied))),
+        ] {
+            let CapabilityPreflight::Failed(reason) = broken else {
+                panic!("a {} that does not run must fail", tool.program);
+            };
+            assert!(
+                reason.starts_with(&format!("{name} capability preflight failed: ")),
+                "{reason}"
+            );
+        }
+    }
+}
+
+#[test]
+fn an_oci_engine_is_ready_once_one_answers_info() {
+    use std::io::Error;
+
+    assert_eq!(
+        classify_oci_engines([
+            ("docker", Err(Error::from(ErrorKind::NotFound))),
+            ("podman", Ok(exited(0, ""))),
+        ]),
+        CapabilityPreflight::Ready
+    );
+    assert_eq!(
+        classify_oci_engines([("docker", Ok(exited(0, ""))), ("podman", Ok(exited(0, "")))]),
+        CapabilityPreflight::Ready
+    );
+}
+
+#[test]
+fn no_running_oci_engine_is_unavailable_with_what_each_said() {
+    use std::io::Error;
+
+    assert_eq!(
+        classify_oci_engines([
+            (
+                "docker",
+                Ok(exited(
+                    1 << 8,
+                    "Client:\nCannot connect to the Docker daemon at unix:///var/run/docker.sock.\n"
+                ))
+            ),
+            ("podman", Err(Error::from(ErrorKind::NotFound))),
+        ]),
+        CapabilityPreflight::Unavailable(
+            "required oci-engine capability is unavailable: docker info exited with exit \
+             status: 1: Cannot connect to the Docker daemon at unix:///var/run/docker.sock.; \
+             podman is not on PATH"
+                .to_owned()
+        )
+    );
+    let CapabilityPreflight::Failed(reason) = classify_oci_engines([
+        ("docker", Err(Error::from(ErrorKind::PermissionDenied))),
+        ("podman", Err(Error::from(ErrorKind::NotFound))),
+    ]) else {
+        panic!("an engine that cannot be started must fail");
     };
     assert!(
-        reason.contains("qemu-system-aarch64 is not on PATH"),
+        reason.starts_with("oci-engine capability preflight failed: could not run docker: "),
         "{reason}"
     );
-    for broken in [
-        classify_qemu(Ok(output(1 << 8))),
-        classify_qemu(Err(Error::from(ErrorKind::PermissionDenied))),
-    ] {
-        let CapabilityPreflight::Failed(reason) = broken else {
-            panic!("a qemu-system-aarch64 that does not run must fail");
-        };
-        assert!(
-            reason.starts_with("qemu capability preflight failed: "),
-            "{reason}"
-        );
-    }
 }
 
 #[test]

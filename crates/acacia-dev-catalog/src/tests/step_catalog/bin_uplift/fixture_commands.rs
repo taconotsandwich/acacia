@@ -180,7 +180,7 @@ fn host_breadth_waits_for_the_compiled_child_it_executes() {
             .iter()
             .any(|id| id == "import.fixture-worker")
     );
-    assert_eq!(host.probe.as_deref(), Some("gpu-adapter-hardware"));
+    assert_eq!(host.probes, ["gpu-adapter-hardware"]);
     assert!(host.resources.iter().any(|resource| resource == "gpu"));
     assert_eq!(
         host.env.get("ACACIA_PLAY_CHILD_PATH"),

@@ -183,7 +183,7 @@ impl Reader<'_> {
         // The step runner runs a step's probes in the step's own slot, but
         // with its own environment: a probe runs once a run, and its result
         // serves every step that names it.
-        for kind in step.probe.iter().flat_map(|probe| probe.split(',')) {
+        for kind in &step.probes {
             self.command(
                 &Command {
                     env: Env::new(),
