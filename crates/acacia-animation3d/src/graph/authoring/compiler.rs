@@ -6,6 +6,7 @@ use acacia_graph::{
     validate_core,
 };
 
+use crate::graph::ANIMATION_GRAPH_DOMAIN_KEY;
 use crate::graph::descriptor::{
     AnimationNodeId, AnimationParameterId, AnimationSlotId, DescriptorCompileError,
     compile_descriptor, encode_animation_graph_descriptor, referenced_assets,
@@ -14,7 +15,7 @@ use crate::graph::node::AnimationGraph;
 
 use super::document;
 use super::keys::{
-    ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_KEY, ANIMATION_GRAPH_DOMAIN_VERSION,
+    ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_VERSION,
     AnimationGraphDescriptorKeys as Keys, animation_graph_domain,
 };
 use super::lower::{LoweredAnimationGraph, lower};

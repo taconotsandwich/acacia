@@ -17,8 +17,8 @@ pub use ik::{
     ik_preview_limit, ik_rows, ik_skeleton, ik_solve, ik_title, is_ik_node,
 };
 pub use keys::{
-    ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_KEY, ANIMATION_GRAPH_DOMAIN_VERSION,
-    AnimationGraphDescriptorKeys, animation_graph_domain,
+    ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys,
+    animation_graph_domain,
 };
 pub use schema::AnimationGraphSchema;
 

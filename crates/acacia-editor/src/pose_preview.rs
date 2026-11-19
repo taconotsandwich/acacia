@@ -25,7 +25,7 @@ use glam::{Mat4, Vec3};
 use uuid::Uuid;
 
 /// The graph domain a preview runs.
-pub use acacia_animation3d::graph::authoring::ANIMATION_GRAPH_DOMAIN_KEY;
+pub use acacia_animation3d::graph::ANIMATION_GRAPH_DOMAIN_KEY;
 
 /// How long opening a preview waits for the graph's imported assets.
 const LOAD_WAIT: Duration = Duration::from_secs(10);

@@ -91,7 +91,6 @@ editor-package-acacia-cloth = [
 editor-package-acacia-animation3d = [
     "dep:acacia-animation3d",
     "dep:acacia-loader",
-    "acacia-animation3d/graph-authoring",
     "acacia-import/acacia-animation3d",
 ]
 editor-package-acacia-timeline = [
@@ -128,6 +127,7 @@ editor-package-acacia-graph = [
     "acacia-import/acacia-graph",
     "dep:acacia-shader",
     "acacia-shader/graph-authoring",
+    "acacia-animation3d?/graph-authoring",
 ]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
