@@ -1,4 +1,4 @@
-use alloc::vec;
+use alloc::{format, vec};
 
 use super::*;
 use crate::binary_manifest::{
