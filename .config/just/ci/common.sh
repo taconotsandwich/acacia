@@ -14,6 +14,8 @@ CI_CACHE_TTL=86400
 # What builds download, kept between runs under $CI_STATE/caches and mounted where each worker
 # looks for it, as containers/fedora/run does. Nothing compiled is kept, so every run builds clean.
 CI_DOWNLOAD_CACHES='{"cargo-registry":"/root/.cargo/registry","cargo-git":"/root/.cargo/git","nuget":"/root/.nuget/packages"}'
+# The manifest types a registry may answer with, so it reports the digest an engine pulls.
+CI_MANIFEST_TYPES=application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.docker.distribution.manifest.v2+json
 
 die() { printf 'acacia-ci: %s\n' "$*" >&2; exit 1; }
 ci() { just --quiet --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-; }

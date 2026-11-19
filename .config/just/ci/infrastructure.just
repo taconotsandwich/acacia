@@ -118,10 +118,13 @@ _service suffix image mount +args:
     engine container inspect "$name"
 
 # Publish an existing host-built worker image and record its immutable digest.
+# Worker images no unfinished run uses leave the registry, the node and the host.
 image local-image:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config
+    exec 9>"$CI_STATE/.infrastructure.lock"
+    flock 9
     info=$(engine image inspect "$1")
     jq -e '.[0] | .Os == "linux" and .Architecture == "amd64"' <<<"$info" >/dev/null || die "worker must be Linux amd64"
     image_id=$(jq -r '.[0].Id | sub("^sha256:"; "")' <<<"$info")
@@ -132,15 +135,61 @@ image local-image:
     export CONTAINERS_REGISTRIES_CONF=$CI_STATE/registries.conf
     engine tag "$image_id" "$repository:$image_id"
     engine push "$repository:$image_id" >&2
-    accept=application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.docker.distribution.manifest.v2+json
-    digest=$(curl -fsSI --max-time 30 -H "Accept: $accept" "http://localhost:$port/v2/acacia-worker/manifests/$image_id" | tr -d '\r' | sed -n 's/^docker-content-digest:[[:space:]]*//Ip')
+    digest=$(curl -fsSI --max-time 30 -H "Accept: $CI_MANIFEST_TYPES" "http://localhost:$port/v2/acacia-worker/manifests/$image_id" | tr -d '\r' | sed -n 's/^docker-content-digest:[[:space:]]*//Ip')
     reference=$repository@$digest
     image_check "$reference"
     engine pull "$reference" >&2
     actual=$(engine image inspect "$reference" | jq -r '.[0].Id | sub("^sha256:"; "")')
     [[ $actual == "$image_id" ]] || die "published image differs from selected image"
     jq -n --arg id "sha256:$image_id" --arg reference "$reference" '{image_id:$id,reference:$reference}' | atomic "$CI_STATE/worker-image.json"
+    ci _prune-images
     cat "$CI_STATE/worker-image.json"
+
+# Runs name their image by digest, and a queued run pulls it only at launch, so the
+# registry keeps every image an unfinished run names. The registry's garbage collection
+# runs under the infrastructure lock that image holds, so no push races it.
+[private]
+_prune-images:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
+    port=$(jq -r .registry_port <<<"$CI_CONFIG")
+    repository=localhost:$port/acacia-worker
+    registry=http://localhost:$port/v2/acacia-worker
+    unfinished=()
+    for spec in "$CI_STATE"/runs/*/input/spec.json; do
+        [[ -f ${spec%/input/spec.json}/cleaned.json ]] || unfinished+=("$spec")
+    done
+    keep=$(jq -n -c --slurpfile current "$CI_STATE/worker-image.json" '[$current[0].reference] + [inputs.image]' "${unfinished[@]}" </dev/null)
+    # image tags each published image with its image ID.
+    tags=$(curl -fsS --max-time 30 "$registry/tags/list" | jq -r '.tags // [] | .[]')
+    kept_ids=
+    for tag in $tags; do
+        digest=$(curl -fsSI --max-time 30 -H "Accept: $CI_MANIFEST_TYPES" "$registry/manifests/$tag" | tr -d '\r' | sed -n 's/^docker-content-digest:[[:space:]]*//Ip')
+        if jq -e --arg reference "$repository@$digest" 'index($reference)' <<<"$keep" >/dev/null; then kept_ids+=$tag$'\n'; continue; fi
+        curl -fsS -X DELETE --max-time 30 "$registry/manifests/$digest" >/dev/null
+    done
+    if ! collected=$(engine exec "$CI_CLUSTER-registry" registry garbage-collect --delete-untagged /etc/distribution/config.yml 2>&1); then
+        printf '%s\n' "$collected" >&2
+        die "registry garbage collection failed"
+    fi
+    # The host holds what image tagged and pulled under the registry's name. Only those
+    # names go, so an image that also carries another name keeps it. Docker deletes an
+    # image with its last tag and podman keeps it under its digest, so each name is checked.
+    ids=$(engine image ls --quiet --no-trunc --filter "reference=$repository" | sort -u)
+    for id in $ids; do
+        grep -qxF "${id#sha256:}" <<<"$kept_ids" && continue
+        names=$(engine image inspect --format '{{{{range .RepoTags}}{{{{println .}}{{{{end}}{{{{range .RepoDigests}}{{{{println .}}{{{{end}}' "$id")
+        for name in $names; do
+            [[ $name == "$repository"[:@]* ]] || continue
+            if engine image inspect "$name" >/dev/null 2>&1; then engine rmi "$name" >&2; fi
+        done
+    done
+    if node_owned; then
+        unused=$(engine exec "$CI_CLUSTER-control-plane" crictl images --output json | jq -r --arg repository "$repository@" --argjson keep "$keep" \
+            '.images[] | select(any(.repoDigests[]; startswith($repository)) and all(.repoDigests[]; . as $digest | $keep | index($digest) == null)) | .id')
+        for id in $unused; do engine exec "$CI_CLUSTER-control-plane" crictl rmi "$id" >&2; done
+    fi
 
 # Print shared-cache settings for containers/fedora/run.
 cache-env:
