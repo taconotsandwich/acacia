@@ -8,7 +8,9 @@ impl super::ImportWatcher {
     }
 
     /// Run the rescan a newly arrived folder asks for, then the imports it
-    /// queues, as ticks between two session calls would.
+    /// queues, as ticks between two session calls would. Only the graph schema
+    /// tests, which need the graph package, use it.
+    #[cfg(feature = "editor-package-acacia-graph")]
     pub(crate) fn run_test_rescan(&mut self, session: &mut acacia_editor::session::EditorSession) {
         self.reconciliation.request();
         self.tick(session);
