@@ -27,6 +27,12 @@ impl<'a> AcaciaDataSource<'a> {
     }
 
     /// The source text, for the types whose domain parsers read text.
+    #[cfg(any(
+        feature = "acacia-audio",
+        feature = "acacia-graph",
+        feature = "acacia-rendering3d",
+        feature = "acacia-tilemap3d"
+    ))]
     pub(crate) fn text(&self) -> &'a str {
         self.text
     }

@@ -148,6 +148,13 @@ isolation-editor-runtime-render-check:
 isolation-editor-runtime-editor-only-lint:
     cargo clippy --no-deps -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor -- -D warnings
 
+# editor and importer lint, tests included, in the editor-only build; the
+# editor runtime's tests need packages that build leaves out
+[group("feature-isolation"), group("dev-only-host")]
+[metadata("id=isolation.editor-only-lint", "timeout=600", "host=dev-only-host")]
+isolation-editor-only-lint:
+    cargo clippy --no-deps -p acacia-editor -p acacia-import --all-targets --no-default-features --features acacia-editor/editor-package-acacia-editor -- -D warnings
+
 # editor-shell render-only check
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-shell-render-check", "timeout=900", "host=dev-only-host")]
