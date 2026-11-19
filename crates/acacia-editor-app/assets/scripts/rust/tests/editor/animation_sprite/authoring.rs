@@ -257,8 +257,21 @@ fn an_edit_can_be_undone_after_the_watcher_reimports_it_but_not_after_a_manual_r
     project.redo();
     assert_eq!(project.source(), edited);
 
+    // A manual reimport clears the history, so undo has nothing to replay.
     assert!(project.reimport_clip());
-    project.undo();
+    let undone = project
+        .thread
+        .handle()
+        .command(|session| session.undo())
+        .unwrap();
+    assert_eq!(
+        (undone.status, undone.message.as_str()),
+        (
+            acacia_editor::session::EditorCommandStatus::NoOp,
+            "Nothing to undo."
+        )
+    );
+    run_until_idle(&mut project.app);
     assert_eq!(project.source(), edited);
     project.finish();
 }
