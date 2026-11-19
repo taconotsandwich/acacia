@@ -545,6 +545,12 @@ impl PlayDomain {
         result
     }
 
+    pub(super) fn refresh_imports(&mut self) -> Result<(), String> {
+        self.backend_mut()?
+            .refresh_imports()
+            .map_err(|error| format!("The running game did not take the new imports: {error}"))
+    }
+
     pub(super) fn stop_for_script_reload(&mut self) -> Result<(), String> {
         let backend = self
             .backend

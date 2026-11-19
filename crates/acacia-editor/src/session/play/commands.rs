@@ -422,6 +422,17 @@ impl EditorSession {
         self.play.reload_active_scripts(&project_root)
     }
 
+    /// Serve the running game the imports published since it entered, so
+    /// whatever they changed loads again in its next frame. Says whether a
+    /// game was running to take them.
+    pub fn refresh_play_imports(&mut self) -> Result<bool, String> {
+        if !self.play_backend_active() {
+            return Ok(false);
+        }
+        self.play.refresh_imports()?;
+        Ok(true)
+    }
+
     pub fn stop_play_for_script_reload(&mut self) -> Result<(), String> {
         let result = self.play.stop_for_script_reload();
         self.workspace.state.forget_running_nodes();

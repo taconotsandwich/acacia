@@ -219,6 +219,11 @@ impl PlayModeBackend for LoopingBackend {
         Ok(progress)
     }
 
+    fn refresh_imports(&mut self) -> Result<(), PlayError> {
+        self.record("refresh_imports");
+        Ok(())
+    }
+
     fn is_active(&self) -> bool {
         self.active
     }
@@ -226,6 +231,36 @@ impl PlayModeBackend for LoopingBackend {
     fn scripts_loaded(&self) -> bool {
         false
     }
+}
+
+/// New imports go to a game that runs, and to nothing else; a backend that
+/// cannot take them says so.
+#[test]
+fn new_imports_reach_only_a_running_game() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(temp.path().join("imports-project"), None).unwrap();
+    let backend = LoopingBackend::default();
+    let calls = Arc::clone(&backend.calls);
+    session.install_play_backend(backend).unwrap();
+    assert_eq!(session.refresh_play_imports(), Ok(false));
+
+    session.enter_play_mode().unwrap();
+    calls.lock().unwrap().clear();
+    assert_eq!(session.refresh_play_imports(), Ok(true));
+    session.exit_play_mode().unwrap();
+    assert_eq!(session.refresh_play_imports(), Ok(false));
+    assert_eq!(*calls.lock().unwrap(), ["refresh_imports", "exit"]);
+
+    session
+        .install_play_backend(LifecycleBackend::recording(&LiveEdits::default()))
+        .unwrap();
+    session.enter_play_mode().unwrap();
+    let error = session.refresh_play_imports().unwrap_err();
+    assert!(
+        error.contains("does not refresh imported assets"),
+        "{error}"
+    );
 }
 
 /// A backend that ticks the game itself is started while Play runs and

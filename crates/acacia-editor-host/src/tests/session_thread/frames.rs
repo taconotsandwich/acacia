@@ -22,6 +22,8 @@ mod files;
 #[cfg(unix)]
 mod play_failure;
 #[cfg(feature = "editor-package-acacia-ui")]
+mod play_imports;
+#[cfg(feature = "editor-package-acacia-ui")]
 mod presentation;
 #[cfg(all(
     feature = "editor-package-acacia-rendering",

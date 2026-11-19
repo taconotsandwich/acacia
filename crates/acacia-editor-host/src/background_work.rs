@@ -414,6 +414,12 @@ impl BackgroundWorkCoordinator {
                 session.push_console_entry(ConsoleEntry::error(error, "assets"));
                 extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
             }
+            // A running game holds the imports it entered with until it is
+            // told the editor published others.
+            if let Err(error) = session.refresh_play_imports() {
+                session.push_console_entry(ConsoleEntry::error(error, "play"));
+                extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
+            }
             thumbnails.clear_renders();
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Assets]);
             render.reset_asset_preview_and_request_all(VIEWPORT_SETTLE_FRAME_REQUESTS);
