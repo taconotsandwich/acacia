@@ -92,7 +92,7 @@ test:
     jq '.images[0].reference="localhost/test:mutable"' "$temporary/published.json" >"$temporary/mutable.json"
     reject ci _approved "$temporary/mutable.json" rust
     record 'staging selects exactly one tested immutable image'
-    jq -n --arg state "$CI_STATE" '{state:$state,owner:"test",cluster:"test",namespace:"acacia-ci",cpus:16,memory_mib:8192,max_runs:2,cache_endpoint:"redis://cache:6379",kubeconfig:($state+"/kubeconfig")}' >"$CI_STATE/config.json"
+    jq -n --arg state "$CI_STATE" '{state:$state,owner:"test",cluster:"test",namespace:"acacia-ci",registry_port:5055,node_image:("kindest/node@sha256:"+("a"*64)),workers:2,worker_cpus:8,worker_memory_mib:4096,worker_disk_mib:12288,cache_endpoint:"redis://cache:6666",kubeconfig:($state+"/kubeconfig")}' >"$CI_STATE/config.json"
     jq -n --arg reference "localhost/worker@sha256:$hash" '{reference:$reference}' >"$CI_STATE/worker-image.json"
     spec=$(ci _capture --root "$root" --cpus 2 --memory-mib 512 --command bash -c 'printf "stdout evidence\n"; printf "stderr evidence\n" >&2; exit 7')
     name=$(jq -r .id <<<"$spec")
@@ -131,15 +131,21 @@ test:
     record 'ordinary exit 124 is not confused with the worker deadline'
     check jq -e '.tiers == ["any","host","dev-only-host","linux","web","no-std"] and .skip_tiers == []' <<<"$spec"
     record 'a capture without a tier selects every tier a Linux worker runs'
-    check jq -e '.cpus == 8 and .memory_mib == 4096' <<<"$spec"
-    record 'a submission without a budget asks for 8 CPUs and 4 GiB'
+    check jq -e '.cpus == 8 and .memory_mib == 4096 and .disk_mib == 12288' <<<"$spec"
+    record 'a submission without a size takes the saved worker size'
     shared=$(ci _capture --root "$root" --tier host --skip-tier any --snapshot-of "$name" --command true)
     check jq -e --argjson first "$spec" '.tiers == ["host"] and .skip_tiers == ["any"] and .source == $first.source' <<<"$shared"
     check test "$CI_STATE/runs/$name/input/source.tar" -ef "$CI_STATE/runs/$(jq -r .id <<<"$shared")/input/source.tar"
     record 'a later tier skips the earlier ones and shares their snapshot'
-    settings=$(jq -r '.recipes.up.body[] | map(strings) | join("")' "$temporary/recipes.json" | sed -n "s/^ *settings='\(.*\)'$/\1/p")
-    check jq -e --argjson spec "$spec" '.cpus >= .max_runs * $spec.cpus and .memory_mib >= .max_runs * $spec.memory_mib' <<<"$settings"
-    record 'the default cluster holds max_runs default submissions side by side'
+    check jq -e '.workers == 2 and .worker_cpus == 8 and .worker_memory_mib == 4096 and .worker_disk_mib == 16384' <<<"$(ACACIA_CI_STATE=$temporary/unset ci _settings)"
+    record 'the CI starts with 2 workers of 8 CPUs, 4 GiB and 16 GiB of disk'
+    check jq -e '.workers == 4 and .worker_cpus == 6 and .worker_memory_mib == 3072 and .worker_disk_mib == 20480 and .owner == "test"' \
+        <<<"$(ci _settings --workers 4 --cpus 6 --memory-mib 3072 --disk-mib 20480)"
+    reject ci _settings --cluster other
+    reject ci _settings --registry-port 5056
+    reject ci _settings --workers 0
+    reject ci _settings --max-runs 2
+    record 'the worker count and size change after setup, the cluster does not'
     cat >"$root/justfile" <<'JUST'
     set positional-arguments
     plan *args:

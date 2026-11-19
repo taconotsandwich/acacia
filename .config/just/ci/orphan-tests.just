@@ -8,7 +8,7 @@ _test-orphans:
     export ACACIA_CI_STATE=$temporary/state CI_ORPHAN_FIXTURE=$temporary
     CI_STATE=$ACACIA_CI_STATE
     mkdir -p "$temporary/bin" "$CI_STATE/runs/worker/input" "$CI_STATE/runs/worker/results"
-    jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture"}' >"$CI_STATE/config.json"
+    jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",workers:1,worker_cpus:1,worker_memory_mib:1024,worker_disk_mib:1024}' >"$CI_STATE/config.json"
     jq -n '{id:"worker",backend:"kubernetes"}' >"$CI_STATE/runs/worker/input/spec.json"
     fixture_input worker kubernetes
     printf '{}\n' >"$CI_STATE/runs/worker/submitted.json"

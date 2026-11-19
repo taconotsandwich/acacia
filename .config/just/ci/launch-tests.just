@@ -12,7 +12,7 @@ _test-launch:
     }
     trap 'stop_coordinator; rm -rf "$temporary"' EXIT
     mkdir -p "$temporary/bin" "$CI_STATE" "$CI_LAUNCH_FIXTURE"
-    jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",cpus:1,memory_mib:1024,max_runs:1}' >"$CI_STATE/config.json"
+    jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",workers:1,worker_cpus:1,worker_memory_mib:1024,worker_disk_mib:1024}' >"$CI_STATE/config.json"
     cat >"$temporary/bin/kubectl" <<'SH'
     #!/usr/bin/env bash
     set -eu
@@ -161,7 +161,7 @@ _test-launch:
     ci collect exhausted >/dev/null
     ci cleanup exhausted >/dev/null
     check test "$(ci _available unrelated 1 1024)" = true
-    jq '.cpus=2 | .memory_mib=2048 | .max_runs=2' "$CI_STATE/config.json" | atomic "$CI_STATE/config.json"
+    jq '.workers=2' "$CI_STATE/config.json" | atomic "$CI_STATE/config.json"
     for name in stalled accepted-stall; do
         fixture "$name" "$name"
         jq '.backend="container" | .submission_deadline=2' "$CI_STATE/runs/$name/input/spec.json" | atomic "$CI_STATE/runs/$name/input/spec.json"

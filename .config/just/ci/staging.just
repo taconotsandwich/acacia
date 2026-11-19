@@ -24,7 +24,7 @@ _stage-reserve receipt variant root:
     receipt=$1; root=$3
     image=$(ci _approved "$receipt" "$2")
     # Reserve the server, verifier, and verifier slot as one admission unit.
-    jq -e '.cpus >= 2 and .memory_mib >= 1536 and .max_runs >= 1' <<<"$CI_CONFIG" >/dev/null || die "staging needs 2 CPUs, 1536 MiB and one verifier slot"
+    ((CI_CPUS >= 2 && CI_MEMORY_MIB >= 1536 && CI_WORKERS >= 1)) || die "staging needs 2 CPUs, 1536 MiB and one verifier slot"
     name=$(identity stage); directory=$CI_STATE/stages/$name
     exec 8>"$CI_STATE/.admission.lock"
     flock 8

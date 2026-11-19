@@ -2,6 +2,7 @@
 # --backend kubernetes|container, --tier NAME, --only FILTER, --artifact PATH,
 # --cpus N, --memory-mib N, --disk-mib N, --output-mib N, --deadline SECONDS,
 # --submission-deadline SECONDS, --iterations N, --cache-prefix PREFIX, --command ARGV...
+# --cpus, --memory-mib and --disk-mib default to the worker size saved by up.
 # Without --command, each tier runs in its own worker, every tier a Linux worker runs when
 # none is given. The workers share one snapshot, and a step in several tiers runs only in
 # the first one given. Prints each run's spec.
@@ -41,7 +42,8 @@ _capture *args:
     source "$ACACIA_CI_RECIPES/common.sh"
     config
     root=$PWD; mode=commit; revision=HEAD; snapshot_of=
-    spec='{"schema":1,"backend":"kubernetes","cpus":8,"memory_mib":4096,"disk_mib":16384,"output_mib":64,"deadline":1800,"iterations":1,"cache_prefix":"acacia-ci","tiers":[],"skip_tiers":[],"only":[],"artifacts":[],"command":null}'
+    spec=$(jq -c '{schema:1,backend:"kubernetes",cpus:.worker_cpus,memory_mib:.worker_memory_mib,disk_mib:.worker_disk_mib,output_mib:64,deadline:1800,iterations:1,
+        cache_prefix:"acacia-ci",tiers:[],skip_tiers:[],only:[],artifacts:[],command:null}' <<<"$CI_CONFIG")
     image=
     [[ ! -f $CI_STATE/worker-image.json ]] || image=$(jq -r .reference "$CI_STATE/worker-image.json")
     name=$(identity)
@@ -69,7 +71,7 @@ _capture *args:
     image_check "$image"; name_check "$name"
     [[ $mode == commit || $mode == worktree ]] || die "source must be commit or worktree"
     jq -e --argjson config "$CI_CONFIG" '.backend == "kubernetes" or .backend == "container"' <<<"$spec" >/dev/null || die "unknown backend"
-    jq -e --argjson config "$CI_CONFIG" '.cpus <= $config.cpus and .memory_mib <= $config.memory_mib' <<<"$spec" >/dev/null || die "worker exceeds configured resources"
+    jq -e --argjson cpus "$CI_CPUS" --argjson memory "$CI_MEMORY_MIB" '.cpus <= $cpus and .memory_mib <= $memory' <<<"$spec" >/dev/null || die "worker exceeds configured resources"
     jq -e '.output_mib <= .disk_mib' <<<"$spec" >/dev/null || die "output reservation exceeds the disk budget"
     mkdir -p "$CI_STATE/runs"
     directory=$CI_STATE/runs/$name

@@ -47,7 +47,7 @@ _test-evidence:
         export ACACIA_CI_STATE=$temporary/$1/state CI_EVIDENCE_FIXTURE=$temporary/$1 CI_EVIDENCE_MODE=normal CI_EVIDENCE_FAULT=none
         CI_STATE=$ACACIA_CI_STATE
         mkdir -p "$CI_STATE"
-        atomic "$CI_STATE/config.json" jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",cpus:1,memory_mib:1024,max_runs:1}'
+        atomic "$CI_STATE/config.json" jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",workers:1,worker_cpus:1,worker_memory_mib:1024,worker_disk_mib:1024}'
         fixture_input worker "${2:-container}"
         fixture_result worker
         directory=$CI_STATE/runs/worker

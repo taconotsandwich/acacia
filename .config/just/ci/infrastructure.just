@@ -1,8 +1,9 @@
-# Options: --cluster NAME, --registry-port PORT, --cpus N, --memory-mib N,
-# --max-runs N, --node-image DIGEST. ACACIA_KIND selects the Kind executable.
-# The default budget holds two default workers side by side; raise --cpus,
-# --memory-mib and --max-runs together for more.
-# Start the dedicated Kind cluster, registry and Kvrocks cache. Saved settings win.
+# Options: --workers N, --cpus N, --memory-mib N and --disk-mib N size the workers: how many
+# run side by side, and the CPUs, memory and disk each one gets. They start at 2 workers of
+# 8 CPUs, 4096 MiB and 16384 MiB of disk, are saved, and any later up changes them.
+# --cluster NAME, --registry-port PORT and --node-image DIGEST are fixed at the first up.
+# ACACIA_KIND selects the Kind executable.
+# Start the dedicated Kind cluster, registry and Kvrocks cache, sized for the saved workers.
 # Docker without user-namespace mapping, such as rootful docker or Docker Desktop's
 # WSL integration, leaves the results workers write owned by root and readable
 # only by root, so the CI runs as root there.
@@ -12,33 +13,24 @@ up *args:
     mkdir -p "$CI_STATE"
     exec 9>"$CI_STATE/.infrastructure.lock"
     flock 9
+    settings=$(ci _settings "$@")
     if [[ ! -f $CI_STATE/config.json ]]; then
-        settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"cpus":16,"memory_mib":8192,"max_runs":2,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6"}'
-        while (($#)); do
-            case $1 in
-                --cluster|--node-image) key=${1#--}; key=${key//-/_}; settings=$(jq -c --arg key "$key" --arg value "${2:?}" '.[$key]=$value' <<<"$settings"); shift 2 ;;
-                --registry-port|--cpus|--memory-mib|--max-runs)
-                    positive "$1" "${2:?}"; key=${1#--}; key=${key//-/_}
-                    settings=$(jq -c --arg key "$key" --argjson value "$2" '.[$key]=$value' <<<"$settings"); shift 2 ;;
-                *) die "unknown up option: $1" ;;
-            esac
-        done
-        name_check "$(jq -r .cluster <<<"$settings")"
-        image_check "$(jq -r .node_image <<<"$settings")"
-        jq -e '.memory_mib >= 512 and .registry_port >= 1024 and .registry_port <= 65535' <<<"$settings" >/dev/null || die "invalid memory budget or registry port"
         binary=${ACACIA_KIND:-$(type -P kind || true)}
         [[ -x $binary ]] || die "kind is not installed; set ACACIA_KIND to its executable"
-        jq --arg owner "$(tr -d - </proc/sys/kernel/random/uuid)" --arg state "$CI_STATE" --arg kind "$(realpath "$binary")" \
-            '. + {owner:$owner, state:$state, kind:$kind, kubeconfig:($state + "/kubeconfig")}' <<<"$settings" | atomic "$CI_STATE/config.json"
+        settings=$(jq --arg owner "$(tr -d - </proc/sys/kernel/random/uuid)" --arg state "$CI_STATE" --arg kind "$(realpath "$binary")" \
+            '. + {owner:$owner, state:$state, kind:$kind, kubeconfig:($state + "/kubeconfig")}' <<<"$settings")
     fi
+    printf '%s\n' "$settings" | atomic "$CI_STATE/config.json"
     config
     if ! node_owned; then
         jq '{kind:"Cluster", apiVersion:"kind.x-k8s.io/v1alpha4", nodes:[{role:"control-plane", image:.node_image, extraMounts:[{hostPath:.state, containerPath:"/acacia-ci"}]}]}' <<<"$CI_CONFIG" | atomic "$CI_STATE/kind.json"
         kind create cluster --name "$CI_CLUSTER" --config "$CI_STATE/kind.json" --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" --wait 180s >&2
     fi
     # Docker changes a memory limit only with its swap limit; twice the memory is either engine's default for a new container.
-    memory=$(jq '.memory_mib+2048' <<<"$CI_CONFIG")
-    engine update --cpus "$(jq '.cpus+2' <<<"$CI_CONFIG")" --memory "${memory}m" --memory-swap "$((2*memory))m" "$CI_CLUSTER-control-plane" >&2
+    memory=$((CI_MEMORY_MIB+2048))
+    # The engines refuse a CPU limit above the host's count, which workers filling the host would ask for.
+    cpus=$((CI_CPUS+2)); (( cpus <= $(nproc) )) || cpus=$(nproc)
+    engine update --cpus "$cpus" --memory "${memory}m" --memory-swap "$((2*memory))m" "$CI_CLUSTER-control-plane" >&2
     port=$(jq -r .registry_port <<<"$CI_CONFIG")
     ci _service registry docker.io/library/registry@sha256:21078ecfcba8a0cd7e1a384f75b3509899661dd21823bf1da21b5a4674aaceb9 "$CI_STATE/registry:/var/lib/registry" --publish "127.0.0.1:$port:5000" -- >/dev/null
     # Kvrocks keeps the compiled crates on disk, so the cache outgrows memory. The block cache fits the
@@ -53,7 +45,8 @@ up *args:
     engine exec "$CI_CLUSTER-control-plane" mkdir -p "$path"
     printf '[host."http://%s-registry:5000"]\n  capabilities = ["pull", "resolve"]\n' "$CI_CLUSTER" | engine exec -i "$CI_CLUSTER-control-plane" cp /dev/stdin "$path/hosts.toml"
     jq -n --arg name "$CI_NAMESPACE" --arg owner "$CI_OWNER" '{apiVersion:"v1",kind:"Namespace",metadata:{name:$name,labels:{"acacia.ci.owner":$owner}}}' | kube apply -f - >&2
-    jq '{apiVersion:"v1",kind:"ResourceQuota",metadata:{name:"workers",namespace:.namespace},spec:{hard:{"requests.cpu":(.cpus|tostring),"limits.cpu":(.cpus|tostring),"requests.memory":"\(.memory_mib)Mi","limits.memory":"\(.memory_mib)Mi",pods:(.max_runs|tostring)}}}' <<<"$CI_CONFIG" | kube apply -f - >&2
+    jq -n --arg namespace "$CI_NAMESPACE" --arg cpus "$CI_CPUS" --arg memory "${CI_MEMORY_MIB}Mi" --arg pods "$CI_WORKERS" \
+        '{apiVersion:"v1",kind:"ResourceQuota",metadata:{name:"workers",namespace:$namespace},spec:{hard:{"requests.cpu":$cpus,"limits.cpu":$cpus,"requests.memory":$memory,"limits.memory":$memory,pods:$pods}}}' | kube apply -f - >&2
     for attempt in {1..30}; do
         engine exec "$CI_CLUSTER-cache" redis-cli -p 6666 ping >&2 && break
         ((attempt < 30)) || die "the cache never answered"
@@ -68,6 +61,32 @@ up *args:
     flock -u 9
     ci _start
     printf '%s\n' "$CI_CONFIG"
+
+# Print the saved settings with the options applied, or the defaults before the first up.
+[private]
+_settings *args:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    initialized=false
+    settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6","workers":2,"worker_cpus":8,"worker_memory_mib":4096,"worker_disk_mib":16384}'
+    if [[ -f $CI_STATE/config.json ]]; then settings=$(cat "$CI_STATE/config.json"); initialized=true; fi
+    while (($#)); do
+        case $1 in
+            --cluster|--node-image)
+                ! $initialized || die "$1 is fixed once the CI is up"
+                key=${1#--}; key=${key//-/_}; settings=$(jq -c --arg key "$key" --arg value "${2:?}" '.[$key]=$value' <<<"$settings"); shift 2 ;;
+            --registry-port|--workers|--cpus|--memory-mib|--disk-mib)
+                [[ $1 != --registry-port ]] || ! $initialized || die "$1 is fixed once the CI is up"
+                positive "$1" "${2:?}"; key=${1#--}; key=${key//-/_}
+                [[ $key == registry_port || $key == workers ]] || key=worker_$key
+                settings=$(jq -c --arg key "$key" --argjson value "$2" '.[$key]=$value' <<<"$settings"); shift 2 ;;
+            *) die "unknown up option: $1" ;;
+        esac
+    done
+    name_check "$(jq -r .cluster <<<"$settings")"
+    image_check "$(jq -r .node_image <<<"$settings")"
+    jq -e '.worker_memory_mib >= 512 and .registry_port >= 1024 and .registry_port <= 65535' <<<"$settings" >/dev/null || die "invalid worker memory or registry port"
+    printf '%s\n' "$settings"
 
 [private]
 _service suffix image mount +args:

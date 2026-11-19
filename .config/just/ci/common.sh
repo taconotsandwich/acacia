@@ -51,6 +51,10 @@ config() {
     CI_OWNER=$(jq -r .owner <<<"$CI_CONFIG")
     CI_CLUSTER=$(jq -r .cluster <<<"$CI_CONFIG")
     CI_NAMESPACE=$(jq -r .namespace <<<"$CI_CONFIG")
+    # The cluster's budget holds every worker at its saved size side by side.
+    local budget
+    budget=$(jq -r '[.workers, .workers * .worker_cpus, .workers * .worker_memory_mib] | @tsv' <<<"$CI_CONFIG")
+    read -r CI_WORKERS CI_CPUS CI_MEMORY_MIB <<<"$budget"
 }
 host() {
     if [[ ${ACACIA_HOST_SUPERVISED:-0} == 1 ]]; then command "$@"

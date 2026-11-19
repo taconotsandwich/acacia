@@ -14,7 +14,7 @@ _test-controller:
     }
     trap cleanup EXIT
     mkdir -p "$temporary/bin" "$CI_STATE" "$CI_CONTROL_FIXTURE"
-    atomic "$CI_STATE/config.json" jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",cpus:4,memory_mib:4096,max_runs:4}'
+    atomic "$CI_STATE/config.json" jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",workers:4,worker_cpus:1,worker_memory_mib:1024,worker_disk_mib:1024}'
     cat >"$temporary/bin/engine-stub" <<'SH'
     #!/usr/bin/env bash
     set -eu

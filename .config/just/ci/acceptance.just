@@ -72,7 +72,7 @@ verify *args:
     # CPU budget, so the detached coordinator must serialize both backends.
     queued=()
     for backend in kubernetes container kubernetes; do
-        queued+=("$(submit --backend "$backend" --cpus "$(jq -r .cpus <<<"$CI_CONFIG")" --command bash -c 'printf "queued worker\n"; sleep 8')")
+        queued+=("$(submit --backend "$backend" --cpus "$CI_CPUS" --command bash -c 'printf "queued worker\n"; sleep 8')")
     done
     ci drain
     windows='[]'

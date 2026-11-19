@@ -10,7 +10,7 @@ _test-stage-recovery:
     mkdir -p "$temporary/bin" "$temporary/source" "$CI_STATE" "$CI_STAGE_FIXTURE"
     git init --quiet --template= "$temporary/source"
     git -C "$temporary/source" -c user.name=fixture -c user.email=fixture@example.invalid commit --quiet --allow-empty -m fixture
-    atomic "$CI_STATE/config.json" jq -n '{owner:"fixture",cluster:"fixture",namespace:"workers",kubeconfig:"fixture",cpus:4,memory_mib:4096,max_runs:2}'
+    atomic "$CI_STATE/config.json" jq -n '{owner:"fixture",cluster:"fixture",namespace:"workers",kubeconfig:"fixture",workers:2,worker_cpus:2,worker_memory_mib:2048,worker_disk_mib:1024}'
     atomic "$CI_STATE/worker-image.json" jq -n '{reference:("worker@sha256:"+("a"*64))}'
     atomic "$temporary/published.json" jq -n '{complete:true,platform:"linux/amd64",revision:("a"*40),images:[{variant:"rust",passed:true,reference:("server@sha256:"+("a"*64)),image_id:("sha256:"+("b"*64))}]}'
     cat >"$temporary/bin/mv" <<'SH'

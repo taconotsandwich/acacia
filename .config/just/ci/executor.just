@@ -47,7 +47,7 @@ _available name cpus memory:
             count=$((count+1))
         fi
     done
-    if ((count < $(jq -r .max_runs <<<"$CI_CONFIG") && cpu + $2 <= $(jq -r .cpus <<<"$CI_CONFIG") && memory + $3 <= $(jq -r .memory_mib <<<"$CI_CONFIG"))); then echo true; else echo false; fi
+    if ((count < CI_WORKERS && cpu + $2 <= CI_CPUS && memory + $3 <= CI_MEMORY_MIB)); then echo true; else echo false; fi
 
 [private]
 _job run:
