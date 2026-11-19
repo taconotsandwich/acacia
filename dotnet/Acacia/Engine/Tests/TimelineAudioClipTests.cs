@@ -55,13 +55,20 @@ public sealed class TimelineAudioClipTests : IDisposable
     }
 
     [Fact]
-    public void EmptySoundReference_Throws()
+    public void EmptySoundReference_PlaysNothingAndLeavesTheTrackPlaying()
     {
+        // A clip made in the editor has no sound until one is picked.
         var track = AudioTrack("music");
-        track.AddClip(new TimelineAudioClip(new TimelineClipId("cue"), 0f, 1f, AssetRef<AudioClipAsset>.Empty));
+        track.AddClip(new TimelineAudioClip(new TimelineClipId("new"), 0f, 1f, AssetRef<AudioClipAsset>.Empty));
+        track.AddClip(Sound("cue", 1f, 1f));
         var player = Playing(new[] { track }, 4f);
 
-        Assert.Throws<InvalidOperationException>(() => player.Tick(0.1f));
+        player.Tick(0.5f);
+        Assert.Empty(_output.Voices);
+
+        player.Tick(0.75f);
+        var voice = Assert.Single(_output.Voices);
+        Assert.Equal(0.25f, voice.StartTime);
     }
 
     [Fact]

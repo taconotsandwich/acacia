@@ -12,7 +12,8 @@ namespace Acacia.Engine.Timeline;
 /// <remarks>
 /// <para>
 /// A sound that failed to load or is missing throws when its clip would start instead of being
-/// ignored. A clip that exits before its sound loads never starts.
+/// ignored. A clip that exits before its sound loads never starts. A clip with no sound yet, as
+/// a new clip has until one is picked, plays nothing.
 /// </para>
 /// <para>
 /// The player exits a clip when the head leaves it and on stop, finish, disable, destroy and a
@@ -99,8 +100,9 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
     public void OnClipEnter(TimelineEvaluationContext context, TimelineClip clip)
     {
         var audioClip = RequireAudioClip(clip);
+        // Not entered, so it has nothing to start or to stop.
         if (audioClip.Sound.IsEmpty)
-            throw new InvalidOperationException("Timeline audio clip requires a sound asset.");
+            return;
         var target = ResolveTarget(context);
         if (target.Inner.Bits == 0)
             throw new InvalidOperationException("Timeline audio clip target is empty.");

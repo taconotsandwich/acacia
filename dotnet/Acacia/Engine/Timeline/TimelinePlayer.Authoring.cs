@@ -55,7 +55,7 @@ public partial class TimelinePlayer
     public IReadOnlyList<TimelineValidationDiagnostic> StartDiagnostics { get; private set; } =
         Array.Empty<TimelineValidationDiagnostic>();
 
-    // Unit tests capture start errors here instead of calling the native log.
+    // Unit tests capture the errors the player logs here instead of calling the native log.
     private static Action<string> s_errorSink = LogError;
 
     internal static void SetErrorSinkForTests(Action<string>? errorSink) =>

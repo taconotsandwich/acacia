@@ -145,6 +145,34 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     }
 
     [Fact]
+    public void UpdateLogsASoundThatDidNotLoadToTheConsoleAndPlaysOn()
+    {
+        var errors = new List<string>();
+        TimelinePlayer.SetErrorSinkForTests(errors.Add);
+        try
+        {
+            _loader.Fail(Door, AssetState.Failed, "decoder rejected the file");
+            var player = Player(Cue("door", 0.5f, Door), Cue("wind", 1f, Wind));
+            player.Play();
+
+            // What Update runs once it finds the player alive.
+            player.TickLoggingFailures(0.75f);
+            var error = Assert.Single(errors);
+            Assert.Contains(Door.ToString(), error);
+            Assert.Contains("decoder rejected the file", error);
+            Assert.Equal(0.75f, player.CurrentTime);
+
+            player.TickLoggingFailures(0.75f);
+            Assert.Single(errors);
+            Assert.Equal((Speaker, Wind, 0.5f), Assert.Single(_starts));
+        }
+        finally
+        {
+            TimelinePlayer.SetErrorSinkForTests(null);
+        }
+    }
+
+    [Fact]
     public void ReplacingTheTimeline_ReleasesTheOldSoundsAfterLoadingTheNewOnes()
     {
         var player = Player(Cue("door", 0f, Door), Cue("wind", 1f, Wind));

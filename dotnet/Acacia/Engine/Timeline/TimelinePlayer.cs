@@ -216,7 +216,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     // Lifecycle
     // -----------------------------------------------------------------
 
-    /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="Tick"/>.</summary>
+    /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="TickLoggingFailures"/>.</summary>
     public void Update()
     {
         if (State == PlaybackState.Playing && Entity.Inner.Bits != 0 && !IsAlive)
@@ -224,7 +224,29 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             Stop();
             return;
         }
-        Tick(Time.DeltaTime);
+        TickLoggingFailures(Time.DeltaTime);
+    }
+
+    /// <summary>
+    /// <see cref="Tick"/>, logging what its callbacks threw to the console. A tick commits its
+    /// playback whatever they throw, so a person sees there why the timeline went quiet, rather
+    /// than the script host writing it to stderr. An engine access error still goes to the host.
+    /// </summary>
+    internal void TickLoggingFailures(float deltaTime)
+    {
+        try
+        {
+            Tick(deltaTime);
+        }
+        catch (AggregateException failures)
+        {
+            foreach (var failure in failures.InnerExceptions)
+                s_errorSink($"TimelinePlayer on {Entity}: {failure}");
+        }
+        catch (Exception failure) when (failure is not EngineAccessException)
+        {
+            s_errorSink($"TimelinePlayer on {Entity}: {failure}");
+        }
     }
 
     /// <summary>
