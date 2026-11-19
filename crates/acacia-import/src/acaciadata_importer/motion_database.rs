@@ -140,10 +140,11 @@ impl TypedDataImporter for MotionDatabaseImporter {
 
 #[cfg(feature = "acacia-animation3d")]
 fn read_source(source: AcaciaDataSource<'_>) -> Result<MotionDatabaseSource, AssetRegistryError> {
+    let path = source.path();
     let source: MotionDatabaseSource = source.deserialize()?;
     source
         .validate_header()
-        .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
+        .map_err(|error| AssetRegistryError::Import(format!("{path}: {error}")))?;
     Ok(source)
 }
 

@@ -21,7 +21,7 @@ impl<'a> AcaciaDataSource<'a> {
     }
 
     /// The source path, for the types that report errors against it.
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(any(feature = "acacia-audio", feature = "acacia-animation3d"))]
     pub(super) fn path(&self) -> &'a str {
         self.path
     }
