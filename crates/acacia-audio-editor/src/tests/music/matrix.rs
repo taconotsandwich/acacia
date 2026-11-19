@@ -5,8 +5,6 @@
 mod engine;
 #[path = "matrix/order.rs"]
 mod order;
-#[path = "matrix/overrides.rs"]
-mod overrides;
 #[path = "matrix/rows.rs"]
 mod rows;
 

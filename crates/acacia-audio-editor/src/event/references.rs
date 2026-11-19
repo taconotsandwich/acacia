@@ -1,6 +1,6 @@
-//! What an event starts when it plays, and whether that ever comes back to it.
-//! The runtime refuses such a start only when it happens; saving refuses it
-//! first, with the runtime's own limits.
+//! What an event starts when it plays, whether that ever comes back to it, and
+//! whether it takes what the event sets on it. The runtime refuses such a start
+//! only when it happens; saving refuses it first, with the runtime's own rules.
 
 use std::collections::HashMap;
 
@@ -15,6 +15,7 @@ use super::EVENT_DATA_TYPE;
 const DEEPEST: usize = 16;
 
 document_check!(EVENT_DATA_TYPE, check_references);
+document_check!(EVENT_DATA_TYPE, check_child_overrides);
 
 fn check_references(text: &str) -> Vec<Diagnostic> {
     // A document that does not read is the general check's to report.
@@ -23,6 +24,20 @@ fn check_references(text: &str) -> Vec<Diagnostic> {
     };
     reference_problem(&checked_path(), &event, &load_event)
         .map(|problem| Diagnostic::error(Some("instrument"), problem))
+        .into_iter()
+        .collect()
+}
+
+/// The overrides the event sets on the events it starts, by the definition's
+/// own check, which import holds it to as well.
+fn check_child_overrides(text: &str) -> Vec<Diagnostic> {
+    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
+        return Vec::new();
+    };
+    event
+        .validate_child_overrides(|reference| load_event(reference).map(|(_, event)| event))
+        .err()
+        .map(|error| Diagnostic::error(None, error.to_string()))
         .into_iter()
         .collect()
 }
@@ -41,7 +56,7 @@ pub(crate) fn referenced_asset(reference: &str) -> Result<Option<AssetInfo>, Str
 
 /// The event document a reference names, with the path that identifies it
 /// whichever way it is referred to. Anything else starts nothing further.
-pub(crate) fn load_event(reference: &str) -> Option<(String, AudioEventDefinition)> {
+fn load_event(reference: &str) -> Option<(String, AudioEventDefinition)> {
     let asset = referenced_asset(reference).ok()??;
     if !asset.path.ends_with(".acaciadata") {
         return None;

@@ -34,6 +34,15 @@ pub(super) fn importers() -> Vec<Arc<dyn TypedDataImporter>> {
 trait AudioDocument: Asset + Serialize + DeserializeOwned {
     fn check(&self) -> Result<(), AudioError>;
 
+    /// Check it against the events it starts, as they imported. `load` finds
+    /// the event a reference names.
+    fn check_started(
+        &self,
+        _load: impl Fn(&str) -> Option<AudioEventDefinition>,
+    ) -> Result<(), AudioError> {
+        Ok(())
+    }
+
     /// The asset references it holds, which bake to asset IDs.
     fn references_mut(&mut self) -> Vec<&mut String> {
         Vec::new()
@@ -43,6 +52,13 @@ trait AudioDocument: Asset + Serialize + DeserializeOwned {
 impl AudioDocument for AudioEventDefinition {
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
+    }
+
+    fn check_started(
+        &self,
+        load: impl Fn(&str) -> Option<AudioEventDefinition>,
+    ) -> Result<(), AudioError> {
+        self.validate_child_overrides(load)
     }
 
     fn references_mut(&mut self) -> Vec<&mut String> {
@@ -120,6 +136,9 @@ impl<T: AudioDocument> TypedDataImporter for DocumentImporter<T> {
         source: AcaciaDataSource<'_>,
     ) -> Result<ImportResult, AssetRegistryError> {
         let mut document = read_document::<T>(&source)?;
+        document
+            .check_started(|reference| imported_event(request, reference))
+            .map_err(|error| validation_error(source.path(), error))?;
         let fields = named_references(source.text());
         for reference in document.references_mut() {
             let id = resolved_reference(request, field_of(&fields, reference), reference)?;
@@ -141,6 +160,14 @@ fn read_document<T: AudioDocument>(source: &AcaciaDataSource<'_>) -> Result<T, A
         .check()
         .map_err(|error| validation_error(source.path(), error))?;
     Ok(document)
+}
+
+/// The event `reference` names, as it imported. One not imported yet, or that
+/// is no event, is left to the checks of references.
+fn imported_event(request: &ImportExecuteRequest, reference: &str) -> Option<AudioEventDefinition> {
+    let id = request.resolve_asset_reference(reference)?;
+    let bytes = request.read_asset_dependency(id).ok()?;
+    AudioEventDefinition::from_value(acacia_binary::binary_value::decode(&bytes).ok()?).ok()
 }
 
 /// A parse failure on the field it names, or the bare error of a source that

@@ -50,12 +50,19 @@ pub struct MusicSwitchContainer {
 
 impl MusicSwitchContainer {
     pub(super) fn references(&self) -> Vec<&str> {
+        let mut references = self.started();
+        references.extend(self.stingers.references());
+        references
+    }
+
+    /// The events it starts with its child options: its cases, its default and
+    /// the bridges of its rules.
+    pub(super) fn started(&self) -> Vec<&str> {
         self.cases
             .iter()
             .map(|case| case.event.as_str())
             .chain(self.default_event.as_deref())
             .chain(self.rules.iter().filter_map(|rule| rule.bridge.as_deref()))
-            .chain(self.stingers.references())
             .collect()
     }
 

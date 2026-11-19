@@ -563,5 +563,7 @@ fn sprite_animation_clip_names_the_frame_whose_sprite_is_no_asset() {
 }
 
 #[cfg(feature = "acacia-audio")]
+mod audio_children;
+#[cfg(feature = "acacia-audio")]
 #[path = "audio.rs"]
 mod audio_documents;

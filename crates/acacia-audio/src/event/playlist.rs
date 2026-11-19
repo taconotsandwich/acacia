@@ -110,10 +110,16 @@ pub struct MusicPlaylist {
 
 impl MusicPlaylist {
     pub(super) fn references(&self) -> Vec<&str> {
-        let mut references = Vec::new();
-        self.root.collect(&mut references);
+        let mut references = self.segments();
         references.extend(self.stingers.references());
         references
+    }
+
+    /// The events it starts with its child options: every segment, in order.
+    pub(super) fn segments(&self) -> Vec<&str> {
+        let mut segments = Vec::new();
+        self.root.collect(&mut segments);
+        segments
     }
 
     pub(super) fn references_mut(&mut self) -> Vec<&mut String> {
