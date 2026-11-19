@@ -174,22 +174,18 @@ fn write_log(path: &Path, log: &AudioCommandCaptureLog) -> std::io::Result<()> {
     std::fs::rename(&draft, path)
 }
 
-/// Replace the file whole, readable by this user alone where the platform can
-/// say so, so that no reader sees half of it and no other user sees the token.
+/// Replace the file whole, readable by this user alone, so that no reader sees
+/// half of it and no other user sees the token. The draft is closed before the
+/// rename, which Windows refuses while it is open.
 fn publish(path: &Path, endpoint: &Endpoint<'_>) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let draft = path.with_extension(format!("{}.tmp", std::process::id()));
     let _ = std::fs::remove_file(&draft);
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let written = options.open(&draft).and_then(|mut file| {
-        file.write_all(&serde_json::to_vec(endpoint)?)?;
-        std::fs::rename(&draft, path)
-    });
+    let written = acacia_paths::create_private_file(&draft)
+        .and_then(|mut file| file.write_all(&serde_json::to_vec(endpoint)?))
+        .and_then(|()| std::fs::rename(&draft, path));
     if written.is_err() {
         let _ = std::fs::remove_file(&draft);
     }

@@ -1,6 +1,9 @@
 pub mod bundle;
 pub mod install;
+mod private_file;
 pub mod runtime;
+
+pub use private_file::create_private_file;
 
 use std::path::{Path, PathBuf};
 
