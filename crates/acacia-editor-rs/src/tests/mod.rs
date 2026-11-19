@@ -213,6 +213,7 @@ fn nested_contexts_restore_after_panics_and_are_unavailable_on_other_threads() {
     assert!(EditorContext::current().is_err());
     assert!(outer.invoke("test", serde_json::Value::Null).is_err());
 }
+mod action_reads;
 mod commands;
 mod curve;
 mod gizmos;

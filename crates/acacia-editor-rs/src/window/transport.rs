@@ -142,35 +142,32 @@ impl Windows {
             let Some(entry) = self.get(&id) else {
                 continue;
             };
-            let result: Result<(), String> = (|| {
-                if entry.gui.canvas.replace(canvas) != canvas {
-                    entry.gui.cursor.set(0);
-                }
-                if canvas == 0 {
-                    return Err("The editor UI canvas is not mounted".into());
-                }
-                let bytes: Vec<u8> = serde_json::from_value(self.context.transport(
-                    crate::native::HostRequest::Presentation {
-                        owner: crate::native::GuiTarget::Window { id: id.clone() },
-                        instance: entry.handle.instance(),
-                        canvas,
-                        operation: crate::native::PresentationOperation::ReadActions {
-                            cursor: entry.gui.cursor.get(),
+            if entry.gui.canvas.replace(canvas) != canvas {
+                entry.gui.cursor.set(None);
+            }
+            if canvas == 0 {
+                self.record(&entry, Err("The editor UI canvas is not mounted".into()));
+                continue;
+            }
+            let failures = crate::gui::read_actions(
+                &entry.gui,
+                |cursor| {
+                    serde_json::from_value(self.context.transport(
+                        crate::native::HostRequest::Presentation {
+                            owner: crate::native::GuiTarget::Window { id: id.clone() },
+                            instance: entry.handle.instance(),
+                            canvas,
+                            operation: crate::native::PresentationOperation::ReadActions { cursor },
                         },
-                    },
-                )?)
-                .map_err(|error| error.to_string())?;
-                let (cursor, actions) = crate::gui::actions(&bytes)?;
-                entry.gui.cursor.set(cursor);
-                for action in actions {
-                    if !self.current(&entry) || entry.gui.canvas.get() != canvas {
-                        break;
-                    }
-                    self.with_code(&entry, |code| code.action(action))?;
-                }
-                Ok(())
-            })();
-            self.record(&entry, result);
+                    )?)
+                    .map_err(|error| error.to_string())
+                },
+                || self.current(&entry) && entry.gui.canvas.get() == canvas,
+                |action| self.with_code(&entry, |code| code.action(action)),
+            );
+            for failure in failures {
+                self.record(&entry, Err(failure));
+            }
         }
         Ok(())
     }
