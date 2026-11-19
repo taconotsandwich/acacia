@@ -275,10 +275,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "state::tests::architecture::world_document_naming_is_split_from_state_facade",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/catalog/mod.rs",
-        "catalog::tests::catalog_hash_includes_server_runtime_features",
-    ),
-    (
         "crates/acacia-engine-packages/src/tests/tests_catalog.rs",
         "tests::engine_package_crate_root_is_a_facade_over_focused_modules",
     ),
@@ -417,50 +413,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-scripting-ffi/src/tests/systems/reentry.rs",
         "systems::tests::reentry::sequential_dispatch_is_split_from_systems_root",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::broken_module_reports_span",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::import_error_spans_map_into_imported_asset",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::import_resolves_against_provider_map",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::public_shader_abi_digest_is_nonzero",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::public_shader_namespace_is_reserved_for_engine_modules",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::public_shader_struct_layouts_match_runtime_buffers",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::public_surface_and_lighting_modules_compose_into_project_shader",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::unknown_public_module_has_specific_diagnostic",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::unresolved_import_is_a_clear_error",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::valid_module_passes",
-    ),
-    (
-        "crates/acacia-shader-aot/src/tests/project/mod.rs",
-        "project::tests::validation_error_reports_span",
     ),
     (
         "crates/acacia-shader/src/tests/graph_compiler/mod.rs",
