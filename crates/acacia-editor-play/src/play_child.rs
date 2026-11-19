@@ -233,6 +233,10 @@ impl PlayModeBackend for PlayChild {
         }
     }
 
+    fn refresh_imports(&mut self) -> Result<(), PlayError> {
+        self.proxy_mut()?.refresh_imports()
+    }
+
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         if let Some(child) = &mut self.child {
             child.set_present(present.clone())?;

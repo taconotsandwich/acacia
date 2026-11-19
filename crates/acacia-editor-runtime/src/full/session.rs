@@ -1,4 +1,5 @@
 use std::ops::{Deref, DerefMut};
+use std::path::PathBuf;
 
 use acacia_app::{App, ShutdownFailure};
 use acacia_core::Entity;
@@ -15,6 +16,8 @@ pub(super) struct PlaySession {
     /// What an inspection request names to mean this session.
     pub(super) id: PlaySessionId,
     pub(super) app: OwnedApp,
+    /// The project the session entered, whose imports it serves.
+    pub(super) project_root: PathBuf,
     pub(super) node_id: Uuid,
     pub(super) node_name: String,
     pub(super) entities: Vec<Entity>,

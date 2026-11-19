@@ -205,6 +205,11 @@ impl PlayModeBackend for RecordingBackend {
         })
     }
 
+    fn refresh_imports(&mut self) -> Result<(), PlayError> {
+        self.record("refresh_imports()");
+        Ok(())
+    }
+
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let PresentTarget {
             ring_path,

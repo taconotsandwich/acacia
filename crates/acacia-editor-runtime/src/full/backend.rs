@@ -11,7 +11,7 @@ use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
 use super::{
     RuntimePlayBackend, input, live_world, logs, navmesh, node_hierarchy, offscreen_render,
-    script_command, script_reload, ui_bridge, world_node,
+    project_config, script_command, script_reload, ui_bridge, world_node,
 };
 
 impl PlayModeBackend for RuntimePlayBackend {
@@ -245,6 +245,15 @@ impl PlayModeBackend for RuntimePlayBackend {
             self.session = None;
         }
         result
+    }
+
+    /// Mount the import generation the editor published last. The asset
+    /// server compares it with the one it served, so the game's next frame
+    /// loads again whatever changed and loses whatever went away.
+    fn refresh_imports(&mut self) -> Result<(), PlayError> {
+        self.ensure_drivable()?;
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        project_config::mount_project_imports(&mut session.app, &session.project_root)
     }
 
     fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {

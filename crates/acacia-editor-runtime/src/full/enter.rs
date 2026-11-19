@@ -354,6 +354,7 @@ impl RuntimePlayBackend {
         self.session = Some(PlaySession {
             id: PlaySessionId::fresh(),
             app,
+            project_root: project_root.to_path_buf(),
             node_id: load.node_id,
             node_name: load.node_name,
             entities: load.all_entities,

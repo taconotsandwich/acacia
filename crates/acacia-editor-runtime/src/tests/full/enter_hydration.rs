@@ -109,73 +109,15 @@ fn enter_reports_the_player_settings_target_frame_rate() {
     );
 }
 
-/// The bytes an import writes for `markup`. Play mounts the compiled document
-/// the importer staged, so the fixture stages exactly that.
-fn compiled_ui_document(markup: &str) -> Vec<u8> {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
-        .expect("the engine's own authoring surface merges");
-    acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", markup, &manifest)
-        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
-        .to_bytes()
-}
-
 #[test]
 fn enter_hydrates_ui_documents_for_live_play_snapshots() {
+    use super::import_refresh::{compiled_ui_document, publish_ui_document};
+
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-ui"], "");
     let asset_id = AssetId::new();
-    let ui_dir = project.path().join("assets/ui");
-    std::fs::create_dir_all(&ui_dir).unwrap();
     let markup = "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>";
-    std::fs::write(ui_dir.join("hud.html"), markup).unwrap();
-    let target = acacia_asset::ImportTarget::default();
-    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
-    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-        "schema = 1\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"acacia.uicore.compileduidocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
-    ))
-    .unwrap();
-    let savepoint = write.begin_savepoint().unwrap();
-    let staged = savepoint.output_dir().join(format!("{asset_id}.uidocdata"));
-    std::fs::write(&staged, compiled_ui_document(markup)).unwrap();
-    let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
-    let output = prepared.outputs().next().unwrap();
-    let object_sha256 = output.object_sha256().clone();
-    write
-        .manifest_mut(&target)
-        .upsert(acacia_asset::ImportRecord {
-            action: acacia_asset::ImportActionIdentity::new(
-                acacia_asset::ImportPrimaryInput::new(
-                    asset_id,
-                    acacia_asset::AssetKey::project("assets/ui/hud.html").unwrap(),
-                    acacia_asset::hash_file(&ui_dir.join("hud.html")).unwrap(),
-                )
-                .unwrap(),
-                Vec::new(),
-                Vec::new(),
-                acacia_asset::ImporterSettings::empty(),
-                target.clone(),
-                acacia_asset::ImporterActionIdentity::new(
-                    "ui-document",
-                    "v1",
-                    "v1",
-                    "acacia-ui",
-                    "acacia-test-engine",
-                    acacia_asset::ImporterImplementation::BuiltIn,
-                )
-                .unwrap(),
-            )
-            .unwrap(),
-            outputs: vec![acacia_asset::ManifestOutput {
-                asset_id,
-                subasset: None,
-                type_name: "acacia.uicore.compileduidocument".to_string(),
-                object_sha256,
-                dependencies: Vec::new(),
-            }],
-        })
-        .unwrap();
-    write.publish_savepoint(prepared).unwrap();
-    write.commit().unwrap();
+    publish_ui_document(project.path(), asset_id, markup);
 
     let world = ui_canvas_world(asset_id);
     let mut backend = RuntimePlayBackend::new();

@@ -386,6 +386,10 @@ impl PlayModeBackend for IpcPlayBackend {
         }
     }
 
+    fn refresh_imports(&mut self) -> Result<(), PlayError> {
+        self.ack(Request::RefreshImports)
+    }
+
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         self.ack(Request::SetPresent { present })
     }

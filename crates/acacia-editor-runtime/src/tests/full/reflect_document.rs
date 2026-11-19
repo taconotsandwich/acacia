@@ -79,23 +79,6 @@ fn publish(project: &Path, id: AssetId, text: &str) {
     write.commit().unwrap();
 }
 
-/// Mount the project's imports again, which is how a changed file reaches a
-/// running app. Play itself mounts once, on entering.
-fn mount_again(backend: &mut RuntimePlayBackend, project: &Path) {
-    acacia_loader::development::mount_project_imports(
-        backend
-            .session
-            .as_mut()
-            .unwrap()
-            .app
-            .world
-            .resource_mut::<acacia_loader::AssetServer>(),
-        Arc::new(ProjectImportStore::open(project).unwrap()),
-        ImportTarget::editor(),
-    )
-    .unwrap();
-}
-
 fn step_until(backend: &mut RuntimePlayBackend, what: &str, done: impl Fn(&AudioState) -> bool) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {
@@ -125,19 +108,39 @@ fn play_reads_the_imported_file_and_holds_the_last_good_one() {
     backend.enter(&two_root_world(), project.path()).unwrap();
     step_until(&mut backend, "the file is read", |audio| is_at(audio, -6.0));
 
+    // A published import alone changes nothing in a running game: Play
+    // mounted the generation it entered with.
+    publish(project.path(), id, &file(-9.0));
+    for _ in 0..10 {
+        backend.step(1).unwrap();
+    }
+    let audio = backend
+        .session
+        .as_ref()
+        .unwrap()
+        .app
+        .world
+        .resource::<AudioState>();
+    assert!(is_at(&audio, -6.0), "{:?}", audio.reflection_settings());
+    drop(audio);
+    backend.refresh_imports().unwrap();
+    step_until(&mut backend, "the refreshed file is read", |audio| {
+        is_at(audio, -9.0)
+    });
+
     publish(project.path(), id, INVALID);
-    mount_again(&mut backend, project.path());
+    backend.refresh_imports().unwrap();
     step_until(&mut backend, "the refusal is said", |audio| {
         audio
             .reflection_settings_issue()
             .is_some_and(|issue| issue.contains("max_order: must be between 1 and 4"))
     });
     step_until(&mut backend, "the settings stay", |audio| {
-        is_at(audio, -6.0)
+        is_at(audio, -9.0)
     });
 
     publish(project.path(), id, &file(-12.0));
-    mount_again(&mut backend, project.path());
+    backend.refresh_imports().unwrap();
     step_until(&mut backend, "the fixed file is read", |audio| {
         is_at(audio, -12.0) && audio.reflection_settings_issue().is_none()
     });
@@ -161,7 +164,7 @@ fn play_starts_on_the_defaults_when_the_file_is_invalid_and_recovers_when_it_is_
     });
 
     publish(project.path(), id, &file(-6.0));
-    mount_again(&mut backend, project.path());
+    backend.refresh_imports().unwrap();
     step_until(&mut backend, "the fixed file is read", |audio| {
         is_at(audio, -6.0) && audio.reflection_settings_issue().is_none()
     });

@@ -288,6 +288,12 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
+    fn refresh_imports(&mut self) -> Result<(), PlayError> {
+        let result = self.backend.refresh_imports();
+        self.note("refresh_imports()".to_owned(), ack(&result));
+        result
+    }
+
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let call = format!(
             "set_present({}x{} @ {})",

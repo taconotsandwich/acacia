@@ -163,6 +163,7 @@ fn every_method() -> Vec<Request> {
         Request::DuplicateNodes {
             ids: vec![minimal_node().id],
         },
+        Request::RefreshImports,
         Request::Shutdown,
     ]
 }
@@ -194,6 +195,7 @@ fn every_method_reaches_the_backend_with_its_arguments() {
             "set_present(/rings/demo, generation 4, 640x360, scale 1.5)",
             "delete_nodes([00000000-0000-0000-00c0-ffee00000002])",
             "duplicate_nodes([00000000-0000-0000-00c0-ffee00000002])",
+            "refresh_imports()",
         ],
         "every mutating call must arrive once, in order, with its arguments"
     );
@@ -212,7 +214,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
 
     assert_eq!(
         envelopes.len(),
-        26,
+        27,
         "one answer per request, shutdown included"
     );
     for (index, envelope) in envelopes.iter().enumerate() {
@@ -338,7 +340,8 @@ fn every_method_answers_on_the_wire_with_its_result() {
         Response::NodeIds(Ok(ids)) => assert_eq!(ids.as_slice(), &[minimal_node().id]),
         other => panic!("expected copied node ids, got {other:?}"),
     }
-    match &answers[25] {
+    expect_ack(&answers[25]);
+    match &answers[26] {
         Response::ShutdownAck => {}
         other => panic!("expected a shutdown acknowledgement, got {other:?}"),
     }
@@ -401,6 +404,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
             Request::DuplicateNodes {
                 ids: vec![minimal_node().id],
             },
+            Request::RefreshImports,
         ],
         &mut backend,
     );
@@ -410,7 +414,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
         .map(|envelope| envelope.response)
         .collect();
 
-    assert_eq!(answers.len(), 16, "every defaulted method must be answered");
+    assert_eq!(answers.len(), 17, "every defaulted method must be answered");
     match &answers[0] {
         Response::UiCanvasSnapshots(Ok(canvases)) => assert!(
             canvases.is_empty(),

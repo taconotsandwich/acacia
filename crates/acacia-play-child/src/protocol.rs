@@ -72,6 +72,7 @@ pub fn handle(
         Request::ReloadScripts { project_root } => {
             Response::ReloadScripts(backend.reload_scripts(&project_root))
         }
+        Request::RefreshImports => Response::Ack(backend.refresh_imports()),
         Request::SetPresent { present } => Response::Ack(backend.set_present(present)),
         Request::ShareFrameSlots { descriptor } => {
             Response::Ack(share_frame_slots(descriptor, backend, frames))

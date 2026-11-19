@@ -411,6 +411,10 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
         backend.reload_scripts(project_root),
         "this play backend does not support script reload",
     );
+    assert_backend_error(
+        backend.refresh_imports(),
+        "this play backend does not refresh imported assets",
+    );
 }
 
 /// The node names in `world`, sorted, as the comparable projection of a world.

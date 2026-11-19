@@ -171,6 +171,7 @@ fn label(request: &Request) -> String {
         Request::ReloadScripts { project_root } => {
             format!("ReloadScripts {}", project_root.display())
         }
+        Request::RefreshImports => "RefreshImports".to_owned(),
         Request::SetPresent { present } => format!(
             "SetPresent {}x{} @ {} generation {} at {}",
             present.descriptor.width(),
@@ -209,7 +210,8 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
         | Request::SendCommand { .. }
         | Request::Input(_)
         | Request::ApplyNode { .. }
-        | Request::DeleteNodes { .. } => Response::Ack(Ok(())),
+        | Request::DeleteNodes { .. }
+        | Request::RefreshImports => Response::Ack(Ok(())),
         Request::DuplicateNodes { ids } => Response::NodeIds(Ok(ids.clone())),
         Request::Enter { .. } => Response::Step(Ok(PlayStepResult {
             frame: 0,
@@ -404,6 +406,9 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         ScriptReloadMode::Patch
     );
     backend
+        .refresh_imports()
+        .expect("a forwarded import refresh must be accepted");
+    backend
         .set_present(PresentTarget {
             ring_path: "/rings/game".into(),
             descriptor: FrameDescriptor::new(7, 64, 48).unwrap(),
@@ -459,16 +464,17 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
             "11 BakeNavmesh 9 vertices 3 indices radius Some(0.5)",
             "12 ApplyNode ContractRoot",
             "13 ReloadScripts /projects/demo",
-            "14 SetPresent 64x48 @ 2 generation 7 at /rings/game",
-            "15 SetRunMode Running",
-            "16 Poll",
-            "17 TargetFrameRate",
-            "18 IsActive",
-            "19 ScriptsLoaded",
-            "20 DeleteNodes [00000000-0000-0000-00c0-ffee00000002]",
-            "21 DuplicateNodes [00000000-0000-0000-00c0-ffee00000002]",
-            "22 Exit",
-            "23 Shutdown",
+            "14 RefreshImports",
+            "15 SetPresent 64x48 @ 2 generation 7 at /rings/game",
+            "16 SetRunMode Running",
+            "17 Poll",
+            "18 TargetFrameRate",
+            "19 IsActive",
+            "20 ScriptsLoaded",
+            "21 DeleteNodes [00000000-0000-0000-00c0-ffee00000002]",
+            "22 DuplicateNodes [00000000-0000-0000-00c0-ffee00000002]",
+            "23 Exit",
+            "24 Shutdown",
         ],
         "each call must send exactly one request, in order, with a fresh id"
     );

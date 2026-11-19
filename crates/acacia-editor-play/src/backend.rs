@@ -203,6 +203,18 @@ pub trait PlayModeBackend: std::fmt::Debug {
         ))
     }
 
+    /// Serve the active session the project's imports as the editor last
+    /// published them. The editor calls this after an import changed while
+    /// Play runs, a file another program wrote included: every asset the game
+    /// holds whose imported output changed loads again, and every one the
+    /// import removed goes missing, the way the session's own asset server
+    /// reports any reload. Errors if not active.
+    fn refresh_imports(&mut self) -> Result<(), PlayError> {
+        Err(PlayError::backend(
+            "this play backend does not refresh imported assets",
+        ))
+    }
+
     /// Show the session's frames through `present`: from the next `enter`, or
     /// from the next frame when a session is active. A new target replaces the
     /// one before it, as a resized Game View does; `exit` clears it, because
