@@ -28,6 +28,14 @@ pub(super) fn stream(context: u64, device: u32) -> Option<Shared> {
     .flatten()
 }
 
+/// Whether managed code holds an open provider context, so a provider poll has
+/// someone to run.
+pub(crate) fn has_open_provider_contexts(world: &acacia_ecs::world::World) -> bool {
+    world
+        .get_resource::<Providers>()
+        .is_some_and(|providers| !providers.contexts.is_empty())
+}
+
 /// Opens a provider context. A `panel` callback opens the binding panel for a
 /// user of this context; it is called only while the context is open and
 /// outside world borrows.

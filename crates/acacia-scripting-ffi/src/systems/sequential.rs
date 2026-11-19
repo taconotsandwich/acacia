@@ -220,8 +220,15 @@ pub(crate) fn script_input_fixed_step(world: &mut World) {
     dispatch_global_control(world, ScriptDispatchControl::InputFixedStep);
 }
 
+/// Poll the managed input providers once per frame, before the native poll.
+/// Each provider holds an open native context, so a world without one sends
+/// nothing. The host's input feature is compile-time and a managed build's
+/// packages are per project: a build without input opens no context.
 #[cfg(feature = "acacia-input")]
 pub(crate) fn script_input_providers(world: &mut World) {
+    if !crate::ffi::input::has_open_provider_contexts(world) {
+        return;
+    }
     dispatch_global_control(world, ScriptDispatchControl::InputProviders);
 }
 
