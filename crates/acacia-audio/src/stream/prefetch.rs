@@ -4,6 +4,7 @@
 
 use std::fmt;
 use std::sync::{Arc, Mutex, Weak};
+use std::time::SystemTime;
 
 use super::buffers::threshold_frames;
 use super::restart::decode_prefix;
@@ -17,9 +18,46 @@ use crate::{AudioClip, AudioClipData, AudioCodec, AudioError, AudioMemory, Strea
 /// threads lock this while opening a stream; the audio thread never does.
 static RESIDENT: Mutex<Vec<Weak<ResidentBlock>>> = Mutex::new(Vec::new());
 
+/// Which content of a file a block was decoded from. A clip keeps its path while
+/// the file under it is rewritten, and the decoder reads whatever is there, so a
+/// block serves only the file it came from: a rewrite changes the length or the
+/// modification time, and a file put in its place, on Unix, the identity too. A
+/// rewrite within the file system's timestamp resolution that keeps the length
+/// cannot be told apart. Bytes held in memory have nothing to tell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FileStamp {
+    length: u64,
+    modified: Option<SystemTime>,
+    #[cfg(unix)]
+    identity: (u64, u64),
+}
+
+impl FileStamp {
+    /// The stamp of the file a source reads now. `None` for bytes, and for a file
+    /// that cannot be read, which no block stands for.
+    fn of(source: &StreamSource) -> Option<Self> {
+        let StreamSource::Path(path) = source else {
+            return None;
+        };
+        let metadata = std::fs::metadata(path).ok()?;
+        Some(Self {
+            length: metadata.len(),
+            modified: metadata.modified().ok(),
+            #[cfg(unix)]
+            identity: {
+                use std::os::unix::fs::MetadataExt;
+                (metadata.dev(), metadata.ino())
+            },
+        })
+    }
+}
+
 struct ResidentBlock {
     /// Holding the source keeps its allocation, and so its identity, unique.
     source: StreamSource,
+    /// Taken before decoding, so a rewrite during it leaves a stamp that no
+    /// longer matches rather than new content under the old stamp.
+    stamp: Option<FileStamp>,
     codec: AudioCodec,
     sample_rate: u32,
     channels: u16,
@@ -30,7 +68,9 @@ struct ResidentBlock {
 
 /// Keeps a streamed clip's first block decoded while it lives. Dropping it frees
 /// the block; voices of the clip then wait on the decoder thread to prebuffer as
-/// any other stream does. A reloaded clip is a new source and needs a new handle.
+/// any other stream does. A reloaded clip is a new source and needs a new handle,
+/// and so does a clip whose file was rewritten: its voices no longer take the
+/// block, which holds what the file held before.
 pub struct AudioStreamPrefetch {
     block: Arc<ResidentBlock>,
 }
@@ -72,7 +112,8 @@ impl AudioStreamPrefetch {
             channels: clip.channels,
             memory,
         };
-        if let Some(block) = key.resident() {
+        let stamp = FileStamp::of(&source);
+        if let Some(block) = key.resident(|| stamp) {
             return Ok(Self { block });
         }
         // As much as a stream would wait for, and never the whole clip: the
@@ -87,6 +128,7 @@ impl AudioStreamPrefetch {
             frames: prefix.frames - usize::from(prefix.ended && prefix.frames > 0),
             pcm: prefix.pcm,
             source,
+            stamp,
             codec: *codec,
             sample_rate: clip.sample_rate,
             channels: clip.channels,
@@ -114,13 +156,23 @@ struct Key<'a> {
 }
 
 impl Key<'_> {
-    fn resident(&self) -> Option<Arc<ResidentBlock>> {
-        let mut resident = RESIDENT.lock().expect("audio stream prefetch");
-        resident.retain(|block| block.strong_count() > 0);
-        resident
-            .iter()
-            .filter_map(Weak::upgrade)
-            .find(|block| self.matches(block))
+    /// The block of this source decoded from the file content `stamp` names. The
+    /// stamp is asked for only when the source has a block, and outside the lock.
+    fn resident(&self, stamp: impl FnOnce() -> Option<FileStamp>) -> Option<Arc<ResidentBlock>> {
+        let candidates: Vec<_> = {
+            let mut resident = RESIDENT.lock().expect("audio stream prefetch");
+            resident.retain(|block| block.strong_count() > 0);
+            resident
+                .iter()
+                .filter_map(Weak::upgrade)
+                .filter(|block| self.matches(block))
+                .collect()
+        };
+        if candidates.is_empty() {
+            return None;
+        }
+        let stamp = stamp();
+        candidates.into_iter().find(|block| block.stamp == stamp)
     }
 
     fn matches(&self, block: &ResidentBlock) -> bool {
@@ -152,7 +204,7 @@ pub(super) fn fill(open: &StreamOpen, producer: &mut StreamingVoiceProducer) -> 
         channels: open.channels,
         memory: &open.memory,
     };
-    let Some(block) = key.resident() else {
+    let Some(block) = key.resident(|| FileStamp::of(&open.source)) else {
         return 0;
     };
     // A loop's end belongs to the decoder, which wraps there.

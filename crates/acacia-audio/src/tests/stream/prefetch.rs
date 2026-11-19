@@ -71,13 +71,22 @@ fn streaming(frames: usize, rate: u32, channels: u16) -> AudioClip {
     )
 }
 
+/// What a voice of `clip` asks the stream driver to open: its bytes, else its file.
 fn stream_open(clip: &AudioClip, memory: &AudioMemory) -> StreamOpen {
-    let AudioClipData::Streaming { encoded, codec, .. } = &clip.data else {
+    let AudioClipData::Streaming {
+        path,
+        encoded,
+        codec,
+    } = &clip.data
+    else {
         unreachable!("streaming clip")
     };
     StreamOpen {
         memory: memory.clone(),
-        source: StreamSource::Bytes(Arc::clone(encoded.as_ref().unwrap())),
+        source: encoded.as_ref().map_or_else(
+            || StreamSource::Path(Arc::clone(path)),
+            |bytes| StreamSource::Bytes(Arc::clone(bytes)),
+        ),
         codec: *codec,
         source_rate: clip.sample_rate,
         channels: clip.channels,
@@ -338,7 +347,11 @@ fn a_prefetched_voice_starts_on_the_same_sample_as_a_buffered_one_without_alloca
     assert_eq!(prefetch.frames(), 1200);
     // Whatever the worker decodes from here on is silence, so a voice that sounds
     // on these callbacks can only be reading the block, whenever the worker runs.
+    // The silence keeps the file's length and time, as a rewrite within the
+    // clock's resolution would, so the block still stands for the file.
+    let written = modified(file.path());
     std::fs::write(file.path(), silent_wav(FRAMES, 48_000, 2)).unwrap();
+    set_modified(file.path(), written);
     let actual = render.start(&streamed, CALLBACKS);
     let expected = Render::new().start(&buffered, CALLBACKS);
 
@@ -352,6 +365,75 @@ fn a_prefetched_voice_starts_on_the_same_sample_as_a_buffered_one_without_alloca
     let diagnostics = render.engine.diagnostics();
     assert_eq!(diagnostics.stream_underrun_frames, 0, "{diagnostics:?}");
     assert_eq!(diagnostics.stream_starvations, 0, "{diagnostics:?}");
+}
+
+fn modified(path: &std::path::Path) -> std::time::SystemTime {
+    std::fs::metadata(path).unwrap().modified().unwrap()
+}
+
+fn set_modified(path: &std::path::Path, time: std::time::SystemTime) {
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(time)
+        .unwrap();
+}
+
+/// What a stream opened for `open` starts with: the frame its decoder starts
+/// from, and its first sample, which is silence when no block filled it.
+fn served(open: StreamOpen) -> (u64, f32) {
+    let ring = open.buffers.capacity_frames(open.source_rate).unwrap();
+    let (mut producer, consumer) = streaming_voice_with_capacity(
+        open.source_rate,
+        open.channels,
+        ring,
+        ring,
+        None,
+        Some(&open.memory),
+    )
+    .unwrap();
+    let start = fill(&open, &mut producer);
+    let mut stream = consumer.claim();
+    let mut first = [0.0; 1];
+    stream.read_interleaved(&mut first, 1);
+    (start, first[0])
+}
+
+#[test]
+fn a_block_is_not_served_for_a_file_rewritten_under_its_clip() {
+    const FRAMES: usize = 1024;
+    let memory = AudioMemory::default();
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), wav(FRAMES, RATE, 1)).unwrap();
+    let clip = AudioClip::streaming(
+        file.path().to_path_buf(),
+        AudioCodec::Wav,
+        RATE,
+        1,
+        FRAMES as u64,
+        FRAMES as f64 / f64::from(RATE),
+    );
+    let before = AudioStreamPrefetch::new(&clip, buffers(), &memory).unwrap();
+    assert_eq!(
+        served(stream_open(&clip, &memory)),
+        (BLOCK as u64, sample(0, 0))
+    );
+
+    // The same length saved again a second later: the clip, its path and the old
+    // block all live on, and the block holds what the file no longer does.
+    let written = modified(file.path());
+    std::fs::write(file.path(), silent_wav(FRAMES, RATE, 1)).unwrap();
+    set_modified(file.path(), written + Duration::from_secs(1));
+    assert_eq!(served(stream_open(&clip, &memory)), (0, 0.0));
+
+    // A new handle decodes the file as it is now, beside the old block.
+    let after = AudioStreamPrefetch::new(&clip, buffers(), &memory).unwrap();
+    assert_eq!(served(stream_open(&clip, &memory)), (BLOCK as u64, 0.0));
+    drop(before);
+    assert_eq!(served(stream_open(&clip, &memory)), (BLOCK as u64, 0.0));
+    drop(after);
+    assert_eq!(served(stream_open(&clip, &memory)), (0, 0.0));
 }
 
 #[test]
