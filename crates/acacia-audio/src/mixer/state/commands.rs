@@ -5,203 +5,184 @@ use crate::mixer::reclaim::Reclaim;
 use crate::mixer::voice_table::{ScheduledVoice, TableInsert};
 use crate::voice::fade::FadeState;
 
-const MIN_PITCH: f32 = 1.0 / 16.0;
+mod capture;
+mod generators;
+mod lane;
+mod limits;
+mod listeners;
+mod modulation;
+mod playback;
+mod routing;
+mod spatial;
+mod start;
+mod time_stretch;
+
+const MIN_PLAYBACK_RATE: f32 = 1.0 / 16.0;
 
 impl MixerEngine {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
     pub fn apply_command(&mut self, mut command: AudioCommand) -> Result<(), AudioCommand> {
-        if !self.can_accept_command() {
+        if self.prepare_delivery_command(&command).is_err() {
+            return Err(command);
+        }
+        if let AudioCommand::Captured(captured) = command {
+            return self.apply_captured_command(captured);
+        }
+        let objects = self.command_reclaims(&command);
+        if !self.reclaimer.prepare_objects(objects) {
             return Err(command);
         }
         if let Some(queue) = &self.delivery {
             command.route_delivery(queue.clone());
         }
+        self.command_position.dispatched();
         if self.command_exceeds_render_limits(&command) {
+            if let AudioCommand::TransitionGroup(group) = &command
+                && !group.overlap
+            {
+                let now = self.clock.current_samples();
+                for &id in &group.old {
+                    self.stop_voice(id, crate::Fade::NONE, now);
+                }
+            }
             self.diagnostics.reject_voice();
             command.report_retired(PlaybackState::Rejected, self.clock.current_samples());
             self.reclaimer.defer(Reclaim::Command(command));
             return Ok(());
         }
 
+        self.apply_prepared_command(command);
+        Ok(())
+    }
+
+    fn apply_prepared_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::Captured(_) => {
+                unreachable!("capture envelopes are unwrapped before dispatch")
+            }
+            AudioCommand::SetAmbisonicRotation { voice_id, rotation } => {
+                if let Some(voice) = self.voice_mut(&voice_id)
+                    && let Some(ambisonic) = &mut voice.ambisonic
+                {
+                    ambisonic.options.rotation =
+                        crate::channels::ambisonics::normalize_rotation(rotation)
+                            .expect("validated rotation");
+                }
+            }
+            AudioCommand::SetVoiceMixMatrix {
+                voice_id,
+                mut matrix,
+            } => {
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    std::mem::swap(&mut voice.mix_matrix, &mut matrix);
+                }
+                if let Some(matrix) = matrix {
+                    self.reclaimer.defer(Reclaim::MixMatrix(matrix));
+                }
+            }
+            AudioCommand::UpdateMusicalDeadlines(update) => {
+                update.apply();
+                self.reclaimer
+                    .defer(Reclaim::Command(AudioCommand::UpdateMusicalDeadlines(
+                        update,
+                    )));
+            }
+            AudioCommand::SetVoiceTimeStretch {
+                voice_id,
+                options,
+                prepared,
+            } => self.set_voice_time_stretch(voice_id, options, prepared),
+            AudioCommand::TransitionGroup(group) => self.install_transition(group),
+            command @ (AudioCommand::PlayGroup(_)
+            | AudioCommand::PlayVoice { .. }
+            | AudioCommand::PlayStream { .. }) => self.apply_start_command(command),
+            command @ (AudioCommand::PlaySourceGraph { .. }
+            | AudioCommand::ReplaceSourceGraph { .. }
+            | AudioCommand::PlayOscillator { .. }
+            | AudioCommand::SetOscillator { .. }
+            | AudioCommand::ResetOscillatorPhase { .. }
+            | AudioCommand::PlayGranular { .. }
+            | AudioCommand::PlayMidi { .. }
+            | AudioCommand::ReplaceMidi { .. }
+            | AudioCommand::SendMidi { .. }
+            | AudioCommand::ClearMidiMessages { .. }
+            | AudioCommand::SetMidiLooping { .. }
+            | AudioCommand::SetGranular { .. }
+            | AudioCommand::SeekGranular { .. }) => self.apply_generator_command(command),
+            AudioCommand::SetLatencyCompensation { compensation } => {
+                if let Some(retired) = std::mem::replace(&mut self.compensation, compensation) {
+                    self.reclaimer.defer(Reclaim::Compensation(retired));
+                }
+            }
             AudioCommand::SetBusGraph { graph } => {
                 let retired = if graph.limits == self.render_limits
                     && graph.sample_rate == self.output_sample_rate
                 {
+                    // The replacement shares the bus meters but brings new
+                    // effects.
+                    for bus in graph.buses.iter() {
+                        bus.meter.reset_effect_meters();
+                    }
+                    if let Some(compensation) = &mut self.compensation {
+                        compensation.disable();
+                    }
                     std::mem::replace(&mut self.graph, graph)
                 } else {
                     graph
                 };
                 self.reclaimer.defer(Reclaim::Graph(retired));
             }
-            AudioCommand::PlayVoice {
-                voice_id,
-                source: _,
-                clip_data,
-                clip_sample_rate,
-                clip_channels,
-                start,
-            } => {
-                let start_at = start.start_at;
-                let voice = self.new_active_voice(
-                    voice_id,
-                    VoiceSampleSource::Buffer(clip_data),
-                    clip_sample_rate,
-                    clip_channels,
-                    start,
-                );
-                self.start_voice_at(voice, start_at);
-            }
-            AudioCommand::PlayStream {
-                voice_id,
-                stream,
-                release,
-                start,
-            } => {
-                let stream = stream.claim();
-                let sample_rate = stream.sample_rate();
-                let channels = stream.channels();
-                let start_at = start.start_at;
-                let mut voice = self.new_active_voice(
-                    voice_id,
-                    VoiceSampleSource::Stream(stream),
-                    sample_rate,
-                    channels,
-                    start,
-                );
-                voice.release_source = release.map(|release| release.claim());
-                self.start_voice_at(voice, start_at);
-            }
-            AudioCommand::KeyOffVoice { voice_id } => {
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.looping = false;
-                }
-            }
-            AudioCommand::StopVoice { voice_id, fade } => {
-                let sample = self.clock.current_samples();
-                if let Some(scheduled) = self.scheduled_voices.take(&voice_id) {
-                    scheduled.voice.report(PlaybackState::Stopped, sample);
-                    self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
-                }
-                let duration = fade.duration_samples(self.output_sample_rate);
-                if duration == 0 {
-                    if let Some(voice) = self.active_voices.take(&voice_id) {
-                        voice.report(PlaybackState::Stopped, sample);
-                        self.reclaimer.defer(Reclaim::Voice(voice));
-                    }
-                } else if let Some(voice) = self.active_voices.get_mut(&voice_id) {
-                    voice.fade =
-                        FadeState::new_transition(voice.fade.current, 0.0, duration, fade.shape);
-                    voice.state = VoiceState::Stopping;
-                    voice.report(PlaybackState::Stopping, sample);
-                }
-            }
-            AudioCommand::PauseVoice { voice_id } => {
-                let sample = self.clock.current_samples();
-                if let Some(voice) = self.voice_mut(&voice_id)
-                    && voice.state != VoiceState::Stopping
-                {
-                    voice.state = VoiceState::Paused;
-                    voice.report(PlaybackState::Paused, sample);
-                }
-            }
-            AudioCommand::ResumeVoice { voice_id } => {
-                let sample = self.clock.current_samples();
-                let scheduled = self.scheduled_voices.get_mut(&voice_id).is_some();
-                if let Some(voice) = self.voice_mut(&voice_id)
-                    && voice.state == VoiceState::Paused
-                {
-                    voice.state = VoiceState::Playing;
-                    voice.report(
-                        if scheduled {
-                            PlaybackState::Scheduled
-                        } else {
-                            PlaybackState::Playing
-                        },
-                        sample,
-                    );
-                }
-            }
-            AudioCommand::SetVoiceVolume {
-                voice_id,
-                volume,
-                fade,
-            } => {
-                let output_sample_rate = self.output_sample_rate;
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    let volume = sanitize_volume(volume);
-                    voice.volume = volume;
-                    voice.volume_fade = FadeState::new_transition(
-                        voice.volume_fade.current,
-                        volume,
-                        fade.duration_samples(output_sample_rate),
-                        fade.shape,
-                    );
-                }
-            }
-            AudioCommand::SetVoicePitch { voice_id, pitch } => {
-                let max_pitch = self.render_limits.max_pitch;
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.pitch = clamp_pitch(pitch, max_pitch);
-                }
-            }
+            command @ (AudioCommand::KeyOffVoice { .. }
+            | AudioCommand::StopVoice { .. }
+            | AudioCommand::StopVoiceAt { .. }
+            | AudioCommand::PauseVoice { .. }
+            | AudioCommand::ResumeVoice { .. }
+            | AudioCommand::SetVoiceVolume { .. }
+            | AudioCommand::SetVoicePlaybackRate { .. }
+            | AudioCommand::SeekVoice { .. }
+            | AudioCommand::SetVoiceLoop { .. }
+            | AudioCommand::ReplaceStream { .. }) => self.apply_playback_command(command),
+            command @ (AudioCommand::SetVoiceTapeSpeed { .. }
+            | AudioCommand::SetVoiceDucking { .. }
+            | AudioCommand::SetVoiceModulator { .. }
+            | AudioCommand::ControlVoiceModulator { .. }
+            | AudioCommand::SetBusModulator { .. }
+            | AudioCommand::ControlBusModulator { .. }) => self.apply_modulation_command(command),
+            command @ (AudioCommand::SetAutomation { .. }
+            | AudioCommand::SetVoiceSend { .. }
+            | AudioCommand::SetReverbZones(_)
+            | AudioCommand::SetVoiceReverbLevel { .. }
+            | AudioCommand::SetBusSend { .. }) => self.apply_routing_command(command),
             AudioCommand::SetVoicePan { voice_id, pan } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.pan = sanitize_pan(pan);
                 }
             }
-            AudioCommand::SetVoicePosition { voice_id, position } => {
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    let spatial = voice.spatial.get_or_insert_with(SpatialParams::default);
-                    spatial.position = position;
-                    spatial.velocity = glam::Vec3::ZERO;
-                }
-            }
-            AudioCommand::SetVoiceCone { voice_id, cone } => {
-                if let Some(spatial) = self
-                    .voice_mut(&voice_id)
-                    .and_then(|voice| voice.spatial.as_mut())
-                {
-                    spatial.cone = cone;
-                }
-            }
-            AudioCommand::SetVoiceOcclusion {
-                voice_id,
-                occlusion,
-            } => {
-                if let Some(spatial) = self
-                    .voice_mut(&voice_id)
-                    .and_then(|voice| voice.spatial.as_mut())
-                {
-                    spatial.occlusion = occlusion;
-                }
-            }
-            AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
-                let replaced = if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.spatial.replace(spatial)
-                } else {
-                    self.reclaimer.defer(Reclaim::Spatial(spatial));
-                    None
-                };
-                if let Some(spatial) = replaced {
-                    self.reclaimer.defer(Reclaim::Spatial(spatial));
-                }
-            }
+            command @ (AudioCommand::SetVoicePosition { .. }
+            | AudioCommand::SetVoiceCone { .. }
+            | AudioCommand::SetVoiceOcclusion { .. }
+            | AudioCommand::SetVoiceListenerOcclusion { .. }
+            | AudioCommand::SetVoiceListenerOcclusions { .. }
+            | AudioCommand::SetVoiceSpatial { .. }) => self.apply_spatial_command(command),
             AudioCommand::UpdateVoice {
+                source_rotation,
                 voice_id,
+                listeners,
                 volume,
-                pitch,
+                playback_rate,
                 pan,
                 spatial,
             } => {
-                let max_pitch = self.render_limits.max_pitch;
+                let max_playback_rate = self.render_limits.max_playback_rate;
                 if let Some(voice) = self.voice_mut(&voice_id) {
+                    rotate_attached_soundfield(voice, source_rotation);
                     let volume = sanitize_volume(volume);
+                    voice.listeners = listeners;
                     if voice.volume != volume {
                         voice.volume = volume;
                         voice.volume_fade = FadeState::new_instant(volume);
                     }
-                    voice.pitch = clamp_pitch(pitch, max_pitch);
+                    voice.playback_rate = clamp_playback_rate(playback_rate, max_playback_rate);
                     voice.pan = sanitize_pan(pan);
                     let replaced = std::mem::replace(&mut voice.spatial, spatial);
                     if let Some(spatial) = replaced {
@@ -223,65 +204,50 @@ impl MixerEngine {
                     );
                 }
             }
-            AudioCommand::SetBusSnapshot { bus, ramp } => {
-                if ramp.from_db.is_finite()
-                    && ramp.to_db.is_finite()
+            AudioCommand::SetBusSnapshot { bus, mut mix } => {
+                if mix.valid()
                     && let Some(bus) = self.find_bus_mut(bus)
                 {
-                    bus.snapshot = ramp;
+                    std::mem::swap(&mut bus.snapshot, &mut mix);
                 }
+                self.reclaimer.defer(Reclaim::SnapshotMix(mix));
             }
-            AudioCommand::SetBusEffect {
+            command @ (AudioCommand::SetBusEffect { .. }
+            | AudioCommand::SetBusEffectParam { .. }
+            | AudioCommand::SetBusEffectBypass { .. }
+            | AudioCommand::SetVoiceEffect { .. }
+            | AudioCommand::SetVoiceEffectParam { .. }
+            | AudioCommand::SetVoiceEffectBypass { .. }
+            | AudioCommand::MoveEffect { .. }
+            | AudioCommand::SetEffectSidechain { .. }
+            | AudioCommand::SetVoicePreset { .. }
+            | AudioCommand::SetBusPreset { .. }) => self.apply_effect_command(command),
+            AudioCommand::SetBusAnalyzer {
                 bus,
                 slot,
-                effect,
-                bypass,
+                analyzer,
             } => {
-                let retired = if let Some(bus) = self
-                    .graph
-                    .find_bus_mut(bus)
-                    .filter(|_| slot < crate::dsp::chain::MAX_BUS_EFFECTS)
+                if let Some(retired) = self.graph.set_analyzer(bus, slot, analyzer) {
+                    retired.finish();
+                    self.reclaimer.defer(Reclaim::Analyzer(retired));
+                }
+            }
+            AudioCommand::SetVoiceAnalyzer {
+                voice_id,
+                slot,
+                analyzer,
+            } => {
+                let retired = match self
+                    .voice_mut(&voice_id)
+                    .and_then(|voice| voice.pcm.get_mut(slot))
                 {
-                    bus.effects.bypass[slot] = bypass;
-                    std::mem::replace(&mut bus.effects.slots[slot], effect)
-                } else {
-                    effect
+                    Some(entry) => std::mem::replace(entry, analyzer),
+                    None => analyzer,
                 };
-                if let Some(effect) = retired {
-                    self.reclaimer.defer(Reclaim::Effect(effect));
+                if let Some(retired) = retired {
+                    retired.finish();
+                    self.reclaimer.defer(Reclaim::Analyzer(retired));
                 }
-            }
-            AudioCommand::SetBusEffectParam {
-                bus,
-                slot,
-                index,
-                value,
-            } => {
-                if let Some(effect) = self
-                    .graph
-                    .find_bus_mut(bus)
-                    .and_then(|b| b.effects.slots.get_mut(slot))
-                    .and_then(Option::as_mut)
-                {
-                    effect.set_param(index, value);
-                }
-            }
-            AudioCommand::SetBusEffectBypass { bus, slot, bypass } => {
-                if let Some(flag) = self
-                    .graph
-                    .find_bus_mut(bus)
-                    .and_then(|b| b.effects.bypass.get_mut(slot))
-                {
-                    *flag = bypass;
-                }
-            }
-            AudioCommand::SetBusSend {
-                source,
-                target,
-                level,
-                tap,
-            } => {
-                self.graph.layout.set_send(source, target, level, tap);
             }
             AudioCommand::SetBusSidechain { bus, sidechain } => {
                 self.graph.layout.set_sidechain(bus, sidechain);
@@ -297,27 +263,11 @@ impl MixerEngine {
                     );
                 }
             }
-            AudioCommand::SetBusMute { bus_id, muted } => {
-                if let Some(bus) = self.find_bus_mut(bus_id) {
-                    bus.muted = muted;
-                }
-            }
-            AudioCommand::SetBusPause { bus_id, paused } => {
-                if let Some(bus) = self.find_bus_mut(bus_id) {
-                    bus.paused = paused;
-                }
-            }
-            AudioCommand::SetListenerState {
-                position,
-                forward,
-                up,
-                velocity,
-            } => {
-                self.listener.position = position;
-                self.listener.forward = forward;
-                self.listener.up = up;
-                self.listener.velocity = velocity;
-            }
+            command @ (AudioCommand::SetBusMute { .. }
+            | AudioCommand::SetBusSolo { .. }
+            | AudioCommand::SetBusPause { .. }) => self.apply_bus_flag_command(command),
+            command @ (AudioCommand::SetListener { .. }
+            | AudioCommand::SetVoiceListeners { .. }) => self.apply_listener_command(command),
             AudioCommand::SetMasterVolume { volume } => {
                 self.master_volume = sanitize_volume(volume);
             }
@@ -329,8 +279,32 @@ impl MixerEngine {
             AudioCommand::SetDspClockPause { paused } => {
                 self.clock.set_paused(paused);
             }
+            command @ (AudioCommand::Mix(_)
+            | AudioCommand::Spatial(_)
+            | AudioCommand::Reflect(_)
+            | AudioCommand::Output(_)) => self.apply_lane_command(command),
         }
-        Ok(())
+    }
+
+    fn apply_bus_flag_command(&mut self, command: AudioCommand) {
+        match command {
+            AudioCommand::SetBusMute { bus_id, muted } => {
+                if let Some(bus) = self.find_bus_mut(bus_id) {
+                    bus.muted = muted;
+                }
+            }
+            AudioCommand::SetBusSolo { bus_id, soloed } => {
+                if let Some(bus) = self.find_bus_mut(bus_id) {
+                    bus.soloed = soloed;
+                }
+            }
+            AudioCommand::SetBusPause { bus_id, paused } => {
+                if let Some(bus) = self.find_bus_mut(bus_id) {
+                    bus.paused = paused;
+                }
+            }
+            _ => unreachable!("bus flag command dispatch"),
+        }
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -344,176 +318,32 @@ impl MixerEngine {
         }
     }
 
-    fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
-        if let AudioCommand::PlayVoice {
-            start,
-            clip_data,
-            clip_channels,
-            ..
-        } = command
-            && let Some(region) = &start.loop_region
-            && (*clip_channels == 0
-                || region.start >= region.end
-                || region.end > (clip_data.len() / usize::from(*clip_channels)) as u64)
-        {
-            return true;
-        }
-        if let AudioCommand::PlayStream {
-            stream,
-            release,
-            start,
-            ..
-        } = command
-        {
-            let stream = stream.monitor();
-            let release = release.as_ref().map(|release| release.monitor());
-            if release.is_some_and(|release| {
-                release.sample_rate() != stream.sample_rate()
-                    || release.channels() != stream.channels()
-                    || start.loop_region.is_none()
-            }) {
-                return true;
-            }
-            if start.loop_region.as_ref().is_some_and(|region| {
-                region.start >= region.end
-                    || region.end > u64::MAX / u64::from(stream.channels().max(1))
-            }) {
-                return true;
-            }
-        }
-        let (sample_rate, channels) = match command {
-            AudioCommand::PlayVoice {
-                clip_data,
-                clip_sample_rate,
-                clip_channels,
-                ..
-            } => {
-                if *clip_channels != 0 && clip_data.len() % usize::from(*clip_channels) != 0 {
-                    return true;
-                }
-                (*clip_sample_rate, *clip_channels)
-            }
-            AudioCommand::PlayStream { stream, .. } => {
-                let stream = stream.monitor();
-                (stream.sample_rate(), stream.channels())
-            }
-            _ => return false,
-        };
-        if sample_rate == 0 || channels == 0 || channels > self.render_limits.max_source_channels {
-            return true;
-        }
-        sample_rate as f64 / self.output_sample_rate as f64
-            > f64::from(self.render_limits.max_rate_ratio)
-    }
-
-    fn new_active_voice(
-        &self,
-        id: VoiceId,
-        sample_source: VoiceSampleSource,
-        clip_sample_rate: u32,
-        clip_channels: u16,
-        start: VoiceStart,
-    ) -> ActiveVoice {
-        let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
-        let volume = sanitize_volume(start.volume);
-        ActiveVoice {
-            spatializer: start.spatializer,
-            marker_writer: start
-                .monitor
-                .as_ref()
-                .and_then(crate::VoiceMonitor::take_marker_writer),
-            monitor: start.monitor,
-            id,
-            sample_source,
-            release_source: None,
-            clip_sample_rate,
-            clip_channels,
-            playback_position: start.start_frame.saturating_mul(u64::from(clip_channels)),
-            resample_phase: 0.0,
-            resample_history: Default::default(),
-            bus: start.bus,
-            priority: start.priority,
-            volume,
-            volume_fade: FadeState::new_instant(volume),
-            pitch,
-            pan: sanitize_pan(start.pan),
-            looping: start.looping,
-            loop_region: start.loop_region,
-            state: VoiceState::Playing,
-            fade: FadeState::new_fade_in(
-                start.fade_in.duration_samples(self.output_sample_rate),
-                start.fade_in.shape,
-            ),
-            spatial: start.spatial,
-        }
-    }
-
-    fn start_voice_at(&mut self, voice: ActiveVoice, start_at: Option<u64>) {
-        if let Some(dsp_sample) = start_at.filter(|sample| *sample > self.clock.current_samples()) {
-            self.insert_scheduled(ScheduledVoice { dsp_sample, voice });
-        } else {
-            self.insert_active(voice, self.clock.current_samples());
-        }
-    }
-
-    fn insert_active(&mut self, voice: ActiveVoice, sample: u64) {
-        voice.report(
-            if voice.state == VoiceState::Paused {
-                PlaybackState::Paused
-            } else {
-                PlaybackState::Playing
-            },
-            sample,
-        );
-        for spatial in &mut self.spatial_voices {
-            if spatial.voice == Some(voice.id) {
-                spatial.reset();
-            }
-        }
-        match self.active_voices.insert(voice) {
-            TableInsert::Inserted => {}
-            TableInsert::Replaced(voice) | TableInsert::Evicted(voice) => {
-                voice.report(PlaybackState::Evicted, sample);
-                self.reclaimer.defer(Reclaim::Voice(voice));
-            }
-            TableInsert::Rejected(voice) => {
-                voice.report(PlaybackState::Rejected, sample);
-                self.diagnostics.reject_voice();
-                self.reclaimer.defer(Reclaim::Voice(voice));
-            }
-        }
-    }
-
-    fn insert_scheduled(&mut self, scheduled: ScheduledVoice) {
-        let sample = self.clock.current_samples();
-        scheduled.voice.report(PlaybackState::Scheduled, sample);
-        match self.scheduled_voices.insert(scheduled) {
-            TableInsert::Inserted => {}
-            TableInsert::Replaced(scheduled) | TableInsert::Evicted(scheduled) => {
-                scheduled.voice.report(PlaybackState::Evicted, sample);
-                self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
-            }
-            TableInsert::Rejected(scheduled) => {
-                scheduled.voice.report(PlaybackState::Rejected, sample);
-                self.diagnostics.reject_scheduled();
-                self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
-            }
-        }
-    }
-
-    fn voice_mut(&mut self, voice_id: &VoiceId) -> Option<&mut ActiveVoice> {
+    pub(super) fn voice_mut(&mut self, voice_id: &VoiceId) -> Option<&mut ActiveVoice> {
         if let Some(voice) = self.active_voices.get_mut(voice_id) {
             return Some(voice);
         }
-        self.scheduled_voices
-            .get_mut(voice_id)
-            .map(|scheduled| &mut scheduled.voice)
+        if let Some(scheduled) = self.scheduled_voices.get_mut(voice_id) {
+            return Some(&mut scheduled.voice);
+        }
+        self.transitions
+            .iter_mut()
+            .flatten()
+            .flat_map(|group| group.voices.iter_mut().flatten())
+            .find(|voice| voice.id == *voice_id)
     }
 }
 
-fn clamp_pitch(pitch: f32, max_pitch: f32) -> f32 {
-    if pitch.is_finite() {
-        pitch.clamp(MIN_PITCH, max_pitch)
+/// Turns an attached soundfield with its source's validated rotation.
+fn rotate_attached_soundfield(voice: &mut ActiveVoice, source_rotation: Option<glam::Quat>) {
+    if let (Some(soundfield), Some(rotation)) = (&mut voice.ambisonic, source_rotation) {
+        soundfield.source_rotation = crate::channels::ambisonics::normalize_rotation(rotation)
+            .expect("validated source rotation");
+    }
+}
+
+fn clamp_playback_rate(playback_rate: f32, max_playback_rate: f32) -> f32 {
+    if playback_rate.is_finite() {
+        playback_rate.clamp(MIN_PLAYBACK_RATE, max_playback_rate)
     } else {
         1.0
     }

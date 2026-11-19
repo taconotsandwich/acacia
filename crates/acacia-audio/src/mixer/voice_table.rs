@@ -1,7 +1,8 @@
-use crate::VoiceId;
 use crate::mixer::state::ActiveVoice;
+use crate::{AudioError, AudioMemory, AudioMemoryCategory, VoiceId, memory::MemoryReservation};
 
 pub(crate) const MAX_PHYSICAL_VOICES: usize = 256;
+pub(crate) const MAX_VIRTUAL_VOICES: usize = 4096;
 
 #[derive(Debug)]
 pub(crate) enum TableInsert<T> {
@@ -11,18 +12,47 @@ pub(crate) enum TableInsert<T> {
     Rejected(T),
 }
 
-#[derive(Debug)]
 pub struct VoiceTable {
     slots: Box<[Option<ActiveVoice>]>,
     len: usize,
+    memory: AudioMemory,
+    _reservation: MemoryReservation,
 }
 
 impl VoiceTable {
-    pub(crate) fn new(physical_voices: usize) -> Self {
-        Self {
-            slots: empty_slots(physical_voices),
+    pub(crate) fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
+        reserve_slots::<ActiveVoice>(&self.memory, self.slots.len())
+    }
+
+    pub(crate) fn restore_slots(
+        &mut self,
+        slots: Vec<Option<ActiveVoice>>,
+        reservation: MemoryReservation,
+    ) {
+        assert_eq!(
+            slots.len(),
+            self.slots.len(),
+            "validated checkpoint slot count"
+        );
+        assert_eq!(
+            slots.capacity(),
+            slots.len(),
+            "checkpoint uses admitted capacity"
+        );
+        self.len = slots.iter().flatten().count();
+        self.slots = slots.into_boxed_slice();
+        self._reservation = reservation;
+    }
+
+    pub(crate) fn new(virtual_voices: usize, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let capacity = virtual_voices.clamp(1, MAX_VIRTUAL_VOICES);
+        let reservation = reserve_slots::<ActiveVoice>(memory, capacity)?;
+        Ok(Self {
+            slots: empty_slots(capacity),
             len: 0,
-        }
+            memory: memory.clone(),
+            _reservation: reservation,
+        })
     }
 
     pub(crate) fn insert(&mut self, voice: ActiveVoice) -> TableInsert<ActiveVoice> {
@@ -46,6 +76,7 @@ impl VoiceTable {
             .iter()
             .enumerate()
             .filter_map(|(index, slot)| slot.as_ref().map(|voice| (index, voice)))
+            .filter(|(_, voice)| !voice.protected)
             .min_by_key(|(_, voice)| voice.priority)
         else {
             return TableInsert::Rejected(voice);
@@ -60,7 +91,6 @@ impl VoiceTable {
         TableInsert::Evicted(evicted)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn get(&self, id: &VoiceId) -> Option<&ActiveVoice> {
         self.slots
             .iter()
@@ -84,6 +114,14 @@ impl VoiceTable {
         slot.take()
     }
 
+    pub(crate) fn slots(&self) -> &[Option<ActiveVoice>] {
+        &self.slots
+    }
+
+    pub(crate) fn free_slots(&self) -> usize {
+        self.slots.len() - self.len
+    }
+
     pub(crate) fn slots_mut(&mut self) -> &mut [Option<ActiveVoice>] {
         &mut self.slots
     }
@@ -101,7 +139,16 @@ impl VoiceTable {
         self.len = 0;
     }
 
-    #[cfg(any(all(test, feature = "dimension-3d"), feature = "test-support"))]
+    #[cfg(any(
+        all(
+            test,
+            any(
+                feature = "dimension-3d",
+                all(feature = "wav", not(target_arch = "wasm32"))
+            )
+        ),
+        feature = "test-support"
+    ))]
     pub fn iter(&self) -> impl Iterator<Item = &ActiveVoice> {
         self.slots.iter().filter_map(Option::as_ref)
     }
@@ -129,28 +176,63 @@ impl VoiceTable {
 
 #[derive(Debug)]
 pub struct ScheduledVoice {
-    pub dsp_sample: u64,
     pub voice: ActiveVoice,
 }
 
 impl ScheduledVoice {
+    pub fn dsp_sample(&self) -> u64 {
+        self.voice
+            .start_at
+            .as_ref()
+            .map_or(0, crate::ScheduledTime::dsp_sample)
+    }
+
     fn priority(&self) -> u8 {
         self.voice.priority
     }
 }
 
-#[derive(Debug)]
 pub struct ScheduledTable {
     slots: Box<[Option<ScheduledVoice>]>,
     len: usize,
+    memory: AudioMemory,
+    _reservation: MemoryReservation,
 }
 
 impl ScheduledTable {
-    pub(crate) fn new(physical_voices: usize) -> Self {
-        Self {
-            slots: empty_slots(physical_voices),
+    pub(crate) fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
+        reserve_slots::<ScheduledVoice>(&self.memory, self.slots.len())
+    }
+
+    pub(crate) fn restore_slots(
+        &mut self,
+        slots: Vec<Option<ScheduledVoice>>,
+        reservation: MemoryReservation,
+    ) {
+        assert_eq!(
+            slots.len(),
+            self.slots.len(),
+            "validated checkpoint slot count"
+        );
+        assert_eq!(
+            slots.capacity(),
+            slots.len(),
+            "checkpoint uses admitted capacity"
+        );
+        self.len = slots.iter().flatten().count();
+        self.slots = slots.into_boxed_slice();
+        self._reservation = reservation;
+    }
+
+    pub(crate) fn new(virtual_voices: usize, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let capacity = virtual_voices.clamp(1, MAX_VIRTUAL_VOICES);
+        let reservation = reserve_slots::<ScheduledVoice>(memory, capacity)?;
+        Ok(Self {
+            slots: empty_slots(capacity),
             len: 0,
-        }
+            memory: memory.clone(),
+            _reservation: reservation,
+        })
     }
 
     pub(crate) fn insert(&mut self, scheduled: ScheduledVoice) -> TableInsert<ScheduledVoice> {
@@ -175,6 +257,7 @@ impl ScheduledTable {
             .iter()
             .enumerate()
             .filter_map(|(index, slot)| slot.as_ref().map(|voice| (index, voice)))
+            .filter(|(_, scheduled)| !scheduled.voice.protected)
             .min_by_key(|(_, voice)| voice.priority())
         else {
             return TableInsert::Rejected(scheduled);
@@ -212,7 +295,8 @@ impl ScheduledTable {
             .enumerate()
             .filter_map(|(index, slot)| {
                 let scheduled = slot.as_ref()?;
-                (scheduled.dsp_sample <= current_sample).then_some((index, scheduled.dsp_sample))
+                (scheduled.dsp_sample() <= current_sample)
+                    .then_some((index, scheduled.dsp_sample()))
             })
             .min_by_key(|(index, dsp_sample)| (*dsp_sample, *index))?
             .0;
@@ -220,11 +304,30 @@ impl ScheduledTable {
         self.slots[index].take()
     }
 
-    pub(crate) fn next_dsp_sample(&self) -> Option<u64> {
+    pub(crate) fn next_dsp_sample(&self, now: u64) -> Option<u64> {
         self.slots
             .iter()
-            .filter_map(|slot| slot.as_ref().map(|scheduled| scheduled.dsp_sample))
+            .filter_map(|slot| slot.as_ref().map(|scheduled| scheduled.dsp_sample()))
+            .filter(|sample| *sample > now)
             .min()
+    }
+
+    pub(crate) fn take_next_stopped(&mut self, sample: u64) -> Option<ScheduledVoice> {
+        let index = self.slots.iter().position(|slot| {
+            slot.as_ref()
+                .and_then(|entry| entry.voice.pending_stop.as_ref())
+                .is_some_and(|stop| !stop.started && stop.at.dsp_sample() <= sample)
+        })?;
+        self.len -= 1;
+        self.slots[index].take()
+    }
+
+    pub(crate) fn slots(&self) -> &[Option<ScheduledVoice>] {
+        &self.slots
+    }
+
+    pub(crate) fn slots_mut(&mut self) -> &mut [Option<ScheduledVoice>] {
+        &mut self.slots
     }
 
     pub(crate) fn drain(&mut self, mut take: impl FnMut(ScheduledVoice)) {
@@ -258,8 +361,45 @@ impl ScheduledTable {
 }
 
 fn empty_slots<T>(capacity: usize) -> Box<[Option<T>]> {
-    let capacity = capacity.clamp(1, MAX_PHYSICAL_VOICES);
     let mut slots = Vec::with_capacity(capacity);
     slots.resize_with(capacity, || None);
     slots.into_boxed_slice()
 }
+
+fn reserve_slots<T>(
+    memory: &AudioMemory,
+    capacity: usize,
+) -> Result<MemoryReservation, AudioError> {
+    let bytes = capacity
+        .checked_mul(size_of::<Option<T>>())
+        .filter(|bytes| *bytes <= isize::MAX as usize)
+        .ok_or(AudioError::InvalidParameter {
+            name: "voice table",
+            reason: "storage exceeds the addressable range",
+        })?;
+    memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)
+}
+
+impl std::fmt::Debug for VoiceTable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VoiceTable")
+            .field("slots", &self.slots)
+            .field("len", &self.len)
+            .field("storage", &self._reservation)
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for ScheduledTable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ScheduledTable")
+            .field("slots", &self.slots)
+            .field("len", &self.len)
+            .field("storage", &self._reservation)
+            .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/mixer/voice_table_memory.rs"]
+mod memory_tests;

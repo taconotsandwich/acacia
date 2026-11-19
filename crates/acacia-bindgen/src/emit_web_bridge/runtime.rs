@@ -6,8 +6,16 @@ export function installAcaciaWebBridge(rust) {
   return bridge;
 }
 
-export function installAcaciaManagedBridge(dotnetApi, exportsRoot, rust) {
-  const bridge = new AcaciaManagedBridge(dotnetApi, exportsRoot, rust);
+export async function installAcaciaManagedBridge(dotnetApi, exportsRoot, rust) {
+  const module = dotnetApi.Module ?? dotnetApi.module;
+  if (!module || !module.HEAPU8 || typeof module._malloc !== "function" || typeof module._free !== "function") {
+    throw new Error("Acacia managed bridge could not locate the .NET wasm heap and allocator");
+  }
+  const exports = await resolveManagedExports(exportsRoot, module);
+  if (functionSpecs.acacia_audio_processor_register_dsp?.audioProcessor) {
+    installAcaciaAudioProcessorHost(rust.memory, module);
+  }
+  const bridge = new AcaciaManagedBridge(module, exports, rust);
   bridge.install();
   return bridge;
 }
@@ -21,6 +29,10 @@ class AcaciaWebBridge {
     const spec = functionSpecs[name];
     if (!spec) {
       throw new Error(`Acacia web bridge has no ABI descriptor for ${name}`);
+    }
+    if (spec.audioProcessor) return registerAudioProcessor(this, spec.audioProcessor, getDotHeap, args);
+    if (spec.unsupportedCallback) {
+      throw new Error(`Acacia web bridge cannot transfer callbacks between Wasm instances: ${name}`);
     }
     if (spec.releaseBuffer) {
       dotFree(Number(args[0]));
@@ -97,8 +109,22 @@ class AcaciaWebBridge {
     if (dotPtr === 0 || byteLength === 0) {
       return { kind: "none", rustArg: 0 };
     }
+    if (!Number.isSafeInteger(dotPtr) || dotPtr < 0 || !Number.isSafeInteger(byteLength)
+        || byteLength < 0 || dotPtr > dotHeap.length || byteLength > dotHeap.length - dotPtr) {
+      throw new Error(`Invalid pointer memory in ${name}`);
+    }
     const rustPtr = this.rustMalloc(byteLength, param.align);
     this.rustHeap().set(dotHeap.subarray(dotPtr, dotPtr + byteLength), rustPtr);
+    if (param.borrows) {
+      const item = { kind: "many", rustArg: rustPtr, allocations: [{ ptr: rustPtr, size: byteLength, align: param.align }] };
+      try {
+        copyBorrowedTree(this, name, param.borrows, dotPtr, rustPtr, byteLength / param.size, param.size, dotHeap, item.allocations);
+        return item;
+      } catch (error) {
+        this.releasePrepared(item);
+        throw error;
+      }
+    }
     return {
       kind: "ptr",
       rustArg: rustPtr,
@@ -225,19 +251,13 @@ class AcaciaWebBridge {
 }
 
 class AcaciaManagedBridge {
-  constructor(dotnetApi, exportsRoot, rust) {
-    this.dotnetApi = dotnetApi;
-    this.exports = resolveManagedExports(exportsRoot);
-    const managedVersion = Number(this.exports.BrowserManagedVersion());
-    if (managedVersion !== ACACIA_MANAGED_ABI_V1) {
-      throw new Error(`Acacia managed browser ABI mismatch: expected v1, got ${managedVersion}`);
-    }
+  constructor(module, exports, rust) {
+    this.exports = exports;
     this.rust = rust;
     this.responseAllocations = new Map();
-    this.module = dotnetApi.Module ?? dotnetApi.module;
-    if (!this.module || !this.module.HEAPU8 || typeof this.module._malloc !== "function" || typeof this.module._free !== "function") {
-      throw new Error("Acacia managed bridge could not locate the .NET wasm heap and allocator");
-    }
+    this.module = module;
+    this.testDispatcher = exports.BrowserDispatchTests
+      ? request => dispatchManagedTests(this, request) : undefined;
   }
 
   install() {
@@ -290,10 +310,12 @@ class AcaciaManagedBridge {
     const packet = this.managedHeap().subarray(managedPtr, managedPtr + capacity);
     packet.fill(0);
     const detail = packet.subarray(64, Math.min(capacity, 64 + 4096));
+    const encodedDetail = new Uint8Array(detail.length);
     const encoded = new TextEncoder().encodeInto(
       `Managed browser dispatch failed: ${message}`,
-      detail);
+      encodedDetail);
     const detailLength = encoded.written;
+    detail.set(encodedDetail.subarray(0, detailLength));
     const view = new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
     view.setUint32(0, 0x50534341, true);
     view.setUint16(4, 1, true);
@@ -542,27 +564,6 @@ function readI32(view, ptr) {
 
 function writeU32(view, ptr, value) {
   view.setUint32(Number(ptr), Number(value), true);
-}
-
-function resolveManagedExports(exportsRoot) {
-  const names = [
-    "BrowserManagedVersion",
-    "BrowserInitializeForAcaciaHost",
-    "BrowserDispatchPacket",
-    "BrowserPlayEnter",
-    "BrowserPlayBeginGeneration",
-    "BrowserPlayBeginExit",
-    "BrowserPlayExit",
-    "BrowserPlayFree",
-    "BrowserDataLoad",
-    "BrowserDataEvict",
-    "BrowserDataReload",
-  ];
-  const resolved = {};
-  for (const name of names) {
-    resolved[name] = findExport(exportsRoot, name);
-  }
-  return resolved;
 }
 
 function findExport(root, name) {

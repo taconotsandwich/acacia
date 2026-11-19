@@ -9,19 +9,19 @@ use super::scripts::{BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR};
 /// `assets` holds the C# `run_build_scripts_blocking` compiles and the
 /// `.acaciadata` descriptors the Roslyn generators turn into more C#;
 /// `caches/bindings` holds the descriptors the engine writes for those same
-/// generators; `settings/project/audio_mixer.toml` is the audio-bus generator's
-/// only input. Together they are what `Directory.Build.props` hands the
+/// generators; `settings/project/audio_mixer.acaciadata` is the audio-bus
+/// generator's only input. Together they are what `Directory.Build.props` hands the
 /// compiler, so nothing outside them can change what a rebuild produces.
 const SCRIPT_SOURCE_ROOTS: [&str; 3] = [
     "assets",
     "caches/bindings",
-    "settings/project/audio_mixer.toml",
+    "settings/project/audio_mixer.acaciadata",
 ];
 
 /// Extensions that feed the script build. `.cs` is the compiled source; the
 /// `.csproj` selects which sources and references the build uses; `.acaciadata`
-/// descriptors reach the compiler as `<AdditionalFiles>`. The audio mixer is
-/// the only TOML input; Rust Cargo manifests do not feed the managed build.
+/// descriptors reach the compiler as `<AdditionalFiles>`. Rust Cargo manifests
+/// do not feed the managed build.
 const SCRIPT_SOURCE_EXTENSIONS: [&str; 3] = ["cs", "csproj", "acaciadata"];
 
 /// Directory names skipped while scanning for sources. `Directory.Build.props`
@@ -174,7 +174,6 @@ fn is_script_source(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| SCRIPT_SOURCE_EXTENSIONS.contains(&extension))
-        || path.ends_with(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG)
 }
 
 fn modified_time(path: &Path) -> Option<SystemTime> {

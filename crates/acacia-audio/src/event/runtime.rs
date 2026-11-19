@@ -1,53 +1,64 @@
+use super::concurrency::ConcurrencyPlayback;
 use super::instance::{AudioEventId, EventInstance, EventState};
 use super::notices::{AudioNotice, Notices};
-use super::parameter_value::{ParameterValue, invalid};
-use super::selection::{Random, SelectionState};
-use super::{AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, StealingMode};
+use super::parameter_value::invalid;
+use super::selection::{Random, Selections};
+use super::{AudioEventDefinition, Instrument, ParameterFlags};
 use crate::clock::BeatTracker;
 use crate::{AudioClip, AudioError, Fade, Placement, Quantization};
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::Arc,
-};
-
-pub(super) struct GlobalParameter {
-    pub definition: ParameterDefinition,
-    pub value: ParameterValue,
-}
+use std::sync::Arc;
 
 pub struct AudioEvents {
-    pub(super) instances: BTreeMap<AudioEventId, EventInstance>,
-    pub(super) globals: HashMap<String, GlobalParameter>,
-    pub(super) selections: HashMap<String, SelectionState>,
+    pub(super) processors: crate::processor::AudioProcessors,
+    pub(super) memory: crate::AudioMemory,
+    pub(super) banks: crate::AudioBanks,
+    pub(super) concurrency: super::concurrency::SharedConcurrency,
+    pub(super) instances: crate::memory::table::Table<AudioEventId, EventInstance>,
+    pub(super) retired_definitions:
+        crate::memory::table::Table<AudioEventId, Arc<AudioEventDefinition>>,
+    pub(super) globals: super::globals::GlobalTable,
+    pub(super) syncs: super::parameters::GameSyncs,
+    pub(super) selections: Selections,
     pub(super) random: Random,
     pub(super) notices: Notices,
+    pub(super) pending_markers: crate::memory::buffer::DspBuffer<AudioEventId>,
     pub(super) beat_tracker: BeatTracker,
     pub(super) last_sample: Option<u64>,
-    next_id: u32,
+    pub(super) next_id: u32,
+    pub(super) updating: usize,
     capacity: usize,
 }
 
 impl acacia_ecs::Resource for AudioEvents {}
 
-impl Default for AudioEvents {
-    fn default() -> Self {
-        Self::new(512, 0x6163_6163_6961)
-    }
-}
-
 impl AudioEvents {
-    pub fn new(capacity: usize, seed: u64) -> Self {
-        Self {
-            instances: BTreeMap::new(),
-            globals: HashMap::new(),
-            selections: HashMap::new(),
+    /// Create an event controller bound to this engine. Update it with the same `AudioState`.
+    pub fn new(audio: &crate::AudioState, capacity: usize, seed: u64) -> Result<Self, AudioError> {
+        let notices = Notices::new(&audio.memory())?;
+        let pending_markers = crate::memory::buffer::DspBuffer::filled(
+            2 * super::notices::MAX_PENDING_NOTICES,
+            AudioEventId(0),
+            &audio.memory(),
+        )?;
+        Ok(Self {
+            processors: audio.processors()?.clone(),
+            memory: audio.memory(),
+            banks: audio.banks().clone(),
+            concurrency: audio.concurrency.clone(),
+            instances: crate::memory::table::Table::retaining_capacity(),
+            retired_definitions: crate::memory::table::Table::retaining_capacity(),
+            globals: Default::default(),
+            syncs: Default::default(),
+            selections: Default::default(),
             random: Random::new(seed),
-            notices: Notices::default(),
+            notices,
+            pending_markers,
             beat_tracker: BeatTracker::new(),
             last_sample: None,
             next_id: 1,
+            updating: 0,
             capacity,
-        }
+        })
     }
 
     pub fn create(
@@ -55,33 +66,35 @@ impl AudioEvents {
         definition: Arc<AudioEventDefinition>,
     ) -> Result<AudioEventId, AudioError> {
         definition.validate()?;
-        if self.instances.len() >= self.capacity {
+        if self.instances.len() + self.updating >= self.capacity {
             return Err(invalid("event capacity exhausted"));
         }
         for parameter in &definition.parameters {
-            if parameter.flags.contains(ParameterFlags::GLOBAL)
+            if parameter
+                .flags
+                .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
                 && let Some(global) = self.globals.get(&parameter.name)
                 && global.definition != *parameter
             {
                 return Err(invalid("conflicting global parameter definitions"));
             }
         }
-        let id = AudioEventId(self.next_id);
-        self.next_id = self
-            .next_id
-            .checked_add(1)
-            .ok_or_else(|| invalid("event IDs exhausted"))?;
-        for parameter in &definition.parameters {
-            if parameter.flags.contains(ParameterFlags::GLOBAL) {
-                self.globals
-                    .entry(parameter.name.clone())
-                    .or_insert_with(|| GlobalParameter {
-                        definition: parameter.clone(),
-                        value: ParameterValue::new(parameter),
-                    });
-            }
-        }
-        self.instances.insert(id, EventInstance::new(definition));
+        let storage = self
+            .instances
+            .prepare_growth(self.updating + 1, &self.memory)?;
+        let retirement = self
+            .retired_definitions
+            .prepare_growth(self.instances.len() + self.updating + 1, &self.memory)?;
+        let effects = super::effects::prepare(&definition, &self.processors, &self.memory)?;
+        let instance = EventInstance::new(Arc::clone(&definition), effects, &self.memory)?;
+        let globals =
+            super::globals::PreparedGlobals::new(&self.globals, &definition, &self.memory)?;
+        let id = self.concurrency.lock().event_id()?;
+        self.next_id = id.0 + 1;
+        globals.install(&mut self.globals);
+        self.retired_definitions.commit_growth(retirement);
+        self.instances.commit_growth(storage);
+        self.instances.insert_reserved(id, instance);
         Ok(id)
     }
 
@@ -107,57 +120,60 @@ impl AudioEvents {
         id: AudioEventId,
         quantization: Quantization,
     ) -> Result<(), AudioError> {
+        self.start_with_residency(id, quantization, &[])
+    }
+
+    pub(super) fn start_with_residency(
+        &mut self,
+        id: AudioEventId,
+        quantization: Quantization,
+        inherited: &[Arc<crate::AudioBankLease>],
+    ) -> Result<(), AudioError> {
+        if matches!(
+            quantization,
+            Quantization::NextBeatMultiple(0) | Quantization::NextNoteDivision(0)
+        ) {
+            return Err(invalid("quantization requires a nonzero musical grid"));
+        }
         let instance = self.instance_mut(id)?;
+        if instance.is_runtime_owned() {
+            return Err(invalid("a runtime-owned event cannot be restarted"));
+        }
         if !matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Err(invalid("event already started"));
         }
         let definition = Arc::clone(&instance.definition);
-        let mut playing: Vec<_> = self
-            .instances
-            .iter()
-            .filter(|(_, instance)| {
-                instance.definition.name == definition.name
-                    && matches!(instance.state, EventState::Playing | EventState::Sustaining)
-            })
-            .map(|(id, instance)| {
-                (
-                    *id,
-                    instance.start_sample.unwrap_or(u64::MAX),
-                    instance.volume,
-                )
-            })
-            .collect();
-        if playing.len() >= usize::from(definition.max_instances) {
-            match definition.stealing {
-                StealingMode::None => return Err(invalid("event instance limit reached")),
-                StealingMode::Oldest => playing.sort_by_key(|(id, sample, _)| (*sample, *id)),
-                StealingMode::Quietest => {
-                    playing.sort_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.0.cmp(&b.0)))
-                }
-            }
-            let victim = self
-                .instances
-                .get_mut(&playing[0].0)
-                .expect("selected playing event");
-            victim.state = EventState::Stopping;
-            victim.stop_fade = definition.fade_out;
-            victim.reset_parameters();
-        }
+        let leases = super::residency::retain(&self.banks, &definition, inherited)?;
+        self.admit_event(id)?;
         let instance = self.instance_mut(id)?;
+        instance.bank_leases = leases;
         instance.state = EventState::Playing;
+        instance.last_transition = None;
         instance.requested_start = Some(quantization);
-        instance.start_sample = None;
+        instance.start_at = None;
         instance.last_sample = None;
-        instance.timeline = 0.0;
+        instance.timeline = instance.seek.unwrap_or(0.0);
         instance.played_seconds = 0.0;
         instance.initial_markers_sent = false;
+        instance.timeline_actions.clear();
         instance.pending_clip = None;
+        instance.pending_layers.clear();
+        instance.nested.pending = None;
         instance.spawned = 0;
         instance.next_spawn = 0.0;
         instance.key_off = false;
         instance.paused = false;
         instance.programmer_requested = false;
         instance.error = None;
+        instance.ducking = Default::default();
+        let (sample, rate) = {
+            let concurrency = self.concurrency.lock();
+            (
+                concurrency.clock.current_samples(),
+                concurrency.clock.sample_rate(),
+            )
+        };
+        self.refresh_ducking(sample, rate);
         Ok(())
     }
 
@@ -171,6 +187,11 @@ impl AudioEvents {
             instance.stop_fade = fade;
             instance.reset_parameters();
         }
+        let mut concurrency = self.concurrency.lock();
+        concurrency.members.remove(&ConcurrencyPlayback::Event(id));
+        concurrency
+            .forced_stops
+            .remove(&ConcurrencyPlayback::Event(id));
         Ok(())
     }
     pub fn stop_all(&mut self, fade: Fade) -> Result<(), AudioError> {
@@ -182,10 +203,26 @@ impl AudioEvents {
                 instance.reset_parameters();
             }
         }
+        let mut concurrency = self.concurrency.lock();
+        for id in self.instances.keys() {
+            concurrency.members.remove(&ConcurrencyPlayback::Event(*id));
+            concurrency
+                .forced_stops
+                .remove(&ConcurrencyPlayback::Event(*id));
+        }
         Ok(())
     }
     pub fn key_off(&mut self, id: AudioEventId) -> Result<(), AudioError> {
-        self.instance_mut(id)?.key_off = true;
+        let instance = self.instance_mut(id)?;
+        instance.key_off_modulators();
+        if let Some(child) = instance.nested.children.current
+            && self
+                .instances
+                .get(&child)
+                .is_some_and(|instance| !instance.released)
+        {
+            self.key_off(child)?;
+        }
         Ok(())
     }
     pub fn pause(&mut self, id: AudioEventId) -> Result<(), AudioError> {
@@ -198,6 +235,9 @@ impl AudioEvents {
     }
     pub fn release(&mut self, id: AudioEventId) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
+        if instance.is_runtime_owned() {
+            return Err(invalid("a runtime-owned event cannot be released"));
+        }
         instance.released = true;
         if matches!(instance.state, EventState::Created | EventState::Stopped) {
             self.instances.remove(&id);
@@ -209,13 +249,18 @@ impl AudioEvents {
             return Err(invalid("volume must be finite and non-negative"));
         }
         self.instance_mut(id)?.volume = volume;
+        self.refresh_concurrency_members();
         Ok(())
     }
-    pub fn set_pitch(&mut self, id: AudioEventId, pitch: f32) -> Result<(), AudioError> {
-        if !pitch.is_finite() || pitch <= 0.0 {
-            return Err(invalid("pitch must be finite and positive"));
+    pub fn set_playback_rate(
+        &mut self,
+        id: AudioEventId,
+        playback_rate: f32,
+    ) -> Result<(), AudioError> {
+        if !playback_rate.is_finite() || playback_rate <= 0.0 {
+            return Err(invalid("playback_rate must be finite and positive"));
         }
-        self.instance_mut(id)?.pitch = pitch.clamp(1.0 / 16.0, 4.0);
+        self.instance_mut(id)?.playback_rate = playback_rate.clamp(1.0 / 16.0, 4.0);
         Ok(())
     }
     pub fn set_placement(
@@ -239,6 +284,7 @@ impl AudioEvents {
             return Err(invalid("event position must be finite"));
         }
         self.instance_mut(id)?.placement = Some(placement);
+        self.refresh_concurrency_members();
         Ok(())
     }
     pub fn set_programmer_clip(
@@ -259,18 +305,88 @@ impl AudioEvents {
         instance.programmer_clip = Some(clip.clone());
         Ok(())
     }
+    /// Move the timeline cursor to `seconds`. A playing event seeks its
+    /// voices on the next update and its markers fire again from there; an
+    /// event that has not started begins at that position. A position past
+    /// the end of the clip ends the event.
+    pub fn set_timeline_position(
+        &mut self,
+        id: AudioEventId,
+        seconds: f64,
+    ) -> Result<(), AudioError> {
+        if !seconds.is_finite() || seconds < 0.0 {
+            return Err(invalid("timeline position must be finite and non-negative"));
+        }
+        let instance = self.instance_mut(id)?;
+        if !instance.definition.instrument.has_seekable_timeline() {
+            return Err(invalid(
+                "scatterer, snapshot and command events have no seekable timeline",
+            ));
+        }
+        let child = instance.nested.children.current;
+        if let Some(child) = child {
+            self.set_timeline_position(child, seconds)?;
+        }
+        let memory = self.memory.clone();
+        let instance = self.instance_mut(id)?;
+        if child.is_none()
+            && instance.spawned != 0
+            && matches!(instance.state, EventState::Playing | EventState::Sustaining)
+        {
+            Self::request_transition(
+                instance,
+                super::transition_runtime::PendingTransition::new(
+                    seconds,
+                    Quantization::Immediate,
+                    Fade::linear(0.002),
+                    crate::TransitionLatePolicy::WaitForReady,
+                    true,
+                    None,
+                    None,
+                ),
+                &memory,
+            )?;
+            instance.seek = None;
+        } else {
+            instance.seek = child.is_none().then_some(seconds);
+            instance.timeline = seconds;
+        }
+        instance.timeline_actions.clear();
+        Ok(())
+    }
     pub fn timeline_position(&self, id: AudioEventId) -> f64 {
         self.instance(id)
             .map_or(0.0, EventInstance::timeline_position)
     }
     pub fn drain_notices(&mut self) -> impl Iterator<Item = AudioNotice> + '_ {
-        self.notices.drain_rust()
+        let shared: Vec<_> = self.concurrency.lock().decisions.drain_rust().collect();
+        self.notices.drain_rust().chain(shared)
+    }
+    /// Queue a notice for managed scripts only; see `Notices::push_managed`.
+    pub fn push_managed_notice(&mut self, notice: AudioNotice) {
+        self.notices.push_managed(notice);
     }
     pub fn poll_managed_notice(&mut self) -> Option<AudioNotice> {
-        self.notices.poll_managed()
+        self.poll_managed_entry().map(|stored| stored.notice)
+    }
+    pub(crate) fn poll_managed_entry(&mut self) -> Option<super::notices::StoredNotice> {
+        self.notices
+            .poll_managed_entry()
+            .or_else(|| self.concurrency.lock().decisions.poll_managed_entry())
     }
     pub fn dropped_notices(&self) -> u64 {
-        self.notices.dropped()
+        self.notices
+            .dropped()
+            .saturating_add(self.concurrency.lock().decisions.dropped())
+    }
+    /// Original clock notices omitted by bounded catch-up, before fan-out to
+    /// Rust and managed queues. Queue overflow is included in dropped_notices.
+    pub fn dropped_clock_notices(&self) -> u64 {
+        self.beat_tracker.dropped_notices()
+    }
+
+    pub(crate) fn record_dropped_notices(&mut self, count: u64) {
+        self.notices.record_dropped(count);
     }
 }
 

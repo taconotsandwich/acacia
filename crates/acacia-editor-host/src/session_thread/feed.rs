@@ -81,6 +81,17 @@ impl SessionFeed {
             .take()
     }
 
+    /// The presentation batches the frame not taken yet carries, ahead of it.
+    #[cfg(feature = "editor-package-acacia-ui")]
+    pub(super) fn take_presentation(&self) -> Vec<Vec<u8>> {
+        self.parked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_mut()
+            .map(|frame| std::mem::take(&mut frame.presentation))
+            .unwrap_or_default()
+    }
+
     fn park(&self, frame: SessionFrame) {
         let mut parked = self.parked.lock().unwrap_or_else(PoisonError::into_inner);
         let frame = match parked.take() {

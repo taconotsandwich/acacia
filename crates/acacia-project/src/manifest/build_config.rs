@@ -280,7 +280,21 @@ pub struct BuildFeaturesSection {
     pub audio_opus: bool,
     pub audio_qoa: bool,
     pub audio_convolution: bool,
+    /// Keep the bus spectrum taps compiled in. Default `true`. `false`
+    /// drops the FFT from a release build that also turns
+    /// `audio_convolution` off; the managed spectrum calls then fail
+    /// with an error naming this knob.
+    pub audio_analysis: bool,
     pub audio_hrtf: bool,
+    /// Compile the Windows ASIO host. Requires an ASIO SDK and libclang.
+    pub audio_asio: bool,
+    /// Compile the JACK host. The application needs libjack and a running server.
+    /// Linux builds also require JACK development metadata (`jack.pc`).
+    pub audio_jack: bool,
+    /// Compile the Linux PipeWire host. Requires PipeWire headers, pkg-config and libclang.
+    pub audio_pipewire: bool,
+    /// Compile the PulseAudio protocol host. Requires a running audio server.
+    pub audio_pulseaudio: bool,
     /// Use AudioWorklet for web audio. Default `true`; builds select nightly
     /// build-std and require cross-origin-isolated hosting in every profile.
     pub audio_web_worklet: bool,
@@ -294,6 +308,20 @@ pub struct BuildFeaturesSection {
     /// (every level stays compiled, matching current behavior; the runtime
     /// filter still defaults to `info`).
     pub tracing_level: TracingLevel,
+}
+
+impl BuildFeaturesSection {
+    pub fn audio_backend_cargo_features(&self) -> Vec<&'static str> {
+        [
+            (self.audio_asio, "audio-asio"),
+            (self.audio_jack, "audio-jack"),
+            (self.audio_pipewire, "audio-pipewire"),
+            (self.audio_pulseaudio, "audio-pulseaudio"),
+        ]
+        .into_iter()
+        .filter_map(|(enabled, feature)| enabled.then_some(feature))
+        .collect()
+    }
 }
 
 impl Default for BuildFeaturesSection {
@@ -319,7 +347,12 @@ impl Default for BuildFeaturesSection {
             audio_opus: true,
             audio_qoa: true,
             audio_convolution: true,
+            audio_analysis: true,
             audio_hrtf: false,
+            audio_asio: false,
+            audio_jack: false,
+            audio_pipewire: false,
+            audio_pulseaudio: false,
             audio_web_worklet: true,
             node_references: None,
             tracing_level: TracingLevel::default(),

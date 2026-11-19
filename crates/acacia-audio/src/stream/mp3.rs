@@ -40,10 +40,20 @@ pub(super) fn open_reader<'a>(
     source: Box<dyn MediaSource + 'a>,
 ) -> Result<MpaReader<'a>, AudioError> {
     MpaReader::try_new(
-        MediaSourceStream::new(Box::new(UnestimatedSource(source)), Default::default()),
+        MediaSourceStream::new(
+            Box::new(UnestimatedSource(source)),
+            symphonia::core::io::MediaSourceStreamOptions {
+                buffer_len: super::decoder::storage::MEDIA_BUFFER_BYTES,
+            },
+        ),
         Default::default(),
     )
     .map_err(mp3_error)
+}
+
+#[cfg(feature = "mp3")]
+pub(super) fn reader_storage_bytes() -> usize {
+    size_of::<UnestimatedSource<'static>>() + size_of::<MpaReader<'static>>()
 }
 
 fn mp3_error(error: impl std::fmt::Display) -> AudioError {

@@ -29,6 +29,7 @@ impl DeviceLease {
     pub(crate) fn launch(
         image: &TestImage,
         device: Option<&str>,
+        grant_microphone: bool,
         canceled: &Arc<AtomicBool>,
         deadline: Instant,
     ) -> Result<(Self, TcpStream), String> {
@@ -61,6 +62,17 @@ impl DeviceLease {
                         .arg(&image.artifact);
                     lease.install_requested = true;
                     run(&mut install, canceled, deadline)?;
+                    if grant_microphone {
+                        let mut grant = lease.command();
+                        grant.args([
+                            "shell",
+                            "pm",
+                            "grant",
+                            &lease.bundle,
+                            "android.permission.RECORD_AUDIO",
+                        ]);
+                        run(&mut grant, canceled, deadline)?;
+                    }
                     let mut stop = lease.command();
                     stop.args(["shell", "am", "force-stop", &lease.bundle]);
                     run(&mut stop, canceled, deadline)?;
@@ -118,6 +130,17 @@ impl DeviceLease {
                         .arg(&image.artifact);
                     lease.install_requested = true;
                     run(&mut install, canceled, deadline)?;
+                    if grant_microphone {
+                        let mut grant = lease.command();
+                        grant.args([
+                            "privacy",
+                            &lease.device,
+                            "grant",
+                            "microphone",
+                            &lease.bundle,
+                        ]);
+                        run(&mut grant, canceled, deadline)?;
+                    }
                     let mut launch = lease.command();
                     launch.env("SIMCTL_CHILD_ACACIA_TEST_PORT", port.to_string());
                     launch.args([

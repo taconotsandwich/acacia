@@ -19,6 +19,8 @@ fn boot_scripts_resolve_audio_resources_and_notices_with_host_layouts() {
     check::<acacia_audio::BeatClock>(&resources, "BeatClock");
     check::<acacia_audio::AudioClock>(&resources, "AudioClock");
     check::<acacia_audio::AudioConfig>(&resources, "AudioConfig");
+    check::<acacia_audio::AudioInput>(&resources, "AudioInput");
+    check::<acacia_audio::AudioDevices>(&resources, "AudioDevices");
     let notice = build_event_access_registry()
         .resolve("AudioNotice")
         .unwrap();

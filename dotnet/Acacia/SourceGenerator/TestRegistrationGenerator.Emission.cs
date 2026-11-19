@@ -94,7 +94,6 @@ namespace Acacia.SourceGenerator
             foreach (string module in modules)
                 code.Append("tests.AddRange(").Append(module).AppendLine(".GetTests());");
             code.AppendLine("return new global::Acacia.Testing.TestDispatcher(tests);\n}");
-            code.AppendLine("public static string DispatchJson(string request) => (dispatcher ??= CreateDispatcher()).DispatchJson(request);");
             code.AppendLine("[global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = \"managed_test_dispatch\")]");
             code.AppendLine("public static int Dispatch(nint requestPtr, int requestLen, nint responsePtr, int responseCapacity) => DispatchManaged(requestPtr, requestLen, responsePtr, responseCapacity);");
             code.AppendLine("public static int DispatchManaged(nint requestPtr, int requestLen, nint responsePtr, int responseCapacity) { try { return (dispatcher ??= CreateDispatcher()).Dispatch(requestPtr, requestLen, responsePtr, responseCapacity); } catch (global::System.Exception error) { global::System.Console.Error.WriteLine(error); return -3; } }");

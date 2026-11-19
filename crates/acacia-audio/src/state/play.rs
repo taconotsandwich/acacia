@@ -1,301 +1,135 @@
-use std::sync::Arc;
-
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_core::Entity;
-#[cfg(feature = "dimension-2d")]
-use glam::Vec2;
 use glam::Vec3;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::AudioSourceDomain;
-use super::{AudioSourceKey, AudioState};
+use super::oscillator::StartSource;
+use super::{AudioSourceKey, AudioState, TrackedVoice};
 use crate::command::{AudioCommand, SpatialParams, VoiceStart};
-use crate::spatial::attenuation::Attenuation;
 use crate::voice::fade::Fade;
 use crate::voice::scoring::VirtualVoice;
-use crate::voice::source::{VoiceSource, VoiceState};
-use crate::{AudioClip, AudioClipData, AudioError, BusId, VoiceId};
+use crate::voice::source::VoiceState;
+use crate::{AudioClip, AudioClipData, AudioError, Placement, PlayOptions, VoiceId};
 
-const MAX_SOURCE_CHANNELS: u16 = 8;
+mod command;
+mod group;
+mod prepare;
+mod transition;
+
+const MAX_SOURCE_CHANNELS: u16 = crate::MAX_AUDIO_CHANNELS as u16;
 const MAX_RATE_RATIO: f32 = 4.0;
-const MIN_PITCH: f32 = 1.0 / 16.0;
-const MAX_PITCH: f32 = 4.0;
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Placement {
-    #[cfg(feature = "dimension-3d")]
-    At3D(Vec3),
-    #[cfg(feature = "dimension-3d")]
-    Attached3D(Entity),
-    #[cfg(feature = "dimension-2d")]
-    At2D(Vec2),
-    #[cfg(feature = "dimension-2d")]
-    Attached2D(Entity),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct PlayOptions {
-    pub spatializer: Option<String>,
-    pub bus: BusId,
-    pub volume: f32,
-    pub pitch: f32,
-    pub pan: f32,
-    pub start_seconds: f32,
-    pub looping: bool,
-    pub loop_region: Option<std::ops::Range<u64>>,
-    pub marker_positions: Vec<f32>,
-    pub priority: u8,
-    pub fade_in: Fade,
-    pub attenuation: Option<Attenuation>,
-    pub cone: Option<crate::DirectionalCone>,
-    pub occlusion: crate::OcclusionParams,
-    pub placement: Option<Placement>,
-    pub start_at: Option<u64>,
-}
-
-impl Default for PlayOptions {
-    fn default() -> Self {
-        Self {
-            bus: BusId(0),
-            spatializer: None,
-            volume: 1.0,
-            pitch: 1.0,
-            pan: 0.0,
-            start_seconds: 0.0,
-            looping: false,
-            loop_region: None,
-            marker_positions: Vec::new(),
-            priority: 128,
-            fade_in: Fade::NONE,
-            attenuation: None,
-            cone: None,
-            occlusion: Default::default(),
-            placement: None,
-            start_at: None,
-        }
-    }
-}
+const MIN_PLAYBACK_RATE: f32 = 1.0 / 16.0;
+const MAX_PLAYBACK_RATE: f32 = 4.0;
 
 impl AudioState {
-    pub fn play(&mut self, clip: &AudioClip, options: &PlayOptions) -> Result<VoiceId, AudioError> {
-        self.reconcile_voices();
-        let output_sample_rate = self.clock.sample_rate();
-        validate_clip(clip, output_sample_rate).inspect_err(|_| self.diagnostics.reject_voice())?;
-        validate_options(options)?;
-        if options.marker_positions.len() > 1024
-            || options
-                .marker_positions
-                .iter()
-                .any(|position| !position.is_finite() || *position < 0.0)
-        {
-            return Err(AudioError::InvalidParameter {
-                name: "marker positions",
-                reason: "at most 1024 finite, non-negative positions are supported",
-            });
-        }
-        let (position, tracked_source) = placement_details(options.placement);
-        let attenuation = position.map(|_| options.attenuation.clone().unwrap_or_default());
-        let spatial = position
-            .zip(attenuation.as_ref())
-            .map(|(position, attenuation)| SpatialParams {
-                position,
-                velocity: Vec3::ZERO,
-                min_distance: attenuation.min_distance,
-                max_distance: attenuation.max_distance,
-                attenuation_model: attenuation.model.clone(),
-                cone: options.cone,
-                occlusion: options.occlusion,
-            });
-        let voice_position = position.unwrap_or(Vec3::ZERO);
-        let (min_distance, max_distance, attenuation_model) = attenuation
-            .map(|attenuation| {
-                (
-                    attenuation.min_distance,
-                    attenuation.max_distance,
-                    attenuation.model,
-                )
-            })
-            .unwrap_or((
-                1.0,
-                100.0,
-                crate::spatial::attenuation::AttenuationModel::Linear,
-            ));
-        let pitch = options.pitch.clamp(MIN_PITCH, MAX_PITCH);
-        let mut start_frame = (f64::from(options.start_seconds) * f64::from(clip.sample_rate))
-            .min(u64::MAX as f64) as u64;
-        let total_frames = match &clip.data {
-            AudioClipData::Buffer(data) => (data.len() / usize::from(clip.channels)) as u64,
-            AudioClipData::Streaming { .. } => clip.frames,
-        };
-        let loop_region = options
-            .loop_region
-            .clone()
-            .or_else(|| options.looping.then_some(0..total_frames));
-        if let Some(region) = &loop_region {
-            if region.start >= region.end
-                || region.end > total_frames
-                || region.end > u64::MAX / u64::from(clip.channels)
-            {
-                return Err(AudioError::InvalidParameter {
-                    name: "loop region",
-                    reason: "must be a non-empty source-frame range within the clip",
-                });
-            }
-            if start_frame >= region.end {
-                start_frame =
-                    region.start + (start_frame - region.start) % (region.end - region.start);
-            }
-        }
-        let voice = VirtualVoice {
-            id: VoiceId(0),
-            position: voice_position,
-            velocity: Vec3::ZERO,
-            volume: options.volume,
-            pitch,
-            pan: options.pan,
-            priority: options.priority,
-            min_distance,
-            max_distance,
-            attenuation_model,
-            state: VoiceState::Playing,
-            bus: options.bus,
-            playback_position: start_frame,
-        };
-        let spatializer = self
-            .spatializers
-            .prepare(options.spatializer.as_deref(), output_sample_rate)?;
-        let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
-            self.diagnostics.reject_voice();
-            return Err(AudioError::NoVoiceSlot);
-        };
-        let voice_id = allocation.id;
-        let start_seconds = start_frame as f64 / f64::from(clip.sample_rate);
-        let offset =
-            if matches!(clip.data, AudioClipData::Streaming { .. }) && loop_region.is_none() {
-                start_seconds
-            } else {
-                0.0
-            };
-        let monitor = crate::VoiceMonitor::new(
-            &options.marker_positions,
-            clip.sample_rate,
-            start_seconds,
-            offset,
-        );
-        let start = VoiceStart {
-            spatializer,
-            monitor: Some(monitor.clone()),
-            bus: options.bus,
-            priority: options.priority,
-            start_at: options.start_at,
-            start_frame,
-            looping: loop_region.is_some(),
-            loop_region,
-            fade_in: options.fade_in,
-            volume: options.volume,
-            pitch,
-            pan: options.pan,
-            spatial,
-        };
-        let command = match self.play_command(clip, voice_id, start) {
-            Ok(command) => command,
-            Err(error) => {
-                self.voice_pool.rollback(allocation);
-                return Err(error);
-            }
-        };
-        if self.try_send(command).is_err() {
-            self.voice_pool.rollback(allocation);
-            return Err(AudioError::CommandQueueFull);
-        }
-        self.monitors.insert(voice_id, monitor);
-        if let Some(source) = tracked_source {
-            self.tracked_audio_sources
-                .entry(source)
-                .or_default()
-                .push(voice_id);
-        }
-        Ok(voice_id)
+    pub fn play(
+        &mut self,
+        source: &(impl crate::AudioPlayable + ?Sized),
+        options: &PlayOptions,
+    ) -> Result<VoiceId, AudioError> {
+        source.play_on(self, options)
     }
 
-    fn play_command(
+    pub(crate) fn play_source(
         &mut self,
-        clip: &AudioClip,
-        voice_id: VoiceId,
-        mut start: VoiceStart,
-    ) -> Result<AudioCommand, AudioError> {
-        match &clip.data {
-            AudioClipData::Buffer(data) => Ok(AudioCommand::PlayVoice {
-                voice_id,
-                source: VoiceSource::Buffer,
-                clip_data: Arc::clone(data),
-                clip_sample_rate: clip.sample_rate,
-                clip_channels: clip.channels,
-                start,
-            }),
-            AudioClipData::Streaming {
-                path,
-                codec,
-                encoded,
-            } => {
-                use crate::stream::{source::StreamSource, worker::StreamDriver};
-                if self.streams.is_none() {
-                    let capacity = self.runtime_config.max_stream_voices as usize;
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if let Some(control) = &self.runtime_control {
-                        self.streams = Some(control.stream_driver(
-                            capacity,
-                            self.diagnostics.clone(),
-                            self.reclaim_rx.clone(),
-                        )?);
-                    }
-                    if self.streams.is_none() {
-                        self.streams = Some(Arc::new(StreamDriver::new(
-                            capacity,
-                            self.diagnostics.clone(),
-                            self.reclaim_rx.clone(),
-                        )?));
-                    }
-                }
-                let source = match encoded {
-                    Some(bytes) => StreamSource::Bytes(Arc::clone(bytes)),
-                    None => StreamSource::Path(path.clone()),
-                };
-                let (stream, release) = self
-                    .streams
-                    .as_ref()
-                    .expect("stream driver initialized")
-                    .open(
-                    source,
-                    *codec,
-                    clip.sample_rate,
-                    self.clock.sample_rate(),
-                    clip.channels,
-                    self.runtime_config.stream_ring_ms,
-                    start.start_frame,
-                    start.looping,
-                    start.loop_region.clone(),
-                    clip.frames,
-                )?;
-                if start.loop_region.is_none() {
-                    start.start_frame = 0;
-                    start.looping = false;
-                }
-                Ok(AudioCommand::PlayStream {
-                    voice_id,
-                    stream,
-                    release,
-                    start,
-                })
+        source: StartSource<'_>,
+        options: &PlayOptions,
+    ) -> Result<VoiceId, AudioError> {
+        options.concurrency.validate()?;
+        self.reconcile_voices();
+        let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
+        let sources = self.tracked_audio_sources.prepare(
+            placement_details(options.placement).1.into_iter(),
+            &self.memory(),
+        )?;
+        let mut prepared = self.prepare_source(source, options, false)?;
+        match self.send_concurrent_start(
+            prepared.allocation.id,
+            prepared.command.take().expect("prepared voice"),
+            &options.concurrency,
+            None,
+        ) {
+            Ok(ducking) => {
+                prepared.tracked.ducking_sent = ducking.envelope.target;
+                prepared.tracked.ducking = ducking;
+                self.tracked_voices.commit_growth(storage);
+                self.tracked_audio_sources.commit(sources);
+                let id = self.accept_voice(prepared);
+                self.refresh_voice_concurrency();
+                Ok(id)
+            }
+            Err(error) => {
+                self.voice_pool.rollback(prepared.allocation);
+                Err(error)
             }
         }
+    }
+
+    pub(crate) fn play_event_voice(
+        &mut self,
+        clip: &AudioClip,
+        options: &impl crate::preset::PlayPresetOptions,
+        key_off: bool,
+        ducking: crate::command::DuckingRamp,
+    ) -> Result<VoiceId, AudioError> {
+        self.play_source_with_gate(StartSource::Clip(clip), options, key_off, ducking)
+    }
+
+    fn play_source_with_gate(
+        &mut self,
+        source: StartSource<'_>,
+        options: &impl crate::preset::PlayPresetOptions,
+        key_off: bool,
+        ducking: crate::command::DuckingRamp,
+    ) -> Result<VoiceId, AudioError> {
+        self.reconcile_voices();
+        let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
+        let sources = self.tracked_audio_sources.prepare(
+            placement_details(options.borrow().placement).1.into_iter(),
+            &self.memory(),
+        )?;
+        let mut prepared = self.prepare_source(source, options, key_off)?;
+        prepared.set_ducking(ducking);
+        if self
+            .try_send(prepared.command.take().expect("prepared start"))
+            .is_err()
+        {
+            self.voice_pool.rollback(prepared.allocation);
+            return Err(AudioError::CommandQueueFull);
+        }
+        self.tracked_voices.commit_growth(storage);
+        self.tracked_audio_sources.commit(sources);
+        Ok(self.accept_voice(prepared))
+    }
+
+    fn accept_voice(&mut self, prepared: prepare::PreparedVoice) -> VoiceId {
+        let voice_id = prepared.allocation.id;
+        self.tracked_voices
+            .insert_reserved(voice_id, prepared.tracked);
+        if let Some(source) = prepared.tracked_source {
+            self.tracked_audio_sources.push(&source, voice_id);
+        }
+        voice_id
     }
 
     pub fn key_off(&self, voice_id: VoiceId) -> Result<(), AudioError> {
         self.send_control(AudioCommand::KeyOffVoice { voice_id })
     }
 
+    pub(crate) fn set_event_ducking(
+        &self,
+        voice_id: VoiceId,
+        ducking: crate::command::DuckingRamp,
+    ) -> Result<(), AudioError> {
+        self.send_control(AudioCommand::SetVoiceDucking {
+            voice_id,
+            gain: ducking.target,
+            fade: ducking.fade,
+            dsp_sample: ducking.dsp_sample,
+        })
+    }
+
     pub fn stop(&mut self, voice_id: VoiceId, fade: Fade) -> Result<(), AudioError> {
+        fade.validate()?;
         self.send_control(AudioCommand::StopVoice { voice_id, fade })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
             voice.state = if fade.seconds > 0.0 {
@@ -305,6 +139,20 @@ impl AudioState {
             };
         }
         Ok(())
+    }
+
+    /// Fade out at an absolute sample or retained musical position. Fixed
+    /// stops at/before fixed starts cancel immediately; musical deadlines wait
+    /// until due, allowing tempo edits to change their order before playback.
+    pub fn stop_at(
+        &self,
+        voice_id: VoiceId,
+        at: crate::ScheduledTime,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        at.validate(self)?;
+        fade.validate()?;
+        self.send_control(AudioCommand::StopVoiceAt { voice_id, at, fade })
     }
 
     pub fn pause(&mut self, voice_id: VoiceId) -> Result<(), AudioError> {
@@ -343,12 +191,21 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn set_pitch(&mut self, voice_id: VoiceId, pitch: f32) -> Result<(), AudioError> {
-        validate_positive(pitch, "pitch")?;
-        let pitch = pitch.clamp(MIN_PITCH, MAX_PITCH);
-        self.send_control(AudioCommand::SetVoicePitch { voice_id, pitch })?;
+    /// Change source speed and pitch together, clamped to 1/16..=4.
+    /// Independent tempo and transposition are controlled by `set_time_stretch`.
+    pub fn set_playback_rate(
+        &mut self,
+        voice_id: VoiceId,
+        playback_rate: f32,
+    ) -> Result<(), AudioError> {
+        validate_positive(playback_rate, "playback_rate")?;
+        let playback_rate = playback_rate.clamp(MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);
+        self.send_control(AudioCommand::SetVoicePlaybackRate {
+            voice_id,
+            playback_rate,
+        })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
-            voice.pitch = pitch;
+            voice.playback_rate = playback_rate;
         }
         Ok(())
     }
@@ -368,12 +225,18 @@ impl AudioState {
     }
 
     pub fn voice_state(&self, voice_id: VoiceId) -> VoiceState {
-        if self
-            .monitors
-            .get(&voice_id)
-            .is_some_and(|monitor| monitor.read().state.is_terminal())
-        {
-            return VoiceState::Inactive;
+        if let Some(tracked) = self.tracked_voices.get(&voice_id) {
+            let state = tracked.monitor.read().state;
+            if state.is_terminal() {
+                return VoiceState::Inactive;
+            }
+            if state == crate::PlaybackState::Virtualized
+                && self
+                    .find_voice(voice_id)
+                    .is_some_and(|voice| voice.state == VoiceState::Playing)
+            {
+                return VoiceState::Virtualized;
+            }
         }
         self.find_voice(voice_id)
             .map_or(VoiceState::Inactive, |voice| voice.state)
@@ -385,18 +248,47 @@ impl AudioState {
         placement: Placement,
     ) -> Result<(), AudioError> {
         let (position, source) = placement_details(Some(placement));
-        self.find_voice(voice_id).ok_or(AudioError::NoVoiceSlot)?;
-        let position = position.unwrap_or(Vec3::ZERO);
-        self.send_control(AudioCommand::SetVoicePosition { voice_id, position })?;
-        self.tracked_audio_sources.retain(|_, voices| {
+        if self.find_voice(voice_id).is_none()
+            && self
+                .tracked_voices
+                .get(&voice_id)
+                .is_none_or(|voice| voice.monitor.read().state.is_terminal())
+        {
+            return Err(AudioError::NoVoiceSlot);
+        }
+        let pose = source.and_then(|key| self.source_poses.get(&key));
+        let position = pose.map_or(position.unwrap_or(Vec3::ZERO), |pose| pose.position);
+        let source_rotation = pose.map_or(glam::Quat::IDENTITY, |pose| pose.rotation);
+        if !position.is_finite() {
+            return Err(AudioError::InvalidParameter {
+                name: "position",
+                reason: "must be finite",
+            });
+        }
+        let already_attached = source.is_some_and(|key| {
+            self.tracked_audio_sources
+                .get(&key)
+                .is_some_and(|voices| voices.contains(&voice_id))
+        });
+        let sources = self.tracked_audio_sources.prepare(
+            source.filter(|_| !already_attached).into_iter(),
+            &self.memory(),
+        )?;
+        self.send_control(AudioCommand::SetVoicePosition {
+            voice_id,
+            position,
+            source_rotation: Some(source_rotation),
+        })?;
+        self.tracked_audio_sources.commit(sources);
+        self.tracked_audio_sources.retain(|key, voices| {
+            if Some(*key) == source {
+                return true;
+            }
             voices.retain(|id| *id != voice_id);
             !voices.is_empty()
         });
-        if let Some(source) = source {
-            self.tracked_audio_sources
-                .entry(source)
-                .or_default()
-                .push(voice_id);
+        if let Some(source) = source.filter(|_| !already_attached) {
+            self.tracked_audio_sources.push(&source, voice_id);
         }
         if let Some(voice) = self.find_voice_mut(voice_id) {
             voice.position = position;
@@ -413,8 +305,8 @@ impl AudioState {
         self.find_voice(voice_id).map(|voice| voice.volume)
     }
 
-    pub fn voice_pitch(&self, voice_id: VoiceId) -> Option<f32> {
-        self.find_voice(voice_id).map(|voice| voice.pitch)
+    pub fn voice_playback_rate(&self, voice_id: VoiceId) -> Option<f32> {
+        self.find_voice(voice_id).map(|voice| voice.playback_rate)
     }
 
     pub fn voice_pan(&self, voice_id: VoiceId) -> Option<f32> {
@@ -438,7 +330,7 @@ impl AudioState {
     }
 
     pub fn paused(&self) -> bool {
-        self.clock.is_paused()
+        self.clock.manually_paused()
     }
 
     pub fn set_paused(&mut self, paused: bool) -> Result<(), AudioError> {
@@ -458,7 +350,7 @@ impl AudioState {
         Ok(())
     }
 
-    fn send_control(&self, command: AudioCommand) -> Result<(), AudioError> {
+    pub(super) fn send_control(&self, command: AudioCommand) -> Result<(), AudioError> {
         self.try_send(command)
             .map_err(|_| AudioError::CommandQueueFull)
     }
@@ -468,17 +360,29 @@ impl AudioState {
             .virtual_voices
             .iter()
             .find(|voice| voice.id == voice_id)
+            .or_else(|| {
+                self.tracked_voices
+                    .get(&voice_id)?
+                    .transition_source
+                    .as_ref()
+            })
     }
 
-    fn find_voice_mut(&mut self, voice_id: VoiceId) -> Option<&mut VirtualVoice> {
+    pub(super) fn find_voice_mut(&mut self, voice_id: VoiceId) -> Option<&mut VirtualVoice> {
         self.voice_pool
             .virtual_voices
             .iter_mut()
             .find(|voice| voice.id == voice_id)
+            .or_else(|| {
+                self.tracked_voices
+                    .get_mut(&voice_id)?
+                    .transition_source
+                    .as_mut()
+            })
     }
 }
 
-fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), AudioError> {
+pub(crate) fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), AudioError> {
     if !clip.load_type_matches_data() {
         return Err(AudioError::InvalidClipMetadata);
     }
@@ -492,7 +396,7 @@ fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), AudioE
     Ok(())
 }
 
-fn validate_render_format(
+pub(super) fn validate_render_format(
     sample_rate: u32,
     channels: u16,
     output_sample_rate: u32,
@@ -522,7 +426,7 @@ fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
         .map_or(Ok(()), crate::DirectionalCone::validate)?;
     options.occlusion.validate()?;
     validate_non_negative(options.volume, "volume")?;
-    validate_positive(options.pitch, "pitch")?;
+    validate_positive(options.playback_rate, "playback_rate")?;
     if !options.pan.is_finite() || !(-1.0..=1.0).contains(&options.pan) {
         return Err(AudioError::InvalidParameter {
             name: "pan",
@@ -538,7 +442,7 @@ fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
     Ok(())
 }
 
-fn validate_non_negative(value: f32, name: &'static str) -> Result<(), AudioError> {
+pub(super) fn validate_non_negative(value: f32, name: &'static str) -> Result<(), AudioError> {
     if value.is_finite() && value >= 0.0 {
         Ok(())
     } else {

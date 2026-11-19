@@ -37,6 +37,7 @@ pub fn field_size(ty: &str, all_types: &[TypeDef]) -> FieldSize {
                 match t.kind {
                     TypeKind::Struct => compute_struct_size(&t.fields, all_types),
                     TypeKind::Enum => FieldSize::Fixed(primitive_size(&t.repr).unwrap_or(4)),
+                    TypeKind::Callback => FieldSize::PlatformDependent,
                     TypeKind::Primitive => unreachable!(),
                 }
             } else {
@@ -87,6 +88,7 @@ pub fn field_alignment(ty: &str, all_types: &[TypeDef]) -> usize {
                 .max()
                 .unwrap_or(1),
             TypeKind::Enum => primitive_size(&t.repr).unwrap_or(4),
+            TypeKind::Callback => 1,
             TypeKind::Primitive => primitive_size(&t.name).unwrap_or(1),
         }
     } else {

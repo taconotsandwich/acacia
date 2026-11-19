@@ -1,0 +1,69 @@
+use std::sync::Arc;
+
+use acacia_core::AssetId;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+
+use super::*;
+use crate::{AudioBankAsset, AudioClip, AudioLanguageVariant, AudioLanguageVariants, AudioState};
+
+fn set(language: &[u8]) -> StatusCode {
+    // SAFETY: `language` is a live slice of `len` readable bytes.
+    unsafe { acacia_audio_delivery_set_language(language.as_ptr(), language.len() as i32) }
+}
+
+#[test]
+fn set_language_selects_a_language_and_reports_each_refusal() {
+    let (sender, _receiver) = crossbeam_channel::bounded(4);
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(AudioState::new(sender, &crate::AudioConfig::default()));
+
+    enter_world(&mut world, |scope| {
+        assert_eq!(set(b"de"), StatusCode::Ok);
+        assert_eq!(
+            scope
+                .with_mut(|world| world.resource::<AudioState>().language())
+                .as_deref(),
+            Some("de")
+        );
+        // SAFETY: a null pointer with a nonzero length is refused before
+        // anything is read.
+        let null = unsafe { acacia_audio_delivery_set_language(std::ptr::null(), 2) };
+        assert_eq!(null, StatusCode::InvalidArgument);
+        assert_eq!(set(b"\xff\xff"), StatusCode::InvalidArgument);
+        assert_eq!(set(b""), StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
+
+    let banks = world.resource::<AudioState>().banks().clone();
+    let bank = banks.create("documents").unwrap();
+    let clip = AudioClip::buffered(vec![0.5; 16].into(), 48_000, 1, 16, 16.0 / 48_000.0);
+    banks
+        .insert(
+            bank,
+            "clip",
+            AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)),
+        )
+        .unwrap();
+    let id = AssetId::new();
+    let document = AudioLanguageVariants {
+        reference: banks.asset_reference(bank, "clip").unwrap(),
+        variants: vec![AudioLanguageVariant {
+            language: "fr".into(),
+            reference: AssetId::new().to_string(),
+        }],
+    };
+    banks
+        .insert(
+            bank,
+            "line",
+            AudioBankAsset::LanguageVariants(id, Arc::new(document)),
+        )
+        .unwrap();
+    let status = enter_world(&mut world, |_| set(b"fr")).expect("no world is bound");
+    assert_ne!(status, StatusCode::Ok);
+    assert_eq!(
+        world.resource::<AudioState>().language().as_deref(),
+        Some("de")
+    );
+    assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
+}

@@ -4,7 +4,7 @@ use crate::{AudioCommand, AudioConfig, VoiceId, VoiceSource, VoiceStart};
 
 fn paired_voice(
     set: &mut StreamSet,
-    count: &Arc<AtomicUsize>,
+    count: &Arc<StreamCounter>,
     rate: u32,
     region: std::ops::Range<u64>,
     start: u64,
@@ -16,17 +16,29 @@ fn paired_voice(
     } else {
         (None, None)
     };
-    set.open(StreamRequest {
-        source: source(32, rate),
-        codec: AudioCodec::Wav,
-        source_rate: rate,
-        start_frame: start,
-        looping: true,
-        loop_region: Some(region.clone()),
-        release,
-        producer,
-        permit: StreamPermit::acquire(count, 1).unwrap(),
-    });
+    set.open(
+        StreamRequest {
+            restart: None,
+            buffers: crate::StreamBufferOptions {
+                decode_frames: 1024,
+                // The synchronous fixture refills before one 64-frame callback; its
+                // 100-frame ring must target enough PCM to cover the whole callback.
+                refill_percent: 100,
+                ..Default::default()
+            },
+            source: source(32, rate),
+            codec: AudioCodec::Wav,
+            source_rate: rate,
+            start_frame: start,
+            looping: true,
+            loop_region: Some(region.clone()),
+            release,
+            producer,
+            permit: StreamPermit::acquire(count, 1).unwrap(),
+        }
+        .prepare()
+        .unwrap(),
+    );
     AudioCommand::PlayStream {
         voice_id: VoiceId(1),
         stream,
@@ -42,15 +54,22 @@ fn paired_voice(
 
 #[test]
 fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_voice_slot() {
-    let mut set = StreamSet::new(1, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        1,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    engine.prepare_render(RenderLimits::new(64, 1), 1_000);
+    engine
+        .prepare_render(RenderLimits::new(64, 1), 1_000)
+        .unwrap();
     engine
         .apply_command(paired_voice(&mut set, &count, 1_000, 8..16, 0))
         .unwrap();
     for _ in 0..8 {
-        set.pump(1_024);
+        set.pump(1_024, false);
     }
     assert_eq!(count.load(Ordering::Acquire), 1);
     assert!(StreamPermit::acquire(&count, 1).is_err());
@@ -87,32 +106,41 @@ fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_
     }
     assert!(engine.active_voices.is_empty());
     engine.drain_reclaims();
-    set.pump(0);
+    set.pump(0, false);
     assert!(set.is_empty());
     assert_eq!(count.load(Ordering::Acquire), 0);
 }
 
 #[test]
 fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_rate() {
-    for (source_rate, output_rate, pitch) in [
+    for (source_rate, output_rate, playback_rate) in [
         (44_100, 48_000, 0.7),
         (48_000, 44_100, 1.3),
         (8_000, 48_000, 1.1),
     ] {
         for region in [8..16, 0..32] {
             for start in [0, 9] {
-                let mut set = StreamSet::new(1, AudioDiagnostics::default());
-                let count = Arc::new(AtomicUsize::new(0));
+                let mut set = StreamSet::new(
+                    1,
+                    AudioDiagnostics::default(),
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap();
+                let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
                 let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
                 let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
-                stream.prepare_render(RenderLimits::new(7, 1), output_rate);
-                buffer.prepare_render(RenderLimits::new(7, 1), output_rate);
+                stream
+                    .prepare_render(RenderLimits::new(7, 1), output_rate)
+                    .unwrap();
+                buffer
+                    .prepare_render(RenderLimits::new(7, 1), output_rate)
+                    .unwrap();
                 let mut command =
                     paired_voice(&mut set, &count, source_rate, region.clone(), start);
                 let AudioCommand::PlayStream { start: options, .. } = &mut command else {
                     unreachable!()
                 };
-                options.pitch = pitch;
+                options.playback_rate = playback_rate;
                 buffer
                     .apply_command(AudioCommand::PlayVoice {
                         voice_id: VoiceId(1),
@@ -121,7 +149,7 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                         clip_sample_rate: source_rate,
                         clip_channels: 1,
                         start: VoiceStart {
-                            pitch,
+                            playback_rate,
                             start_frame: start,
                             looping: true,
                             loop_region: Some(region.clone()),
@@ -131,7 +159,7 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                     .unwrap();
                 stream.apply_command(command).unwrap();
                 for _ in 0..8 {
-                    set.pump(1_024);
+                    set.pump(1_024, false);
                 }
                 for callback in 0..50 {
                     if callback == 11 {
@@ -153,15 +181,15 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                     assert_eq!(operations.deallocations, 0);
                     assert_eq!(
                         actual, expected,
-                        "rate={source_rate}/{output_rate} pitch={pitch} region={region:?} start={start} callback={callback}"
+                        "rate={source_rate}/{output_rate} playback_rate={playback_rate} region={region:?} start={start} callback={callback}"
                     );
-                    set.pump(1_024);
+                    set.pump(1_024, false);
                     stream.drain_reclaims();
                     buffer.drain_reclaims();
                 }
                 assert!(stream.active_voices.is_empty());
                 assert!(buffer.active_voices.is_empty());
-                set.pump(0);
+                set.pump(0, false);
                 assert_eq!(count.load(Ordering::Acquire), 0);
             }
         }
@@ -170,8 +198,13 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
 
 #[test]
 fn rejected_outro_command_reclaims_both_consumers_off_the_callback() {
-    let mut set = StreamSet::new(1, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        1,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
     let mut command = paired_voice(&mut set, &count, 48_000, 8..16, 0);
     let AudioCommand::PlayStream {
@@ -192,23 +225,30 @@ fn rejected_outro_command_reclaims_both_consumers_off_the_callback() {
     assert_eq!(engine.diagnostics().voices_rejected, 1);
     assert!(engine.active_voices.is_empty());
     engine.drain_reclaims();
-    set.pump(0);
+    set.pump(0, false);
     assert_eq!(count.load(Ordering::Acquire), 0);
 }
 
 #[test]
 fn a_loop_end_more_than_two_to_the_thirty_second_frames_ahead_decodes_to_the_clip_end_and_loops() {
-    let mut set = StreamSet::new(1, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        1,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    engine.prepare_render(RenderLimits::new(64, 1), 1_000);
+    engine
+        .prepare_render(RenderLimits::new(64, 1), 1_000)
+        .unwrap();
     // The loop end lies 2^32 + 8 frames past the decoder, so a span cut to
     // 32 bits would stop the 32-frame clip after 8 frames.
     engine
         .apply_command(paired_voice(&mut set, &count, 1_000, 8..(1 << 32) + 8, 0))
         .unwrap();
     for _ in 0..8 {
-        set.pump(1_024);
+        set.pump(1_024, false);
     }
     let mut output = [0.0; 64];
     engine.render(&mut output, 64, 1, 1_000);

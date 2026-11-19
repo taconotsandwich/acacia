@@ -18,19 +18,26 @@ pub struct ApiFile {
     pub material_slots: Vec<MaterialSlot>,
 }
 
-/// A type definition (primitive, struct, or enum).
+/// A type definition (primitive, struct, enum, or callback).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypeDef {
     pub name: String,
     pub kind: TypeKind,
     #[serde(default)]
     pub fields: Vec<FieldDesc>,
+    /// Callback return type. Callback `fields` describe arguments in order.
+    #[serde(default = "default_void")]
+    pub returns: String,
     #[serde(default)]
     pub variants: Vec<String>,
     #[serde(default = "default_repr")]
     pub repr: String,
     #[serde(default)]
     pub generate_ffi: bool,
+    /// External Rust crate that includes the generated definition. The engine
+    /// reexports the identical type instead of defining a second ABI struct.
+    #[serde(default)]
+    pub rust_owner: String,
     #[serde(default)]
     pub layout_hash: bool,
     #[serde(default)]
@@ -43,6 +50,16 @@ pub struct TypeDef {
     pub csharp_name: String,
     #[serde(default)]
     pub skip_csharp: bool,
+    #[serde(default)]
+    pub web_borrows: Vec<WebBorrow>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebBorrow {
+    pub pointer: String,
+    /// Omit for an optional pointer to one value; otherwise names an element count.
+    #[serde(default)]
+    pub length: Option<String>,
 }
 
 pub(crate) fn default_repr() -> String {
@@ -56,6 +73,7 @@ pub enum TypeKind {
     Primitive,
     Struct,
     Enum,
+    Callback,
 }
 
 /// A field within a struct type or component.

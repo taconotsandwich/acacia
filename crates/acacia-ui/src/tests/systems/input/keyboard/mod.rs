@@ -104,6 +104,51 @@ fn each_press_is_its_own_step_after_the_text_that_came_before_it() {
 }
 
 #[test]
+fn released_chords_keep_press_time_modifiers_without_claiming_later_plain_keys() {
+    for (macos, modifier) in [(true, "MetaLeft"), (false, "ControlLeft")] {
+        for letter in ["KeyA", "KeyC", "KeyX", "KeyV", "KeyZ"] {
+            let mut input = WindowInputFrame::new(WindowId(2));
+            for (name, pressed) in [
+                (modifier, true),
+                (letter, true),
+                (letter, false),
+                (modifier, false),
+                (letter, true),
+            ] {
+                input.ingest(&key(name, pressed));
+            }
+            assert_eq!(
+                modifiers(&input),
+                UiActionModifiers::EMPTY,
+                "the modifier really is released now"
+            );
+            let steps = from_window(&input, macos);
+            assert_eq!(steps.len(), 2, "each press is its own step");
+            match letter {
+                "KeyA" => assert!(steps[0].select_all),
+                "KeyZ" => assert_eq!(steps[0].history, Some(HistoryStep::Back)),
+                _ => assert!(steps[0].clipboard.is_some()),
+            }
+            let plain = &steps[1];
+            assert!(!plain.select_all && plain.clipboard.is_none() && plain.history.is_none());
+        }
+    }
+    let mut input = WindowInputFrame::new(WindowId(2));
+    for (name, pressed) in [
+        ("ShiftLeft", true),
+        ("Tab", true),
+        ("Tab", false),
+        ("ShiftLeft", false),
+    ] {
+        input.ingest(&key(name, pressed));
+    }
+    assert_eq!(
+        only_step(&input, true).navigation,
+        Some(UiFocusDirection::Previous)
+    );
+}
+
+#[test]
 fn platform_editing_accelerators_use_command_on_macos_and_control_elsewhere() {
     for (macos, accelerator, other) in [
         (true, "MetaLeft", "ControlLeft"),

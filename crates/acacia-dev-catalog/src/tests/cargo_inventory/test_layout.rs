@@ -4,6 +4,16 @@ use source_modules::TestKind;
 // Integration test targets that keep their own binary. Every other libtest
 // integration target of a package is a module of its one `integration` binary.
 const SEPARATE_BINARIES: &[(&str, &str)] = &[
+    // Device fixtures mutate process-wide driver and server state.
+    ("acacia-audio", "asio_driver"),
+    ("acacia-audio", "asio_runtime"),
+    ("acacia-audio", "jack_driver"),
+    ("acacia-audio", "jack_failures"),
+    ("acacia-audio", "jack_runtime"),
+    ("acacia-audio", "pipewire_driver"),
+    ("acacia-audio", "pipewire_runtime"),
+    ("acacia-audio", "pulseaudio_driver"),
+    ("acacia-audio", "pulseaudio_runtime"),
     // Linux x86_64 only; net_impairment re-executes itself with `--exact`
     // inside a user and network namespace.
     ("acacia-cli", "backend_conformance"),
@@ -180,7 +190,9 @@ fn unit_tests_are_modules_under_src_tests() {
     // Wiring in a source no target's module tree loads goes unchecked.
     for relative in &files {
         let path = Path::new(relative);
-        if path.extension().is_none_or(|extension| extension != "rs") || tree.reached.contains(path)
+        if split_crate_source(relative).is_none()
+            || path.extension().is_none_or(|extension| extension != "rs")
+            || tree.reached.contains(path)
         {
             continue;
         }

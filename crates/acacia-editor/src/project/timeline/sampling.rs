@@ -10,6 +10,7 @@ use crate::state::{
 
 use super::super::paths::open_project_dir_from_state;
 use super::super::{is_timeline_type, read_data_document};
+use super::descriptor::{TimelineTrackDescriptor, timeline_track_descriptor};
 use super::timeline_number;
 
 /// A clip parsed for sampling: its placement on the lane plus the value curve.
@@ -377,17 +378,57 @@ fn timeline_push_vec3_edits(
     }
 }
 
-/// Sample every transform track of a parsed timeline document at `time`, pooling
-/// all same-`(node, component)` tracks exactly like the C# runtime's
+/// What a registered track reports at `time`: one edit for each clip under the
+/// playhead whose descriptor samples it.
+fn timeline_descriptor_samples(
+    descriptor: &dyn TimelineTrackDescriptor,
+    track: &acacia_binary::Table,
+    clips: &[acacia_binary::Value],
+    time: f32,
+) -> Vec<TimelineSampleEdit> {
+    let text = |table: &acacia_binary::Table, key: &str| {
+        table
+            .get(key)
+            .and_then(acacia_binary::Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    clips
+        .iter()
+        .filter_map(acacia_binary::Value::as_table)
+        .filter_map(|clip| {
+            let (start, duration, speed, ..) = timeline_sample_clip_timing(clip);
+            if !timeline_clip_is_active(start, duration, time) {
+                return None;
+            }
+            let local_time = timeline_clip_local_time(start, duration, speed, time);
+            Some(TimelineSampleEdit {
+                node: text(track, "binding"),
+                value: TimelineSampleValue::Track {
+                    type_name: descriptor.type_name().to_string(),
+                    track: text(track, "id"),
+                    clip: text(clip, "id"),
+                    local_time,
+                    value: descriptor.sample_clip(clip, local_time)?,
+                },
+            })
+        })
+        .collect()
+}
+
+/// Sample every track of a parsed timeline document at `time`. A registered track
+/// reports through its descriptor, bound or not, one edit per clip under the
+/// playhead, besides what its type previews built in. Transform tracks pool all
+/// same-`(node, component)` tracks exactly like the C# runtime's
 /// `TimelineBlendCoordinator` -- position/scale take a weighted Vec3 mean, rotation
 /// a chained weighted slerp in document (track-then-clip) order -- so two tracks
 /// driving the same transform component of one node blend in the preview the way
 /// they do at runtime instead of last-write-wins. Yields at most one edit per
-/// `(node, component)`. Muted tracks and tracks without a binding are skipped.
-/// Activation tracks and entity-enabling control clips set the node's enabled
-/// state while a clip of theirs is entered; of several, the last in the document
-/// wins, as at runtime. Every other track type drives what only the running
-/// game has, so scrubbing does not show it.
+/// `(node, component)`. Muted tracks are skipped, and so are built-in tracks
+/// without a binding. Activation tracks and entity-enabling control clips set the
+/// node's enabled state while a clip of theirs is entered; of several, the last in
+/// the document wins, as at runtime. Every other built-in track type drives what
+/// only the running game has, so scrubbing does not show it.
 pub(in crate::project) fn sample_timeline_table(
     table: &acacia_binary::Table,
     time: f32,
@@ -403,6 +444,7 @@ pub(in crate::project) fn sample_timeline_table(
     let mut rotations_2d: Vec<(String, TimelineVec3Pool)> = Vec::new();
     let mut scales_2d: Vec<(String, TimelineVec3Pool)> = Vec::new();
     let mut enabled: Vec<(String, bool)> = Vec::new();
+    let mut registered = Vec::new();
     for track_value in tracks {
         let Some(track) = track_value.as_table() else {
             continue;
@@ -414,17 +456,25 @@ pub(in crate::project) fn sample_timeline_table(
         {
             continue;
         }
-        let Some(node) = track.get("binding").and_then(acacia_binary::Value::as_str) else {
-            continue;
-        };
         let Some(clips) = track.get("clips").and_then(acacia_binary::Value::as_array) else {
             continue;
         };
-        match track
+        let type_name = track
             .get("type")
             .and_then(acacia_binary::Value::as_str)
-            .unwrap_or_default()
-        {
+            .unwrap_or_default();
+        if let Some(descriptor) = timeline_track_descriptor(type_name) {
+            registered.extend(timeline_descriptor_samples(
+                descriptor.as_ref(),
+                track,
+                clips,
+                time,
+            ));
+        }
+        let Some(node) = track.get("binding").and_then(acacia_binary::Value::as_str) else {
+            continue;
+        };
+        match type_name {
             "TransformPosition" => timeline_pool_vec3(&mut positions, node, clips, time, 3),
             "TransformScale" => timeline_pool_vec3(&mut scales, node, clips, time, 3),
             "Transform2DPosition" => timeline_pool_vec3(&mut positions_2d, node, clips, time, 2),
@@ -488,11 +538,12 @@ pub(in crate::project) fn sample_timeline_table(
             });
         }
     }
+    edits.extend(registered);
     edits
 }
 
 /// Sample the currently selected timeline asset at scrub time `time` (seconds),
-/// returning the transform edits its tracks drive. Returns an empty vector when
+/// returning the edits its tracks produce. Returns an empty vector when
 /// the selection is not a timeline `.acaciadata` or cannot be read. Read-only:
 /// it never mutates the editor state or the asset file.
 pub(crate) fn sample_selected_timeline(state: &EditorState, time: f32) -> Vec<TimelineSampleEdit> {

@@ -59,7 +59,7 @@ fn managed_reference_with_woven_collections_round_trips_through_its_tree_codec()
     .expect("load woven collection reference node");
     let source = load.root_entities[0];
     assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path())
+        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
             .expect("initialize managed play runtime")
     );
     let state = |world: &acacia_ecs::World, entity| {

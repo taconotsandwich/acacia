@@ -2,6 +2,43 @@ use super::*;
 use std::fs;
 
 #[test]
+fn invalid_borrowed_memory_descriptors_and_recursive_trees_are_rejected() {
+    for (pointer_type, length, borrow) in [
+        ("*mut u8", "u32", "{ pointer = 'data', length = 'length' }"),
+        (
+            "*const u8",
+            "f32",
+            "{ pointer = 'data', length = 'length' }",
+        ),
+        ("*const Value", "u32", "{ pointer = 'data' }"),
+        ("*const u8", "u32", "{ pointer = 'absent' }"),
+    ] {
+        let source = format!(
+            r#"
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+            [[types]]
+            name = "u32"
+            kind = "primitive"
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+            [[types]]
+            name = "Value"
+            kind = "struct"
+            web_borrows = [{borrow}]
+            fields = [{{ name = "data", type = "{pointer_type}" }}, {{ name = "length", type = "{length}" }}]
+        "#
+        );
+        assert!(matches!(
+            ApiModel::load_str(&source),
+            Err(LoadError::InvalidWebBorrow { .. })
+        ));
+    }
+}
+
+#[test]
 fn load_str_basic() {
     let model = ApiModel::load_str(
         r#"

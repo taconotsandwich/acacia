@@ -1,0 +1,6 @@
+[
+  {"event":"header","format":{"sample_rate":48000,"channels":2},"max_frames":16},
+  {"event":"frames","file_frame":0,"read":{"frames":2,"source_frame":100,"host_time_nanos":1000000000,"dsp_sample":500,"dsp_sample_rate":96000,"dropped_frames":0,"discontinuous":false,"timestamp_source":"Host"}},
+  {"event":"frames","file_frame":2,"read":{"frames":1,"source_frame":107,"host_time_nanos":1000145833,"dsp_sample":514,"dsp_sample_rate":96000,"dropped_frames":5,"discontinuous":true,"timestamp_source":"Host"}},
+  {"event":"finished","status":{"frames":3,"max_frames":16,"dropped_frames":5,"queue_dropped_frames":0,"discontinuities":1,"finished":true,"limit_reached":false,"error":null}}
+]

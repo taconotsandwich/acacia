@@ -1,32 +1,33 @@
 use super::*;
+use crate::AttenuationModel;
 
 #[test]
 fn spatial_params_default_position_is_zero() {
-    let params = SpatialParams::default();
+    let params: SpatialParams = SpatialParams::default();
     assert_eq!(params.position, Vec3::ZERO);
 }
 
 #[test]
 fn spatial_params_default_velocity_is_zero() {
-    let params = SpatialParams::default();
+    let params: SpatialParams = SpatialParams::default();
     assert_eq!(params.velocity, Vec3::ZERO);
 }
 
 #[test]
 fn spatial_params_default_min_distance_is_one() {
-    let params = SpatialParams::default();
+    let params: SpatialParams = SpatialParams::default();
     assert!((params.min_distance - 1.0).abs() < f32::EPSILON);
 }
 
 #[test]
 fn spatial_params_default_max_distance_is_100() {
-    let params = SpatialParams::default();
+    let params: SpatialParams = SpatialParams::default();
     assert!((params.max_distance - 100.0).abs() < f32::EPSILON);
 }
 
 #[test]
 fn spatial_params_default_attenuation_model() {
-    let params = SpatialParams::default();
+    let params: SpatialParams = SpatialParams::default();
     assert!(matches!(
         params.attenuation_model,
         AttenuationModel::InverseSquared
@@ -84,23 +85,28 @@ fn audio_command_set_speed_of_sound_fields() {
 
 #[test]
 fn audio_command_set_listener_state_fields() {
-    let cmd = AudioCommand::SetListenerState {
-        position: Vec3::new(1.0, 2.0, 3.0),
-        forward: Vec3::new(0.0, 0.0, -1.0),
-        up: Vec3::Y,
-        velocity: Vec3::ZERO,
+    let cmd = AudioCommand::SetListener {
+        index: 0,
+        listener: Some(crate::AudioListener {
+            state: crate::ListenerState {
+                position: Vec3::new(1.0, 2.0, 3.0),
+                forward: Vec3::new(0.0, 0.0, -1.0),
+                up: Vec3::Y,
+                velocity: Vec3::ZERO,
+            },
+            ..Default::default()
+        }),
     };
-    if let AudioCommand::SetListenerState {
-        position,
-        forward,
-        up,
-        velocity,
+    if let AudioCommand::SetListener {
+        index,
+        listener: Some(listener),
     } = cmd
     {
-        assert_eq!(position, Vec3::new(1.0, 2.0, 3.0));
-        assert_eq!(forward, Vec3::new(0.0, 0.0, -1.0));
-        assert_eq!(up, Vec3::Y);
-        assert_eq!(velocity, Vec3::ZERO);
+        assert_eq!(index, 0);
+        assert_eq!(listener.state.position, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(listener.state.forward, Vec3::new(0.0, 0.0, -1.0));
+        assert_eq!(listener.state.up, Vec3::Y);
+        assert_eq!(listener.state.velocity, Vec3::ZERO);
     } else {
         panic!("unexpected variant");
     }
@@ -129,14 +135,18 @@ fn audio_command_pause_resume_voice_fields() {
 }
 
 #[test]
-fn audio_command_set_voice_pitch_fields() {
-    let cmd = AudioCommand::SetVoicePitch {
+fn audio_command_set_voice_playback_rate_fields() {
+    let cmd = AudioCommand::SetVoicePlaybackRate {
         voice_id: VoiceId(3),
-        pitch: 1.5,
+        playback_rate: 1.5,
     };
-    if let AudioCommand::SetVoicePitch { voice_id, pitch } = cmd {
+    if let AudioCommand::SetVoicePlaybackRate {
+        voice_id,
+        playback_rate,
+    } = cmd
+    {
         assert_eq!(voice_id, VoiceId(3));
-        assert!((pitch - 1.5).abs() < f32::EPSILON);
+        assert!((playback_rate - 1.5).abs() < f32::EPSILON);
     } else {
         panic!("unexpected variant");
     }

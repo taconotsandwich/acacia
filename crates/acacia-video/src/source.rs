@@ -1,10 +1,8 @@
 //! Where a clip's compressed bytes come from.
 //!
-//! The runtime reads containers out of a packed asset archive, which is one
-//! file holding many assets: a clip is a byte range inside it and has no path
-//! of its own. A decoder that insists on a path forces every caller to copy
-//! that range into a temporary file first, which is what the engine used to do
-//! and the reason the trait is range-readable rather than path-shaped.
+//! Decoders read ranges from shared sources. The normal asset loader owns a
+//! complete in-memory copy of the compressed clip, including archive-loaded
+//! clips; it does not yet pass archive ranges directly to this interface.
 
 use std::fmt::Debug;
 use std::fs::File;

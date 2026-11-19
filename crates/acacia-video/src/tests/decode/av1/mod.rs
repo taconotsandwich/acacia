@@ -10,6 +10,7 @@ use crate::decode::{Demuxer, FramePayload, VideoDecoder, VideoError, VideoFrame}
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::{MemorySource, VideoSource};
 
+mod color;
 mod fixtures;
 mod sha256;
 

@@ -6,6 +6,11 @@ use acacia_project::manifest::ProjectKind;
 mod resolved_target;
 pub use resolved_target::ResolvedBuildTarget;
 
+/// Oldest iOS the generated project and its native dependencies target. The
+/// window scene sizes its window from `UIWindowSceneGeometry.coordinateSpace`,
+/// which iOS 26 added.
+pub(crate) const IOS_DEPLOYMENT_TARGET: &str = "26.0";
+
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {
     #[error(

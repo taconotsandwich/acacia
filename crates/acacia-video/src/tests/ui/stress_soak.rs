@@ -134,14 +134,6 @@ fn rapid_source_replacement_64_times_discards_in_flight_frames() {
             world.resource::<AssetServer>().process_dependencies();
             acacia_ui::ui_extension_system(&mut world);
             max_live_decoders = max_live_decoders.max(decode_budget.live_decoders());
-            assert!(
-                old_decoder_dropped.load(Ordering::Acquire),
-                "old in-flight decoder survived source replacement"
-            );
-            assert!(
-                stale_frame_returned.load(Ordering::Acquire),
-                "interrupted decoder did not return its configured stale frame"
-            );
             let state = world.resource::<VideoState>();
             let ready = state.sessions.get(&id).is_some_and(|session| {
                 if session.src() != expected_src {
@@ -161,6 +153,14 @@ fn rapid_source_replacement_64_times_discards_in_flight_frames() {
                 })
             });
             if ready && decode_budget.live_decoders() == 1 {
+                assert!(
+                    old_decoder_dropped.load(Ordering::Acquire),
+                    "old in-flight decoder survived source replacement"
+                );
+                assert!(
+                    stale_frame_returned.load(Ordering::Acquire),
+                    "interrupted decoder did not return its configured stale frame"
+                );
                 break;
             }
             assert!(

@@ -220,7 +220,7 @@ impl Plugin<'_> {
                         }
                     }
                 }
-                TypeKind::Primitive => {
+                TypeKind::Primitive | TypeKind::Callback => {
                     return Err(PluginBindingsError::UnsupportedType {
                         context: "a plugin API file".to_owned(),
                         ty: ty.name.clone(),
@@ -305,7 +305,9 @@ impl Plugin<'_> {
                         open.pop();
                         format!("{{{fields}}}")
                     }
-                    TypeKind::Primitive => unreachable!("rejected by validation"),
+                    TypeKind::Primitive | TypeKind::Callback => {
+                        unreachable!("rejected by validation")
+                    }
                 }
             }
         }
@@ -345,7 +347,7 @@ impl Plugin<'_> {
                     }
                     writeln!(out, "}} {name};").unwrap();
                 }
-                TypeKind::Primitive => unreachable!("rejected by validation"),
+                TypeKind::Primitive | TypeKind::Callback => unreachable!("rejected by validation"),
             }
             out.push('\n');
         }
@@ -429,7 +431,7 @@ impl Plugin<'_> {
                     }
                     writeln!(out, "}}\n").unwrap();
                 }
-                TypeKind::Primitive => unreachable!("rejected by validation"),
+                TypeKind::Primitive | TypeKind::Callback => unreachable!("rejected by validation"),
             }
         }
         writeln!(out, "public static unsafe partial class {class}\n{{").unwrap();

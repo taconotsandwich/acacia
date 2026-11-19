@@ -28,6 +28,7 @@ fn reserved_window_id() {
             category: "Tests".into(),
             default_dock_area: "Right".into(),
             instances: EditorWindowInstances::Single,
+            opens: vec![],
         },
         || Reserved,
     )
@@ -101,6 +102,7 @@ fn register_runtime(instances: EditorWindowInstances) {
             category: "Tests".into(),
             default_dock_area: "Right".into(),
             instances,
+            opens: vec![],
         },
         move || Runtime::<u8> {
             value: seed,
@@ -329,4 +331,46 @@ fn retiring_breaks_gui_cycles_and_isolates_failing_destructors() {
             .iter()
             .any(|failure| failure.as_str().unwrap().contains("window drop failed"))
     );
+}
+
+thread_local! {
+    static OPENED_ASSETS: RefCell<Vec<(String, String)>> = const { RefCell::new(vec![]) };
+}
+#[derive(Default)]
+struct AssetWindow;
+#[editor_window(id = "asset.window", opens = [("Swatch", "acaciadata", 0)])]
+impl EditorWindow for AssetWindow {
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), String> {
+        OPENED_ASSETS.with_borrow_mut(|opened| opened.push((asset.to_owned(), path.to_owned())));
+        Ok(())
+    }
+}
+#[test]
+fn an_open_window_receives_the_asset_and_a_closed_one_refuses_it() {
+    let session = EditorPluginSession::new(|_, _| Ok(Value::Null));
+    let opened = json!({"id": "asset.window", "asset": "asset-1", "path": "assets/a.acaciadata"});
+    assert_eq!(
+        session.call("windowAssetOpened", &opened).unwrap_err(),
+        "Editor window 'asset.window' is not open"
+    );
+    session.call("windowOpen", &json!("asset.window")).unwrap();
+    session.call("windowAssetOpened", &opened).unwrap();
+    assert_eq!(
+        OPENED_ASSETS.with_borrow(Clone::clone),
+        [("asset-1".to_owned(), "assets/a.acaciadata".to_owned())]
+    );
+    assert!(
+        session
+            .call("windowAssetOpened", &json!({"id": "asset.window"}))
+            .unwrap_err()
+            .contains("Missing asset id")
+    );
+    session
+        .call("windowRetire", &json!("asset.window"))
+        .unwrap();
 }

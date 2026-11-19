@@ -27,7 +27,6 @@ public sealed class TestDispatcherTests
         JsonElement descriptor = Assert.Single(document.RootElement.GetProperty("tests").EnumerateArray());
         Assert.Equal("csharp", descriptor.GetProperty("language").GetString());
         Assert.Equal(JsonValueKind.Null, descriptor.GetProperty("options").GetProperty("fixed_delta_secs").ValueKind);
-        Assert.Equal(Encoding.UTF8.GetString(response), dispatcher.DispatchJson("{\"op\":\"discover\"}"));
     }
 
     [Fact]

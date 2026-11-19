@@ -50,6 +50,7 @@ acacia-ui = [
 internal-physics = []
 acacia-physics2d = [
     "acacia-core",
+    "acacia-audio?/physics-2d",
     "dep:acacia-physics2d",
     "internal-physics",
     "dimension-2d",
@@ -59,6 +60,7 @@ acacia-physics2d = [
 ]
 acacia-physics3d = [
     "acacia-core",
+    "acacia-audio?/physics-3d",
     "dep:acacia-physics3d",
     "internal-physics",
     "dimension-3d",

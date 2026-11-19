@@ -73,6 +73,30 @@ impl StreamingVoiceConsumer {
 }
 
 impl StreamingVoiceSource {
+    pub(super) fn processing_cursor_inner(&self) -> StreamingVoiceCursor {
+        StreamingVoiceCursor {
+            generation: self.generation,
+            consumed_frames: self.ring.consumed_frames.load(Ordering::Acquire),
+        }
+    }
+
+    pub(crate) fn playback_route(&self) -> StreamPlaybackRoute {
+        if !self.ring.deferred_playback.load(Ordering::Acquire) {
+            self.ring.playback.publish(
+                self.generation,
+                self.ring.consumed_frames.load(Ordering::Acquire),
+            );
+            self.ring.deferred_playback.store(true, Ordering::Release);
+        }
+        StreamPlaybackRoute {
+            ring: Arc::clone(&self.ring),
+            delivery: self.delivery.clone(),
+        }
+    }
+    pub(crate) fn route_delivery(&mut self, queue: DeliveryQueue) {
+        self.ring.deferred_playback.store(true, Ordering::Release);
+        self.delivery = Some(queue);
+    }
     pub(crate) fn stage_playback(
         &self,
         sample: u64,
@@ -95,6 +119,48 @@ impl StreamingVoiceSource {
             start: start as f64 + phase,
             end: start.saturating_add(consumed as u64),
             step,
+            sample,
+            frames,
+        });
+    }
+}
+
+/// Kept with the voice while source processing reads ahead. Metadata contains
+/// the captured generation and source cursor, so delivery never substitutes a
+/// newer decoder cursor for the samples actually being heard.
+pub(crate) struct StreamPlaybackRoute {
+    ring: Arc<StreamingVoiceRing>,
+    delivery: Option<DeliveryQueue>,
+}
+
+impl std::fmt::Debug for StreamPlaybackRoute {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StreamPlaybackRoute")
+            .finish_non_exhaustive()
+    }
+}
+
+impl StreamPlaybackRoute {
+    pub(crate) fn matches(&self, stream: &StreamingVoiceSource) -> bool {
+        Arc::ptr_eq(&self.ring, &stream.ring)
+    }
+
+    pub(crate) fn stage(&self, sample: u64, frames: usize, generation: u64, start: f64, end: f64) {
+        if end <= start || frames == 0 {
+            return;
+        }
+        let end_frame = crate::resample::snap_source_frame(end).floor() as u64;
+        let Some(queue) = &self.delivery else {
+            self.ring.playback.publish(generation, end_frame);
+            return;
+        };
+        self.ring.pending_playback.fetch_add(1, Ordering::Relaxed);
+        queue.stage_stream(StreamPlayback {
+            ring: Arc::clone(&self.ring),
+            generation,
+            start,
+            end: end_frame,
+            step: (end - start) / frames as f64,
             sample,
             frames,
         });

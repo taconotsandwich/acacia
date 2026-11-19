@@ -66,7 +66,7 @@ fn import_with_skeleton(bone_names: &[&str], compression: &str) -> Result<Animat
     )
     .unwrap();
     let key = AssetKey::project("assets/clip.acaciadata").unwrap();
-    let importer = AcaciaDataImporter::for_packages(false, true, false, false);
+    let importer = AcaciaDataImporter::for_packages(false, true, false, false, false);
     let analysis = importer
         .analyze(
             &ImportAnalyzeRequest::new(
@@ -225,7 +225,7 @@ fn authored_clips_without_a_skeleton_accept_only_clip_level_morph_overrides() {
             dir.path().join(name).to_string_lossy().into_owned(),
             ImporterSettings::empty(),
         );
-        let result = AcaciaDataImporter::for_packages(false, true, false, false)
+        let result = AcaciaDataImporter::for_packages(false, true, false, false, false)
             .execute(&request, &mut ())
             .map_err(|error| error.to_string())?;
         let bytes = fs::read(&result.outputs[0].output_path).unwrap();
@@ -262,7 +262,7 @@ fn invalid_authored_compression_reports_the_field_and_setting() {
         dir.path().join("output").to_string_lossy().into_owned(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let error = AcaciaDataImporter::for_packages(false, true, false, false)
+    let error = AcaciaDataImporter::for_packages(false, true, false, false, false)
         .execute(&request, &mut ())
         .unwrap_err()
         .to_string();
@@ -285,7 +285,7 @@ fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
         dir.path().join("output").to_string_lossy().into_owned(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = AcaciaDataImporter::for_packages(false, true, false, false)
+    let result = AcaciaDataImporter::for_packages(false, true, false, false, false)
         .execute(&request, &mut ())
         .unwrap();
     assert_eq!(result.outputs.len(), 5);
@@ -334,7 +334,7 @@ fn invalid_authored_streaming_names_the_field_and_setting() {
         dir.path().join("output").to_string_lossy().into_owned(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let error = AcaciaDataImporter::for_packages(false, true, false, false)
+    let error = AcaciaDataImporter::for_packages(false, true, false, false, false)
         .execute(&request, &mut ())
         .unwrap_err()
         .to_string();

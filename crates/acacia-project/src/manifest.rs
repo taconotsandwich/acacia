@@ -125,6 +125,9 @@ pub struct BundleSection {
 
     #[serde(default)]
     pub ios: BundleIosSection,
+
+    #[serde(default)]
+    pub android: BundleAndroidSection,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -162,6 +165,21 @@ pub struct BundleMacosSection {
 pub struct BundleIosSection {
     #[serde(default)]
     pub info_plist: HashMap<String, toml::Value>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BundleAndroidSection {
+    /// `<uses-permission>` names the generated `AndroidManifest.xml` declares.
+    #[serde(default)]
+    pub permissions: Vec<String>,
+
+    /// Fully qualified NativeActivity subclass used by the generated launcher.
+    pub activity: Option<String>,
+
+    /// Project-relative Java source files compiled into the generated app.
+    #[serde(default)]
+    pub java_sources: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -470,6 +488,9 @@ impl ProjectManifest {
     }
 
     fn validate_bundle_paths(&mut self) -> Result<(), ManifestError> {
+        for (index, source) in self.bundle.android.java_sources.iter().enumerate() {
+            validate_bundle_path(format!("bundle.android.java_sources[{index}]"), source)?;
+        }
         for (index, library) in self.bundle.native_libraries.iter().enumerate() {
             validate_bundle_path(
                 format!("bundle.native_library[{index}].source"),

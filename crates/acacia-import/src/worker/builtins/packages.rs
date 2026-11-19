@@ -4,6 +4,7 @@ use acacia_graph::GraphCompilerRegistry;
     feature = "acacia-graph",
     any(
         feature = "acacia-animation3d",
+        feature = "acacia-audio",
         feature = "acacia-behavior",
         feature = "acacia-rendering",
         feature = "import-worker-fixtures"
@@ -15,7 +16,6 @@ use super::BuiltinImporterRegistry;
 
 const PACKAGE_ANIMATION: &str = "acacia-animation3d";
 const PACKAGE_ANIMATION2D: &str = "acacia-animation2d";
-#[cfg(feature = "acacia-audio")]
 const PACKAGE_AUDIO: &str = "acacia-audio";
 #[cfg(all(feature = "acacia-graph", feature = "acacia-behavior"))]
 const PACKAGE_BEHAVIOR: &str = "acacia-behavior";
@@ -171,9 +171,6 @@ fn register_audio_importers(
 ) {
     if package_enabled(PACKAGE_AUDIO) {
         registry.register_builtin(crate::audio_importer::AudioImporter);
-        registry.register_builtin(crate::audio_definition_importer::AudioDefinitionImporter::Event);
-        registry
-            .register_builtin(crate::audio_definition_importer::AudioDefinitionImporter::Snapshot);
     }
 }
 
@@ -199,6 +196,7 @@ fn register_acaciadata_importer(
         package_enabled(PACKAGE_ANIMATION),
         package_enabled(PACKAGE_TILEMAP3D),
         package_enabled("acacia-rendering3d"),
+        package_enabled(PACKAGE_AUDIO),
     );
 
     #[cfg(feature = "acacia-graph")]
@@ -233,6 +231,14 @@ fn built_in_graph_compilers(package_enabled: impl Fn(&str) -> bool) -> GraphComp
                 acacia_animation3d::graph::authoring::AnimationGraphCompiler::new(),
             ))
             .expect("the built-in Animation Graph compiler domain is unique and valid");
+    }
+    #[cfg(feature = "acacia-audio")]
+    if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_AUDIO) {
+        graph_compilers
+            .register(Arc::new(
+                acacia_audio::source_graph::authoring::AudioGraphCompiler::new(),
+            ))
+            .expect("the built-in Audio Graph compiler domain is unique and valid");
     }
     #[cfg(feature = "acacia-behavior")]
     if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_BEHAVIOR) {

@@ -1,0 +1,55 @@
+<html>
+  <head>
+    <style>
+      #analysis-graph-surface {
+        position: relative;
+        width: 480px;
+        height: 160px;
+        overflow: hidden;
+        background-color: #181a1c;
+      }
+      #analysis-graph {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 480px;
+        height: 160px;
+        color: #7fc4e8;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="audio-analysis">
+      <label id="analysis-status" data-bind-text="analysis_status"></label>
+      <label id="analysis-buses" data-bind-text="analysis_buses"></label>
+      <label>Bus (blank is Master)</label>
+      <input id="analysis-bus" />
+      <button id="analysis-read-bus">Read Bus</button>
+      <label>Clip file</label>
+      <input id="analysis-clip" />
+      <button id="analysis-read-clip">Read Clip</button>
+      <button id="analysis-reset">Reset</button>
+      <button id="analysis-stop">Stop</button>
+      <button id="analysis-units">Units</button>
+      <label>Window size (blank is 2048)</label>
+      <input id="analysis-window-size" />
+      <label>Window: rectangular, hann, hamming or blackman (blank is hann)</label>
+      <input id="analysis-window" />
+      <label>Hop (blank is half the window)</label>
+      <input id="analysis-hop" />
+      <label>Lowest Hz</label>
+      <input id="analysis-min-hz" />
+      <label>Highest Hz</label>
+      <input id="analysis-max-hz" />
+      <label>Levels</label>
+      <label id="analysis-levels" data-bind-text="analysis_levels"></label>
+      <label>Loudness</label>
+      <label id="analysis-loudness" data-bind-text="analysis_loudness"></label>
+      <label>Spectrum</label>
+      <div id="analysis-graph-surface">
+        <vector-path id="analysis-graph" data-bind-path="analysis_graph"></vector-path>
+      </div>
+      <label id="analysis-spectrum" data-bind-text="analysis_spectrum"></label>
+    </div>
+  </body>
+</html>

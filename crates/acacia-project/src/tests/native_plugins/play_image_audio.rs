@@ -1,0 +1,78 @@
+use super::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode, render};
+use crate::manifest::BuildFeaturesSection;
+
+#[test]
+fn project_backend_flags_reach_the_generated_app_runtime() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = \"audio-host\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-audio\"]\n[build.features]\naudio_jack = true\naudio_pipewire = true\naudio_pulseaudio = true\n",
+    ).unwrap();
+    for tests in [false, true] {
+        let image = ProjectImageBuild::generate(
+            project.path(),
+            &[],
+            ProjectImageBuildOptions {
+                target: None,
+                release: false,
+                server: false,
+                mode: ScriptImageMode::Play,
+                tests,
+            },
+            None,
+            &|| false,
+        )
+        .unwrap();
+        let manifest: toml::Table =
+            toml::from_str(&std::fs::read_to_string(image.root.join("source/Cargo.toml")).unwrap())
+                .unwrap();
+        let runtime = &manifest["dependencies"]["acacia-runtime"];
+        assert_eq!(runtime["default-features"].as_bool(), Some(false));
+        assert_eq!(
+            runtime["features"].as_array().unwrap(),
+            &vec![
+                toml::Value::from("audio-jack"),
+                "audio-pipewire".into(),
+                "audio-pulseaudio".into(),
+            ],
+        );
+        assert!(std::path::Path::new(runtime["path"].as_str().unwrap()).is_dir());
+    }
+}
+
+#[test]
+fn backend_selection_does_not_expand_inspection_or_server_images() {
+    for flags in [
+        BuildFeaturesSection::default(),
+        BuildFeaturesSection {
+            audio_asio: true,
+            ..Default::default()
+        },
+    ] {
+        for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
+            for server in [false, true] {
+                for tests in [false, true] {
+                    let (manifest, _) = render(
+                        &crate::native_plugins::play_image::EngineSource::editor_root().unwrap(),
+                        &[],
+                        server,
+                        mode,
+                        tests,
+                        &flags,
+                    )
+                    .unwrap();
+                    let manifest: toml::Table = toml::from_str(&manifest).unwrap();
+                    let runtime = manifest["dependencies"].get("acacia-runtime");
+                    let selected = flags.audio_asio && mode == ScriptImageMode::Play && !server;
+                    assert_eq!(runtime.is_some(), selected);
+                    if let Some(runtime) = runtime {
+                        assert_eq!(
+                            runtime["features"].as_array().unwrap(),
+                            &[toml::Value::from("audio-asio")],
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

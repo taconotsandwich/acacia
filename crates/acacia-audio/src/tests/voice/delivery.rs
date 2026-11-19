@@ -2,6 +2,9 @@ use crate::voice::monitor::delivery::DeliveryQueue;
 use crate::*;
 use std::sync::Arc;
 
+#[path = "delivery/memory.rs"]
+mod memory;
+
 #[test]
 fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consumption() {
     let config = AudioConfig {
@@ -11,7 +14,14 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     let mut mixer = MixerEngine::new_from_config(&config);
     let delivery = DeliveryQueue::default();
     mixer.defer_publications(delivery.clone());
-    let monitor = VoiceMonitor::new(&[0.0, 4.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 4.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     mixer
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),
@@ -21,11 +31,12 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
             clip_channels: 1,
             start: VoiceStart {
                 monitor: Some(monitor.clone()),
-                start_at: Some(4),
+                start_at: Some((4).into()),
                 ..Default::default()
             },
         })
         .unwrap();
+    mixer.prepare_delivery_render(16).unwrap();
     mixer.render(&mut [0.0; 32], 16, 2, 48_000);
     mixer.advance_clock(16);
     mixer.drain_reclaims();
@@ -56,10 +67,82 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
 }
 
 #[test]
+fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
+    let memory = crate::AudioMemory::default();
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let delivery = DeliveryQueue::default();
+    mixer.defer_publications(delivery.clone());
+    let monitor = VoiceMonitor::new(&[0.0, 4.0 / 48_000.0], 48_000, 0.0, 0.0, &memory).unwrap();
+    // A jump builds its destination on the game thread, before the render side
+    // gives its monitor a route, so the voice takes the only marker writer.
+    let voice = crate::mixer::state::ActiveVoice::from_prepared(
+        AudioCommand::PlayVoice {
+            voice_id: VoiceId(1),
+            source: VoiceSource::Buffer,
+            clip_data: Arc::from([1.0; 8]),
+            clip_sample_rate: 48_000,
+            clip_channels: 1,
+            start: VoiceStart {
+                monitor: Some(monitor.clone()),
+                ..Default::default()
+            },
+        },
+        48_000,
+    )
+    .unwrap();
+    assert!(voice.marker_writer.is_some());
+    let start = Arc::new(crate::voice::group::GroupStart::new([], &memory).unwrap());
+    mixer
+        .apply_command(AudioCommand::TransitionGroup(Box::new(
+            crate::command::VoiceTransition {
+                _storage: crate::command::VoiceTransition::reserve(1, 0, &memory).unwrap(),
+                voices: Box::new([Some(voice)]),
+                old: Box::new([]),
+                progress: Arc::new(
+                    crate::event::transition_status::TransitionProgress::new(
+                        Arc::clone(&start),
+                        0,
+                        &memory,
+                    )
+                    .unwrap(),
+                ),
+                start,
+                at: 0,
+                fade_at: None,
+                fade_ready: false,
+                fade: Fade::NONE,
+                late_policy: crate::TransitionLatePolicy::WaitForReady,
+                overlap: false,
+                bridge: None,
+                rate: 48_000,
+                stopping: false,
+            },
+        )))
+        .unwrap();
+    mixer.prepare_delivery_render(16).unwrap();
+    mixer.render(&mut [0.0; 32], 16, 2, 48_000);
+    mixer.advance_clock(16);
+    mixer.drain_reclaims();
+    let mut batch = crate::voice::monitor::delivery::PlaybackBatch::default();
+    delivery.take(&mut batch);
+    assert!(monitor.poll_marker().is_none());
+    batch.consume(0, 16);
+    batch.finish();
+    let mut samples = Vec::new();
+    while let Some(marker) = monitor.poll_marker() {
+        samples.push(marker.dsp_sample);
+    }
+    assert_eq!(samples, [0, 4]);
+    assert_eq!(monitor.dropped_markers(), 0);
+}
+
+#[test]
 fn retirement_stops_queued_voices_and_discards_unheard_markers() {
-    let mut monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0);
+    let mut monitor =
+        VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &crate::AudioMemory::default()).unwrap();
     let public = monitor.clone();
     let delivery = DeliveryQueue::default();
+    delivery.prepare(3, 0).unwrap();
     monitor.route_delivery(delivery.clone());
     monitor.update(PlaybackState::Playing, 128);
     monitor.record_progress(
@@ -91,6 +174,7 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
 #[test]
 fn cancellation_before_rendering_retires_without_waiting_for_a_paused_device() {
     let delivery = DeliveryQueue::default();
+    delivery.prepare(1, 0).unwrap();
     delivery.set_consumed(32);
     for _ in 0..1024 {
         let mut monitor = VoiceMonitor::default();

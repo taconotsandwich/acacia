@@ -17,6 +17,8 @@ public static class DataBridge
     private static readonly Dictionary<ulong, DataTypeRegistration> _typesById = new();
     private static readonly Dictionary<string, DataTypeRegistration> _typesByName = new(StringComparer.Ordinal);
 
+    public static void RegisterEngineDataTypes() => DataRegistration.RegisterAll();
+
     public static void RegisterDataType(
         ulong typeId,
         string typeName,

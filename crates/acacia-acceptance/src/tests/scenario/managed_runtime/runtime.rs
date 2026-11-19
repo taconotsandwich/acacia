@@ -106,8 +106,9 @@ impl ManagedRuntimeHarness {
     }
 
     pub(super) fn setup(&mut self) {
-        let loaded = acacia_runtime::setup_managed_play(&mut self.app, &self.fixture.scripts_dir())
-            .expect("initialize production managed play");
+        let loaded =
+            acacia_runtime::setup_managed_play(&mut self.app, &self.fixture.scripts_dir(), &[])
+                .expect("initialize production managed play");
         assert!(loaded, "managed fixture must install one CoreCLR session");
         assert!(acacia_runtime::managed_play_is_loaded(&self.app.world));
     }

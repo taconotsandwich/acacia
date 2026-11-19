@@ -7,3 +7,11 @@ include!("audio_options.rs");
 include!("single_outputs.rs");
 include!("handles.rs");
 include!("fn_pointers.rs");
+include!("audio_presets.rs");
+include!("audio_processors.rs");
+include!("native_callbacks.rs");
+include!("audio_worker.rs");
+
+include!("audio_memory.rs");
+
+include!("inline_borrows.rs");

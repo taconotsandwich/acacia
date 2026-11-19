@@ -1,8 +1,6 @@
-use super::RenderProducer;
-use cpal::traits::{DeviceTrait, StreamTrait};
+use super::{OutputAccess, control::WorkerControl};
 use crossbeam_utils::atomic::AtomicCell;
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use wasm_bindgen::prelude::*;
 
@@ -19,11 +17,9 @@ unsafe extern "C" {
 unsafe extern "C" {
     type AudioProducer;
     #[wasm_bindgen(method, getter)]
-    fn ready(this: &AudioProducer) -> js_sys::Promise;
-    #[wasm_bindgen(method, getter)]
     fn done(this: &AudioProducer) -> js_sys::Promise;
-    #[wasm_bindgen(method)]
-    fn stop(this: &AudioProducer);
+
+    fn render_workers_started() -> js_sys::Promise;
 
     #[wasm_bindgen(catch)]
     fn run_audio_producer(
@@ -35,6 +31,13 @@ unsafe extern "C" {
     ) -> Result<AudioProducer, JsValue>;
 }
 
+/// What a render worker pumps until its owner stops it.
+struct ProducerState {
+    output: Arc<OutputAccess>,
+    control: Arc<WorkerControl>,
+    _reservation: crate::memory::MemoryReservation,
+}
+
 /// Render workers that may still enter WASM, at most one per slot.
 const PRODUCER_SLOTS: usize = 4;
 
@@ -42,14 +45,19 @@ const PRODUCER_SLOTS: usize = 4;
 /// wait, so neither the worker nor the owner ever locks the slot.
 struct ProducerSlot {
     claimed: AtomicBool,
-    producer: AtomicCell<Option<Box<RenderProducer>>>,
+    /// The lent producer's control, for failures JS reports while the worker
+    /// may still hold the producer.
+    control: AtomicCell<Option<Arc<WorkerControl>>>,
+    producer: AtomicCell<Option<Box<ProducerState>>>,
 }
 
-const _: () = assert!(AtomicCell::<Option<Box<RenderProducer>>>::is_lock_free());
+const _: () = assert!(AtomicCell::<Option<Box<ProducerState>>>::is_lock_free());
+const _: () = assert!(AtomicCell::<Option<Arc<WorkerControl>>>::is_lock_free());
 
 static PRODUCERS: [ProducerSlot; PRODUCER_SLOTS] = [const {
     ProducerSlot {
         claimed: AtomicBool::new(false),
+        control: AtomicCell::new(None),
         producer: AtomicCell::new(None),
     }
 }; PRODUCER_SLOTS];
@@ -57,16 +65,36 @@ static PRODUCERS: [ProducerSlot; PRODUCER_SLOTS] = [const {
 /// Drop the slot's producer and free the slot for the next worker.
 fn release(slot: usize) {
     drop(PRODUCERS[slot].producer.take());
+    drop(PRODUCERS[slot].control.take());
     PRODUCERS[slot].claimed.store(false, Ordering::Release);
 }
 
 pub(crate) struct RenderWorker {
-    producer: AudioProducer,
+    wake: super::RenderWake,
+    control: Arc<WorkerControl>,
 }
 
 impl RenderWorker {
-    pub(in crate::output) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
-        producer.pump();
+    pub(in crate::output) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
+        let preparation_error = |error: crate::AudioError| {
+            cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
+        };
+        let reservation = output
+            .consumer
+            .memory
+            .reserve(
+                crate::AudioMemoryCategory::Streams,
+                size_of::<ProducerState>() as u64,
+            )
+            .map_err(preparation_error)?;
+        let control = WorkerControl::new(&output.consumer.memory).map_err(preparation_error)?;
+        output.pump();
+        let wake = output
+            .producer
+            .lock()
+            .expect("new output renderer")
+            .wake
+            .clone();
         let Some(slot) = PRODUCERS.iter().position(|slot| {
             slot.claimed
                 .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
@@ -79,7 +107,12 @@ impl RenderWorker {
                 ),
             ));
         };
-        PRODUCERS[slot].producer.store(Some(Box::new(producer)));
+        PRODUCERS[slot].producer.store(Some(Box::new(ProducerState {
+            output,
+            control: Arc::clone(&control),
+            _reservation: reservation,
+        })));
+        PRODUCERS[slot].control.store(Some(Arc::clone(&control)));
         let worker = match run_audio_producer(
             &IMPORT_META.with(ImportMeta::url),
             wasm_bindgen::module(),
@@ -98,136 +131,74 @@ impl RenderWorker {
             }
         };
         let done = worker.done();
+        let closing = control.clone();
         wasm_bindgen_futures::spawn_local(async move {
             // JS settles this promise only once the worker can no longer enter
             // WASM. Keep the slot claimed until then.
             let result = wasm_bindgen_futures::JsFuture::from(done).await;
             release(slot);
-            if let Err(error) = result {
-                crate::output::AUDIO_ERROR_FLAG.store(true, Ordering::Release);
+            if !closing.stopped.load(Ordering::Acquire)
+                && let Err(error) = result
+            {
+                closing.failed.store(true, Ordering::Release);
                 web_sys::console::error_1(&format!("audio producer stopped: {error:?}").into());
             }
         });
-        Ok(Self { producer: worker })
+        Ok(Self { wake, control })
     }
 
-    /// Build the device stream once the worker's thread start has finished.
-    ///
-    /// The AudioWorklet starts its own wasm thread, which traps instead of
-    /// waiting if a worker start holds the shared temporary stack lock.
-    pub(in crate::output) fn build_stream<D>(
-        &self,
-        device: &cpal::Device,
-        config: cpal::StreamConfig,
-        data: D,
-    ) -> Result<DeferredStream, cpal::Error>
-    where
-        D: FnMut(&mut [f32], &cpal::OutputCallbackInfo) + Send + 'static,
-    {
-        let deferred = Rc::new(RefCell::new(Deferred::default()));
-        let pending = Rc::clone(&deferred);
-        let ready = self.producer.ready();
-        let device = device.clone();
-        wasm_bindgen_futures::spawn_local(async move {
-            if wasm_bindgen_futures::JsFuture::from(ready).await.is_err()
-                || pending.borrow().dropped
-            {
-                return;
-            }
-            let failure =
-                match device.build_output_stream(config, data, crate::output::stream_error, None) {
-                    Ok(stream) => {
-                        let mut pending = pending.borrow_mut();
-                        let started = if pending.playing {
-                            stream.play()
-                        } else {
-                            Ok(())
-                        };
-                        pending.stream = Some(stream);
-                        started.err()
-                    }
-                    Err(error) => Some(error),
-                };
-            if let Some(error) = failure {
-                crate::output::AUDIO_ERROR_FLAG.store(true, Ordering::Release);
-                web_sys::console::error_1(
-                    &format!("failed to start web audio output: {error}").into(),
-                );
-            }
-        });
-        Ok(DeferredStream(deferred))
+    pub(in crate::output) fn has_failed(&self) -> bool {
+        self.control.failed.load(Ordering::Acquire)
+    }
+
+    /// Settles once every render worker started by the end of the current
+    /// task has finished its thread start. An AudioWorklet start cannot wait
+    /// on the temporary stack lock such a start may hold, and a stream opens
+    /// before the renderer it goes with starts.
+    pub(in crate::output) fn startup_ready() -> js_sys::Promise {
+        render_workers_started()
     }
 
     pub(in crate::output) fn shutdown(&mut self) {
-        self.producer.stop();
+        self.control.stopped.store(true, Ordering::Release);
+        self.wake.notify();
     }
 }
 
-#[derive(Default)]
-struct Deferred {
-    stream: Option<cpal::Stream>,
-    playing: bool,
-    dropped: bool,
-}
-
-/// A device stream that `RenderWorker::build_stream` builds once it may start.
-///
-/// Play and pause requests made earlier apply when the stream is built.
-pub(crate) struct DeferredStream(Rc<RefCell<Deferred>>);
-
-impl StreamTrait for DeferredStream {
-    fn play(&self) -> Result<(), cpal::Error> {
-        let mut deferred = self.0.borrow_mut();
-        deferred.playing = true;
-        deferred.stream.as_ref().map_or(Ok(()), StreamTrait::play)
-    }
-
-    fn pause(&self) -> Result<(), cpal::Error> {
-        let mut deferred = self.0.borrow_mut();
-        deferred.playing = false;
-        deferred.stream.as_ref().map_or(Ok(()), StreamTrait::pause)
-    }
-
-    fn buffer_size(&self) -> Result<cpal::FrameCount, cpal::Error> {
-        self.0.borrow().stream.as_ref().map_or_else(
-            || {
-                Err(cpal::Error::with_message(
-                    cpal::ErrorKind::UnsupportedOperation,
-                    "audio output stream is not built yet",
-                ))
-            },
-            StreamTrait::buffer_size,
-        )
-    }
-
-    fn now(&self) -> cpal::StreamInstant {
-        self.0
-            .borrow()
-            .stream
-            .as_ref()
-            .map_or(cpal::StreamInstant::new(0, 0), StreamTrait::now)
-    }
-}
-
-impl Drop for DeferredStream {
-    fn drop(&mut self) {
-        let mut deferred = self.0.borrow_mut();
-        deferred.dropped = true;
-        deferred.stream = None;
-    }
-}
-
-/// Drive prepared PCM from the dedicated browser worker.
-///
-/// The worker holds the producer only while it pumps, so the owner finds it
-/// back in the slot once the worker can no longer enter WASM.
+/// Record a render worker failure that JS saw before the worker released its
+/// slot.
 #[wasm_bindgen]
-pub fn pump_audio_producer(slot: usize) {
+pub fn audio_producer_failed(slot: usize) {
     let Some(slot) = PRODUCERS.get(slot) else {
         return;
     };
-    if let Some(mut producer) = slot.producer.take() {
-        producer.pump();
-        slot.producer.store(Some(producer));
+    // Only the document thread starts, reports and releases producers, so the
+    // control is back in the slot before anything else looks for it.
+    if let Some(control) = slot.control.take() {
+        control.failed.store(true, Ordering::Release);
+        slot.control.store(Some(control));
     }
+}
+
+/// Run prepared PCM production on the dedicated browser worker.
+///
+/// The worker holds the producer until it stops, so the owner finds it back
+/// in the slot once the worker can no longer enter WASM.
+#[wasm_bindgen]
+pub fn run_audio_producer_thread(slot: usize) {
+    let Some(slot) = PRODUCERS.get(slot) else {
+        return;
+    };
+    let Some(state) = slot.producer.take() else {
+        return;
+    };
+    let wake = state
+        .output
+        .producer
+        .lock()
+        .expect("new output renderer")
+        .wake
+        .clone();
+    super::run(&state.output, &state.control, &wake);
+    slot.producer.store(Some(state));
 }

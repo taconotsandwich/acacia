@@ -4,18 +4,23 @@ namespace Acacia.Engine;
 
 public readonly record struct AudioEventPlayOptions
 {
+    public AudioListenerSelection? Listeners { get; init; }
     public float? Volume { get; init; }
-    public float? Pitch { get; init; }
+    public float? PlaybackRate { get; init; }
+    public AudioTimeStretchOptions? TimeStretch { get; init; }
+    public ulong ConcurrencyOwner { get; init; }
     public Quantization Quantize { get; init; }
     public byte? QuantizeBeatMultiple { get; init; }
 
     internal void Validate()
     {
+        Listeners?.Validate();
         if (Volume is { } volume)
             AudioGuards.RequireNonNegative(volume, nameof(Volume));
-        if (Pitch is { } pitch)
-            AudioGuards.RequirePositive(pitch, nameof(Pitch));
+        if (PlaybackRate is { } playbackRate)
+            AudioGuards.RequirePositive(playbackRate, nameof(PlaybackRate));
         AudioClock.Validate(Quantize, QuantizeBeatMultiple ?? 1);
+        TimeStretch?.Validate();
     }
 }
 
@@ -78,10 +83,15 @@ public static partial class Audio
         var instance = CreateEvent(asset);
         try
         {
+            if (options.Listeners is { } listeners)
+                instance.Listeners = listeners;
             if (options.Volume is { } volume)
                 instance.Volume = volume;
-            if (options.Pitch is { } pitch)
-                instance.Pitch = pitch;
+            if (options.PlaybackRate is { } playbackRate)
+                instance.PlaybackRate = playbackRate;
+            instance.ConcurrencyOwner = options.ConcurrencyOwner;
+            if (options.TimeStretch is { } timeStretch)
+                instance.TimeStretch = timeStretch;
             place?.Invoke(instance);
             instance.Start(options.Quantize, options.QuantizeBeatMultiple ?? 1);
             return instance;

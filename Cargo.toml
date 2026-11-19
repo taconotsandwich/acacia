@@ -44,6 +44,7 @@ members = [
     "crates/acacia-ufbx",
     "crates/acacia-model-import",
     "crates/acacia-rhi",
+    "crates/acacia-vulkan-video-capabilities",
     "crates/acacia-rhi-ash",
     "crates/acacia-rhi-metal",
     "crates/acacia-rhi-wgpu",
@@ -58,6 +59,7 @@ members = [
     "crates/acacia-input",
     "crates/acacia-input-macros",
     "crates/acacia-audio",
+    "crates/acacia-audio-plugin-api",
     "crates/acacia-script-cs",
     "crates/acacia-script-manifest",
     "crates/acacia-script-rs",
@@ -98,6 +100,7 @@ members = [
     "crates/acacia-editor-build",
     "crates/acacia-package-editor-fixture",
     "crates/acacia-graph-editor",
+    "crates/acacia-audio-editor",
     "crates/acacia-editor-app",
     "crates/acacia-launcher",
     "crates/acacia-launcher-app",
@@ -209,6 +212,7 @@ hashbrown = "=0.17.1"
 foldhash = "=0.2.0"
 proptest = "=1.12.0"
 realfft = "=3.5.1"
+midir = "=0.11.0"
 xxhash-rust = { version = "=0.8.19", features = ["xxh3", "xxh64"] }
 linkme = "=0.3.37"
 bytemuck = { version = "=1.25.2", features = ["derive"] }
@@ -251,6 +255,9 @@ symphonia = { version = "=0.6.1", default-features = false }
 symphonia-bundle-mp3 = { version = "=0.6.1", default-features = false }
 ogg = "=0.9.2"
 ropus = "=0.12.18"
+# Encoders for audio conversion profiles, all pure Rust.
+flacenc = { version = "=0.5.1", default-features = false }
+rusty_mp3 = { version = "=1.0.5", default-features = false }
 rtrb = "=0.4.1"
 crossbeam-channel = "=0.5.17"
 crossbeam-utils = "=0.8.23"

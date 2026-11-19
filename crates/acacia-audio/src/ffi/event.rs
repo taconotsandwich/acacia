@@ -7,10 +7,47 @@ use acacia_scripting_core::assets::loaded_asset;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
+pub(super) mod concurrency;
+mod effects;
+mod listeners;
+mod modulation;
+mod nested;
 mod parameters;
 mod placement;
+mod routing;
+mod time_stretch;
+mod transition;
+pub use concurrency::*;
+pub use effects::*;
+pub use listeners::*;
+pub use modulation::*;
+pub use nested::*;
 pub use parameters::*;
 pub use placement::*;
+pub use routing::*;
+pub use time_stretch::*;
+pub use transition::*;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_get_snapshot_intensity(id: u32) -> f32 {
+    read(|events| events.snapshot_intensity(AudioEventId(id))).unwrap_or(f32::NAN)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_set_snapshot_intensity(
+    id: u32,
+    intensity: f32,
+    seconds: f32,
+    shape: u8,
+) -> StatusCode {
+    mutate(|events| {
+        events.set_snapshot_intensity(
+            AudioEventId(id),
+            intensity,
+            super::options::resolve_fade(seconds, shape)?,
+        )
+    })
+}
 
 pub(super) fn change<T>(
     operation: impl FnOnce(&mut AudioEvents) -> Result<T, AudioError>,
@@ -75,6 +112,30 @@ pub extern "C" fn acacia_audio_event_start(
     mutate(|events| events.start(AudioEventId(id), quantization))
 }
 
+/// # Safety
+/// `name` must be null or point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_event_trigger_transition(
+    id: u32,
+    name: *const u8,
+    len: i32,
+    late_policy: u8,
+) -> StatusCode {
+    let late_policy = match late_policy {
+        0 => Some(crate::TransitionLatePolicy::WaitForReady),
+        1 => Some(crate::TransitionLatePolicy::KeepDeadline),
+        u8::MAX => None,
+        _ => return value::invalid("unknown transition late policy"),
+    };
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
+        Ok(name) => name,
+        Err(status) => return status,
+    };
+    mutate(|events| events.trigger_transition(AudioEventId(id), name, late_policy))
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_stop(id: u32, fade_ms: u32, shape: u8) -> StatusCode {
     mutate(|events| {
@@ -123,6 +184,12 @@ pub extern "C" fn acacia_audio_event_get_state(id: u32) -> u8 {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_is_runtime_owned(id: u32) -> u8 {
+    read(|events| Ok(u8::from(instance(events, id)?.is_runtime_owned())))
+        .unwrap_or(super::FFI_ERROR_BOOL)
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_volume(id: u32) -> f32 {
     read(|events| Ok(instance(events, id)?.volume())).unwrap_or(f32::NAN)
 }
@@ -133,13 +200,13 @@ pub extern "C" fn acacia_audio_event_set_volume(id: u32, volume: f32) -> StatusC
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_get_pitch(id: u32) -> f32 {
-    read(|events| Ok(instance(events, id)?.pitch())).unwrap_or(f32::NAN)
+pub extern "C" fn acacia_audio_event_get_playback_rate(id: u32) -> f32 {
+    read(|events| Ok(instance(events, id)?.playback_rate())).unwrap_or(f32::NAN)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_pitch(id: u32, pitch: f32) -> StatusCode {
-    mutate(|events| events.set_pitch(AudioEventId(id), pitch))
+pub extern "C" fn acacia_audio_event_set_playback_rate(id: u32, playback_rate: f32) -> StatusCode {
+    mutate(|events| events.set_playback_rate(AudioEventId(id), playback_rate))
 }
 
 #[unsafe(no_mangle)]
@@ -150,6 +217,14 @@ pub extern "C" fn acacia_audio_event_get_paused(id: u32) -> u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_timeline_position(id: u32) -> f64 {
     read(|events| Ok(instance(events, id)?.timeline_position())).unwrap_or(f64::NAN)
+}
+
+/// Move the event's timeline cursor to `seconds`: a playing event seeks its
+/// voices on the next update, one not started yet begins there. Scatterer
+/// events have no timeline to move.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_event_set_timeline_position(id: u32, seconds: f64) -> StatusCode {
+    mutate(|events| events.set_timeline_position(AudioEventId(id), seconds))
 }
 
 /// # Safety

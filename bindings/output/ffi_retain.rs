@@ -167,45 +167,147 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_asset_type_name_ref();
         fn acacia_asset_unload_label();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_ambisonic_conversion_matrix();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_ambisonic_decoding_matrix();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_ambisonic_encoding_matrix();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_ambisonic_rotation_matrix();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_get_envelope();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_get_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_get_loudness();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_get_onset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_get_progress();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_poll_onset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_read_constant_q();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_read_loudness_histogram();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_read_spectrum();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_analysis_step();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_automation_add_point();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_automation_cancel();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_automation_get_points();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_automation_remove_points();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_automation_replace();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_automation_schedule();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_backends_list();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_asset_reference();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_get_asset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_get_asset_kind();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_get_asset_names();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_get_info();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_get_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_insert_asset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_list();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_load_bytes();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_load_file();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_release_lease();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_remove_asset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_retain();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_set_pinned();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_trim();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_unload();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_add_effect();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_add_processor();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_apply_preset();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_clear_sidechain();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bus_get_effect_bypass();
+        fn acacia_audio_bus_get_effect();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_get_effect_count();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bus_get_effect_error();
+        fn acacia_audio_bus_get_effect_latency_frames();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bus_get_effect_load_state();
+        fn acacia_audio_bus_get_modulator();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bus_get_effect_param();
+        fn acacia_audio_bus_get_preset_error();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bus_get_effect_type();
+        fn acacia_audio_bus_get_preset_load_state();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_get_send();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bus_remove_effect();
-        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_remove_send();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bus_set_effect_bypass();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bus_set_effect_param();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bus_set_impulse_response();
+        fn acacia_audio_bus_set_modulator();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_set_send();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_set_sidechain();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_buffered();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_channels();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_duration();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_generated();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_ambisonic_format();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_cue();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_cue_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_cue_text();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_loop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_loop_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_speaker_layout();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_load_type();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_sample_bytes();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_sample_rate();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_with_ambisonic_format();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_with_speaker_layout();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_get_bar();
         #[cfg(feature = "acacia-audio")]
@@ -213,35 +315,241 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_get_bpm();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_dropped_notices();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_output_latency_frames();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_output_latency_seconds();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_get_signature();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_subdivisions();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_ticks_per_quarter_note();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_quantize();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_schedule_beat();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_schedule_quantized();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_set_bpm();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clock_set_signature();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_set_ticks_per_quarter_note();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_subscribe_subdivision();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_unsubscribe_subdivision();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_capture_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_capture_snapshot();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_capture_start();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_capture_stop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_log_import();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_log_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_log_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_log_size();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_export_capture();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_envelope();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_loudness();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_onset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_pcm_format();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_pcm_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_progress();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_recording_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_poll_onset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_read_constant_q();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_read_loudness_histogram();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_read_pcm();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_read_spectrum();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_render();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_take_recording();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_concurrency_decision_get();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_concurrency_decision_get_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_concurrency_get_diagnostics();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_configure_concurrency();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_delivery_set_language();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_device_change_get();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_device_change_get_device();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_device_change_get_device_text();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_devices_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_devices_get();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_devices_get_generation();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_devices_get_id();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_devices_get_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_devices_is_watching();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_devices_refresh();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_devices_unwatch();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_devices_watch();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_bypass();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_cost();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_latency_frames();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_load_state();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_param();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_param_bool();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_param_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_param_data();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_param_info();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_param_int();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_param_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_position();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_sidechain();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_type();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_move();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_remove();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_reset_cost();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_set_bypass();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_set_impulse_response();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_set_param();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_set_param_bool();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_set_param_data();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_set_param_int();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_set_sidechain();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_attach();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_cancel_transition();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_create();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_asset_reference();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_bus();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_child();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_concurrency_owner();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_bypass();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_param();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_param_bool();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_param_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_param_data();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_param_info();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_param_int();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_param_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_type();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effective_listeners();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_inherit_bus();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_inherit_parameters();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_listeners();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_marker_name();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_modulator();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_parameter();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_parent();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_paused();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_event_get_pitch();
+        fn acacia_audio_event_get_playback_rate();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_send();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_snapshot_intensity();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_state();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_time_stretch();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_timeline_position();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_transition_status();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_volume();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_is_released();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_is_runtime_owned();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_key_off();
         #[cfg(feature = "acacia-audio")]
@@ -249,13 +557,35 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_release();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_remove_send();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_resume();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_concurrency_owner();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_effect_bypass();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_effect_param();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_effect_param_bool();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_effect_param_data();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_effect_param_int();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_inherit_bus();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_inherit_parameters();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_listeners();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_modulator();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_parameter();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_parameter_label();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_event_set_pitch();
+        fn acacia_audio_event_set_playback_rate();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_event_set_position2d();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
@@ -263,11 +593,39 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_programmer_clip();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_send();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_snapshot_intensity();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_tempo();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_time_stretch();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_timeline_position();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_transpose_semitones();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_volume();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_start();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_stop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_trigger_transition();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_file_recording_finish();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_file_recording_get_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_file_recording_get_format();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_file_recording_get_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_file_recording_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_file_recording_stop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_concurrency();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_diagnostics();
         #[cfg(feature = "acacia-audio")]
@@ -275,25 +633,289 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_global_parameter();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_listener();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_listeners();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_master_volume();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_mix_format();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_mix_layout();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_modulation_latency_frames();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_output_device_id();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_output_device_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_output_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_output_fallback_backend();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_output_format();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_output_mode();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_paused();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_session_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_session_state();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_speed_of_sound();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_stream_buffer_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_stream_buffers();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_web_autoplay_resumed();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_graph_replace();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_graph_replacement_state();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_graph_set_boolean();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_graph_set_float();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_graph_set_integer();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_graph_trigger();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_available_frames();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_close_all();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_device_id();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_device_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_diagnostics();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_format();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_monitor_drift();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_monitor_voice();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_permission();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_permission_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_position();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_processing_capabilities();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_get_processing_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_is_capturing();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_is_suspended();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_monitor();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_open();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_request_permission();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_start_file_recording();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_start_recording();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_stop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_stop_monitor();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_subscribe_pcm();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_inspection_capture();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_inspection_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_inspection_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_layout_from_wave_mask();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_layout_get_wave_mask();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_layout_validate();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+        fn acacia_audio_listener2d_get_index();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_listener2d_get_volume();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+        fn acacia_audio_listener2d_get_weight();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+        fn acacia_audio_listener2d_set_index();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_listener2d_set_volume();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+        fn acacia_audio_listener2d_set_weight();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+        fn acacia_audio_listener3d_get_index();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_listener3d_get_volume();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+        fn acacia_audio_listener3d_get_weight();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+        fn acacia_audio_listener3d_set_index();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_listener3d_set_volume();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+        fn acacia_audio_listener3d_set_weight();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_bind();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_poll();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_session_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_session_process();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_session_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_memory_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_memory_from_runtime();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_memory_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_memory_usage();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_access_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_access_snapshot();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_articulation_validate();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_bank_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_bank_find();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_bank_from_dls();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_bank_info();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_bank_instrument();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_bank_instrument_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_bank_region();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_bank_sample();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_decoder_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_decoder_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_decoder_reset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_decoder_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_device_close();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_device_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_device_text();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_event();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_info();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_parse();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_playback_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_playback_loop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_playback_pause();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_playback_peek();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_playback_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_playback_seek();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_playback_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_playback_stop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_playback_timeline();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_timeline_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_timeline_event();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_timeline_info();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_file_track_info();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_input_next_bytes();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_input_open();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_input_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_input_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_message_validate();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_monitor_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_output_cancel();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_output_clear();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_output_open();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_output_schedule();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_output_send();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_output_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_port_text();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_ports_snapshot();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_request_access();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_scheduler_cancel();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_scheduler_clear();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_scheduler_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_scheduler_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_scheduler_schedule();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_midi_scheduler_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mix_matrix_default();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mix_matrix_process();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mix_set_bus_hdr();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_find_bus();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_get_bus_cost();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_count();
         #[cfg(feature = "acacia-audio")]
@@ -307,13 +929,153 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_paused();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_get_bus_soloed();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_volume();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_get_capture_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_get_capture_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_get_envelope();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_get_latency_compensation();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_get_loudness();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_get_onset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_is_capture_running();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_is_constant_q_running();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_is_envelope_running();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_is_loudness_running();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_is_onset_running();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_is_spectrum_running();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_poll_onset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_read_constant_q();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_read_loudness_histogram();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_read_spectrum();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_reset_bus_cost();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_reset_costs();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_reset_envelope();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_reset_loudness();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_reset_onset();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_set_bus_muted();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_set_bus_paused();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_set_bus_soloed();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_set_bus_volume();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_set_capture_paused();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_set_latency_compensation();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_start_capture();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_start_constant_q();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_start_envelope();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_start_loudness();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_start_onset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_start_recording();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_start_spectrum();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_stop_capture();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_stop_constant_q();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_stop_envelope();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_stop_loudness();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_stop_onset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_stop_spectrum();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mixer_subscribe_pcm();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_modulator_get();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_modulator_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_modulator_remove();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_modulator_restart();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_music_get_trigger_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_music_get_trigger_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_music_post_trigger();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_clear_objects();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_close_secondary();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_device_selection_supported();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_mode_pending();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_object_counts();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_open_secondary();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_set_objects();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_set_secondary_volume();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_soundfield_decoding_matrix();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_soundfield_encoding_matrix();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_start_haptic();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_stop_haptic();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_get_format();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_get_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_stop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_stream_finish();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_stream_flush();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_stream_get_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_stream_open();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_stream_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_stream_try_resize_buffer();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_stream_write();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_play();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
@@ -321,15 +1083,127 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_play_at_2d();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_granular();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_granular_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_granular_attached();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_midi();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_midi_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_midi_attached();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_oscillator();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_oscillator_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_oscillator_attached();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_source_graph();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_source_graph_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_source_graph_attached();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_path();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_processor_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_get_processor_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_load();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_plugin_unload();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_poll_notices();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_find();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_get_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_get_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_get_info();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_get_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_get_param_data_default();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_get_param_info();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_get_param_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_register_dsp();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_register_spatializer();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_processor_unregister();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_recording_finish();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_recording_get_format();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_recording_get_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_recording_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_recording_set_paused();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_recording_stop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_reflect_set_settings();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_remove_concurrency();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_render();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_reset_costs();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_resume_session();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_reverb_zone_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_reverb_zone_get();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_reverb_zone_list();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_reverb_zone_remove();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_reverb_zone_set();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sample_memory();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_schedule_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_schedule_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_set_default_spatializer();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_global_parameter();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_set_listener();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_master_volume();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_set_memory_limit();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_set_output_fallback_backend();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_set_output_mode();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_paused();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_speed_of_sound();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_set_stream_buffers();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_snapshot_activate();
         #[cfg(feature = "acacia-audio")]
@@ -351,6 +1225,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_get();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+        fn acacia_audio_source2d_get_attenuation_curve();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_has_sound();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_pause_all();
@@ -360,6 +1236,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_source2d_resume_all();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_set();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+        fn acacia_audio_source2d_set_attenuation();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_set_sound();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
@@ -371,6 +1249,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_get();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+        fn acacia_audio_source3d_get_attenuation_curve();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_has_sound();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_pause_all();
@@ -381,9 +1261,59 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_set();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+        fn acacia_audio_source3d_set_attenuation();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_set_sound();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_stop_all();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_compose();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_prepare();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_preset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_source_graph_validate();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_switch_output_device();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_clear_owner_parameter();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_get_bus_binding_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_get_bus_meter_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_get_owner_parameter();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_get_state();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_get_state_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_owner_live();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_register_owner();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_register_state_group();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_release_owner();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_set_bus_bindings();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_set_event_owner();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_set_owner_budget();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_set_owner_parameter();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_set_state();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_unregister_state_group();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_vca_count();
         #[cfg(feature = "acacia-audio")]
@@ -395,33 +1325,157 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_vca_set_volume();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_add_effect();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_add_processor();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_apply_preset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_attach();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_clear_midi_messages();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_ambisonic_options();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_effect();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_effect_count();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_effect_latency_frames();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_geometry_occlusion();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_granular();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_granular_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_listener_occlusion();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_listeners();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_loop_region();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_looping();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_midi_sampler();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_mix_matrix_gains();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_mix_matrix_info();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_modulator();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_oscillator();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_pan();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_voice_get_pitch();
+        fn acacia_audio_voice_get_playback_rate();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_position();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_preset_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_preset_load_state();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_reverb_level();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_send();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_state();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_tape_speed();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_time_stretch();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_time_stretch_lookahead();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_volume();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_is_finished();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_key_off();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_midi_monitor_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_monitor_acquire();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_monitor_poll_marker();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_monitor_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_monitor_release();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_pause();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_remove_send();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_reset_oscillator_phase();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_resume();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_seek();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_seek_granular();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_seek_midi();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_send_midi();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_ambisonic_rotation();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_cone();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_geometry_occlusion();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_granular();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_listener_occlusion();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_listeners();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_loop_region();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_looping();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_midi_looping();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_mix_matrix();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_modulator();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_occlusion();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_oscillator();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_pan();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_voice_set_pitch();
+        fn acacia_audio_voice_set_playback_rate();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+        fn acacia_audio_voice_set_position2d();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+        fn acacia_audio_voice_set_position3d();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_reverb_level();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_send();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_tape_speed();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_tempo();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_time_stretch();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_transpose_semitones();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_volume();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_start_recording();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_stop();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_stop_at();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_subscribe_pcm();
         #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_cancel();
         #[cfg(feature = "acacia-behavior")]
@@ -2523,45 +3577,147 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_type_name_ref as *const () as usize);
     black_box(acacia_asset_unload_label as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_ambisonic_conversion_matrix as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_ambisonic_decoding_matrix as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_ambisonic_encoding_matrix as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_ambisonic_rotation_matrix as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_get_envelope as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_get_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_get_loudness as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_get_onset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_get_progress as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_poll_onset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_read_constant_q as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_read_loudness_histogram as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_read_spectrum as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_analysis_step as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_automation_add_point as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_automation_cancel as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_automation_get_points as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_automation_remove_points as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_automation_replace as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_automation_schedule as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_backends_list as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_asset_reference as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_get_asset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_get_asset_kind as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_get_asset_names as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_get_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_get_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_insert_asset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_list as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_load_bytes as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_load_file as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_release_lease as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_remove_asset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_retain as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_set_pinned as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_trim as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_unload as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_add_effect as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_add_processor as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_apply_preset as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_clear_sidechain as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bus_get_effect_bypass as *const () as usize);
+    black_box(acacia_audio_bus_get_effect as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_get_effect_count as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bus_get_effect_error as *const () as usize);
+    black_box(acacia_audio_bus_get_effect_latency_frames as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bus_get_effect_load_state as *const () as usize);
+    black_box(acacia_audio_bus_get_modulator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bus_get_effect_param as *const () as usize);
+    black_box(acacia_audio_bus_get_preset_error as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bus_get_effect_type as *const () as usize);
+    black_box(acacia_audio_bus_get_preset_load_state as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_get_send as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bus_remove_effect as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_remove_send as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bus_set_effect_bypass as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bus_set_effect_param as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bus_set_impulse_response as *const () as usize);
+    black_box(acacia_audio_bus_set_modulator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_set_send as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_set_sidechain as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_buffered as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_channels as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_duration as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_generated as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_ambisonic_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_cue as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_cue_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_cue_text as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_loop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_loop_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_speaker_layout as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_load_type as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_sample_bytes as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_sample_rate as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_with_ambisonic_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_with_speaker_layout as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_get_bar as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -2569,35 +3725,241 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_get_bpm as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_dropped_notices as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_output_latency_frames as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_output_latency_seconds as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_get_signature as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_subdivisions as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_ticks_per_quarter_note as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_quantize as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_schedule_beat as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_schedule_quantized as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_set_bpm as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clock_set_signature as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_set_ticks_per_quarter_note as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_subscribe_subdivision as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_unsubscribe_subdivision as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_capture_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_capture_snapshot as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_capture_start as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_capture_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_log_import as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_log_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_log_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_log_size as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_export_capture as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_envelope as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_loudness as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_onset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_pcm_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_pcm_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_progress as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_recording_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_poll_onset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_read_constant_q as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_read_loudness_histogram as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_read_pcm as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_read_spectrum as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_render as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_take_recording as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_concurrency_decision_get as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_concurrency_decision_get_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_concurrency_get_diagnostics as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_configure_concurrency as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_delivery_set_language as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_device_change_get as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_device_change_get_device as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_device_change_get_device_text as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_devices_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_devices_get as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_devices_get_generation as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_devices_get_id as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_devices_get_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_devices_is_watching as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_devices_refresh as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_devices_unwatch as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_devices_watch as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_bypass as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_cost as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_latency_frames as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_load_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_param as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_param_bool as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_param_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_param_data as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_param_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_param_int as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_param_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_position as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_sidechain as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_type as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_move as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_remove as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_reset_cost as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_set_bypass as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_set_impulse_response as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_set_param as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_set_param_bool as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_set_param_data as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_set_param_int as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_set_sidechain as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_attach as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_cancel_transition as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_create as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_asset_reference as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_bus as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_child as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_concurrency_owner as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_bypass as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_param as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_param_bool as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_param_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_param_data as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_param_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_param_int as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_param_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_type as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effective_listeners as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_inherit_bus as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_inherit_parameters as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_listeners as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_marker_name as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_modulator as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_parameter as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_parent as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_event_get_pitch as *const () as usize);
+    black_box(acacia_audio_event_get_playback_rate as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_send as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_snapshot_intensity as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_state as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_time_stretch as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_timeline_position as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_transition_status as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_is_released as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_is_runtime_owned as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_key_off as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -2605,13 +3967,35 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_release as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_remove_send as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_resume as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_concurrency_owner as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_effect_bypass as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_effect_param as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_effect_param_bool as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_effect_param_data as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_effect_param_int as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_inherit_bus as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_inherit_parameters as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_listeners as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_modulator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_parameter_label as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_event_set_pitch as *const () as usize);
+    black_box(acacia_audio_event_set_playback_rate as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_event_set_position2d as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
@@ -2619,11 +4003,39 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_programmer_clip as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_send as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_snapshot_intensity as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_tempo as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_time_stretch as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_timeline_position as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_transpose_semitones as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_start as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_trigger_transition as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_file_recording_finish as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_file_recording_get_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_file_recording_get_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_file_recording_get_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_file_recording_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_file_recording_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_concurrency as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_diagnostics as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -2631,25 +4043,289 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_global_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_listener as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_listeners as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_master_volume as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_mix_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_mix_layout as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_modulation_latency_frames as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_output_device_id as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_output_device_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_output_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_output_fallback_backend as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_output_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_output_mode as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_session_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_session_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_speed_of_sound as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_stream_buffer_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_stream_buffers as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_web_autoplay_resumed as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_graph_replace as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_graph_replacement_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_graph_set_boolean as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_graph_set_float as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_graph_set_integer as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_graph_trigger as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_available_frames as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_close_all as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_device_id as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_device_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_diagnostics as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_monitor_drift as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_monitor_voice as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_permission as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_permission_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_position as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_processing_capabilities as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_get_processing_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_is_capturing as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_is_suspended as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_monitor as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_open as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_request_permission as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_start_file_recording as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_start_recording as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_stop_monitor as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_subscribe_pcm as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_inspection_capture as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_inspection_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_inspection_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_layout_from_wave_mask as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_layout_get_wave_mask as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_layout_validate as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+    black_box(acacia_audio_listener2d_get_index as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_listener2d_get_volume as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+    black_box(acacia_audio_listener2d_get_weight as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+    black_box(acacia_audio_listener2d_set_index as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_listener2d_set_volume as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+    black_box(acacia_audio_listener2d_set_weight as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+    black_box(acacia_audio_listener3d_get_index as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_listener3d_get_volume as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+    black_box(acacia_audio_listener3d_get_weight as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+    black_box(acacia_audio_listener3d_set_index as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_listener3d_set_volume as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+    black_box(acacia_audio_listener3d_set_weight as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_bind as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_poll as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_session_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_session_process as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_session_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_memory_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_memory_from_runtime as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_memory_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_memory_usage as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_access_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_access_snapshot as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_articulation_validate as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_bank_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_bank_find as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_bank_from_dls as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_bank_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_bank_instrument as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_bank_instrument_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_bank_region as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_bank_sample as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_decoder_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_decoder_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_decoder_reset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_decoder_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_device_close as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_device_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_device_text as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_event as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_parse as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_playback_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_playback_loop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_playback_pause as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_playback_peek as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_playback_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_playback_seek as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_playback_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_playback_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_playback_timeline as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_timeline_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_timeline_event as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_timeline_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_file_track_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_input_next_bytes as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_input_open as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_input_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_input_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_message_validate as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_monitor_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_output_cancel as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_output_clear as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_output_open as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_output_schedule as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_output_send as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_output_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_port_text as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_ports_snapshot as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_request_access as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_scheduler_cancel as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_scheduler_clear as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_scheduler_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_scheduler_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_scheduler_schedule as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_midi_scheduler_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mix_matrix_default as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mix_matrix_process as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mix_set_bus_hdr as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_find_bus as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_get_bus_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_get_bus_cost as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_get_bus_count as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -2663,13 +4339,153 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_get_bus_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_get_bus_soloed as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_get_bus_volume as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_get_capture_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_get_capture_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_get_envelope as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_get_latency_compensation as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_get_loudness as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_get_onset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_is_capture_running as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_is_constant_q_running as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_is_envelope_running as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_is_loudness_running as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_is_onset_running as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_is_spectrum_running as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_poll_onset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_read_constant_q as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_read_loudness_histogram as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_read_spectrum as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_reset_bus_cost as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_reset_costs as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_reset_envelope as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_reset_loudness as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_reset_onset as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_set_bus_muted as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_set_bus_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_set_bus_soloed as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_set_bus_volume as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_set_capture_paused as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_set_latency_compensation as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_start_capture as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_start_constant_q as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_start_envelope as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_start_loudness as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_start_onset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_start_recording as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_start_spectrum as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_stop_capture as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_stop_constant_q as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_stop_envelope as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_stop_loudness as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_stop_onset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_stop_spectrum as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mixer_subscribe_pcm as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_modulator_get as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_modulator_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_modulator_remove as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_modulator_restart as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_music_get_trigger_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_music_get_trigger_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_music_post_trigger as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_clear_objects as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_close_secondary as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_device_selection_supported as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_mode_pending as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_object_counts as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_open_secondary as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_set_objects as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_set_secondary_volume as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_soundfield_decoding_matrix as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_soundfield_encoding_matrix as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_start_haptic as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_stop_haptic as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_get_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_get_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_stream_finish as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_stream_flush as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_stream_get_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_stream_open as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_stream_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_stream_try_resize_buffer as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_stream_write as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_play as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
@@ -2677,15 +4493,127 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_play_at_2d as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_granular as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_granular_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_granular_attached as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_midi as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_midi_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_midi_attached as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_oscillator as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_oscillator_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_oscillator_attached as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_source_graph as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_source_graph_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_source_graph_attached as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_path as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_processor_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_get_processor_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_load as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_plugin_unload as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_poll_notices as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_find as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_get_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_get_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_get_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_get_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_get_param_data_default as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_get_param_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_get_param_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_register_dsp as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_register_spatializer as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_processor_unregister as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_recording_finish as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_recording_get_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_recording_get_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_recording_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_recording_set_paused as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_recording_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_reflect_set_settings as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_remove_concurrency as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_render as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_reset_costs as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_resume_session as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_reverb_zone_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_reverb_zone_get as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_reverb_zone_list as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_reverb_zone_remove as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_reverb_zone_set as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sample_memory as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_schedule_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_schedule_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_set_default_spatializer as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_global_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_set_listener as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_master_volume as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_set_memory_limit as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_set_output_fallback_backend as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_set_output_mode as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_speed_of_sound as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_set_stream_buffers as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_snapshot_activate as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -2707,6 +4635,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_get as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+    black_box(acacia_audio_source2d_get_attenuation_curve as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_has_sound as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_pause_all as *const () as usize);
@@ -2716,6 +4646,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_source2d_resume_all as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_set as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+    black_box(acacia_audio_source2d_set_attenuation as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_set_sound as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
@@ -2727,6 +4659,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_get as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+    black_box(acacia_audio_source3d_get_attenuation_curve as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_has_sound as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_pause_all as *const () as usize);
@@ -2737,9 +4671,59 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_set as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+    black_box(acacia_audio_source3d_set_attenuation as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_set_sound as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_stop_all as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_compose as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_prepare as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_preset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_source_graph_validate as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_switch_output_device as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_clear_owner_parameter as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_get_bus_binding_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_get_bus_meter_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_get_owner_parameter as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_get_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_get_state_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_owner_live as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_register_owner as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_register_state_group as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_release_owner as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_set_bus_bindings as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_set_event_owner as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_set_owner_budget as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_set_owner_parameter as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_set_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_unregister_state_group as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_vca_count as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -2751,33 +4735,157 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_vca_set_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_add_effect as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_add_processor as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_apply_preset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_attach as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_clear_midi_messages as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_ambisonic_options as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_effect as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_effect_count as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_effect_latency_frames as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_geometry_occlusion as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_granular as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_granular_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_listener_occlusion as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_listeners as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_loop_region as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_looping as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_midi_sampler as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_mix_matrix_gains as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_mix_matrix_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_modulator as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_oscillator as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_pan as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_voice_get_pitch as *const () as usize);
+    black_box(acacia_audio_voice_get_playback_rate as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_position as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_preset_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_preset_load_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_reverb_level as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_send as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_tape_speed as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_time_stretch as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_time_stretch_lookahead as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_is_finished as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_key_off as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_midi_monitor_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_monitor_acquire as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_monitor_poll_marker as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_monitor_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_monitor_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_pause as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_remove_send as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_reset_oscillator_phase as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_resume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_seek as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_seek_granular as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_seek_midi as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_send_midi as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_ambisonic_rotation as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_cone as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_geometry_occlusion as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_granular as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_listener_occlusion as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_listeners as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_loop_region as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_looping as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_midi_looping as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_mix_matrix as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_modulator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_occlusion as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_oscillator as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_pan as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_voice_set_pitch as *const () as usize);
+    black_box(acacia_audio_voice_set_playback_rate as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+    black_box(acacia_audio_voice_set_position2d as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+    black_box(acacia_audio_voice_set_position3d as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_reverb_level as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_send as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_tape_speed as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_tempo as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_time_stretch as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_transpose_semitones as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_start_recording as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_stop_at as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_subscribe_pcm as *const () as usize);
     #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_cancel as *const () as usize);
     #[cfg(feature = "acacia-behavior")]

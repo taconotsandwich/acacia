@@ -47,10 +47,14 @@ impl FadeState {
     }
 
     pub fn advance(&mut self) -> f32 {
+        self.advance_frames(1)
+    }
+
+    pub(crate) fn advance_frames(&mut self, frames: u32) -> f32 {
         if !self.active {
             return self.current;
         }
-        self.elapsed += 1;
+        self.elapsed = self.elapsed.saturating_add(frames);
         if self.elapsed >= self.duration {
             self.current = self.target;
             self.active = false;
@@ -72,6 +76,59 @@ impl FadeState {
             self.duration.saturating_sub(self.elapsed)
         } else {
             0
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct RecordedFade {
+    pub current: f32,
+    pub target: f32,
+    pub active: bool,
+    pub shape: FadeShape,
+    pub start: f32,
+    pub elapsed: u32,
+    pub duration: u32,
+}
+
+impl RecordedFade {
+    pub(crate) fn capture(fade: &FadeState) -> Option<Self> {
+        let result = Self {
+            current: fade.current,
+            target: fade.target,
+            active: fade.active,
+            shape: fade.shape,
+            start: fade.start,
+            elapsed: fade.elapsed,
+            duration: fade.duration,
+        };
+        result.validate().ok().map(|()| result)
+    }
+
+    pub(crate) fn validate(self) -> Result<(), crate::AudioError> {
+        if [self.current, self.target, self.start]
+            .iter()
+            .all(|value| value.is_finite())
+            && (!self.active || self.elapsed < self.duration)
+        {
+            Ok(())
+        } else {
+            Err(crate::AudioError::InvalidParameter {
+                name: "recorded fade",
+                reason: "invalid fade levels or cursor",
+            })
+        }
+    }
+
+    pub(crate) fn prepare(self) -> FadeState {
+        FadeState {
+            current: self.current,
+            target: self.target,
+            active: self.active,
+            shape: self.shape,
+            start: self.start,
+            elapsed: self.elapsed,
+            duration: self.duration,
         }
     }
 }

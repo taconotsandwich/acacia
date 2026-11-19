@@ -4,6 +4,8 @@ use acacia_scripting_core::data_store::DataAssetStore;
 
 use super::*;
 
+mod settings;
+
 fn bake(source: &str) -> Vec<u8> {
     let value = toml::from_str(source).expect("test source parses");
     acacia_binary::binary_value::encode(&value).unwrap()

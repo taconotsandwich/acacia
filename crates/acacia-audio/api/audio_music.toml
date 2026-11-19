@@ -1,0 +1,49 @@
+namespace = "Acacia.Engine"
+
+[[types]]
+name = "AudioMusicTriggerStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioMusicTriggerStatus"
+fields = [
+    { name = "last_start_sample", type = "u64" },
+    { name = "pending", type = "u8" },
+    { name = "has_last_start", type = "u8" },
+    { name = "has_error", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_music_post_trigger"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "event", type = "u32" },
+    { name = "trigger", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Ask the music an event plays for the stinger of a named trigger. Fails when the event is not playing or no stinger table in it has the trigger."
+
+[[functions]]
+name = "acacia_audio_music_get_trigger_status"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "event", type = "u32" },
+    { name = "trigger", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out", type = "*mut AudioMusicTriggerStatus" },
+]
+doc = "Read what a named trigger has done on an event since it started. A trigger never posted reads as empty."
+
+[[functions]]
+name = "acacia_audio_music_get_trigger_error"
+ffi_group = "Audio"
+returns = "i32"
+params = [
+    { name = "event", type = "u32" },
+    { name = "trigger", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+doc = "Copy why the last post of a named trigger could not start its stinger. Returns the UTF-8 byte count, or -1 on failure."

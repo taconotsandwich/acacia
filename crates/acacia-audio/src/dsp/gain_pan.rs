@@ -3,8 +3,8 @@
 use std::f32::consts::FRAC_PI_4;
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, clamp_param, db_to_gain, defaults, flush_non_finite,
-    input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 pub struct Gain {
@@ -37,7 +37,32 @@ impl Default for Gain {
 }
 
 impl DspEffect for Gain {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _sample_rate: u32) {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), (self.values, self.linear))
+    }
+
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), (self.values, self.linear), output)
+    }
+
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let (values, linear): ([f32; 1], f32) = snapshot::read(self.kind(), input)?;
+        if !snapshot::parameters(&values, Self::PARAMS) || !linear.is_finite() || linear < 0.0 {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.values = values;
+        self.linear = linear;
+        Ok(())
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        _sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };
@@ -53,7 +78,7 @@ impl DspEffect for Gain {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -62,8 +87,8 @@ impl DspEffect for Gain {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {
@@ -114,7 +139,33 @@ impl Default for Pan {
 }
 
 impl DspEffect for Pan {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _sample_rate: u32) {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), (self.values, self.left, self.right))
+    }
+
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), (self.values, self.left, self.right), output)
+    }
+
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let (values, left, right): ([f32; 1], f32, f32) = snapshot::read(self.kind(), input)?;
+        if !snapshot::parameters(&values, Self::PARAMS) || !left.is_finite() || !right.is_finite() {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.values = values;
+        self.left = left;
+        self.right = right;
+        Ok(())
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        _sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };
@@ -133,7 +184,7 @@ impl DspEffect for Pan {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -142,8 +193,8 @@ impl DspEffect for Pan {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {

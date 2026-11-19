@@ -1,5 +1,5 @@
 use super::decoder::AudioDecoder;
-use super::source::{StreamReader, StreamSource};
+use super::source::{DecoderSource, ReadLimit, StreamReader, StreamSource};
 use super::{decode_error, load_clip};
 use crate::error::AudioError;
 use crate::{AudioClip, AudioCodec};
@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 type Reader = lewton::inside_ogg::OggStreamReader<StreamReader>;
 pub struct VorbisDecoder {
-    source: StreamSource,
+    source: DecoderSource,
     reader: Reader,
     packet: Vec<i16>,
     packet_start: usize,
@@ -22,6 +22,10 @@ impl VorbisDecoder {
         Self::from_source(StreamSource::Bytes(Arc::from(bytes)))
     }
     pub fn from_source(source: StreamSource) -> Result<Self, AudioError> {
+        Self::from_configured_source(DecoderSource::new(source, ReadLimit::default()))
+    }
+
+    pub(crate) fn from_configured_source(source: DecoderSource) -> Result<Self, AudioError> {
         let reader =
             Reader::new(source.open()?).map_err(|error| AudioError::Decode(error.to_string()))?;
         if reader.ident_hdr.audio_channels == 0
@@ -32,9 +36,10 @@ impl VorbisDecoder {
                 "Vorbis channel count or sample rate is out of range",
             ));
         }
-        let total_frames = source.ogg_end(reader.stream_serial());
         let sample_rate = reader.ident_hdr.audio_sample_rate;
         let channels = u16::from(reader.ident_hdr.audio_channels);
+        source.validate_format(sample_rate, channels)?;
+        let total_frames = source.ogg_end(reader.stream_serial());
         Ok(Self {
             source,
             sample_rate,
@@ -59,16 +64,20 @@ impl AudioDecoder for VorbisDecoder {
             if self.packet_start == self.packet.len() {
                 match self.reader.read_dec_packet_itl() {
                     Ok(Some(packet)) => {
+                        if self.reader.ident_hdr.audio_sample_rate != self.sample_rate
+                            || u16::from(self.reader.ident_hdr.audio_channels) != self.channels
+                            || packet.capacity()
+                                > super::decoder::storage::VORBIS_BLOCK_FRAMES * channels
+                        {
+                            return Err(decode_error(
+                                "Vorbis stream changes format or exceeds block capacity",
+                            ));
+                        }
                         self.packet = packet;
                         self.packet_start = 0;
                     }
                     Ok(None) => break,
                     Err(error) => return Err(AudioError::Decode(error.to_string())),
-                }
-                if self.reader.ident_hdr.audio_sample_rate != self.sample_rate
-                    || u16::from(self.reader.ident_hdr.audio_channels) != self.channels
-                {
-                    return Err(decode_error("Vorbis stream changes format"));
                 }
                 if self.packet.is_empty() {
                     continue;
@@ -92,8 +101,14 @@ impl AudioDecoder for VorbisDecoder {
             .total_frames
             .map_or(sample_position, |total| total.min(sample_position));
         if target < self.position {
-            self.reader = Reader::new(self.source.open()?)
+            let reader = Reader::new(self.source.open()?)
                 .map_err(|error| AudioError::Decode(error.to_string()))?;
+            if reader.ident_hdr.audio_sample_rate != self.sample_rate
+                || u16::from(reader.ident_hdr.audio_channels) != self.channels
+            {
+                return Err(decode_error("Vorbis stream changes format"));
+            }
+            self.reader = reader;
             self.packet.clear();
             self.packet_start = 0;
             self.position = 0;

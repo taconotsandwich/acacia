@@ -164,11 +164,17 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
         .0
         .advance(u64::from(rate) / 20);
     acacia_ui::ui_extension_system(&mut app.world);
-    assert_eq!(position(&app.world), 0.0, "device time without audio must not advance video");
+    assert_eq!(
+        position(&app.world),
+        0.0,
+        "device time without audio must not advance video"
+    );
     {
         let renderer = app.world.resource_mut::<TestAudioRenderer>();
         let mixer = renderer.0.get_mut().unwrap();
-        mixer.prepare_render(acacia_audio::RenderLimits::new(2400, 1), rate);
+        mixer
+            .prepare_render(acacia_audio::RenderLimits::new(2400, 1), rate)
+            .unwrap();
         mixer.render(&mut [0.0; 2400], 2400, 1, rate);
     }
     acacia_ui::ui_extension_system(&mut app.world);
@@ -232,14 +238,15 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
     wait_for_voice(&mut app);
     apply_audio_commands(&mut app, &command_rx);
     let voice_id = voice(&app.world).expect("initial voice").0;
-    assert!(app
-        .world
-        .resource::<TestAudioRenderer>()
-        .0
-        .lock()
-        .unwrap()
-        .active_voices
-        .contains_key(&VoiceId(voice_id)));
+    assert!(
+        app.world
+            .resource::<TestAudioRenderer>()
+            .0
+            .lock()
+            .unwrap()
+            .active_voices
+            .contains_key(&VoiceId(voice_id))
+    );
 
     let duration = app
         .world
@@ -276,22 +283,25 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
     let mut output = [0.0; RENDER_FRAMES];
     let renderer = app.world.resource_mut::<TestAudioRenderer>();
     let mixer = renderer.0.get_mut().unwrap();
-    mixer.prepare_render(RenderLimits::new(RENDER_FRAMES, 1), SAMPLE_RATE);
+    mixer
+        .prepare_render(RenderLimits::new(RENDER_FRAMES, 1), SAMPLE_RATE)
+        .unwrap();
     mixer.render(&mut output, RENDER_FRAMES, 1, SAMPLE_RATE);
     assert!(!mixer.active_voices.contains_key(&VoiceId(voice_id)));
     assert_eq!(mixer.drain_reclaims(), 1);
-    assert!(!app
-        .world
-        .resource::<VideoState>()
-        .sessions
-        .values()
-        .next()
-        .expect("session")
-        .audio
-        .stream
-        .as_ref()
-        .expect("ended stream")
-        .is_active());
+    assert!(
+        !app.world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .expect("session")
+            .audio
+            .stream
+            .as_ref()
+            .expect("ended stream")
+            .is_active()
+    );
 
     settings(&mut app, entity).seek(0.0);
     acacia_ui::ui_extension_system(&mut app.world);
@@ -508,16 +518,17 @@ fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
         command_rx.try_recv(),
         Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == VoiceId(started_voice)
     ));
-    assert!(app
-        .world
-        .resource::<VideoState>()
-        .sessions
-        .values()
-        .next()
-        .expect("session")
-        .audio
-        .pending_seek
-        .is_none());
+    assert!(
+        app.world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .expect("session")
+            .audio
+            .pending_seek
+            .is_none()
+    );
 
     std::fs::remove_file(video).ok();
 }

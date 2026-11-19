@@ -29,10 +29,19 @@ pub(crate) fn window_declaration(
     call_site: &TokenStream,
 ) -> syn::Result<TokenStream> {
     const USAGE: &str = "#[editor_window] takes `id = \"..\"`, optional `title`, `category`, \
-                         `dock = \"Left\" | \"Right\" | \"Top\" | \"Bottom\" | \"Center\" | \"Floating\"` \
-                         and `instances = \"Single\" | \"Multiple\"`";
+                         `dock = \"Left\" | \"Right\" | \"Top\" | \"Bottom\" | \"Center\" | \"Floating\"`, \
+                         `instances = \"Single\" | \"Multiple\"` \
+                         and `opens = [(\"DataType\", \"extension\", order)]`";
     let mut values = std::collections::BTreeMap::new();
+    let mut opens = None;
     for arg in &args {
+        if let Some((key, Expr::Array(entries))) = crate::editor::named_argument(arg) {
+            if key != "opens" || opens.is_some() {
+                return Err(syn::Error::new_spanned(arg, USAGE));
+            }
+            opens = Some(window_opens(entries, USAGE)?);
+            continue;
+        }
         let Some((key, Lit::Str(value))) = named_argument(arg) else {
             return Err(syn::Error::new_spanned(arg, USAGE));
         };
@@ -77,6 +86,7 @@ pub(crate) fn window_declaration(
         "Multiple" => quote!(Multiple),
         _ => return Err(syn::Error::new_spanned(policy, USAGE)),
     };
+    let opens = opens.unwrap_or_default();
     Ok(declaration(quote! {
         Window(::acacia_script_rs::editor::EditorWindow {
             id: #id,
@@ -84,8 +94,50 @@ pub(crate) fn window_declaration(
             category: #category,
             default_dock_area: #dock,
             instances: ::acacia_script_rs::editor::EditorWindowInstances::#policy,
+            opens: &[#(#opens),*],
         })
     }))
+}
+
+/// `[("DataType", "extension", order)]`: the `EditorWindowOpens` literals.
+fn window_opens(entries: &ExprArray, usage: &str) -> syn::Result<Vec<TokenStream>> {
+    let string = |value: &Expr| match value {
+        Expr::Lit(ExprLit {
+            lit: Lit::Str(text),
+            ..
+        }) => Some(text.clone()),
+        _ => None,
+    };
+    entries
+        .elems
+        .iter()
+        .map(|entry| {
+            let invalid = || syn::Error::new_spanned(entry, usage);
+            let Expr::Tuple(tuple) = entry else {
+                return Err(invalid());
+            };
+            let parts: Vec<_> = tuple.elems.iter().collect();
+            let [data_type, extension, order] = parts[..] else {
+                return Err(invalid());
+            };
+            let (Some(data_type), Some(extension)) = (string(data_type), string(extension)) else {
+                return Err(invalid());
+            };
+            if let Some(error) = acacia_script_manifest::editor::window_opens_error(
+                &data_type.value(),
+                &extension.value(),
+            ) {
+                return Err(syn::Error::new_spanned(entry, error));
+            }
+            Ok(quote! {
+                ::acacia_script_rs::editor::EditorWindowOpens {
+                    data_type: #data_type,
+                    extension: #extension,
+                    order: #order,
+                }
+            })
+        })
+        .collect()
 }
 
 /// Expand `#[overlay(id = "..", title = "..", default_display = true)]` on a

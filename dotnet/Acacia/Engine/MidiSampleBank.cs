@@ -1,0 +1,129 @@
+using System.Text;
+
+namespace Acacia.Engine;
+
+public sealed unsafe class MidiSampleBank : IDisposable
+{
+    private readonly MidiHandle _handle;
+    internal MidiHandle Handle => _handle;
+    private MidiSampleBank(ulong id) => _handle = new(id);
+
+    public static MidiSampleBank FromDls(AudioMemory memory, ReadOnlySpan<byte> bytes, MidiBankOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        var limits = (options ?? new MidiBankOptions()).ToNative();
+        ulong id;
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_from_dls(memory.RequireHandle(), (IntPtr)data,(uint)bytes.Length,
+                (IntPtr)(&limits),(IntPtr)(&id)), "DLS sample-bank loading failed");
+        return new(id);
+    }
+
+    public static MidiSampleBank Create(AudioMemory memory, IReadOnlyList<AudioClipAsset> samples,
+        IReadOnlyList<MidiInstrument> instruments, MidiBankOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        ArgumentNullException.ThrowIfNull(instruments);
+        ArgumentNullException.ThrowIfNull(memory);
+        var limits = (options ?? new MidiBankOptions()).ToNative();
+        if (samples.Count == 0 || samples.Count > limits.MaxSamples) throw new ArgumentOutOfRangeException(nameof(samples));
+        if (instruments.Count == 0 || instruments.Count > limits.MaxInstruments) throw new ArgumentOutOfRangeException(nameof(instruments));
+        ulong[] handles = new ulong[samples.Count];
+        for (int index = 0; index < handles.Length; index++)
+        {
+            ArgumentNullException.ThrowIfNull(samples[index]);
+            handles[index] = samples[index].Handle;
+        }
+        var definitions = new FfiMidiInstrument[instruments.Count];
+        var regions = new List<FfiMidiRegion>();
+        using var names = new MemoryStream();
+        for (int index = 0; index < definitions.Length; index++)
+        {
+            var instrument = instruments[index];
+            ArgumentNullException.ThrowIfNull(instrument);
+            ArgumentNullException.ThrowIfNull(instrument.Name);
+            ArgumentNullException.ThrowIfNull(instrument.Regions);
+            if (instrument.Regions.Count == 0 || (ulong)regions.Count + (uint)instrument.Regions.Count > limits.MaxRegions)
+                throw new ArgumentOutOfRangeException(nameof(instruments), "Region count exceeds the bank budget.");
+            int nameLength = Encoding.UTF8.GetByteCount(instrument.Name);
+            if (nameLength > 4096) throw new ArgumentException("Instrument name exceeds 4096 UTF-8 bytes.", nameof(instruments));
+            byte[] name = Encoding.UTF8.GetBytes(instrument.Name);
+            definitions[index] = new()
+            {
+                Bank = instrument.Bank, Program = instrument.Program, Drums = instrument.Drums ? (byte)1 : (byte)0,
+                Articulation = instrument.Articulation.ToNative(), FirstRegion = (uint)regions.Count,
+                RegionCount = (uint)instrument.Regions.Count, NameOffset = (uint)names.Length, NameLength = (uint)nameLength,
+            };
+            names.Write(name);
+            foreach (var region in instrument.Regions) regions.Add(region.ToNative());
+        }
+        byte[] text = names.ToArray();
+        FfiMidiRegion[] nativeRegions = regions.ToArray();
+        ulong id;
+        fixed (ulong* clips = handles)
+        fixed (FfiMidiInstrument* definition = definitions)
+        fixed (FfiMidiRegion* region = nativeRegions)
+        fixed (byte* name = text)
+            AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_create(memory.RequireHandle(), (IntPtr)clips,(uint)handles.Length,
+                (IntPtr)definition,(uint)definitions.Length,(IntPtr)region,(uint)nativeRegions.Length,
+                (IntPtr)name,(uint)text.Length,(IntPtr)(&limits),(IntPtr)(&id)), "MIDI sample-bank creation failed");
+        return new(id);
+    }
+
+    public MidiBankInfo Info
+    {
+        get
+        {
+            lock (_handle.Gate)
+            {
+                FfiMidiBankInfo value;
+                AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_info(_handle.Id,(IntPtr)(&value)), "MIDI bank info failed");
+                return new(value.DecodedBytes,value.Samples,value.Instruments);
+            }
+        }
+    }
+
+    public AssetHandle<AudioClipAsset> GetSample(uint index)
+    {
+        lock (_handle.Gate)
+        {
+            byte* uuid = stackalloc byte[16];
+            ulong id;
+            AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_sample(_handle.Id,index,(IntPtr)uuid,(IntPtr)(&id)), "MIDI bank sample read failed");
+            return AudioClipAsset.FromNative(uuid,id);
+        }
+    }
+
+    public MidiInstrument GetInstrument(uint index)
+    {
+        lock (_handle.Gate)
+        {
+            ulong id = _handle.Id;
+            FfiMidiInstrument value;
+            AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_instrument(id,index,(IntPtr)(&value)), "MIDI instrument read failed");
+            string name = MidiNative.ReadText((data,capacity) => NativeMethods.acacia_audio_midi_bank_instrument_name(id,index,data,capacity));
+            var regions = new MidiRegion[checked((int)value.RegionCount)];
+            for (uint region = 0; region < regions.Length; region++)
+            {
+                FfiMidiRegion native;
+                AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_region(id,index,region,(IntPtr)(&native)), "MIDI region read failed");
+                regions[region] = MidiRegion.FromNative(native);
+            }
+            return new() {Bank = value.Bank, Program = value.Program, Drums = value.Drums != 0, Name = name,
+                Regions = Array.AsReadOnly(regions), Articulation = MidiArticulation.FromNative(value.Articulation)};
+        }
+    }
+
+    public MidiInstrument? FindInstrument(ushort bank, byte program, bool drums = false)
+    {
+        lock (_handle.Gate)
+        {
+            int index;
+            AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_find(_handle.Id,bank,program,drums ? (byte)1 : (byte)0,
+                (IntPtr)(&index)), "MIDI instrument lookup failed");
+            return index < 0 ? null : GetInstrument((uint)index);
+        }
+    }
+
+    public void Dispose() => _handle.Dispose();
+}

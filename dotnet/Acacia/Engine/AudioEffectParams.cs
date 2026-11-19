@@ -25,6 +25,12 @@ public enum AudioEffectType : byte
     Distortion = 20,
     Bitcrusher = 21,
     PitchShift = 22,
+    Normalize = 23,
+    /// <summary>An effect a Rust script inserted. Managed scripts read, tune, bypass and remove it,
+    /// but cannot add one: an effect implementation cannot cross the C ABI.</summary>
+    Custom = 24,
+    MultibandDynamics = 25,
+    Harmonizer = 26,
 }
 
 public enum AudioLowPassParam
@@ -140,6 +146,12 @@ public enum AudioEqParam
     HighFrequency = 9,
     HighQ = 10,
     HighGainDb = 11,
+    SubFrequency = 12,
+    SubQ = 13,
+    SubGainDb = 14,
+    AirFrequency = 15,
+    AirQ = 16,
+    AirGainDb = 17,
 }
 
 public enum AudioChorusParam
@@ -193,4 +205,61 @@ public enum AudioPitchShiftParam
 {
     Semitones = 0,
     Mix = 1,
+}
+
+public enum AudioNormalizeParam
+{
+    FadeMs = 0,
+    Threshold = 1,
+    MaxGain = 2,
+}
+
+/// <summary>Three linked-channel bands, and a fourth above them while TopMix is above zero.
+/// Ratios above one compress; below one expand. Crossovers are sorted for processing, and the
+/// top crossover stays at or above the high one. Each lower threshold is limited to its upper
+/// threshold. Dynamics gain is bounded to -96..36 dB before band gain; times settle to within 0.1%.</summary>
+public enum AudioMultibandDynamicsParam
+{
+    LowCrossoverHz = 0,
+    HighCrossoverHz = 1,
+    LowUpperThresholdDb = 2,
+    LowUpperRatio = 3,
+    LowLowerThresholdDb = 4,
+    LowLowerRatio = 5,
+    LowAttackMs = 6,
+    LowReleaseMs = 7,
+    LowGainDb = 8,
+    MidUpperThresholdDb = 9,
+    MidUpperRatio = 10,
+    MidLowerThresholdDb = 11,
+    MidLowerRatio = 12,
+    MidAttackMs = 13,
+    MidReleaseMs = 14,
+    MidGainDb = 15,
+    HighUpperThresholdDb = 16,
+    HighUpperRatio = 17,
+    HighLowerThresholdDb = 18,
+    HighLowerRatio = 19,
+    HighAttackMs = 20,
+    HighReleaseMs = 21,
+    HighGainDb = 22,
+    LookaheadMs = 23,
+    TopCrossoverHz = 24,
+    TopUpperThresholdDb = 25,
+    TopUpperRatio = 26,
+    TopLowerThresholdDb = 27,
+    TopLowerRatio = 28,
+    TopAttackMs = 29,
+    TopReleaseMs = 30,
+    TopGainDb = 31,
+    TopMix = 32,
+}
+
+public enum AudioHarmonizerParam
+{
+    Voice1Semitones = 0,
+    Voice1Level = 1,
+    Voice2Semitones = 2,
+    Voice2Level = 3,
+    Mix = 4,
 }

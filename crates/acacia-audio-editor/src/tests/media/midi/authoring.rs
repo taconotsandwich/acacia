@@ -1,0 +1,198 @@
+//! What a document can say and how its fields read, with nothing playing.
+
+use acacia_audio::MidiSampleLoop;
+
+use super::super::Keyboard;
+use super::super::document::{
+    MidiSamplerDocument, channels_text, definition_diagnostics, loop_text, new_instrument,
+    new_region, parse_channels, parse_loop, parse_range, parse_samples, range_text,
+    sampler_template,
+};
+use super::super::panel::parse_edit;
+use super::{CONTROL, NOTE_OFF, NOTE_ON, PEDAL, PROGRAM};
+use crate::document::parse_document;
+
+#[test]
+fn the_check_holds_a_document_to_the_runtimes_rules() {
+    let good: MidiSamplerDocument = parse_document(&sampler_template("Good")).unwrap();
+    let findings = definition_diagnostics(&good);
+    assert!(
+        findings.iter().all(|finding| !finding.is_error()),
+        "{findings:?}"
+    );
+    assert!(findings[0].to_string().contains("no samples"));
+
+    let refused = |edit: fn(&mut MidiSamplerDocument), expected: &str| {
+        let mut document = good.clone();
+        document.samples = vec!["project://a.wav".to_owned()];
+        edit(&mut document);
+        let findings = definition_diagnostics(&document);
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.is_error() && finding.to_string().contains(expected)),
+            "{expected}: {findings:?}"
+        );
+    };
+    refused(|document| document.sampler.max_voices = 0, "voices");
+    refused(
+        |document| document.sampler.looping = true,
+        "Only a MIDI file",
+    );
+    refused(|document| document.instruments.clear(), "instruments");
+    refused(
+        |document| document.instruments[0].regions[0].sample = 1,
+        "unknown sample",
+    );
+    refused(
+        |document| document.instruments[0].program = 128,
+        "instruments",
+    );
+    refused(
+        |document| {
+            let same = document.instruments[0].clone();
+            document.instruments.push(same);
+        },
+        "instruments",
+    );
+
+    let mut looped = good.clone();
+    looped.samples = vec!["project://a.wav".to_owned()];
+    looped.midi_file = Some("project://a.mid".to_owned());
+    looped.sampler.looping = true;
+    looped.instruments[0].regions[0].sample_options.loop_region = Some(MidiSampleLoop {
+        start_frame: 0,
+        length_frames: 4_800,
+    });
+    let findings = definition_diagnostics(&looped);
+    assert!(findings.is_empty(), "{findings:?}");
+}
+
+#[test]
+fn the_template_round_trips_as_the_runtimes_own_types() {
+    let text = sampler_template("Round Trip");
+    assert!(text.starts_with("type = \"acacia.audio.midisampler\"\n"));
+    let document: MidiSamplerDocument = parse_document(&text).unwrap();
+    assert_eq!(document.name, "Round Trip");
+    assert_eq!(document.bus, "Master");
+    assert_eq!(document.sampler, Default::default());
+    assert_eq!(document.instruments.len(), 1);
+    assert_eq!(document.instruments[0].regions.len(), 1);
+    assert_eq!(
+        toml::to_string(&document).unwrap(),
+        toml::to_string(&parse_document::<MidiSamplerDocument>(&text).unwrap()).unwrap()
+    );
+
+    // A document of nothing but its name takes every default.
+    let bare: MidiSamplerDocument = parse_document("name = \"Bare\"\n").unwrap();
+    assert_eq!(bare.bus, "Master");
+    assert!(bare.instruments.is_empty());
+}
+
+#[test]
+fn the_forms_of_a_field_read_back_what_they_show() {
+    assert_eq!(channels_text(1 << 9), "10");
+    assert_eq!(
+        channels_text(parse_channels("1, 10,16").unwrap()),
+        "1, 10, 16"
+    );
+    assert_eq!(parse_channels("").unwrap(), 0);
+    assert!(parse_channels("17").unwrap_err().contains("'17'"));
+    assert!(parse_channels("zero").is_err());
+
+    assert_eq!(range_text(parse_range("60-72").unwrap()), "60-72");
+    assert_eq!(range_text(parse_range("60").unwrap()), "60-60");
+    assert!(parse_range("72-60").is_err());
+    assert!(parse_range("0-128").is_err());
+
+    assert_eq!(loop_text(parse_loop("0, 256").unwrap()), "0, 256");
+    assert_eq!(parse_loop(" ").unwrap(), None);
+    assert!(parse_loop("256").is_err());
+
+    assert_eq!(
+        parse_samples("project://a.wav, ,project://b.wav"),
+        ["project://a.wav", "project://b.wav"]
+    );
+}
+
+#[test]
+fn typing_in_a_field_edits_the_instrument_and_region_it_shows() {
+    let mut document: MidiSamplerDocument = parse_document(&sampler_template("Edit")).unwrap();
+    document.instruments.push(new_instrument(1));
+    document.instruments[1].regions.push(new_region());
+    let mut edit = |id: &str, text: &str| {
+        parse_edit(id, text, 1, 1).unwrap().unwrap()(&mut document);
+    };
+    edit("midi-bus", "SFX");
+    edit("midi-samples", "project://a.wav, project://b.wav");
+    edit("midi-file", "project://a.mid");
+    edit("midi-voices", "8");
+    edit("midi-drum-channels", "10, 11");
+    edit("midi-instrument-program", "42");
+    edit("midi-release", "0.5");
+    edit("midi-keys", "60-72");
+    edit("midi-sample", "1");
+    edit("midi-root", "64");
+    edit("midi-gain", "-3");
+    edit("midi-sample-loop", "0, 100");
+    edit("midi-key-group", "2");
+    assert_eq!(document.bus, "SFX");
+    assert_eq!(document.samples.len(), 2);
+    assert_eq!(document.midi_file.as_deref(), Some("project://a.mid"));
+    assert_eq!(document.sampler.max_voices, 8);
+    assert_eq!(document.sampler.drum_channels, (1 << 9) | (1 << 10));
+    let instrument = &document.instruments[1];
+    assert_eq!(instrument.program, 42);
+    assert_eq!(instrument.articulation.amplitude.release_seconds, 0.5);
+    assert_eq!(document.instruments[0].program, 0);
+    assert_eq!(instrument.regions[0].sample, 0);
+    let region = &instrument.regions[1];
+    assert_eq!(range_text(region.keys), "60-72");
+    assert_eq!(region.sample, 1);
+    assert_eq!(region.sample_options.root_key, 64);
+    assert_eq!(region.sample_options.gain_db, -3.0);
+    assert_eq!(loop_text(region.sample_options.loop_region), "0, 100");
+    assert_eq!(region.key_group, 2);
+
+    assert!(
+        parse_edit("midi-keys", "wide", 0, 0)
+            .err()
+            .unwrap()
+            .contains("'wide'")
+    );
+    assert!(
+        parse_edit("midi-root", "many", 0, 0)
+            .err()
+            .unwrap()
+            .contains("'many'")
+    );
+    assert!(parse_edit("elsewhere", "1", 0, 0).unwrap().is_none());
+    parse_edit("midi-file", "", 0, 0).unwrap().unwrap()(&mut document);
+    assert_eq!(document.midi_file, None);
+}
+
+#[test]
+fn the_keyboard_builds_what_its_fields_say() {
+    let mut keyboard = Keyboard::default();
+    assert_eq!(keyboard.note_on().unwrap(), [NOTE_ON, 60, 100]);
+    assert_eq!(keyboard.note_off().unwrap(), [NOTE_OFF, 60, 0]);
+    assert_eq!(keyboard.sustain(true).unwrap(), [CONTROL, PEDAL, 127]);
+    assert_eq!(keyboard.sustain(false).unwrap(), [CONTROL, PEDAL, 0]);
+    assert_eq!(keyboard.program_change().unwrap(), [PROGRAM, 0]);
+    assert_eq!(keyboard.seconds().unwrap(), 2.0);
+
+    keyboard.channel = "16".to_owned();
+    keyboard.key = "72".to_owned();
+    keyboard.velocity = "1".to_owned();
+    keyboard.program = "5".to_owned();
+    assert_eq!(keyboard.note_on().unwrap(), [NOTE_ON | 15, 72, 1]);
+    assert_eq!(keyboard.program_change().unwrap(), [PROGRAM | 15, 5]);
+
+    keyboard.channel = "17".to_owned();
+    assert!(keyboard.note_on().unwrap_err().contains("'17'"));
+    keyboard.channel = String::new();
+    keyboard.key = "128".to_owned();
+    assert!(keyboard.note_on().unwrap_err().contains("'128'"));
+    keyboard.seconds = "-1".to_owned();
+    assert!(keyboard.seconds().unwrap_err().contains("'-1'"));
+}

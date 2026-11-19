@@ -1,4 +1,45 @@
 use super::SelectionMode;
+use crate::memory::{MemoryReservation, buffer::DspBuffer, table::Table};
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
+
+#[derive(Default)]
+pub(super) struct Selections(Table<String, SelectionEntry>);
+
+struct SelectionEntry {
+    state: SelectionState,
+    _name_storage: MemoryReservation,
+}
+
+impl Selections {
+    pub fn prepare(
+        &mut self,
+        name: &str,
+        mode: SelectionMode,
+        count: usize,
+        memory: &AudioMemory,
+    ) -> Result<&mut SelectionState, AudioError> {
+        if !self.0.contains_key(name) {
+            let insertion = self.0.prepare_insert(name, memory)?;
+            let storage = memory.reserve(AudioMemoryCategory::Dsp, name.len() as u64)?;
+            let mut state = SelectionState::default();
+            state.prepare(mode, count, memory)?;
+            insertion.commit(std::iter::once((
+                name.to_owned(),
+                SelectionEntry {
+                    state,
+                    _name_storage: storage,
+                },
+            )));
+        } else {
+            self.0
+                .get_mut(name)
+                .expect("existing selection")
+                .state
+                .prepare(mode, count, memory)?;
+        }
+        Ok(&mut self.0.get_mut(name).expect("prepared selection").state)
+    }
+}
 
 pub(super) struct Random(u64);
 
@@ -24,19 +65,40 @@ impl Random {
 pub(super) struct SelectionState {
     next: usize,
     last: Option<usize>,
-    shuffle: Vec<usize>,
+    shuffle: DspBuffer<usize>,
+    remaining: usize,
     count: usize,
 }
 
 impl SelectionState {
-    pub fn choose(&mut self, mode: SelectionMode, count: usize, random: &mut Random) -> usize {
+    fn prepare(
+        &mut self,
+        mode: SelectionMode,
+        count: usize,
+        memory: &AudioMemory,
+    ) -> Result<(), AudioError> {
         assert!(count != 0, "validated instrument has at least one clip");
+        let shuffle = if matches!(mode, SelectionMode::Shuffle) && self.shuffle.len() != count {
+            Some(DspBuffer::filled(count, 0, memory)?)
+        } else {
+            None
+        };
         if self.count != count {
-            self.shuffle.clear();
+            self.shuffle = Default::default();
+            self.remaining = 0;
             self.next = 0;
             self.last = None;
             self.count = count;
         }
+        if let Some(shuffle) = shuffle {
+            self.shuffle = shuffle;
+            self.remaining = 0;
+        }
+        Ok(())
+    }
+
+    pub fn choose(&mut self, mode: SelectionMode, count: usize, random: &mut Random) -> usize {
+        assert_eq!(self.count, count, "prepared selection count");
         let selected = match mode {
             SelectionMode::Random => random.index(count),
             SelectionMode::Sequential => {
@@ -50,16 +112,24 @@ impl SelectionState {
             }
             SelectionMode::RandomNoRepeat => random.index(count),
             SelectionMode::Shuffle => {
-                if self.shuffle.is_empty() {
-                    self.shuffle.extend(0..count);
+                if self.remaining == 0 {
+                    for (index, value) in self.shuffle.iter_mut().enumerate() {
+                        *value = index;
+                    }
                     for index in (1..count).rev() {
                         self.shuffle.swap(index, random.index(index + 1));
                     }
+                    self.remaining = count;
                 }
-                self.shuffle.pop().expect("refilled shuffle bag")
+                self.remaining -= 1;
+                self.shuffle[self.remaining]
             }
         };
         self.last = Some(selected);
         selected
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/event/selection.rs"]
+mod tests;

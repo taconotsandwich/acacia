@@ -505,6 +505,15 @@ pub extern "C" fn acacia_runtime_run_native() -> i32 {
 fn android_main(android_app: acacia_winit::AndroidApp) {
     init_logging();
     android::prepare_temp_dir(&android_app);
+    // The audio input asks for the microphone permission through the
+    // activity, which android-activity keeps behind this pointer for the
+    // whole run.
+    #[cfg(feature = "acacia-audio")]
+    // SAFETY: both pointers belong to the `AndroidApp` of this run, which
+    // keeps them valid until `android_main` returns.
+    unsafe {
+        acacia_audio::set_android_activity(android_app.vm_as_ptr(), android_app.activity_as_ptr());
+    }
     // Extract APK-bundled assets to internal storage before `build_app` boots
     // the project, since boot reads asset data and managed scripts from there.
     let overrides = process_overrides();

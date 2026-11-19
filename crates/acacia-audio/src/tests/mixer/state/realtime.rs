@@ -1,9 +1,15 @@
 use super::*;
 use crate::config::{BusConfig, MasterConfig};
 use crate::dsp::DspEffectConfig;
-use crate::stream::{source::StreamSource, worker::StreamDriver};
+use crate::stream::{
+    source::StreamSource,
+    worker::{StreamDriver, StreamOpen},
+};
 use crate::test_allocation::measure_memory_operations;
 use std::time::{Duration, Instant};
+
+#[path = "realtime/timing.rs"]
+mod timing;
 
 const RATE: u32 = 48_000;
 const FRAMES: usize = 512;
@@ -40,6 +46,7 @@ fn config() -> AudioConfig {
                     release_ms: 50.0,
                 },
             ],
+            ..Default::default()
         },
         buses: vec![BusConfig {
             name: "Acceptance".into(),
@@ -100,24 +107,57 @@ fn wav(rate: u32) -> StreamSource {
 #[test]
 #[ignore = "real-time acceptance: run with --release on the build host without competing builds"]
 fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
+    mixed_plays(None);
+}
+
+#[test]
+#[ignore = "real-time acceptance: run with --release on the build host without competing builds"]
+fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects_and_default_matrices() {
+    mixed_plays(Some(crate::ChannelMixMatrix::for_layouts(
+        &crate::SpeakerLayout::stereo(),
+        &crate::SpeakerLayout::stereo(),
+    )));
+}
+
+fn mixed_plays(default_mix_matrix: Option<crate::ChannelMixMatrix>) {
+    #[cfg(target_os = "macos")]
+    crate::output::configure_render_thread().expect("production render-worker QoS");
     let deadline = Duration::from_secs_f64(FRAMES as f64 / RATE as f64);
     for (buffer_rate, buffer_pitch, stream_pitch) in [(96_000, 0.73, 1.137), (191_254, 4.0, 3.975)]
     {
         let config = config();
         let diagnostics = AudioDiagnostics::default();
-        let (reclaim_tx, reclaim_rx) = reclaim_channel(PHYSICAL);
-        let mut mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim_tx);
-        let driver = StreamDriver::new(PLAYS / 2, diagnostics.clone(), reclaim_rx).unwrap();
+        let (reclaim_tx, reclaim_rx) =
+            reclaim_channel(PLAYS, &crate::AudioMemory::default()).unwrap();
+        let mut mixer = MixerEngine::new_realtime(
+            &config,
+            diagnostics.clone(),
+            reclaim_tx,
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
+        let driver = StreamDriver::new(
+            PLAYS / 2,
+            diagnostics.clone(),
+            reclaim_rx,
+            Arc::new(crate::DspClock::new(48_000)),
+            crate::RenderLimits::new(512, 2),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
         let pcm = signal(buffer_rate);
         let encoded = wav(44_100);
         let mut commands = Vec::with_capacity(PLAYS);
         for id in 0..PLAYS {
             let start = VoiceStart {
+                default_mix_matrix: default_mix_matrix.as_ref().map(|matrix| {
+                    crate::PreparedMixMatrix::copy(matrix, &crate::AudioMemory::default()).unwrap()
+                }),
                 monitor: Some(crate::VoiceMonitor::default()),
                 bus: BusId(1),
                 looping: true,
                 volume: 0.01,
-                pitch: if id % 2 == 0 {
+                playback_rate: if id % 2 == 0 {
                     buffer_pitch
                 } else {
                     stream_pitch
@@ -136,18 +176,22 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
                 }
             } else {
                 let (stream, release) = driver
-                    .open(
-                        encoded.clone(),
-                        crate::AudioCodec::Wav,
-                        44_100,
-                        RATE,
-                        2,
-                        1_500,
-                        0,
-                        true,
-                        None,
-                        44_100,
-                    )
+                    .open(StreamOpen {
+                        memory: crate::AudioMemory::default(),
+                        source: encoded.clone(),
+                        codec: crate::AudioCodec::Wav,
+                        source_rate: 44_100,
+                        channels: 2,
+                        buffers: crate::StreamBufferOptions {
+                            ring_ms: 1_500,
+                            decode_frames: 1024,
+                            ..Default::default()
+                        },
+                        start_frame: 0,
+                        looping: true,
+                        loop_region: None,
+                        total_frames: 44_100,
+                    })
                     .unwrap();
                 AudioCommand::PlayStream {
                     voice_id: VoiceId(id as u32),
@@ -177,17 +221,29 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
         let mut maximum_callback = 0;
         let mut maximum_apply = Duration::ZERO;
         let mut total = Duration::ZERO;
+        let mut timings = Vec::with_capacity(128);
         for callback in 0..128 {
+            let cpu_start = timing::thread_cpu();
             let frame_start = Instant::now();
+            let mut apply = Duration::ZERO;
             let count = if callback == 0 { PHYSICAL } else { 17 };
             let operations = measure_memory_operations(|| {
                 for command in commands.by_ref().take(count) {
                     mixer.apply_command(command).unwrap();
                 }
-                maximum_apply = maximum_apply.max(frame_start.elapsed());
+                apply = frame_start.elapsed();
+                maximum_apply = maximum_apply.max(apply);
                 mixer.render(&mut output, FRAMES, 2, RATE);
             });
             let elapsed = frame_start.elapsed();
+            let cpu = cpu_start
+                .zip(timing::thread_cpu())
+                .map(|(start, end)| end.saturating_sub(start));
+            timings.push(timing::Callback {
+                wall: elapsed,
+                apply,
+                cpu,
+            });
             if elapsed > maximum {
                 maximum = elapsed;
                 maximum_callback = callback;
@@ -198,7 +254,18 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
                 operations.deallocations, 0,
                 "callback {callback} deallocated"
             );
-            assert_eq!(mixer.active_voices.len(), PHYSICAL);
+            assert_eq!(
+                mixer.active_voices.len(),
+                (PHYSICAL + callback * 17).min(PLAYS)
+            );
+            assert_eq!(
+                mixer
+                    .active_voices
+                    .iter()
+                    .filter(|voice| voice.physical_slot.is_some())
+                    .count(),
+                PHYSICAL
+            );
             for frame in output.as_chunks::<2>().0 {
                 for channel in 0..2 {
                     assert!(frame[channel].is_finite());
@@ -212,6 +279,11 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
         assert!(commands.next().is_none());
         let stats = diagnostics.snapshot();
         let rms = (energy / (128 * FRAMES * 2) as f64).sqrt();
+        timing::report(&timings, maximum_callback);
+        println!(
+            "REALTIME_STREAM avg_us={} max_us={} underrun_frames={}",
+            stats.stream_avg_micros, stats.stream_max_micros, stats.stream_underrun_frames
+        );
         println!(
             "REALTIME_STAGES max_callback={maximum_callback} max_apply_ms={:.3} mean_ms={:.3}",
             maximum_apply.as_secs_f64() * 1000.0,
@@ -224,7 +296,7 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
             stats.voices_rejected,
             stats.stream_starvations
         );
-        assert_eq!(stats.voices_rejected, (PLAYS - PHYSICAL) as u64);
+        assert_eq!(stats.voices_rejected, 0);
         assert_eq!(stats.stream_starvations, 0);
         assert!(rms > 0.01, "acceptance must render audible signal");
         assert!(

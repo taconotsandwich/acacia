@@ -16,7 +16,9 @@ set -euo pipefail
 # The tools sit read-only under /opt. The run's own scratch space is on disk:
 # HOME (/root, filled from the image's /root, which holds the crates cargo
 # install built), /tmp and /var/tmp are volumes of this run that --rm removes.
-# /run and /dev/shm (64 MB) are tmpfs.
+# /run and /dev/shm (256 MB) are tmpfs. JACK restart tests retain an old
+# server's shared mappings while opening its replacement, so /dev/shm needs
+# more than the 64 MB default.
 #
 # The container gets:
 # - the worktree at its own path, and the git common dir when it lies outside
@@ -92,7 +94,7 @@ args=(
     --security-opt seccomp=unconfined
     --read-only
     --tmpfs /run:rw,nosuid,nodev,exec
-    --shm-size=64m
+    --shm-size=256m
     --volume /root
     --volume /tmp
     --volume /var/tmp

@@ -1,0 +1,16 @@
+namespace = "Acacia.Engine"
+
+[[functions]]
+name = "acacia_audio_mix_set_bus_hdr"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "bus_id", type = "u32" },
+    { name = "enabled", type = "u8" },
+    { name = "threshold_db", type = "f32" },
+    { name = "ratio", type = "f32" },
+    { name = "attack_seconds", type = "f32" },
+    { name = "release_seconds", type = "f32" },
+    { name = "release_mode", type = "u8" },
+]
+doc = "Give a bus an HDR window, or clear it when enabled is zero. The loudest voice under the bus moves the window and every voice under it follows. Release mode 0 is linear and 1 is exponential."

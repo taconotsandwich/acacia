@@ -231,4 +231,33 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::History],
         notes: ["A set is validated against the category's schema, saved to the category's settings file and undoable."],
     }
+    SETTINGS_SETTINGS_PAGE_GET_REVISION => SettingsSettingsPageGetRevision {
+        api: "Acacia.Editor.Settings.SettingsPage.GetRevision",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::SettingsSettingsPageGetRevision)),
+        description: "The revision of a settings category's file: the SHA-256 of its bytes, empty while the file does not exist.",
+        arguments: [
+            ("category", "string", true, "Settings category key."),
+        ],
+        result: "string sha256",
+        requirements: [crate::routes::RouteRequirement::OpenProject],
+        refresh: [],
+        notes: ["Pass it to EditFields so the edits are refused once the file changed."],
+    }
+    SETTINGS_SETTINGS_PAGE_EDIT_FIELDS => SettingsSettingsPageEditFields {
+        api: "Acacia.Editor.Settings.SettingsPage.EditFields",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::SettingsSettingsPageEditFields)),
+        description: "Apply edits to the fields of a settings category as one undo step: set values and add, remove or move list elements, addressed by paths such as buses[2].volume_db.",
+        arguments: [
+            ("category", "string", true, "Settings category key."),
+            ("revision", "string sha256", false, "The revision the edits were made against, from GetRevision."),
+            ("undoLabel", "string", true, "Label of the undo step."),
+            ("edits", "list<object { path: string, value?: string, op?: \"add\" | \"remove\" | \"move\", index?: number, to?: number }>", true, "The edits, in order: a value sets the field at the path from its Inspector text; an op edits the list at the path, removing or moving the element at index (to its new index)."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::OpenProject],
+        refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::History],
+        notes: ["Every edit is checked against the category's schema before any is applied. Errors when the file no longer holds the given revision. A registered tag or collision preset field rewrites other state, so it is refused here and set through Value. Journaled for undo/redo."],
+    }
 }

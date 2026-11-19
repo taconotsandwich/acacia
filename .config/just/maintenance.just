@@ -135,6 +135,7 @@ warnings-runtime:
         -p acacia-aseprite \
         -p acacia-asset \
         -p acacia-audio \
+        -p acacia-audio-plugin-api \
         -p acacia-behavior \
         -p acacia-benchmark-support \
         -p acacia-binary \
@@ -261,6 +262,7 @@ warnings-runtime:
         -p acacia-video-fixtures \
         -p acacia-video-videotoolbox \
         -p acacia-video-vulkan \
+        -p acacia-vulkan-video-capabilities \
         -p acacia-water \
         -p acacia-wgsl-minify \
         -p acacia-window \
@@ -270,9 +272,13 @@ warnings-runtime:
         -p acacia-zone \
         --all-targets --locked \
         --features acacia-animation2d/render \
+        --features acacia-audio/asio \
         --features acacia-audio/dimension-2d \
         --features acacia-audio/dimension-3d \
         --features acacia-audio/ffi \
+        --features acacia-audio/jack \
+        --features acacia-audio/pipewire \
+        --features acacia-audio/pulseaudio \
         --features acacia-boot-linkcheck/bare \
         --features acacia-boot-linkcheck/desktop \
         --features acacia-cloth/ffi \
@@ -361,6 +367,7 @@ warnings-runtime:
 warnings-editor:
     @cargo clippy \
         -p acacia-acceptance \
+        -p acacia-audio-editor \
         -p acacia-dev-bench \
         -p acacia-dev-catalog \
         -p acacia-dev-check \

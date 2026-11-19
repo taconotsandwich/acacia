@@ -8,6 +8,53 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Stable generated bus identifier.</summary>
     public AudioBusId Id { get; }
 
+    /// <summary>Install or clear one of eight gain, effect-parameter or send modulators. Pause freezes phase; mute, solo and absent sends do not. Gain modulation follows clock automation and precedes snapshots, VCA and ducking.</summary>
+    public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
+    {
+        AudioModulator.ValidateSlot(slot);
+        FfiAudioModulator value = modulator?.ToNative() ?? default;
+        FfiAudioModulatorHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_set_modulator(Id.Value, (uint)slot, (IntPtr)(&value), (IntPtr)(&handle)),
+            "Modulator change failed");
+        return AudioModulation.FromNative(handle);
+    }
+
+    /// <summary>Read the current installation handle, or null for an empty slot.</summary>
+    public unsafe AudioModulation? GetModulator(int slot)
+    {
+        AudioModulator.ValidateSlot(slot);
+        FfiAudioModulatorHandle value;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_get_modulator(Id.Value, (uint)slot, (IntPtr)(&value)),
+            "Modulator read failed");
+        return AudioModulation.FromNative(value);
+    }
+
+    public void ResetCost() => AudioInterop.Check(
+        NativeMethods.acacia_audio_mixer_reset_bus_cost(Id.Value), "Audio bus cost reset failed");
+
+    public unsafe AudioBusCpuCost Cost
+    {
+        get
+        {
+            FfiAudioBusCpuCost value;
+            AudioInterop.Check(NativeMethods.acacia_audio_mixer_get_bus_cost(Id.Value, (IntPtr)(&value)), "Audio bus cost read failed");
+            return new AudioBusCpuCost(
+                new(value.ExclusiveAvgMicros, value.ExclusiveMaxMicros, value.ExclusiveWindow, value.ExclusiveMeasurements),
+                new(value.InclusiveAvgMicros, value.InclusiveMaxMicros, value.InclusiveWindow, value.InclusiveMeasurements));
+        }
+    }
+
+    public unsafe ulong EffectLatencyFrames
+    {
+        get
+        {
+            ulong frames;
+            AudioInterop.Check(NativeMethods.acacia_audio_bus_get_effect_latency_frames(Id.Value, (IntPtr)(&frames)),
+                "Audio effect latency read failed");
+            return frames;
+        }
+    }
+
     public unsafe string Path => AudioInterop.ReadText(Id.Value, NativeMethods.acacia_audio_mixer_get_bus_path);
 
     private unsafe FfiAudioBusInfo Info
@@ -130,6 +177,13 @@ public sealed class AudioBus : IEquatable<AudioBus>
         }
     }
 
+    /// <summary>Include this bus, its descendants, incoming audio paths, and returns in the solo set. Other voices keep advancing; mute and pause still apply.</summary>
+    public bool Soloed
+    {
+        get => AudioInterop.ReadBool(NativeMethods.acacia_audio_mixer_get_bus_soloed(Id.Value), "Audio bus solo read failed");
+        set => AudioInterop.Check(NativeMethods.acacia_audio_mixer_set_bus_soloed(Id.Value, value ? (byte)1 : (byte)0), "Audio bus solo change failed");
+    }
+
     /// <summary>Whether playback routed through this bus is paused.</summary>
     public bool Paused
     {
@@ -157,17 +211,25 @@ public sealed class AudioBus : IEquatable<AudioBus>
     {
         if (!Enum.IsDefined(type))
             throw new ArgumentOutOfRangeException(nameof(type));
-        uint slot;
-        AudioInterop.Check(NativeMethods.acacia_audio_bus_add_effect(Id.Value, (byte)type, (IntPtr)(&slot)), "Audio effect creation failed");
-        return new AudioEffect(Id, checked((int)slot));
+        FfiAudioEffectHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_add_effect(Id.Value, (byte)type, (IntPtr)(&handle)), "Audio effect creation failed");
+        return new AudioEffect(handle);
     }
 
-    public AudioEffect GetEffect(int slot)
+    public unsafe AudioEffect GetEffect(int slot)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(slot);
-        var effect = new AudioEffect(Id, slot);
-        _ = effect.Type;
-        return effect;
+        FfiAudioEffectHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_get_effect(Id.Value, (uint)slot, (IntPtr)(&handle)),
+            "Audio effect lookup failed");
+        return new AudioEffect(handle);
+    }
+
+    public unsafe AudioEffect AddEffect(AudioProcessor processor)
+    {
+        FfiAudioEffectHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_add_processor(Id.Value, processor.Id, (IntPtr)(&handle)), "Audio processor effect creation failed");
+        return new AudioEffect(handle);
     }
 
     public void SetSend(AudioBus target, float level, bool preFader = false)
@@ -177,6 +239,28 @@ public sealed class AudioBus : IEquatable<AudioBus>
         AudioInterop.Check(NativeMethods.acacia_audio_bus_set_send(Id.Value, target.Id.Value, level,
             preFader ? (byte)1 : (byte)0), "Audio send change failed");
     }
+
+    public void ApplyPreset(AudioPreset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        using var scope = new AudioPresetScope(preset);
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_apply_preset(Id.Value, scope.Pointer),
+            "Audio bus preset application failed");
+    }
+
+    public AudioEffectLoadState PresetLoadState
+    {
+        get
+        {
+            int state = NativeMethods.acacia_audio_bus_get_preset_load_state(Id.Value);
+            if (state < 0 || state > (int)AudioEffectLoadState.Failed)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio bus preset state read failed"));
+            return (AudioEffectLoadState)state;
+        }
+    }
+
+    public string PresetLoadError => AudioInterop.ReadText(Id.Value, (bus, buffer, capacity) =>
+        NativeMethods.acacia_audio_bus_get_preset_error(bus, buffer, capacity));
 
     public float GetSend(AudioBus target, bool preFader = false)
     {

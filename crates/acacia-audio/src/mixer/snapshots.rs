@@ -1,85 +1,87 @@
-use super::snapshot_ramp::SnapshotRamp;
-use crate::event::{ActiveSnapshot, BlendedMix, SnapshotData, blend};
-use crate::{AudioError, Fade, FadeShape};
-use std::collections::BTreeMap;
+use super::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
+use crate::event::SnapshotData;
+use crate::memory::vector::DspVec;
+use crate::{AudioError, AudioMemory, Fade};
+use definition::Definition;
+
+mod definition;
+mod registration;
 use std::sync::Arc;
 
 struct SnapshotActivation {
-    data: Arc<SnapshotData>,
-    from: f32,
-    target: f32,
-    started: u64,
-    duration: u64,
+    data: Arc<Definition>,
+    manual: Option<SnapshotClaim>,
+    owners: DspVec<(crate::AudioEventId, SnapshotClaim)>,
     order: u64,
-    shape: FadeShape,
 }
 
 impl SnapshotActivation {
+    fn claims(&self) -> impl Iterator<Item = &SnapshotClaim> {
+        self.manual
+            .iter()
+            .chain(self.owners.iter().map(|(_, claim)| claim))
+    }
+
     fn weight(&self, sample: u64) -> f32 {
-        let weight = if self.duration == 0 {
-            1.0
-        } else {
-            (sample.saturating_sub(self.started) as f64 / self.duration as f64).min(1.0) as f32
-        };
-        self.from + (self.target - self.from) * self.shape.sample(weight)
+        self.claims()
+            .map(|claim| claim.ramp.weight_at(sample))
+            .fold(0.0, f32::max)
+    }
+
+    fn audible(&self, sample: u64) -> bool {
+        self.claims().any(|claim| claim.audible(sample))
     }
 }
 
-#[derive(Default)]
+struct SnapshotClaim {
+    held: bool,
+    ramp: SnapshotRamp,
+}
+
+impl SnapshotClaim {
+    fn new(from: f32, target: f32, start_at: crate::ScheduledTime, rate: u32, fade: Fade) -> Self {
+        Self {
+            held: true,
+            ramp: SnapshotRamp {
+                from_weight: from,
+                to_weight: target,
+                start_at,
+                duration_samples: (f64::from(fade.seconds) * f64::from(rate)).round() as u64,
+                shape: fade.shape,
+            },
+        }
+    }
+
+    fn audible(&self, sample: u64) -> bool {
+        self.ramp.to_weight > 0.0 || self.ramp.weight_at(sample) > 0.0
+    }
+
+    fn release(&mut self, sample: u64, rate: u32, fade: Fade) -> u64 {
+        *self = Self::new(self.ramp.weight_at(sample), 0.0, sample.into(), rate, fade);
+        self.held = false;
+        if self.ramp.from_weight == 0.0 {
+            sample
+        } else {
+            sample.saturating_add(self.ramp.duration_samples)
+        }
+    }
+}
+
 pub(super) struct Snapshots {
-    definitions: BTreeMap<String, Arc<SnapshotData>>,
-    active: BTreeMap<String, SnapshotActivation>,
+    memory: AudioMemory,
+    definitions: DspVec<Arc<Definition>>,
+    active: DspVec<SnapshotActivation>,
     next_order: u64,
-    pub applied_volumes: BTreeMap<u32, SnapshotRamp>,
-    pub applied_effects: BTreeMap<(u32, usize, usize), f32>,
 }
 
 impl Snapshots {
-    pub fn register(&mut self, data: &SnapshotData) {
-        self.definitions
-            .insert(data.name.clone(), Arc::new(data.clone()));
-    }
-
-    pub fn definition(&self, name: &str) -> Option<&SnapshotData> {
-        self.definitions.get(name).map(AsRef::as_ref)
-    }
-
-    pub fn is_active(&self, name: &str, sample: u64) -> bool {
-        self.active
-            .get(name)
-            .is_some_and(|active| active.target != 0.0 || active.weight(sample) > 0.0)
-    }
-
-    pub fn activate(
-        &mut self,
-        name: &str,
-        sample: u64,
-        rate: u32,
-        fade: Fade,
-    ) -> Result<(), AudioError> {
-        let data = self
-            .definitions
-            .get(name)
-            .cloned()
-            .ok_or_else(|| AudioError::InvalidEvent(format!("unknown snapshot '{name}'")))?;
-        self.next_order = self.next_order.saturating_add(1);
-        let from = self
-            .active
-            .get(&data.name)
-            .map_or(0.0, |active| active.weight(sample));
-        self.active.insert(
-            data.name.clone(),
-            SnapshotActivation {
-                data,
-                from,
-                target: 1.0,
-                started: sample,
-                duration: (f64::from(fade.seconds) * f64::from(rate)).round() as u64,
-                order: self.next_order,
-                shape: fade.shape,
-            },
-        );
-        Ok(())
+    pub fn new(memory: AudioMemory) -> Self {
+        Self {
+            memory,
+            definitions: DspVec::default(),
+            active: DspVec::default(),
+            next_order: 0,
+        }
     }
 
     pub fn deactivate(
@@ -91,65 +93,186 @@ impl Snapshots {
     ) -> Result<(), AudioError> {
         let active = self
             .active
-            .get_mut(name)
+            .iter_mut()
+            .find(|active| active.data.name == name)
             .ok_or_else(|| AudioError::InvalidEvent(format!("unknown active snapshot '{name}'")))?;
-        active.from = active.weight(sample);
-        active.target = 0.0;
-        active.started = sample;
-        active.duration = (f64::from(fade.seconds) * f64::from(rate)).round() as u64;
-        active.shape = fade.shape;
+        if let Some(manual) = &mut active.manual {
+            manual.release(sample, rate, fade);
+        }
         Ok(())
     }
 
-    pub fn mix(&self, sample: u64) -> BlendedMix {
-        let active: Vec<_> = self
+    pub fn release(
+        &mut self,
+        name: &str,
+        owner: crate::AudioEventId,
+        sample: u64,
+        rate: u32,
+        fade: Fade,
+    ) -> Result<u64, AudioError> {
+        let claim = self
             .active
-            .values()
-            .map(|active| ActiveSnapshot {
-                name: active.data.name.clone(),
-                weight: active.weight(sample),
-                activated_at: active.order,
-            })
-            .collect();
-        let definitions: Vec<_> = self
-            .active
-            .values()
-            .map(|active| active.data.as_ref().clone())
-            .collect();
-        blend(&active, &definitions)
+            .iter_mut()
+            .find(|active| active.data.name == name)
+            .and_then(|active| active.owners.iter_mut().find(|(id, _)| *id == owner))
+            .map(|(_, claim)| claim)
+            .filter(|claim| claim.held)
+            .ok_or_else(|| AudioError::InvalidEvent("snapshot owner is missing".into()))?;
+        Ok(claim.release(sample, rate, fade))
     }
 
-    pub fn bus_ramps(&self, sample: u64) -> BTreeMap<String, SnapshotRamp> {
-        let mut ordered: Vec<_> = self
+    pub fn set_intensity(
+        &mut self,
+        name: &str,
+        owner: crate::AudioEventId,
+        sample: u64,
+        rate: u32,
+        intensity: f32,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        let claim = self
             .active
-            .values()
-            .filter(|active| active.target != 0.0 || active.weight(sample) > 0.0)
-            .collect();
-        ordered.sort_by_key(|active| (active.data.priority, active.order));
-        let mut ramps = BTreeMap::new();
-        for active in ordered {
-            for (bus, db) in &active.data.bus_volumes {
-                ramps.insert(
-                    bus.clone(),
-                    SnapshotRamp {
-                        from_db: active.from * db,
-                        to_db: active.target * db,
-                        start_sample: active.started,
-                        end_sample: active.started.saturating_add(active.duration),
-                        shape: active.shape,
-                    },
-                );
-            }
+            .iter_mut()
+            .find(|active| active.data.name == name)
+            .and_then(|active| active.owners.iter_mut().find(|(id, _)| *id == owner))
+            .map(|(_, claim)| claim)
+            .filter(|claim| claim.held)
+            .ok_or_else(|| AudioError::InvalidEvent("snapshot owner is missing".into()))?;
+        let start = if sample < claim.ramp.start_at.dsp_sample() {
+            claim.ramp.start_at.clone()
+        } else {
+            sample.into()
+        };
+        *claim = SnapshotClaim::new(claim.ramp.weight_at(sample), intensity, start, rate, fade);
+        Ok(())
+    }
+
+    /// The blended value of one effect parameter and how much of the base it
+    /// replaces. Layers blend as in `SnapshotMix::gain_at`, and a layer that does
+    /// not set the parameter takes nothing.
+    pub fn effect_value(
+        &self,
+        bus: &str,
+        slot: usize,
+        index: usize,
+        sample: u64,
+    ) -> Option<(f32, f32)> {
+        let mut above = None;
+        let mut blended: Option<(f32, f32)> = None;
+        while blended.is_none_or(|(_, covered)| covered < 1.0) {
+            let layer = self
+                .active
+                .iter()
+                .filter_map(|active| {
+                    let key = (active.data.priority, active.order);
+                    if above.is_some_and(|above| key >= above) {
+                        return None;
+                    }
+                    let weight = active.weight(sample);
+                    if weight <= 0.0 {
+                        return None;
+                    }
+                    let (_, _, _, value) = active.data.effect_params.iter().rev().find(
+                        |(path, effect, parameter, _)| {
+                            path == bus
+                                && usize::from(*effect) == slot
+                                && usize::from(*parameter) == index
+                        },
+                    )?;
+                    Some((key, *value, weight.min(1.0)))
+                })
+                .max_by_key(|(key, _, _)| *key);
+            let Some((key, value, weight)) = layer else {
+                break;
+            };
+            above = Some(key);
+            blended = Some(match blended {
+                None => (value, weight),
+                Some((current, covered)) => {
+                    let share = weight.min(1.0 - covered);
+                    let total = covered + share;
+                    ((current * covered + value * share) / total, total)
+                }
+            });
         }
-        ramps
+        blended
+    }
+
+    pub fn bus_mix(
+        &self,
+        bus: &str,
+        sample: u64,
+        memory: &crate::AudioMemory,
+    ) -> Result<SnapshotMix, AudioError> {
+        let matching = || {
+            self.active
+                .iter()
+                .filter(|active| active.audible(sample))
+                .flat_map(|active| {
+                    active
+                        .data
+                        .bus_volumes
+                        .iter()
+                        .enumerate()
+                        .filter(move |(_, (path, _))| path == bus)
+                        .map(move |(index, (_, db))| (active, index, *db))
+                })
+        };
+        let mut entries = matching();
+        let mut ordered =
+            crate::memory::buffer::DspBuffer::try_from_fn(matching().count(), memory, |_| {
+                Ok(entries.next().expect("matching layer count"))
+            })?;
+        ordered.sort_unstable_by_key(|(active, index, _)| {
+            (
+                active.data.priority,
+                active.order,
+                &active.data.name,
+                *index,
+            )
+        });
+        if ordered.is_empty() {
+            return Ok(SnapshotMix::default());
+        }
+        SnapshotMix::new(
+            ordered.iter().map(|(active, _, db)| {
+                let mut claims = active.claims().filter(|claim| claim.audible(sample));
+                let count = active
+                    .claims()
+                    .filter(|claim| claim.audible(sample))
+                    .count();
+                SnapshotLayer::new(
+                    *db,
+                    (0..count)
+                        .map(|_| Ok(claims.next().expect("audible claim count").ramp.clone())),
+                    memory,
+                )
+            }),
+            memory,
+        )
     }
 
     pub fn retire_finished(&mut self, sample: u64) {
-        self.active
-            .retain(|_, active| active.target != 0.0 || active.weight(sample) > 0.0);
+        self.active.retain(|active| {
+            if active
+                .manual
+                .as_ref()
+                .is_some_and(|claim| !claim.held && !claim.audible(sample))
+            {
+                active.manual = None;
+            }
+            active
+                .owners
+                .retain(|(_, claim)| claim.held || claim.audible(sample));
+            active.manual.is_some() || !active.owners.is_empty()
+        });
     }
 }
 
 #[cfg(test)]
 #[path = "../tests/mixer/snapshots.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/mixer/snapshots/memory.rs"]
+mod memory_tests;

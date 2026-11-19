@@ -1,21 +1,40 @@
 use super::{DspEffect, DspEffectConfig};
 use crate::mixer::RenderLimits;
+use crate::mixer::cost::Stopwatch;
+use crate::mixer::effect_meter::EffectMeter;
 use std::fmt;
 
-pub const MAX_BUS_EFFECTS: usize = 8;
+mod order;
+pub(crate) use order::EffectOrder;
+mod parameters;
+pub use parameters::PreparedEffect;
+mod preparation;
+pub use preparation::{EffectImpulse, EffectPreparation};
+
+pub const MAX_EFFECTS: usize = 8;
+
+#[derive(Clone, Copy)]
+pub(crate) struct ProcessBlock {
+    pub frames: usize,
+    pub channels: usize,
+    pub sample_rate: u32,
+    pub dsp_sample: u64,
+}
 
 pub struct EffectChain {
-    pub(crate) slots: [Option<Box<dyn DspEffect>>; MAX_BUS_EFFECTS],
-    pub(crate) bypass: [bool; MAX_BUS_EFFECTS],
+    pub(crate) order: EffectOrder,
+    pub(crate) slots: [Option<PreparedEffect>; MAX_EFFECTS],
+    pub(crate) bypass: [bool; MAX_EFFECTS],
 }
 
 impl fmt::Debug for EffectChain {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_list()
             .entries(
-                self.slots
+                self.order
+                    .slots()
                     .iter()
-                    .map(|slot| slot.as_ref().map(|e| e.name())),
+                    .map(|&slot| self.slots[slot].as_ref().map(|e| e.processor.name())),
             )
             .finish()
     }
@@ -24,39 +43,163 @@ impl fmt::Debug for EffectChain {
 impl Default for EffectChain {
     fn default() -> Self {
         Self {
+            order: EffectOrder::default(),
             slots: std::array::from_fn(|_| None),
-            bypass: [false; MAX_BUS_EFFECTS],
+            bypass: [false; MAX_EFFECTS],
         }
     }
 }
 
 impl EffectChain {
-    pub(crate) fn from_config(config: &[DspEffectConfig], limits: RenderLimits, rate: u32) -> Self {
-        let mut chain = Self::default();
+    pub(crate) fn from_config(
+        config: &[DspEffectConfig],
+        limits: RenderLimits,
+        rate: u32,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let mut chain = Self {
+            order: EffectOrder::from_count(config.len()),
+            ..Self::default()
+        };
         for (slot, config) in chain.slots.iter_mut().zip(config) {
-            *slot = Some(config.build(limits.max_frames, limits.out_channels, rate));
+            *slot = Some(PreparedEffect::from_config(config, limits, rate, memory)?);
         }
-        chain
+        Ok(chain)
     }
 
-    pub(crate) fn process(
+    /// Run every effect that is not bypassed and time each occupied slot
+    /// into `costs`, so a bypassed effect records the nothing it cost.
+    pub(crate) fn process<'a>(
         &mut self,
         buffer: &mut [f32],
-        frames: usize,
-        channels: usize,
-        rate: u32,
+        block: ProcessBlock,
+        meters: Option<&[EffectMeter; MAX_EFFECTS]>,
+        modulation: Option<&crate::voice::modulation::block::ModulationBlock>,
+        sidechains: impl Fn(crate::BusId) -> Option<super::DspSidechain<'a>>,
+        mut compensation: Option<crate::mixer::compensation::ChainCompensation<'_>>,
     ) {
-        for (slot, bypass) in self.slots.iter_mut().zip(self.bypass) {
-            if !bypass && let Some(effect) = slot {
-                effect.process(buffer, frames, channels, rate);
+        for &index in self.order.slots() {
+            let bypass = self.bypass[index];
+            if let Some(effect) = &mut self.slots[index] {
+                let window = meters.map_or(0, |meters| meters[index].cost.window());
+                let stopwatch = Stopwatch::start();
+                if !bypass {
+                    if let Some(compensation) = &mut compensation {
+                        let samples = block
+                            .frames
+                            .saturating_mul(block.channels)
+                            .min(buffer.len());
+                        compensation.delay(index, &mut buffer[..samples]);
+                    }
+                    let sidechain = compensation
+                        .as_ref()
+                        .and_then(|value| value.input(index))
+                        .or_else(|| effect.processor.sidechain().and_then(&sidechains));
+                    effect.process(
+                        buffer,
+                        block,
+                        modulation.map(|modulation| (index, modulation)),
+                        sidechain,
+                    );
+                }
+                if let Some(meters) = meters {
+                    meters[index].cost.record(window, stopwatch.elapsed());
+                    meters[index].report_latency(if bypass {
+                        0
+                    } else {
+                        effect.processor.latency_frames()
+                    });
+                }
             }
         }
         super::flush_non_finite(buffer);
     }
 
+    pub(crate) fn latency_frames(&self) -> usize {
+        self.slots
+            .iter()
+            .zip(self.bypass)
+            .filter_map(|(slot, bypass)| {
+                slot.as_ref()
+                    .filter(|_| !bypass)
+                    .map(|effect| effect.processor.latency_frames())
+            })
+            .fold(0usize, usize::saturating_add)
+    }
+
+    pub(crate) fn tail_frames(
+        &self,
+        modulators: &crate::voice::effect_modulation::Modulators,
+    ) -> usize {
+        self.slots
+            .iter()
+            .zip(self.bypass)
+            .enumerate()
+            .filter_map(|(slot, (effect, bypass))| {
+                effect
+                    .as_ref()
+                    .filter(|_| !bypass)
+                    .map(|effect| effect.tail_samples(slot, modulators))
+            })
+            .fold(0usize, usize::saturating_add)
+    }
+
     pub(crate) fn reset(&mut self) {
         for effect in self.slots.iter_mut().flatten() {
-            effect.reset();
+            effect.processor.reset();
+        }
+    }
+
+    pub(crate) fn disable_automation(&mut self) {
+        for effect in self.slots.iter_mut().flatten() {
+            effect.disable_automation();
+        }
+    }
+
+    pub(crate) fn install(
+        &mut self,
+        slot: usize,
+        mut next: Option<PreparedEffect>,
+    ) -> Option<PreparedEffect> {
+        if let (Some(next), Some(previous)) = (&mut next, &mut self.slots[slot]) {
+            next.inherit_automation(previous);
+        }
+        self.order.install(slot, next.is_some());
+        std::mem::replace(&mut self.slots[slot], next)
+    }
+
+    pub(crate) fn retire_modulators(
+        &self,
+        slot: usize,
+        next: Option<&PreparedEffect>,
+        modulators: &mut crate::voice::effect_modulation::Modulators,
+    ) {
+        if let Some(previous) = &self.slots[slot]
+            && next.is_none_or(|next| !next.preserves_identity_of(previous))
+        {
+            crate::voice::effect_modulation::retire_effect(
+                modulators,
+                slot,
+                previous.processor.kind(),
+                |value| value.target(),
+            );
+        }
+    }
+
+    pub(crate) fn sync_modulation(
+        &mut self,
+        modulators: &crate::voice::effect_modulation::Modulators,
+    ) {
+        for (slot, effect) in self.slots.iter_mut().enumerate() {
+            if let Some(effect) = effect {
+                effect.sync_modulation(slot, modulators);
+            }
+        }
+    }
+
+    pub(crate) fn set_param(&mut self, slot: usize, index: usize, value: crate::dsp::DspValue<'_>) {
+        if let Some(effect) = self.slots.get_mut(slot).and_then(Option::as_mut) {
+            effect.set_param(index, value);
         }
     }
 }

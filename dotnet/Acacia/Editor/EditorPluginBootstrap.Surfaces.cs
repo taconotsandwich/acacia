@@ -18,6 +18,18 @@ public static partial class EditorPluginBootstrap
     public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>
         InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Close(windowId));
 
+    /// <summary>Hand the open window <c>{id, asset, path}</c>, the asset it declared it opens.</summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupWindowAsset))]
+    public static unsafe int OpenStartupWindowAsset(byte* jsonPtr, int jsonLen) =>
+        InvokeStartupString(jsonPtr, jsonLen, json =>
+        {
+            using var request = JsonDocument.Parse(json);
+            startupSession!.Windows.AssetOpened(
+                request.RootElement.GetProperty("id").GetString()!,
+                request.RootElement.GetProperty("asset").GetString()!,
+                request.RootElement.GetProperty("path").GetString()!);
+        });
+
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupWindows))]
     public static unsafe int PresentStartupWindows(byte* jsonPtr, int jsonLen) =>
         InvokeStartupString(jsonPtr, jsonLen, json => startupSession!.Present(

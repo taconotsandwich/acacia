@@ -7,16 +7,17 @@
 //! needs `AudioMixer`, and only the global and playback surface reaches for
 //! the config and the DSP clock.
 
-#[cfg(feature = "wav")]
 use std::path::PathBuf;
 use std::sync::Arc;
 
-#[cfg(feature = "wav")]
 use acacia_audio::AudioCodec;
-use acacia_audio::ffi::{FfiAudioPlayOptions, acacia_audio_play};
+use acacia_audio::ffi::{
+    FfiAudioPlayOptions, acacia_audio_memory_create, acacia_audio_memory_from_runtime,
+    acacia_audio_memory_release, acacia_audio_play,
+};
 use acacia_audio::{
     AudioClip, AudioClock, AudioCommand, AudioConfig, AudioMixer, AudioSource2D, AudioSource3D,
-    AudioState, DspClock,
+    AudioState,
 };
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
@@ -27,6 +28,22 @@ use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::script_commands::{clear_commands, end_script_overlay, exit_deferred};
 use acacia_scripting_core::{FfiAudioSource, StatusCode};
 use crossbeam_channel::Receiver;
+
+pub struct MemoryHandle(pub u64);
+
+pub fn independent_memory() -> MemoryHandle {
+    MemoryHandle(written(|out| acacia_audio_memory_create(out)).unwrap())
+}
+
+pub fn runtime_memory() -> MemoryHandle {
+    MemoryHandle(written(|out| acacia_audio_memory_from_runtime(out)).unwrap())
+}
+
+impl Drop for MemoryHandle {
+    fn drop(&mut self) {
+        assert_eq!(acacia_audio_memory_release(self.0), StatusCode::Ok);
+    }
+}
 
 fn world_with_audio_state(config: &AudioConfig) -> (World, Receiver<AudioCommand>) {
     let mut world = World::new();
@@ -57,14 +74,18 @@ pub fn audio_world() -> (World, Receiver<AudioCommand>) {
 }
 
 pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    audio_world_with_config(AudioConfig {
         command_queue_capacity: capacity,
         ..AudioConfig::default()
-    };
+    })
+}
+
+pub fn audio_world_with_config(config: AudioConfig) -> (World, Receiver<AudioCommand>) {
     let (mut world, rx) = world_with_audio_state(&config);
     let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
     world.insert_resource(mixer);
-    world.insert_resource(AudioClock(Arc::new(DspClock::new(config.sample_rate))));
+    let clock = world.resource::<AudioState>().clock_handle();
+    world.insert_resource(AudioClock(clock));
     world.insert_resource(config);
     (world, rx)
 }
@@ -111,7 +132,12 @@ pub fn blank_source_data() -> FfiAudioSource {
     FfiAudioSource {
         bus_id: 0,
         volume: 0.0,
-        pitch: 0.0,
+        playback_rate: 0.0,
+        tempo: 0.0,
+        transpose_semitones: 0.0,
+        time_stretch_quality: 0,
+        listener_mask: 255,
+        listener_blend: 0,
         pan: 0.0,
         min_distance: 0.0,
         max_distance: 0.0,
@@ -131,8 +157,24 @@ pub fn blank_source_data() -> FfiAudioSource {
 /// with.
 pub fn play(asset: u64, options: Option<&FfiAudioPlayOptions>) -> Result<u32, StatusCode> {
     written(|out| {
-        // SAFETY: the spatializer name is null with a zero length.
-        unsafe { acacia_audio_play(asset, options, std::ptr::null(), 0, out) }
+        // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
+        unsafe {
+            acacia_audio_play(
+                asset,
+                options,
+                std::ptr::null(),
+                0,
+                None,
+                std::ptr::null(),
+                0,
+                None,
+                None,
+                None,
+                std::ptr::null(),
+                0,
+                out,
+            )
+        }
     })
 }
 
@@ -158,7 +200,6 @@ pub fn make_audio_handle() -> u64 {
 }
 
 /// Publish a loaded streaming clip pointing at `path`.
-#[cfg(feature = "wav")]
 pub fn make_streaming_audio_handle(path: PathBuf) -> u64 {
     let handle = Handle::<AudioClip>::new(AssetId::new());
     handle.set_loading();
@@ -174,7 +215,6 @@ pub fn make_streaming_audio_handle(path: PathBuf) -> u64 {
 }
 
 /// Build a silent PCM16 WAV image the streaming decoder can read.
-#[cfg(feature = "wav")]
 pub fn generate_pcm16_wav_bytes(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8> {
     let data_len = frames * channels as usize * 2;
     let mut bytes = Vec::with_capacity(44 + data_len);

@@ -439,13 +439,80 @@ public sealed partial class EditorApiSurfaceTests
         }
     }
 
-    private sealed class TestPreviewProvider : AssetPreviewProvider
+    private const string PreviewOpen =
+        """
+        {"operation":"assetPreviewOpen","arguments":{"provider":"acacia.tests.preview","request":7,"project":"/project",
+        "asset":{"id":"a","path":"assets/a.acaciadata","kind":"acacia.data","dataType":"Swatch","revision":"r"}}}
+        """;
+
+    [Fact]
+    public void StartupSession_RunsAssetPreviewCallsOnTheRegisteredProvider()
+    {
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            new[] { typeof(StartupPlugin).Assembly.Location });
+
+        Assert.Equal(new AssetPreviewReply(7, "ready", "Swatch", "/project"), session.CallAssetPreview(PreviewOpen));
+        Assert.Equal(
+            new AssetPreviewReply(),
+            session.CallAssetPreview(
+                """{"operation":"assetPreviewRelease","arguments":{"provider":"acacia.tests.preview","request":7}}"""));
+    }
+
+    [Fact]
+    public void StartupSession_ReportsAssetPreviewFailuresAsTheirMessage()
+    {
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            new[] { typeof(StartupPlugin).Assembly.Location });
+
+        Assert.Equal(
+            "no decoder",
+            session.CallAssetPreview(
+                """{"operation":"assetPreviewPoll","arguments":{"provider":"acacia.tests.preview","request":7}}""").Error);
+        Assert.Contains(
+            "acacia.tests.missing",
+            session.CallAssetPreview(
+                """{"operation":"assetPreviewPoll","arguments":{"provider":"acacia.tests.missing","request":7}}""").Error);
+        Assert.Contains(
+            "assetPreviewUnknown",
+            session.CallAssetPreview(
+                """{"operation":"assetPreviewUnknown","arguments":{"provider":"acacia.tests.preview","request":7}}""").Error);
+        Assert.Contains(
+            "no project",
+            session.CallAssetPreview(
+                """{"operation":"assetPreviewOpen","arguments":{"provider":"acacia.tests.preview","request":7}}""").Error);
+    }
+
+    [Fact]
+    public void AssetPreviewProviderRegistry_RejectsABlankDataType()
+    {
+        var host = new NativeEditorHost(new RecordingTransport());
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            Assert.Throws<ArgumentException>(
+                () => AssetPreviewProviderRegistry.Register(() => new BlankDataTypePreviewProvider()));
+        }
+    }
+
+    private sealed class BlankDataTypePreviewProvider : TestPreviewProvider
+    {
+        public override AssetPreviewProviderDescriptor Descriptor =>
+            new("acacia.tests.blank", "Blank", Array.Empty<string>(), 0, new[] { " " });
+    }
+
+    private class TestPreviewProvider : AssetPreviewProvider
     {
         public override AssetPreviewProviderDescriptor Descriptor =>
             new("acacia.tests.preview", "Test Preview", new[] { ".css" }, 0);
 
-        public override AssetPreview CreatePreview(AssetInfo asset) =>
-            new(asset.Id, 0, 0, Texture: null);
+        public override AssetPreviewAnswer Open(AssetPreviewRequest request) =>
+            AssetPreviewAnswer.Ready(request.Request, request.Asset.DataType ?? "untyped", request.Project);
+
+        public override AssetPreviewAnswer Poll(ulong request) =>
+            throw new InvalidOperationException("no decoder");
+
+        public override void Release(ulong request)
+        {
+        }
     }
 
     private sealed class TestOverlay : EditorOverlay

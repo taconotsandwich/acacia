@@ -1,0 +1,146 @@
+namespace = "Acacia.Engine"
+
+[[types]]
+name = "MidiFileInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiFileInfo"
+fields = [{ name = "division", type = "u16" }, { name = "tracks", type = "u16" }, { name = "sequences", type = "u16" }, { name = "format", type = "u8" }]
+
+[[types]]
+name = "MidiFileTrackInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiFileTrackInfo"
+fields = [{ name = "duration_ticks", type = "u64" }, { name = "event_count", type = "u32" }]
+
+[[types]]
+name = "MidiFileEventInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiFileEventInfo"
+fields = [{ name = "tick", type = "u64" }, { name = "byte_count", type = "u32" }, { name = "kind", type = "u8" }, { name = "detail", type = "u8" }]
+
+[[types]]
+name = "MidiFileTimelineInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiFileTimelineInfo"
+fields = [{ name = "duration_frames", type = "u64" }, { name = "sample_rate", type = "u32" }, { name = "event_count", type = "u32" }, { name = "sequence", type = "u16" }]
+
+[[types]]
+name = "MidiFileTimedInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiFileTimedInfo"
+fields = [{ name = "sample", type = "u64" }, { name = "event", type = "MidiFileEventInfo" }, { name = "track", type = "u16" }]
+
+[[types]]
+name = "MidiFileDispatchInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiFileDispatchInfo"
+fields = [{ name = "scheduled_sample", type = "u64" }, { name = "actual_sample", type = "u64" }, { name = "iteration", type = "u64" }, { name = "timed", type = "MidiFileTimedInfo" }]
+
+[[types]]
+name = "MidiFilePlaybackStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiFilePlaybackStatus"
+fields = [{ name = "position_frame", type = "u64" }, { name = "iteration", type = "u64" }, { name = "dispatched", type = "u64" }, { name = "late", type = "u64" }, { name = "flags", type = "u8" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_parse"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "memory", type = "u64" }, { name = "data", type = "*const u8" }, { name = "length", type = "i32" }, { name = "max_bytes", type = "u32" }, { name = "max_events", type = "u32" }, { name = "max_tracks", type = "u16" }, { name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_info"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut MidiFileInfo" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_track_info"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "track", type = "u16" }, { name = "out", type = "*mut MidiFileTrackInfo" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_event"
+ffi_group = "Audio"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "track", type = "u16" }, { name = "index", type = "u32" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }, { name = "info", type = "*mut MidiFileEventInfo" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_timeline_create"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "sequence", type = "u16" }, { name = "sample_rate", type = "u32" }, { name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_timeline_info"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut MidiFileTimelineInfo" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_timeline_event"
+ffi_group = "Audio"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "index", type = "u32" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }, { name = "info", type = "*mut MidiFileTimedInfo" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_playback_create"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "time_kind", type = "u8" }, { name = "time", type = "u64" }, { name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_playback_timeline"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_playback_status"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut MidiFilePlaybackStatus" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_playback_seek"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "frame", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_playback_pause"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "paused", type = "u8" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_playback_loop"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "looping", type = "u8" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_playback_stop"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_playback_peek"
+ffi_group = "Audio"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "info", type = "*mut MidiFileDispatchInfo" }]
+
+[[functions]]
+name = "acacia_audio_midi_file_playback_read"
+ffi_group = "Audio"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }, { name = "info", type = "*mut MidiFileDispatchInfo" }]

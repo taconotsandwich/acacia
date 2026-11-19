@@ -312,13 +312,7 @@ fn inspection_host(
     ctx: &BuildContext,
     target_triple: &str,
 ) -> Result<(TargetPlatform, String), CliError> {
-    if !(ctx.host_kind().is_no_std()
-        || ctx.test_host == Some(super::context::TestBuildHost::Player)
-            && matches!(
-                ctx.target,
-                TargetPlatform::Android | TargetPlatform::Ios | TargetPlatform::IosSimulator
-            ))
-    {
+    if inspection_runs_on_target(ctx.host_kind().is_no_std(), ctx.target) {
         return Ok((ctx.target, target_triple.to_string()));
     }
     let host =
@@ -328,6 +322,13 @@ fn inspection_host(
         .expect("native desktop hosts have fixed Rust targets")
         .to_string();
     Ok((host, triple))
+}
+
+/// Script metadata comes from running the inspection binary, so it is built for
+/// the target only when that target's executables run on this machine. Every
+/// cross target (mobile, web, a desktop cross build) inspects on the native host.
+pub(super) fn inspection_runs_on_target(no_std_host: bool, target: TargetPlatform) -> bool {
+    !no_std_host && target.is_native_host()
 }
 
 /// Fold one plugin's authored-reference metadata into the build's single table.

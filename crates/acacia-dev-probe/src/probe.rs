@@ -295,15 +295,18 @@ fn packed_player_host_preflight_for(current_host: Option<&str>) -> CapabilityPre
     const MACOS: &str = "aarch64-apple-darwin";
     const LINUX: &str = "x86_64-unknown-linux-gnu";
 
+    const WINDOWS_GNU: &str = "x86_64-pc-windows-gnu";
+    const WINDOWS_MSVC: &str = "x86_64-pc-windows-msvc";
+
     match current_host {
-        Some(MACOS | LINUX) => CapabilityPreflight::Ready,
+        Some(MACOS | LINUX | WINDOWS_GNU | WINDOWS_MSVC) => CapabilityPreflight::Ready,
         Some(current) => CapabilityPreflight::Unavailable(format!(
-            "required packed-player-host capability is unavailable: wanted the {MACOS} or \
-             {LINUX} platform row; current host is {current}"
+            "required packed-player-host capability is unavailable: wanted the {MACOS}, {LINUX}, \
+             {WINDOWS_GNU} or {WINDOWS_MSVC} platform row; current host is {current}"
         )),
         None => CapabilityPreflight::Unavailable(format!(
-            "required packed-player-host capability is unavailable: wanted the {MACOS} or \
-             {LINUX} platform row; current host is {} {}",
+            "required packed-player-host capability is unavailable: wanted the {MACOS}, {LINUX}, \
+             {WINDOWS_GNU} or {WINDOWS_MSVC} platform row; current host is {} {}",
             std::env::consts::OS,
             std::env::consts::ARCH
         )),

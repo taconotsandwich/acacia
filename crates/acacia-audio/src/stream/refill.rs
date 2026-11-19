@@ -1,48 +1,60 @@
 use std::ops::Range;
 
-use super::decoder::{AudioDecoder, open_decoder};
-use super::set::DECODE_FRAMES;
-use super::source::StreamSource;
+use super::decoder::AudioDecoder;
+use super::decoder::storage::PreparedDecoder;
+use super::source::ReadLimit;
+use super::storage::DecodeInput;
+use crate::AudioError;
 use crate::mixer::diagnostics::AudioDiagnostics;
-use crate::resample::{ResampleSpec, convert_source_format_into};
 use crate::voice::stream::StreamingVoiceProducer;
-use crate::{AudioCodec, AudioError};
+
+mod configure;
+pub(super) use configure::PreparedStreamPolicy;
 
 pub(super) struct DecodedStream {
+    read_limit: ReadLimit,
+    decoded_frames: u64,
+    refill_count: u64,
+    requested_capacity: usize,
+    replacement: Option<crate::voice::stream::resize::PreparedStreamBuffer>,
+    restart: Option<(std::sync::Arc<super::restart::RestartSignal>, u64, u64)>,
+    buffers: crate::StreamBufferOptions,
     producer: StreamingVoiceProducer,
     decoder: Option<Box<dyn AudioDecoder>>,
     looping: bool,
     loop_region: Option<Range<u64>>,
     source_position: u64,
     ended: bool,
-    input: Vec<f32>,
-    output: Vec<f32>,
-    phase_numerator: u64,
-    history: crate::resample::ResampleHistory,
-    resample: crate::resample::ResampleScratch,
+    input: DecodeInput,
 }
 
 impl DecodedStream {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn open(
-        source: StreamSource,
-        codec: AudioCodec,
+        prepared: PreparedDecoder,
         source_rate: u32,
         start_frame: u64,
         looping: bool,
         loop_region: Option<Range<u64>>,
         mut producer: StreamingVoiceProducer,
+        buffers: crate::StreamBufferOptions,
+        input: DecodeInput,
         diagnostics: &AudioDiagnostics,
     ) -> Self {
-        crate::resample::prepare_resampling();
-        let channels = usize::from(producer.channels());
-        let result = open_decoder(codec, source).and_then(|mut decoder| {
-            if decoder.sample_rate() != source_rate || decoder.channels() != producer.channels() {
-                return Err(AudioError::InvalidClipMetadata);
-            }
-            decoder.seek(start_frame)?;
-            Ok(decoder)
-        });
+        producer.set_prebuffer_percent(buffers.prebuffer_percent);
+        let read_limit = prepared.read_limit();
+        let result = prepared
+            .open(buffers.read_chunk_bytes)
+            .and_then(|mut decoder| {
+                if decoder.sample_rate() != source_rate
+                    || producer.sample_rate() != source_rate
+                    || decoder.channels() != producer.channels()
+                {
+                    return Err(AudioError::InvalidClipMetadata);
+                }
+                decoder.seek(start_frame)?;
+                Ok(decoder)
+            });
         let decoder = match result {
             Ok(decoder) => Some(decoder),
             Err(_) => {
@@ -52,17 +64,20 @@ impl DecodedStream {
             }
         };
         Self {
+            read_limit,
+            decoded_frames: 0,
+            refill_count: 0,
+            requested_capacity: producer.capacity_frames(),
+            replacement: None,
+            restart: None,
+            buffers,
             producer,
             decoder,
             looping,
             loop_region,
             source_position: start_frame,
             ended: false,
-            input: Vec::with_capacity((DECODE_FRAMES + 2) * channels),
-            output: Vec::with_capacity(DECODE_FRAMES * channels),
-            phase_numerator: 0,
-            history: Default::default(),
-            resample: Default::default(),
+            input,
         }
     }
 
@@ -72,30 +87,85 @@ impl DecodedStream {
 
     pub(super) fn ready(&self) -> bool {
         self.decoder.is_none()
-            || self.producer.buffered_frames() >= self.producer.capacity_frames().div_ceil(4)
+            || self.ended
+            || self.producer.buffered_frames() >= self.prebuffer_frames()
     }
 
     pub(super) fn finish(&mut self) {
+        self.ended = true;
         self.producer.finish();
-        self.decoder = None;
-        self.input.clear();
+        if self.restart.is_none() {
+            self.decoder = None;
+        }
+        self.input.samples.clear();
     }
 
-    pub(super) fn pump(&mut self, budget: usize) -> Result<usize, AudioError> {
+    pub(super) fn set_restart(
+        &mut self,
+        signal: Option<std::sync::Arc<super::restart::RestartSignal>>,
+        frame: u64,
+    ) {
+        self.restart = signal.map(|signal| {
+            let request = signal.requested();
+            signal.publish(request, self.producer.generation());
+            (signal, request, frame)
+        });
+    }
+
+    fn service_restart(&mut self) -> Result<(), AudioError> {
+        let Some((signal, handled, frame)) = &mut self.restart else {
+            return Ok(());
+        };
+        let requested = signal.requested();
+        if *handled == requested {
+            return Ok(());
+        }
+        let generation = self.producer.flush();
+        self.input.samples.clear();
+        self.source_position = *frame;
+        self.ended = false;
+        let result = self
+            .decoder
+            .as_mut()
+            .ok_or(AudioError::InvalidClipMetadata)
+            .and_then(|decoder| decoder.seek(*frame));
+        *handled = requested;
+        signal.publish(requested, generation);
+        result.map(|_| ())
+    }
+
+    pub(super) fn pump(&mut self, budget: usize, manual: bool) -> Result<usize, AudioError> {
+        self.service_buffers();
+        self.service_restart()?;
+        if self.ended && self.input.samples.is_empty() {
+            return Ok(0);
+        }
+        let target = if manual {
+            self.effective_target_capacity()
+        } else {
+            super::buffers::threshold_frames(
+                self.effective_target_capacity(),
+                self.buffers.refill_percent,
+            )
+        };
+        let needed = target.saturating_sub(self.producer.buffered_frames());
+        if needed == 0 {
+            return Ok(0);
+        }
         let Some(decoder) = self.decoder.as_mut() else {
             return Ok(0);
         };
-        if self.producer.buffered_frames() >= self.producer.capacity_frames().div_ceil(2) {
-            return Ok(0);
-        }
         let channels = usize::from(self.producer.channels());
-        let source_rate = decoder.sample_rate();
-        let output_rate = self.producer.sample_rate();
-        let old_frames = self.input.len() / channels;
-        let requested = DECODE_FRAMES.saturating_sub(old_frames).min(budget);
+        let old_frames = self.input.samples.len() / channels;
+        let requested = (self.buffers.decode_frames as usize)
+            .saturating_sub(old_frames)
+            .min(needed.saturating_sub(old_frames))
+            .min(budget);
         let mut decoded = 0;
         let mut restarted = false;
-        self.input.resize((old_frames + requested) * channels, 0.0);
+        self.input
+            .samples
+            .resize((old_frames + requested) * channels, 0.0);
         while decoded < requested && !self.ended {
             let count = self
                 .loop_region
@@ -111,7 +181,7 @@ impl DecodedStream {
             let frames = if count == 0 {
                 0
             } else {
-                decoder.decode(&mut self.input[start..], count)?
+                decoder.decode(&mut self.input.samples[start..], count)?
             };
             if frames == 0 {
                 let loop_start = self.loop_region.as_ref().map_or(0, |region| region.start);
@@ -124,55 +194,44 @@ impl DecodedStream {
                 break;
             }
             self.source_position = self.source_position.saturating_add(frames as u64);
+            // Exact refill targets may end precisely at EOF. Publish completion
+            // with the final PCM instead of waiting for space for another read.
+            let end = self
+                .loop_region
+                .as_ref()
+                .map(|region| region.end)
+                .or_else(|| decoder.total_frames());
+            if !self.looping && end.is_some_and(|end| self.source_position >= end) {
+                self.ended = true;
+            }
             restarted = false;
             decoded += frames;
         }
-        self.input.truncate((old_frames + decoded) * channels);
-        let available = self.input.len() / channels;
-        let direct = source_rate == output_rate && self.phase_numerator == 0;
-        let usable = if self.ended || direct {
-            available
-        } else {
-            available.saturating_sub(crate::resample::filter_lookahead(
-                source_rate,
-                output_rate,
-                self.phase_numerator as f64 / f64::from(output_rate),
-            ))
-        };
-        let remaining =
-            (usable as u64 * u64::from(output_rate)).saturating_sub(self.phase_numerator);
-        let output_frames = (remaining.div_ceil(u64::from(source_rate)) as usize)
-            .min(DECODE_FRAMES)
-            .min(self.producer.writable_frames());
-        convert_source_format_into(
-            &self.input,
-            ResampleSpec {
-                history: self.history.samples(),
-                input_channels: channels,
-                source_rate,
-                output_rate,
-                source_phase: self.phase_numerator as f64 / f64::from(output_rate),
-                output_channels: channels,
-                max_output_frames: output_frames,
-            },
-            &mut self.output,
-            &mut self.resample,
-        );
-        for sample in &mut self.output {
+        self.input
+            .samples
+            .truncate((old_frames + decoded) * channels);
+        let available = self.input.samples.len() / channels;
+        for sample in &mut self.input.samples {
             if !sample.is_finite() {
                 *sample = 0.0;
             }
         }
-        let written = self.producer.write_interleaved(&self.output);
-        self.phase_numerator += written as u64 * u64::from(source_rate);
-        let consumed = ((self.phase_numerator / u64::from(output_rate)) as usize).min(available);
-        self.history.advance(&self.input, consumed, channels);
-        self.input.copy_within(consumed * channels.., 0);
-        self.input.truncate((available - consumed) * channels);
-        self.phase_numerator -= consumed as u64 * u64::from(output_rate);
-        if self.ended && self.input.is_empty() {
+        let written = self
+            .producer
+            .write_interleaved(&self.input.samples[..available.min(needed) * channels]);
+        self.decoded_frames = self.decoded_frames.saturating_add(decoded as u64);
+        self.refill_count = self.refill_count.saturating_add(u64::from(written > 0));
+        self.input.samples.copy_within(written * channels.., 0);
+        self.input
+            .samples
+            .truncate((available - written) * channels);
+        if self.ended && self.input.samples.is_empty() {
             self.finish();
         }
-        Ok(decoded)
+        Ok(if manual {
+            decoded.max(written.min(budget))
+        } else {
+            decoded
+        })
     }
 }

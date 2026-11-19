@@ -3,11 +3,11 @@ use crate::{
     native::{HostRequest, PresentationOperation},
 };
 use acacia_ui_api::{
-    UiActionBatch, UiActionCursor, UiActionEvent, UiCommandCanvas, UiCommandError,
-    UiCommandFindElement, UiCommandId, UiCommandResultValueData, UiCommandTargetValue,
-    UiDirectResult, UiElementId, UiMessage, UiMessageRootKind, UiMessageWriter,
-    UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiPropertyValue,
-    UiPropertyValueData,
+    UiActionBatch, UiActionCursor, UiActionEvent, UiActionReadErrorData, UiCommandCanvas,
+    UiCommandError, UiCommandFindElement, UiCommandId, UiCommandResultValueData,
+    UiCommandTargetValue, UiDirectResult, UiElementId, UiMessage, UiMessageRootKind,
+    UiMessageWriter, UiPresentationCommand, UiPresentationCommandData, UiPropertyId,
+    UiPropertyValue, UiPropertyValueData,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -15,9 +15,15 @@ use std::{
 };
 
 mod owner;
+mod records;
+mod writes;
 pub(crate) use owner::GuiOwner;
 #[doc(hidden)]
 pub use owner::Surface;
+pub use records::{
+    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord,
+    PresentationValue, StyleValue,
+};
 
 type ClearActions = Rc<dyn Fn() -> Vec<String>>;
 
@@ -26,7 +32,8 @@ type ClearActions = Rc<dyn Fn() -> Vec<String>>;
 pub struct GuiState {
     pub(crate) document: RefCell<Option<String>>,
     pub(crate) canvas: Cell<u64>,
-    pub(crate) cursor: Cell<u64>,
+    /// Where this reader is in its canvas's action stream, once it has read.
+    pub(crate) cursor: Cell<Option<u64>>,
     clear: RefCell<Option<ClearActions>>,
 }
 impl GuiState {
@@ -304,7 +311,66 @@ impl UiPresentation {
     }
 }
 
-pub(crate) fn actions(bytes: &[u8]) -> Result<(u64, Vec<UiAction<'_>>), String> {
+/// Hand a reader the actions it has not had yet, in order, for as long as
+/// `live` holds. Answers what went wrong, for the reader's owner to report.
+pub(crate) fn read_actions(
+    state: &GuiState,
+    read: impl Fn(u64) -> Result<Vec<u8>, String>,
+    live: impl Fn() -> bool,
+    mut deliver: impl FnMut(UiAction<'_>) -> Result<(), String>,
+) -> Vec<String> {
+    let mut failures = Vec::new();
+    let reading: Result<(), String> = (|| {
+        let bytes = unread_actions(state, &read, &mut failures)?;
+        let (cursor, events) = actions(&bytes)?;
+        // The cursor is already past the whole batch, so an action skipped
+        // here is never read again: a failed handler answers for itself only.
+        state.cursor.set(Some(cursor));
+        for action in events {
+            if !live() {
+                break;
+            }
+            failures.extend(deliver(action).err());
+        }
+        Ok(())
+    })();
+    failures.extend(reading.err());
+    failures
+}
+
+/// The read a reader acts on. One the stream outran is told what it lost and
+/// resumes at the oldest action still held. One that has not read yet lost
+/// nothing: what the stream retired was never its own, so it joins at the end.
+fn unread_actions(
+    state: &GuiState,
+    read: &impl Fn(u64) -> Result<Vec<u8>, String>,
+    failures: &mut Vec<String>,
+) -> Result<Vec<u8>, String> {
+    let position = state.cursor.get();
+    let bytes = read(position.unwrap_or(0))?;
+    let (_, batch) = action_batch(&bytes)?;
+    let Some(error) = batch.error.get() else {
+        return Ok(bytes);
+    };
+    match error.data().map_err(|error| error.to_string())? {
+        UiActionReadErrorData::InvalidCursor => failures.push(format!(
+            "The action stream never issued cursor {}",
+            position.unwrap_or(0)
+        )),
+        UiActionReadErrorData::CursorOverrun(overrun) => {
+            if let Some(position) = position {
+                let oldest = overrun.oldest_available.get();
+                failures.push(format!(
+                    "The action stream retired actions {position} to {oldest} before they were read"
+                ));
+                return read(oldest);
+            }
+        }
+    }
+    Ok(bytes)
+}
+
+fn action_batch(bytes: &[u8]) -> Result<(UiMessage<'_>, UiActionBatch), String> {
     let message = UiMessage::parse(bytes).map_err(|error| error.to_string())?;
     if message.header().root_kind != UiMessageRootKind::ActionBatch {
         return Err("Expected an action batch".into());
@@ -312,6 +378,11 @@ pub(crate) fn actions(bytes: &[u8]) -> Result<(u64, Vec<UiAction<'_>>), String> 
     let batch = message
         .root::<UiActionBatch>()
         .map_err(|error| error.to_string())?;
+    Ok((message, batch))
+}
+
+fn actions(bytes: &[u8]) -> Result<(u64, Vec<UiAction<'_>>), String> {
+    let (message, batch) = action_batch(bytes)?;
     let events = message
         .list(batch.events)
         .map_err(|error| error.to_string())?

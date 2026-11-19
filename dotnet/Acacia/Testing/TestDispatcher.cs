@@ -23,16 +23,6 @@ public sealed partial class TestDispatcher
         _cases = cases.ToDictionary(item => item.Descriptor.Id, StringComparer.Ordinal);
     }
 
-    // Browser JSExport marshals the complete UTF8 protocol as a string. Both
-    // transports execute the same request path and retain the same case state.
-    public string DispatchJson(string request)
-    {
-        _response = null;
-        using JsonDocument document = JsonDocument.Parse(request);
-        _response = ExecuteRequest(document.RootElement);
-        return System.Text.Encoding.UTF8.GetString(_response);
-    }
-
     // UTF8 ABI: a nonempty request executes once and replaces the cached response.
     // Return value >= 0 is the required byte length (no trailing NUL). When capacity
     // is insufficient, nothing is copied. Retry with requestPtr=0, requestLen=0 to

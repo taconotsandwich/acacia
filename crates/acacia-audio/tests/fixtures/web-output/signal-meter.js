@@ -10,6 +10,8 @@ class SignalMeter extends AudioWorkletProcessor {
     this.started = false;
     this.peak = 0;
     this.reportFrames = 0;
+    this.crossings = 0;
+    this.energy = 0;
   }
 
   process(inputs, outputs) {
@@ -17,6 +19,8 @@ class SignalMeter extends AudioWorkletProcessor {
     const frames = outputs[0][0].length;
     for (let index = 0; index < frames; index++) {
       const sample = samples?.[index] ?? 0;
+      if (this.previous <= 0 && sample > 0) this.crossings++;
+      this.energy += sample * sample;
       this.peak = Math.max(this.peak, Math.abs(sample));
       if (Math.abs(sample) > 0.000001) this.started = true;
       if (this.started) {
@@ -35,8 +39,12 @@ class SignalMeter extends AudioWorkletProcessor {
     this.reportFrames += frames;
     if (this.reportFrames >= sampleRate / 10) {
       this.port.postMessage({frames:this.frames, silentFrames:this.silentFrames,
-        longestSilence:this.longestSilence, discontinuities:this.discontinuities, peak:this.peak});
+        longestSilence:this.longestSilence, discontinuities:this.discontinuities, peak:this.peak,
+        frequency:this.crossings * sampleRate / this.reportFrames,
+        rms:Math.sqrt(this.energy / this.reportFrames)});
       this.reportFrames = 0;
+      this.crossings = 0;
+      this.energy = 0;
       this.peak = 0;
     }
     // Observe real output PCM while keeping the test destination silent.

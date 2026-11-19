@@ -69,6 +69,8 @@ impl EditorSession {
         selection
     }
 
+    /// Add a track of `type_name` to the selected timeline. A registered track
+    /// becomes the selection: its clips are what the next `+ Clip` is for.
     pub fn timeline_add_track_of_type(&mut self, type_name: &str) -> EditorCommandResult {
         let type_name = type_name.trim();
         if type_name.is_empty() {
@@ -77,11 +79,21 @@ impl EditorSession {
         let Some(view) = self.snapshot().timeline_panel.filter(|view| view.editable) else {
             return timeline_edit_rejected("Select an editable timeline to add a track.");
         };
-        self.timeline_add_track(
+        let result = self.timeline_add_track(
             &view.asset_id,
             &format!("Track {}", view.tracks.len() + 1),
             type_name,
-        )
+        );
+        if result.is_success() && crate::project::timeline_track_is_registered(type_name) {
+            let added = self
+                .snapshot()
+                .timeline_panel
+                .and_then(|view| view.tracks.last().map(|track| track.id.clone()));
+            if let Some(track) = added {
+                self.select_timeline_clip(&track, "");
+            }
+        }
+        result
     }
 
     pub fn timeline_remove_selected_track(&mut self) -> EditorCommandResult {

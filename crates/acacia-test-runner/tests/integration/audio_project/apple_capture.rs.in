@@ -1,0 +1,143 @@
+use super::evidence::failure;
+use acacia_audio::{
+    AudioClipData, AudioClock, AudioInput, AudioInputFormat, AudioInputOptions, AudioInputSession,
+    AudioPcmRead, AudioRecording, AudioRecordingOptions, AudioState,
+};
+use acacia_script_rs::ScriptCtx;
+use acacia_test::native::{Expect, TestContext};
+use acacia_test::TestFailure;
+use serde_json::json;
+
+pub(super) struct AppleCapture {
+    pub session: AudioInputSession,
+    format: AudioInputFormat,
+    recording: Option<AudioRecording>,
+    last: Option<AudioPcmRead>,
+    frames: usize,
+    discontinuities: usize,
+}
+
+impl AppleCapture {
+    pub fn open(cx: &mut ScriptCtx<'_>) -> Result<Self, TestFailure> {
+        let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
+        let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+        let session = cx
+            .resource_mut::<AudioInput>()
+            .unwrap()
+            .open(
+                &AudioInputOptions {
+                    channels: 1,
+                    sample_rate: Some(48000),
+                    ..Default::default()
+                },
+                &clock,
+                &memory,
+            )
+            .map_err(failure)?;
+        let format = session
+            .format()
+            .ok_or_else(|| failure("capture format is missing"))?;
+        Expect::equal(1, format.channels)?;
+        Expect::equal(48000, format.sample_rate)?;
+        let recording = Some(
+            session
+                .start_recording(AudioRecordingOptions { max_frames: 16000 })
+                .map_err(failure)?,
+        );
+        Ok(Self {
+            session,
+            format,
+            recording,
+            last: None,
+            frames: 0,
+            discontinuities: 0,
+        })
+    }
+
+    pub fn drain(&mut self) -> Result<(), TestFailure> {
+        let mut pcm = [0.0; 1024];
+        for _ in 0..32 {
+            let read = self.session.read(&mut pcm).map_err(failure)?;
+            if read.frames == 0 {
+                break;
+            }
+            Expect::equal(48000, read.dsp_sample_rate)?;
+            Expect::is_true(pcm[..read.frames].iter().all(|sample| sample.is_finite()))?;
+            if let Some(previous) = self.last {
+                let source_frames = previous.frames as u64
+                    * u64::from(self.format.capture_sample_rate)
+                    / u64::from(self.format.sample_rate);
+                Expect::is_true(read.source_frame >= previous.source_frame + source_frames)?;
+                Expect::is_true(read.host_time_nanos >= previous.host_time_nanos)?;
+            }
+            self.frames += read.frames;
+            self.discontinuities += usize::from(read.discontinuous);
+            self.last = Some(read);
+        }
+        Ok(())
+    }
+
+    pub fn ready(&self, after: u64) -> bool {
+        self.session.is_capturing()
+            && !self.session.is_suspended()
+            && self.session.error().is_none()
+            && self
+                .last
+                .is_some_and(|read| read.source_frame >= after + 512)
+    }
+
+    pub fn recording_ready(&self) -> bool {
+        self.recording
+            .as_ref()
+            .is_some_and(|recording| recording.status().frames >= 2048)
+    }
+
+    pub fn finish_recording(&mut self, test: &mut TestContext) -> Result<(), TestFailure> {
+        let take = self
+            .recording
+            .take()
+            .ok_or_else(|| failure("capture take is missing"))?
+            .finish();
+        Expect::is_true(take.status.finished && take.status.frames >= 2048)?;
+        Expect::equal(0, take.status.dropped_frames)?;
+        let AudioClipData::Buffer(samples) = &take.clip.data else {
+            return Err(failure("capture take is not PCM"));
+        };
+        Expect::equal(
+            take.status.frames as usize * usize::from(self.format.capture_channels),
+            samples.len(),
+        )?;
+        Expect::is_true(samples.iter().all(|sample| sample.is_finite()))?;
+        test.observe("input_recording", json!({"frames": take.status.frames,
+            "channels": self.format.capture_channels, "sample_rate": self.format.capture_sample_rate,
+            "dropped_frames": take.status.dropped_frames, "finished": take.status.finished}))
+    }
+
+    pub fn observe(&self, test: &mut TestContext, phase: &str) -> Result<(), TestFailure> {
+        let last = self
+            .last
+            .ok_or_else(|| failure("capture never delivered PCM"))?;
+        if cfg!(target_os = "ios") {
+            use acacia_audio::{AudioInputProcessingState as State, AudioInputProcessingStatus};
+            Expect::equal(
+                Some(AudioInputProcessingStatus {
+                    echo_cancellation: State::Disabled,
+                    noise_suppression: State::Disabled,
+                    automatic_gain_control: State::Disabled,
+                }),
+                self.session.processing_status(),
+            )?;
+        }
+        test.observe("input", json!({"phase": phase, "format": self.session.format(),
+            "frames": self.frames, "source_frame": last.source_frame, "host_time_nanos": last.host_time_nanos,
+            "dsp_sample": last.dsp_sample, "discontinuities": self.discontinuities,
+            "diagnostics": self.session.diagnostics(), "suspended": self.session.is_suspended(),
+            "raw_processing_verified": cfg!(target_os = "ios")}))
+    }
+
+    pub fn stop(&mut self) -> Result<(), TestFailure> {
+        self.recording = None;
+        self.session.stop();
+        Expect::is_true(!self.session.is_capturing() && self.session.format().is_none())
+    }
+}

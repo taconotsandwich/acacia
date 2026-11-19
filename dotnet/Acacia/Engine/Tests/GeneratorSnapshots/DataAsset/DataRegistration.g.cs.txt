@@ -20,7 +20,7 @@ namespace Acacia.Engine
         internal static void RegisterAll()
         {
             RegisterManagedTypes();
-            ScriptRuntime.RegisterDataType(0xE3008782672BD30BUL, "SnapshotData.WeaponData");
+            ScriptRuntime.RegisterDataType(0xE3008782672BD30BUL, "WeaponData");
         }
 
         private static void RegisterManagedTypes()

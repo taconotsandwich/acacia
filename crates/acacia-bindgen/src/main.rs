@@ -229,7 +229,7 @@ fn load_timeline(input_path: &Path) -> TimelineApi {
 }
 
 /// The Rust outputs, by file name, in the order `--rust-out` writes them.
-fn rust_outputs(model: &ApiModel) -> [(&'static str, String); 7] {
+fn rust_outputs(model: &ApiModel) -> Vec<(String, String)> {
     use acacia_bindgen::emit_rust;
     [
         (
@@ -255,6 +255,10 @@ fn rust_outputs(model: &ApiModel) -> [(&'static str, String); 7] {
             acacia_bindgen::emit_material::rust_slots(model),
         ),
     ]
+    .into_iter()
+    .map(|(name, content)| (name.to_owned(), content))
+    .chain(emit_rust::emit_rust_ffi_modules(model))
+    .collect()
 }
 
 /// The C# outputs for a `--csharp-out` folder, relative to it, in write order:

@@ -3,6 +3,9 @@ use std::sync::Arc;
 #[path = "monitor/timing.rs"]
 mod timing;
 
+#[path = "monitor/cues.rs"]
+mod cues;
+
 use crate::{
     AudioClip, AudioCommand, AudioConfig, AudioState, Fade, MixerEngine, PlayOptions,
     PlaybackState, VoiceId, VoiceMonitor, VoiceStart, VoiceState,
@@ -34,7 +37,7 @@ fn scheduled_completion_reports_actual_samples_within_a_callback() {
         1,
         5,
         VoiceStart {
-            start_at: Some(3),
+            start_at: Some((3).into()),
             ..Default::default()
         },
     );
@@ -76,6 +79,7 @@ fn completion_frees_game_side_capacity_and_retained_monitor_survives() {
 fn stop_pause_eviction_and_rejection_have_distinct_states() {
     let config = AudioConfig {
         physical_voices: 1,
+        virtual_voices: 1,
         ..Default::default()
     };
     let mut engine = MixerEngine::new_from_config(&config);
@@ -173,7 +177,7 @@ fn generation_reset_retires_active_and_scheduled_voices() {
         2,
         20,
         VoiceStart {
-            start_at: Some(100),
+            start_at: Some((100).into()),
             ..Default::default()
         },
     );

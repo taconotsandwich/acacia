@@ -189,6 +189,15 @@ pub(crate) fn complete_window_close(
     invoke_startup_string("CompleteStartupWindowClose", &json)
 }
 
+pub(crate) fn window_asset_opened(
+    window_id: &str,
+    asset: &str,
+    path: &str,
+) -> Result<(), ManagedEditorInvokeError> {
+    let json = serde_json::json!({ "id": window_id, "asset": asset, "path": path }).to_string();
+    invoke_startup_string("OpenStartupWindowAsset", &json)
+}
+
 pub(crate) fn set_window_visibility(ids: &[String]) -> Result<(), ManagedEditorInvokeError> {
     let json = serde_json::to_string(ids).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     invoke_startup_string("SetStartupWindowVisibility", &json)
@@ -311,6 +320,12 @@ pub fn run_asset_postprocessors(
     changes_json: &str,
 ) -> Result<Vec<String>, ManagedEditorInvokeError> {
     invoke_startup_json("RunStartupAssetPostprocessors", changes_json)
+}
+
+/// Run one asset preview operation on the provider it names. The reply is the
+/// provider's answer, or an `error` field with why it has none.
+pub fn call_asset_preview(call_json: &str) -> Result<serde_json::Value, ManagedEditorInvokeError> {
+    invoke_startup_json("RunStartupAssetPreview", call_json)
 }
 
 /// Call a startup entry that takes one string and returns JSON.

@@ -60,6 +60,7 @@ internal static partial class GameplayAssemblyLoader
     internal static void Shutdown()
     {
         ReleaseGameplayAssembly();
+        DataBridge.ClearCache();
         _assemblyPath = null;
         ScriptRuntime.ClearFieldMapCandidatePaths();
     }

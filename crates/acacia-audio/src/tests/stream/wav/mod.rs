@@ -3,6 +3,9 @@ use crate::AudioClipLoadType;
 use crate::stream::decoder::AudioDecoder;
 use crate::stream::imported::write_imported_audio_header;
 
+#[path = "format.rs"]
+mod format;
+
 fn generate_wav_bytes(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8> {
     let spec = hound::WavSpec {
         channels,
@@ -64,6 +67,7 @@ fn wav_loader_reads_imported_streaming_metadata() {
         2,
         512,
         source.len(),
+        None,
         &mut bytes,
     )
     .unwrap();
@@ -85,6 +89,36 @@ fn wav_loader_reads_imported_streaming_metadata() {
             assert_eq!(encoded.unwrap().as_ref(), source.as_slice());
         }
         crate::AudioClipData::Buffer(_) => panic!("expected streaming data"),
+    }
+}
+
+#[test]
+fn wav_import_retains_soundfield_format_for_buffered_and_encoded_streaming_clips() {
+    for load_type in [AudioClipLoadType::Buffer, AudioClipLoadType::Streaming] {
+        for format in [crate::AmbisonicFormat::Ambix, crate::AmbisonicFormat::Fuma] {
+            let source = generate_wav_bytes(48_000, 4, 128);
+            let mut imported = Vec::new();
+            write_imported_audio_header(
+                AudioCodec::Wav,
+                load_type,
+                48_000,
+                4,
+                128,
+                source.len(),
+                Some(format),
+                &mut imported,
+            )
+            .unwrap();
+            imported.extend(source);
+            let mut ctx = LoadContext::new(acacia_core::AssetId::new());
+            let clip = WavLoader.load(&imported, &mut ctx).unwrap();
+            assert_eq!(clip.ambisonic_format(), Some(format));
+            assert_eq!(clip.load_type, load_type);
+            assert_eq!(
+                clip.speaker_layout().unwrap(),
+                crate::SpeakerLayout::discrete(4).unwrap()
+            );
+        }
     }
 }
 

@@ -1,13 +1,18 @@
 use super::decoder::AudioDecoder;
-use super::source::{StreamReader, StreamSource};
-use super::{decode_error, load_clip};
+use super::load_clip;
+use super::source::{DecoderSource, ReadLimit, StreamReader, StreamSource};
+use super::wav_format::{WavFormat, io_error};
 use crate::error::AudioError;
 use crate::{AudioClip, AudioCodec};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
+use std::io::{Read, Seek, SeekFrom};
 use std::sync::Arc;
 
 pub struct WavDecoder {
-    reader: hound::WavReader<StreamReader>,
+    reader: StreamReader,
+    format: WavFormat,
+    data_start: u64,
+    position: u64,
     total_frames: u64,
 }
 impl WavDecoder {
@@ -15,70 +20,59 @@ impl WavDecoder {
         Self::from_source(StreamSource::Bytes(Arc::from(bytes)))
     }
     pub fn from_source(source: StreamSource) -> Result<Self, AudioError> {
-        let reader = hound::WavReader::new(source.open()?)
-            .map_err(|error| AudioError::Decode(error.to_string()))?;
-        let spec = reader.spec();
-        if spec.channels == 0 || spec.channels > 8 || spec.sample_rate == 0 {
-            return Err(decode_error(
-                "WAV channel count or sample rate is out of range",
-            ));
-        }
-        if !(1..=32).contains(&spec.bits_per_sample) {
-            return Err(decode_error("WAV bit depth is out of range"));
-        }
-        let total_frames = u64::from(reader.duration());
+        Self::from_configured_source(DecoderSource::new(source, ReadLimit::default()))
+    }
+
+    pub(crate) fn from_configured_source(source: DecoderSource) -> Result<Self, AudioError> {
+        let mut reader = source.open()?;
+        let (format, data_start, total_frames) = WavFormat::read(&mut reader)?;
+        source.validate_format(format.sample_rate, format.channels)?;
         Ok(Self {
             reader,
+            format,
+            data_start,
+            position: 0,
             total_frames,
         })
     }
 }
 impl AudioDecoder for WavDecoder {
     fn decode(&mut self, output: &mut [f32], max_frames: usize) -> Result<usize, AudioError> {
-        let spec = self.reader.spec();
-        let channels = usize::from(spec.channels);
-        let samples = max_frames.min(output.len() / channels) * channels;
-        let mut written = 0;
-        match spec.sample_format {
-            hound::SampleFormat::Float => {
-                for (target, sample) in output[..samples]
-                    .iter_mut()
-                    .zip(self.reader.samples::<f32>())
-                {
-                    let sample = sample.map_err(|error| AudioError::Decode(error.to_string()))?;
-                    *target = if sample.is_finite() { sample } else { 0.0 };
-                    written += 1;
-                }
-            }
-            hound::SampleFormat::Int => {
-                let scale = (1u64 << (spec.bits_per_sample - 1)) as f32;
-                for (target, sample) in output[..samples]
-                    .iter_mut()
-                    .zip(self.reader.samples::<i32>())
-                {
-                    let sample = sample.map_err(|error| AudioError::Decode(error.to_string()))?;
-                    *target = sample as f32 / scale;
-                    written += 1;
-                }
+        let channels = usize::from(self.format.channels);
+        let frames = max_frames
+            .min(output.len() / channels)
+            .min((self.total_frames - self.position) as usize);
+        let samples = frames * channels;
+        let width = self.format.bytes_per_sample;
+        let mut bytes = [0u8; 4096];
+        for output in output[..samples].chunks_mut(bytes.len() / width) {
+            let input = &mut bytes[..output.len() * width];
+            self.reader.read_exact(input).map_err(io_error)?;
+            for (out, sample) in output.iter_mut().zip(input.chunks_exact(width)) {
+                *out = self.format.sample(sample);
             }
         }
-        Ok(written / channels)
+        self.position += frames as u64;
+        Ok(frames)
     }
     fn seek(&mut self, sample_position: u64) -> Result<u64, AudioError> {
         let position = sample_position.min(self.total_frames);
+        let offset = self.data_start
+            + position * u64::from(self.format.channels) * self.format.bytes_per_sample as u64;
         self.reader
-            .seek(position as u32)
-            .map_err(|error| AudioError::Decode(error.to_string()))?;
+            .seek(SeekFrom::Start(offset))
+            .map_err(io_error)?;
+        self.position = position;
         Ok(position)
     }
     fn total_frames(&self) -> Option<u64> {
         Some(self.total_frames)
     }
     fn sample_rate(&self) -> u32 {
-        self.reader.spec().sample_rate
+        self.format.sample_rate
     }
     fn channels(&self) -> u16 {
-        self.reader.spec().channels
+        self.format.channels
     }
 }
 

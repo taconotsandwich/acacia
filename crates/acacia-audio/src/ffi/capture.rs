@@ -1,0 +1,190 @@
+//! The capture exports: the managed twin of bus capture to WAV on
+//! `AudioMixer`.
+
+#[cfg(feature = "wav")]
+use acacia_scripting_core::abi;
+use acacia_scripting_core::abi::Out;
+#[cfg(feature = "wav")]
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{FfiAudioCaptureStatus, StatusCode};
+
+#[cfg(feature = "wav")]
+use super::mixer;
+use super::{FFI_ERROR_BOOL, value};
+#[cfg(feature = "wav")]
+use crate::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, BusId};
+
+#[cfg(not(feature = "wav"))]
+fn disabled() -> StatusCode {
+    value::invalid("bus capture requires the audio_wav build feature")
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_set_capture_paused(bus: u32, paused: u8) -> StatusCode {
+    #[cfg(feature = "wav")]
+    {
+        if paused > 1 {
+            return value::invalid("capture paused must be 0 or 1");
+        }
+        mixer::mutate(|mixer| mixer.set_capture_paused(BusId(bus), paused != 0))
+    }
+    #[cfg(not(feature = "wav"))]
+    {
+        let _ = (bus, paused);
+        disabled()
+    }
+}
+
+/// Write the bus's post-fader output to a WAV file at `path`, closing a
+/// capture already running there. `format` is Int16 0 or Float32 1.
+///
+/// # Safety
+/// `path` must be null or point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_mixer_start_capture(
+    bus: u32,
+    path: *const u8,
+    len: i32,
+    format: u8,
+    buffer_ms: u32,
+) -> StatusCode {
+    #[cfg(feature = "wav")]
+    {
+        let format = match format {
+            0 => AudioCaptureFormat::Int16,
+            1 => AudioCaptureFormat::Float32,
+            _ => return value::invalid("audio capture format must be 0 or 1"),
+        };
+        // SAFETY: the caller passes `path` as null or readable for `len`
+        // bytes, as this export's contract states.
+        let path = match value::name("path", unsafe { abi::utf8(path, len) }) {
+            Ok(path) => path,
+            Err(status) => return status,
+        };
+        let options = AudioCaptureOptions { format, buffer_ms };
+        mixer::mutate(|mixer| mixer.start_capture(BusId(bus), path, &options))
+    }
+    #[cfg(not(feature = "wav"))]
+    {
+        let _ = (bus, path, len, format, buffer_ms);
+        disabled()
+    }
+}
+
+/// Close the bus's file and write where the capture ended to `out`: 1
+/// written, 0 when no capture ran on the bus, -1 on failure. When the
+/// writer failed, `has_error` is set and its message waits in the last
+/// error, since the mixer no longer holds it.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_stop_capture(
+    bus: u32,
+    out: Out<'_, FfiAudioCaptureStatus>,
+) -> i32 {
+    #[cfg(feature = "wav")]
+    {
+        // Checked first: a stopped capture cannot be stopped again to
+        // fetch the status a null pointer lost.
+        let Ok(out) = value::output(out) else {
+            return -1;
+        };
+        let result = mixer::change(|mixer| mixer.stop_capture(BusId(bus))).map(|status| {
+            status.map(|status| {
+                if let Some(error) = &status.error {
+                    set_last_error(error);
+                }
+                ffi_status(&status)
+            })
+        });
+        value::write_optional(out, result)
+    }
+    #[cfg(not(feature = "wav"))]
+    {
+        let _ = (bus, out);
+        disabled();
+        -1
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_is_capture_running(bus: u32) -> u8 {
+    #[cfg(feature = "wav")]
+    {
+        mixer::read(|mixer| Ok(u8::from(mixer.capture_running(BusId(bus)))))
+            .unwrap_or(FFI_ERROR_BOOL)
+    }
+    #[cfg(not(feature = "wav"))]
+    {
+        let _ = bus;
+        disabled();
+        FFI_ERROR_BOOL
+    }
+}
+
+/// Where the bus's capture stands: 1 written, 0 without a capture, -1 on
+/// failure. The error of a failed writer reads through
+/// `acacia_audio_mixer_get_capture_error`.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_get_capture_status(
+    bus: u32,
+    out: Out<'_, FfiAudioCaptureStatus>,
+) -> i32 {
+    #[cfg(feature = "wav")]
+    {
+        let status = mixer::read(|mixer| Ok(mixer.capture_status(BusId(bus))));
+        value::write_optional(out, status.map(|status| status.as_ref().map(ffi_status)))
+    }
+    #[cfg(not(feature = "wav"))]
+    {
+        let _ = (bus, out);
+        disabled();
+        -1
+    }
+}
+
+/// The message of the error that ended the bus's capture early, through
+/// the two-call text protocol; empty without one or without a capture.
+///
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_mixer_get_capture_error(
+    bus: u32,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
+    #[cfg(feature = "wav")]
+    {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        mixer::read(|mixer| {
+            let error = mixer
+                .capture_status(BusId(bus))
+                .and_then(|status| status.error)
+                .unwrap_or_default();
+            Ok(value::copy_text(&error, out))
+        })
+        .unwrap_or(-1)
+    }
+    #[cfg(not(feature = "wav"))]
+    {
+        let _ = (bus, out, capacity);
+        disabled();
+        -1
+    }
+}
+
+#[cfg(feature = "wav")]
+pub(super) fn ffi_status(status: &AudioCaptureStatus) -> FfiAudioCaptureStatus {
+    FfiAudioCaptureStatus {
+        frames: status.frames,
+        dropped_frames: status.dropped_frames,
+        finished: u8::from(status.finished),
+        has_error: u8::from(status.error.is_some()),
+        paused: u8::from(status.paused),
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/ffi_capture.rs"]
+mod tests;

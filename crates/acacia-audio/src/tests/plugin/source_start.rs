@@ -27,6 +27,78 @@ fn loaded() -> Handle<AudioClip> {
 }
 
 #[test]
+fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
+    for dimension in [2, 3] {
+        let (mut app, rx) = setup(8);
+        app.world
+            .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+        app.world
+            .register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+        let handle = Handle::new(AssetId::new());
+        handle.set_loading();
+        handle.set_loaded(
+            AudioClip::buffered(vec![0.25; 128].into(), 48_000, 4, 32, 0.0)
+                .with_ambisonic_format(Some(crate::AmbisonicFormat::Ambix))
+                .unwrap(),
+        );
+        let entity = app.world.spawn();
+        let position = glam::Vec3::new(3.0, 4.0, 0.0);
+        let rotation = if dimension == 3 {
+            glam::Quat::from_rotation_y(0.5)
+        } else {
+            glam::Quat::from_rotation_z(0.5)
+        };
+        let settings = AudioSourceSettings {
+            sound: Some(handle),
+            play_on_start: true,
+            cone: Some(crate::DirectionalCone::default()),
+            ..Default::default()
+        };
+        if dimension == 3 {
+            app.world.add_component(entity, AudioSource3D { settings });
+            app.world.add_component(
+                entity,
+                acacia_ecs::GlobalTransform3D {
+                    position,
+                    rotation,
+                    ..Default::default()
+                },
+            );
+        } else {
+            app.world.add_component(entity, AudioSource2D { settings });
+            app.world.add_component(
+                entity,
+                acacia_ecs::GlobalTransform2D {
+                    position: position.truncate(),
+                    rotation: 0.5,
+                    ..Default::default()
+                },
+            );
+        }
+        app.run_once();
+        let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
+            panic!("source start")
+        };
+        assert!(
+            start
+                .ambisonic
+                .unwrap()
+                .source_rotation
+                .abs_diff_eq(rotation, 1e-6)
+        );
+        let spatial = start.spatial.unwrap();
+        assert_eq!(spatial.position, position);
+        let forward = rotation
+            * if dimension == 3 {
+                glam::Vec3::Z
+            } else {
+                glam::Vec3::Y
+            };
+        assert!(spatial.cone.unwrap().forward.abs_diff_eq(forward, 1e-6));
+    }
+}
+
+#[test]
 fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     let (mut app, rx) = setup(8);
     let handle = Handle::new(AssetId::new());
@@ -37,9 +109,18 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         AudioSource3D {
             settings: AudioSourceSettings {
                 sound: Some(handle.clone()),
+                listeners: crate::ListenerSelection {
+                    mask: 0x80,
+                    blend: crate::ListenerBlend::Weighted,
+                },
                 play_on_start: true,
                 volume: 0.3,
-                pitch: 1.5,
+                playback_rate: 1.5,
+                time_stretch: crate::TimeStretchOptions {
+                    tempo: 0.75,
+                    transpose_semitones: 7.0,
+                    quality: crate::TimeStretchQuality::LowLatency,
+                },
                 pan: -0.25,
                 loop_enabled: true,
                 min_distance: 3.0,
@@ -59,8 +140,26 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     else {
         panic!("play command")
     };
-    assert_eq!((start.volume, start.pitch, start.pan), (0.3, 1.5, -0.25));
+    assert_eq!(
+        (start.volume, start.playback_rate, start.pan),
+        (0.3, 1.5, -0.25)
+    );
     assert!(start.looping);
+    assert_eq!(
+        start.listeners,
+        crate::ListenerSelection {
+            mask: 0x80,
+            blend: crate::ListenerBlend::Weighted
+        }
+    );
+    assert_eq!(
+        start.time_stretch.as_ref().unwrap().options,
+        crate::TimeStretchOptions {
+            tempo: 0.75,
+            transpose_semitones: 7.0,
+            quality: crate::TimeStretchQuality::LowLatency,
+        }
+    );
     let spatial = start.spatial.unwrap();
     assert_eq!((spatial.min_distance, spatial.max_distance), (3.0, 42.0));
     assert_eq!(

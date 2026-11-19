@@ -1,0 +1,66 @@
+<html>
+  <head>
+    <style>
+      #audition-surface { position: relative; flex-shrink: 0; width: 640px; height: 160px; overflow: hidden; background-color: #101010; }
+      #audition-selection { position: absolute; left: 0; top: 0; width: 640px; height: 160px; color: #5a8ab8; pointer-events: none; }
+      #audition-wave { position: absolute; left: 0; top: 0; width: 640px; height: 160px; color: #9fd0ff; pointer-events: none; }
+      #audition-playhead { position: absolute; left: 0; top: 0; width: 640px; height: 160px; color: #ffcc00; pointer-events: none; }
+      .audition-row { display: flex; flex-direction: row; flex-shrink: 0; }
+      .audition-field { flex-shrink: 0; width: 80px; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-clip-audition">
+      <label id="audition-clip" data-bind-text="audition-clip"></label>
+      <label id="audition-format" data-bind-text="audition-format"></label>
+      <label id="audition-position" data-bind-text="audition-position"></label>
+      <label id="audition-message" data-bind-text="audition-message"></label>
+      <div id="audition-surface">
+        <vector-path id="audition-selection" data-bind-path="audition-selection"></vector-path>
+        <vector-path id="audition-wave" data-bind-path="audition-wave"></vector-path>
+        <vector-path id="audition-playhead" data-bind-path="audition-playhead"></vector-path>
+      </div>
+      <div class="audition-row">
+        <button id="audition-play">Play</button>
+        <button id="audition-pause">Pause</button>
+        <button id="audition-stop">Stop</button>
+        <button id="audition-loop">Loop</button>
+      </div>
+      <div class="audition-row">
+        <button id="audition-zoom-in">Zoom In</button>
+        <button id="audition-zoom-out">Zoom Out</button>
+        <button id="audition-fit">Fit</button>
+        <button id="audition-earlier">Earlier</button>
+        <button id="audition-later">Later</button>
+        <button id="audition-channel">Channel</button>
+        <label id="audition-channel-shown" data-bind-text="audition-channel-shown"></label>
+      </div>
+      <div class="audition-row">
+        <label>Seek (seconds)</label>
+        <input id="audition-seek-at" class="audition-field" />
+        <button id="audition-seek">Seek</button>
+      </div>
+      <div class="audition-row">
+        <label>Selection (seconds)</label>
+        <input id="audition-from" class="audition-field" />
+        <input id="audition-to" class="audition-field" />
+        <button id="audition-select">Select</button>
+        <button id="audition-select-all">Select All</button>
+      </div>
+      <div class="audition-row">
+        <label>Playback Rate</label>
+        <input id="audition-rate-value" class="audition-field" />
+        <button id="audition-rate">Set Rate</button>
+      </div>
+      <div class="audition-row">
+        <label>Tempo</label>
+        <input id="audition-tempo" class="audition-field" />
+        <label>Transpose (semitones)</label>
+        <input id="audition-transpose" class="audition-field" />
+        <button id="audition-quality">Quality</button>
+        <label id="audition-quality-shown" data-bind-text="audition-quality-shown"></label>
+        <button id="audition-stretch">Set Time Stretch</button>
+      </div>
+    </div>
+  </body>
+</html>

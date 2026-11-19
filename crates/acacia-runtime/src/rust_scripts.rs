@@ -445,7 +445,11 @@ mod wiring {
             resources.register::<acacia_audio::BeatClock>();
             resources.register::<acacia_audio::AudioClock>();
             resources.register::<acacia_audio::AudioConfig>();
+            resources.register::<acacia_audio::AudioInput>();
+            resources.register::<acacia_audio::AudioDevices>();
         }
+        #[cfg(feature = "acacia-video")]
+        resources.register::<acacia_video::VideoState>();
         resources
     }
 

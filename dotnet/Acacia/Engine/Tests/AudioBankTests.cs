@@ -1,0 +1,98 @@
+using System.Runtime.InteropServices;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public sealed class AudioBankTests
+{
+    [Fact]
+    public void SampleMemoryFieldsAndOwnedClipPayloadSizesCrossTheNativeBoundary()
+    {
+        Assert.Equal(40, Marshal.SizeOf<FfiAudioSampleMemory>());
+        Assert.Equal(24, Marshal.SizeOf<FfiAudioBankInfo>());
+        var memory = AudioSampleMemory.FromNative(new() {
+            LimitBytes = 1024, PcmBytes = 128, EncodedBytes = 64, PeakBytes = 256, RejectedAllocations = 2,
+        });
+        Assert.Equal(192UL, memory.ResidentBytes);
+        Assert.Equal(1024UL, memory.LimitBytes);
+        Assert.Equal(256UL, memory.PeakBytes);
+        Assert.Equal(2UL, memory.RejectedAllocations);
+        using var handle = AudioClipAsset.Buffered([0.25f, -0.25f], 48_000, 1);
+        Assert.Equal(8UL, handle.Asset.SampleBytes);
+        var clip = handle.Asset;
+        handle.Dispose();
+        Assert.Throws<InvalidOperationException>(() => clip.SampleBytes);
+    }
+
+    [Fact]
+    public void BankEntryPointsRejectInvalidNamesHandlesAndLoadOptions()
+    {
+        Assert.Throws<ArgumentException>(() => AudioBanks.Create(""));
+        Assert.Throws<ArgumentException>(() => AudioBanks.Create("a\nb"));
+        Assert.Throws<ArgumentException>(() => AudioBanks.Create(new string('x', 257)));
+        Assert.Throws<InvalidOperationException>(() => default(AudioBank).Unload());
+        Assert.Throws<InvalidOperationException>(() => default(AudioBank).Retain());
+        var bank = new AudioBank(123);
+        Assert.Throws<ArgumentOutOfRangeException>(() => bank.LoadClip("tone", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Buffer, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bank.LoadClip("tone", "tone.wav", new((AudioCodec)99, AudioClipLoadType.Streaming, 0)));
+        Assert.Throws<ArgumentException>(() => bank.LoadClip("tone", ReadOnlySpan<byte>.Empty, new(AudioCodec.Wav, AudioClipLoadType.Streaming, 0)));
+        Assert.Throws<ArgumentException>(() => bank.Asset<AudioClipAsset>("a\0b"));
+        Assert.Throws<ArgumentNullException>(() => bank.Insert("tone", null!));
+    }
+
+    [Fact]
+    public void LanguageDocumentsAreNamedByTheNativeBankKind()
+    {
+        Assert.Equal((byte)4, (byte)AudioBankAssetKind.LanguageVariants);
+        var bank = new AudioBank(1);
+        Assert.Throws<InvalidOperationException>(() => bank.Asset<AudioLanguageVariantsAsset>("line"));
+        Assert.Throws<InvalidOperationException>(() => bank.Insert("line", new AudioLanguageVariantsAsset(AssetId.New(), ulong.MaxValue)));
+    }
+
+    [Fact]
+    public void BankOperationsReportUnavailableRuntimeThroughTheNativeBindings()
+    {
+        Assert.Throws<InvalidOperationException>(() => AudioMemory.FromRuntime());
+        Assert.Throws<InvalidOperationException>(() => AudioBanks.Create("music"));
+        Assert.Throws<InvalidOperationException>(() => AudioBanks.List());
+        Assert.Throws<InvalidOperationException>(() => AudioBanks.Trim(0));
+        var bank = new AudioBank(1);
+        Assert.Throws<InvalidOperationException>(() => bank.Name);
+        Assert.Throws<InvalidOperationException>(() => bank.AssetCount);
+        Assert.Throws<InvalidOperationException>(() => bank.ResidencyLeases);
+        Assert.Throws<InvalidOperationException>(() => bank.Unloading);
+        Assert.Throws<InvalidOperationException>(() => bank.Retain());
+        Assert.Throws<InvalidOperationException>(() => bank.Pinned);
+        Assert.Throws<InvalidOperationException>(() => bank.Pinned = false);
+        Assert.Throws<InvalidOperationException>(() => bank.AssetNames);
+        Assert.Throws<InvalidOperationException>(() => bank.Asset<AudioClipAsset>("tone"));
+        Assert.Throws<InvalidOperationException>(() => bank.RemoveAsset("tone"));
+        Assert.Throws<InvalidOperationException>(() => bank.AssetReference("tone"));
+        Assert.Throws<InvalidOperationException>(() => bank.Unload());
+        using var clip = AudioClipAsset.Buffered([0.25f], 48_000, 1);
+        Assert.Throws<InvalidOperationException>(() => bank.Insert("tone", clip.Asset));
+        Assert.Throws<InvalidOperationException>(() => bank.LoadClip("tone", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Buffer, 4)));
+        Assert.Throws<InvalidOperationException>(() => bank.LoadClip("tone", new byte[] { 1 }, new(AudioCodec.Wav, AudioClipLoadType.Buffer, 4)));
+    }
+
+    [Fact]
+    public async Task IndependentMemoryBudgetsCanMoveBetweenThreadsAndReleaseWithoutAWorld()
+    {
+        using var memory = AudioMemory.Create();
+        using var separate = AudioMemory.Create();
+        Assert.Throws<ArgumentOutOfRangeException>(() => memory.Usage((AudioMemoryCategory)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => memory.SetLimit(1, (AudioMemoryCategory)255));
+        Assert.Equal(0UL, memory.Samples.ResidentBytes);
+        await Task.Run(() => {
+            memory.SetLimit(1024);
+            memory.SetLimit(512, AudioMemoryCategory.Analysis);
+        });
+        Assert.Equal(1024UL, memory.Usage().LimitBytes);
+        Assert.Equal(512UL, memory.Usage(AudioMemoryCategory.Analysis).LimitBytes);
+        Assert.Equal(ulong.MaxValue, separate.Usage().LimitBytes);
+        memory.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => memory.Usage());
+        Assert.Throws<ObjectDisposedException>(() => memory.Samples);
+        Assert.Throws<ObjectDisposedException>(() => memory.SetLimit(1));
+    }
+}

@@ -120,13 +120,13 @@ fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
         assert_eq!((vca, volume, fade), (0, 0.5, Fade::ease_out(0.2)));
         let blank_meter = FfiAudioBusMeter {
             channels: u32::MAX,
-            peak: [1.0; 8],
-            rms: [1.0; 8],
+            peak: [1.0; 64],
+            rms: [1.0; 64],
         };
         let (status, meter) = kept(blank_meter, |out| acacia_audio_mixer_get_bus_meter(42, out));
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(meter.peak, [0.0; 8]);
-        assert_eq!(meter.rms, [0.0; 8]);
+        assert_eq!(meter.peak, [0.0; 64]);
+        assert_eq!(meter.rms, [0.0; 64]);
         assert_eq!(
             kept(blank_meter, |out| acacia_audio_mixer_get_bus_meter(1, out)).0,
             StatusCode::InvalidArgument

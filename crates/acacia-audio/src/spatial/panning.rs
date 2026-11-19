@@ -8,7 +8,8 @@ pub fn constant_power_pan(angle: f32) -> (f32, f32) {
     let normalized = (angle + half_pi) / (2.0 * half_pi);
     let normalized = normalized.clamp(0.0, 1.0);
     let theta = normalized * half_pi;
-    (theta.cos(), theta.sin())
+    // The cosine of the f32 nearest PI/2 is slightly negative, and a gain never is.
+    (theta.cos().max(0.0), theta.sin())
 }
 
 /// Compute pan angle from source position relative to listener.

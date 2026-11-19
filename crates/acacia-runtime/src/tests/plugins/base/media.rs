@@ -1,0 +1,178 @@
+use std::sync::{Arc, Mutex};
+
+use acacia_app::{App, MinimalPlugins};
+use acacia_audio::{
+    AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioState, EnvelopeOptions, PlayOptions,
+};
+use acacia_input::control_path::DeviceId;
+use acacia_input::provider::{DeviceInfo, RawInputEvent};
+use acacia_input::raw::TextInputEvent;
+use acacia_input::{InputProvider, InputResource};
+
+use crate::RuntimeConfig;
+use crate::plugins::base::{add_platform_plugins_before_gpu, start_audio_output};
+
+const PAD: u32 = 7;
+/// A mono voice at center pan reaches each side of a stereo mix at this gain.
+const CENTER: f32 = std::f32::consts::FRAC_1_SQRT_2;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Call {
+    Set { device: u32, low: f32, high: f32 },
+    Stop(u32),
+}
+
+/// A pad the registry routes to by its device id. The calls outlive the handover
+/// of the provider to the input resource.
+#[derive(Clone)]
+struct FakePad {
+    calls: Arc<Mutex<Vec<Call>>>,
+    devices: Vec<DeviceInfo>,
+}
+
+impl FakePad {
+    fn new() -> Self {
+        Self {
+            calls: Arc::default(),
+            devices: vec![DeviceInfo {
+                id: DeviceId(PAD),
+                layout: "Gamepad".into(),
+                name: "Fake pad".to_owned(),
+                platform_user: None,
+                controls: Vec::new(),
+            }],
+        }
+    }
+
+    fn take(&self) -> Vec<Call> {
+        std::mem::take(&mut *self.calls.lock().unwrap())
+    }
+}
+
+impl InputProvider for FakePad {
+    fn poll(
+        &mut self,
+        _events: &mut Vec<RawInputEvent>,
+        _text: &mut Vec<TextInputEvent>,
+        _controls: &mut acacia_input::ControlPathInterner,
+    ) {
+    }
+
+    fn devices(&self) -> &[DeviceInfo] {
+        &self.devices
+    }
+
+    fn set_haptics(&mut self, device: DeviceId, low: f32, high: f32, _duration: f32) {
+        self.calls.lock().unwrap().push(Call::Set {
+            device: device.0,
+            low,
+            high,
+        });
+    }
+
+    fn stop_haptics(&mut self, device: DeviceId) {
+        self.calls.lock().unwrap().push(Call::Stop(device.0));
+    }
+}
+
+/// The player's two install steps, with the one setting a machine with no audio
+/// device needs in between: the settings load there, before the output starts.
+fn boot() -> (App, FakePad) {
+    let config = RuntimeConfig {
+        engine_packages: ["acacia-core", "acacia-input", "acacia-audio"]
+            .map(str::to_owned)
+            .to_vec(),
+        ..RuntimeConfig::default()
+    };
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    add_platform_plugins_before_gpu(&mut app, &config);
+    app.world.resource_mut::<AudioConfig>().output_mode = AudioOutputMode::Manual;
+    start_audio_output(&mut app, &config);
+    let pad = FakePad::new();
+    app.world
+        .resource_mut::<InputResource>()
+        .add_provider(Box::new(pad.clone()));
+    (app, pad)
+}
+
+fn assert_moved(calls: &[Call], low: f32, high: f32) {
+    let [
+        Call::Set {
+            device,
+            low: actual_low,
+            high: actual_high,
+        },
+    ] = calls
+    else {
+        panic!("one update a frame, got {calls:?}");
+    };
+    assert_eq!(*device, PAD);
+    assert!((actual_low - low).abs() < 1e-4, "{actual_low} != {low}");
+    assert!((actual_high - high).abs() < 1e-4, "{actual_high} != {high}");
+}
+
+#[test]
+fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
+    let (mut app, pad) = boot();
+    let instant = EnvelopeOptions {
+        attack_ms: 0.0,
+        release_ms: 0.0,
+        ..Default::default()
+    };
+    {
+        let resources = app.world.resources();
+        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
+        state
+            .start_haptic_bus(&mut mixer, "Music", PAD, 1.0, 0.5, &instant)
+            .unwrap();
+    }
+    let bus = app
+        .world
+        .resource::<AudioMixer>()
+        .find_bus("Music")
+        .unwrap();
+    let frames = 48_000;
+    let clip = AudioClip::buffered(vec![0.5; frames].into(), 48_000, 1, frames as u64, 1.0);
+    app.world
+        .resource_mut::<AudioState>()
+        .play(
+            &clip,
+            &PlayOptions {
+                bus,
+                looping: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    app.run_once();
+    assert_eq!(pad.take(), [], "nothing rendered yet");
+
+    let known = 0.5 * CENTER;
+    let rendered = app.world.resource::<AudioState>().render(4_096).unwrap();
+    assert!((rendered[rendered.len() - 1] - known).abs() < 1e-4);
+    app.run_once();
+    assert_moved(&pad.take(), known, known * 0.5);
+
+    // Many blocks between two frames are still one update.
+    for _ in 0..8 {
+        app.world.resource::<AudioState>().render(256).unwrap();
+    }
+    app.run_once();
+    assert_moved(&pad.take(), known, known * 0.5);
+
+    // A frame without a new block has nothing new to say.
+    app.run_once();
+    assert_eq!(pad.take(), []);
+
+    {
+        let resources = app.world.resources();
+        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
+        assert!(state.stop_haptic_bus(&mut mixer, "Music").unwrap());
+    }
+    app.run_once();
+    assert_eq!(pad.take(), [Call::Stop(PAD)]);
+    app.shutdown().expect("audio and input shutdown");
+}

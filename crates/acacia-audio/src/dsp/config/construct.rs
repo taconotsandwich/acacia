@@ -3,6 +3,15 @@ use super::*;
 impl DspEffectConfig {
     pub fn for_kind(kind: DspEffectKind) -> Result<Self, crate::AudioError> {
         Ok(match kind {
+            DspEffectKind::MultibandDynamics => Self::MultibandDynamics {
+                low_crossover_hz: multiband_low_crossover_default(),
+                high_crossover_hz: multiband_high_crossover_default(),
+                bands: [DynamicsBandConfig::default(); 3],
+                lookahead_ms: 0.0,
+                sidechain: None,
+                top_crossover_hz: multiband_top_crossover_default(),
+                top_band: None,
+            },
             DspEffectKind::LowPass => Self::LowPass {
                 cutoff: low_pass_cutoff_default(),
                 q: low_pass_q_default(),
@@ -91,6 +100,12 @@ impl DspEffectConfig {
                 high_frequency: eq_high_frequency_default(),
                 high_q: eq_high_q_default(),
                 high_gain_db: eq_high_gain_db_default(),
+                sub_frequency: eq_sub_frequency_default(),
+                sub_q: eq_sub_q_default(),
+                sub_gain_db: eq_sub_gain_db_default(),
+                air_frequency: eq_air_frequency_default(),
+                air_q: eq_air_q_default(),
+                air_gain_db: eq_air_gain_db_default(),
             },
             DspEffectKind::Chorus => Self::Chorus {
                 rate_hz: chorus_rate_hz_default(),
@@ -131,6 +146,24 @@ impl DspEffectConfig {
                 semitones: pitch_semitones_default(),
                 mix: pitch_mix_default(),
             },
+            DspEffectKind::Harmonizer => Self::Harmonizer {
+                voice_1_semitones: harmonizer_voice_1_semitones_default(),
+                voice_1_level: harmonizer_voice_1_level_default(),
+                voice_2_semitones: harmonizer_voice_2_semitones_default(),
+                voice_2_level: harmonizer_voice_2_level_default(),
+                mix: harmonizer_mix_default(),
+            },
+            DspEffectKind::Normalize => Self::Normalize {
+                fade_ms: normalize_fade_ms_default(),
+                threshold: normalize_threshold_default(),
+                max_gain: normalize_max_gain_default(),
+            },
+            DspEffectKind::Custom => {
+                return Err(crate::AudioError::InvalidParameter {
+                    name: "effect kind",
+                    reason: "custom effects are inserted from Rust",
+                });
+            }
         })
     }
 }

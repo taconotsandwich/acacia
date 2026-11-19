@@ -2,14 +2,22 @@ pub mod attenuation;
 pub mod cone;
 pub mod doppler;
 pub mod hrtf;
+pub mod listeners;
 pub mod occlusion;
 pub mod panning;
+pub mod paths;
+mod prepared_attenuation;
+pub use prepared_attenuation::PreparedAttenuation;
+pub mod renderers;
+pub mod rooms;
+pub(crate) mod speaker_output;
+pub(crate) mod speakers;
 pub(crate) mod voice;
 
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ListenerState {
     pub position: Vec3,
     pub forward: Vec3,
@@ -27,8 +35,6 @@ impl Default for ListenerState {
         }
     }
 }
-
-impl acacia_ecs::Resource for ListenerState {}
 
 #[cfg(test)]
 #[path = "../tests/spatial/extensions.rs"]

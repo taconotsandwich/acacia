@@ -10,7 +10,15 @@ fn mobile_test_bundles_use_separate_ids_and_keep_production_assets() {
     std::fs::write(linked.join("data/catalog.bin"), "packed project assets").unwrap();
     for tests in [false, true] {
         let output = root.path().join(if tests { "tests" } else { "shipping" });
-        bundle_android(&output, "TestGame", &linked, tests).unwrap();
+        bundle_android(
+            &output,
+            "TestGame",
+            &linked,
+            root.path(),
+            &BundleSection::default(),
+            tests,
+        )
+        .unwrap();
         bundle_ios(
             &output,
             "TestGame",
@@ -67,7 +75,7 @@ fn ios_bundles_pin_one_deployment_target_in_project_and_plist() {
     )
     .unwrap();
     let ios = output.join("TestGame-ios");
-    let floor = crate::bundle::ios::IOS_DEPLOYMENT_TARGET;
+    let floor = crate::platform::IOS_DEPLOYMENT_TARGET;
     let project = std::fs::read_to_string(ios.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
     assert_eq!(
         project
@@ -120,7 +128,15 @@ fn android_bundles_rewrite_the_vendored_gradle_wrapper() {
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(project.join("gradlew"), "stale").unwrap();
 
-    bundle_android(&output, "TestGame", &linked, false).unwrap();
+    bundle_android(
+        &output,
+        "TestGame",
+        &linked,
+        root.path(),
+        &BundleSection::default(),
+        false,
+    )
+    .unwrap();
 
     let vendored =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bundle/android/gradle-wrapper");
@@ -182,4 +198,244 @@ fn adb_names_the_sdk_that_installed_it() {
     std::fs::create_dir_all(root.path().join("usr/licenses")).unwrap();
     std::fs::write(distribution.join("adb"), "adb").unwrap();
     assert_eq!(adb_android_sdk(&distribution.join("adb")), None);
+}
+
+#[test]
+fn android_bundles_declare_manifest_permissions_once() {
+    let root = tempfile::tempdir().unwrap();
+    let linked = root.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.so"), "native shared library").unwrap();
+    let bundle = BundleSection {
+        android: BundleAndroidSection {
+            permissions: vec![
+                "android.permission.RECORD_AUDIO".to_string(),
+                "android.permission.INTERNET".to_string(),
+            ],
+            ..Default::default()
+        },
+        ..BundleSection::default()
+    };
+    for tests in [false, true] {
+        let output = root.path().join(if tests { "tests" } else { "shipping" });
+        bundle_android(&output, "TestGame", &linked, root.path(), &bundle, tests).unwrap();
+        let manifest = std::fs::read_to_string(
+            output.join("TestGame-android/app/src/main/AndroidManifest.xml"),
+        )
+        .unwrap();
+        let record_audio = "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />";
+        let internet = "<uses-permission android:name=\"android.permission.INTERNET\" />";
+        assert_eq!(manifest.matches(record_audio).count(), 1);
+        assert_eq!(manifest.matches(internet).count(), 1);
+        assert!(manifest.find(record_audio).unwrap() < manifest.find("<application").unwrap());
+    }
+}
+
+#[test]
+fn android_project_activity_sources_are_staged_and_stale_sources_are_removed() {
+    let root = tempfile::tempdir().unwrap();
+    let linked = root.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.so"), "runtime").unwrap();
+    std::fs::create_dir_all(root.path().join("platform/android")).unwrap();
+    let source =
+        "package com.example; public class SongActivity extends android.app.NativeActivity {}";
+    std::fs::write(
+        root.path().join("platform/android/SongActivity.java"),
+        source,
+    )
+    .unwrap();
+    let bundle = BundleSection {
+        android: BundleAndroidSection {
+            activity: Some("com.example.SongActivity".into()),
+            java_sources: vec!["platform/android/SongActivity.java".into()],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let output = root.path().join("out");
+    bundle_android(&output, "Songs", &linked, root.path(), &bundle, false).unwrap();
+    let project = output.join("Songs-android");
+    let staged = project.join("app/src/main/project-java/platform/android/SongActivity.java");
+    assert_eq!(std::fs::read_to_string(&staged).unwrap(), source);
+    let manifest =
+        std::fs::read_to_string(project.join("app/src/main/AndroidManifest.xml")).unwrap();
+    assert!(manifest.contains("android:name=\"com.example.SongActivity\""));
+    assert!(manifest.contains("android:value=\"acacia_runtime\""));
+    let gradle = std::fs::read_to_string(project.join("app/build.gradle")).unwrap();
+    assert!(gradle.contains("sourceSets.main.java.srcDirs += \"src/main/project-java\""));
+    bundle_android(
+        &output,
+        "Songs",
+        &linked,
+        root.path(),
+        &BundleSection::default(),
+        false,
+    )
+    .unwrap();
+    assert!(!staged.exists());
+    assert!(
+        project
+            .join("app/src/main/java/com/acacia/audio/AudioFocus.java")
+            .is_file()
+    );
+}
+
+#[test]
+fn android_invalid_project_sources_fail_before_replacing_previous_files() {
+    let root = tempfile::tempdir().unwrap();
+    let linked = root.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.so"), "runtime").unwrap();
+    let output = root.path().join("out");
+    let previous = output.join("Songs-android/app/src/main/project-java/Previous.java");
+    std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
+    std::fs::write(&previous, "keep").unwrap();
+    for source in ["../Outside.java", "/Outside.java", "not-java.txt"] {
+        let bundle = BundleSection {
+            android: BundleAndroidSection {
+                java_sources: vec![source.into()],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(bundle_android(&output, "Songs", &linked, root.path(), &bundle, false).is_err());
+        assert_eq!(std::fs::read_to_string(&previous).unwrap(), "keep");
+    }
+    let bundle = BundleSection {
+        android: BundleAndroidSection {
+            activity: Some("com.example.\"bad".into()),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    assert!(bundle_android(&output, "Songs", &linked, root.path(), &bundle, false).is_err());
+    assert_eq!(std::fs::read_to_string(&previous).unwrap(), "keep");
+}
+
+#[test]
+fn test_bundle_android() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = dir.path().join("linked");
+    let scripts = linked.join("scripts");
+    std::fs::create_dir_all(linked.join("data/nested")).unwrap();
+    std::fs::create_dir_all(&scripts).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.so"), "runtime").unwrap();
+    std::fs::write(linked.join("data/catalog.bin"), "catalog").unwrap();
+    std::fs::write(linked.join("data/nested/asset.bin"), "asset").unwrap();
+    std::fs::write(scripts.join("GameAssembly.so"), "managed").unwrap();
+    std::fs::write(scripts.join("field_map.bin"), "fields").unwrap();
+    std::fs::write(scripts.join("GameAssembly.so.dbg"), "debug").unwrap();
+    std::fs::write(scripts.join("GameAssembly.pdb"), "symbols").unwrap();
+    std::fs::write(scripts.join("Acacia.Engine.xml"), "docs").unwrap();
+
+    let out = dir.path().join("out");
+    let project = out.join("Test Game-android");
+    let main = project.join("app/src/main");
+    std::fs::create_dir_all(main.join("jniLibs/arm64-v8a")).unwrap();
+    std::fs::create_dir_all(main.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(project.join("app/build")).unwrap();
+    std::fs::write(main.join("jniLibs/arm64-v8a/libobsolete.so"), "obsolete").unwrap();
+    std::fs::write(main.join("assets/scripts/stale.bin"), "stale").unwrap();
+    std::fs::write(project.join("app/build/preserved.bin"), "gradle").unwrap();
+
+    bundle_android(
+        &out,
+        "Test Game",
+        &linked,
+        dir.path(),
+        &BundleSection::default(),
+        false,
+    )
+    .unwrap();
+
+    let jni = main.join("jniLibs/arm64-v8a");
+    let assets = main.join("assets");
+    assert_eq!(
+        std::fs::read_to_string(jni.join("libacacia_runtime.so")).unwrap(),
+        "runtime"
+    );
+    assert_eq!(
+        std::fs::read_to_string(jni.join("libacacia_managed_scripts.so")).unwrap(),
+        "managed"
+    );
+    assert!(!jni.join("libobsolete.so").exists());
+    assert_eq!(
+        std::fs::read_to_string(assets.join("data/catalog.bin")).unwrap(),
+        "catalog"
+    );
+    assert_eq!(
+        std::fs::read_to_string(assets.join("data/nested/asset.bin")).unwrap(),
+        "asset"
+    );
+    assert_eq!(
+        std::fs::read_to_string(assets.join("scripts/field_map.bin")).unwrap(),
+        "fields"
+    );
+    assert!(!assets.join("scripts/stale.bin").exists());
+    assert!(!assets.join("scripts/GameAssembly.so").exists());
+    assert!(!assets.join("scripts/GameAssembly.so.dbg").exists());
+    assert!(!assets.join("scripts/GameAssembly.pdb").exists());
+    assert!(!assets.join("scripts/Acacia.Engine.xml").exists());
+    assert_eq!(
+        std::fs::read_to_string(project.join("app/build/preserved.bin")).unwrap(),
+        "gradle"
+    );
+
+    let manifest = std::fs::read_to_string(assets.join("acacia_asset_manifest.txt")).unwrap();
+    assert_eq!(
+        manifest,
+        "data/catalog.bin\ndata/nested/asset.bin\nscripts/field_map.bin"
+    );
+
+    let app_gradle = std::fs::read_to_string(project.join("app/build.gradle")).unwrap();
+    assert!(app_gradle.contains("namespace = \"com.acacia.test_game\""));
+    assert!(app_gradle.contains("minSdk = 26"));
+    assert!(app_gradle.contains("compileSdk = 37\n"));
+    assert!(app_gradle.contains("compileSdkMinor = 2\n"));
+    assert!(app_gradle.contains("targetSdk = 37"));
+    assert!(app_gradle.contains("buildToolsVersion = \"37.0.0\""));
+    assert!(app_gradle.contains("enableKotlin = false"));
+    let android_manifest = std::fs::read_to_string(main.join("AndroidManifest.xml")).unwrap();
+    assert!(android_manifest.contains("android.app.NativeActivity"));
+    assert!(android_manifest.contains("android:hasCode=\"true\""));
+    assert!(main.join("java/com/acacia/audio/AudioFocus.java").is_file());
+    assert!(
+        main.join("java/com/acacia/audio/AudioDevices.java")
+            .is_file()
+    );
+    assert!(
+        main.join("java/com/acacia/audio/MidiConnection.java")
+            .is_file()
+    );
+    assert!(
+        main.join("java/com/acacia/audio/MidiDeviceOwner.java")
+            .is_file()
+    );
+    assert!(android_manifest.contains("android:value=\"acacia_runtime\""));
+}
+
+#[test]
+fn test_bundle_android_missing_runtime_preserves_previous_payload() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = dir.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    let out = dir.path().join("out");
+    let previous = out.join("TestGame-android/app/src/main/jniLibs/arm64-v8a/libacacia_runtime.so");
+    std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
+    std::fs::write(&previous, "last-good").unwrap();
+
+    let error = bundle_android(
+        &out,
+        "TestGame",
+        &linked,
+        dir.path(),
+        &BundleSection::default(),
+        false,
+    )
+    .unwrap_err();
+
+    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    assert_eq!(error.to_string(), "missing Android runtime .so");
+    assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
 }

@@ -249,6 +249,9 @@ impl SessionState {
         // before the viewport renders. Either may change the session.
         changed |= services.sync_active_tool();
         changed |= services.draw_extension_tool();
+        // The provider preview follows the selection, the project and the
+        // panel, which runs the provider's code.
+        changed |= services.sync_asset_preview(published);
         // What the pads did reaches the game before Play steps this tick.
         services.forward_gamepads();
         let render = services.render().tick_visible(

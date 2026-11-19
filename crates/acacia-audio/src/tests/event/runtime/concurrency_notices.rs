@@ -1,0 +1,182 @@
+use super::*;
+
+#[test]
+fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback() {
+    for (rule, protected, reason) in [
+        (
+            ConcurrencyRule::PreventNew,
+            false,
+            ConcurrencyReason::CountLimit,
+        ),
+        (
+            ConcurrencyRule::StopOldest,
+            true,
+            ConcurrencyReason::ProtectedMembers,
+        ),
+        (
+            ConcurrencyRule::StopLowestPriority,
+            false,
+            ConcurrencyReason::Priority,
+        ),
+    ] {
+        let mut h = Harness::new(16);
+        h.clip("tone", 48_000);
+        h.audio
+            .configure_concurrency("shared", settings(rule))
+            .unwrap();
+        let clip = h.clips["tone"].get().unwrap();
+        let voice = h
+            .audio
+            .play(
+                &*clip,
+                &PlayOptions {
+                    priority: 200,
+                    concurrency: ConcurrencyOptions {
+                        groups: vec!["shared".into()],
+                        protected,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        h.engine.advance_clock(123);
+        let event = create(&mut h, "incoming", &["shared"]);
+        h.events.set_concurrency_owner(event, u64::MAX).unwrap();
+        assert!(h.events.start(event, Quantization::Immediate).is_err());
+        let notices: Vec<_> = h.audio.drain_concurrency_notices().collect();
+        assert_eq!(
+            notices,
+            [ConcurrencyDecision {
+                kind: ConcurrencyDecisionKind::Rejected,
+                playback: ConcurrencyPlayback::Event(event),
+                replacement: None,
+                owner: u64::MAX,
+                scope: ConcurrencyScope::Group,
+                name: "shared".into(),
+                reason,
+                rule: Some(rule),
+                dsp_sample: 123,
+                sample_rate: 48_000,
+            }]
+        );
+        assert_eq!(h.audio.concurrency_diagnostics().rejected, 1);
+        assert_eq!(h.audio.concurrency_diagnostics().stolen, 0);
+        h.render(1);
+        assert_eq!(
+            h.audio.voice_monitor(voice).unwrap().read().state,
+            PlaybackState::Playing
+        );
+    }
+}
+
+#[test]
+fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
+    let mut h = Harness::new(1);
+    h.clip("tone", 48_000);
+    h.audio
+        .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
+        .unwrap();
+    let first = create(&mut h, "first", &["shared"]);
+    h.events.set_concurrency_owner(first, 42).unwrap();
+    start(&mut h, first);
+    let clip = h.clips["tone"].get().unwrap();
+    let options = PlayOptions {
+        concurrency: ConcurrencyOptions {
+            groups: vec!["shared".into()],
+            owner: 99,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    h.audio.set_master_volume(1.0).unwrap();
+    assert!(matches!(
+        h.audio.play(&*clip, &options),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert_eq!(
+        h.audio.concurrency_diagnostics(),
+        ConcurrencyDiagnostics::default()
+    );
+    assert_eq!(h.audio.drain_concurrency_notices().count(), 0);
+    h.render(1);
+    let voice = h.audio.play(&*clip, &options).unwrap();
+    h.tick();
+    let notices: Vec<_> = h
+        .events
+        .drain_notices()
+        .filter_map(|notice| match notice {
+            AudioNotice::ConcurrencyDecision(decision) => Some(decision),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notices.len(), 1);
+    assert_eq!(notices[0].kind, ConcurrencyDecisionKind::Stolen);
+    assert_eq!(notices[0].playback, ConcurrencyPlayback::Event(first));
+    assert_eq!(
+        notices[0].replacement,
+        Some(ConcurrencyPlayback::Voice(voice))
+    );
+    assert_eq!(notices[0].owner, 42);
+    assert_eq!(h.audio.concurrency_diagnostics().stolen, 1);
+    assert_eq!(h.audio.drain_concurrency_notices().count(), 0);
+}
+
+#[test]
+fn a_later_group_veto_reports_only_rejection_and_event_limits_have_their_own_scope() {
+    let mut h = Harness::new(16);
+    h.audio
+        .configure_concurrency("steal", settings(ConcurrencyRule::StopOldest))
+        .unwrap();
+    h.audio
+        .configure_concurrency("reject", ConcurrencySettings::default())
+        .unwrap();
+    let first = create(&mut h, "a", &["steal"]);
+    let second = create(&mut h, "b", &["reject"]);
+    let incoming = create(&mut h, "c", &["steal", "reject"]);
+    start(&mut h, first);
+    start(&mut h, second);
+    assert!(h.events.start(incoming, Quantization::Immediate).is_err());
+    let notices: Vec<_> = h.audio.drain_concurrency_notices().collect();
+    assert_eq!(notices.len(), 1);
+    assert_eq!(notices[0].name, "reject");
+    assert_eq!(notices[0].kind, ConcurrencyDecisionKind::Rejected);
+    assert_eq!(h.audio.concurrency_diagnostics().stolen, 0);
+    let mut definition = event("single-instance", &[]);
+    definition.max_instances = 1;
+    definition.stealing = StealingMode::None;
+    let first = h.events.create(Arc::new(definition.clone())).unwrap();
+    let second = h.events.create(Arc::new(definition)).unwrap();
+    start(&mut h, first);
+    assert!(h.events.start(second, Quantization::Immediate).is_err());
+    let notice = h.audio.drain_concurrency_notices().next().unwrap();
+    assert_eq!(notice.scope, ConcurrencyScope::Event);
+    assert_eq!(notice.reason, ConcurrencyReason::EventLimit);
+    assert_eq!(notice.name, "single-instance");
+}
+
+#[test]
+fn notice_queues_are_bounded_and_rust_draining_does_not_consume_managed_delivery() {
+    let mut h = Harness::new(16);
+    let event = create(&mut h, "pending", &["unknown"]);
+    for _ in 0..4097 {
+        assert!(h.events.start(event, Quantization::Immediate).is_err());
+    }
+    let diagnostics = h.audio.concurrency_diagnostics();
+    assert_eq!(diagnostics.rejected, 4097);
+    assert_eq!(diagnostics.dropped_notices, 2);
+    assert_eq!(h.events.dropped_notices(), 2);
+    assert_eq!(h.audio.drain_concurrency_notices().count(), 4096);
+    let mut managed = 0;
+    while let Some(notice) = h.events.poll_managed_notice() {
+        assert!(matches!(
+            notice,
+            AudioNotice::ConcurrencyDecision(ConcurrencyDecision {
+                reason: ConcurrencyReason::UnknownGroup,
+                ..
+            })
+        ));
+        managed += 1;
+    }
+    assert_eq!(managed, 4096);
+}

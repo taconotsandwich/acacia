@@ -1,0 +1,24 @@
+[package]
+name = "acacia-audio-ios-checks"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+acacia-audio = { path = "../../.." }
+acacia-app = { path = "../../../../acacia-app" }
+acacia-loader = { path = "../../../../acacia-loader" }
+block2 = "=0.6.2"
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSNotification"] }
+objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioSession", "AVAudioSessionTypes", "block2", "std"] }
+
+[profile.dev]
+opt-level = 2
+debug = 0
+incremental = false

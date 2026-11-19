@@ -1,6 +1,7 @@
 fn fixed_capacity_config(physical_voices: u32) -> AudioConfig {
     AudioConfig {
         physical_voices,
+        virtual_voices: physical_voices,
         ..AudioConfig::default()
     }
 }
@@ -11,7 +12,7 @@ fn fixed_capacity_voice(
     start_at: Option<u64>,
     sample_rate: u32,
     channels: u16,
-    pitch: f32,
+    playback_rate: f32,
 ) -> AudioCommand {
     let sample_count = usize::from(channels).max(1) * 16;
     AudioCommand::PlayVoice {
@@ -22,8 +23,8 @@ fn fixed_capacity_voice(
         clip_channels: channels,
         start: VoiceStart {
             priority,
-            start_at,
-            pitch,
+            start_at: start_at.map(Into::into),
+            playback_rate,
             ..VoiceStart::default()
         },
     }
@@ -86,8 +87,8 @@ fn voice_tables_clamp_capacity_to_supported_range() {
 
     assert_eq!(minimum.active_voices.capacity(), 1);
     assert_eq!(minimum.scheduled_voices.capacity(), 1);
-    assert_eq!(maximum.active_voices.capacity(), 256);
-    assert_eq!(maximum.scheduled_voices.capacity(), 256);
+    assert_eq!(maximum.active_voices.capacity(), 4096);
+    assert_eq!(maximum.scheduled_voices.capacity(), 4096);
 }
 
 #[test]
@@ -109,7 +110,7 @@ fn play_preflight_rejects_unsupported_or_misaligned_sources() {
 }
 
 #[test]
-fn voice_pitch_is_clamped_for_start_and_update_commands() {
+fn voice_playback_rate_is_clamped_for_start_and_update_commands() {
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     let voice_id = VoiceId(7);
 
@@ -121,20 +122,20 @@ fn voice_pitch_is_clamped_for_start_and_update_commands() {
             .active_voices
             .get(&voice_id)
             .expect("voice starts")
-            .pitch,
+            .playback_rate,
         1.0 / 16.0
     );
 
-    mixer.apply_command(AudioCommand::SetVoicePitch {
+    mixer.apply_command(AudioCommand::SetVoicePlaybackRate {
         voice_id,
-        pitch: 8.0,
+        playback_rate: 8.0,
     }).unwrap();
     assert_eq!(
         mixer
             .active_voices
             .get(&voice_id)
             .expect("voice remains active")
-            .pitch,
+            .playback_rate,
         4.0
     );
 }
@@ -144,6 +145,7 @@ fn update_voice_defers_replaced_spatial_storage() {
     use crate::spatial::attenuation::AttenuationModel;
     use crate::test_allocation::measure_memory_operations;
 
+    let curve_memory = crate::AudioMemory::default();
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     let voice_id = VoiceId(8);
     let mut command = fixed_capacity_voice(voice_id.0, 128, None, 48_000, 1, 1.0);
@@ -151,18 +153,26 @@ fn update_voice_defers_replaced_spatial_storage() {
         unreachable!();
     };
     start.spatial = Some(SpatialParams {
-        attenuation_model: AttenuationModel::Custom {
-            curve: vec![(0.0, 1.0), (10.0, 0.0)],
-        },
+        attenuation_model: crate::PreparedAttenuation::new(
+            AttenuationModel::Custom {
+                curve: vec![(0.0, 1.0), (10.0, 0.0)],
+            },
+            &curve_memory,
+        )
+        .unwrap(),
         ..SpatialParams::default()
     });
     mixer.apply_command(command).unwrap();
 
+    let curve_bytes = curve_memory.usage(None).reserved_bytes;
+    assert!(curve_bytes > 0);
     let operations = measure_memory_operations(|| {
         mixer.apply_command(AudioCommand::UpdateVoice {
+            source_rotation: None,
+            listeners: Default::default(),
             voice_id,
             volume: 0.5,
-            pitch: 2.0,
+            playback_rate: 2.0,
             pan: -0.25,
             spatial: None,
         }).unwrap();
@@ -172,10 +182,12 @@ fn update_voice_defers_replaced_spatial_storage() {
     assert_eq!(operations.deallocations, 0);
     let voice = mixer.active_voices.get(&voice_id).expect("voice remains active");
     assert_eq!(voice.volume, 0.5);
-    assert_eq!(voice.pitch, 2.0);
+    assert_eq!(voice.playback_rate, 2.0);
     assert_eq!(voice.pan, -0.25);
     assert!(voice.spatial.is_none());
+    assert_eq!(curve_memory.usage(None).reserved_bytes, curve_bytes);
     assert_eq!(mixer.drain_reclaims(), 1);
+    assert_eq!(curve_memory.usage(None).reserved_bytes, 0);
 }
 
 #[test]
@@ -192,9 +204,11 @@ fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
     )).unwrap();
 
     mixer.apply_command(AudioCommand::UpdateVoice {
+            source_rotation: None,
+            listeners: Default::default(),
         voice_id,
         volume: 0.4,
-        pitch: 2.0,
+        playback_rate: 2.0,
         pan: -0.5,
         spatial: Some(SpatialParams::default()),
     }).unwrap();
@@ -206,7 +220,7 @@ fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
         .expect("the voice remains scheduled")
         .voice;
     assert_eq!(voice.volume, 0.4);
-    assert_eq!(voice.pitch, 2.0);
+    assert_eq!(voice.playback_rate, 2.0);
     assert_eq!(voice.pan, -0.5);
     assert!(voice.spatial.is_some());
 }
@@ -219,7 +233,7 @@ fn finished_voice_is_reclaimed_only_when_the_game_thread_drains() {
     // The first game-thread mutex lock may initialize platform storage. Warm
     // that receiver before measuring callback work and steady-state draining.
     assert_eq!(mixer.drain_reclaims(), 0);
-    mixer.prepare_render(RenderLimits::new(8, 1), 48_000);
+    mixer.prepare_render(RenderLimits::new(8, 1), 48_000).unwrap();
     mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(11),
         source: VoiceSource::Buffer,
@@ -251,13 +265,14 @@ fn reclaim_saturation_returns_ownership_and_reserves_room_to_finish_voices() {
     use crate::test_allocation::measure_memory_operations;
 
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
-    let reclaim_capacity = 2 * mixer.active_voices.capacity() + 64;
     mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)).unwrap();
 
-    for _ in 0..reclaim_capacity * 2 - 3 {
-        mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)).unwrap();
+    for _ in 0..10_000 {
+        if mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)).is_err() {
+            break;
+        }
     }
-    assert_eq!(mixer.diagnostics().reclaim_overflow, 0);
+    assert_eq!(mixer.diagnostics().reclaim_overflow, 1);
 
     let overflow_command = fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0);
     let mut deferred = None;
@@ -267,7 +282,7 @@ fn reclaim_saturation_returns_ownership_and_reserves_room_to_finish_voices() {
     });
     assert_eq!(overflow_operations.allocations, 0);
     assert_eq!(overflow_operations.deallocations, 0);
-    assert_eq!(mixer.diagnostics().reclaim_overflow, 1);
+    assert_eq!(mixer.diagnostics().reclaim_overflow, 2);
     assert!(mixer.active_voices.is_empty());
     mixer.drain_reclaims();
     mixer.apply_command(deferred.unwrap()).unwrap();
@@ -280,11 +295,12 @@ fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
     use crate::mixer::reclaim::reclaim_channel;
     use crate::test_allocation::measure_memory_operations;
 
-    let (sender, receiver) = reclaim_channel(1);
+    let (sender, receiver) = reclaim_channel(1, &crate::AudioMemory::default()).unwrap();
     drop(receiver);
     let mut mixer = MixerEngine::new_realtime(
         &fixed_capacity_config(1), AudioDiagnostics::default(), sender,
-    );
+        &crate::AudioMemory::default(),
+    ).unwrap();
     let mut commands: Vec<_> = (0..100)
         .map(|_| Some(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)))
         .collect();
@@ -308,7 +324,7 @@ fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
 #[test]
 fn scheduled_voice_starts_at_its_exact_sample_inside_a_callback() {
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
-    mixer.prepare_render(RenderLimits::new(512, 1), 48_000);
+    mixer.prepare_render(RenderLimits::new(512, 1), 48_000).unwrap();
     mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(21),
         source: VoiceSource::Buffer,
@@ -316,7 +332,7 @@ fn scheduled_voice_starts_at_its_exact_sample_inside_a_callback() {
         clip_sample_rate: 48_000,
         clip_channels: 1,
         start: VoiceStart {
-            start_at: Some(100),
+            start_at: Some((100).into()),
             ..VoiceStart::default()
         },
     }).unwrap();
@@ -344,10 +360,10 @@ fn buffered_resampling_is_independent_of_render_chunk_size() {
         start: VoiceStart::default(),
     };
     let mut small_chunks = MixerEngine::new_from_config(&config);
-    small_chunks.prepare_render(RenderLimits::new(8, 1), 48_000);
+    small_chunks.prepare_render(RenderLimits::new(8, 1), 48_000).unwrap();
     small_chunks.apply_command(command(1)).unwrap();
     let mut whole_callback = MixerEngine::new_from_config(&config);
-    whole_callback.prepare_render(RenderLimits::new(512, 1), 48_000);
+    whole_callback.prepare_render(RenderLimits::new(512, 1), 48_000).unwrap();
     whole_callback.apply_command(command(2)).unwrap();
 
     let mut chunked_output = [0.0; 512];
@@ -367,6 +383,7 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
 
     let (_producer, consumer) = crate::streaming_voice(48_000, 1).expect("valid stream");
     let (_release_producer, release) = crate::streaming_voice(48_000, 1).expect("valid stream");
+    let curve_memory = crate::AudioMemory::default();
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(2));
     // An outro stream without a loop region to leave is rejected.
     let rejected = AudioCommand::PlayStream {
@@ -375,19 +392,27 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
         release: Some(release),
         start: VoiceStart {
             spatial: Some(SpatialParams {
-                attenuation_model: AttenuationModel::Custom {
-                    curve: vec![(0.0, 1.0), (1.0, 0.0)],
-                },
+                attenuation_model: crate::PreparedAttenuation::new(
+                    AttenuationModel::Custom {
+                        curve: vec![(0.0, 1.0), (1.0, 0.0)],
+                    },
+                    &curve_memory,
+                )
+                .unwrap(),
                 ..SpatialParams::default()
             }),
             ..VoiceStart::default()
         },
     };
 
+    let curve_bytes = curve_memory.usage(None).reserved_bytes;
+    assert!(curve_bytes > 0);
     let operations = measure_memory_operations(|| mixer.apply_command(rejected).unwrap());
 
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(mixer.diagnostics().voices_rejected, 1);
+    assert_eq!(curve_memory.usage(None).reserved_bytes, curve_bytes);
     assert_eq!(mixer.drain_reclaims(), 1);
+    assert_eq!(curve_memory.usage(None).reserved_bytes, 0);
 }

@@ -11,6 +11,7 @@ submit-validation = []
 
 [dependencies]
 acacia-rhi = { path = "../acacia-rhi" }
+acacia-vulkan-video-capabilities = { path = "../acacia-vulkan-video-capabilities" }
 ash = "=0.38.0"
 vk-mem.workspace = true
 naga = { version = "=30.0.1", features = ["spv-in"], optional = true }

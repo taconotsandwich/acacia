@@ -6,19 +6,47 @@ fn spatializer_name_is_copied_out_of_the_callers_bytes() {
         flags: PLAY_OPT_SPATIALIZER,
         ..Default::default()
     };
+    let resolve = |bytes: &[u8]| {
+        resolve_play_options(
+            Some(&ffi),
+            bytes,
+            None,
+            &[],
+            Default::default(),
+            None,
+            None,
+            &[],
+            None,
+            false,
+            &crate::AudioMemory::default(),
+        )
+    };
     let mut bytes = b"user-renderer".to_vec();
-    let options = resolve_play_options(Some(&ffi), &bytes, None, false).unwrap();
+    let options = resolve(&bytes).unwrap();
     bytes.fill(0xff);
     assert_eq!(options.spatializer.as_deref(), Some("user-renderer"));
-    assert!(resolve_play_options(Some(&ffi), &bytes, None, false).is_err());
-    assert!(resolve_play_options(Some(&ffi), &[b'a'; 257], None, false).is_err());
-    assert!(resolve_play_options(Some(&ffi), &[], None, false).is_err());
-    assert!(resolve_play_options(Some(&ffi), b"   ", None, false).is_err());
+    assert!(resolve(&bytes).is_err());
+    assert!(resolve(&[b'a'; 257]).is_err());
+    assert!(resolve(&[]).is_err());
+    assert!(resolve(b"   ").is_err());
 }
 
 #[test]
 fn spatializer_bytes_are_ignored_without_the_flag() {
     let ffi = FfiAudioPlayOptions::default();
-    let options = resolve_play_options(Some(&ffi), b"user-renderer", None, false).unwrap();
+    let options = resolve_play_options(
+        Some(&ffi),
+        b"user-renderer",
+        None,
+        &[],
+        Default::default(),
+        None,
+        None,
+        &[],
+        None,
+        false,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     assert_eq!(options.spatializer, None);
 }

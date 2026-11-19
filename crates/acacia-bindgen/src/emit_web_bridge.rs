@@ -13,6 +13,7 @@ use crate::type_size::{
 include!("emit_web_bridge/emitters.rs");
 include!("emit_web_bridge/lowering.rs");
 include!("emit_web_bridge/types.rs");
+include!("emit_web_bridge/audio_processors.rs");
 include!("emit_web_bridge/runtime.rs");
 #[cfg(test)]
 #[path = "tests/emit_web_bridge/mod.rs"]

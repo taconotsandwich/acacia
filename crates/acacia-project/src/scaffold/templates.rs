@@ -107,9 +107,7 @@ pub(super) const DEFAULT_COLLISION: &str = include_str!("data/collision.toml");
 
 pub(super) const DEFAULT_INPUT: &str = include_str!("data/input.toml");
 
-pub(super) const DEFAULT_AUDIO_MIXER: &str = include_str!("data/audio_mixer.toml");
-
-pub(super) const DEFAULT_AUDIO_MIXER_GRAPH: &str = include_str!("data/audio_mixer_graph.toml");
+pub(super) const DEFAULT_AUDIO_MIXER: &str = include_str!("data/audio_mixer.acaciadata");
 
 pub(super) const DEFAULT_PLAYER: &str = include_str!("data/player.toml");
 

@@ -24,6 +24,12 @@ fn footstep_event() -> AudioEventDefinition {
         })
         .collect();
     AudioEventDefinition {
+        listeners: None,
+        time_stretch: Default::default(),
+        concurrency: Vec::new(),
+        effects: Vec::new(),
+        sends: Vec::new(),
+        modulators: Vec::new(),
         spatializer: None,
         name: "Footstep".to_string(),
         bus: "SFX/Footsteps".to_string(),
@@ -33,6 +39,8 @@ fn footstep_event() -> AudioEventDefinition {
         instrument: Instrument::Multi {
             clips,
             selection: SelectionMode::RandomNoRepeat,
+            events: Vec::new(),
+            sequence: None,
         },
         parameters: vec![
             ParameterDefinition {
@@ -64,6 +72,8 @@ fn footstep_event() -> AudioEventDefinition {
             .expect("points are sorted"),
         ],
         timeline: Timeline {
+            actions: Vec::new(),
+            transitions: Vec::new(),
             markers: vec![Marker {
                 name: "Contact".to_string(),
                 position_seconds: 0.05,
@@ -74,6 +84,7 @@ fn footstep_event() -> AudioEventDefinition {
                 end: 0.6,
             }],
             loop_region: None,
+            ..Default::default()
         },
         fade_in: crate::Fade::default(),
         fade_out: crate::Fade {
@@ -86,6 +97,26 @@ fn footstep_event() -> AudioEventDefinition {
 fn invalid_event_text(error: AudioError) -> String {
     assert!(matches!(error, AudioError::InvalidEvent(_)), "{error:?}");
     error.to_string()
+}
+
+#[test]
+fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
+    let mut event = footstep_event();
+    event.modulators.push(crate::Modulator::effect_parameter(
+        0,
+        crate::DspEffectKind::Custom,
+        0,
+        1.0,
+        crate::ModulatorSource::Random {
+            min: 1.0,
+            max: 1.0,
+            rate_hz: 0.0,
+            seed: 0,
+        },
+    ));
+    let error = invalid_event_text(event.validate().unwrap_err());
+    assert!(error.contains("modulators[0]"));
+    assert!(error.contains("registered effect in its target slot"));
 }
 
 #[test]
@@ -128,7 +159,7 @@ fn event_loader_decodes_a_binary_value_blob() {
         .load(&bytes, &mut ctx)
         .expect("should load AudioEventDefinition");
     assert_eq!(loaded, definition);
-    assert_eq!(AudioEventLoader.extensions(), &["audioevent"]);
+    assert_eq!(AudioEventLoader.extensions(), &["acaciadata"]);
     assert_eq!(AudioEventDefinition::TYPE_NAME, "acacia.audio.audioevent");
 }
 
@@ -151,7 +182,7 @@ fn unknown_instrument_type_names_the_field() {
 fn automation_of_an_unknown_parameter_names_the_field() {
     let mut definition = footstep_event();
     definition.automation.push(
-        Automation::new("Altitude", AutomationTarget::Pitch, vec![(0.0, 1.0)])
+        Automation::new("Altitude", AutomationTarget::PlaybackRate, vec![(0.0, 1.0)])
             .expect("one point is valid"),
     );
     let text = invalid_event_text(definition.validate().unwrap_err());
@@ -193,6 +224,8 @@ fn nested_errors_are_prefixed_with_their_section() {
     definition.instrument = Instrument::Multi {
         clips: vec![],
         selection: SelectionMode::Random,
+        events: Vec::new(),
+        sequence: None,
     };
     let text = invalid_event_text(definition.validate().unwrap_err());
     assert!(text.contains("instrument.clips"), "{text}");
@@ -212,4 +245,162 @@ fn zero_max_instances_is_rejected() {
     definition.max_instances = 0;
     let text = invalid_event_text(definition.validate().unwrap_err());
     assert!(text.contains("max_instances"), "{text}");
+}
+
+#[test]
+fn asset_reference_walks_agree_on_every_instrument() {
+    use crate::event::timeline::TimelineAction;
+    use crate::event::{
+        EventCommand, EventTransition, TransitionDestination, TransitionLatePolicy,
+    };
+    use crate::{Fade, Quantization};
+
+    let clips = || vec!["first".to_string(), "second".to_string()];
+    let layer = |clip: &str| EventLayer {
+        clip: clip.into(),
+        volume: 1.0,
+        playback_rate: 1.0,
+        ..Default::default()
+    };
+    let stop = |event: &str| EventCommand::StopEvent {
+        event: event.into(),
+        fade: Fade::NONE,
+    };
+    let global = || EventCommand::SetGlobalParameter {
+        parameter: "gain".into(),
+        value: 0.5,
+    };
+    let transition = |name: &str, instrument| EventTransition {
+        name: name.into(),
+        destination: TransitionDestination::Marker {
+            name: "Contact".into(),
+            offset_seconds: 0.0,
+        },
+        instrument,
+        bridge_seconds: None,
+        source_region: None,
+        conditions: Vec::new(),
+        automatic: false,
+        quantization: Quantization::Immediate,
+        fade: Fade::NONE,
+        late_policy: TransitionLatePolicy::default(),
+    };
+    let cases = [
+        (
+            Instrument::Command {
+                command: stop("target"),
+            },
+            vec!["target"],
+        ),
+        (Instrument::Command { command: global() }, vec![]),
+        (
+            Instrument::Snapshot {
+                snapshot: "mix".into(),
+                duration_seconds: None,
+            },
+            vec!["mix"],
+        ),
+        (
+            Instrument::Nested {
+                event: "child".into(),
+                parameters: Default::default(),
+                inherit_parameters: false,
+                inherit_bus: false,
+            },
+            vec!["child"],
+        ),
+        (
+            Instrument::Layered {
+                layers: vec![layer("first"), layer("second")],
+            },
+            vec!["first", "second"],
+        ),
+        (
+            Instrument::Single {
+                clip: "tone".into(),
+            },
+            vec!["tone"],
+        ),
+        (
+            Instrument::Multi {
+                clips: clips(),
+                selection: SelectionMode::Random,
+                events: Vec::new(),
+                sequence: None,
+            },
+            vec!["first", "second"],
+        ),
+        (
+            Instrument::Scatterer {
+                clips: clips(),
+                interval_seconds: (0.0, 1.0),
+                spread: 1.0,
+                count: 2,
+            },
+            vec!["first", "second"],
+        ),
+        (
+            Instrument::Programmer {
+                name: "speech".into(),
+            },
+            vec![],
+        ),
+    ];
+    for (instrument, mut expected) in cases {
+        let mut definition = footstep_event();
+        definition.instrument = instrument;
+        definition.timeline.actions = [stop("action"), global()]
+            .map(|command| TimelineAction {
+                position_seconds: 0.0,
+                command,
+            })
+            .to_vec();
+        definition.timeline.transitions = vec![
+            transition("sting", Some(layer("sting"))),
+            transition("plain", None),
+        ];
+        expected.extend(["action", "sting"]);
+        #[cfg(feature = "convolution")]
+        {
+            definition.effects.push(
+                crate::DspEffectConfig::ConvolutionReverb {
+                    ir: "room".into(),
+                    mix: 0.5,
+                    gain_db: 0.0,
+                }
+                .into(),
+            );
+            expected.push("room");
+        }
+        assert_eq!(definition.asset_references().collect::<Vec<_>>(), expected);
+        assert_eq!(
+            definition
+                .asset_references_mut()
+                .iter()
+                .map(|reference| reference.as_str())
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+}
+
+/// Readers report an unset impulse response and importers have nothing to
+/// rewrite in it. Both resolve it to no asset.
+#[cfg(feature = "convolution")]
+#[test]
+fn only_the_read_walk_reports_an_unset_impulse_response() {
+    let mut definition = footstep_event();
+    definition.instrument = Instrument::Programmer {
+        name: "speech".into(),
+    };
+    definition.effects.push(
+        crate::DspEffectConfig::ConvolutionReverb {
+            ir: String::new(),
+            mix: 0.5,
+            gain_db: 0.0,
+        }
+        .into(),
+    );
+    assert_eq!(definition.asset_references().collect::<Vec<_>>(), [""]);
+    assert!(definition.asset_references_mut().is_empty());
 }

@@ -20,6 +20,23 @@ pub(crate) const MAX_HEADER_BYTES: usize = 512 * 1024;
 pub(crate) const MAX_MATROSKA_TAG_BYTES: u64 = 64 * 1024;
 pub(crate) const MAX_HEADER_ELEMENTS: usize = 8_192;
 
+#[cfg(feature = "audio")]
+pub(crate) fn supported_stream_channels(channels: u16) -> Result<u16, u16> {
+    match channels {
+        1 | 2 => Ok(channels),
+        unsupported => Err(unsupported),
+    }
+}
+
+#[cfg(feature = "audio")]
+pub(crate) fn validate_stream_channels(channels: u16) -> Result<u16, VideoError> {
+    supported_stream_channels(channels).map_err(|channels| {
+        VideoError::Unsupported(format!(
+            "Opus with {channels} channels needs the multistream decoder"
+        ))
+    })
+}
+
 pub(crate) fn resolution_exceeds(width: u32, height: u32) -> bool {
     width > MAX_WIDTH
         || height > MAX_HEIGHT

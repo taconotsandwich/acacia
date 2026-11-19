@@ -14,6 +14,7 @@ pub(super) fn inventory(
     modules: &DeclaredModules,
 ) -> Vec<(String, String)> {
     let mut functions = functions_with_declared_modules(sources, modules);
+    let apis = super::api_boundary::production_apis(sources, modules);
     let test_files = functions
         .iter()
         .filter(|function| function.test_call_site.is_some())
@@ -44,6 +45,14 @@ pub(super) fn inventory(
         })
         .collect::<BTreeSet<_>>();
     for function in &mut functions {
+        // Calling a production API tests its returned product. Embedded source
+        // templates used by a generator are implementation details of that call.
+        // Direct includes and test-only helpers still count as source inspection.
+        if apis.contains(&function.id) {
+            function.includes_source_text = false;
+            function.references.clear();
+            continue;
+        }
         let parent = function
             .source_path
             .parent()

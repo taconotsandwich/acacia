@@ -20,6 +20,12 @@ impl<'a> AcaciaDataSource<'a> {
         })
     }
 
+    /// The source path, for the types that report errors against it.
+    #[cfg(feature = "acacia-audio")]
+    pub(super) fn path(&self) -> &'a str {
+        self.path
+    }
+
     /// The source text, for the types whose domain parsers read text.
     pub(crate) fn text(&self) -> &'a str {
         self.text

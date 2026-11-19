@@ -1,6 +1,46 @@
 use super::*;
 
 impl StreamingVoiceSource {
+    pub(super) fn drift_source_rate_inner(
+        &mut self,
+        source_rate: f64,
+        frames: usize,
+        output_rate: u32,
+        dsp_sample: u64,
+        max_rate: f64,
+    ) -> f64 {
+        let Some(meter) = &self.ring.drift else {
+            return source_rate;
+        };
+        let queued = self
+            .ring
+            .buffered_frames()
+            .saturating_add(self.decoded_frames);
+        let correction = if self.input_ended
+            || self.ring.ended_generation.load(Ordering::Acquire) == self.generation
+        {
+            f64::from(meter.read().correction_ppm)
+        } else {
+            self.drift
+                .as_mut()
+                .expect("adaptive stream owns its controller")
+                .update(
+                    meter,
+                    queued,
+                    self.ring.sample_rate,
+                    frames,
+                    output_rate,
+                    dsp_sample,
+                )
+        };
+        let adjusted = (source_rate * (1.0 + correction / 1_000_000.0)).clamp(1.0, max_rate);
+        meter.publish(
+            ((adjusted / source_rate - 1.0) * 1_000_000.0) as f32,
+            queued,
+        );
+        adjusted
+    }
+
     pub(crate) fn sample_rate(&self) -> u32 {
         self.ring.sample_rate
     }
@@ -9,7 +49,18 @@ impl StreamingVoiceSource {
         self.ring.channels
     }
 
-    pub(crate) fn synchronize_resample_generation(&mut self) -> Option<bool> {
+    /// Whether the producer has queued enough frames to start playback.
+    pub(super) fn is_primed_inner(&self) -> bool {
+        self.refill_manual(1);
+        self.restart.is_some() || self.ring.primed.load(Ordering::Acquire)
+    }
+
+    pub(super) fn synchronize_resample_generation_inner(&mut self) -> Option<bool> {
+        self.refill_manual(1);
+        if self.restart.is_some() {
+            self.synchronize_restart();
+            return Some(false);
+        }
         if !self.ring.primed.load(Ordering::Acquire) {
             return None;
         }
@@ -30,12 +81,19 @@ impl StreamingVoiceSource {
             self.decoded_frames = 0;
             self.input_ended = false;
             self.underrun_phase = 0.0;
+            if let Some(drift) = &mut self.drift {
+                **drift = DriftController::default();
+            }
         }
         Some(changed)
     }
 
-    pub(crate) fn pull_resample_input(&mut self, requested_frames: usize) -> StreamingRead {
-        let requested_frames = requested_frames.min(self.ring.capacity_frames);
+    pub(super) fn pull_resample_input_inner(&mut self, requested_frames: usize) -> StreamingRead {
+        if self.restart.is_some() {
+            return self.pull_restart_input(requested_frames);
+        }
+        let requested_frames =
+            requested_frames.min(self.decoded.len() / usize::from(self.ring.channels));
         let missing_frames = requested_frames.saturating_sub(self.decoded_frames);
         let frames_to_pull = if self.input_ended { 0 } else { missing_frames };
         let channels = usize::from(self.ring.channels);
@@ -56,6 +114,9 @@ impl StreamingVoiceSource {
             self.decoded_frames = 0;
             self.input_ended = false;
             self.underrun_phase = 0.0;
+            if let Some(drift) = &mut self.drift {
+                **drift = DriftController::default();
+            }
             return StreamingRead::flushed(true);
         }
 
@@ -95,19 +156,19 @@ impl StreamingVoiceSource {
     pub(crate) fn record_resample_underrun(
         &mut self,
         missing_output_frames: usize,
-        src_rate: u32,
+        src_rate: f64,
         dst_rate: u32,
     ) {
-        if !self.ring.primed.load(Ordering::Acquire)
+        if !self.is_primed()
             || self.input_ended
             || missing_output_frames == 0
-            || src_rate == 0
+            || src_rate <= 0.0
             || dst_rate == 0
         {
             return;
         }
         let missing_source_frames =
-            self.underrun_phase + missing_output_frames as f64 * src_rate as f64 / dst_rate as f64;
+            self.underrun_phase + missing_output_frames as f64 * src_rate / dst_rate as f64;
         let whole_frames = missing_source_frames.floor() as u64;
         self.underrun_phase = missing_source_frames - whole_frames as f64;
         self.ring
@@ -134,7 +195,34 @@ impl StreamingVoiceSource {
         self.read_interleaved_inner(output, requested_frames, false, true, after_first_frame)
     }
 
-    fn read_interleaved_inner(
+    pub(super) fn read_interleaved_inner(
+        &mut self,
+        output: &mut [f32],
+        requested_frames: usize,
+        stop_on_generation_change: bool,
+        commit_on_read: bool,
+        after_first_frame: impl FnOnce(),
+    ) -> StreamingRead {
+        if self.manual_decoder() {
+            self.read_manual(
+                output,
+                requested_frames,
+                stop_on_generation_change,
+                commit_on_read,
+                after_first_frame,
+            )
+        } else {
+            self.read_interleaved_once(
+                output,
+                requested_frames,
+                stop_on_generation_change,
+                commit_on_read,
+                after_first_frame,
+            )
+        }
+    }
+
+    pub(super) fn read_interleaved_once(
         &mut self,
         output: &mut [f32],
         requested_frames: usize,
@@ -164,6 +252,9 @@ impl StreamingVoiceSource {
         {
             return StreamingRead::flushed(true);
         }
+        // Acquire the current generation before the buffer handoff: a flush
+        // after publication may already have advanced beyond the old buffer.
+        resize::adopt_buffer(&self.ring, &mut self.buffer);
         let active_read = ActiveRead::new(&self.ring.control);
 
         let generation = control & GENERATION_MASK;
@@ -177,23 +268,23 @@ impl StreamingVoiceSource {
             }
         }
 
-        let published_write = self.ring.write_position.load(Ordering::Acquire);
+        let published_write = self.buffer.write_position.load(Ordering::Acquire);
         let available_frames = self
-            .ring
+            .buffer
             .queued_frames(self.read_position, published_write)
             .min(stored_frames);
 
         let mut after_first_frame = Some(after_first_frame);
         for frame in 0..available_frames {
             let ring_start = self
-                .ring
+                .buffer
                 .slot_start(self.read_position.wrapping_add(frame as u64));
             let output_start = frame * channels;
             for channel in 0..channels {
                 // The Acquire load published this frame and the active control
                 // bit keeps a flush from reclaiming it during the copy.
                 output[output_start + channel] =
-                    f32::from_bits(self.ring.slots[ring_start + channel].load(Ordering::Relaxed));
+                    f32::from_bits(self.buffer.slots[ring_start + channel].load(Ordering::Relaxed));
             }
             if let Some(after_first_frame) = after_first_frame.take() {
                 after_first_frame();

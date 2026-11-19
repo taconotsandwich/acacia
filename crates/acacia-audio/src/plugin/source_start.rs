@@ -11,7 +11,7 @@ use crate::AudioSource2D;
 use crate::AudioSource3D;
 use crate::{
     Attenuation, AudioClip, AudioError, AudioSourceDomain, AudioSourceKey, AudioSourceSettings,
-    AudioState, Fade, Placement, PlayOptions,
+    AudioState, Placement, PlayOptions,
 };
 
 #[derive(Default)]
@@ -51,12 +51,20 @@ fn reset_added(
 fn start_sources(
     #[cfg(feature = "dimension-3d")] mut sources_3d: Query<
         '_,
-        (Entity, &'static mut AudioSource3D),
+        (
+            Entity,
+            &'static mut AudioSource3D,
+            Option<&'static acacia_ecs::GlobalTransform3D>,
+        ),
         Active,
     >,
     #[cfg(feature = "dimension-2d")] mut sources_2d: Query<
         '_,
-        (Entity, &'static mut AudioSource2D),
+        (
+            Entity,
+            &'static mut AudioSource2D,
+            Option<&'static acacia_ecs::GlobalTransform2D>,
+        ),
         Active,
     >,
     state: Option<ResMut<'_, AudioState>>,
@@ -66,7 +74,7 @@ fn start_sources(
     let Some(mut state) = state else { return };
     starts.seen.clear();
     #[cfg(feature = "dimension-3d")]
-    for (entity, source) in sources_3d.iter_mut() {
+    for (entity, source, transform) in sources_3d.iter_mut() {
         update_source(
             &mut state,
             server.as_deref(),
@@ -76,10 +84,11 @@ fn start_sources(
                 domain: AudioSourceDomain::Source3D,
             },
             &mut source.settings,
+            transform.map(|transform| (transform.position, transform.rotation)),
         );
     }
     #[cfg(feature = "dimension-2d")]
-    for (entity, source) in sources_2d.iter_mut() {
+    for (entity, source, transform) in sources_2d.iter_mut() {
         update_source(
             &mut state,
             server.as_deref(),
@@ -89,6 +98,12 @@ fn start_sources(
                 domain: AudioSourceDomain::Source2D,
             },
             &mut source.settings,
+            transform.map(|transform| {
+                (
+                    transform.position.extend(0.0),
+                    glam::Quat::from_rotation_z(transform.rotation),
+                )
+            }),
         );
     }
     let starts = &mut *starts;
@@ -101,8 +116,14 @@ fn update_source(
     starts: &mut SourceStarts,
     key: AudioSourceKey,
     source: &mut AudioSourceSettings,
+    pose: Option<(glam::Vec3, glam::Quat)>,
 ) {
     starts.seen.insert(key);
+    if let Some((position, rotation)) = pose
+        && state.observe_source_pose(key, position, rotation).is_err()
+    {
+        return;
+    }
     // Authored components carry an ID-only handle. Resolve it through the same
     // server used by explicit playback, retaining the handle while loading.
     if let Some(id) = source
@@ -133,23 +154,32 @@ fn update_source(
         #[allow(unreachable_patterns)]
         _ => None,
     };
-    let options = PlayOptions {
-        bus: source.bus,
-        volume: source.volume,
-        pitch: source.pitch,
-        pan: source.pan,
-        looping: source.loop_enabled,
-        attenuation: Some(Attenuation {
-            min_distance: source.min_distance,
-            max_distance: source.max_distance,
-            model: source.attenuation_model.clone(),
-        }),
-        cone: source.cone,
-        occlusion: source.occlusion,
-        placement,
-        ..PlayOptions::default()
-    };
-    match state.play(&clip, &options) {
+    let result = (|| {
+        let _attenuation_storage = state.memory().reserve(
+            crate::AudioMemoryCategory::Dsp,
+            source.attenuation_model.copy_storage_bytes() as u64,
+        )?;
+        let options = PlayOptions {
+            listeners: source.listeners,
+            bus: source.bus,
+            volume: source.volume,
+            playback_rate: source.playback_rate,
+            time_stretch: source.time_stretch,
+            pan: source.pan,
+            looping: source.loop_enabled,
+            attenuation: Some(Attenuation {
+                min_distance: source.min_distance,
+                max_distance: source.max_distance,
+                model: source.attenuation_model.clone(),
+            }),
+            cone: source.cone,
+            occlusion: source.occlusion,
+            placement,
+            ..PlayOptions::default()
+        };
+        state.play(&clip, &options)
+    })();
+    match result {
         Ok(voice) => {
             source.instances.push(voice);
             starts.finished.insert(key);
@@ -170,21 +200,14 @@ fn stop_previous_voices(
     key: AudioSourceKey,
     source: &mut AudioSourceSettings,
 ) -> bool {
-    let mut voices = state.tracked_audio_sources.remove(&key).unwrap_or_default();
-    voices.retain(|&voice| {
-        if state.stop(voice, Fade::NONE).is_err() {
-            return true;
-        }
-        state.voice_pool.free(voice);
-        false
+    let finished = state.stop_source_voices(key);
+    source.instances.retain(|voice| {
+        state
+            .tracked_audio_sources
+            .get(&key)
+            .is_some_and(|voices| voices.contains(voice))
     });
-    source.instances.retain(|voice| voices.contains(voice));
-    if voices.is_empty() {
-        true
-    } else {
-        state.tracked_audio_sources.insert(key, voices);
-        false
-    }
+    finished
 }
 
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]

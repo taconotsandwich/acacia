@@ -248,6 +248,35 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
     assert!(registry.lookup_by_path("assets/ignored.unknown").is_none());
 }
 
+#[cfg(unix)]
+#[test]
+fn source_reconciliation_finds_importable_sources_under_a_symlinked_ancestor() {
+    let parent = tempfile::tempdir().expect("create parent temp dir");
+    let assets_dir = parent.path().join("real/project/assets");
+    std::fs::create_dir_all(&assets_dir).expect("create assets dir");
+    std::fs::write(
+        assets_dir.join("typed.acaciadata"),
+        "type = \"acacia.test.TypedData\"\n\nvalue = 1\n",
+    )
+    .expect("write data source");
+    std::os::unix::fs::symlink(parent.path().join("real"), parent.path().join("link"))
+        .expect("link project parent");
+    let project_dir = parent.path().join("link/project");
+    write_manifest(&project_dir, &[]);
+
+    let service = project_import_service_for_project(&project_dir).expect("open project service");
+    load_asset_registry(&service, &project_dir).expect("reconcile sources");
+    let store = ProjectImportStore::open(&project_dir).expect("open project import store");
+
+    assert_eq!(
+        store
+            .registry()
+            .lookup_by_path("assets/typed.acaciadata")
+            .map(|entry| entry.type_name()),
+        Some("acacia.test.TypedData")
+    );
+}
+
 #[cfg(feature = "editor-package-acacia-audio")]
 #[test]
 fn project_importable_extensions_respect_enabled_packages() {

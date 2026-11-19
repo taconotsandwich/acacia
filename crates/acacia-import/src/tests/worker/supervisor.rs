@@ -29,6 +29,10 @@ const PROGRESS_IMPORTER_ID: &str = "test-progress-reporting";
 #[path = "supervisor/control.rs"]
 mod control;
 
+#[cfg(all(unix, feature = "acacia-video"))]
+#[path = "supervisor/video.rs"]
+mod video;
+
 #[derive(Debug, PartialEq, Eq)]
 enum CoordinatorEvent {
     Progress(ImportProgressUpdate),

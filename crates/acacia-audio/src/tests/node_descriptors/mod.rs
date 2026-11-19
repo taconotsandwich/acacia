@@ -14,10 +14,18 @@ fn source_registry() -> NodeComponentRegistry {
 
 fn full_source_table(sound_id: AssetId) -> Table {
     let mut table = Table::new();
+    table.insert("ListenerMask".into(), Value::Integer(129));
+    table.insert("ListenerBlend".into(), Value::String("Weighted".into()));
     table.insert("Sound".to_string(), Value::String(sound_id.to_string()));
     table.insert("Bus".to_string(), Value::Integer(7));
     table.insert("Volume".to_string(), Value::Float(0.75));
-    table.insert("Pitch".to_string(), Value::Float(1.25));
+    table.insert("PlaybackRate".to_string(), Value::Float(1.25));
+    table.insert("Tempo".into(), Value::Float(0.75));
+    table.insert("TransposeSemitones".into(), Value::Float(7.0));
+    table.insert(
+        "TimeStretchQuality".into(),
+        Value::String("LowLatency".into()),
+    );
     table.insert("Pan".to_string(), Value::Float(-0.5));
     table.insert("MinDistance".to_string(), Value::Float(2.0));
     table.insert("MaxDistance".to_string(), Value::Float(64.0));
@@ -42,9 +50,17 @@ fn full_source_table(sound_id: AssetId) -> Table {
 
 fn default_source_table() -> Table {
     let mut table = Table::new();
+    table.insert("ListenerMask".into(), Value::Integer(255));
+    table.insert("ListenerBlend".into(), Value::String("Nearest".into()));
     table.insert("Bus".to_string(), Value::Integer(0));
     table.insert("Volume".to_string(), Value::Float(1.0));
-    table.insert("Pitch".to_string(), Value::Float(1.0));
+    table.insert("PlaybackRate".to_string(), Value::Float(1.0));
+    table.insert("Tempo".into(), Value::Float(1.0));
+    table.insert("TransposeSemitones".into(), Value::Float(0.0));
+    table.insert(
+        "TimeStretchQuality".into(),
+        Value::String("Balanced".into()),
+    );
     table.insert("Pan".to_string(), Value::Float(0.0));
     table.insert("MinDistance".to_string(), Value::Float(1.0));
     table.insert("MaxDistance".to_string(), Value::Float(100.0));
@@ -86,13 +102,28 @@ fn assert_full_round_trip<T>(
     let settings = component.settings();
     assert_eq!(settings.sound_id, Some(sound_id));
     assert_eq!(
+        settings.listeners,
+        crate::ListenerSelection {
+            mask: 129,
+            blend: crate::ListenerBlend::Weighted
+        }
+    );
+    assert_eq!(
         settings.sound.as_ref().map(|sound| sound.id()),
         Some(sound_id)
     );
     assert!(settings.instances.is_empty());
     assert_eq!(settings.bus, BusId(7));
     assert_eq!(settings.volume, 0.75);
-    assert_eq!(settings.pitch, 1.25);
+    assert_eq!(settings.playback_rate, 1.25);
+    assert_eq!(
+        settings.time_stretch,
+        crate::TimeStretchOptions {
+            tempo: 0.75,
+            transpose_semitones: 7.0,
+            quality: crate::TimeStretchQuality::LowLatency,
+        }
+    );
     assert_eq!(settings.pan, -0.5);
     assert_eq!(settings.min_distance, 2.0);
     assert_eq!(settings.max_distance, 64.0);
@@ -127,7 +158,9 @@ where
     assert!(settings.instances.is_empty());
     assert_eq!(settings.bus, BusId(0));
     assert_eq!(settings.volume, 1.0);
-    assert_eq!(settings.pitch, 1.0);
+    assert_eq!(settings.playback_rate, 1.0);
+    assert_eq!(settings.time_stretch, crate::TimeStretchOptions::default());
+    assert_eq!(settings.listeners, crate::ListenerSelection::default());
     assert_eq!(settings.pan, 0.0);
     assert_eq!(settings.min_distance, 1.0);
     assert_eq!(settings.max_distance, 100.0);
@@ -160,6 +193,30 @@ fn source_descriptors_round_trip_the_complete_on_disk_table() {
 
     assert_full_round_trip::<AudioSource3D>(&registry, "AudioSource3D", sound_id, &authored);
     assert_full_round_trip::<AudioSource2D>(&registry, "AudioSource2D", sound_id, &authored);
+}
+
+#[test]
+fn source_processing_rejects_invalid_authored_controls() {
+    let registry = source_registry();
+    let mut world = World::new();
+    world.register_component::<AudioSource3D>("AudioSource3D");
+    world.register_component::<AudioSource2D>("AudioSource2D");
+    let entity = world.spawn();
+    for name in ["AudioSource3D", "AudioSource2D"] {
+        let descriptor = registry.get_by_name(name).unwrap();
+        for (key, value) in [
+            ("ListenerMask", Value::Integer(-1)),
+            ("ListenerMask", Value::Integer(256)),
+            ("ListenerBlend", Value::String("Unknown".into())),
+            ("Tempo", Value::Float(0.0)),
+            ("Tempo", Value::Float(f64::NAN)),
+            ("TransposeSemitones", Value::Float(25.0)),
+            ("TimeStretchQuality", Value::String("Unknown".into())),
+        ] {
+            let table = [(key.into(), value)].into_iter().collect();
+            assert!((descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table)).is_err());
+        }
+    }
 }
 
 #[test]

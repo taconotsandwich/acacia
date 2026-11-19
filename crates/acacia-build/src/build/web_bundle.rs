@@ -236,7 +236,7 @@ pub(super) fn write_web_bundle_files(
         (
             "WebTestWorker",
             "const worker = new WebTestWorker(canvasId, \"data/\", \"scripts/\");\n  globalThis.__acaciaTestExchange = request => worker.exchange(request);",
-            "\n  const dispatch = exportsRoot.Acacia?.Engine?.BrowserManagedExports?.BrowserDispatchTests;\n  if (typeof dispatch !== \"function\") throw new Error(\"managed Player test dispatcher is missing\");\n  globalThis.__acaciaManagedDispatchTests = request => dispatch(request);",
+            "\n  const dispatch = managedBridge.testDispatcher;\n  if (typeof dispatch !== \"function\") throw new Error(\"managed Player test dispatcher is missing\");\n  globalThis.__acaciaManagedDispatchTests = request => dispatch(request);",
         )
     } else {
         (
@@ -244,6 +244,11 @@ pub(super) fn write_web_bundle_files(
             "await acacia_runtime_run_web(canvasId, \"data/\", \"scripts/\");",
             "",
         )
+    };
+    let install_audio = if audio_web_worklet {
+        "\n  bridgeModule.installAcaciaAudioProducerHost(dotnetApi.Module ?? dotnetApi.module);"
+    } else {
+        ""
     };
     let main = format!(
         r#"import init, {{ {runtime_entry} }} from "{runtime_js_src}";
@@ -334,12 +339,17 @@ async function installManagedScriptsIfPresent(rust) {{
     import(`./scripts/acacia_managed_config.js?v=${{cacheToken}}`),
   ]);
   bridgeModule.installAcaciaWebBridge(rust);
-  const dotnetApi = await dotnetModule.dotnet
+  const dotnetBuilder = dotnetModule.dotnet
     .withConfigSrc(dotnetBootConfigUrl)
-    .withMainAssembly(managedConfig.mainAssemblyName)
-    .create();
+    .withMainAssembly(managedConfig.mainAssemblyName);
+  if ({audio_web_worklet}) {{
+    // Traces compiled on an audio pthread can leave shared interpreter state
+    // referring to functions absent from another worker's Wasm table.
+    dotnetBuilder.withRuntimeOptions(["--no-jiterpreter-traces-enabled"]);
+  }}
+  const dotnetApi = await dotnetBuilder.create();
   const exportsRoot = await dotnetApi.getAssemblyExports(managedConfig.mainAssemblyName);
-  bridgeModule.installAcaciaManagedBridge(dotnetApi, exportsRoot, rust);{install_tests}
+  const managedBridge = await bridgeModule.installAcaciaManagedBridge(dotnetApi, exportsRoot, rust);{install_audio}{install_tests}
 }}
 "#
     );

@@ -6,6 +6,9 @@ use super::{BuildContext, BuildProfile, workspace_root};
 
 const REQUIRED_WEB_ENTRY_EXPORT: &str = "acacia_runtime_run_web";
 
+#[path = "wasm/audio_thread.rs"]
+mod audio_thread;
+
 pub(super) fn run_wasm_bindgen(
     ctx: &BuildContext,
     wasm_path: &Path,
@@ -25,6 +28,9 @@ pub(super) fn run_wasm_bindgen(
     let output = ctx.run_command(&mut command, "generate browser wasm bindings")?;
 
     if output.status.success() {
+        if ctx.uses_audio_worklet() {
+            audio_thread::install(&out_dir.join("acacia_runtime.js"))?;
+        }
         // wasm-bindgen restores canonical export names from the crate-suffixed
         // linker symbols, so validate the artifact that the browser will load.
         return require_web_entry_export(&out_dir.join("acacia_runtime_bg.wasm"));

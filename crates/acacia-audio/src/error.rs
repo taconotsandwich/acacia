@@ -2,6 +2,15 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum AudioError {
+    #[error(
+        "audio memory budget {category:?} exceeded: requested {requested} bytes, {available} available"
+    )]
+    MemoryBudget {
+        category: Option<crate::AudioMemoryCategory>,
+        requested: u64,
+        available: u64,
+    },
+
     #[error("unsupported audio format: {0}")]
     UnsupportedFormat(String),
 
@@ -39,4 +48,16 @@ pub enum AudioError {
     },
     #[error("invalid audio event: {0}")]
     InvalidEvent(String),
+
+    #[error(transparent)]
+    InvalidGraph(#[from] crate::GraphError),
+
+    #[error("audio device error: {0}")]
+    Device(String),
+
+    #[error("audio device lost: {0}")]
+    DeviceLost(String),
+
+    #[error("microphone permission is {0}")]
+    InputPermission(crate::AudioInputPermission),
 }

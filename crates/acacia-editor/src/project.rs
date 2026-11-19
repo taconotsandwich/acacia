@@ -285,7 +285,10 @@ use scripts::{
     report_descriptor_manifest_status, script_manifest_console_level,
 };
 pub use scripts::{NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts};
-pub use settings::{edit_project_setting_list_journaled, set_project_setting_journaled};
+pub use settings::{
+    edit_project_setting_list_journaled, edit_project_settings_journaled,
+    project_settings_revision, set_project_setting_journaled,
+};
 pub(crate) use settings::{player_settings_file, player_window_size};
 #[cfg(test)]
 use std::process::Command;
@@ -296,8 +299,12 @@ use timeline::parse_timeline_tracks;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use timeline::sample_timeline_table;
 #[cfg(feature = "editor-package-acacia-timeline")]
+pub(crate) use timeline::timeline_track_is_registered;
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub use timeline::{
-    BUILTIN_TRACK_TYPES, TimelineFieldTarget, timeline_edit_key, timeline_set_field,
+    BUILTIN_TRACK_TYPES, TimelineClipContext, TimelineClipTable, TimelineFieldTarget,
+    TimelineTrackDescriptor, register_timeline_track, timeline_edit_clip_payload,
+    timeline_edit_key, timeline_set_field, timeline_track_types,
 };
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) use timeline::{
@@ -325,7 +332,7 @@ pub use asset_registry::{
     move_project_asset, move_project_asset_journaled, refresh_project_assets,
     refresh_project_assets_after_script_build, refresh_project_assets_with_options,
     register_project_asset, rename_project_asset, rename_project_asset_journaled,
-    set_project_asset_labels,
+    rescan_project_assets, set_project_asset_labels,
 };
 
 #[cfg(test)]

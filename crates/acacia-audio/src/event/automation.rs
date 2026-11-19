@@ -1,18 +1,123 @@
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use super::{CurveShape, Instrument};
 use crate::error::AudioError;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AutomationTarget {
     Volume,
-    Pitch,
-    EffectParam { slot: u8, index: u8 },
-    SendLevel { target_bus: String },
+    PlaybackRate,
+    /// Semitone offset added to local and inherited transposition. Uses the
+    /// named event/global parameter or built-in (including Speed), evaluated
+    /// during event updates; the final pitch is clamped to -24..24.
+    Transposition,
+    EffectParam {
+        slot: u8,
+        index: u8,
+    },
+    SendLevel {
+        target_bus: String,
+    },
+    /// Gain of one layer of a layered instrument, multiplying its authored volume.
+    LayerVolume {
+        layer: u8,
+    },
+    /// Playback rate of one layer of a layered instrument.
+    LayerPlaybackRate {
+        layer: u8,
+    },
+    /// Bus state is shared by every instance, so the three bus targets belong
+    /// to the project table `AudioBusBindings`, driven by a global parameter.
+    /// An event refuses them.
+    BusVolume {
+        bus: String,
+    },
+    BusSendLevel {
+        bus: String,
+        target_bus: String,
+    },
+    BusEffectParam {
+        bus: String,
+        slot: u8,
+        index: u8,
+    },
 }
 
-/// Piecewise-linear curve from a parameter value to a target property.
+impl AutomationTarget {
+    /// Check what the target needs from the event.
+    pub(super) fn validate(&self, instrument: &Instrument) -> Result<(), AudioError> {
+        let invalid = |reason: &str| Err(AudioError::InvalidEvent(reason.into()));
+        match self {
+            Self::Volume
+            | Self::PlaybackRate
+            | Self::Transposition
+            | Self::EffectParam { .. }
+            | Self::SendLevel { .. } => Ok(()),
+            Self::LayerVolume { layer } | Self::LayerPlaybackRate { layer } => {
+                let count = match instrument {
+                    Instrument::Layered { layers } => layers.len(),
+                    Instrument::Command { .. }
+                    | Instrument::Snapshot { .. }
+                    | Instrument::Nested { .. }
+                    | Instrument::Single { .. }
+                    | Instrument::Multi { .. }
+                    | Instrument::Scatterer { .. }
+                    | Instrument::Programmer { .. }
+                    | Instrument::Switch(_)
+                    | Instrument::Playlist(_)
+                    | Instrument::MusicSwitch(_)
+                    | Instrument::Dialogue(_) => 0,
+                };
+                if usize::from(*layer) >= count {
+                    return invalid("layer: the instrument has no such layer");
+                }
+                Ok(())
+            }
+            Self::BusVolume { .. } | Self::BusSendLevel { .. } | Self::BusEffectParam { .. } => {
+                invalid(
+                    "bus: bus state is shared by every instance, so bus targets belong in the \
+                     project bus binding table, not on an event",
+                )
+            }
+        }
+    }
+
+    /// Check a row of the project bus binding table, the only home of bus targets.
+    pub(super) fn validate_bus(&self) -> Result<(), AudioError> {
+        let invalid = |reason: &str| Err(AudioError::InvalidEvent(reason.into()));
+        match self {
+            Self::BusVolume { bus } | Self::BusEffectParam { bus, .. } => {
+                if bus.is_empty() {
+                    return invalid("bus: must not be empty");
+                }
+                Ok(())
+            }
+            Self::BusSendLevel { bus, target_bus } => {
+                if bus.is_empty() || target_bus.is_empty() {
+                    return invalid("bus: source and target must not be empty");
+                }
+                if bus == target_bus {
+                    return invalid("target_bus: a bus cannot send to itself");
+                }
+                Ok(())
+            }
+            Self::Volume
+            | Self::PlaybackRate
+            | Self::Transposition
+            | Self::EffectParam { .. }
+            | Self::SendLevel { .. }
+            | Self::LayerVolume { .. }
+            | Self::LayerPlaybackRate { .. } => {
+                invalid("kind: the table only binds bus targets; other targets belong on an event")
+            }
+        }
+    }
+}
+
+/// Curve from a parameter value to a target property, linear between points
+/// unless `shape` says otherwise.
 /// Points are kept sorted by x so `evaluate` can walk them in order.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Automation {
@@ -20,6 +125,8 @@ pub struct Automation {
     pub target: AutomationTarget,
     #[serde(deserialize_with = "deserialize_points")]
     points: Vec<(f32, f32)>,
+    #[serde(default, skip_serializing_if = "CurveShape::is_linear")]
+    pub shape: CurveShape,
 }
 
 impl Automation {
@@ -33,6 +140,7 @@ impl Automation {
             parameter: parameter.into(),
             target,
             points,
+            shape: CurveShape::Linear,
         })
     }
 
@@ -54,10 +162,13 @@ impl Automation {
         for pair in self.points.windows(2) {
             let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
             if x < x1 {
-                let t = (x - x0) / (x1 - x0);
+                let t = (f64::from(x) - f64::from(x0)) / (f64::from(x1) - f64::from(x0));
+                let t = self.shape.sample(t);
                 // Clamping keeps rounding from pushing the value past the
                 // segment ends, which keeps the curve monotone across a point.
-                return (y0 + (y1 - y0) * t).clamp(y0.min(y1), y0.max(y1));
+                return (f64::from(y0) + (f64::from(y1) - f64::from(y0)) * t)
+                    .clamp(f64::from(y0.min(y1)), f64::from(y0.max(y1)))
+                    as f32;
             }
         }
         last.1

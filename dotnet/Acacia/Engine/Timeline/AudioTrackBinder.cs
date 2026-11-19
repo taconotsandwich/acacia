@@ -3,15 +3,23 @@ namespace Acacia.Engine.Timeline;
 /// <summary>
 /// Built-in binder for <see cref="TimelineAudioClip"/>. It starts loading every sound on its
 /// track through <see cref="Assets.Load{T}"/> when the timeline is assigned and keeps the handles
-/// until the player replaces its binders or is destroyed. An entered clip starts on its first
-/// evaluation with a loaded sound, at the clip's local time, so a clip entered late in a frame or
-/// whose sound finishes loading later still plays in sync. On clip exit, it stops only the
-/// voice it started, with the clip's fade-out.
+/// until the player replaces its binders or is destroyed. Each entered clip owns one voice,
+/// started on its first evaluation with a loaded sound, at the clip's local time, so a clip
+/// entered late in a frame or whose sound finishes loading later still plays in sync. Seeking,
+/// pausing, wrapping, muting a track and stopping the player act on that voice alone, so
+/// overlapping clips and voices the timeline did not start keep playing.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A sound that failed to load or is missing throws when its clip would start instead of being
 /// ignored. A clip that exits before its sound loads never starts.
+/// </para>
+/// <para>
+/// The player exits a clip when the head leaves it and on stop, finish, disable, destroy and a
+/// new timeline, which stops the clip's voice with its fade-out. It does not call binders from
+/// <c>Pause</c> or <c>Seek</c>. A seek or wrap shows on the next tick as a head the voice did not
+/// leave behind. The rest is read by one continuation per voice, once a frame: a pause, a mute,
+/// or a head outside the clip.
 /// </para>
 /// <para>
 /// Spec: the design notes section 4.5. Hand-written rather than generated because the
@@ -20,84 +28,95 @@ namespace Acacia.Engine.Timeline;
 /// </remarks>
 public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITrackAssetOwner, ITimelineCheckpointBinder
 {
+    private readonly ITimelineAudioOutput _output;
     private readonly Dictionary<AssetId, AssetHandle<AudioClipAsset>> _sounds = new();
-    private readonly HashSet<TimelineAudioClip> _pendingStarts = new();
-    private readonly Dictionary<TimelineAudioClip, EntityRef> _active = new();
-    private readonly Dictionary<TimelineAudioClip, AudioVoice> _voices = new();
-    private readonly Func<EntityRef, AudioClipAsset, float, AudioVoice> _play;
-    private readonly Action<AudioVoice, float> _stop;
-    private readonly Action<EntityRef> _validateSource;
+    // Entered clips and their targets. An entered clip with no voice starts on its next
+    // evaluation with a loaded sound.
+    private readonly Dictionary<TimelineAudioClip, EntityRef> _entered = new();
+    private readonly Dictionary<TimelineAudioClip, ClipVoice> _voices = new();
 
     /// <summary>Create a binder that plays through the target's <see cref="AudioSource3D"/>.</summary>
-    public AudioTrackBinder() : this(PlayOnSource, StopVoice, entity => _ = RequireSource(entity)) { }
+    public AudioTrackBinder() : this(SourceOutput.Instance) { }
 
-    // Engine tests have no live world, so they replace the two AudioSource3D calls.
-    internal AudioTrackBinder(Func<EntityRef, AudioClipAsset, float, AudioVoice> play,
-        Action<AudioVoice, float> stop, Action<EntityRef> validateSource)
-    {
-        _play = play;
-        _stop = stop;
-        _validateSource = validateSource;
-    }
-
-    void ITimelineContextTrackBinder.Evaluate(TimelineEvaluationContext context, TimelineClip clip, float localTime, float normalizedTime)
-    {
-        if (context.Player.IsReplaying || context.Player.State != PlaybackState.Playing) return;
-        Evaluate(ResolveTarget(context), clip, localTime, normalizedTime);
-    }
-
-    void ITimelineContextTrackBinder.OnClipEnter(TimelineEvaluationContext context, TimelineClip clip) => OnClipEnter(ResolveTarget(context), clip);
-    void ITimelineContextTrackBinder.OnClipExit(TimelineEvaluationContext context, TimelineClip clip) => OnClipExit(ResolveTarget(context), clip);
-
-    private static EntityRef ResolveTarget(TimelineEvaluationContext context) =>
-        context.Bindings.TryGetEntity(context.Track.BindingId, out var entity)
-            ? entity : throw new InvalidOperationException("Timeline audio target is missing.");
+    // Engine tests have no live world, so they replace the AudioSource3D output.
+    internal AudioTrackBinder(ITimelineAudioOutput output) => _output = output;
 
     /// <inheritdoc/>
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
-    {
-        var audioClip = RequireAudioClip(clip);
-        if (!_pendingStarts.Contains(audioClip)) return;
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) =>
+        RequireAudioClip(clip);
 
-        var sound = LoadSound(audioClip.Sound);
-        if (sound.HasFailed)
+    /// <inheritdoc/>
+    public void Evaluate(
+        TimelineEvaluationContext context,
+        TimelineClip clip,
+        float localTime,
+        float normalizedTime)
+    {
+        // A clip whose enter threw, including one of another kind, has nothing to play.
+        if (clip is not TimelineAudioClip audioClip || !_entered.TryGetValue(audioClip, out var target))
+            return;
+        var player = context.Player;
+        // Replay is silent; the next normal playing tick resynchronizes the entered clips.
+        if (player.IsReplaying || player.State != PlaybackState.Playing) return;
+
+        float head = player.CurrentTime;
+        float time = context.TimelineTime;
+        _voices.TryGetValue(audioClip, out var voice);
+        // A voice the head did not leave here missed a seek or a wrap.
+        if (voice is not null && (voice.Head != head || time < head))
         {
-            _pendingStarts.Remove(audioClip);
-            throw new InvalidOperationException(
-                $"Timeline audio clip '{audioClip.Id}' could not load sound '{audioClip.Sound}' ({sound.State}): "
-                + (sound.Error ?? "no error was reported"));
+            Drop(audioClip, voice, 0f);
+            voice = null;
         }
-        if (!sound.IsLoaded) return;
 
-        _voices[audioClip] = _play(entity, sound.Asset, localTime);
-        _pendingStarts.Remove(audioClip);
+        // Audio has no reverse, so a head running backwards is silent until it runs forward.
+        if (player.Speed < 0f || (player.WrapMode != WrapMode.Loop && time < head))
+        {
+            if (voice is not null)
+                Drop(audioClip, voice, 0f);
+            return;
+        }
+
+        // A head that did not move is a player at speed zero: the sound waits with it.
+        bool held = time == head;
+        float rate = audioClip.SpeedMultiplier * MathF.Abs(player.Speed);
+        if (voice is not null && !held && voice.Rate != rate)
+        {
+            Drop(audioClip, voice, 0f);
+            voice = null;
+        }
+
+        voice ??= Start(context, audioClip, target, localTime, rate);
+        if (voice is null) return;
+        if (held)
+            voice.Hold();
+        else
+            voice.Release();
+        voice.Head = time;
     }
 
     /// <inheritdoc/>
-    public void OnClipEnter(EntityRef entity, TimelineClip clip)
+    public void OnClipEnter(TimelineEvaluationContext context, TimelineClip clip)
     {
         var audioClip = RequireAudioClip(clip);
         if (audioClip.Sound.IsEmpty)
             throw new InvalidOperationException("Timeline audio clip requires a sound asset.");
-        if (entity.Inner.Bits == 0)
+        var target = ResolveTarget(context);
+        if (target.Inner.Bits == 0)
             throw new InvalidOperationException("Timeline audio clip target is empty.");
 
         LoadSound(audioClip.Sound);
-        _active[audioClip] = entity;
         // The player evaluates the entered clip later in the same tick, which starts it.
-        _pendingStarts.Add(audioClip);
+        _entered[audioClip] = target;
     }
 
     /// <inheritdoc/>
-    public void OnClipExit(EntityRef entity, TimelineClip clip)
+    public void OnClipExit(TimelineEvaluationContext context, TimelineClip clip)
     {
         var audioClip = RequireAudioClip(clip);
-        _pendingStarts.Remove(audioClip);
-        _active.Remove(audioClip);
-        if (entity.Inner.Bits == 0)
-            throw new InvalidOperationException("Timeline audio clip target is empty.");
-
-        if (_voices.Remove(audioClip, out var voice)) _stop(voice, audioClip.FadeOutSeconds);
+        _entered.Remove(audioClip);
+        if (_voices.TryGetValue(audioClip, out var voice))
+            Drop(audioClip, voice, FadeOf(audioClip));
     }
 
     void ITrackAssetOwner.LoadAssets(TimelineTrack track)
@@ -120,8 +139,75 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
             catch (Exception exception) { failures.Add(exception); }
         }
         _sounds.Clear();
-        _pendingStarts.Clear();
-        _active.Clear();
+        _entered.Clear();
+        failures.ThrowIfAny();
+    }
+
+    private ClipVoice? Start(
+        TimelineEvaluationContext context,
+        TimelineAudioClip clip,
+        EntityRef target,
+        float localTime,
+        float rate)
+    {
+        var sound = LoadSound(clip.Sound);
+        if (sound.HasFailed)
+        {
+            // Thrown once: the clip waits to be entered again.
+            _entered.Remove(clip);
+            throw new InvalidOperationException(
+                $"Timeline audio clip '{clip.Id}' could not load sound '{clip.Sound}' ({sound.State}): "
+                + (sound.Error ?? "no error was reported"));
+        }
+        if (!sound.IsLoaded) return null;
+
+        var options = new AudioPlayOptions
+        {
+            StartTime = localTime,
+            PlaybackRate = rate is 1f or <= 0f ? null : rate,
+        };
+        var voice = new ClipVoice(_output.Start(target, sound.Asset, options), context.Player, context.Track, rate);
+        _voices[clip] = voice;
+
+        // The watcher outlives the script that happened to be running, so it takes no scope.
+        using (ScriptContinuationScope.Enter(default))
+            ContinuationScheduler.Add(new PendingContinuation(() => Reconcile(clip, voice)));
+        return voice;
+    }
+
+    private bool Reconcile(TimelineAudioClip clip, ClipVoice voice)
+    {
+        if (!_voices.TryGetValue(clip, out var current) || !ReferenceEquals(current, voice))
+            return true;
+
+        var player = voice.Player;
+        if (voice.Track.Muted || player.CurrentTime < clip.StartTime || player.CurrentTime >= clip.EndTime)
+        {
+            Drop(clip, voice, FadeOf(clip));
+            return true;
+        }
+
+        if (player.State == PlaybackState.Paused)
+            voice.Hold();
+        return false;
+    }
+
+    private void Drop(TimelineAudioClip clip, ClipVoice voice, float fadeSeconds)
+    {
+        _voices.Remove(clip);
+        voice.Stop(fadeSeconds);
+    }
+
+    private void StopVoices()
+    {
+        var voices = _voices.Values.ToArray();
+        _voices.Clear();
+        var failures = new CallbackFailures();
+        foreach (var voice in voices)
+        {
+            try { voice.Stop(0f); }
+            catch (Exception exception) { failures.Add(exception); }
+        }
         failures.ThrowIfAny();
     }
 
@@ -135,39 +221,110 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
         return handle;
     }
 
+    private static EntityRef ResolveTarget(TimelineEvaluationContext context) =>
+        context.Bindings.TryGetEntity(context.Track.BindingId, out var entity)
+            ? entity : throw new InvalidOperationException("Timeline audio target is missing.");
+
+    // The loader does not bound fade_out, and a refused fade would throw out of the scheduler.
+    private static float FadeOf(TimelineAudioClip clip) =>
+        clip.FadeOutSeconds is > 0f and < float.PositiveInfinity ? clip.FadeOutSeconds : 0f;
+
     private static TimelineAudioClip RequireAudioClip(TimelineClip clip) =>
         clip as TimelineAudioClip
         ?? throw new ArgumentException("AudioTrackBinder requires a TimelineAudioClip.", nameof(clip));
 
-    private static AudioVoice PlayOnSource(EntityRef entity, AudioClipAsset sound, float startTime)
+    private sealed class ClipVoice(
+        ITimelineAudioVoice voice,
+        TimelinePlayer player,
+        TimelineTrack track,
+        float rate)
     {
-        var source = RequireSource(entity);
-        source.SetSound(sound);
-        return source.Play(new AudioPlayOptions { StartTime = startTime });
-    }
+        private bool _held;
 
-    private static void StopVoice(AudioVoice voice, float fadeSeconds)
-    {
-        if (!voice.IsValid) return;
-        try { voice.Stop(fadeSeconds); }
-        catch (InvalidOperationException) when (!voice.IsValid) { } // Voice completed between state and stop.
-    }
+        public TimelinePlayer Player { get; } = player;
+        public TimelineTrack Track { get; } = track;
+        public float Rate { get; } = rate;
 
-    private void StopVoices()
-    {
-        var voices = _voices.Values.ToArray();
-        _voices.Clear();
-        var failures = new CallbackFailures();
-        foreach (var voice in voices)
+        /// <summary>Where the head stood after this voice's last evaluation.</summary>
+        public float Head { get; set; }
+
+        public void Hold()
         {
-            try { _stop(voice, 0); }
-            catch (Exception exception) { failures.Add(exception); }
+            if (_held)
+                return;
+            _held = true;
+            voice.Pause();
         }
-        failures.ThrowIfAny();
+
+        public void Release()
+        {
+            if (!_held)
+                return;
+            _held = false;
+            voice.Resume();
+        }
+
+        public void Stop(float fadeSeconds) => voice.Stop(fadeSeconds);
     }
 
-    private static AudioSource3D RequireSource(EntityRef entity) =>
-        new Node(entity.Inner).Get<AudioSource3D>()
-        ?? throw new InvalidOperationException(
-            "Timeline audio clip target does not have an AudioSource3D component.");
+    private sealed class SourceOutput : ITimelineAudioOutput
+    {
+        public static readonly SourceOutput Instance = new();
+
+        public void Validate(EntityRef target) => _ = RequireSource(target);
+
+        public ITimelineAudioVoice Start(EntityRef target, AudioClipAsset sound, in AudioPlayOptions options)
+        {
+            var source = RequireSource(target);
+            source.SetSound(sound);
+            return new SourceVoice(source.Play(options));
+        }
+
+        private static AudioSource3D RequireSource(EntityRef target) =>
+            new Node(target.Inner).Get<AudioSource3D>()
+            ?? throw new InvalidOperationException(
+                "Timeline audio clip target does not have an AudioSource3D component.");
+    }
+
+    // A voice that ran out of sound or lost its source is not an error to the clip that owned it.
+    private sealed class SourceVoice(AudioVoice voice) : ITimelineAudioVoice
+    {
+        public void Pause()
+        {
+            if (!voice.IsValid) return;
+            try { voice.Pause(); }
+            catch (InvalidOperationException) when (!voice.IsValid) { } // Voice completed between state and pause.
+        }
+
+        public void Resume()
+        {
+            if (!voice.IsValid) return;
+            try { voice.Resume(); }
+            catch (InvalidOperationException) when (!voice.IsValid) { } // Voice completed between state and resume.
+        }
+
+        public void Stop(float fadeSeconds)
+        {
+            if (!voice.IsValid) return;
+            try { voice.Stop(fadeSeconds); }
+            catch (InvalidOperationException) when (!voice.IsValid) { } // Voice completed between state and stop.
+        }
+    }
+}
+
+/// <summary>Where <see cref="AudioTrackBinder"/> starts a clip's voice.</summary>
+internal interface ITimelineAudioOutput
+{
+    /// <summary>Throw unless <paramref name="target"/> can play a clip's voice.</summary>
+    void Validate(EntityRef target);
+
+    ITimelineAudioVoice Start(EntityRef target, AudioClipAsset sound, in AudioPlayOptions options);
+}
+
+/// <summary>The one voice a playing timeline audio clip owns.</summary>
+internal interface ITimelineAudioVoice
+{
+    void Pause();
+    void Resume();
+    void Stop(float fadeSeconds);
 }

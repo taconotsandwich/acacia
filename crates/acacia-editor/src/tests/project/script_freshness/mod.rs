@@ -100,13 +100,13 @@ fn a_source_newer_than_the_build_manifest_is_stale() {
 /// The generators compile descriptors into C#, so a descriptor edit invalidates
 /// the build output exactly as a `.cs` edit does. Each root is pinned
 /// separately: an authored asset descriptor, an engine-written morph binding,
-/// and the audio mixer graph.
+/// and the audio mixer settings.
 #[test]
 fn a_generator_descriptor_newer_than_the_build_manifest_is_stale() {
     for descriptor in [
         "assets/materials/CharacterSurface.acaciadata",
         "caches/bindings/morphs/Face.acaciadata",
-        "settings/project/audio_mixer.toml",
+        "settings/project/audio_mixer.acaciadata",
     ] {
         let temp = tempfile::tempdir().expect("create project root");
         let project = temp.path();

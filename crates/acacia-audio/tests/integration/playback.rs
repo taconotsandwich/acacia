@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-#[cfg(feature = "wav")]
 use acacia_audio::AudioCodec;
 use acacia_audio::ffi::{acacia_audio_play, acacia_audio_play_at, acacia_audio_play_at_2d};
 use acacia_audio::{AudioClip, AudioClipData, AudioClipLoadType, AudioCommand, AudioState};
@@ -19,7 +18,6 @@ use glam::Vec3;
 use super::support::{
     audio_world, audio_world_with_queue_capacity, make_audio_handle, play, written,
 };
-#[cfg(feature = "wav")]
 use super::support::{generate_pcm16_wav_bytes, make_streaming_audio_handle};
 
 #[test]
@@ -60,8 +58,24 @@ fn play_null_out_returns_invalid() {
     let (mut world, _rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
-        // SAFETY: the spatializer name is null with a zero length.
-        let status = unsafe { acacia_audio_play(handle, None, std::ptr::null(), 0, Out::null()) };
+        // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
+        let status = unsafe {
+            acacia_audio_play(
+                handle,
+                None,
+                std::ptr::null(),
+                0,
+                None,
+                std::ptr::null(),
+                0,
+                None,
+                None,
+                None,
+                std::ptr::null(),
+                0,
+                Out::null(),
+            )
+        };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_voice_id: null pointer");
     })
@@ -99,6 +113,7 @@ fn play_rejects_clip_with_mismatched_load_type() {
         let handle = Handle::<AudioClip>::new(AssetId::new());
         handle.set_loading();
         assert!(handle.set_loaded(AudioClip {
+            metadata: Default::default(),
             load_type: AudioClipLoadType::Streaming,
             data: AudioClipData::Buffer(Arc::from([0.0f32, 0.0].as_slice())),
             sample_rate: 48_000,
@@ -112,10 +127,6 @@ fn play_rejects_clip_with_mismatched_load_type() {
     .expect("no world is bound");
 }
 
-// The two streaming tests feed the decoder WAV bytes. `wav` is an opt-in
-// feature of acacia-audio that this target does not require, and without it
-// the FFI arm reports the missing decoder instead of starting a stream.
-#[cfg(feature = "wav")]
 #[test]
 fn play_streaming_clip_decodes_and_uses_streaming_source() {
     let (mut world, rx) = audio_world();
@@ -123,6 +134,33 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
         let path = std::env::temp_dir().join(format!("acacia-streaming-{}.wav", AssetId::new()));
         std::fs::write(&path, generate_pcm16_wav_bytes(48_000, 2, 4)).unwrap();
         let handle = make_streaming_audio_handle(path.clone());
+        if !cfg!(feature = "wav") {
+            let mut voice_id = 0u32;
+            // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
+            let status = unsafe {
+                acacia_audio_play(
+                    handle,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    None,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    Out::from(&mut voice_id),
+                )
+            };
+            assert_eq!(status, StatusCode::InvalidArgument);
+            assert!(peek_last_error().contains("Wav decoder is disabled"));
+            assert_eq!(voice_id, 0);
+            assert!(rx.is_empty());
+            std::fs::remove_file(path).unwrap();
+            return;
+        }
         assert!(play(handle, None).is_ok());
         let command = rx.try_recv().unwrap();
         match command {
@@ -139,7 +177,6 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
     .expect("no world is bound");
 }
 
-#[cfg(feature = "wav")]
 #[test]
 fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
     let (mut world, rx) = audio_world();
@@ -156,6 +193,32 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
             4.0 / 48_000.0,
         )));
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
+        if !cfg!(feature = "wav") {
+            let mut voice_id = 0u32;
+            // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
+            let status = unsafe {
+                acacia_audio_play(
+                    raw,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    None,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    Out::from(&mut voice_id),
+                )
+            };
+            assert_eq!(status, StatusCode::InvalidArgument);
+            assert!(peek_last_error().contains("Wav decoder is disabled"));
+            assert_eq!(voice_id, 0);
+            assert!(rx.is_empty());
+            return;
+        }
         assert!(play(raw, None).is_ok());
         let command = rx.try_recv().unwrap();
         match command {
@@ -177,8 +240,25 @@ fn play_at_sends_spatial_command() {
             z: 3.0,
         };
         let status = written(|out| {
-            // SAFETY: the spatializer name is null with a zero length.
-            unsafe { acacia_audio_play_at(handle, pos, None, std::ptr::null(), 0, out) }
+            // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
+            unsafe {
+                acacia_audio_play_at(
+                    handle,
+                    pos,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    None,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    out,
+                )
+            }
         });
         assert!(status.is_ok());
         let command = rx.try_recv().unwrap();
@@ -202,8 +282,25 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
         let handle = make_audio_handle();
         let pos = FfiVec2 { x: -4.0, y: 5.5 };
         let status = written(|out| {
-            // SAFETY: the spatializer name is null with a zero length.
-            unsafe { acacia_audio_play_at_2d(handle, pos, None, std::ptr::null(), 0, out) }
+            // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
+            unsafe {
+                acacia_audio_play_at_2d(
+                    handle,
+                    pos,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    None,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    out,
+                )
+            }
         });
         assert!(status.is_ok());
         let command = rx.try_recv().unwrap();
@@ -220,7 +317,6 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
     .expect("no world is bound");
 }
 
-#[cfg(feature = "wav")]
 fn wait_for_stream(stream: &acacia_audio::StreamingVoiceMonitor, frames: usize) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     while stream.buffered_frames() < frames && std::time::Instant::now() < deadline {

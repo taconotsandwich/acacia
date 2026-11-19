@@ -47,45 +47,12 @@ pub fn probe(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
 }
 
 fn probe_wav(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
-    if bytes.get(8..12) != Some(&b"WAVE"[..]) {
-        return Err(decode_error("RIFF file is not WAVE"));
-    }
-    let mut offset = 12;
-    let mut format = None;
-    let mut data_len = None;
-    while let Some(header) = bytes.get(offset..).and_then(|tail| tail.get(..8)) {
-        let len = u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as usize;
-        let body = offset + 8;
-        if &header[..4] == b"fmt " {
-            if len < 16 {
-                return Err(decode_error("WAV fmt chunk is too short"));
-            }
-            let fmt = bytes
-                .get(body..)
-                .and_then(|tail| tail.get(..16))
-                .ok_or_else(|| decode_error("WAV fmt chunk is truncated"))?;
-            let channels = u16::from_le_bytes([fmt[2], fmt[3]]);
-            let sample_rate = u32::from_le_bytes([fmt[4], fmt[5], fmt[6], fmt[7]]);
-            let block_align = u16::from_le_bytes([fmt[12], fmt[13]]);
-            format = Some((channels, sample_rate, block_align));
-        } else if &header[..4] == b"data" {
-            data_len = Some(len);
-        }
-        offset = body
-            .checked_add(len)
-            .and_then(|end| end.checked_add(len & 1))
-            .ok_or_else(|| decode_error("WAV chunk length overflows the input"))?;
-    }
-    let (channels, sample_rate, block_align) =
-        format.ok_or_else(|| decode_error("WAV file has no fmt chunk"))?;
-    if channels == 0 || sample_rate == 0 || block_align == 0 {
-        return Err(decode_error("WAV fmt chunk is invalid"));
-    }
+    let (format, _, frames) = super::wav_format::WavFormat::read(&mut std::io::Cursor::new(bytes))?;
     Ok(AudioProbe {
         codec: AudioCodec::Wav,
-        sample_rate,
-        channels,
-        total_frames: data_len.map(|len| (len / usize::from(block_align)) as u64),
+        sample_rate: format.sample_rate,
+        channels: format.channels,
+        total_frames: Some(frames),
     })
 }
 

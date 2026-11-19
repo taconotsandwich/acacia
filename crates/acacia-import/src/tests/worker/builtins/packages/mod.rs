@@ -42,3 +42,20 @@ fn omits_behavior_graph_compiler_when_behavior_is_disabled() {
 
     assert!(behavior_graph_compilers(false).get(&domain.key).is_none());
 }
+
+#[cfg(feature = "acacia-audio")]
+#[test]
+fn registers_audio_graph_compiler_only_when_graph_and_audio_are_enabled() {
+    let domain = acacia_audio::source_graph::authoring::audio_graph_domain();
+    let compilers_with = |enabled: &'static [&'static str]| {
+        built_in_graph_compilers(move |package| enabled.contains(&package))
+    };
+
+    assert!(
+        compilers_with(&[PACKAGE_GRAPH, PACKAGE_AUDIO])
+            .get(&domain.key)
+            .is_some()
+    );
+    assert!(compilers_with(&[PACKAGE_GRAPH]).get(&domain.key).is_none());
+    assert!(compilers_with(&[PACKAGE_AUDIO]).get(&domain.key).is_none());
+}

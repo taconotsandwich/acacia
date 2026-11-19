@@ -1,0 +1,38 @@
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
+      #curve-surface { position: relative; flex-shrink: 0; width: 400px; height: 200px; overflow: hidden; background-color: #101010; }
+      #curve-line { position: absolute; left: 0; top: 0; width: 400px; height: 200px; color: #ffffff; pointer-events: none; }
+      .curve-handle { position: absolute; left: 0; top: 0; width: 10px; height: 10px; min-width: 0; min-height: 0; margin: 0; padding: 0; background-color: #808080; }
+      .curve-handle.selected { background-color: #ffcc00; }
+      .curve-insert { background-color: #404040; }
+      .curve-tool { flex-shrink: 0; width: 120px; height: 20px; }
+      .curve-key { flex-shrink: 0; width: 1px; height: 1px; }
+    </style>
+  </head>
+  <body>
+    <div id="curve-surface">
+      <vector-path id="curve-line" data-bind-path="curve-line"></vector-path>
+      <button id="curve-insert-0" class="curve-handle curve-insert" focusable="false"></button>
+      <button id="curve-insert-1" class="curve-handle curve-insert" focusable="false"></button>
+      <button id="curve-insert-2" class="curve-handle curve-insert" focusable="false"></button>
+      <button id="curve-insert-3" class="curve-handle curve-insert" focusable="false"></button>
+      <button id="curve-insert-4" class="curve-handle curve-insert" focusable="false"></button>
+      <button id="curve-point-0" class="curve-handle" focusable="false"></button>
+      <button id="curve-point-1" class="curve-handle" focusable="false"></button>
+      <button id="curve-point-2" class="curve-handle" focusable="false"></button>
+      <button id="curve-point-3" class="curve-handle" focusable="false"></button>
+      <button id="curve-point-4" class="curve-handle" focusable="false"></button>
+      <button id="curve-point-5" class="curve-handle" focusable="false"></button>
+    </div>
+    <label id="curve-readout" class="curve-tool" data-bind-text="curve-readout"></label>
+    <button id="curve-zoom-in" class="curve-tool" focusable="false">In</button>
+    <button id="curve-zoom-out" class="curve-tool" focusable="false">Out</button>
+    <button id="curve-step" class="curve-tool" focusable="false">Step</button>
+    <button id="curve-cubic" class="curve-tool" focusable="false">Cubic</button>
+    <button id="curve-probe" class="curve-tool" focusable="false">Probe</button>
+    <div id="curve-cancel" class="curve-key" data-action="curve-cancel" data-shortcut="Escape"></div>
+    <div id="curve-delete" class="curve-key" data-action="curve-delete" data-shortcut="Delete"></div>
+  </body>
+</html>

@@ -138,7 +138,7 @@ impl ImportWatcher {
                 refresh_hints: std::mem::take(&mut self.refresh_hints),
             };
         }
-        self.refresh_package_importers();
+        self.refresh_package_importers(session);
         self.drain_fs_events(session);
         self.reconcile_filesystem(session);
         self.retain_claimed_paths();
@@ -158,7 +158,7 @@ impl ImportWatcher {
         }
     }
 
-    fn refresh_package_importers(&mut self) {
+    fn refresh_package_importers(&mut self, session: &mut EditorSession) {
         if self.in_flight.is_some() || self.dependency_index_retry_in_flight {
             return;
         }
@@ -168,8 +168,19 @@ impl ImportWatcher {
             &mut self.package_manifest,
         ) {
             Ok(changed) => changed,
-            Err(error) => {
+            Err(PackageReloadError::Unread(error)) => {
                 eprintln!("acacia-editor-host: auto-import importer reload failed: {error}");
+                return;
+            }
+            Err(PackageReloadError::Failed(error)) => {
+                // The session lists the importers of this same service, which
+                // now has none.
+                record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Assets]);
+                record_console(
+                    session,
+                    &mut self.refresh_hints,
+                    ConsoleEntry::error(format!("Importers could not reload: {error}"), "assets"),
+                );
                 return;
             }
         };

@@ -5,6 +5,11 @@ use proptest::prelude::*;
 use super::*;
 use crate::clock::DspClock;
 
+mod notes;
+mod subdivisions;
+mod subscriptions;
+mod ticks;
+
 fn test_clock() -> (Arc<DspClock>, BeatClock) {
     let dsp_clock = Arc::new(DspClock::new(48_000));
     let beat_clock = BeatClock::new(Arc::clone(&dsp_clock));
@@ -63,7 +68,7 @@ fn tracker_reports_every_crossed_beat_once_with_exact_samples() {
 #[test]
 fn tracker_observes_a_floored_fractional_sample_boundary() {
     let (dsp_clock, mut clock) = test_clock();
-    clock.set_bpm(137.0);
+    clock.set_bpm(137.0).unwrap();
     let mut tracker = BeatTracker::new();
     let boundary = clock.sample_for_beat(1.0);
     assert_eq!(boundary, 21_021);
@@ -131,7 +136,7 @@ fn tracker_orders_a_bar_notice_at_the_crossed_boundary() {
 #[test]
 fn seven_eight_bar_notice_uses_the_seventh_eighth_note_sample() {
     let (dsp_clock, mut clock) = test_clock();
-    clock.set_bpm(140.0);
+    clock.set_bpm(140.0).unwrap();
     clock.set_signature(7, 8);
     dsp_clock.advance(144_000);
     let mut tracker = BeatTracker::new();

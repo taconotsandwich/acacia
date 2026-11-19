@@ -5,12 +5,12 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::ops::{Index, IndexMut};
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "value-encoding", test))]
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 mod de;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "value-encoding", test))]
 mod ser;
 
 pub type Table = BTreeMap<String, Value>;
@@ -77,7 +77,7 @@ impl serde::de::Error for ValueError {
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "value-encoding", test))]
 impl serde::ser::Error for ValueError {
     fn custom<T>(message: T) -> Self
     where
@@ -294,7 +294,7 @@ impl IndexMut<usize> for Value {
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "value-encoding", test))]
 pub fn to_value<T>(value: T) -> Result<Value, ValueError>
 where
     T: Serialize,

@@ -15,6 +15,8 @@ const CASES: &[(&str, DspEffectKind)] = &[
     ("Limiter", DspEffectKind::Limiter),
     ("Gate", DspEffectKind::Gate),
     ("Reverb", DspEffectKind::Reverb),
+    ("MultibandDynamics", DspEffectKind::MultibandDynamics),
+    ("Harmonizer", DspEffectKind::Harmonizer),
 ];
 
 #[test]
@@ -24,12 +26,14 @@ fn minimal_toml_fills_defaults_and_round_trips_every_config() {
         let config: DspEffectConfig = toml::from_str(&source).unwrap();
         assert_eq!(config.kind(), *expected_kind);
 
-        let effect = config.build(512, 2, 48_000);
+        let effect = config
+            .build(512, 2, 48_000, &crate::AudioMemory::default())
+            .unwrap();
         assert_eq!(effect.kind(), *expected_kind);
         for (index, param) in effect.params().iter().enumerate() {
             assert_eq!(
-                effect.param(index),
-                Some(param.default),
+                effect.param(index).and_then(|value| value.float()),
+                Some(param.float_bounds().unwrap().2),
                 "{tag}: {}",
                 param.name
             );
@@ -50,10 +54,12 @@ gain_db = 1000.0
 "#,
     )
     .unwrap();
-    let effect = config.build(512, 2, 48_000);
+    let effect = config
+        .build(512, 2, 48_000, &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(
-        effect.param(Gain::GAIN_DB),
-        Some(Gain::PARAMS[Gain::GAIN_DB].max)
+        effect.param(Gain::GAIN_DB).and_then(|value| value.float()),
+        Some(Gain::PARAMS[Gain::GAIN_DB].float_bounds().unwrap().1)
     );
 }
 
@@ -71,19 +77,53 @@ gain_db = -3.0
     .unwrap();
     assert_eq!(config.kind(), DspEffectKind::ConvolutionReverb);
 
-    let (mut missing, error) = config.build_with_ir(128, 2, 48_000, None);
+    let (mut missing, error) = config
+        .build_with_ir(128, 2, 48_000, None, &crate::AudioMemory::default())
+        .unwrap();
     assert!(error.unwrap().to_string().contains("audio/rooms/hall.wav"));
     let mut input = [0.25, -0.5];
-    missing.process(&mut input, 1, 2, 48_000);
+    missing.process(&mut input, 1, 2, 48_000, None);
     assert_eq!(input, [0.25, -0.5]);
 
-    let (loaded, error) = config.build_with_ir(128, 2, 48_000, Some((&[1.0], 1)));
+    let (loaded, error) = config
+        .build_with_ir(
+            128,
+            2,
+            48_000,
+            Some((&[1.0], 1)),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
     assert!(error.is_none());
     assert_eq!(loaded.kind(), DspEffectKind::ConvolutionReverb);
-    assert_eq!(loaded.param(ConvolutionReverb::MIX), Some(0.75));
-    assert_eq!(loaded.param(ConvolutionReverb::GAIN_DB), Some(-3.0));
+    assert_eq!(
+        loaded
+            .param(ConvolutionReverb::MIX)
+            .and_then(|value| value.float()),
+        Some(0.75)
+    );
+    assert_eq!(
+        loaded
+            .param(ConvolutionReverb::GAIN_DB)
+            .and_then(|value| value.float()),
+        Some(-3.0)
+    );
 
     let encoded = toml::to_string(&config).unwrap();
     let decoded: DspEffectConfig = toml::from_str(&encoded).unwrap();
     assert_eq!(decoded, config);
+}
+
+#[test]
+fn custom_is_a_kind_without_a_config() {
+    assert!(toml::from_str::<DspEffectConfig>("type = \"Custom\"").is_err());
+    assert!(matches!(
+        DspEffectConfig::for_kind(DspEffectKind::Custom),
+        Err(crate::AudioError::InvalidParameter {
+            name: "effect kind",
+            reason: "custom effects are inserted from Rust",
+        })
+    ));
+    assert_eq!(DspEffectKind::try_from(24).unwrap(), DspEffectKind::Custom);
+    assert!(DspEffectKind::try_from(255).is_err());
 }

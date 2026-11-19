@@ -3,8 +3,8 @@ mod script_fixture;
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 use acacia_audio::testing::MixerEngine;
 use acacia_audio::{
-    AudioClock, AudioConfig, AudioEvents, AudioMixer, AudioNotice, AudioState, BeatClock, BusId,
-    DspClock,
+    AudioClock, AudioConfig, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioNotice,
+    AudioState, BeatClock, BusId, DspClock,
 };
 use acacia_scripting_core::PendingScriptFields;
 use std::sync::Arc;
@@ -24,8 +24,12 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     app.add_resource(mixer);
     app.add_resource(AudioClock(clock.clone()));
     app.add_resource(BeatClock::new(clock));
-    app.add_resource(AudioEvents::default());
+    let events =
+        AudioEvents::new(&app.world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    app.add_resource(events);
     app.add_resource(config);
+    app.add_resource(AudioInput::new());
+    app.add_resource(AudioDevices::new());
     app.add_event::<AudioNotice>();
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
@@ -62,8 +66,9 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
             .effects[0]
             .as_ref()
             .unwrap()
-            .values[0],
-        -6.0
+            .values[0]
+            .float(),
+        Some(-6.0)
     );
     for command in receiver.try_iter() {
         engine.apply_command(command).unwrap();

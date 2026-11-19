@@ -1,0 +1,15 @@
+[project]
+name = "audio-acceptance"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-script-rs", "acacia-audio"]
+
+[native_plugins]
+audio_acceptance = { path = "scripts", importers = false }
+
+[build]
+startup_world = "assets/worlds/audio.acacia"

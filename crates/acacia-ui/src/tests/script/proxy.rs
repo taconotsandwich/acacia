@@ -232,6 +232,54 @@ fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
     assert_eq!(proxy.read_actions(start, Some(canvas)).unwrap(), owner);
 }
 
+/// One read the way a window reads each frame: the cursor moves on to what the
+/// answer names next, and the answer says how many actions it carried.
+fn read_forwarded(
+    proxy: &UiPresentationProxy,
+    canvas: Entity,
+    cursor: &mut acacia_ui_api::UiActionCursor,
+) -> usize {
+    let bytes = proxy.read_actions(*cursor, Some(canvas)).unwrap();
+    let message = acacia_ui_api::UiMessage::parse(&bytes).unwrap();
+    let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();
+    assert!(
+        batch.error.get().is_none(),
+        "a reader that read every frame has not overrun"
+    );
+    *cursor = batch.next_cursor;
+    message.list(batch.events).unwrap().len()
+}
+
+#[test]
+fn an_action_after_a_quiet_stretch_reaches_the_reader_that_kept_up() {
+    let (mut world, canvas) = world(PRESENTED);
+    let other = add_canvas(&mut world, PRESENTED, 1);
+    let (mut forwarder, proxy) = presenting(&world, canvas);
+    let mut cursor = acacia_ui_api::UiActionCursor::new(0);
+    read_forwarded(&proxy, canvas, &mut cursor);
+
+    // A canvas the proxy does not present moves the stream on, and the frames
+    // holding its action retire while the presented canvas stays quiet.
+    let other_go = element(&world, other, "go");
+    push_click(&mut world, other, other_go);
+    for _ in 0..=crate::action_stream::UI_RETAINED_ACTION_FRAMES {
+        if let Some(forward) = forwarder.forward(&world) {
+            proxy.receive(forward);
+        }
+        assert_eq!(read_forwarded(&proxy, canvas, &mut cursor), 0);
+        frame(&mut world);
+    }
+
+    let go = element(&world, canvas, "go");
+    push_click(&mut world, canvas, go);
+    proxy.receive(forwarder.forward(&world).expect("the click"));
+    assert_eq!(
+        read_forwarded(&proxy, canvas, &mut cursor),
+        1,
+        "the click reaches the window"
+    );
+}
+
 #[test]
 fn a_binding_restores_whatever_was_bound_before() {
     assert!(UiPresentationProxy::bound().is_none());

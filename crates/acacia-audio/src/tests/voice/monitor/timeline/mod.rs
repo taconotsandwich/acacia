@@ -2,7 +2,14 @@ use super::*;
 
 #[test]
 fn marker_publication_does_not_wait_for_a_reader_and_has_one_writer() {
-    let timeline = PlaybackTimeline::new(&[0.0, 0.001], 48_000, 0.0, 0.0);
+    let timeline = PlaybackTimeline::from_frames(
+        [(0.0, 0), (48.0, 1)].into_iter(),
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut writer = timeline.take_marker_writer().unwrap();
     assert!(timeline.take_marker_writer().is_none());
     let reader = timeline.markers.as_ref().unwrap().receiver.lock().unwrap();

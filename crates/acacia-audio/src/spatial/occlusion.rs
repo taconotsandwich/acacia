@@ -24,14 +24,31 @@ impl OcclusionParams {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct OcclusionFilter {
-    history: [f32; 8],
+    history: [f32; crate::MAX_AUDIO_CHANNELS],
     coefficient: f32,
     gain: f32,
 }
 
+impl Default for OcclusionFilter {
+    fn default() -> Self {
+        Self {
+            history: [0.0; crate::MAX_AUDIO_CHANNELS],
+            coefficient: 0.0,
+            gain: 0.0,
+        }
+    }
+}
+
 impl OcclusionFilter {
+    pub(crate) fn recorded(&self) -> RecordedOcclusionFilter<&[f32]> {
+        RecordedOcclusionFilter {
+            history: &self.history,
+            coefficient: self.coefficient,
+            gain: self.gain,
+        }
+    }
     pub fn configure(&mut self, params: OcclusionParams, sample_rate: u32) {
         let amount = |value: f32| {
             if value.is_finite() {
@@ -64,5 +81,32 @@ impl OcclusionFilter {
 
     pub fn reset(&mut self) {
         self.history.fill(0.0);
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedOcclusionFilter<H = Vec<f32>> {
+    pub history: H,
+    pub coefficient: f32,
+    pub gain: f32,
+}
+
+impl RecordedOcclusionFilter {
+    pub(crate) fn prepare(self) -> Result<OcclusionFilter, crate::AudioError> {
+        if self.history.len() != crate::MAX_AUDIO_CHANNELS
+            || !self.history.iter().all(|value| value.is_finite())
+            || !(0.0..=1.0).contains(&self.coefficient)
+            || !(0.0..=1.0).contains(&self.gain)
+        {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "recorded occlusion filter",
+                reason: "invalid history, coefficient, or gain",
+            });
+        }
+        Ok(OcclusionFilter {
+            history: self.history.try_into().expect("validated channels"),
+            coefficient: self.coefficient,
+            gain: self.gain,
+        })
     }
 }

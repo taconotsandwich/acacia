@@ -8,7 +8,7 @@ const DEFAULT_BPM: f64 = 120.0;
 const DEFAULT_BEATS_PER_BAR: u8 = 4;
 const DEFAULT_BEAT_UNIT: u8 = 4;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TempoSegment {
     pub start_beat: f64,
     pub bpm: f64,
@@ -87,14 +87,17 @@ impl Default for TempoMap {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct BeatClock {
     tempo_map: TempoMap,
+    pub(super) deadlines: super::deadline::Deadlines,
     beats_per_bar: u8,
     beat_unit: u8,
+    ticks_per_quarter_note: u16,
     origin_sample: u64,
     sample_rate: u32,
     clock: Arc<DspClock>,
+    subdivisions: Vec<super::Quantization>,
 }
 
 impl BeatClock {
@@ -104,11 +107,14 @@ impl BeatClock {
         assert!(sample_rate > 0);
         Self {
             tempo_map: TempoMap::default(),
+            deadlines: Default::default(),
             beats_per_bar: DEFAULT_BEATS_PER_BAR,
             beat_unit: DEFAULT_BEAT_UNIT,
+            ticks_per_quarter_note: 480,
             origin_sample,
             sample_rate,
             clock,
+            subdivisions: Vec::new(),
         }
     }
 
@@ -128,6 +134,25 @@ impl BeatClock {
 
     pub fn tempo_map(&self) -> &TempoMap {
         &self.tempo_map
+    }
+
+    /// Resolution of `Quantization::NextTick`, independent of the meter's pulse.
+    pub fn ticks_per_quarter_note(&self) -> u16 {
+        self.ticks_per_quarter_note
+    }
+
+    /// Select a nonzero tick resolution (default 480). Changes affect future
+    /// quantization calls; already resolved DSP samples stay fixed. Dense ticks
+    /// that share an output sample coalesce onto that sample.
+    pub fn set_ticks_per_quarter_note(&mut self, ticks: u16) -> Result<(), crate::AudioError> {
+        if ticks == 0 {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "ticks_per_quarter_note",
+                reason: "must be nonzero",
+            });
+        }
+        self.ticks_per_quarter_note = ticks;
+        Ok(())
     }
 
     pub fn origin_sample(&self) -> u64 {
@@ -153,9 +178,20 @@ impl BeatClock {
         (whole_beat % u64::from(self.beats_per_bar)) as u8
     }
 
-    pub fn set_bpm(&mut self, bpm: f64) {
-        let beat = self.beat();
-        self.tempo_map.set_bpm_at(beat, bpm);
+    /// Apply tempo at the current beat. A full command queue leaves both the
+    /// tempo map and all retained musical deadlines unchanged.
+    pub fn set_bpm(&mut self, bpm: f64) -> Result<(), crate::AudioError> {
+        if !bpm.is_finite() || bpm <= 0.0 {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "bpm",
+                reason: "must be positive and finite",
+            });
+        }
+        let mut updated = self.clone();
+        updated.tempo_map.set_bpm_at(self.beat(), bpm);
+        self.deadlines.publish(&updated)?;
+        self.tempo_map = updated.tempo_map;
+        Ok(())
     }
 
     pub fn set_signature(&mut self, numerator: u8, denominator: u8) {
@@ -163,6 +199,41 @@ impl BeatClock {
         assert!(denominator > 0);
         self.beats_per_bar = numerator;
         self.beat_unit = denominator;
+    }
+
+    /// Subscribed musical grids, ordered by quantization kind and value.
+    pub fn subdivisions(&self) -> &[super::Quantization] {
+        &self.subdivisions
+    }
+
+    /// Follow the same origin-anchored grid as `quantize`. Tempo, meter and
+    /// tick-resolution edits affect future notices. Duplicate selections stay once.
+    pub fn subscribe_subdivision(
+        &mut self,
+        quantization: super::Quantization,
+    ) -> Result<(), crate::AudioError> {
+        use super::Quantization;
+        if matches!(
+            quantization,
+            Quantization::Immediate
+                | Quantization::NextBeatMultiple(0)
+                | Quantization::NextNoteDivision(0)
+        ) {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "subdivision",
+                reason: "requires a nonzero musical grid",
+            });
+        }
+        if let Err(index) = self.subdivisions.binary_search(&quantization) {
+            self.subdivisions.insert(index, quantization);
+        }
+        Ok(())
+    }
+
+    pub fn unsubscribe_subdivision(&mut self, quantization: super::Quantization) {
+        if let Ok(index) = self.subdivisions.binary_search(&quantization) {
+            self.subdivisions.remove(index);
+        }
     }
 
     pub fn sample_for_beat(&self, beat: f64) -> u64 {
@@ -260,6 +331,24 @@ impl BeatClock {
             }
         }
         beat
+    }
+}
+
+// A cloned clock is an independent musical clock. It does not publish tempo
+// changes to deadlines belonging to the original.
+impl Clone for BeatClock {
+    fn clone(&self) -> Self {
+        Self {
+            tempo_map: self.tempo_map.clone(),
+            deadlines: Default::default(),
+            beats_per_bar: self.beats_per_bar,
+            beat_unit: self.beat_unit,
+            ticks_per_quarter_note: self.ticks_per_quarter_note,
+            origin_sample: self.origin_sample,
+            sample_rate: self.sample_rate,
+            clock: Arc::clone(&self.clock),
+            subdivisions: self.subdivisions.clone(),
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 use crate::session::EditorSession;
 mod bytes;
 mod create;
-mod fields;
+pub(in crate::host) mod fields;
 mod mutations;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod ui_documents;

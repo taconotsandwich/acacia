@@ -118,9 +118,17 @@ pub fn pre_cache_project_settings(
 ) -> Result<usize, String> {
     let files = acacia_app::scan_settings_dir(data_dir)
         .map_err(|error| format!("failed to scan project settings: {error}"))?;
+    pre_cache_settings_tables(world, &files)
+}
 
+/// Mirror the same decoded settings tables that the host applied natively.
+/// Run after managed registration and before attaching any managed script.
+pub fn pre_cache_settings_tables(
+    world: &mut acacia_ecs::World,
+    files: &[acacia_app::settings::SettingsFile],
+) -> Result<usize, String> {
     let mut key_counts = std::collections::HashMap::new();
-    for file in &files {
+    for file in files {
         *key_counts.entry(file.key.clone()).or_insert(0usize) += 1;
     }
     for (key, count) in &key_counts {
@@ -157,8 +165,8 @@ pub fn pre_cache_project_settings(
                     descriptor.scope.directory_name()
                 ));
             }
-            let payload = std::fs::read(&file.path)
-                .map_err(|error| format!("failed to read {}: {error}", file.path.display()))?;
+            let payload = acacia_binary::binary_value::encode_table(&file.data)
+                .map_err(|error| format!("failed to encode {}: {error}", file.path.display()))?;
             let type_name = super::extract_type_name(&payload)
                 .map_err(|error| format!("failed to inspect {}: {error}", file.path.display()))?;
             let is_managed = managed_types
@@ -166,7 +174,7 @@ pub fn pre_cache_project_settings(
                 .and_then(|types| types.registered_type_id(&type_name))
                 .is_some();
             if is_managed {
-                managed_files.push((file.key, payload));
+                managed_files.push((file.key.clone(), payload));
             }
         }
         managed_files

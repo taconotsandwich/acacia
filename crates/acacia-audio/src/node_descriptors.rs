@@ -1,8 +1,8 @@
 //! Derived node descriptors and codecs for the audio components.
 //!
 //! The listeners author their own field list, so `#[derive(NodeComponent)]` on
-//! the component describes them, and only the one key whose accepted input the
-//! leaf conversion does not reproduce stays written out, in [`listener`].
+//! the component describes them, and only the keys whose accepted input the
+//! leaf conversions do not reproduce stay written out, in [`listener`].
 //!
 //! Each source is a one-field wrapper around [`AudioSourceSettings`]. The
 //! shared [`AudioSourceSettingsFields`] adapter flattens the authored settings
@@ -48,6 +48,12 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
 
     fn group_fields(_field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
         vec![
+            field("ListenerMask", "Listener Mask", desc::FieldType::U32),
+            field(
+                "ListenerBlend",
+                "Listener Blend",
+                desc::enum_field_type!(vec!["Nearest".into(), "Weighted".into()]),
+            ),
             field(
                 "Sound",
                 "Sound",
@@ -55,7 +61,22 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             ),
             field("Bus", "Bus", desc::FieldType::U32),
             field("Volume", "Volume", desc::FieldType::F32),
-            field("Pitch", "Pitch", desc::FieldType::F32),
+            field("PlaybackRate", "Playback Rate", desc::FieldType::F32),
+            field("Tempo", "Tempo", desc::FieldType::F32),
+            field(
+                "TransposeSemitones",
+                "Transpose Semitones",
+                desc::FieldType::F32,
+            ),
+            field(
+                "TimeStretchQuality",
+                "Time Stretch Quality",
+                desc::enum_field_type!(vec![
+                    "LowLatency".to_string(),
+                    "Balanced".to_string(),
+                    "HighQuality".to_string(),
+                ]),
+            ),
             field("Pan", "Pan", desc::FieldType::F32),
             field("ConeEnabled", "Directional Cone", desc::FieldType::Bool),
             field("ConeInnerAngle", "Inner Angle", desc::FieldType::F32),
@@ -82,13 +103,49 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
     }
 
     fn encode_group(value: &Self::Value, _field: &str, table: &mut Table) {
+        table.insert(
+            "ListenerMask".into(),
+            Value::Integer(i64::from(value.listeners.mask)),
+        );
+        table.insert(
+            "ListenerBlend".into(),
+            Value::String(
+                match value.listeners.blend {
+                    crate::ListenerBlend::Nearest => "Nearest",
+                    crate::ListenerBlend::Weighted => "Weighted",
+                }
+                .into(),
+            ),
+        );
         if let Some(sound_id) = value.sound_id {
             table.insert("Sound".to_string(), Value::String(sound_id.to_string()));
         }
         table.insert("Bus".to_string(), Value::Integer(value.bus.0 as i64));
         table.insert("Volume".to_string(), Value::Float(value.volume as f64));
-        table.insert("Pitch".to_string(), Value::Float(value.pitch as f64));
+        table.insert(
+            "PlaybackRate".to_string(),
+            Value::Float(value.playback_rate as f64),
+        );
         table.insert("Pan".to_string(), Value::Float(value.pan as f64));
+        table.insert(
+            "Tempo".into(),
+            Value::Float(f64::from(value.time_stretch.tempo)),
+        );
+        table.insert(
+            "TransposeSemitones".into(),
+            Value::Float(f64::from(value.time_stretch.transpose_semitones)),
+        );
+        table.insert(
+            "TimeStretchQuality".into(),
+            Value::String(
+                match value.time_stretch.quality {
+                    crate::TimeStretchQuality::LowLatency => "LowLatency",
+                    crate::TimeStretchQuality::Balanced => "Balanced",
+                    crate::TimeStretchQuality::HighQuality => "HighQuality",
+                }
+                .into(),
+            ),
+        );
         table.insert("ConeEnabled".into(), Value::Boolean(value.cone.is_some()));
         let cone = value.cone.unwrap_or_default();
         for (key, value) in [
@@ -130,12 +187,14 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
         let sound_id = optional_asset_id_field(component, table, "Sound")?;
         let sound = sound_id.map(Handle::<AudioClip>::new);
         Ok(AudioSourceSettings {
+            listeners: listener_selection(component, table)?,
             sound_id,
             sound,
             instances: Vec::new(),
             bus: BusId(u32_field(component, table, "Bus", 0)?),
             volume: f32_field(component, table, "Volume", 1.0)?,
-            pitch: f32_field(component, table, "Pitch", 1.0)?,
+            playback_rate: f32_field(component, table, "PlaybackRate", 1.0)?,
+            time_stretch: time_stretch_field(component, table)?,
             pan: f32_field(component, table, "Pan", 0.0)?,
             min_distance: f32_field(component, table, "MinDistance", 1.0)?,
             max_distance: f32_field(component, table, "MaxDistance", 100.0)?,
@@ -166,6 +225,51 @@ fn field(
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
+}
+
+fn listener_selection(
+    component: &str,
+    table: &Table,
+) -> Result<crate::ListenerSelection, NodeError> {
+    let mask = u8::try_from(u32_field(component, table, "ListenerMask", 255)?)
+        .map_err(|_| component_error(component, "ListenerMask must be in 0..=255"))?;
+    let blend = match string_field(component, table, "ListenerBlend", "Nearest")? {
+        "Nearest" => crate::ListenerBlend::Nearest,
+        "Weighted" => crate::ListenerBlend::Weighted,
+        _ => {
+            return Err(component_error(
+                component,
+                "ListenerBlend must be Nearest or Weighted",
+            ));
+        }
+    };
+    Ok(crate::ListenerSelection { mask, blend })
+}
+
+fn time_stretch_field(
+    component: &str,
+    table: &Table,
+) -> Result<crate::TimeStretchOptions, NodeError> {
+    let quality = match string_field(component, table, "TimeStretchQuality", "Balanced")? {
+        "LowLatency" => crate::TimeStretchQuality::LowLatency,
+        "Balanced" => crate::TimeStretchQuality::Balanced,
+        "HighQuality" => crate::TimeStretchQuality::HighQuality,
+        other => {
+            return Err(component_error(
+                component,
+                format!("invalid TimeStretchQuality '{other}'"),
+            ));
+        }
+    };
+    let options = crate::TimeStretchOptions {
+        tempo: f32_field(component, table, "Tempo", 1.0)?,
+        transpose_semitones: f32_field(component, table, "TransposeSemitones", 0.0)?,
+        quality,
+    };
+    options
+        .validate()
+        .map_err(|error| component_error(component, error.to_string()))?;
+    Ok(options)
 }
 
 fn attenuation_model_to_str(model: &AttenuationModel) -> &'static str {

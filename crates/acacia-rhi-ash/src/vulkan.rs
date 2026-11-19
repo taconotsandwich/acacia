@@ -54,7 +54,6 @@ mod surface_submission;
 mod surface_types;
 mod transfer;
 mod transfer_layout;
-mod video_capabilities;
 mod video_decode_queue;
 
 pub use factory::AshBackendFactory;
@@ -63,4 +62,3 @@ pub use interop::VulkanInterop;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "tests/vulkan/presentation/mod.rs"]
 mod presentation_tests;
-pub use video_capabilities::{Av1DecodeCapabilities, video_decode_profile_support};

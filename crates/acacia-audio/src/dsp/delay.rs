@@ -1,9 +1,11 @@
 //! A feedback delay on rings preallocated for two seconds per channel.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    frames_for_ms, input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, frames_for_ms, input_samples, snapshot,
 };
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
 
 pub const MAX_DELAY_MS: f32 = 2000.0;
 
@@ -13,12 +15,23 @@ pub struct Delay {
     /// Frames per channel ring.
     capacity: usize,
     /// `channels` rings of `capacity` frames, back to back.
-    lines: Box<[f32]>,
+    lines: DspBuffer<f32>,
     write: usize,
     delay_frames: usize,
 }
 
 impl Delay {
+    fn snapshot(&self) -> impl serde::Serialize + '_ {
+        (
+            self.values,
+            self.sample_rate,
+            self.capacity,
+            &*self.lines,
+            self.write,
+            self.delay_frames,
+        )
+    }
+
     pub const TIME_MS: usize = 0;
     pub const FEEDBACK: usize = 1;
     pub const MIX: usize = 2;
@@ -29,19 +42,33 @@ impl Delay {
         DspParam::new("mix", 0.0, 1.0, 0.5),
     ];
 
-    pub fn new(channels: usize, sample_rate: u32) -> Self {
+    pub fn new(
+        channels: usize,
+        sample_rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
-        let capacity = frames_for_ms(MAX_DELAY_MS, sample_rate).max(1) + 1;
+        let invalid_capacity = || AudioError::InvalidParameter {
+            name: "delay history",
+            reason: "capacity exceeds the addressable range",
+        };
+        let capacity = frames_for_ms(MAX_DELAY_MS, sample_rate)
+            .max(1)
+            .checked_add(1)
+            .ok_or_else(invalid_capacity)?;
+        let samples = channels
+            .checked_mul(capacity)
+            .ok_or_else(invalid_capacity)?;
         let mut delay = Self {
             values: defaults(Self::PARAMS),
             sample_rate,
             capacity,
-            lines: vec![0.0; channels * capacity].into_boxed_slice(),
+            lines: DspBuffer::filled(samples, 0.0, memory)?,
             write: 0,
             delay_frames: 1,
         };
         delay.recompute();
-        delay
+        Ok(delay)
     }
 
     /// A rate above the construction rate clamps to the preallocated ring.
@@ -52,7 +79,47 @@ impl Delay {
 }
 
 impl DspEffect for Delay {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot())
+    }
+
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot(), output)
+    }
+
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let mut reader = snapshot::Reader::new(self.kind(), input)?;
+        let values: [f32; 3] = reader.read()?;
+        let sample_rate = reader.read()?;
+        let capacity = reader.read()?;
+        let lines = reader.samples(self.lines.len())?;
+        let write = reader.read()?;
+        let delay_frames = reader.read()?;
+        reader.finish()?;
+        if !snapshot::parameters(&values, Self::PARAMS)
+            || capacity != self.capacity
+            || write >= capacity
+            || delay_frames >= capacity
+            || delay_frames != frames_for_ms(values[Self::TIME_MS], sample_rate).min(capacity - 1)
+        {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.values = values;
+        self.sample_rate = sample_rate;
+        lines.copy_to(&mut self.lines);
+        self.write = write;
+        self.delay_frames = delay_frames;
+        Ok(())
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };
@@ -87,22 +154,19 @@ impl DspEffect for Delay {
 
     /// Frames until the repeats fall 60 dB below the first echo.
     fn tail_samples(&self) -> usize {
-        if self.values[Self::MIX] <= 0.0 {
-            return 0;
-        }
-        if self.delay_frames == 0 {
-            return 0;
-        }
-        let feedback = self.values[Self::FEEDBACK];
-        let echoes = if feedback <= 0.0 {
-            1.0
-        } else {
-            (-3.0 / feedback.log10()).ceil()
-        };
-        self.delay_frames * echoes as usize
+        self.tail_samples_with_params(&[])
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
+        let upper = |index| super::tail::bounds(Self::PARAMS, ranges, index, self.values[index]).1;
+        if upper(Self::MIX) <= 0.0 {
+            return 0;
+        }
+        let frames = frames_for_ms(upper(Self::TIME_MS), self.sample_rate).min(self.capacity - 1);
+        frames.saturating_mul(super::tail::decay_repeats(upper(Self::FEEDBACK)))
+    }
+
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -111,8 +175,8 @@ impl DspEffect for Delay {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {
@@ -131,3 +195,7 @@ impl DspEffect for Delay {
 #[cfg(test)]
 #[path = "../tests/dsp/delay/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/dsp/delay/memory.rs"]
+mod memory_tests;

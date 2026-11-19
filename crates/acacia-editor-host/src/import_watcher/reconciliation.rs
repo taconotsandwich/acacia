@@ -26,7 +26,7 @@ pub(super) fn scan_project(
         );
     };
     remember_sources(session);
-    let result = session.refresh_assets();
+    let result = session.rescan_assets();
     if !result.is_success() {
         return Err(result.message);
     }

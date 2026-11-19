@@ -35,6 +35,17 @@ impl TestRunner {
             run_id: run_id.clone(),
         });
         let outcome = (|| {
+            if request.grant_microphone
+                && (!matches!(
+                    request.target,
+                    TestTarget::Android | TestTarget::IosSimulator
+                ) || request.device.is_none())
+            {
+                return Err(TestFailure::new(
+                    FailureKind::Capability,
+                    "microphone grants require an explicitly selected Android device or iOS simulator",
+                ));
+            }
             let catalog = request
                 .contracts
                 .as_deref()

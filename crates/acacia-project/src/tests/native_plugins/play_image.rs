@@ -166,6 +166,7 @@ fn only_editor_play_links_the_backend_and_exports_host_symbols() {
             false,
             mode,
             false,
+            &Default::default(),
         )
         .unwrap();
         let manifest: toml::Table = toml::from_str(&manifest).unwrap();
@@ -497,6 +498,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
                     server,
                     mode,
                     tests,
+                    &Default::default(),
                 )
                 .unwrap();
                 let manifest: toml::Table = toml::from_str(&manifest).unwrap();
@@ -545,6 +547,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         false,
         ScriptImageMode::Play,
         true,
+        &Default::default(),
     )
     .unwrap();
     let manifest: toml::Table = toml::from_str(&manifest).unwrap();
@@ -580,6 +583,7 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
             false,
             ScriptImageMode::Play,
             tests,
+            &Default::default(),
         )
         .unwrap();
         let manifest: toml::Table = toml::from_str(&manifest).unwrap();

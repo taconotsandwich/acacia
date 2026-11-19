@@ -1,0 +1,82 @@
+use super::*;
+
+#[test]
+fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
+    let config = crate::AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(32);
+    let audio = crate::AudioState::new(tx, &config);
+    let mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let clock = audio.clock_handle();
+    let (mut writer, reader) = ring(16, 1, &clock);
+    let mut session =
+        AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    let mut input = AudioInput::new();
+    input.track(&session);
+    clock.advance(u64::MAX - 1024);
+    writer.write(&[0.1, 0.2, 0.3]);
+    clock.set_manual_output(true);
+    let snapshot = input.inspect();
+    use crate::processor::{AudioProcessors, test_fixture};
+    use std::sync::atomic::Ordering;
+    let counts = Arc::new(test_fixture::Counters::default());
+    let parameters = test_fixture::parameters();
+    let processors = AudioProcessors::new(&crate::AudioMemory::default()).unwrap();
+    // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
+    let processor = unsafe {
+        processors.lock().register_dsp(
+            "test processor",
+            &test_fixture::descriptor(&counts, &parameters),
+            &crate::AudioMemory::default(),
+        )
+    }
+    .unwrap();
+    let full = crate::AudioInspection::capture(&audio, &mixer, None, None)
+        .with_input(Some(&input))
+        .with_processors(Some(&processors));
+    let metadata = &full.processors.as_ref().unwrap().factories[0];
+    assert_eq!(metadata.id, processor);
+    assert_eq!(metadata.parameters.len(), 4);
+    assert_eq!(counts.created.load(Ordering::Relaxed), 0);
+    drop(processors);
+    assert_eq!(counts.released.load(Ordering::Relaxed), 1);
+    assert_eq!(metadata.parameters[3].name, "curve");
+    assert_eq!(metadata.live_instances, 0);
+    if let Ok(directory) = std::env::var("ACACIA_UPDATE_AUDIO_INSPECTION_FIXTURES") {
+        std::fs::write(
+            std::path::Path::new(&directory).join("audio-inspection-input.json"),
+            full.to_json().unwrap(),
+        )
+        .unwrap();
+    }
+    assert_eq!(snapshot.permission, input.permission());
+    let captured = &snapshot.sessions[0];
+    assert_eq!(captured.id, session.id());
+    assert!(captured.capturing);
+    assert!(captured.suspended);
+    assert_eq!(captured.available_frames, 3);
+    assert_eq!(captured.position.consumed, 0);
+    assert_eq!(captured.position.dsp_sample, u64::MAX - 1024);
+    assert_eq!(
+        captured.format.as_ref().unwrap().device_name,
+        "Test Microphone"
+    );
+    assert_eq!(
+        captured.processing,
+        Some(AudioInputProcessingStatus::default())
+    );
+    assert_eq!(session.available_frames(), 3);
+    assert_eq!(Arc::strong_count(&session.state), 1);
+    assert_eq!(session.read(&mut [0.0; 1]).unwrap().frames, 1);
+    assert_eq!(snapshot.sessions[0].available_frames, 3);
+    assert_eq!(input.inspect().sessions[0].position.consumed, 1);
+
+    writer.shared().report_lost("unplugged".into());
+    let _ = input.inspect();
+    assert!(session.lock().take_lost());
+    assert!(!session.lock().take_lost());
+    let stopped = input.inspect();
+    assert!(!stopped.sessions[0].capturing);
+    assert_eq!(stopped.sessions[0].error.as_deref(), Some("unplugged"));
+    drop(session);
+    assert!(input.inspect().sessions.is_empty());
+}

@@ -1,158 +1,94 @@
 use super::*;
+use crate::AudioError;
 
 impl DspEffectConfig {
     pub fn build(
         &self,
-        _max_frames: usize,
+        max_frames: usize,
         channels: usize,
         sample_rate: u32,
-    ) -> Box<dyn DspEffect> {
-        match self {
-            Self::PitchShift { semitones, mix } => {
-                configured(PitchShift::new(channels), &[*semitones, *mix])
+        memory: &crate::AudioMemory,
+    ) -> Result<Box<dyn DspEffect>, AudioError> {
+        let mut effect: Box<dyn DspEffect> = match self {
+            Self::MultibandDynamics { .. } => crate::dsp::owned::build(memory, || {
+                MultibandDynamics::new(max_frames, channels, sample_rate, memory)
+            })?,
+            Self::PitchShift { .. } => {
+                crate::dsp::owned::build(memory, || PitchShift::new(channels, sample_rate, memory))?
             }
-            Self::LowPass { cutoff, q } => configured(LowPass::new(sample_rate), &[*cutoff, *q]),
-            Self::HighPass { cutoff, q } => configured(HighPass::new(sample_rate), &[*cutoff, *q]),
-            Self::BandPass { cutoff, q } => configured(BandPass::new(sample_rate), &[*cutoff, *q]),
-            Self::Notch { cutoff, q } => configured(Notch::new(sample_rate), &[*cutoff, *q]),
-            Self::LowShelf { cutoff, gain_db } => {
-                configured(LowShelf::new(sample_rate), &[*cutoff, *gain_db])
+            Self::Harmonizer { .. } => {
+                crate::dsp::owned::build(memory, || Harmonizer::new(channels, sample_rate, memory))?
             }
-            Self::HighShelf { cutoff, gain_db } => {
-                configured(HighShelf::new(sample_rate), &[*cutoff, *gain_db])
+            Self::Normalize { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Normalize::new(sample_rate)))?
             }
-            Self::Peaking { cutoff, q, gain_db } => {
-                configured(Peaking::new(sample_rate), &[*cutoff, *q, *gain_db])
+            Self::LowPass { .. } => {
+                crate::dsp::owned::build(memory, || Ok(LowPass::new(sample_rate)))?
             }
-            Self::Gain { gain_db } => configured(Gain::new(), &[*gain_db]),
-            Self::Pan { pan } => configured(Pan::new(), &[*pan]),
-            Self::Delay {
-                time_ms,
-                feedback,
-                mix,
-            } => configured(
-                Delay::new(channels, sample_rate),
-                &[*time_ms, *feedback, *mix],
-            ),
-            Self::Compressor {
-                threshold_db,
-                ratio,
-                attack_ms,
-                release_ms,
-                makeup_db,
-            } => configured(
-                Compressor::new(sample_rate),
-                &[*threshold_db, *ratio, *attack_ms, *release_ms, *makeup_db],
-            ),
-            Self::Limiter {
-                ceiling_db,
-                lookahead_ms,
-                release_ms,
-            } => configured(
-                Limiter::new(channels, sample_rate),
-                &[*ceiling_db, *lookahead_ms, *release_ms],
-            ),
-            Self::Gate {
-                threshold_db,
-                attack_ms,
-                release_ms,
-                hold_ms,
-            } => configured(
-                Gate::new(sample_rate),
-                &[*threshold_db, *attack_ms, *release_ms, *hold_ms],
-            ),
-            Self::Reverb {
-                room_size,
-                damping,
-                pre_delay_ms,
-                mix,
-                decay_seconds,
-            } => configured(
-                Reverb::new(channels, sample_rate),
-                &[*room_size, *damping, *pre_delay_ms, *mix, *decay_seconds],
-            ),
-            Self::Chorus {
-                rate_hz,
-                depth_ms,
-                delay_ms,
-                feedback,
-                mix,
-            } => configured(
-                Chorus::new(channels, sample_rate),
-                &[*rate_hz, *depth_ms, *delay_ms, *feedback, *mix],
-            ),
-            Self::Flanger {
-                rate_hz,
-                depth_ms,
-                delay_ms,
-                feedback,
-                mix,
-            } => configured(
-                Flanger::new(channels, sample_rate),
-                &[*rate_hz, *depth_ms, *delay_ms, *feedback, *mix],
-            ),
-            Self::Phaser {
-                rate_hz,
-                low_hz,
-                high_hz,
-                feedback,
-                mix,
-            } => configured(
-                Phaser::new(sample_rate),
-                &[*rate_hz, *low_hz, *high_hz, *feedback, *mix],
-            ),
-            Self::Tremolo { rate_hz, depth } => configured(Tremolo::new(), &[*rate_hz, *depth]),
-            Self::Distortion {
-                drive_db,
-                mix,
-                output_db,
-            } => configured(Distortion::new(), &[*drive_db, *mix, *output_db]),
-            Self::Bitcrusher {
-                bits,
-                downsample,
-                mix,
-            } => configured(Bitcrusher::new(), &[*bits, *downsample, *mix]),
-            Self::Eq {
-                low_frequency,
-                low_q,
-                low_gain_db,
-                low_mid_frequency,
-                low_mid_q,
-                low_mid_gain_db,
-                high_mid_frequency,
-                high_mid_q,
-                high_mid_gain_db,
-                high_frequency,
-                high_q,
-                high_gain_db,
-            } => configured(
-                Eq::new(sample_rate),
-                &[
-                    *low_frequency,
-                    *low_q,
-                    *low_gain_db,
-                    *low_mid_frequency,
-                    *low_mid_q,
-                    *low_mid_gain_db,
-                    *high_mid_frequency,
-                    *high_mid_q,
-                    *high_mid_gain_db,
-                    *high_frequency,
-                    *high_q,
-                    *high_gain_db,
-                ],
-            ),
+            Self::HighPass { .. } => {
+                crate::dsp::owned::build(memory, || Ok(HighPass::new(sample_rate)))?
+            }
+            Self::BandPass { .. } => {
+                crate::dsp::owned::build(memory, || Ok(BandPass::new(sample_rate)))?
+            }
+            Self::Notch { .. } => crate::dsp::owned::build(memory, || Ok(Notch::new(sample_rate)))?,
+            Self::LowShelf { .. } => {
+                crate::dsp::owned::build(memory, || Ok(LowShelf::new(sample_rate)))?
+            }
+            Self::HighShelf { .. } => {
+                crate::dsp::owned::build(memory, || Ok(HighShelf::new(sample_rate)))?
+            }
+            Self::Peaking { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Peaking::new(sample_rate)))?
+            }
+            Self::Compressor { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Compressor::new(sample_rate)))?
+            }
+            Self::Gate { .. } => crate::dsp::owned::build(memory, || Ok(Gate::new(sample_rate)))?,
+            Self::Phaser { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Phaser::new(sample_rate)))?
+            }
+            Self::Eq { .. } => crate::dsp::owned::build(memory, || Ok(Eq::new(sample_rate)))?,
+            Self::Gain { .. } => crate::dsp::owned::build(memory, || Ok(Gain::new()))?,
+            Self::Pan { .. } => crate::dsp::owned::build(memory, || Ok(Pan::new()))?,
+            Self::Tremolo { .. } => crate::dsp::owned::build(memory, || Ok(Tremolo::new()))?,
+            Self::Distortion { .. } => crate::dsp::owned::build(memory, || Ok(Distortion::new()))?,
+            Self::Bitcrusher { .. } => crate::dsp::owned::build(memory, || Ok(Bitcrusher::new()))?,
+            Self::Delay { .. } => {
+                crate::dsp::owned::build(memory, || Delay::new(channels, sample_rate, memory))?
+            }
+            Self::Limiter { .. } => {
+                crate::dsp::owned::build(memory, || Limiter::new(channels, sample_rate, memory))?
+            }
+            Self::Reverb { .. } => {
+                crate::dsp::owned::build(memory, || Reverb::new(channels, sample_rate, memory))?
+            }
+            Self::Chorus { .. } => {
+                crate::dsp::owned::build(memory, || Chorus::new(channels, sample_rate, memory))?
+            }
+            Self::Flanger { .. } => {
+                crate::dsp::owned::build(memory, || Flanger::new(channels, sample_rate, memory))?
+            }
             #[cfg(feature = "convolution")]
-            Self::ConvolutionReverb { mix, gain_db, .. } => configured(
-                ConvolutionReverb::new(_max_frames, channels),
-                &[*mix, *gain_db],
-            ),
+            Self::ConvolutionReverb { .. } => crate::dsp::owned::build(memory, || {
+                ConvolutionReverb::new(max_frames, channels, memory)
+            })?,
+        };
+        self.with_parameters(|values| {
+            for (index, &value) in values.iter().enumerate() {
+                let configured = effect.set_param(index, value.into());
+                debug_assert!(configured);
+            }
+        });
+        if let Self::MultibandDynamics { sidechain, .. } = self {
+            let configured = effect.set_sidechain(*sidechain);
+            debug_assert!(configured);
         }
+        Ok(effect)
     }
 
-    /// Builds with an already buffered impulse response. A failed or missing
-    /// IR leaves the returned convolution effect empty and therefore exactly
-    /// pass-through while the caller receives the diagnostic to surface.
+    /// Builds with a buffered impulse. Invalid or missing impulse data leaves
+    /// the convolution effect empty; budget refusal aborts construction.
     #[cfg(feature = "convolution")]
     pub fn build_with_ir(
         &self,
@@ -160,21 +96,30 @@ impl DspEffectConfig {
         channels: usize,
         sample_rate: u32,
         impulse_response: Option<(&[f32], usize)>,
-    ) -> (Box<dyn DspEffect>, Option<AudioError>) {
+        memory: &crate::AudioMemory,
+    ) -> Result<(Box<dyn DspEffect>, Option<AudioError>), AudioError> {
         let Self::ConvolutionReverb { ir, mix, gain_db } = self else {
-            return (self.build(max_frames, channels, sample_rate), None);
+            return Ok((self.build(max_frames, channels, sample_rate, memory)?, None));
         };
-
-        let mut effect = ConvolutionReverb::new(max_frames, channels);
-        let configured_mix = effect.set_param(ConvolutionReverb::MIX, *mix);
-        let configured_gain = effect.set_param(ConvolutionReverb::GAIN_DB, *gain_db);
-        debug_assert!(configured_mix && configured_gain);
-        let error = match impulse_response {
-            Some((samples, ir_channels)) => effect.set_impulse_response(samples, ir_channels).err(),
-            None => Some(AudioError::Decode(format!(
-                "convolution impulse response asset `{ir}` was not resolved"
-            ))),
-        };
-        (Box::new(effect), error)
+        let mut diagnostic = None;
+        let effect = crate::dsp::owned::build(memory, || {
+            let mut effect = ConvolutionReverb::new(max_frames, channels, memory)?;
+            let configured_mix = effect.set_param(ConvolutionReverb::MIX, (*mix).into());
+            let configured_gain = effect.set_param(ConvolutionReverb::GAIN_DB, (*gain_db).into());
+            debug_assert!(configured_mix && configured_gain);
+            diagnostic = match impulse_response {
+                Some((samples, ir_channels)) => {
+                    match effect.set_impulse_response(samples, ir_channels) {
+                        Err(error @ AudioError::MemoryBudget { .. }) => return Err(error),
+                        result => result.err(),
+                    }
+                }
+                None => Some(AudioError::Decode(format!(
+                    "convolution impulse response asset `{ir}` was not resolved"
+                ))),
+            };
+            Ok(effect)
+        })?;
+        Ok((effect, diagnostic))
     }
 }

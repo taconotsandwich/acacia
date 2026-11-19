@@ -1,7 +1,0 @@
-type = "AudioMixerSettings"
-sample_rate = 48000
-buffer_size = 512
-physical_voices = 64
-virtual_voices = 512
-command_queue_capacity = 4096
-speed_of_sound = 343.0

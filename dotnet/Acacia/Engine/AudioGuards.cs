@@ -69,28 +69,54 @@ internal static class AudioGuards
         }
 
         EnumGuards.ThrowIfUndefined(attenuation.Mode, $"{name}.{nameof(AudioAttenuation.Mode)}");
+        if (attenuation.Curve is { Count: > 0 } curve)
+        {
+            if (attenuation.Mode != AudioAttenuationMode.Custom || curve.Count > 4096)
+                throw new ArgumentException("Custom attenuation accepts at most 4096 points; built-in models accept none.", name);
+            float previous = -1f;
+            foreach (AudioAttenuationPoint point in curve)
+            {
+                RequireNonNegative(point.Distance, name);
+                RequireMasterVolume(point.Gain, name);
+                if (point.Distance <= previous)
+                    throw new ArgumentException("Attenuation distances must be strictly increasing.", name);
+                previous = point.Distance;
+            }
+        }
         return attenuation;
     }
 
     internal static void RequirePlayOptions(in AudioPlayOptions options, string name)
     {
+        options.Listeners?.Validate();
+        options.Concurrency?.CopyNames();
+        options.TimeStretch?.Validate();
         if (options.Spatializer is { } spatializer &&
             (string.IsNullOrWhiteSpace(spatializer.Name) || System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) > 256))
             throw new ArgumentException("Spatializer must name a registered renderer using at most 256 UTF-8 bytes.", name);
-        if (options.StartAtDspSample.HasValue && options.Quantize.HasValue)
-            throw new ArgumentException("Choose either a DSP start sample or quantization.", name);
+        if (options.StartAt.HasValue && options.Quantize.HasValue)
+            throw new ArgumentException("Choose either a start time or quantization.", name);
         if (options.Quantize is { } quantization)
             AudioClock.Validate(quantization, options.QuantizeBeatMultiple ?? 1);
         options.Cone?.Validate();
         options.Occlusion?.Validate();
         if (options.Volume is { } volume)
             RequireNonNegative(volume, $"{name}.{nameof(AudioPlayOptions.Volume)}");
-        if (options.Pitch is { } pitch)
-            RequirePositive(pitch, $"{name}.{nameof(AudioPlayOptions.Pitch)}");
+        if (options.PlaybackRate is { } playbackRate)
+            RequirePositive(playbackRate, $"{name}.{nameof(AudioPlayOptions.PlaybackRate)}");
         if (options.Pan is { } pan)
             RequirePan(pan, $"{name}.{nameof(AudioPlayOptions.Pan)}");
         if (options.StartTime is { } startTime)
             RequireNonNegative(startTime, $"{name}.{nameof(AudioPlayOptions.StartTime)}");
+        if (options.LoopRegion is { } loop && loop.Start >= loop.End)
+            throw new ArgumentOutOfRangeException(name, "Loop region must be nonempty.");
+        if (options.MarkerPositions is { } markers)
+        {
+            if (markers.Count > 4096)
+                throw new ArgumentException("A voice supports at most 4096 markers.", name);
+            foreach (float marker in markers)
+                RequireNonNegative(marker, $"{name}.{nameof(AudioPlayOptions.MarkerPositions)}");
+        }
         if (options.FadeIn is { } fade)
             RequireFade(fade, $"{name}.{nameof(AudioPlayOptions.FadeIn)}");
         if (options.Attenuation is { } attenuation)
@@ -100,7 +126,8 @@ internal static class AudioGuards
     internal static void RequireSourceData(in FfiAudioSource data, string name)
     {
         RequireNonNegative(data.Volume, $"{name}.{nameof(FfiAudioSource.Volume)}");
-        RequirePositive(data.Pitch, $"{name}.{nameof(FfiAudioSource.Pitch)}");
+        RequirePositive(data.PlaybackRate, $"{name}.{nameof(FfiAudioSource.PlaybackRate)}");
+        new AudioTimeStretchOptions(data.Tempo, data.TransposeSemitones, (AudioTimeStretchQuality)data.TimeStretchQuality).Validate();
         RequirePan(data.Pan, $"{name}.{nameof(FfiAudioSource.Pan)}");
         RequireAttenuation(
             new AudioAttenuation

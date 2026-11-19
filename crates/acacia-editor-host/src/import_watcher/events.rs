@@ -29,17 +29,28 @@ impl PackageManifest {
     }
 }
 
+/// Why a changed package manifest gave the watcher no importers.
+#[derive(Debug)]
+pub(super) enum PackageReloadError {
+    /// The manifest could not be read. Nothing moved, and the next tick tries
+    /// again.
+    Unread(std::io::Error),
+    /// The manifest was read and observed, and the service has no importers
+    /// until it changes again.
+    Failed(String),
+}
+
 pub(super) fn importable_extensions_if_packages_changed(
     service: &ProjectImportService,
     project_dir: &Path,
     observed: &mut PackageManifest,
-) -> Result<Option<HashSet<String>>, String> {
+) -> Result<Option<HashSet<String>>, PackageReloadError> {
     let path = project_dir.join("acacia.toml");
     let stamp = FileStamp::of(&path);
     if observed.stamp.vouches_for(&stamp) {
         return Ok(None);
     }
-    let manifest_bytes = read_manifest(&path).map_err(|error| error.to_string())?;
+    let manifest_bytes = read_manifest(&path).map_err(PackageReloadError::Unread)?;
     observed.stamp = stamp;
     if manifest_bytes == observed.bytes {
         return Ok(None);
@@ -47,9 +58,9 @@ pub(super) fn importable_extensions_if_packages_changed(
     observed.bytes = manifest_bytes;
     service
         .reload_importers()
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| PackageReloadError::Failed(error.to_string()))?;
     let extensions = acacia_editor::project::project_importable_extensions(service)
-        .map_err(|error| error.to_string())?
+        .map_err(|error| PackageReloadError::Failed(error.to_string()))?
         .into_iter()
         .collect();
     Ok(Some(extensions))

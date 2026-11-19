@@ -1,0 +1,94 @@
+<html>
+  <head>
+    <style>
+      .input-row { display: flex; flex-direction: row; flex-shrink: 0; }
+      .input-field { flex-shrink: 0; width: 80px; }
+      html, body { height: 100%; }
+      #audio-input { display: flex; flex-direction: column; height: 100%; overflow-y: auto; }
+      #audio-input label { flex-shrink: 0; }
+      #input-end { flex-shrink: 0; height: 24px; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-input">
+      <label id="input-permission" data-bind-text="input-permission"></label>
+      <div class="input-row">
+        <button id="input-ask">Ask for the Microphone</button>
+        <button id="input-refresh">Refresh</button>
+      </div>
+      <div class="input-row">
+        <button id="input-device-next">Next Device</button>
+        <label id="input-device" data-bind-text="input-device"></label>
+      </div>
+      <div class="input-row">
+        <label>Channels</label>
+        <input id="input-channels" class="input-field" />
+        <label>Device channel</label>
+        <input id="input-source" class="input-field" />
+        <label>Rate (Hz)</label>
+        <input id="input-rate" class="input-field" />
+      </div>
+      <div class="input-row">
+        <label>Latency (ms)</label>
+        <input id="input-latency" class="input-field" />
+        <label>Buffer (frames)</label>
+        <input id="input-buffer" class="input-field" />
+      </div>
+      <label id="input-processing" data-bind-text="input-processing"></label>
+      <div class="input-row">
+        <button id="input-echo-next">Echo Cancellation</button>
+        <label id="input-echo" data-bind-text="input-echo"></label>
+      </div>
+      <div class="input-row">
+        <button id="input-noise-next">Noise Suppression</button>
+        <label id="input-noise" data-bind-text="input-noise"></label>
+      </div>
+      <div class="input-row">
+        <button id="input-gain-next">Automatic Gain</button>
+        <label id="input-gain" data-bind-text="input-gain"></label>
+      </div>
+      <div class="input-row">
+        <button id="input-start">Start</button>
+        <button id="input-stop">Stop</button>
+      </div>
+      <label id="input-state" data-bind-text="input-state"></label>
+      <label id="input-format" data-bind-text="input-format"></label>
+      <label id="input-counters" data-bind-text="input-counters"></label>
+      <div class="input-row">
+        <button id="input-bus-next">Next Bus</button>
+        <label id="input-bus" data-bind-text="input-bus"></label>
+      </div>
+      <div class="input-row">
+        <label>Gain</label>
+        <input id="input-volume" class="input-field" />
+        <label>Latency (ms)</label>
+        <input id="input-monitor-latency" class="input-field" />
+      </div>
+      <div class="input-row">
+        <button id="input-monitor-start">Monitor</button>
+        <button id="input-monitor-stop">Stop Monitor</button>
+      </div>
+      <label id="input-monitor" data-bind-text="input-monitor"></label>
+      <div class="input-row">
+        <button id="input-record-format-next">Next Format</button>
+        <label id="input-record-format" data-bind-text="input-record-format"></label>
+      </div>
+      <div class="input-row">
+        <label>Name</label>
+        <input id="input-record-name" class="input-field" />
+        <label>Most frames</label>
+        <input id="input-record-frames" class="input-field" />
+      </div>
+      <div class="input-row">
+        <button id="input-record">Record</button>
+        <button id="input-record-stop">Stop Recording</button>
+        <button id="input-record-cancel">Cancel Recording</button>
+      </div>
+      <label>A file recording of the input cannot pause.</label>
+      <label id="input-record-state" data-bind-text="input-record-state"></label>
+      <label id="input-record-result" data-bind-text="input-record-result"></label>
+      <label id="input-message" data-bind-text="input-message"></label>
+      <div id="input-end"></div>
+    </div>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 use crate::platform::TargetPlatform;
 use acacia_project::manifest::{
-    BundleIosSection, BundleNativeLibrary, BundleResource, BundleSection,
+    BundleAndroidSection, BundleIosSection, BundleNativeLibrary, BundleResource, BundleSection,
 };
 
 use super::*;
@@ -157,7 +157,9 @@ fn test_bundle_ios() {
     // Xcode must appear both as a file reference and in the Frameworks phase.
     // This set is the one the linked iOS binary actually loads (verified
     // with `otool -L`): wgpu/Metal, winit/UIKit, audio, and their
-    // dependencies.
+    // dependencies. AVFAudio carries the AVAudioSession notification
+    // constants cpal's iOS host observes; a Rust static library cannot pass
+    // its `#[link]` frameworks through to Xcode, so it is listed here.
     for framework in [
         "Metal.framework",
         "QuartzCore.framework",
@@ -168,6 +170,8 @@ fn test_bundle_ios() {
         "Security.framework",
         "AudioToolbox.framework",
         "CoreAudio.framework",
+        "AVFAudio.framework",
+        "CoreMIDI.framework",
     ] {
         assert!(
             pbxproj.contains(&format!("{framework} in Frameworks")),
@@ -500,140 +504,7 @@ fn test_bundle_ios_rejects_resources_that_collide_with_generated_payloads() {
     }
 }
 
-#[test]
-fn test_bundle_android() {
-    let dir = tempfile::tempdir().unwrap();
-    let linked = dir.path().join("linked");
-    let scripts = linked.join("scripts");
-    std::fs::create_dir_all(linked.join("data/nested")).unwrap();
-    std::fs::create_dir_all(&scripts).unwrap();
-    std::fs::write(linked.join("libacacia_runtime.so"), "runtime").unwrap();
-    std::fs::write(linked.join("data/catalog.bin"), "catalog").unwrap();
-    std::fs::write(linked.join("data/nested/asset.bin"), "asset").unwrap();
-    std::fs::write(scripts.join("GameAssembly.so"), "managed").unwrap();
-    std::fs::write(scripts.join("field_map.bin"), "fields").unwrap();
-    std::fs::write(scripts.join("GameAssembly.so.dbg"), "debug").unwrap();
-    std::fs::write(scripts.join("GameAssembly.pdb"), "symbols").unwrap();
-    std::fs::write(scripts.join("Acacia.Engine.xml"), "docs").unwrap();
-
-    let out = dir.path().join("out");
-    let project = out.join("Test Game-android");
-    let main = project.join("app/src/main");
-    std::fs::create_dir_all(main.join("jniLibs/arm64-v8a")).unwrap();
-    std::fs::create_dir_all(main.join("assets/scripts")).unwrap();
-    std::fs::create_dir_all(project.join("app/build")).unwrap();
-    std::fs::write(main.join("jniLibs/arm64-v8a/libobsolete.so"), "obsolete").unwrap();
-    std::fs::write(main.join("assets/scripts/stale.bin"), "stale").unwrap();
-    std::fs::write(project.join("app/build/preserved.bin"), "gradle").unwrap();
-
-    bundle_android(&out, "Test Game", &linked, false).unwrap();
-
-    let jni = main.join("jniLibs/arm64-v8a");
-    let assets = main.join("assets");
-    assert_eq!(
-        std::fs::read_to_string(jni.join("libacacia_runtime.so")).unwrap(),
-        "runtime"
-    );
-    assert_eq!(
-        std::fs::read_to_string(jni.join("libacacia_managed_scripts.so")).unwrap(),
-        "managed"
-    );
-    assert!(!jni.join("libobsolete.so").exists());
-    assert_eq!(
-        std::fs::read_to_string(assets.join("data/catalog.bin")).unwrap(),
-        "catalog"
-    );
-    assert_eq!(
-        std::fs::read_to_string(assets.join("data/nested/asset.bin")).unwrap(),
-        "asset"
-    );
-    assert_eq!(
-        std::fs::read_to_string(assets.join("scripts/field_map.bin")).unwrap(),
-        "fields"
-    );
-    assert!(!assets.join("scripts/stale.bin").exists());
-    assert!(!assets.join("scripts/GameAssembly.so").exists());
-    assert!(!assets.join("scripts/GameAssembly.so.dbg").exists());
-    assert!(!assets.join("scripts/GameAssembly.pdb").exists());
-    assert!(!assets.join("scripts/Acacia.Engine.xml").exists());
-    assert_eq!(
-        std::fs::read_to_string(project.join("app/build/preserved.bin")).unwrap(),
-        "gradle"
-    );
-
-    let manifest = std::fs::read_to_string(assets.join("acacia_asset_manifest.txt")).unwrap();
-    assert_eq!(
-        manifest,
-        "data/catalog.bin\ndata/nested/asset.bin\nscripts/field_map.bin"
-    );
-
-    let app_gradle = std::fs::read_to_string(project.join("app/build.gradle")).unwrap();
-    assert!(app_gradle.contains("namespace = \"com.acacia.test_game\""));
-    assert!(app_gradle.contains("minSdk = 26"));
-    assert!(app_gradle.contains("compileSdk = 37\n"));
-    assert!(app_gradle.contains("compileSdkMinor = 2\n"));
-    assert!(app_gradle.contains("targetSdk = 37"));
-    assert!(app_gradle.contains("buildToolsVersion = \"37.0.0\""));
-    assert!(app_gradle.contains("enableKotlin = false"));
-    let android_manifest = std::fs::read_to_string(main.join("AndroidManifest.xml")).unwrap();
-    assert!(android_manifest.contains("android.app.NativeActivity"));
-    assert!(android_manifest.contains("android:hasCode=\"false\""));
-    assert!(android_manifest.contains("android:value=\"acacia_runtime\""));
-}
-
-#[test]
-fn test_bundle_android_missing_runtime_preserves_previous_payload() {
-    let dir = tempfile::tempdir().unwrap();
-    let linked = dir.path().join("linked");
-    std::fs::create_dir_all(&linked).unwrap();
-    let out = dir.path().join("out");
-    let previous = out.join("TestGame-android/app/src/main/jniLibs/arm64-v8a/libacacia_runtime.so");
-    std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
-    std::fs::write(&previous, "last-good").unwrap();
-
-    let error = bundle_android(&out, "TestGame", &linked, false).unwrap_err();
-
-    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
-    assert_eq!(error.to_string(), "missing Android runtime .so");
-    assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
-}
-
-#[test]
-fn test_bundle_macos_missing_executable() {
-    let dir = tempfile::tempdir().unwrap();
-    let previous = dir.path().join("TestGame.app/previous.txt");
-    std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
-    std::fs::write(&previous, "last-good").unwrap();
-    let exe = dir.path().join("nonexistent");
-    let result = bundle_macos(dir.path(), "TestGame", &exe, None, None, None, &|| false);
-    assert!(result.is_err());
-    assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
-}
-
-#[test]
-fn test_bundle_windows_missing_executable() {
-    let dir = tempfile::tempdir().unwrap();
-    let previous = dir.path().join("TestGame/previous.txt");
-    std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
-    std::fs::write(&previous, "last-good").unwrap();
-    let exe = dir.path().join("nonexistent");
-    let result = bundle_windows(dir.path(), "TestGame", &exe, None, &|| false);
-    assert!(result.is_err());
-    assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
-}
-
-#[test]
-fn test_bundle_linux_missing_executable() {
-    let dir = tempfile::tempdir().unwrap();
-    let previous = dir.path().join("TestGame/previous.txt");
-    std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
-    std::fs::write(&previous, "last-good").unwrap();
-    let exe = dir.path().join("nonexistent");
-    let result = bundle_linux(dir.path(), "TestGame", &exe, None);
-    assert!(result.is_err());
-    assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
-}
-
 mod ios_scene;
+mod missing_executable;
 #[path = "mobile.rs"]
 mod mobile;

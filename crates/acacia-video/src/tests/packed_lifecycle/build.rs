@@ -12,6 +12,8 @@ enum PackedPlatform {
     Linux,
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     MacOs,
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    Windows,
 }
 
 impl PackedPlatform {
@@ -24,6 +26,10 @@ impl PackedPlatform {
         {
             Self::MacOs
         }
+        #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+        {
+            Self::Windows
+        }
     }
 
     fn token(self) -> &'static str {
@@ -32,6 +38,8 @@ impl PackedPlatform {
             Self::Linux => "linux",
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             Self::MacOs => "macos",
+            #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+            Self::Windows => "windows",
         }
     }
 
@@ -41,6 +49,8 @@ impl PackedPlatform {
             Self::Linux => "x86_64-unknown-linux-gnu",
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             Self::MacOs => "aarch64-apple-darwin",
+            #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+            Self::Windows => "x86_64-pc-windows-gnu",
         }
     }
 
@@ -50,6 +60,8 @@ impl PackedPlatform {
             Self::Linux => "acacia-platform-linux",
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             Self::MacOs => "acacia-platform-macos",
+            #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+            Self::Windows => "acacia-platform-windows",
         }
     }
 
@@ -60,6 +72,8 @@ impl PackedPlatform {
             Self::MacOs => bundle.with_extension("app").join("Contents/Resources/data"),
             #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
             Self::Linux => bundle.join("data"),
+            #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+            Self::Windows => bundle.join("data"),
         }
     }
 }

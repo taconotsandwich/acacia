@@ -64,8 +64,10 @@ impl SessionPresentation {
 impl super::SessionHandle {
     /// Hand the session thread what the shell's world presents to it, and
     /// wait for its window, overlay and settings page handlers. Their
-    /// presentation batches return with the reply; `None` means no live
-    /// session took the delivery.
+    /// presentation batches return with the reply, after the batches a frame
+    /// not taken yet carries: those are older, and landing with that frame
+    /// would take back what the handlers wrote. `None` means no live session
+    /// took the delivery.
     pub fn present(
         &self,
         forward: Option<UiPresentationForward>,
@@ -74,6 +76,7 @@ impl super::SessionHandle {
         settings_page: Option<(u64, acacia_core::Entity)>,
     ) -> Option<Vec<Vec<u8>>> {
         let (taken, took) = std::sync::mpsc::channel();
+        let feed = self.feed.clone();
         self.run_state(move |state| {
             if let Some(presentation) = state.presentation() {
                 if let Some(forward) = forward {
@@ -97,7 +100,9 @@ impl super::SessionHandle {
                 {
                     tracing::error!(%error, "editor settings page presentation failed");
                 }
-                let _ = taken.send(presentation.take());
+                let mut batches = feed.take_presentation();
+                batches.extend(presentation.take());
+                let _ = taken.send(batches);
             }
             acacia_editor_protocol::EditorHostResponse::success(None)
         });

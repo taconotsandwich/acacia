@@ -11,6 +11,8 @@ use crate::platform::{
 
 #[path = "build/assets.rs"]
 mod assets;
+#[path = "build/audio_toolchain.rs"]
+mod audio_toolchain;
 #[path = "build/authoring_registry.rs"]
 mod authoring_registry;
 #[path = "build/browser_wasm.rs"]

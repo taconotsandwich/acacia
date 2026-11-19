@@ -103,6 +103,8 @@ mod routing_architecture;
 #[path = "scripts.rs"]
 mod scripts;
 mod section_enable;
+#[path = "settings_fields.rs"]
+mod settings_fields;
 #[path = "snapshots_console.rs"]
 mod snapshots_console;
 #[path = "transforms.rs"]

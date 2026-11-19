@@ -3,14 +3,12 @@
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "convolution")]
-use crate::AudioError;
-
-#[cfg(feature = "convolution")]
 use super::ConvolutionReverb;
 use super::{
-    BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind, Eq,
-    Flanger, Gain, Gate, HighPass, HighShelf, Limiter, LowPass, LowShelf, Notch, Pan, Peaking,
-    Phaser, PitchShift, Reverb, Tremolo,
+    BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind,
+    DynamicsBandConfig, Eq, Flanger, Gain, Gate, Harmonizer, HighPass, HighShelf, Limiter, LowPass,
+    LowShelf, MultibandDynamics, Normalize, Notch, Pan, Peaking, Phaser, PitchShift, Reverb,
+    Tremolo,
 };
 
 mod defaults;
@@ -18,13 +16,7 @@ use defaults::*;
 mod build;
 mod construct;
 
-fn configured<E: DspEffect>(mut effect: E, values: &[f32]) -> Box<dyn DspEffect> {
-    for (index, value) in values.iter().copied().enumerate() {
-        let configured = effect.set_param(index, value);
-        debug_assert!(configured);
-    }
-    Box::new(effect)
-}
+mod parameters;
 
 /// Construction-time descriptions for the effects implemented in this lane.
 /// Every numeric parameter may be omitted when deserializing and then takes
@@ -32,6 +24,27 @@ fn configured<E: DspEffect>(mut effect: E, values: &[f32]) -> Box<dyn DspEffect>
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum DspEffectConfig {
+    MultibandDynamics {
+        #[serde(default = "multiband_low_crossover_default")]
+        low_crossover_hz: f32,
+        #[serde(default = "multiband_high_crossover_default")]
+        high_crossover_hz: f32,
+        #[serde(default)]
+        bands: [DynamicsBandConfig; 3],
+        #[serde(default)]
+        lookahead_ms: f32,
+        #[serde(default)]
+        sidechain: Option<crate::BusId>,
+        #[serde(
+            default = "multiband_top_crossover_default",
+            skip_serializing_if = "multiband_top_crossover_is_default"
+        )]
+        top_crossover_hz: f32,
+        /// The fourth band. Present means fully mixed in; absent means the
+        /// three-band signal path.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        top_band: Option<DynamicsBandConfig>,
+    },
     LowPass {
         #[serde(default = "low_pass_cutoff_default")]
         cutoff: f32,
@@ -217,6 +230,36 @@ pub enum DspEffectConfig {
         high_q: f32,
         #[serde(default = "eq_high_gain_db_default")]
         high_gain_db: f32,
+        #[serde(
+            default = "eq_sub_frequency_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::SUB_FREQUENCY }>"
+        )]
+        sub_frequency: f32,
+        #[serde(
+            default = "eq_sub_q_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::SUB_Q }>"
+        )]
+        sub_q: f32,
+        #[serde(
+            default = "eq_sub_gain_db_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::SUB_GAIN_DB }>"
+        )]
+        sub_gain_db: f32,
+        #[serde(
+            default = "eq_air_frequency_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::AIR_FREQUENCY }>"
+        )]
+        air_frequency: f32,
+        #[serde(
+            default = "eq_air_q_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::AIR_Q }>"
+        )]
+        air_q: f32,
+        #[serde(
+            default = "eq_air_gain_db_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::AIR_GAIN_DB }>"
+        )]
+        air_gain_db: f32,
     },
     #[cfg(feature = "convolution")]
     ConvolutionReverb {
@@ -232,11 +275,39 @@ pub enum DspEffectConfig {
         #[serde(default = "pitch_mix_default")]
         mix: f32,
     },
+    Harmonizer {
+        #[serde(default = "harmonizer_voice_1_semitones_default")]
+        voice_1_semitones: f32,
+        #[serde(default = "harmonizer_voice_1_level_default")]
+        voice_1_level: f32,
+        #[serde(default = "harmonizer_voice_2_semitones_default")]
+        voice_2_semitones: f32,
+        #[serde(default = "harmonizer_voice_2_level_default")]
+        voice_2_level: f32,
+        #[serde(default = "harmonizer_mix_default")]
+        mix: f32,
+    },
+    Normalize {
+        #[serde(default = "normalize_fade_ms_default")]
+        fade_ms: f32,
+        #[serde(default = "normalize_threshold_default")]
+        threshold: f32,
+        #[serde(default = "normalize_max_gain_default")]
+        max_gain: f32,
+    },
 }
 
 impl DspEffectConfig {
+    pub const fn sidechain(&self) -> Option<crate::BusId> {
+        match self {
+            Self::MultibandDynamics { sidechain, .. } => *sidechain,
+            _ => None,
+        }
+    }
+
     pub const fn kind(&self) -> DspEffectKind {
         match self {
+            Self::MultibandDynamics { .. } => DspEffectKind::MultibandDynamics,
             Self::LowPass { .. } => DspEffectKind::LowPass,
             Self::HighPass { .. } => DspEffectKind::HighPass,
             Self::BandPass { .. } => DspEffectKind::BandPass,
@@ -252,6 +323,8 @@ impl DspEffectConfig {
             Self::Gate { .. } => DspEffectKind::Gate,
             Self::Reverb { .. } => DspEffectKind::Reverb,
             Self::PitchShift { .. } => DspEffectKind::PitchShift,
+            Self::Harmonizer { .. } => DspEffectKind::Harmonizer,
+            Self::Normalize { .. } => DspEffectKind::Normalize,
             Self::Chorus { .. } => DspEffectKind::Chorus,
             Self::Flanger { .. } => DspEffectKind::Flanger,
             Self::Phaser { .. } => DspEffectKind::Phaser,

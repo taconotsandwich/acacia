@@ -79,7 +79,7 @@ fn managed_play_imports_a_plugin_loaded_before_scripting() {
     let registry = acacia_node::NodeComponentRegistry::new();
     let load = acacia_node::load::load_node_file(&mut app.world, &registry, &file).unwrap();
     let source = load.root_entities[0];
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path()).unwrap());
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).unwrap());
 
     assert_eq!(
         probe_field(&app, source, &layout, "Sum"),

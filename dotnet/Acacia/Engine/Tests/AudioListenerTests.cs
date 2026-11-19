@@ -1,0 +1,168 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public sealed class AudioListenerTests
+{
+    [Fact]
+    public void GeometryOcclusionOptionsRoundTripAndValidateBeforeNativeAccess()
+    {
+        var value = new AudioGeometryOcclusion {
+            Dimension = AudioGeometryDimension.TwoD, LayerMask = 0x80000000,
+            IncludeTriggers = true, QueryIntervalSeconds = 0,
+            Blocked = new AudioOcclusion { Occlusion = 0.8f, Obstruction = 0.4f },
+        };
+        Assert.Equal(value, AudioGeometryOcclusion.FromNative(value.ToNative()));
+        Assert.Equal(20, Marshal.SizeOf<FfiAudioGeometryOcclusionOptions>());
+        Assert.Equal(12, Marshal.OffsetOf<FfiAudioGeometryOcclusionOptions>(nameof(FfiAudioGeometryOcclusionOptions.LayerMask)).ToInt32());
+        Assert.Equal(16, Marshal.OffsetOf<FfiAudioGeometryOcclusionOptions>(nameof(FfiAudioGeometryOcclusionOptions.Dimension)).ToInt32());
+        Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).SetGeometryOcclusion(default(AudioGeometryOcclusion)));
+        foreach (float interval in new[] { -1, 61, float.NaN, float.PositiveInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).SetGeometryOcclusion(value with { QueryIntervalSeconds = interval }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).SetGeometryOcclusion(value with { Blocked = new AudioOcclusion { Obstruction = 2 } }));
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).SetGeometryOcclusion(value));
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).GeometryOcclusion);
+        Assert.Throws<InvalidOperationException>(() => new AudioVoice(12).SetGeometryOcclusion(null));
+    }
+
+    [Fact]
+    public void ListenerOcclusionValidatesBeforeNativeAccessAndRejectsEmptyVoices()
+    {
+        var voice = default(AudioVoice);
+        foreach (int index in new[] { -1, 8, int.MaxValue })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => voice.GetListenerOcclusion(index));
+            Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetListenerOcclusion(index, null));
+        }
+        foreach (float value in new[] { -1, 2, float.NaN, float.PositiveInfinity })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetListenerOcclusion(0, new AudioOcclusion { Occlusion = value }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetListenerOcclusion(7, new AudioOcclusion { Obstruction = value }));
+        }
+        Assert.Throws<InvalidOperationException>(() => voice.GetListenerOcclusion(7));
+        Assert.Throws<InvalidOperationException>(() => voice.SetListenerOcclusion(0, null));
+        Assert.Throws<InvalidOperationException>(() => voice.SetListenerOcclusion(7, new AudioOcclusion { Occlusion = 1 }));
+        Assert.Throws<InvalidOperationException>(() => new AudioVoice(12).GetListenerOcclusion(0));
+    }
+
+    [Fact]
+    public void SourceListenerAssignmentsValidateAndUseTheSharedSourceStruct()
+    {
+        Assert.Equal(60, Marshal.SizeOf<FfiAudioSource>());
+        Assert.Equal(57, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.ListenerMask)).ToInt32());
+        Assert.Equal(58, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.ListenerBlend)).ToInt32());
+        var entity = new EntityRef(new Entity { Bits = 1 });
+        var a = new AudioSource3D(entity);
+        var b = new AudioSource2D(entity);
+        var invalid = new AudioListenerSelection(1, (AudioListenerBlend)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => a.Listeners = invalid);
+        Assert.Throws<ArgumentOutOfRangeException>(() => b.Listeners = invalid);
+        Assert.Throws<InvalidOperationException>(() => a.Listeners);
+        Assert.Throws<InvalidOperationException>(() => b.Listeners);
+        Assert.Throws<InvalidOperationException>(() => a.Listeners = new(0, AudioListenerBlend.Nearest));
+        Assert.Throws<InvalidOperationException>(() => b.Listeners = new(128, AudioListenerBlend.Weighted));
+    }
+
+    [Fact]
+    public void SceneListenerIndicesAndWeightsValidateAndRequireNativeComponents()
+    {
+        var entity = new EntityRef(new Entity { Bits = 1 });
+        var a = new AudioListener3D(entity);
+        var b = new AudioListener2D(entity);
+        foreach (int index in new[] { -1, 8, 256 })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => a.Index = index);
+            Assert.Throws<ArgumentOutOfRangeException>(() => b.Index = index);
+        }
+        foreach (float weight in new[] { -1, float.NaN, float.PositiveInfinity })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => a.Weight = weight);
+            Assert.Throws<ArgumentOutOfRangeException>(() => b.Weight = weight);
+        }
+        Assert.Throws<InvalidOperationException>(() => a.Index);
+        Assert.Throws<InvalidOperationException>(() => b.Index);
+        Assert.Throws<InvalidOperationException>(() => a.Weight);
+        Assert.Throws<InvalidOperationException>(() => b.Weight);
+        Assert.Throws<InvalidOperationException>(() => a.Index = 7);
+        Assert.Throws<InvalidOperationException>(() => b.Index = 0);
+        Assert.Throws<InvalidOperationException>(() => a.Weight = 0);
+        Assert.Throws<InvalidOperationException>(() => b.Weight = 2);
+    }
+
+    [Fact]
+    public void ListenerPoseRoundTripsWithoutNarrowingItsRange()
+    {
+        var value = new AudioListener {
+            Position = new(float.MaxValue, -3, 2), Velocity = new(5, 6, 7),
+            Forward = Vector3.UnitZ * float.MaxValue, Up = Vector3.UnitY * float.Epsilon,
+            Volume = 0.75f, Weight = 3, Enabled = false,
+        };
+        Assert.Equal(value, AudioListener.FromNative(value.ToNative()));
+        Assert.Equal(60, Marshal.SizeOf<FfiAudioListener>());
+        Assert.Equal(56, Marshal.OffsetOf<FfiAudioListener>(nameof(FfiAudioListener.Enabled)).ToInt32());
+        Assert.Equal(new AudioListener(), AudioListener.FromNative(new AudioListener().ToNative()));
+    }
+
+    [Fact]
+    public void InvalidListenerInputsFailBeforeNativeAccess()
+    {
+        foreach (var value in new[] {
+            default(AudioListener),
+            new AudioListener { Forward = Vector3.Zero },
+            new AudioListener { Forward = Vector3.UnitY },
+            new AudioListener { Position = new(float.NaN, 0, 0) },
+            new AudioListener { Velocity = new(float.PositiveInfinity, 0, 0) },
+            new AudioListener { Volume = -1 },
+            new AudioListener { Weight = float.NaN },
+        }) Assert.ThrowsAny<ArgumentException>(() => Audio.SetListener(0, value));
+        foreach (int index in new[] { -1, 8, int.MaxValue })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SetListener(index, null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.GetListener(index));
+        }
+    }
+
+    [Fact]
+    public void SelectionMarshalsZeroMaskSeparatelyFromAnUnspecifiedOverride()
+    {
+        var defaults = new AudioListenerSelection();
+        Assert.Equal(byte.MaxValue, defaults.Mask);
+        Assert.Equal(AudioListenerBlend.Nearest, defaults.Blend);
+        Assert.Equal(0u, FfiAudioPlayOptions.From(default).Flags);
+        var options = FfiAudioPlayOptions.From(new AudioPlayOptions { Listeners = new(0, AudioListenerBlend.Weighted) });
+        Assert.Equal((uint)FfiAudioPlayOptionFlags.Listeners, options.Flags);
+        Assert.Equal(0, options.ListenerMask);
+        Assert.Equal(1, options.ListenerBlend);
+        Assert.Equal(105, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.ListenerMask)).ToInt32());
+        Assert.Equal(106, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.ListenerBlend)).ToInt32());
+        Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Listeners = new(1, (AudioListenerBlend)2) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => { var voice = default(AudioVoice); voice.Listeners = new(1, (AudioListenerBlend)255); });
+    }
+
+    [Fact]
+    public void EventListenerOverridesValidateBeforeNativeAccess()
+    {
+        var instance = new AudioEventInstance(42);
+        var invalid = new AudioListenerSelection(1, (AudioListenerBlend)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.Listeners = invalid);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(null!, new AudioEventPlayOptions { Listeners = invalid }));
+        new AudioEventPlayOptions { Listeners = new(0, AudioListenerBlend.Weighted) }.Validate();
+        Assert.Throws<InvalidOperationException>(() => instance.Listeners);
+        Assert.Throws<InvalidOperationException>(() => instance.EffectiveListeners);
+        Assert.Throws<InvalidOperationException>(() => instance.Listeners = null);
+        Assert.Throws<InvalidOperationException>(() => instance.Listeners = new(0, AudioListenerBlend.Nearest));
+    }
+
+    [Fact]
+    public void ListenerOperationsRequireAnAudioWorldAndValidVoice()
+    {
+        Assert.Throws<InvalidOperationException>(() => Audio.GetListener(0));
+        Assert.Throws<InvalidOperationException>(() => Audio.Listeners);
+        Assert.Throws<InvalidOperationException>(() => Audio.SetListener(7, new AudioListener()));
+        Assert.Throws<InvalidOperationException>(() => Audio.SetListener(7, null));
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).Listeners);
+        Assert.Throws<InvalidOperationException>(() => { var voice = new AudioVoice(12); voice.Listeners = new(); });
+    }
+}

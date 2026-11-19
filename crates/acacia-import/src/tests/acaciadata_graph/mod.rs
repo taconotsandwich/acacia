@@ -6,6 +6,9 @@ use acacia_graph::{
 use std::sync::Arc;
 use tempfile::TempDir;
 
+#[cfg(feature = "acacia-audio")]
+mod audio;
+
 const MINIMAL_GRAPH: &[u8] =
     include_bytes!("../../../../acacia-graph/tests/fixtures/minimal.acaciadata");
 
@@ -152,7 +155,7 @@ fn graph_context(temp: &TempDir) -> ImportExecuteRequest {
     graph_context_with_source(temp, MINIMAL_GRAPH)
 }
 
-#[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
+#[cfg(any(feature = "acacia-animation3d", feature = "acacia-audio"))]
 fn with_asset_dependencies(
     request: ImportExecuteRequest,
     asset_ids: &[AssetId],

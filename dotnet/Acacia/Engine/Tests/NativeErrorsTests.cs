@@ -44,6 +44,36 @@ public sealed class NativeErrorsTests
         Assert.Equal(message, NativeErrors.TakeLastError());
     }
 
+    [Fact]
+    public void Describe_WithoutAnError_ReturnsTheFallbackMessage()
+    {
+        if (!NativeLastErrorAvailable())
+            return;
+        NativeMethods.acacia_clear_error();
+
+        Assert.Null(NativeErrors.TakeLastError());
+        Assert.Equal("operation failed", NativeErrors.Describe("operation failed"));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(326)]
+    [InlineData(327)]
+    [InlineData(4096)]
+    public void TakeLastError_KeepsMultibyteGraphErrorsWholeAcrossTheFirstBuffer(int length)
+    {
+        if (!NativeGraphErrorsAvailable())
+            return;
+        string pin = new('音', length);
+        var graph = new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.Constant(new AudioGraphValue(1f)))
+            .Output("value", new(1, pin));
+
+        var error = Assert.Throws<InvalidOperationException>(() => graph.Validate());
+        Assert.Equal($"Source graph validation failed (source graph node 1 pin '{pin}': unknown output pin)", error.Message);
+        Assert.Null(NativeErrors.TakeLastError());
+    }
+
     private static unsafe void Report(string message)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(message);
@@ -54,6 +84,12 @@ public sealed class NativeErrorsTests
     private static bool NativeLastErrorAvailable() => NativeFfiFixture.IsAvailable(
         "native.last-error",
         "acacia_data_report_load_error",
+        "acacia_get_last_error",
+        "acacia_clear_error");
+
+    private static bool NativeGraphErrorsAvailable() => NativeFfiFixture.IsAvailable(
+        "native.last-error.audio-source-graph",
+        "acacia_audio_source_graph_validate",
         "acacia_get_last_error",
         "acacia_clear_error");
 }

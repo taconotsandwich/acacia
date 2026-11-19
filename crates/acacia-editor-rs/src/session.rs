@@ -6,6 +6,7 @@ use serde_json::Value;
 use crate::{EditorContext, EditorEvent, EditorEventKind, plugins::PluginScope};
 
 pub(crate) mod commands;
+pub(crate) mod previews;
 mod processors;
 mod tools;
 
@@ -14,6 +15,7 @@ pub struct EditorPluginSession {
     active: Cell<bool>,
     stopping: Cell<bool>,
     tools: tools::Tools,
+    previews: previews::Previews,
     pub(crate) windows: Rc<crate::window::Windows>,
     panels: Rc<crate::panels::Panels>,
     inspectors: crate::inspectors::Inspectors,
@@ -65,6 +67,7 @@ impl EditorPluginSession {
             active: Cell::new(true),
             stopping: Cell::new(false),
             tools: tools::Tools::default(),
+            previews: previews::Previews::default(),
         }
     }
 
@@ -147,6 +150,7 @@ impl EditorPluginSession {
         let mut failures = self.run_hooks("codeDeinitializing");
         failures.extend(self.context.with(|| self.windows.retire()));
         failures.extend(self.context.with(|| self.tools.disable()));
+        failures.extend(self.context.with(|| self.previews.retire()));
         failures.extend(self.context.with(|| self.inspectors.retire()));
         failures.extend(self.context.with(|| self.panels.retire()));
         failures.extend(self.run_hooks("codeUnloading"));
@@ -217,6 +221,9 @@ impl EditorPluginSession {
             "drawTool" => self.tools.draw(arguments),
             "buildProcessors" => self.build_processors(arguments),
             "assetPostprocessors" => Ok(self.asset_postprocessors(arguments)),
+            operation if operation.starts_with("assetPreview") => {
+                self.previews.call(self.context.plugins(), operation, arguments)
+            }
             _ => Err(format!("Unknown Rust editor operation '{operation}'")),
         })
     }

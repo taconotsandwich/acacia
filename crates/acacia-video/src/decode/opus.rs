@@ -259,12 +259,9 @@ pub(crate) fn pcm_working_set_bytes(channels: u16) -> usize {
 }
 
 fn opus_channels(channels: u16) -> Result<ropus::Channels, VideoError> {
-    match channels {
+    match super::limits::validate_stream_channels(channels)? {
         1 => Ok(ropus::Channels::Mono),
-        2 => Ok(ropus::Channels::Stereo),
-        other => Err(VideoError::Unsupported(format!(
-            "Opus with {other} channels needs the multistream decoder"
-        ))),
+        _ => Ok(ropus::Channels::Stereo),
     }
 }
 

@@ -37,6 +37,18 @@ video-importer:
 # packed video lifecycle (this host)
 [group("packed-player"), group("host")]
 [metadata("id=video.packed-lifecycle", "timeout=3600", "host=per-host", "probe=packed-player-host", "kind=libtest")]
-[env("ACACIA_VIDEO_PACKED_PLATFORM", if os() == "macos" { "macos" } else { "linux" })]
+[env("ACACIA_VIDEO_PACKED_PLATFORM", if os() == "macos" { "macos" } else if os() == "windows" { "windows" } else { "linux" })]
 video-packed-lifecycle:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-video --lib packed_lifecycle::packed_catalog_drives_full_player_lifecycle -- --ignored --exact --nocapture
+
+# packaged video Player rendering and native audio (this host)
+[group("packed-player"), group("host"), group("release"), group("video-release")]
+[metadata("id=video.packaged-player", "timeout=3600", "host=per-host", "probe=packed-player-host", "kind=libtest", "exclusive=true")]
+video-packaged-player:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration video_project::packaged_video_renders_streams_and_releases_its_output -- --ignored --exact --nocapture
+
+# Required host/media inputs are checked by the test; missing inputs fail qualification.
+[group("release"), group("video-release"), group("dev-only-host")]
+[metadata("id=video.release-workload", "timeout=1800", "host=dev-only-host", "kind=libtest", "exclusive=true")]
+video-release-workload:
+    env -u CARGO_BUILD_TARGET cargo test --locked --release -p acacia-video --lib session::tests::combined_workload::full_hd_video_and_time_stretch_release_soak -- --ignored --exact --nocapture

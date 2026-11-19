@@ -75,17 +75,320 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioSampleMemory
+{
+    public ulong LimitBytes;
+    public ulong PcmBytes;
+    public ulong EncodedBytes;
+    public ulong PeakBytes;
+    public ulong RejectedAllocations;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioBankInfo
+{
+    public ulong Id;
+    public uint AssetCount;
+    public uint ResidencyLeases;
+    public byte Pinned;
+    public byte Unloading;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioMemoryUsage
+{
+    public ulong LimitBytes;
+    public ulong ReservedBytes;
+    public ulong PeakBytes;
+    public ulong RejectedAllocations;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioReverbZone
+{
+    public float CenterX;
+    public float CenterY;
+    public float CenterZ;
+    public float SizeX;
+    public float SizeY;
+    public float SizeZ;
+    public float RotationX;
+    public float RotationY;
+    public float RotationZ;
+    public float RotationW;
+    public float Level;
+    public float BlendDistance;
+    public float FadeSeconds;
+    public uint Bus;
+    public int Priority;
+    public byte Shape;
+    public byte ListenerMask;
+    public byte Enabled;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioGeometryOcclusionOptions
+{
+    public float Occlusion;
+    public float Obstruction;
+    public float QueryIntervalSeconds;
+    public uint LayerMask;
+    public byte Dimension;
+    public byte IncludeTriggers;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCue
+{
+    public ulong Frame;
+    public uint Id;
+    public uint Reserved;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioSampleLoop
+{
+    public ulong Start;
+    public ulong End;
+    public uint Id;
+    public uint Kind;
+    public uint Fraction;
+    public uint PlayCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioBusCpuCost
+{
+    public ulong ExclusiveAvgMicros;
+    public ulong ExclusiveMaxMicros;
+    public ulong InclusiveAvgMicros;
+    public ulong InclusiveMaxMicros;
+    public ulong ExclusiveWindow;
+    public ulong ExclusiveMeasurements;
+    public ulong InclusiveWindow;
+    public ulong InclusiveMeasurements;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioStreamBufferOptions
+{
+    public uint RingMs;
+    public uint DecodeFrames;
+    public uint ReadChunkBytes;
+    public uint RefillPercent;
+    public uint PrebufferPercent;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioStreamBufferStatus
+{
+    public uint ActiveDecoders;
+    public uint PendingDecoders;
+    public ulong BufferedFrames;
+    public ulong CapacityFrames;
+    public ulong RequestedCapacityFrames;
+    public ulong RefillCount;
+    public ulong DecodedFrames;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioGranularOptions
+{
+    public float GrainsPerSecond;
+    public float GrainSeconds;
+    public float DurationSpread;
+    public float PositionSpreadSeconds;
+    public float GrainPitch;
+    public float PitchSpreadSemitones;
+    public float Pan;
+    public float PanSpread;
+    public float Volume;
+    public float VolumeSpread;
+    public float Probability;
+    public float PlaybackRate;
+    public uint Seed;
+    public ushort MaxGrains;
+    public byte Envelope;
+    public byte Looping;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioGranularStatus
+{
+    public double PlayheadSeconds;
+    public ulong DroppedGrains;
+    public uint ActiveGrains;
+    public uint Reserved;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioOscillatorOptions
+{
+    public double Frequency;
+    public uint NoiseSeed;
+    public byte Waveform;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConcurrencyGroup
+{
+    public IntPtr Name;
+    public uint Length;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConcurrencyOptions
+{
+    public IntPtr Groups;
+    public ulong Owner;
+    public uint GroupCount;
+    public byte ProtectFromStealing;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPcmStreamOptions
+{
+    public uint SampleRate;
+    public uint LatencyMs;
+    public uint Bus;
+    public float Volume;
+    public float FadeInSeconds;
+    public ushort Channels;
+    public byte Priority;
+    public byte FadeShape;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPcmStreamStatus
+{
+    public ulong CapacityFrames;
+    public ulong BufferedFrames;
+    public ulong WritableFrames;
+    public ulong UnderrunFrames;
+    public ulong Generation;
+    public ulong CursorGeneration;
+    public ulong ConsumedFrames;
+    public uint SampleRate;
+    public ushort Channels;
+    public byte Flags;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioAutomationPoint
+{
+    public ulong DspSample;
+    public float Value;
+    public byte Shape;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioAutomationTarget
+{
+    public ulong Generation;
+    public uint Owner;
+    public uint Destination;
+    public uint Slot;
+    public uint Index;
+    public byte Kind;
+    public byte Tap;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioEffectParameter
+{
+    public uint Index;
+    public FfiAudioProcessorValue Value;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioEffectPreset
+{
+    public IntPtr Parameters;
+    public IntPtr Impulse;
+    public IntPtr Processor;
+    public uint ProcessorLength;
+    public uint ParameterCount;
+    public uint ImpulseLength;
+    public byte Kind;
+    public byte Bypass;
+    public byte HasSidechain;
+    public uint Sidechain;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioVoiceSend
+{
+    public uint Bus;
+    public float Level;
+    public byte PreFader;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPreset
+{
+    public IntPtr Effects;
+    public IntPtr Sends;
+    public uint EffectCount;
+    public uint SendCount;
+    public IntPtr Modulators;
+    public uint ModulatorCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioEffectHandle
+{
+    public ulong Generation;
+    public uint TargetId;
+    public uint Slot;
+    public byte TargetKind;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioVoiceStatus
+{
+    public ulong DspSample;
+    public double PositionSeconds;
+    public double PlayedSeconds;
+    public ulong DroppedMarkers;
+    public byte State;
+    public byte Sustaining;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioVoiceMarker
+{
+    public ulong DspSample;
+    public uint Index;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioDiagnostics
 {
     public ulong VoicesRejected;
     public ulong ScheduledRejected;
     public ulong CommandsDropped;
     public ulong CallbackDeadlineMisses;
+    public ulong RenderAvgMicros;
+    public ulong RenderMaxMicros;
     public ulong OutputStarvations;
     public ulong OutputUnderrunFrames;
     public ulong StreamStarvations;
     public ulong StreamUnderrunFrames;
     public ulong ReclaimOverflow;
+    public double RenderAvgPercent;
+    public double RenderMaxPercent;
+    public ulong StreamAvgMicros;
+    public ulong StreamMaxMicros;
+    public ulong StreamProcessingAvgMicros;
+    public ulong StreamProcessingMaxMicros;
+    public ulong StreamIoAvgMicros;
+    public ulong StreamIoMaxMicros;
+    public ulong StreamIoCalls;
+    public ulong StreamIoBytes;
+    public ulong RenderWindow;
+    public ulong RenderMeasurements;
+    public ulong StreamWindow;
+    public ulong StreamMeasurements;
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
@@ -100,6 +403,154 @@ internal struct FfiAudioNotice
     public ulong DspSample;
     public uint SampleRate;
     public float Position;
+    public ulong InputSession;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioDeviceInfo
+{
+    public byte Kind;
+    public byte IsDefault;
+    public ushort Channels;
+    public uint SampleRate;
+    public byte Backend;
+}
+
+#endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioDeviceListChange
+{
+    public ulong PreviousGeneration;
+    public ulong Generation;
+    public uint PreviousCount;
+    public uint CurrentCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioStreamBuffering
+{
+    public uint Present;
+    public uint RequestedFrames;
+    public ulong RequestedLatencyNanos;
+    public uint CallbackFrames;
+    public uint MaximumFrames;
+    public uint TargetFrames;
+    public uint PrebufferFrames;
+    public uint MinimumRequestFrames;
+    public uint FragmentFrames;
+    public ulong DeviceLatencyNanos;
+}
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioOutputFormat
+{
+    public uint SampleRate;
+    public ushort Channels;
+    public byte Backend;
+    public FfiAudioStreamBuffering Buffering;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputFormat
+{
+    public uint DeviceSampleRate;
+    public ushort DeviceChannels;
+    public uint CaptureSampleRate;
+    public ushort CaptureChannels;
+    public uint SampleRate;
+    public ushort Channels;
+    public FfiAudioStreamBuffering Buffering;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputPosition
+{
+    public ulong Captured;
+    public ulong Consumed;
+    public ulong DspSample;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputDiagnostics
+{
+    public ulong OverflowFrames;
+    public ulong Overflows;
+    public ulong MonitorOverflowFrames;
+    public ulong MonitorUnderrunFrames;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioSpectrumSnapshot
+{
+    public uint SampleRate;
+    public uint WindowSize;
+    public ulong DspSample;
+    public ulong Sequence;
+    public float Rms;
+    public uint FirstBin;
+    public float CentroidHz;
+}
+
+#endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConstantQSnapshot
+{
+    public float MinHz;
+    public uint BandsPerOctave;
+    public uint SampleRate;
+    public uint WindowSize;
+    public ulong DspSample;
+    public ulong Sequence;
+}
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioLoudnessSnapshot
+{
+    public float MomentaryLufs;
+    public float ShortTermLufs;
+    public float IntegratedLufs;
+    public float MaxMomentaryLufs;
+    public float MaxShortTermLufs;
+    public float TruePeakDbtp;
+    public float LoudnessRangeLu;
+    public float Percentile10Lufs;
+    public float Percentile95Lufs;
+    public uint SampleRate;
+    public ulong DspSample;
+    public ulong Sequence;
+}
+
+#endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioEnvelopeSnapshot
+{
+    public float Level;
+    public uint SampleRate;
+    public ulong DspSample;
+    public ulong Sequence;
+}
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCaptureStatus
+{
+    public ulong Frames;
+    public ulong DroppedFrames;
+    public byte Finished;
+    public byte HasError;
+    public byte Paused;
 }
 
 #endif
@@ -109,7 +560,7 @@ internal struct FfiAudioSource
 {
     public uint BusId;
     public float Volume;
-    public float Pitch;
+    public float PlaybackRate;
     public float Pan;
     public float MinDistance;
     public float MaxDistance;
@@ -122,6 +573,11 @@ internal struct FfiAudioSource
     public float ConeOuterGain;
     public float Occlusion;
     public float Obstruction;
+    public float Tempo;
+    public float TransposeSemitones;
+    public byte TimeStretchQuality;
+    public byte ListenerMask;
+    public byte ListenerBlend;
 }
 
 #endif
@@ -141,8 +597,19 @@ internal struct FfiAudioBusInfo
 internal unsafe struct FfiAudioBusMeter
 {
     public uint Channels;
-    public fixed float Peak[8];
-    public fixed float Rms[8];
+    public fixed float Peak[64];
+    public fixed float Rms[64];
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCpuCost
+{
+    public ulong AvgMicros;
+    public ulong MaxMicros;
+    public ulong Window;
+    public ulong Measurements;
 }
 
 #endif
@@ -157,6 +624,43 @@ internal struct FfiAudioSidechain
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioListener
+{
+    public float PositionX;
+    public float PositionY;
+    public float PositionZ;
+    public float ForwardX;
+    public float ForwardY;
+    public float ForwardZ;
+    public float UpX;
+    public float UpY;
+    public float UpZ;
+    public float VelocityX;
+    public float VelocityY;
+    public float VelocityZ;
+    public float Volume;
+    public float Weight;
+    public byte Enabled;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiAudioSpeakerLayout
+{
+    public ushort Channels;
+    public ushort SpeakerCount;
+    public fixed byte Speakers[18];
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioMixMatrix
+{
+    public ushort InputChannels;
+    public ushort OutputChannels;
+    public IntPtr Gains;
+    public uint GainCount;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioCone
@@ -170,6 +674,677 @@ internal struct FfiAudioCone
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioQuantization
+{
+    public byte Kind;
+    public byte Multiple;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConcurrencyDecision
+{
+    public ulong Owner;
+    public ulong DspSample;
+    public uint Playback;
+    public uint Replacement;
+    public uint SampleRate;
+    public byte Kind;
+    public byte PlaybackKind;
+    public byte ReplacementKind;
+    public byte Scope;
+    public byte Reason;
+    public byte Rule;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConcurrencyDiagnostics
+{
+    public ulong Rejected;
+    public ulong Stolen;
+    public ulong DroppedNotices;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConcurrencySettings
+{
+    public uint MaxCount;
+    public float RetriggerSeconds;
+    public float StealFadeSeconds;
+    public byte Rule;
+    public byte LimitToOwner;
+    public byte StealFadeShape;
+    public byte Reserved;
+    public float DuckVolumeScale;
+    public float DuckAttackSeconds;
+    public float DuckRecoverySeconds;
+    public byte DuckMode;
+    public byte DuckCanRecover;
+    public ushort DuckReserved;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioTransitionStatus
+{
+    public double DestinationSeconds;
+    public ulong StartSample;
+    public byte Phase;
+    public byte LatePolicy;
+    public byte HasStartSample;
+    public byte CancellationRequested;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioBackendInfo
+{
+    public byte Backend;
+    public byte Compiled;
+    public byte Available;
+    public byte IsDefault;
+    public byte Input;
+    public byte Output;
+    public byte ServerControlsRateAndBuffer;
+    public byte SharedDuplexRateAndBuffer;
+    public byte ExternalPortRouting;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioLatencyCompensationStatus
+{
+    public uint BudgetFrames;
+    public uint RequiredFrames;
+    public byte State;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPcmRead
+{
+    public ulong SourceFrame;
+    public ulong HostTimeNanos;
+    public ulong DspSample;
+    public ulong DroppedFrames;
+    public uint Frames;
+    public uint DspSampleRate;
+    public byte Discontinuous;
+    public byte TimestampSource;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputDriftStatus
+{
+    public float CorrectionPpm;
+    public uint BufferedFrames;
+    public uint TargetFrames;
+    public byte Limited;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputProcessingCapabilities
+{
+    public byte EchoCancellation;
+    public byte NoiseSuppression;
+    public byte AutomaticGainControl;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioInputProcessingStatus
+{
+    public byte EchoCancellation;
+    public byte NoiseSuppression;
+    public byte AutomaticGainControl;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPcmFormat
+{
+    public uint SampleRate;
+    public ushort Channels;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPcmStatus
+{
+    public ulong AvailableFrames;
+    public ulong DroppedFrames;
+    public byte Finished;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioRecordingStatus
+{
+    public ulong Frames;
+    public ulong MaxFrames;
+    public ulong DroppedFrames;
+    public ulong Discontinuities;
+    public byte Paused;
+    public byte Finished;
+    public byte LimitReached;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioOnsetEvent
+{
+    public ulong DspSample;
+    public float Strength;
+    public uint SampleRate;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioOnsetSnapshot
+{
+    public float Flux;
+    public float Threshold;
+    public float Rms;
+    public uint SampleRate;
+    public ulong DspSample;
+    public ulong Sequence;
+    public ulong OnsetCount;
+    public ulong LastOnsetSample;
+    public ulong DroppedEvents;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioClipAnalysisOptions
+{
+    public uint Flags;
+    public float EnvelopeAttackMs;
+    public float EnvelopeReleaseMs;
+    public uint EnvelopeHopSize;
+    public uint EnvelopeMode;
+    public uint SpectrumWindowSize;
+    public uint SpectrumHopSize;
+    public uint SpectrumWindow;
+    public float SpectrumMinHz;
+    public float SpectrumMaxHz;
+    public float ConstantQMinHz;
+    public uint ConstantQBands;
+    public uint ConstantQBandsPerOctave;
+    public uint ConstantQHopSize;
+    public uint ConstantQWindow;
+    public uint OnsetWindowSize;
+    public uint OnsetHopSize;
+    public float OnsetSensitivity;
+    public float OnsetHistoryMs;
+    public float OnsetMinIntervalMs;
+    public float OnsetSilenceDb;
+    public uint OnsetEventCapacity;
+    public ulong StartFrame;
+    public ulong EndFrame;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioClipAnalysisProgress
+{
+    public ulong ProcessedFrames;
+    public ulong TotalFrames;
+    public uint SampleRate;
+    public ushort Channels;
+    public byte State;
+    public byte TotalKnown;
+    public float Peak;
+    public float Rms;
+    public ulong StartFrame;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioModulator
+{
+    public ulong Seed;
+    public byte Kind;
+    public byte Waveform;
+    public byte Target;
+    public byte TargetPreFader;
+    public float Min;
+    public float Max;
+    public float RateHz;
+    public float Phase;
+    public float Attack;
+    public float Hold;
+    public float Decay;
+    public float Sustain;
+    public float Release;
+    public uint TargetBus;
+    public byte TargetSlot;
+    public byte TargetEffect;
+    public ushort TargetParameter;
+    public float Amount;
+    public uint SourceBus;
+    public float FloorDb;
+    public float CeilingDb;
+    public byte SourceInverted;
+    public byte Combination;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioModulatorHandle
+{
+    public ulong Id;
+    public uint Owner;
+    public byte Kind;
+    public byte Slot;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioGraphClip
+{
+    public IntPtr Key;
+    public uint KeyLength;
+    public ulong Handle;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioDspParam
+{
+    public uint Kind;
+    public float FloatMin;
+    public float FloatMax;
+    public float FloatDefault;
+    public int IntMin;
+    public int IntMax;
+    public int IntDefault;
+    public uint DataMaxBytes;
+    public byte BoolDefault;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioAmbisonicOptions
+{
+    public byte Format;
+    public byte Space;
+    public float RotationX;
+    public float RotationY;
+    public float RotationZ;
+    public float RotationW;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioAttenuationPoint
+{
+    public float Distance;
+    public float Gain;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCommandCaptureOptions
+{
+    public uint MaxCheckpointBytes;
+    public uint MaxInputBytes;
+    public uint MaxCommands;
+    public uint MaxPayloadBytes;
+    public uint MaxRenderBlocks;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCommandReplayProgress
+{
+    public ulong PositionFrames;
+    public ulong TotalFrames;
+    public uint SampleRate;
+    public ushort Channels;
+    public byte Finished;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioFileRecordingStatus
+{
+    public ulong Frames;
+    public ulong MaxFrames;
+    public ulong DroppedFrames;
+    public ulong QueueDroppedFrames;
+    public ulong Discontinuities;
+    public byte Finished;
+    public byte LimitReached;
+    public byte HasError;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiDecoderStatus
+{
+    public ulong Messages;
+    public ulong Malformed;
+    public ulong Oversized;
+    public uint PartialBytes;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiDecodeResult
+{
+    public uint Consumed;
+    public uint ByteCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiQueueStatus
+{
+    public ulong PendingBytes;
+    public ulong Accepted;
+    public ulong Dispatched;
+    public ulong Cancelled;
+    public ulong Rejected;
+    public ulong Late;
+    public uint Pending;
+    public byte Active;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiDispatchInfo
+{
+    public ulong Id;
+    public ulong ScheduledSample;
+    public ulong ActualSample;
+    public uint ByteCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiAccessStatus
+{
+    public byte State;
+    public byte SysexEnabled;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiInputInfo
+{
+    public ulong TimestampMicros;
+    public ulong DspSample;
+    public uint ByteCount;
+    public byte ClockPaused;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiInputStatus
+{
+    public FfiMidiDecoderStatus Decoder;
+    public ulong Dropped;
+    public ulong BufferedBytes;
+    public uint Buffered;
+    public byte Flags;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiOutputStatus
+{
+    public FfiMidiQueueStatus Queue;
+    public ulong Sent;
+    public ulong Failed;
+    public byte Flags;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiBankOptions
+{
+    public uint MaxFileBytes;
+    public uint MaxDecodedBytes;
+    public uint MaxSamples;
+    public uint MaxInstruments;
+    public uint MaxRegions;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiBankInfo
+{
+    public ulong DecodedBytes;
+    public uint Samples;
+    public uint Instruments;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiEnvelope
+{
+    public float AttackSeconds;
+    public float DecaySeconds;
+    public float Sustain;
+    public float ReleaseSeconds;
+    public float VelocityAttackCents;
+    public float KeyDecayCents;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiArticulation
+{
+    public FfiMidiEnvelope Amplitude;
+    public FfiMidiEnvelope Pitch;
+    public float PitchEnvelopeCents;
+    public float Pan;
+    public float LfoHz;
+    public float LfoDelaySeconds;
+    public float LfoPitchCents;
+    public float LfoGainDb;
+    public float ModWheelPitchCents;
+    public float ModWheelGainDb;
+    public byte KeyTracking;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiSampleOptions
+{
+    public ulong LoopStart;
+    public ulong LoopLength;
+    public float FineTuneCents;
+    public float GainDb;
+    public byte RootKey;
+    public byte Looping;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiRegion
+{
+    public FfiMidiSampleOptions SampleOptions;
+    public FfiMidiArticulation Articulation;
+    public uint Sample;
+    public ushort KeyGroup;
+    public byte KeyLow;
+    public byte KeyHigh;
+    public byte VelocityLow;
+    public byte VelocityHigh;
+    public byte SelfNonExclusive;
+    public byte HasArticulation;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiInstrument
+{
+    public FfiMidiArticulation Articulation;
+    public uint FirstRegion;
+    public uint RegionCount;
+    public uint NameOffset;
+    public uint NameLength;
+    public ushort Bank;
+    public byte Program;
+    public byte Drums;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileInfo
+{
+    public ushort Division;
+    public ushort Tracks;
+    public ushort Sequences;
+    public byte Format;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileTrackInfo
+{
+    public ulong DurationTicks;
+    public uint EventCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileEventInfo
+{
+    public ulong Tick;
+    public uint ByteCount;
+    public byte Kind;
+    public byte Detail;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileTimelineInfo
+{
+    public ulong DurationFrames;
+    public uint SampleRate;
+    public uint EventCount;
+    public ushort Sequence;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileTimedInfo
+{
+    public ulong Sample;
+    public FfiMidiFileEventInfo Event;
+    public ushort Track;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileDispatchInfo
+{
+    public ulong ScheduledSample;
+    public ulong ActualSample;
+    public ulong Iteration;
+    public FfiMidiFileTimedInfo Timed;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFilePlaybackStatus
+{
+    public ulong PositionFrame;
+    public ulong Iteration;
+    public ulong Dispatched;
+    public ulong Late;
+    public byte Flags;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiSamplerOptions
+{
+    public ushort MaxVoices;
+    public ushort DrumChannels;
+    public byte DeviceId;
+    public byte Looping;
+    public ushort Reserved;
+    public uint QueueCapacity;
+    public uint QueueMaxBytes;
+    public uint MaxMessageBytes;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiSamplerStatus
+{
+    public ulong PositionFrames;
+    public ulong LoopCount;
+    public uint ActiveNotes;
+    public uint PendingMessages;
+    public ulong Messages;
+    public ulong UnsupportedMessages;
+    public ulong MalformedMessages;
+    public ulong OversizedMessages;
+    public ulong StolenNotes;
+    public ulong DroppedNotes;
+    public ulong UnmappedNotes;
+    public ulong RejectedMessages;
+    public ulong LateMessages;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioMusicTriggerStatus
+{
+    public ulong LastStartSample;
+    public byte Pending;
+    public byte HasLastStart;
+    public byte HasError;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioProcessorFormat
+{
+    public uint MaxFrames;
+    public uint Channels;
+    public uint SampleRate;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioProcessorValue
+{
+    public uint Kind;
+    public float FloatValue;
+    public int IntValue;
+    public byte BoolValue;
+    public IntPtr Data;
+    public uint DataLen;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioProcessorParameter
+{
+    public FfiAudioDspParam Info;
+    public IntPtr Name;
+    public uint NameLen;
+    public IntPtr DataDefault;
+    public uint DataDefaultLen;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioProcessorDescriptor
+{
+    public uint AbiVersion;
+    public uint StructSize;
+    public IntPtr Context;
+    public IntPtr Create;
+    public IntPtr Destroy;
+    public IntPtr Process;
+    public IntPtr Reset;
+    public IntPtr LatencyFrames;
+    public IntPtr TailFrames;
+    public IntPtr SetParam;
+    public IntPtr ReleaseContext;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioDspDescriptor
+{
+    public FfiAudioProcessorDescriptor Processor;
+    public IntPtr Parameters;
+    public uint ParameterCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioSpatializerDescriptor
+{
+    public FfiAudioProcessorDescriptor Processor;
+    public IntPtr SetDirection;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioProcessorInfo
+{
+    public ulong Id;
+    public ulong Faults;
+    public ulong LiveInstances;
+    public uint Kind;
+    public uint ParameterCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPluginDescriptor
+{
+    public uint AbiVersion;
+    public uint StructSize;
+    public IntPtr Name;
+    public uint NameLen;
+    public IntPtr Processors;
+    public uint ProcessorCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPluginProcessor
+{
+    public IntPtr Name;
+    public uint NameLen;
+    public IntPtr CreateDsp;
+    public IntPtr CreateSpatializer;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBehaviorYield

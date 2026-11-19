@@ -11,8 +11,43 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 
+#[path = "event_banks.rs"]
+mod banks;
+#[path = "event_concurrency.rs"]
+mod concurrency;
+#[path = "event_effects.rs"]
+mod effects;
+#[path = "event_layers.rs"]
+mod layers;
+#[path = "event_listeners.rs"]
+mod listeners;
+#[path = "event_modulation.rs"]
+mod modulation;
+#[path = "event_modulation_control.rs"]
+mod modulation_control;
+#[path = "event_snapshots.rs"]
+mod snapshots;
+#[path = "event_time_stretch.rs"]
+mod time_stretch;
+#[path = "event_transition.rs"]
+mod transition;
+
 fn asset() -> u64 {
-    let definition = AudioEventDefinition {
+    asset_with_effects(Vec::new())
+}
+
+fn asset_with_effects(effects: Vec<EffectPreset>) -> u64 {
+    configured_asset(|definition| definition.effects = effects)
+}
+
+fn configured_asset(configure: impl FnOnce(&mut AudioEventDefinition)) -> u64 {
+    let mut definition = AudioEventDefinition {
+        listeners: None,
+        time_stretch: Default::default(),
+        concurrency: Vec::new(),
+        effects: Vec::new(),
+        sends: Vec::new(),
+        modulators: Vec::new(),
         spatializer: None,
         name: "dialogue".into(),
         bus: "Master".into(),
@@ -46,6 +81,7 @@ fn asset() -> u64 {
         fade_in: Fade::NONE,
         fade_out: Fade::NONE,
     };
+    configure(&mut definition);
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     assert!(handle.set_loaded(definition));
@@ -62,19 +98,28 @@ fn tick(world: &mut World) {
     let mut events = world.remove_resource::<AudioEvents>().unwrap();
     let mut audio = world.remove_resource::<AudioState>().unwrap();
     let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
-    let beat = BeatClock::new(world.resource::<AudioClock>().0.clone());
-    events.update(&mut audio, &mut mixer, &beat, |_| {
-        panic!("programmer clip must not require a catalog lookup")
-    });
+    let mut beat = world
+        .remove_resource::<BeatClock>()
+        .unwrap_or_else(|| BeatClock::new(world.resource::<AudioClock>().0.clone()));
+    events.update(
+        &mut audio,
+        &mut mixer,
+        &mut beat,
+        |_| panic!("programmer clip must not require a catalog lookup"),
+        |_| panic!("programmer event has no child"),
+        |_| panic!("no snapshot instrument"),
+    );
     world.insert_resource(events);
     world.insert_resource(audio);
     world.insert_resource(mixer);
+    world.insert_resource(beat);
 }
 
 #[test]
 fn event_creation_owns_definition_and_programmer_clip_until_released_playback_finishes() {
     let (mut world, rx) = audio_world();
-    world.insert_resource(AudioEvents::new(2, 17));
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 2, 17).unwrap();
+    world.insert_resource(events);
     let id = enter_world(&mut world, |scope| {
         let definition = asset();
         assert_eq!(
@@ -111,7 +156,10 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
         );
         release_asset_handle(clip).unwrap();
         assert_eq!(acacia_audio_event_set_volume(id, 0.4), StatusCode::Ok);
-        assert_eq!(acacia_audio_event_set_pitch(id, 1.5), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_event_set_playback_rate(id, 1.5),
+            StatusCode::Ok
+        );
         assert_eq!(acacia_audio_event_pause(id), StatusCode::Ok);
         assert_eq!(acacia_audio_event_get_paused(id), 1);
         scope.with_mut(tick);
@@ -125,8 +173,11 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
             panic!("play voice");
         };
         assert_eq!(start.volume, 0.4);
-        assert_eq!(start.pitch, 1.5);
-        assert_eq!(start.start_at, Some(0));
+        assert_eq!(start.playback_rate, 1.5);
+        assert_eq!(
+            start.start_at.as_ref().map(ScheduledTime::dsp_sample),
+            Some(0)
+        );
         assert_eq!(clip_data.len(), 4);
         assert_eq!(acacia_audio_event_key_off(id), StatusCode::Ok);
         scope.with_mut(tick);
@@ -154,7 +205,8 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
 #[test]
 fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_writes() {
     let (mut world, _rx) = audio_world();
-    world.insert_resource(AudioEvents::default());
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    world.insert_resource(events);
     let (first, second) = enter_world(&mut world, |scope| {
         let definition = asset();
         let first = create(definition);
@@ -219,10 +271,10 @@ fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_
             assert!(acacia_audio_get_global_parameter(b"missing".as_ptr(), 7).is_nan());
         }
         assert_eq!(
-            acacia_audio_event_set_pitch(first, f32::INFINITY),
+            acacia_audio_event_set_playback_rate(first, f32::INFINITY),
             StatusCode::InvalidArgument
         );
-        assert_eq!(acacia_audio_event_get_pitch(first), 1.0);
+        assert_eq!(acacia_audio_event_get_playback_rate(first), 1.0);
         assert_eq!(
             acacia_audio_event_stop(first, 0, 255),
             StatusCode::InvalidArgument
@@ -264,7 +316,8 @@ fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_
 #[test]
 fn event_position_and_attachment_validate_before_changing_playback() {
     let (mut world, rx) = audio_world();
-    world.insert_resource(AudioEvents::default());
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    world.insert_resource(events);
     world.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
     let entity = world.spawn();
     world.add_component(entity, acacia_ecs::GlobalTransform2D::default());
@@ -344,7 +397,8 @@ fn event_position_and_attachment_validate_before_changing_playback() {
 #[test]
 fn event_creation_rejects_wrong_unloaded_and_released_asset_handles() {
     let (mut world, _rx) = audio_world();
-    world.insert_resource(AudioEvents::default());
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    world.insert_resource(events);
     enter_world(&mut world, |_| {
         let wrong = make_audio_handle();
         let unloaded = Handle::<AudioEventDefinition>::new(AssetId::new());
@@ -359,6 +413,105 @@ fn event_creation_rejects_wrong_unloaded_and_released_asset_handles() {
         }
         release_asset_handle(wrong).unwrap();
         release_asset_handle(unloaded).unwrap();
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn timeline_position_moves_through_ffi_and_keeps_its_value_on_bad_writes() {
+    let (mut world, _rx) = audio_world();
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    world.insert_resource(events);
+    let id = enter_world(&mut world, |_| {
+        let definition = asset();
+        let id = create(definition);
+        release_asset_handle(definition).unwrap();
+
+        assert_eq!(acacia_audio_event_get_timeline_position(id), 0.0);
+        assert_eq!(
+            acacia_audio_event_set_timeline_position(id, 1.5),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_event_get_timeline_position(id), 1.5);
+        for seconds in [-1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(
+                acacia_audio_event_set_timeline_position(id, seconds),
+                StatusCode::InvalidArgument
+            );
+        }
+        assert_eq!(acacia_audio_event_get_timeline_position(id), 1.5);
+        assert_eq!(
+            acacia_audio_event_set_timeline_position(id + 1, 0.0),
+            StatusCode::InvalidArgument
+        );
+        id
+    })
+    .expect("no world is bound");
+
+    assert_eq!(
+        acacia_audio_event_set_timeline_position(id, 0.0),
+        StatusCode::InternalError
+    );
+}
+
+#[test]
+fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
+    let (mut world, rx) = audio_world();
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    world.insert_resource(events);
+    enter_world(&mut world, |scope| {
+        let definition = asset();
+        let id = create(definition);
+        release_asset_handle(definition).unwrap();
+        assert_eq!(acacia_audio_event_set_send(id, 0, 0.25, 0), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_set_send(id, 0, 0.5, 1), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_get_send(id, 0, 0), 0.25);
+        assert_eq!(acacia_audio_event_get_send(id, 0, 1), 0.5);
+        assert_eq!(
+            acacia_audio_event_set_send(id, 0, -1.0, 0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_event_set_send(id, 0, 1.0, 2),
+            StatusCode::InvalidArgument
+        );
+        assert!(acacia_audio_event_get_send(id, 0, 2).is_nan());
+        let clip = make_audio_handle();
+        assert_eq!(
+            acacia_audio_event_set_programmer_clip(id, clip),
+            StatusCode::Ok
+        );
+        release_asset_handle(clip).unwrap();
+        assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
+        scope.with_mut(tick);
+        let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
+            panic!("play voice");
+        };
+        assert_eq!(
+            start.sends[0],
+            Some(VoiceSend {
+                bus: BusId(0),
+                level: 0.25,
+                tap: SendTap::PostFader
+            })
+        );
+        assert_eq!(
+            start.sends[1],
+            Some(VoiceSend {
+                bus: BusId(0),
+                level: 0.5,
+                tap: SendTap::PreFader
+            })
+        );
+        assert_eq!(acacia_audio_event_remove_send(id, 0, 1), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_get_send(id, 0, 1), 0.0);
+        assert_eq!(acacia_audio_event_get_send(id, 0, 0), 0.25);
+        assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_event_remove_send(id, 0, 0),
+            StatusCode::InvalidArgument
+        );
+        assert!(acacia_audio_event_get_send(id, 0, 0).is_nan());
     })
     .expect("no world is bound");
 }

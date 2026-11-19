@@ -38,6 +38,7 @@ impl Plugin for VideoPlugin {
         {
             app.add_resource(VideoShutdownRegistered);
             app.add_shutdown_hook("video-playback", shutdown_video_playback);
+            app.add_system(acacia_ecs::Phase::LateUpdate, crate::worker::reap);
         }
 
         // After the state, because applying the setting writes its roots into

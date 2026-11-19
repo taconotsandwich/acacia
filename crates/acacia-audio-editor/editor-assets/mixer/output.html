@@ -1,0 +1,64 @@
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+      #audio-mixer-output { width: 100%; height: 100%; display: flex; flex-direction: column; }
+      #audio-doc-chrome { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .mixer-body { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; gap: 8px; }
+      .mixer-controls { display: flex; flex-direction: column; width: 600px; flex-shrink: 0; overflow-y: auto; }
+      .mixer-results { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; overflow-y: auto; }
+      .mixer-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .mixer-row input { width: 110px; }
+      .mixer-results label { flex-shrink: 0; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-mixer-output">
+      <div id="audio-doc-chrome">
+        <label id="audio-doc-title"></label>
+        <label id="audio-doc-status"></label>
+        <button id="audio-doc-save">Save</button>
+        <button id="audio-doc-reload">Reload</button>
+        <button id="audio-doc-undo">Undo</button>
+        <button id="audio-doc-redo">Redo</button>
+        <style>#audio-doc-panels { width: 160px; height: 22px; flex-shrink: 0; padding: 3px 18px 0 7px; border-width: 1px; border-color: #505050; font-size: 12px; } #audio-doc-panels > context-menu { display: flex; flex-direction: column; width: 160px; max-height: 320px; overflow-y: auto; padding: 2px 0; border-width: 1px; border-color: #343434; background-color: #0c0c0c; color: #eeeeee; } .audio-doc-panel { height: 22px; flex-shrink: 0; padding: 0 7px; align-content: center; font-size: 12px; } .audio-doc-panel:hover { background-color: #181818; } .audio-doc-panel:selected { background-color: #2b4a73; font-weight: 700; }</style>
+        <ui-template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" data-item-key="$key" data-bind-text="$item.title"></option></ui-template>
+        <select id="audio-doc-panels" data-items="audio-doc-panels" data-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
+        <button id="audio-doc-close">Close</button>
+      </div>
+      <div class="mixer-body">
+        <div class="mixer-controls">
+          <div class="mixer-row">
+            <label>Device (blank for the default)</label>
+            <input id="mixer-output-device" />
+            <label>Backend</label>
+            <input id="mixer-output-backend" />
+          </div>
+          <div class="mixer-row">
+            <label>Fallback Backend</label>
+            <input id="mixer-output-fallback" />
+            <label>Sample Rate</label>
+            <input id="mixer-output-sample-rate" />
+            <label>Buffer Size</label>
+            <input id="mixer-output-buffer-size" />
+          </div>
+          <div class="mixer-row">
+            <button id="mixer-output-test">Test Output</button>
+            <button id="mixer-output-apply">Apply</button>
+            <button id="mixer-output-refresh">Refresh Devices</button>
+          </div>
+        </div>
+        <div class="mixer-results">
+          <label id="audio-doc-diagnostics"></label>
+          <label id="mixer-output-requested"></label>
+          <label id="mixer-output-actual"></label>
+          <label id="mixer-output-buffering"></label>
+          <label id="mixer-output-fallback-policy"></label>
+          <label id="mixer-output-error"></label>
+          <label id="mixer-output-devices"></label>
+          <label id="mixer-output-restart"></label>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

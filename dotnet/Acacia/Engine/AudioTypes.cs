@@ -62,6 +62,7 @@ public enum AudioAttenuationMode : byte
     Inverse = 1,
     InverseSquared = 2,
     Logarithmic = 3,
+    Custom = 4,
 }
 
 public enum FadeShape : byte
@@ -112,7 +113,12 @@ public readonly record struct AudioFade
     }
 }
 
+/// <summary>The source frames <see cref="Start"/> (inclusive) to <see cref="End"/> (exclusive) a voice loops over.</summary>
+public readonly record struct AudioLoopRegion(ulong Start, ulong End);
+
 /// <summary>Spatial falloff settings for a sound.</summary>
+public readonly record struct AudioAttenuationPoint(float Distance, float Gain);
+
 public readonly record struct AudioAttenuation
 {
     /// <summary>Distance where attenuation begins.</summary>
@@ -121,6 +127,42 @@ public readonly record struct AudioAttenuation
     public float MaxDistance { get; init; }
     /// <summary>Distance falloff model.</summary>
     public AudioAttenuationMode Mode { get; init; }
+    public IReadOnlyList<AudioAttenuationPoint>? Curve { get; init; }
+
+    internal static unsafe AudioAttenuationPoint[] ReadCurve(EntityRef entity, bool spatial3D)
+    {
+        int count = spatial3D
+            ? NativeMethods.acacia_audio_source3d_get_attenuation_curve(entity.Inner, IntPtr.Zero, 0)
+            : NativeMethods.acacia_audio_source2d_get_attenuation_curve(entity.Inner, IntPtr.Zero, 0);
+        if (count < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio attenuation read failed"));
+        FfiAudioAttenuationPoint[] points = new FfiAudioAttenuationPoint[count];
+        fixed (FfiAudioAttenuationPoint* buffer = points)
+        {
+            int copied = spatial3D
+                ? NativeMethods.acacia_audio_source3d_get_attenuation_curve(entity.Inner, (IntPtr)buffer, count)
+                : NativeMethods.acacia_audio_source2d_get_attenuation_curve(entity.Inner, (IntPtr)buffer, count);
+            if (copied < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio attenuation read failed"));
+            if (copied != count) throw new InvalidOperationException("Audio attenuation changed while being read.");
+        }
+        return points.Select(point => new AudioAttenuationPoint(point.Distance, point.Gain)).ToArray();
+    }
+
+    internal unsafe void WriteSource(EntityRef entity, bool spatial3D)
+    {
+        AudioGuards.RequireAttenuation(this, nameof(AudioAttenuation));
+        var snapshot = this with { Curve = Curve?.ToArray() };
+        AudioGuards.RequireAttenuation(snapshot, nameof(AudioAttenuation));
+        FfiAudioAttenuationPoint[] points = snapshot.Curve?.Select(point => new FfiAudioAttenuationPoint {
+            Distance = point.Distance, Gain = point.Gain,
+        }).ToArray() ?? [];
+        fixed (FfiAudioAttenuationPoint* buffer = points)
+        {
+            StatusCode status = spatial3D
+                ? NativeMethods.acacia_audio_source3d_set_attenuation(entity.Inner, MinDistance, MaxDistance, (byte)Mode, (IntPtr)buffer, (uint)points.Length)
+                : NativeMethods.acacia_audio_source2d_set_attenuation(entity.Inner, MinDistance, MaxDistance, (byte)Mode, (IntPtr)buffer, (uint)points.Length);
+            AudioInterop.Check(status, "Audio attenuation write failed");
+        }
+    }
 
     public static AudioAttenuation Default => new()
     {
@@ -134,19 +176,31 @@ public readonly record struct AudioAttenuation
 /// <summary>Per-play overrides for one audio playback request.</summary>
 public readonly record struct AudioPlayOptions
 {
+    public AudioChannelMixMatrix? MixMatrix { get; init; }
+    public AudioAmbisonicOptions? Ambisonic { get; init; }
+    public AudioListenerSelection? Listeners { get; init; }
+    public AudioConcurrencyOptions? Concurrency { get; init; }
+    public AudioTimeStretchOptions? TimeStretch { get; init; }
+    public AudioPreset? Preset { get; init; }
     public AudioSpatializer? Spatializer { get; init; }
     /// <summary>Bus route override.</summary>
     public AudioBusId? Bus { get; init; }
     /// <summary>Linear volume override.</summary>
     public float? Volume { get; init; }
-    /// <summary>Pitch multiplier override.</summary>
-    public float? Pitch { get; init; }
+    /// <summary>Coupled source speed and pitch multiplier, clamped to 1/16..4. Use TimeStretch for independent control.</summary>
+    public float? PlaybackRate { get; init; }
     /// <summary>Stereo pan override, from -1.0 left to 1.0 right.</summary>
     public float? Pan { get; init; }
     /// <summary>Start position in seconds.</summary>
     public float? StartTime { get; init; }
     /// <summary>Looping override.</summary>
     public bool? Loop { get; init; }
+    /// <summary>Source frame loop bounds, with an exclusive end. Supplying a region enables looping.</summary>
+    public AudioLoopRegion? LoopRegion { get; init; }
+    /// <summary>Marker positions in source seconds. A nonempty list replaces imported clip cues; marker indices refer to this list.</summary>
+    public IReadOnlyList<float>? MarkerPositions { get; init; }
+    /// <summary>Use imported clip cues when MarkerPositions is empty. Defaults to true; marker indices refer to AudioClipAsset.Cues.</summary>
+    public bool? UseClipMarkers { get; init; }
     /// <summary>Voice priority. Higher values are retained first under voice pressure.</summary>
     public byte? Priority { get; init; }
     /// <summary>Fade-in applied when the voice starts.</summary>
@@ -155,7 +209,8 @@ public readonly record struct AudioPlayOptions
     public AudioAttenuation? Attenuation { get; init; }
     public AudioCone? Cone { get; init; }
     public AudioOcclusion? Occlusion { get; init; }
-    public ulong? StartAtDspSample { get; init; }
+    public AudioScheduledTime? StartAt { get; init; }
+    /// <summary>Retain the next grid position, following tempo edits until playback starts. None plays immediately.</summary>
     public Quantization? Quantize { get; init; }
     public byte? QuantizeBeatMultiple { get; init; }
 }
@@ -179,7 +234,7 @@ internal enum FfiAudioPlayOptionFlags : uint
     None = 0,
     Bus = 1u << 0,
     Volume = 1u << 1,
-    Pitch = 1u << 2,
+    PlaybackRate = 1u << 2,
     Pan = 1u << 3,
     StartTime = 1u << 4,
     Loop = 1u << 5,
@@ -189,7 +244,12 @@ internal enum FfiAudioPlayOptionFlags : uint
     Cone = 1u << 9,
     Occlusion = 1u << 10,
     StartSample = 1u << 11,
+    MusicalStart = 1u << 16,
     Spatializer = 1u << 12,
+    IgnoreClipMarkers = 1u << 13,
+    LoopRegion = 1u << 14,
+    TimeStretch = 1u << 15,
+    Listeners = 1u << 17,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -198,7 +258,7 @@ internal struct FfiAudioPlayOptions
     public uint Flags;
     public uint BusId;
     public float Volume;
-    public float Pitch;
+    public float PlaybackRate;
     public float Pan;
     public float StartTime;
     public byte LoopEnabled;
@@ -217,6 +277,13 @@ internal struct FfiAudioPlayOptions
     public float Occlusion;
     public float Obstruction;
     public ulong StartSample;
+    public ulong LoopStart;
+    public ulong LoopEnd;
+    public float Tempo;
+    public float TransposeSemitones;
+    public byte TimeStretchQuality;
+    public byte ListenerMask;
+    public byte ListenerBlend;
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
     {
@@ -224,6 +291,27 @@ internal struct FfiAudioPlayOptions
 
         var ffi = new FfiAudioPlayOptions();
         var flags = FfiAudioPlayOptionFlags.None;
+        if (options.Listeners is { } listeners)
+        {
+            flags |= FfiAudioPlayOptionFlags.Listeners;
+            ffi.ListenerMask = listeners.Mask;
+            ffi.ListenerBlend = (byte)listeners.Blend;
+        }
+        if (options.TimeStretch is { } timeStretch)
+        {
+            flags |= FfiAudioPlayOptionFlags.TimeStretch;
+            ffi.Tempo = timeStretch.Tempo;
+            ffi.TransposeSemitones = timeStretch.TransposeSemitones;
+            ffi.TimeStretchQuality = (byte)timeStretch.Quality;
+        }
+        if (options.UseClipMarkers == false)
+            flags |= FfiAudioPlayOptionFlags.IgnoreClipMarkers;
+        if (options.LoopRegion is { } loopRegion)
+        {
+            flags |= FfiAudioPlayOptionFlags.LoopRegion;
+            ffi.LoopStart = loopRegion.Start;
+            ffi.LoopEnd = loopRegion.End;
+        }
         if (options.Spatializer is not null)
             flags |= FfiAudioPlayOptionFlags.Spatializer;
 
@@ -239,10 +327,10 @@ internal struct FfiAudioPlayOptions
             ffi.Volume = volume;
         }
 
-        if (options.Pitch is { } pitch)
+        if (options.PlaybackRate is { } playbackRate)
         {
-            flags |= FfiAudioPlayOptionFlags.Pitch;
-            ffi.Pitch = pitch;
+            flags |= FfiAudioPlayOptionFlags.PlaybackRate;
+            ffi.PlaybackRate = playbackRate;
         }
 
         if (options.Pan is { } pan)
@@ -301,13 +389,15 @@ internal struct FfiAudioPlayOptions
             ffi.Occlusion = occlusion.Occlusion;
             ffi.Obstruction = occlusion.Obstruction;
         }
-        ulong? at = options.StartAtDspSample;
-        if (options.Quantize is { } quantization)
-            at = AudioClock.Resolve(quantization, options.QuantizeBeatMultiple ?? 1).Sample;
-        if (at is { } sample)
+        AudioScheduledTime? at = options.StartAt;
+        if (options.Quantize is { } grid && grid != Quantization.None)
+            throw new InvalidOperationException("Quantized playback requires an AudioPlayScope to own its schedule.");
+        if (at is { } time)
         {
+            var (kind, value) = time.Native;
             flags |= FfiAudioPlayOptionFlags.StartSample;
-            ffi.StartSample = sample;
+            if (kind == 1) flags |= FfiAudioPlayOptionFlags.MusicalStart;
+            ffi.StartSample = value;
         }
         ffi.Flags = (uint)flags;
         return ffi;

@@ -73,7 +73,7 @@ internal sealed partial class ManagedEditorWindowHost
     internal EditorWindowSnapshot Snapshot() => new(
         GetRegisteredWindows().Select(descriptor => new EditorWindowDeclaration(
             descriptor.Id, descriptor.Title, descriptor.Category,
-            descriptor.DefaultDockArea.ToString(), descriptor.Instances.ToString())).ToArray(),
+            descriptor.DefaultDockArea.ToString(), descriptor.Instances.ToString(), descriptor.Opens ?? [])).ToArray(),
         GetOpenWindowContents(),
         openWindows.Values.Select(open => open.PendingClose).OfType<EditorWindowClosePrompt>()
             .OrderBy(prompt => prompt.Request).ToArray());

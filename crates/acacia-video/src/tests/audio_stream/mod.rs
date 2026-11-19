@@ -44,13 +44,17 @@ fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> MixerEngine {
         .take_consumer()
         .expect("a primed stream has one consumer");
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
-    mixer.prepare_render(RenderLimits::new(MAX_FRAME_SAMPLES, 1), OUTPUT_SAMPLE_RATE);
+    mixer
+        .prepare_render(RenderLimits::new(MAX_FRAME_SAMPLES, 1), OUTPUT_SAMPLE_RATE)
+        .unwrap();
     mixer
         .apply_command(AudioCommand::PlayStream {
             voice_id,
             stream: consumer,
             release: None,
             start: VoiceStart {
+                effects: Default::default(),
+                sends: Default::default(),
                 spatializer: None,
                 monitor: None,
                 bus: BusId(0),
@@ -61,9 +65,10 @@ fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> MixerEngine {
                 loop_region: None,
                 fade_in: Fade::NONE,
                 volume: 1.0,
-                pitch: 1.0,
+                playback_rate: 1.0,
                 pan: 0.0,
                 spatial: None,
+                ..Default::default()
             },
         })
         .unwrap();

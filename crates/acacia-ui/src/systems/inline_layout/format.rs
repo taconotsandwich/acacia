@@ -17,7 +17,7 @@ use super::geometry::{
 use crate::systems::layout::font_style;
 use acacia_ui_core::dom::is_inline_text_element;
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(super) struct FormattedContext {
     pub(super) intrinsic_size: [f32; 2],
     pub(super) node_boxes: HashMap<u32, LayoutResult>,
@@ -488,6 +488,9 @@ fn collect_items(
     items: &mut Vec<InlineItem>,
 ) {
     for &child in state.view().children(element) {
+        if state.style(child).display == Display::None {
+            continue;
+        }
         if state.inline_layout.context_root(child) == Some(root) {
             if let Some(text) = state.text_at(child) {
                 items.push(InlineItem::Text {

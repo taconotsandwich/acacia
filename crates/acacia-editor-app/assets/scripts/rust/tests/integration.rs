@@ -1,5 +1,7 @@
 extern crate acacia_editor_ui;
 
+#[path = "editor/driver.rs"]
+mod driver;
 #[path = "editor/framework.rs"]
 mod framework;
 
@@ -159,34 +161,20 @@ fn finish_field(
     run_until_idle(app);
 }
 
-/// An editor that asks for the next frame on every update never goes idle.
-/// The driver gives up after 16 frames and says so, rather than settling after
-/// a fixed count and hiding the runaway.
-#[test]
-fn driver_fails_a_runaway_frame_demand_after_16_frames() {
-    let (mut app, thread, _entity) = fixture();
-    let frames = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let counted = frames.clone();
-    app.add_exclusive_system(acacia_ecs::Phase::Update, move |world| {
-        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        world.resource::<acacia_app::FrameDemand>().request_frame();
-    });
-    let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        run_until_idle(&mut app);
-    }))
-    .expect_err("a frame demand that never ends fails the driver");
-    let message = failure
-        .downcast_ref::<String>()
-        .map(String::as_str)
-        .unwrap_or_default();
-    assert!(message.contains("after 16 frames"), "{message}");
-    assert_eq!(frames.load(std::sync::atomic::Ordering::SeqCst), 16);
-    app.shutdown().unwrap();
-    thread.stop().unwrap();
-}
-
+#[path = "editor/audio_authoring.rs"]
+mod audio_authoring;
+#[path = "editor/audio_documents.rs"]
+mod audio_documents;
+#[path = "editor/audio_editor.rs"]
+mod audio_editor;
+#[path = "editor/audio_live.rs"]
+mod audio_live;
+#[path = "editor/audio_preview.rs"]
+mod audio_preview;
 #[path = "editor/component_guis.rs"]
 mod component_guis;
+#[path = "editor/curve_controls.rs"]
+mod curve_controls;
 #[path = "editor/dock.rs"]
 mod dock;
 #[path = "editor/dock_gestures.rs"]
@@ -197,8 +185,12 @@ mod dock_view;
 mod field_drawers;
 #[path = "editor/managed_windows.rs"]
 mod managed_windows;
+#[path = "editor/presentation_helpers.rs"]
+mod presentation_helpers;
 #[path = "editor/session_presentation.rs"]
 mod session_presentation;
+#[path = "editor/window_fixture.rs"]
+mod window_fixture;
 
 #[path = "editor/activity.rs"]
 mod activity;
@@ -293,6 +285,9 @@ mod shell;
 mod timeline;
 #[path = "editor/timeline_keys.rs"]
 mod timeline_keys;
+
+#[path = "editor/timeline_tracks.rs"]
+mod timeline_tracks;
 
 #[path = "editor/animation.rs"]
 mod animation;

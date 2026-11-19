@@ -76,6 +76,7 @@ editor-package-acacia-video = [
     "editor-package-acacia-audio",
 ]
 editor-package-acacia-physics2d = [
+    "acacia-audio?/physics-2d",
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
     "acacia-physics2d/authoring",
@@ -84,6 +85,7 @@ editor-package-acacia-physics2d = [
     "acacia-vfx?/physics-2d",
 ]
 editor-package-acacia-physics3d = [
+    "acacia-audio?/physics-3d",
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
     "acacia-physics3d/authoring",

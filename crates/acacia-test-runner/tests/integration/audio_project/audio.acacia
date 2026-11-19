@@ -1,0 +1,10 @@
+[node_file]
+id = "a0000000-0000-0000-0000-000000000001"
+name = "Audio acceptance"
+format_version = 1
+
+[[node]]
+id = "a0000000-0000-0000-0000-000000000002"
+name = "Audio acceptance"
+dimension = "general"
+[node.scripts."audio_acceptance::AudioAcceptance"]

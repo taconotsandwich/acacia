@@ -1,0 +1,257 @@
+//! The bus bindings page: which global parameters drive which buses, which bus
+//! levels feed which parameters, and what the game makes of the table.
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use acacia_audio::{AudioEventDefinition, Automation, ParameterDefinition};
+use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+
+use crate::document::host;
+use crate::document::{
+    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text, audio_panel,
+};
+use crate::event::EVENT_DATA_TYPE;
+
+use super::bus_bindings::{
+    continuous_parameter, parse_points, parse_shape, parse_target, plan_remove_binding,
+    plan_remove_binding_parameter, plan_remove_meter, plan_set_binding, plan_set_binding_parameter,
+    plan_set_meter,
+};
+use super::bus_bindings_view::{
+    binding_problems, bindings_text, global_conflicts, live_bindings_text, send_bindings,
+};
+use super::console::MixSource;
+use super::console_panel::page_source;
+use super::hdr::NO_GAME;
+use super::panel::MIXER_DATA_TYPE;
+use super::plans::load_mixer;
+
+const TABLE: &str = "mixer-bindings-table";
+const PROBLEMS: &str = "mixer-bindings-problems";
+const LIVE: &str = "mixer-bindings-live";
+
+const NAME: &str = "mixer-bindings-name";
+const SCOPE: &str = "mixer-bindings-scope";
+const MIN: &str = "mixer-bindings-min";
+const MAX: &str = "mixer-bindings-max";
+const DEFAULT: &str = "mixer-bindings-default";
+const SET_PARAMETER: &str = "mixer-bindings-set-parameter";
+const REMOVE_PARAMETER: &str = "mixer-bindings-remove-parameter";
+
+const PARAMETER: &str = "mixer-bindings-parameter";
+const KIND: &str = "mixer-bindings-kind";
+const BUS: &str = "mixer-bindings-bus";
+const TARGET_BUS: &str = "mixer-bindings-target-bus";
+const SLOT: &str = "mixer-bindings-slot";
+const INDEX: &str = "mixer-bindings-index";
+const POINTS: &str = "mixer-bindings-points";
+const SHAPE: &str = "mixer-bindings-shape";
+const SET_BINDING: &str = "mixer-bindings-set-binding";
+
+const METER_BUS: &str = "mixer-bindings-meter-bus";
+const METER_PARAMETER: &str = "mixer-bindings-meter-parameter";
+const ATTACK: &str = "mixer-bindings-attack";
+const RELEASE: &str = "mixer-bindings-release";
+const SET_METER: &str = "mixer-bindings-set-meter";
+
+const ENTRY: &str = "mixer-bindings-entry";
+const REMOVE_BINDING: &str = "mixer-bindings-remove-binding";
+const REMOVE_METER: &str = "mixer-bindings-remove-meter";
+const SEND: &str = "mixer-bindings-send";
+const CHECK: &str = "mixer-bindings-check";
+
+acacia_editor_rs::package_asset!("mixer/bus_bindings.html");
+
+audio_panel! {
+    id: "acacia-audio.mixer.bus-bindings",
+    title: "Bus Bindings",
+    data_type: MIXER_DATA_TYPE,
+    document: "package://acacia-audio/mixer/bus_bindings.html",
+    landmark: TABLE,
+    order: 6,
+    actions: &[
+        NAME, SCOPE, MIN, MAX, DEFAULT, SET_PARAMETER, REMOVE_PARAMETER, PARAMETER, KIND, BUS,
+        TARGET_BUS, SLOT, INDEX, POINTS, SHAPE, SET_BINDING, METER_BUS, METER_PARAMETER, ATTACK,
+        RELEASE, SET_METER, ENTRY, REMOVE_BINDING, REMOVE_METER, SEND, CHECK,
+    ],
+    make: || Box::<BindingsPanel>::default(),
+}
+
+/// The global parameters the project's events declare, each with its place.
+fn project_globals() -> Result<Vec<(String, ParameterDefinition)>, String> {
+    let mut globals = Vec::new();
+    for asset in host::assets_under("assets")? {
+        if !asset.path.ends_with(".acaciadata") {
+            continue;
+        }
+        let Ok(document) = DocumentSession::open_asset(&asset.id, &asset.path) else {
+            continue;
+        };
+        if document.data_type() != EVENT_DATA_TYPE {
+            continue;
+        }
+        let Ok(event) = document.read::<AudioEventDefinition>() else {
+            continue;
+        };
+        globals.extend(
+            event
+                .parameters
+                .into_iter()
+                .map(|parameter| (asset.path.clone(), parameter)),
+        );
+    }
+    Ok(globals)
+}
+
+#[derive(Default)]
+struct BindingsPanel {
+    typed: HashMap<String, String>,
+    live: String,
+    source: Option<Rc<dyn MixSource>>,
+}
+
+impl BindingsPanel {
+    fn typed(&self, id: &str) -> &str {
+        self.typed.get(id).map_or("", |value| value.trim())
+    }
+
+    fn number(&self, id: &str, blank: Option<f32>) -> Result<f32, String> {
+        let text = self.typed(id);
+        if let (true, Some(value)) = (text.is_empty(), blank) {
+            return Ok(value);
+        }
+        text.parse()
+            .ok()
+            .filter(|number: &f32| number.is_finite())
+            .ok_or_else(|| format!("'{text}' is not a number."))
+    }
+
+    fn entry(&self) -> Result<usize, String> {
+        let text = self.typed(ENTRY);
+        text.parse()
+            .map_err(|_| format!("'{text}' is not a row of the table."))
+    }
+
+    fn set_parameter(&self, document: &mut DocumentSession) -> Result<(), String> {
+        let min = self.number(MIN, Some(0.0))?;
+        let max = self.number(MAX, Some(1.0))?;
+        let default = self.number(DEFAULT, Some(min))?;
+        let name = self.typed(NAME);
+        let parameter = continuous_parameter(name, self.typed(SCOPE), min, max, default)?;
+        let conflicts = global_conflicts(std::slice::from_ref(&parameter), &project_globals()?);
+        if let Some(conflict) = conflicts.into_iter().next() {
+            return Err(conflict);
+        }
+        let edits = plan_set_binding_parameter(document.text(), &parameter)?;
+        document.edit_fields(&format!("Set bus parameter {name}"), &edits)?;
+        Ok(())
+    }
+
+    fn binding(&self) -> Result<Automation, String> {
+        let target = parse_target(
+            self.typed(KIND),
+            self.typed(BUS),
+            self.typed(TARGET_BUS),
+            self.typed(SLOT),
+            self.typed(INDEX),
+        )?;
+        let mut binding = Automation::new(
+            self.typed(PARAMETER),
+            target,
+            parse_points(self.typed(POINTS))?,
+        )
+        .map_err(|error| error.to_string())?;
+        binding.shape = parse_shape(self.typed(SHAPE))?;
+        Ok(binding)
+    }
+
+    fn set_meter(&self, document: &mut DocumentSession) -> Result<(), String> {
+        let bus = self.typed(METER_BUS);
+        let defaults = acacia_audio::EnvelopeOptions::default();
+        let edits = plan_set_meter(
+            document.text(),
+            bus,
+            self.typed(METER_PARAMETER),
+            self.number(ATTACK, Some(defaults.attack_ms))?,
+            self.number(RELEASE, Some(defaults.release_ms))?,
+        )?;
+        document.edit_fields(&format!("Set the meter on {bus}"), &edits)?;
+        Ok(())
+    }
+
+    /// Read the game, and what the project's events say of the file's table.
+    fn check(&mut self, document: &DocumentSession) -> Result<(), String> {
+        let source = page_source(&mut self.source)?;
+        source.update();
+        self.live = source.observation().map_or(NO_GAME.to_string(), |seen| {
+            live_bindings_text(&seen.snapshot)
+        });
+        if let Some(refusal) = source.refusal() {
+            return Err(refusal);
+        }
+        let declared = load_mixer(document.text())?.bus_bindings.parameters;
+        match global_conflicts(&declared, &project_globals()?).first() {
+            Some(conflict) => Err(conflict.clone()),
+            None => Ok(()),
+        }
+    }
+
+    fn command(&mut self, document: &mut DocumentSession, id: &str) -> Result<(), String> {
+        match id {
+            SET_PARAMETER => self.set_parameter(document)?,
+            REMOVE_PARAMETER => {
+                let name = self.typed(NAME);
+                let edits = plan_remove_binding_parameter(document.text(), name)?;
+                document.edit_fields(&format!("Remove bus parameter {name}"), &edits)?;
+            }
+            SET_BINDING => {
+                let edits = plan_set_binding(document.text(), &self.binding()?)?;
+                document.edit_fields("Set a bus binding", &edits)?;
+            }
+            REMOVE_BINDING => {
+                let edits = plan_remove_binding(document.text(), self.entry()?)?;
+                document.edit_fields("Remove a bus binding", &edits)?;
+            }
+            SET_METER => self.set_meter(document)?,
+            REMOVE_METER => {
+                let edits = plan_remove_meter(document.text(), self.entry()?)?;
+                document.edit_fields("Remove a bus meter", &edits)?;
+            }
+            SEND => {
+                let source = page_source(&mut self.source)?;
+                send_bindings(&*source, document.text())?;
+                self.live = "Sent the table to the game.".to_string();
+            }
+            CHECK => self.check(document)?,
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+impl AudioPanel for BindingsPanel {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+        let text = host.document.text().to_string();
+        host.set_text(TABLE, &bindings_text(&text))?;
+        host.set_text(PROBLEMS, &binding_problems(&text).join("\n"))?;
+        host.set_text(LIVE, &self.live)
+    }
+
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+        let id = action.authored_id()?.to_string();
+        if let Some(value) = action_text(&action)? {
+            self.typed.insert(id, value);
+            return Ok(());
+        }
+        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
+            return Ok(());
+        }
+        host.document.clear_diagnostics();
+        if let Err(message) = self.command(host.document, &id) {
+            host.document.report(Diagnostic::error(None, message));
+        }
+        self.present(host)
+    }
+}

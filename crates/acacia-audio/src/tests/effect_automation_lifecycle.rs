@@ -1,0 +1,194 @@
+use super::*;
+
+#[test]
+fn effect_clock_cancellation_and_replacement_preserve_snapshot_restoration() {
+    for deactivate_first in [false, true] {
+        let mut h = Harness::gain(true);
+        let handle = h.schedule(0, &[point(0, -3.0)]).unwrap();
+        h.mixer
+            .register_snapshot(&SnapshotData {
+                name: "quiet".into(),
+                priority: 1,
+                bus_volumes: vec![],
+                effect_params: vec![("Master".into(), h.effect.slot as u8, 0, -12.0)],
+                fade_in_seconds: 0.0,
+                fade_out_seconds: 0.0,
+            })
+            .unwrap();
+        h.mixer.activate_snapshot("quiet", Fade::NONE).unwrap();
+        h.mixer.update_snapshots().unwrap();
+        h.set(0, 6.0);
+        assert!((h.sample() - 0.1 * db(-3.0)).abs() < 1e-6);
+        if deactivate_first {
+            h.mixer.deactivate_snapshot("quiet", Fade::NONE).unwrap();
+            h.mixer.update_snapshots().unwrap();
+            assert!((h.sample() - 0.1 * db(-3.0)).abs() < 1e-6);
+        }
+        h.cancel(handle).unwrap();
+        assert!((h.sample() - 0.1 * db(if deactivate_first { 6.0 } else { -12.0 })).abs() < 1e-6);
+        if !deactivate_first {
+            let handle = h.schedule(0, &[point(0, -3.0)]).unwrap();
+            h.replace_gain();
+            assert!(h.points(handle).is_err());
+            assert!((h.sample() - 0.1 * db(-12.0)).abs() < 1e-6);
+            h.mixer.deactivate_snapshot("quiet", Fade::NONE).unwrap();
+            h.mixer.update_snapshots().unwrap();
+            assert!((h.sample() - 0.1 * db(2.0)).abs() < 1e-6);
+        }
+    }
+}
+
+#[test]
+#[cfg(feature = "convolution")]
+fn impulse_reload_preserves_clock_curves_and_underlying_edits() {
+    for bus in [false, true] {
+        let config = DspEffectConfig::for_kind(DspEffectKind::ConvolutionReverb).unwrap();
+        let mut h = Harness::new(bus, config, &[0.1; 4], true);
+        let curve = h.schedule(0, &[point(0, 0.25), point(16, 0.75)]).unwrap();
+        h.sample();
+        h.set(0, 0.125);
+        let impulse = AudioClip::buffered(Arc::from([0.0]), 1000, 1, 1, 0.001);
+        if bus {
+            h.mixer.set_impulse_response(h.effect, &impulse)
+        } else {
+            h.audio.set_impulse_response(h.effect, &impulse)
+        }
+        .unwrap();
+        assert_eq!(h.points(curve).unwrap(), &[point(0, 0.25), point(16, 0.75)]);
+        let mut out = [0.0; 20];
+        h.render(&mut out);
+        for (frame, sample) in out.iter().enumerate() {
+            let wet = 0.25 + (frame + 1).min(16) as f32 / 32.0;
+            assert!(
+                (sample - 0.1 * (1.0 - wet)).abs() < 1e-6,
+                "{bus} {frame}: {sample}"
+            );
+        }
+        h.cancel(curve).unwrap();
+        assert!((h.sample() - 0.0875).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn replacing_a_voice_preset_invalidates_effect_curves() {
+    let mut h = Harness::gain(false);
+    let handle = h.schedule(0, &[point(0, -6.0)]).unwrap();
+    h.sample();
+    h.audio
+        .apply_preset(
+            h.voice,
+            &AudioPreset {
+                effects: vec![DspEffectConfig::Gain { gain_db: 2.0 }.into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(h.cancel(handle).is_err());
+    assert!((h.sample() - 0.1 * db(2.0)).abs() < 1e-6);
+}
+
+struct Custom {
+    params: Vec<DspParam>,
+    values: [f32; 12],
+    enabled: bool,
+    mode: i32,
+}
+
+impl Custom {
+    fn new() -> Self {
+        let mut params = vec![
+            DspParam::boolean("enabled", false),
+            DspParam::integer("mode", 0, 4, 0),
+        ];
+        for index in 0..12 {
+            params.push(DspParam {
+                name: format!("gain{index}").into(),
+                kind: dsp::DspParamKind::Float {
+                    min: 0.0,
+                    max: 2.0,
+                    default: 1.0,
+                },
+            });
+        }
+        Self {
+            params,
+            values: [1.0; 12],
+            enabled: false,
+            mode: 0,
+        }
+    }
+}
+
+impl DspEffect for Custom {
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        _: usize,
+        _: usize,
+        _: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
+        for value in buffer {
+            *value *= self.values[11];
+        }
+    }
+    fn reset(&mut self) {}
+    fn tail_samples(&self) -> usize {
+        0
+    }
+    fn name(&self) -> &str {
+        "custom"
+    }
+    fn kind(&self) -> DspEffectKind {
+        DspEffectKind::Custom
+    }
+    fn params(&self) -> &[DspParam] {
+        &self.params
+    }
+    fn param(&self, index: usize) -> Option<DspValue<'_>> {
+        match index {
+            0 => Some(self.enabled.into()),
+            1 => Some(self.mode.into()),
+            _ => self.values.get(index - 2).map(|v| (*v).into()),
+        }
+    }
+    fn set_param(&mut self, index: usize, value: DspValue<'_>) -> bool {
+        let Some(parameter) = self.params.get(index) else {
+            return false;
+        };
+        let Ok(value) = parameter.clamp(value) else {
+            return false;
+        };
+        match value {
+            DspValue::Boolean(v) if index == 0 => self.enabled = v,
+            DspValue::Integer(v) if index == 1 => self.mode = v,
+            DspValue::Float(v) if index >= 2 => self.values[index - 2] = v,
+            _ => return false,
+        }
+        true
+    }
+}
+
+#[test]
+fn custom_float_parameters_use_the_same_clock_path_and_reject_discrete_types() {
+    for bus in [false, true] {
+        let mut h = Harness::gain(bus);
+        h.effect = if bus {
+            h.mixer.remove_effect(h.effect).unwrap();
+            h.mixer
+                .add_custom_effect(BusId(0), |_, _, _| Box::new(Custom::new()))
+        } else {
+            h.audio.remove_effect(h.effect).unwrap();
+            h.audio
+                .add_custom_effect(h.voice, |_, _, _| Box::new(Custom::new()))
+        }
+        .unwrap();
+        assert!(h.schedule(0, &[point(0, 1.0)]).is_err());
+        assert!(h.schedule(1, &[point(0, 1.0)]).is_err());
+        let curve = h.schedule(13, &[point(0, 0.25)]).unwrap();
+        h.set(13, 0.5);
+        assert_eq!(h.sample(), 0.025);
+        h.cancel(curve).unwrap();
+        assert_eq!(h.sample(), 0.05);
+    }
+}

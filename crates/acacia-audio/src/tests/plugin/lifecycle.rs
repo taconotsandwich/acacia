@@ -1,8 +1,10 @@
 use super::*;
+use crate::mixer::reclaim::reclaim_channel;
+use crate::transport::runtime_channel;
 
 #[test]
 fn old_runtime_guard_cannot_retire_a_new_generation() {
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let old_generation = control.begin_generation();
     let guard = ProcessAudioRuntimeLifecycle {
         control: control.clone(),
@@ -18,10 +20,14 @@ fn old_runtime_guard_cannot_retire_a_new_generation() {
 #[test]
 fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
     let config = AudioConfig::default();
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, mut command_rx) = runtime_channel(1);
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(
+        config.physical_voices as usize,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let state = AudioState::from_runtime(
         command_tx,
         Arc::new(DspClock::new(config.sample_rate)),
@@ -31,7 +37,8 @@ fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     let mut app = App::new();
     app.add_resource(state);
     register_process_audio_lifecycle(&mut app, control.clone(), generation);
@@ -49,11 +56,15 @@ fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
 #[test]
 fn audio_shutdown_retires_its_guard_without_state_and_only_once() {
     let config = AudioConfig::default();
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, _command_rx) = runtime_channel(1);
     let diagnostics = AudioDiagnostics::default();
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(
+        config.physical_voices as usize,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let clock = Arc::new(DspClock::new(config.sample_rate));
     let state = AudioState::from_runtime(
         command_tx,
@@ -64,7 +75,8 @@ fn audio_shutdown_retires_its_guard_without_state_and_only_once() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     let mut app = App::new();
     app.add_resource(state);
     register_process_audio_lifecycle(&mut app, control.clone(), generation);
@@ -100,10 +112,14 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
         },
         ..AudioConfig::default()
     };
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, _command_rx) = runtime_channel(1);
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(runtime_config.physical_voices as usize);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(
+        runtime_config.physical_voices as usize,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let state = AudioState::from_runtime(
         command_tx,
         Arc::new(DspClock::new(runtime_config.sample_rate)),
@@ -113,7 +129,8 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
         generation,
         true,
         &runtime_config,
-    );
+    )
+    .unwrap();
     let mut app = App::new();
     app.add_resource(mutable_config);
     app.add_resource(state);
@@ -158,56 +175,6 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
 }
 
 #[test]
-fn no_output_drain_resets_generation_and_reclaims_stale_commands() {
-    let config = AudioConfig::default();
-    let control = AudioRuntimeControl::new();
-    let old_generation = control.begin_generation();
-    let (command_tx, command_rx) = runtime_channel(2);
-    let clip_data: Arc<[f32]> = Arc::from([0.25]);
-    command_tx
-        .try_send(RuntimeAudioCommand {
-            generation: old_generation,
-            command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(41),
-                source: crate::voice::source::VoiceSource::Buffer,
-                clip_data: Arc::clone(&clip_data),
-                clip_sample_rate: config.sample_rate,
-                clip_channels: 1,
-                start: crate::VoiceStart::default(),
-            },
-        })
-        .unwrap();
-
-    let new_generation = control.begin_generation();
-    command_tx
-        .try_send(RuntimeAudioCommand {
-            generation: new_generation,
-            command: AudioCommand::SetSpeedOfSound { speed: 123.0 },
-        })
-        .unwrap();
-
-    let mut mixer = MixerEngine::new_from_config(&config);
-    mixer.master_volume = 0.25;
-    let mut app = App::new();
-    app.add_resource(AudioNoOutputSink {
-        engine: Mutex::new(mixer),
-        command_rx: Mutex::new(command_rx),
-        runtime_control: control,
-        active_generation: old_generation,
-    });
-    app.add_system(Phase::LateUpdate, drain_no_output_audio_commands);
-
-    app.update();
-
-    let sink = app.world.resource::<AudioNoOutputSink>();
-    let mixer = sink.engine.lock().unwrap();
-    assert_eq!(mixer.master_volume, 1.0);
-    assert_eq!(mixer.speed_of_sound, 123.0);
-    assert!(mixer.active_voices.is_empty());
-    assert_eq!(Arc::strong_count(&clip_data), 1);
-}
-
-#[test]
 fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
     let mut app = App::new();
     app.world
@@ -223,10 +190,11 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
         .unwrap()
         .instances
         .push(voice_id);
-    app.world
-        .resource_mut::<AudioState>()
-        .tracked_audio_sources
-        .insert(source3d_key(entity), vec![voice_id]);
+    crate::state::track_source(
+        app.world.resource_mut::<AudioState>(),
+        source3d_key(entity),
+        vec![voice_id],
+    );
     app.world
         .resource::<AudioState>()
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
@@ -278,10 +246,7 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     let removed_source = app.world.spawn();
     let key = source3d_key(removed_source);
     let voice_id = VoiceId(29);
-    app.world
-        .resource_mut::<AudioState>()
-        .tracked_audio_sources
-        .insert(key, vec![voice_id]);
+    crate::state::track_source(app.world.resource_mut::<AudioState>(), key, vec![voice_id]);
     app.world
         .resource::<AudioState>()
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
@@ -293,7 +258,7 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
             .resource::<AudioState>()
             .tracked_audio_sources
             .get(&key),
-        Some(&vec![voice_id])
+        Some(&[voice_id][..])
     );
     assert_eq!(
         app.world

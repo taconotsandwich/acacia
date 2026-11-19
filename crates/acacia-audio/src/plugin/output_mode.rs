@@ -1,0 +1,82 @@
+use super::*;
+use crate::{AudioError, AudioNotice, AudioOutputMode};
+use acacia_ecs::{Command, World};
+
+/// Apply an output-mode request. `false` means the browser worker or callback
+/// is still handing ownership back; the plugin retries on the next frame.
+pub fn switch_audio_output_mode(
+    world: &mut World,
+    mode: AudioOutputMode,
+) -> Result<bool, AudioError> {
+    let (control, generation, config, current, format) = {
+        let state = world
+            .get_resource::<AudioState>()
+            .ok_or_else(|| AudioError::Device("audio is not installed".into()))?;
+        let (control, generation) = state
+            .runtime_lifecycle()
+            .ok_or_else(|| AudioError::Device("audio has no output runtime".into()))?;
+        (
+            control,
+            generation,
+            state.runtime_config().clone(),
+            state.output_mode(),
+            state.output_format().cloned(),
+        )
+    };
+    let result = if current == Some(mode) {
+        if mode == AudioOutputMode::Realtime
+            && let Some(access) = control.output_access()
+        {
+            access.cancel_manual_request();
+        }
+        Ok(Some(crate::output::OutputModeChange { format }))
+    } else if let Some(runtime) = world.get_resource::<ApplicationAudioRuntime>() {
+        runtime
+            .output
+            .as_ref()
+            .ok_or_else(|| "audio output owner stopped".to_owned())
+            .and_then(|output| output.set_mode(mode, &config))
+    } else {
+        process::set_output_mode(&control, generation, mode, &config)
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    if matches!(result, Ok(Some(_)))
+        && let Some(runtime) = world.get_resource_mut::<ApplicationAudioRuntime>()
+    {
+        runtime.recovery.get_mut().expect("audio recovery").reset();
+    }
+    let state = world.resource_mut::<AudioState>();
+    match result {
+        Ok(Some(change)) => {
+            state.set_output_format(change.format);
+            state.set_output_error(None);
+            state.finish_output_mode(mode, true);
+            Ok(true)
+        }
+        Ok(None) => {
+            state.set_output_mode(mode)?;
+            Ok(false)
+        }
+        Err(error) => {
+            state.finish_output_mode(mode, false);
+            state.set_output_error(Some(error.clone()));
+            Err(AudioError::Device(error))
+        }
+    }
+}
+
+pub(super) struct SwitchOutputMode(pub(super) AudioOutputMode);
+
+impl Command for SwitchOutputMode {
+    fn apply(self: Box<Self>, world: &mut World) {
+        match switch_audio_output_mode(world, self.0) {
+            Ok(true) => world.send_event(AudioNotice::OutputDeviceChanged),
+            Ok(false) => {}
+            Err(_) => world.send_event(AudioNotice::OutputDeviceFailed),
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/plugin/output_mode.rs"]
+mod tests;

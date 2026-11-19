@@ -1,0 +1,147 @@
+<html>
+  <head>
+    <style>
+      .midi-row { display: flex; flex-direction: row; flex-shrink: 0; }
+      .midi-field { flex-shrink: 0; width: 80px; }
+      html, body { height: 100%; }
+      #audio-midi-sampler { display: flex; flex-direction: column; height: 100%; }
+      #midi-page { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; overflow-y: auto; }
+      #midi-page-end { flex-shrink: 0; height: 24px; }
+      #midi-page label, #midi-page input { flex-shrink: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-midi-sampler">
+      <div id="audio-doc-chrome">
+        <label id="audio-doc-title"></label>
+        <label id="audio-doc-status"></label>
+        <button id="audio-doc-save">Save</button>
+        <button id="audio-doc-reload">Reload</button>
+        <button id="audio-doc-undo">Undo</button>
+        <button id="audio-doc-redo">Redo</button>
+        <style>#audio-doc-panels { width: 160px; height: 22px; flex-shrink: 0; padding: 3px 18px 0 7px; border-width: 1px; border-color: #505050; font-size: 12px; } #audio-doc-panels > context-menu { display: flex; flex-direction: column; width: 160px; max-height: 320px; overflow-y: auto; padding: 2px 0; border-width: 1px; border-color: #343434; background-color: #0c0c0c; color: #eeeeee; } .audio-doc-panel { height: 22px; flex-shrink: 0; padding: 0 7px; align-content: center; font-size: 12px; } .audio-doc-panel:hover { background-color: #181818; } .audio-doc-panel:selected { background-color: #2b4a73; font-weight: 700; }</style>
+        <ui-template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" data-item-key="$key" data-bind-text="$item.title"></option></ui-template>
+        <select id="audio-doc-panels" data-items="audio-doc-panels" data-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
+        <button id="audio-doc-close">Close</button>
+        <label id="audio-doc-diagnostics"></label>
+      </div>
+      <div id="midi-page">
+        <label>Name</label>
+        <input id="midi-name" />
+        <label>Bus</label>
+        <input id="midi-bus" />
+        <label>Samples (references, separated by commas; a region counts into them from 0)</label>
+        <input id="midi-samples" />
+        <label>MIDI File (a reference, or nothing to play live)</label>
+        <input id="midi-file" />
+        <div class="midi-row">
+          <label>Sequence</label>
+          <input id="midi-sequence" class="midi-field" />
+          <label>Voices</label>
+          <input id="midi-voices" class="midi-field" />
+          <label>Device ID</label>
+          <input id="midi-device-id" class="midi-field" />
+        </div>
+        <div class="midi-row">
+          <label>Drum Channels</label>
+          <input id="midi-drum-channels" class="midi-field" />
+          <button id="midi-looping">Looping</button>
+          <label id="midi-looping-state"></label>
+        </div>
+
+        <div class="midi-row">
+          <label id="midi-instrument-at"></label>
+          <button id="midi-instrument-next">Next</button>
+          <button id="midi-instrument-add">Add</button>
+          <button id="midi-instrument-remove">Remove</button>
+        </div>
+        <div class="midi-row">
+          <label>Name</label>
+          <input id="midi-instrument-name" class="midi-field" />
+          <label>Bank</label>
+          <input id="midi-instrument-bank" class="midi-field" />
+          <label>Program</label>
+          <input id="midi-instrument-program" class="midi-field" />
+          <button id="midi-drums">Drums</button>
+          <label id="midi-drums-state"></label>
+        </div>
+        <div class="midi-row">
+          <label>Attack (s)</label>
+          <input id="midi-attack" class="midi-field" />
+          <label>Decay (s)</label>
+          <input id="midi-decay" class="midi-field" />
+          <label>Sustain</label>
+          <input id="midi-sustain" class="midi-field" />
+          <label>Release (s)</label>
+          <input id="midi-release" class="midi-field" />
+        </div>
+
+        <div class="midi-row">
+          <label id="midi-region-at"></label>
+          <button id="midi-region-next">Next</button>
+          <button id="midi-region-add">Add</button>
+          <button id="midi-region-remove">Remove</button>
+        </div>
+        <div class="midi-row">
+          <label>Keys</label>
+          <input id="midi-keys" class="midi-field" />
+          <label>Velocities</label>
+          <input id="midi-velocities" class="midi-field" />
+          <label>Sample</label>
+          <input id="midi-sample" class="midi-field" />
+          <label>Key Group</label>
+          <input id="midi-key-group" class="midi-field" />
+        </div>
+        <div class="midi-row">
+          <label>Root Key</label>
+          <input id="midi-root" class="midi-field" />
+          <label>Tune (cents)</label>
+          <input id="midi-tune" class="midi-field" />
+          <label>Gain (dB)</label>
+          <input id="midi-gain" class="midi-field" />
+          <label>Loop (first, length)</label>
+          <input id="midi-sample-loop" class="midi-field" />
+        </div>
+
+        <div class="midi-row">
+          <button id="midi-load">Load</button>
+          <button id="midi-close">Close Audition</button>
+          <label id="midi-state" data-bind-text="midi-state"></label>
+        </div>
+        <div class="midi-row">
+          <label>Channel</label>
+          <input id="midi-channel" class="midi-field" />
+          <label>Key</label>
+          <input id="midi-key" class="midi-field" />
+          <label>Velocity</label>
+          <input id="midi-velocity" class="midi-field" />
+          <label>Program</label>
+          <input id="midi-program-value" class="midi-field" />
+        </div>
+        <div class="midi-row">
+          <button id="midi-note-on">Note On</button>
+          <button id="midi-note-off">Note Off</button>
+          <button id="midi-pedal-down">Pedal Down</button>
+          <button id="midi-pedal-up">Pedal Up</button>
+          <button id="midi-program-send">Program Change</button>
+        </div>
+        <label id="midi-notes" data-bind-text="midi-notes"></label>
+        <label id="midi-counters" data-bind-text="midi-counters"></label>
+        <div class="midi-row">
+          <button id="midi-input-next">Next MIDI Input</button>
+          <button id="midi-route">Route</button>
+          <button id="midi-unroute">Stop Routing</button>
+          <label id="midi-route-state" data-bind-text="midi-route-state"></label>
+        </div>
+        <div class="midi-row">
+          <label>Length (s)</label>
+          <input id="midi-render-seconds" class="midi-field" />
+          <button id="midi-render">Render</button>
+          <label id="midi-render-state" data-bind-text="midi-render-state"></label>
+        </div>
+        <label id="midi-message" data-bind-text="midi-message"></label>
+        <div id="midi-page-end"></div>
+      </div>
+    </div>
+  </body>
+</html>

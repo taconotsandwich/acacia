@@ -26,19 +26,30 @@ test-support = []
 # `default` through feature unification.
 vorbis = ["dep:lewton"]
 wav = ["dep:hound"]
-convolution = ["dep:realfft"]
+convolution = []
+# Spectrum taps on buses (`AudioMixer::start_spectrum`); the FFT comes from
+# the crate the convolution reverb already uses.
+analysis = []
 flac = ["symphonia/flac"]
 mp3 = ["symphonia/mp3"]
 opus = ["dep:ropus", "dep:ogg"]
 # In-house decoder; the format is small enough that no crate is needed.
 qoa = []
 hrtf = []
+asio = ["cpal/asio"]
+jack = ["cpal/jack"]
+pipewire = ["cpal/pipewire"]
+pulseaudio = ["cpal/pulseaudio"]
+physics-2d = ["dep:acacia-physics2d", "dimension-2d"]
+physics-3d = ["dep:acacia-physics3d", "dimension-3d"]
 authoring = [
     "acacia-api-desc?/authoring",
     "acacia-app/authoring",
     "acacia-binary/authoring",
     "acacia-node?/authoring",
 ]
+# The shared graph authoring domain that compiles to `SourceGraphDefinition`.
+graph-authoring = ["dep:acacia-graph"]
 dimension-2d = [
     "dep:acacia-api-desc",
     "dep:acacia-node",
@@ -64,23 +75,28 @@ ffi = [
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
 ]
-# cpal's AudioWorklet host for the web target: 128-frame quanta on the
-# browser's real-time audio thread instead of the default `webaudio` host,
-# which renders on the main JS thread inside `setTimeout`. cpal compiles the
-# worklet only under `cfg(all(feature = "audioworklet", target_feature =
-# "atomics"))`, so the hosting side must build wasm with
+# AudioWorklet output consumes prepared PCM on the browser's audio thread.
+# Without this feature, a main-thread timer schedules Web Audio buffers.
+# The hosting side must build wasm with
 # `-C target-feature=+atomics,+bulk-memory,+mutable-globals` and
-# `-Zbuild-std=std,panic_abort`, and serve the page cross-origin isolated
+# linker arguments `--shared-memory --import-memory --max-memory=2147483648`,
+# exporting `__wasm_init_tls`, `__tls_size`, `__tls_align`, and `__tls_base`,
+# with `-Zbuild-std=std,panic_abort`. Serve the page cross-origin isolated
 # (COOP `same-origin`, COEP `require-corp`) so `SharedArrayBuffer` exists for
 # the wasm memory the worklet shares. Without the feature, or without
-# atomics, `webaudio` stays selected; native targets ignore it entirely.
-web-worklet = ["cpal/audioworklet"]
+# atomics, main-thread output stays selected; native targets ignore it.
+web-worklet = []
 server = []
 
 [dependencies]
+acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
-acacia-binary = { path = "../acacia-binary" }
+acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-binary = { path = "../acacia-binary", features = ["value-encoding"] }
 acacia-core   = { path = "../acacia-core" }
+acacia-input-core = { path = "../acacia-input-core" }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-app    = { path = "../acacia-app" }
@@ -89,6 +105,8 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 glam.workspace              = true
 thiserror.workspace         = true
 serde.workspace             = true
+serde_json.workspace        = true
+postcard.workspace          = true
 bitflags.workspace          = true
 lewton                      = { workspace = true, optional = true }
 hound                       = { workspace = true, optional = true }
@@ -99,26 +117,108 @@ ropus                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true
 crossbeam-utils.workspace = true
 rtrb.workspace = true
-realfft                     = { workspace = true, optional = true }
+realfft.workspace = true
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["library"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))'.dependencies]
+midir.workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+mach2 = "=0.6.0"
+objc2-core-audio-types = { version = "=0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 libc.workspace = true
+block2 = "=0.6.2"
+objc2 = "=0.6.5"
+objc2-core-audio = { version = "=0.3.2", default-features = false, features = ["std", "AudioHardware", "block2", "dispatch2"] }
+objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioApplication", "AVAudioFormat", "AVAudioChannelLayout", "AVAudioTypes", "objc2-core-audio-types", "block2", "std"] }
+
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSDictionary", "NSString", "NSError"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+coreaudio-rs = { version = "=0.14.2", default-features = false, features = ["core_audio", "audio_toolbox"] }
+objc2-audio-toolbox = { version = "=0.3.2", default-features = false, features = ["std", "AUComponent", "AudioUnitProperties"] }
+block2 = "=0.6.2"
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSDictionary", "NSNotification", "NSValue", "NSString", "NSError"] }
+objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioSession", "AVAudioSessionTypes", "AVAudioFormat", "AVAudioChannelLayout", "AVAudioTypes", "objc2-core-audio-types", "block2", "std"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "=0.22.4"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "=0.62.2", features = ["Win32_Media_Audio", "Win32_System_Com"] }
+windows-core = "=0.62.2"
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 cpal = { workspace = true, features = ["wasm-bindgen"] }
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
-web-sys = { workspace = true, features = ["console", "Event", "EventTarget", "Performance", "Window"] }
+web-sys = { workspace = true, features = [
+    "AudioBuffer",
+    "AudioBufferSourceNode",
+    "AudioScheduledSourceNode",
+    "AudioContext",
+    "AudioContextOptions",
+    "AudioContextState",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioWorklet",
+    "AudioWorkletNode",
+    "AudioWorkletNodeOptions",
+    "BaseAudioContext",
+    "Blob",
+    "BlobPropertyBag",
+    "ChannelCountMode",
+    "ConstrainDomStringParameters",
+    "ConstrainBooleanParameters",
+    "DomException",
+    "Event",
+    "EventTarget",
+    "MediaDeviceInfo",
+    "MediaDeviceKind",
+    "MediaDevices",
+    "MediaStream",
+    "MediaStreamAudioSourceNode",
+    "MediaStreamConstraints",
+    "MediaStreamTrack",
+    "MediaStreamTrackState",
+    "MediaTrackConstraints",
+    "MediaTrackSettings",
+    "MediaTrackSupportedConstraints",
+    "MessageEvent",
+    "MessagePort",
+    "MidiAccess",
+    "MidiInput",
+    "MidiInputMap",
+    "MidiMessageEvent",
+    "MidiOptions",
+    "MidiOutput",
+    "MidiOutputMap",
+    "MidiPort",
+    "MidiPortConnectionState",
+    "MidiPortDeviceState",
+    "Navigator",
+    "Performance",
+    "Url",
+    "Window",
+    "Worklet",
+    "console",
+] }
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
-serde_json.workspace = true
 proptest.workspace = true
 insta.workspace    = true
 hound.workspace    = true
@@ -130,5 +230,53 @@ tempfile.workspace = true
 name = "integration"
 required-features = ["ffi", "dimension-2d", "dimension-3d"]
 
+[[test]]
+name = "asio_driver"
+path = "tests/asio_driver.rs"
+required-features = ["asio"]
+
+[[test]]
+name = "asio_runtime"
+path = "tests/asio_runtime.rs"
+required-features = ["asio"]
+
+[[test]]
+name = "jack_driver"
+path = "tests/jack_driver.rs"
+required-features = ["jack"]
+
+[[test]]
+name = "jack_runtime"
+path = "tests/jack_runtime.rs"
+required-features = ["jack"]
+
+[[test]]
+name = "jack_failures"
+path = "tests/jack_failures.rs"
+required-features = ["jack"]
+
+[[test]]
+name = "pipewire_driver"
+path = "tests/pipewire_driver.rs"
+required-features = ["pipewire"]
+
+[[test]]
+name = "pipewire_runtime"
+path = "tests/pipewire_runtime.rs"
+required-features = ["pipewire"]
+
+[[test]]
+name = "pulseaudio_driver"
+path = "tests/pulseaudio_driver.rs"
+required-features = ["pulseaudio"]
+
+[[test]]
+name = "pulseaudio_runtime"
+path = "tests/pulseaudio_runtime.rs"
+required-features = ["pulseaudio"]
+
 [lints]
 workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dev-dependencies]
+libc.workspace = true

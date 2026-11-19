@@ -1,7 +1,19 @@
 use super::*;
 
+#[path = "set/buffers.rs"]
+mod buffers;
+#[path = "set/bursts.rs"]
+mod bursts;
 #[path = "set/loops.rs"]
 mod loops;
+#[path = "set/memory.rs"]
+mod memory;
+#[path = "set/playhead.rs"]
+mod playhead;
+#[path = "set/profile.rs"]
+mod profile;
+#[path = "set/reconfigure.rs"]
+mod reconfigure;
 use crate::test_allocation::measure_memory_operations;
 use crate::voice::stream::{
     StreamingReadStatus, StreamingVoiceConsumer, streaming_voice_with_latency,
@@ -25,40 +37,54 @@ fn source(frames: usize, rate: u32) -> StreamSource {
 
 fn enqueue(
     set: &mut StreamSet,
-    count: &Arc<AtomicUsize>,
+    count: &Arc<StreamCounter>,
     frames: usize,
     rate: u32,
-    output_rate: u32,
     looping: bool,
     start_frame: u64,
 ) -> StreamingVoiceConsumer {
-    let (producer, consumer) = streaming_voice_with_latency(output_rate, 1, 100).unwrap();
+    let (producer, consumer) = streaming_voice_with_latency(rate, 1, 100).unwrap();
     let permit = StreamPermit::acquire(count, 1).unwrap();
-    set.open(StreamRequest {
-        source: source(frames, rate),
-        codec: AudioCodec::Wav,
-        source_rate: rate,
-        start_frame,
-        looping,
-        loop_region: None,
-        release: None,
-        producer,
-        permit,
-    });
+    set.open(
+        StreamRequest {
+            restart: None,
+            buffers: crate::StreamBufferOptions {
+                decode_frames: 1024,
+                ..Default::default()
+            },
+            source: source(frames, rate),
+            codec: AudioCodec::Wav,
+            source_rate: rate,
+            start_frame,
+            looping,
+            loop_region: None,
+            release: None,
+            producer,
+            permit,
+        }
+        .prepare()
+        .unwrap(),
+    );
     consumer
 }
 
 #[test]
-fn refill_preserves_fractional_phase_and_exact_duration_across_chunks() {
-    for (source_rate, output_rate) in [(44_100, 48_000), (48_000, 44_100), (8_000, 48_000)] {
-        let mut set = StreamSet::new(1, AudioDiagnostics::default());
-        let count = Arc::new(AtomicUsize::new(0));
-        let consumer = enqueue(&mut set, &count, 4_096, source_rate, output_rate, false, 0);
+fn refill_preserves_native_frames_across_partial_reads() {
+    for source_rate in [8_000, 44_100, 48_000, 192_000] {
+        let mut set = StreamSet::new(
+            1,
+            AudioDiagnostics::default(),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
+        let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
+        let consumer = enqueue(&mut set, &count, 4_096, source_rate, false, 0);
+        assert_eq!(consumer.monitor().sample_rate(), source_rate);
         let mut source = consumer.claim();
         let mut output = Vec::new();
         let mut ended = false;
         for _ in 0..1_000 {
-            set.pump(257);
+            set.pump(257, false);
             let mut buffer = [0.0; 113];
             let mut read = None;
             let operations = measure_memory_operations(|| {
@@ -74,28 +100,12 @@ fn refill_preserves_fractional_phase_and_exact_duration_across_chunks() {
             }
         }
         assert!(ended);
-        let expected = (4096.0 * f64::from(output_rate) / f64::from(source_rate)).ceil() as usize;
-        assert_eq!(output.len(), expected);
+        assert_eq!(output.len(), 4096);
         for (frame, sample) in output.iter().enumerate() {
-            let position =
-                (frame as f64 * f64::from(source_rate) / f64::from(output_rate)).min(4095.0);
-            assert!(sample.is_finite());
-            if !(64.0..4032.0).contains(&position) {
-                continue;
-            }
-            assert!(
-                (*sample - position as f32 / 4096.0).abs() < 1e-5,
-                "frame {frame}"
-            );
+            assert_eq!(*sample, frame as f32 / 4096.0, "frame {frame}");
         }
-        let maximum_step = 4.0 * source_rate as f32 / output_rate as f32 / 4096.0;
-        assert!(
-            output
-                .windows(2)
-                .all(|pair| (pair[1] - pair[0]).abs() < maximum_step)
-        );
         drop(source);
-        set.pump(0);
+        set.pump(0, false);
         assert!(set.is_empty());
         assert_eq!(count.load(Ordering::Acquire), 0);
     }
@@ -103,14 +113,19 @@ fn refill_preserves_fractional_phase_and_exact_duration_across_chunks() {
 
 #[test]
 fn looping_seeks_on_worker_and_releases_capacity_after_consumer_drop() {
-    let mut set = StreamSet::new(1, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
-    let consumer = enqueue(&mut set, &count, 100, 1_000, 1_000, true, 75);
+    let mut set = StreamSet::new(
+        1,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
+    let consumer = enqueue(&mut set, &count, 100, 1_000, true, 75);
     assert!(StreamPermit::acquire(&count, 1).is_err());
     let mut source = consumer.claim();
     let mut output = Vec::new();
     for _ in 0..10 {
-        set.pump(1_024);
+        set.pump(1_024, false);
         let mut buffer = [0.0; 50];
         let read = source.read_interleaved(&mut buffer, 50);
         assert_ne!(read.status, StreamingReadStatus::Ended);
@@ -120,18 +135,23 @@ fn looping_seeks_on_worker_and_releases_capacity_after_consumer_drop() {
         assert!((*sample - ((frame + 75) % 100) as f32 / 100.0).abs() < 1e-6);
     }
     drop(source);
-    set.pump(0);
+    set.pump(0, false);
     assert!(StreamPermit::acquire(&count, 1).is_ok());
 }
 
 #[test]
 fn short_and_empty_streams_finish_without_waiting_for_the_priming_threshold() {
     for frames in [0, 4] {
-        let mut set = StreamSet::new(1, AudioDiagnostics::default());
-        let count = Arc::new(AtomicUsize::new(0));
-        let consumer = enqueue(&mut set, &count, frames, 48_000, 48_000, false, 0);
+        let mut set = StreamSet::new(
+            1,
+            AudioDiagnostics::default(),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
+        let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
+        let consumer = enqueue(&mut set, &count, frames, 48_000, false, 0);
         let mut source = consumer.claim();
-        set.pump(1_024);
+        set.pump(1_024, false);
         let mut buffer = [0.0; 16];
         let read = source.read_interleaved(&mut buffer, 16);
         assert_eq!(read.frames_read, frames);

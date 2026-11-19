@@ -1,0 +1,390 @@
+use super::{apple_capture::AppleCapture, evidence::failure};
+use acacia_audio::{
+    AudioBackend, AudioClipData, AudioDevices, AudioInput, AudioInputPermission, AudioMixer,
+    AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, AudioState, BusId, Fade,
+    PlaybackState, VoiceId, VoiceMonitor,
+};
+use acacia_script_rs::ScriptCtx;
+use acacia_test::native::{EventProbe, Expect, ScriptTest, TestContext, TestStep};
+use acacia_test::{acacia_test, TestFailure};
+use serde_json::json;
+use std::time::{Duration, Instant};
+
+#[derive(Default, Clone, Copy, Debug)]
+enum Step {
+    #[default]
+    Opening,
+    Permission,
+    Capturing,
+    Recording,
+    Manual,
+    CoreAudio,
+    Phase,
+    ProcessingOpening,
+    Processing,
+    Closing,
+}
+
+#[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "apple-output"], max_frames = 10000)]
+#[derive(Default)]
+struct AppleOutputLifecycle {
+    step: Step,
+    voice: Option<VoiceId>,
+    monitor: Option<VoiceMonitor>,
+    notices: Option<EventProbe<AudioNotice>>,
+    recording: Option<AudioRecording>,
+    deadline: Option<Instant>,
+    checkpoint: (u64, f64),
+    previous_volume: f32,
+    duplex: bool,
+    capture: Option<AppleCapture>,
+    input_checkpoint: u64,
+    processing: Option<super::apple_processing::AppleProcessing>,
+}
+
+impl AppleOutputLifecycle {
+    fn advance(&mut self, step: Step) {
+        self.step = step;
+        self.deadline = Some(Instant::now() + Duration::from_secs(8));
+    }
+
+    fn ready(&self, cx: &ScriptCtx<'_>, backend: AudioBackend) -> bool {
+        let audio = cx.resource::<AudioState>().unwrap();
+        audio
+            .output_format()
+            .is_some_and(|format| format.backend == backend)
+            && audio.output_error().is_none()
+            && self.monitor.as_ref().unwrap().played_seconds() > self.checkpoint.1 + 0.05
+            && self
+                .capture
+                .as_ref()
+                .is_none_or(|capture| capture.ready(self.input_checkpoint))
+    }
+
+    fn observe(&self, cx: &ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
+        let audio = cx.resource::<AudioState>().unwrap();
+        let format = audio
+            .output_format()
+            .ok_or_else(|| failure("output format is missing"))?;
+        Expect::is_true(audio.clock_handle().current_samples() >= self.checkpoint.0)?;
+        Expect::is_true(self.monitor.as_ref().unwrap().played_seconds() >= self.checkpoint.1)?;
+        Expect::equal(
+            PlaybackState::Playing,
+            self.monitor.as_ref().unwrap().read().state,
+        )?;
+        test.observe("output", json!({"backend": format.backend.id(), "device": format.device_id,
+            "device_name": format.device_name, "sample_rate": format.sample_rate, "channels": format.channels,
+            "buffering": format.buffering, "latency_frames": audio.clock_handle().output_latency_frames(),
+            "dsp_sample": audio.clock_handle().current_samples()}))?;
+        test.observe("diagnostics", audio.diagnostics())
+    }
+
+    fn checkpoint(&mut self, cx: &ScriptCtx<'_>) {
+        self.checkpoint = (
+            cx.resource::<AudioState>()
+                .unwrap()
+                .clock_handle()
+                .current_samples(),
+            self.monitor.as_ref().unwrap().played_seconds(),
+        );
+        if let Some(capture) = &self.capture {
+            self.input_checkpoint = capture.session.position().captured;
+        }
+    }
+
+    fn start_bus_recording(&mut self, cx: &mut ScriptCtx<'_>) -> Result<(), TestFailure> {
+        self.recording = Some(
+            cx.resource_mut::<AudioMixer>()
+                .unwrap()
+                .start_recording(BusId(0), AudioRecordingOptions { max_frames: 16000 })
+                .map_err(failure)?,
+        );
+        self.advance(Step::Recording);
+        Ok(())
+    }
+
+    fn close(&mut self, cx: &mut ScriptCtx<'_>) -> Result<(), TestFailure> {
+        let mut audio = cx.resource_mut::<AudioState>().unwrap();
+        audio
+            .stop(self.voice.unwrap(), Fade::NONE)
+            .map_err(failure)?;
+        audio
+            .set_output_mode(AudioOutputMode::Manual)
+            .map_err(failure)?;
+        self.advance(Step::Closing);
+        Ok(())
+    }
+}
+
+impl ScriptTest for AppleOutputLifecycle {
+    fn before_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        let capability = AudioBackend::enumerate()
+            .into_iter()
+            .find(|info| info.backend == AudioBackend::Phase)
+            .ok_or_else(|| failure("PHASE capability is missing"))?;
+        test.observe(
+            "capability",
+            json!({"compiled": capability.compiled, "available": capability.available,
+            "input": capability.input, "output": capability.output}),
+        )?;
+        Expect::is_true(
+            capability.compiled && capability.available && capability.output && !capability.input,
+        )?;
+        let routes: Vec<_> = AudioDevices::enumerate().map_err(failure)?.into_iter()
+            .filter(|device| device.is_default).map(|device| json!({"id": device.id, "name": device.name,
+                "backend": device.backend.id(), "channels": device.channels, "sample_rate": device.sample_rate})).collect();
+        test.observe("environment", json!({"os": std::env::consts::OS, "arch": std::env::consts::ARCH,
+            "speaker_muted": true, "default_routes": routes,
+            "input_coverage": if self.duplex { "live microphone capture" } else { "not exercised in output case" },
+            "interruption_coverage": "separate injected-session probes"}))?;
+        self.notices = Some(test.watch_events::<AudioNotice>(cx));
+        self.voice = Some(super::offline::play(cx)?);
+        let mut audio = cx.resource_mut::<AudioState>().unwrap();
+        self.previous_volume = audio.master_volume();
+        audio.set_master_volume(0.0).map_err(failure)?;
+        self.monitor = audio.voice_monitor(self.voice.unwrap());
+        Expect::is_true(self.monitor.is_some())?;
+        audio.set_output_fallback_backend(None).map_err(failure)?;
+        audio
+            .switch_output_device(None, Some(AudioBackend::Phase))
+            .map_err(failure)?;
+        self.advance(Step::Opening);
+        Ok(())
+    }
+
+    fn resume(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        if Instant::now() >= self.deadline.unwrap() {
+            test.observe(
+                "timeout",
+                json!({"step": format!("{:?}", self.step),
+                "output_error": cx.resource::<AudioState>().unwrap().output_error()}),
+            )?;
+            return Err(failure("packaged PHASE output timed out"));
+        }
+        if let Some(capture) = &mut self.capture {
+            if capture.session.is_capturing() && !capture.session.is_suspended() {
+                capture.drain()?;
+            }
+        }
+        match self.step {
+            Step::Opening if self.ready(cx, AudioBackend::Phase) => {
+                self.observe(cx, test)?;
+                if self.duplex {
+                    cx.resource_mut::<AudioInput>()
+                        .unwrap()
+                        .request_permission()
+                        .map_err(failure)?;
+                    self.advance(Step::Permission);
+                    self.deadline = Some(Instant::now() + Duration::from_secs(60));
+                } else {
+                    self.start_bus_recording(cx)?;
+                }
+            }
+            Step::Permission => {
+                let permission = cx.resource::<AudioInput>().unwrap().permission();
+                match permission {
+                    AudioInputPermission::Granted => {
+                        self.capture = Some(AppleCapture::open(cx)?);
+                        self.advance(Step::Capturing);
+                    }
+                    AudioInputPermission::Denied => {
+                        return Err(failure("microphone permission denied"))
+                    }
+                    _ => {}
+                }
+            }
+            Step::Capturing
+                if self
+                    .capture
+                    .as_ref()
+                    .is_some_and(|capture| capture.ready(0) && capture.recording_ready()) =>
+            {
+                let capture = self.capture.as_mut().unwrap();
+                capture.finish_recording(test)?;
+                capture.observe(test, "initial")?;
+                self.start_bus_recording(cx)?;
+            }
+            Step::Recording if self.recording.as_ref().unwrap().status().frames >= 2048 => {
+                let take = self.recording.take().unwrap().finish();
+                Expect::equal(0, take.status.dropped_frames)?;
+                Expect::is_true(take.status.finished && take.status.frames >= 2048)?;
+                let AudioClipData::Buffer(samples) = &take.clip.data else {
+                    return Err(failure("take is not PCM"));
+                };
+                Expect::equal(take.status.frames as usize * 2, samples.len())?;
+                super::offline::signal(samples)?;
+                test.observe("recording", json!({"frames": take.status.frames, "dropped_frames": take.status.dropped_frames,
+                    "finished": take.status.finished, "signal_verified": true,
+                    "source": "master bus during PHASE playback"}))?;
+                self.checkpoint(cx);
+                cx.resource_mut::<AudioState>()
+                    .unwrap()
+                    .set_output_mode(AudioOutputMode::Manual)
+                    .map_err(failure)?;
+                self.advance(Step::Manual);
+            }
+            Step::Manual => {
+                let mut audio = cx.resource_mut::<AudioState>().unwrap();
+                if audio.output_mode() == Some(AudioOutputMode::Manual)
+                    && !audio.output_mode_pending()
+                {
+                    let input_position = self
+                        .capture
+                        .as_ref()
+                        .map(|capture| capture.session.position());
+                    if let Some(capture) = &self.capture {
+                        Expect::is_true(capture.session.is_suspended())?;
+                    }
+                    let before = audio.clock_handle().current_samples();
+                    Expect::equal(vec![0.0; 274], audio.render(137).map_err(failure)?)?;
+                    Expect::equal(before + 137, audio.clock_handle().current_samples())?;
+                    test.observe("switch", json!({"manual_frames": 137, "clock_preserved": before >= self.checkpoint.0}))?;
+                    if let Some(capture) = &self.capture {
+                        Expect::equal(input_position.unwrap(), capture.session.position())?;
+                        self.input_checkpoint = capture.session.position().captured;
+                        test.observe(
+                            "input_suspension",
+                            json!({"verified": true, "position": input_position}),
+                        )?;
+                    }
+                    audio
+                        .switch_output_device(None, Some(AudioBackend::CoreAudio))
+                        .map_err(failure)?;
+                    self.advance(Step::CoreAudio);
+                }
+            }
+            Step::CoreAudio if self.ready(cx, AudioBackend::CoreAudio) => {
+                self.observe(cx, test)?;
+                if let Some(capture) = &self.capture {
+                    capture.observe(test, "after_coreaudio")?;
+                }
+                self.checkpoint(cx);
+                cx.resource_mut::<AudioState>()
+                    .unwrap()
+                    .switch_output_device(None, Some(AudioBackend::Phase))
+                    .map_err(failure)?;
+                self.advance(Step::Phase);
+            }
+            Step::Phase if self.ready(cx, AudioBackend::Phase) => {
+                self.observe(cx, test)?;
+                if let Some(capture) = &mut self.capture {
+                    capture.observe(test, "after_phase")?;
+                    capture.stop()?;
+                }
+                self.capture = None;
+                if self.duplex && cfg!(target_os = "ios") {
+                    self.checkpoint(cx);
+                    cx.resource_mut::<AudioState>()
+                        .unwrap()
+                        .switch_output_device(None, Some(AudioBackend::CoreAudio))
+                        .map_err(failure)?;
+                    self.advance(Step::ProcessingOpening);
+                } else {
+                    self.close(cx)?;
+                }
+            }
+            Step::ProcessingOpening if self.ready(cx, AudioBackend::CoreAudio) => {
+                self.processing = Some(Default::default());
+                self.advance(Step::Processing);
+                self.deadline = Some(Instant::now() + Duration::from_secs(60));
+            }
+            Step::Processing => {
+                if self.processing.as_mut().unwrap().resume(cx, test)? {
+                    self.processing = None;
+                    Expect::equal(
+                        PlaybackState::Playing,
+                        self.monitor.as_ref().unwrap().read().state,
+                    )?;
+                    self.close(cx)?;
+                }
+            }
+            Step::Closing => {
+                let mut audio = cx.resource_mut::<AudioState>().unwrap();
+                if audio.output_mode() == Some(AudioOutputMode::Manual)
+                    && !audio.output_mode_pending()
+                {
+                    audio.render(256).map_err(failure)?;
+                    if self.monitor.as_ref().unwrap().read().state.is_terminal() {
+                        audio.reconcile_voices();
+                        Expect::is_true(audio.voice_monitor(self.voice.unwrap()).is_none())?;
+                        Expect::is_true(audio.output_format().is_none())?;
+                        audio
+                            .set_master_volume(self.previous_volume)
+                            .map_err(failure)?;
+                        self.voice = None;
+                        test.observe(
+                            "cleanup",
+                            json!({"voice_released": true, "device_open": false, "capture_closed": true}),
+                        )?;
+                        return Ok(TestStep::Complete);
+                    }
+                }
+            }
+            _ => {}
+        }
+        std::thread::sleep(Duration::from_millis(5));
+        Ok(TestStep::WaitFrames(1))
+    }
+
+    fn after_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        self.recording = None;
+        self.capture = None;
+        self.processing = None;
+        if let Some(mut audio) = cx.resource_mut::<AudioState>() {
+            if let Some(voice) = self.voice.take() {
+                audio.stop(voice, Fade::NONE).map_err(failure)?;
+            }
+            audio
+                .set_output_mode(AudioOutputMode::Manual)
+                .map_err(failure)?;
+        }
+        if let Some(notices) = self.notices.take() {
+            test.observe("notices", json!({"changed": notices.values().iter().filter(|notice| **notice == AudioNotice::OutputDeviceChanged).count(),
+                "failed": notices.values().iter().filter(|notice| **notice == AudioNotice::OutputDeviceFailed).count()}))?;
+        }
+        Ok(())
+    }
+}
+
+#[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "apple-duplex"], max_frames = 10000, timeout_ms = 90000)]
+#[derive(Default)]
+struct AppleDuplexLifecycle(AppleOutputLifecycle);
+
+impl ScriptTest for AppleDuplexLifecycle {
+    fn before_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        self.0.duplex = true;
+        self.0.before_each(cx, test)
+    }
+
+    fn resume(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        self.0.resume(cx, test)
+    }
+
+    fn after_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        self.0.after_each(cx, test)
+    }
+}

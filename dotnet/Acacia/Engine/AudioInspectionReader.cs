@@ -1,0 +1,234 @@
+using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+
+namespace Acacia.Engine;
+
+internal static class AudioInspectionReader
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+        Converters = {
+            new AudioInspectionVoiceIdConverter(),
+            new JsonStringEnumConverter<AudioRenderState>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<AudioListenerBlend>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<AudioEffectType>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<AudioEffectLoadState>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<EventState>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<AudioInputPermission>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<AudioInputProcessingState>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<AudioProcessorKind>(JsonNamingPolicy.SnakeCaseLower, false),
+        },
+    };
+    private static readonly AudioInspectionJsonContext Context = new(Options);
+
+    internal static T Read<T>(JsonElement value) => value.Deserialize((JsonTypeInfo<T>)(Context.GetTypeInfo(typeof(T))
+        ?? throw new JsonException("Unregistered audio inspection type.")))
+        ?? throw new JsonException("Missing audio inspection value.");
+    internal static IReadOnlyList<T> List<T>(JsonElement root, string key, Func<JsonElement, T> read) =>
+        Array.AsReadOnly(root.GetProperty(key).EnumerateArray().Select(read).ToArray());
+    private static string Text(JsonElement root, string key) => root.GetProperty(key).GetString()
+        ?? throw new JsonException("Missing audio inspection text.");
+    private static string? OptionalText(JsonElement root, string key) => root.GetProperty(key).GetString();
+    private static uint? OptionalId(JsonElement root, string key) => root.GetProperty(key).ValueKind == JsonValueKind.Null
+        ? null : root.GetProperty(key).GetUInt32();
+    private static float Float(JsonElement root, string key) => root.GetProperty(key).GetSingle();
+    private static bool Bool(JsonElement root, string key) => root.GetProperty(key).GetBoolean();
+    private static Vector3 Vector(JsonElement value) => new(value[0].GetSingle(), value[1].GetSingle(), value[2].GetSingle());
+
+    internal static AudioListenerInspection Listener(JsonElement value)
+    {
+        var listener = value.GetProperty("listener");
+        var state = listener.GetProperty("state");
+        return new(value.GetProperty("index").GetInt32(), new AudioListener {
+            Position = Vector(state.GetProperty("position")), Velocity = Vector(state.GetProperty("velocity")),
+            Forward = Vector(state.GetProperty("forward")), Up = Vector(state.GetProperty("up")),
+            Volume = Float(listener, "volume"), Weight = Float(listener, "weight"), Enabled = Bool(listener, "enabled"),
+        });
+    }
+
+    internal static AudioBankAssetInspection BankAsset(JsonElement value) => new(
+        value.GetProperty("bank").GetUInt64(), AssetId.From(value.GetProperty("id").GetGuid()),
+        Text(value, "name"), Text(value, "kind") switch {
+            "Clip" => AudioBankAssetKind.Clip,
+            "Event" => AudioBankAssetKind.Event,
+            "SourceGraph" => AudioBankAssetKind.SourceGraph,
+            "Snapshot" => AudioBankAssetKind.Snapshot,
+            "SurfaceMaterial" => AudioBankAssetKind.SurfaceMaterial,
+            _ => throw new JsonException("Unknown bank asset kind."),
+        }, Text(value, "reference"));
+
+    internal static AudioVoiceInspection Voice(JsonElement value)
+    {
+        var status = value.GetProperty("status");
+        var loop = value.GetProperty("loop_region");
+        return new(AudioVoiceId.FromNative(value.GetProperty("id").GetUInt32()), value.GetProperty("bus").GetUInt32(),
+            Float(value, "volume"), Float(value, "playback_rate"), Float(value, "pan"), value.GetProperty("priority").GetByte(),
+            new(Read<AudioRenderState>(status.GetProperty("state")), status.GetProperty("dsp_sample").GetUInt64(),
+                value.GetProperty("position_seconds").GetDouble(), value.GetProperty("played_seconds").GetDouble(),
+                Bool(value, "sustaining"), value.GetProperty("dropped_markers").GetUInt64()),
+            Bool(value, "looping"), loop.ValueKind == JsonValueKind.Null ? null
+                : new AudioLoopRegion(loop.GetProperty("start").GetUInt64(), loop.GetProperty("end").GetUInt64()),
+            Read<AudioListenerSelection>(value.GetProperty("listeners")), List(value, "sends", Send), List(value, "effects", Effect),
+            value.GetProperty("graph_inputs").ValueKind == JsonValueKind.Null ? null : List(value, "graph_inputs", GraphInput),
+            value.GetProperty("graph_id").ValueKind == JsonValueKind.Null ? null : value.GetProperty("graph_id").GetUInt64());
+    }
+
+    private static AudioVoiceSend Send(JsonElement value) => new(new AudioBusId(value.GetProperty("bus").GetUInt32()),
+        Float(value, "level"), Text(value, "tap") switch {
+            "PreFader" => true, "PostFader" => false, _ => throw new JsonException("Unknown send tap."),
+        });
+
+    private static AudioGraphInterfacePin GraphInput(JsonElement value)
+    {
+        var signal = value.GetProperty("signal");
+        AudioGraphSignal kind = Text(signal, "type") switch {
+            "float" => AudioGraphSignal.Float, "integer" => AudioGraphSignal.Integer,
+            "boolean" => AudioGraphSignal.Boolean, "trigger" => AudioGraphSignal.Trigger,
+            "audio" => AudioGraphSignal.Audio(signal.GetProperty("channels").GetUInt16()),
+            _ => throw new JsonException("Unknown graph signal."),
+        };
+        return new(Text(value, "name"), kind, Read<AudioGraphPin>(value.GetProperty("source")));
+    }
+
+    internal static AudioBusInspection Bus(JsonElement value)
+    {
+        var meter = value.GetProperty("meter");
+        return new(value.GetProperty("id").GetUInt32(), Text(value, "path"), OptionalId(value, "parent"), OptionalId(value, "vca"),
+            Float(value, "volume"), Bool(value, "muted"), Bool(value, "soloed"), Bool(value, "paused"),
+            new(meter.GetProperty("channels").GetUInt32(), List(meter, "peak", v => v.GetSingle()), List(meter, "rms", v => v.GetSingle())),
+            Read<AudioBusCpuCost>(value.GetProperty("cost")), List(value, "sends", Send), List(value, "effects", Effect));
+    }
+
+    private static AudioEffectInspection Effect(JsonElement value)
+    {
+        var handle = value.GetProperty("handle");
+        var target = handle.GetProperty("target");
+        var isBus = target.TryGetProperty("Bus", out var id);
+        if (!isBus) id = target.GetProperty("Voice");
+        var effect = new AudioEffect(new FfiAudioEffectHandle {
+            TargetKind = isBus ? (byte)0 : (byte)1, TargetId = id.GetUInt32(),
+            Slot = handle.GetProperty("slot").GetUInt32(), Generation = handle.GetProperty("generation").GetUInt64(),
+        });
+        var key = value.GetProperty("sidechain");
+        var state = value.GetProperty("load_state");
+        string? error = state.ValueKind == JsonValueKind.Object ? Text(state, "Failed") : null;
+        return new(effect, Read<AudioEffectType>(value.GetProperty("kind")), Bool(value, "bypass"),
+            error is not null ? AudioEffectLoadState.Failed : Read<AudioEffectLoadState>(state), error,
+            value.GetProperty("latency_frames").GetUInt64(), Read<AudioCpuCost>(value.GetProperty("cost")),
+            List(value, "parameters", EffectParameter),
+            key.ValueKind == JsonValueKind.Null ? null : new AudioBusId(key.GetUInt32()));
+    }
+
+    private static AudioEffectParameterInfo Descriptor(JsonElement descriptor)
+    {
+        var kind = descriptor.GetProperty("kind").EnumerateObject().Single();
+        var name = Text(descriptor, "name");
+        var data = kind.Value;
+        return kind.Name switch {
+            "Float" => new AudioEffectParameterInfo.Float(name, Float(data, "min"), Float(data, "max"), Float(data, "default")),
+            "Integer" => new AudioEffectParameterInfo.Integer(name, data.GetProperty("min").GetInt32(), data.GetProperty("max").GetInt32(), data.GetProperty("default").GetInt32()),
+            "Boolean" => new AudioEffectParameterInfo.Boolean(name, Bool(data, "default")),
+            "Data" => new AudioEffectParameterInfo.Data(name, data.GetProperty("max_bytes").GetInt32(), Bytes(data.GetProperty("default"))),
+            _ => throw new JsonException("Unknown DSP parameter kind."),
+        };
+    }
+
+    private static AudioEffectParameterInspection EffectParameter(JsonElement value)
+    {
+        var info = Descriptor(value.GetProperty("descriptor"));
+        var current = value.GetProperty("value").EnumerateObject().Single();
+        AudioEffectValue parameter = current.Name switch {
+            "Float" => new AudioEffectValue.Float(current.Value.GetSingle()),
+            "Integer" => new AudioEffectValue.Integer(current.Value.GetInt32()),
+            "Boolean" => new AudioEffectValue.Boolean(current.Value.GetBoolean()),
+            "Data" => new AudioEffectValue.Data(Bytes(current.Value)),
+            _ => throw new JsonException("Unknown DSP value kind."),
+        };
+        return new(info, parameter);
+    }
+
+    private static byte[] Bytes(JsonElement array) => array.EnumerateArray().Select(v => v.GetByte()).ToArray();
+
+    internal static AudioEventsInspection Events(JsonElement value) =>
+        new(List(value, "instances", Event), List(value, "globals", EventParameter));
+
+    private static AudioEventInspection Event(JsonElement value) => new(
+        value.GetProperty("id").GetUInt32(), Text(value, "name"), OptionalText(value, "asset_reference"), OptionalId(value, "parent"),
+        Text(value, "bus"), Read<EventState>(value.GetProperty("state")), Float(value, "volume"), Float(value, "playback_rate"),
+        Bool(value, "paused"), Bool(value, "released"), value.GetProperty("timeline_position").GetDouble(),
+        List(value, "voices", v => AudioVoiceId.FromNative(v.GetUInt32())),
+        List(value, "retiring_voices", v => AudioVoiceId.FromNative(v.GetUInt32())),
+        List(value, "parameters", EventParameter), List(value, "builtins", Read<AudioBuiltinParameterInspection>), OptionalText(value, "error"));
+
+    private static AudioEventParameterInspection EventParameter(JsonElement value)
+    {
+        var definition = value.GetProperty("definition");
+        var kind = definition.GetProperty("kind");
+        var name = Text(definition, "name");
+        AudioEventParameterFlags flags = 0;
+        foreach (var flag in Text(definition, "flags").Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            flags |= flag switch {
+                "GLOBAL" => AudioEventParameterFlags.Global, "READ_ONLY" => AudioEventParameterFlags.ReadOnly,
+                "VELOCITY" => AudioEventParameterFlags.Velocity, "HOLD_ON_STOP" => AudioEventParameterFlags.HoldOnStop,
+                _ => throw new JsonException("Unknown event parameter flag."),
+            };
+        AudioEventParameterInfo info = Text(kind, "type") switch {
+            "continuous" => new AudioEventParameterInfo.Continuous(name, flags, Float(kind, "min"), Float(kind, "max"), Float(kind, "default")),
+            "discrete" => new AudioEventParameterInfo.Discrete(name, flags, kind.GetProperty("min").GetInt32(), kind.GetProperty("max").GetInt32(), kind.GetProperty("default").GetInt32()),
+            "labeled" => new AudioEventParameterInfo.Labeled(name, flags, List(kind, "labels", v => v.GetString() ?? throw new JsonException()), kind.GetProperty("default").GetUInt32()),
+            _ => throw new JsonException("Unknown event parameter kind."),
+        };
+        return new(info, Float(value, "value"));
+    }
+
+    internal static AudioBeatInspection Beat(JsonElement value)
+    {
+        var signature = value.GetProperty("signature");
+        return new(value.GetProperty("bpm").GetDouble(), value.GetProperty("beat").GetDouble(),
+            signature[0].GetByte(), signature[1].GetByte(), value.GetProperty("ticks_per_quarter_note").GetUInt16(),
+            value.GetProperty("origin_sample").GetUInt64(), List(value, "tempo_map", Read<AudioTempoSegmentInspection>));
+    }
+
+    internal static AudioInputInspection Input(JsonElement value) => new(
+        Read<AudioInputPermission>(value.GetProperty("permission")), OptionalText(value, "error"),
+        List(value, "sessions", Read<AudioInputSessionInspection>));
+
+    internal static AudioProcessorsInspection Processors(JsonElement value) => new(
+        List(value, "factories", item => new AudioProcessorInspection(item.GetProperty("id").GetUInt64(), Text(item, "name"),
+            Read<AudioProcessorKind>(item.GetProperty("kind")), item.GetProperty("live_instances").GetUInt64(),
+            item.GetProperty("fault_count").GetUInt64(), List(item, "parameters", Descriptor))),
+        List(value, "plugins", item => new AudioPluginInspection(item.GetProperty("id").GetUInt64(), Text(item, "name"),
+            Text(item, "path"), List(item, "processors", id => id.GetUInt64()))));
+}
+
+[JsonSerializable(typeof(AudioDiagnostics))]
+[JsonSerializable(typeof(AudioSampleMemory))]
+[JsonSerializable(typeof(AudioBankInspection))]
+[JsonSerializable(typeof(AudioVcaInspection))]
+[JsonSerializable(typeof(AudioRenderState))]
+[JsonSerializable(typeof(AudioListenerSelection))]
+[JsonSerializable(typeof(AudioGraphPin))]
+[JsonSerializable(typeof(AudioBusCpuCost))]
+[JsonSerializable(typeof(AudioEffectType))]
+[JsonSerializable(typeof(AudioEffectLoadState))]
+[JsonSerializable(typeof(AudioCpuCost))]
+[JsonSerializable(typeof(EventState))]
+[JsonSerializable(typeof(AudioBuiltinParameterInspection))]
+[JsonSerializable(typeof(AudioTempoSegmentInspection))]
+[JsonSerializable(typeof(AudioInputPermission))]
+[JsonSerializable(typeof(AudioInputSessionInspection))]
+[JsonSerializable(typeof(AudioProcessorKind))]
+internal partial class AudioInspectionJsonContext : JsonSerializerContext { }
+
+internal sealed class AudioInspectionVoiceIdConverter : JsonConverter<AudioVoiceId>
+{
+    public override AudioVoiceId Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+        AudioVoiceId.FromNative(reader.GetUInt32());
+    public override void Write(Utf8JsonWriter writer, AudioVoiceId value, JsonSerializerOptions options) =>
+        writer.WriteNumberValue(value.NativeValue);
+}

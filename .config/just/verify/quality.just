@@ -39,6 +39,18 @@ quality-dependency-contract:
 quality-managed-abi-contract:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-bindgen --test integration -- managed_abi_contract::
 
+# managed effect identifiers and defaults against the audio runtime
+[group("quality"), group("dev-only-host")]
+[metadata("id=quality.audio-parameters", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+quality-audio-parameters:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d,convolution --test integration -- audio_parameters::
+
+# Wwise parity scenarios against the audio runtime
+[group("quality"), group("general")]
+[metadata("id=quality.audio-parity", "timeout=900", "kind=libtest")]
+quality-audio-parity:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio --lib --features dimension-3d -- event::runtime::tests::parity::
+
 # runtime and game package warnings
 [group("quality"), group("host")]
 [metadata("id=quality.warnings-runtime-clean", "timeout=1800", "host=per-host")]

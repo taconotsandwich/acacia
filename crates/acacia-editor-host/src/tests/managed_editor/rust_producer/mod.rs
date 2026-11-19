@@ -58,6 +58,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
 
     let provider = document.asset_preview_providers.first().unwrap();
     assert_eq!(provider.id, "fixture.preview.png");
+    assert_eq!(provider.data_types, vec!["FixtureData".to_string()]);
 
     let overlay = document.overlays.first().unwrap();
     assert_eq!(overlay.title, "Fixture Stats");

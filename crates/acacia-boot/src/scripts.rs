@@ -111,6 +111,8 @@ fn build_resource_access_registry() -> ResourceAccessRegistry {
         resources.register::<acacia_audio::BeatClock>();
         resources.register::<acacia_audio::AudioClock>();
         resources.register::<acacia_audio::AudioConfig>();
+        resources.register::<acacia_audio::AudioInput>();
+        resources.register::<acacia_audio::AudioDevices>();
     }
     resources
 }

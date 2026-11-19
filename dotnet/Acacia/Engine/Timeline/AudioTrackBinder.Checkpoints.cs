@@ -9,19 +9,19 @@ public sealed partial class AudioTrackBinder
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context)
     {
         var target = ResolveTarget(context);
-        _validateSource(target);
+        _output.Validate(target);
         foreach (var sound in _sounds.Values)
             if (sound.HasFailed) throw new InvalidOperationException("Cannot checkpoint failed timeline audio.");
-        return new Checkpoint(this, target, new(_active), new(_sounds));
+        return new Checkpoint(this, target, new(_entered), new(_sounds));
     }
 
     private sealed class Checkpoint(AudioTrackBinder binder, EntityRef target,
-        Dictionary<TimelineAudioClip, EntityRef> active,
+        Dictionary<TimelineAudioClip, EntityRef> entered,
         Dictionary<AssetId, AssetHandle<AudioClipAsset>> sounds) : ITimelineTrackCheckpoint
     {
         public void Validate(TimelineEvaluationContext context)
         {
-            binder._validateSource(target);
+            binder._output.Validate(target);
             foreach (var (id, sound) in sounds)
                 if (!binder._sounds.TryGetValue(id, out var current) || !ReferenceEquals(current, sound)
                     || current.HasFailed)
@@ -31,13 +31,10 @@ public sealed partial class AudioTrackBinder
         public void Restore(TimelineEvaluationContext context)
         {
             binder.StopVoices();
-            binder._active.Clear();
-            binder._pendingStarts.Clear();
-            foreach (var (clip, entity) in active)
-            {
-                binder._active.Add(clip, entity);
-                binder._pendingStarts.Add(clip);
-            }
+            binder._entered.Clear();
+            // An entered clip with no voice starts on its next normal playing evaluation.
+            foreach (var (clip, entity) in entered)
+                binder._entered.Add(clip, entity);
         }
     }
 }

@@ -25,11 +25,142 @@ struct PointerSpec {
     pointer_depth: usize,
     length_param: Option<usize>,
     length_multiplier: Option<usize>,
+    borrows: Vec<BorrowSpec>,
     fixed_bytes: Option<usize>,
     c_string_array: bool,
     string_out: bool,
     buffer_release: Option<String>,
     unsupported: bool,
+}
+
+#[derive(Debug, Clone)]
+struct BorrowSpec {
+    pointer_offset: usize,
+    length_offset: Option<usize>,
+    size: usize,
+    align: usize,
+    borrows: Vec<BorrowSpec>,
+}
+
+fn contains_callback(model: &ApiModel, ty: &str, visited: &mut HashSet<String>) -> bool {
+    let base = base_type(ty);
+    if let Some((inner, _)) = parse_fixed_array(base) {
+        return contains_callback(model, inner, visited);
+    }
+    let Some(def) = model.types.iter().find(|def| def.name == base) else {
+        return false;
+    };
+    if def.kind == TypeKind::Callback {
+        return true;
+    }
+    if !visited.insert(base.to_owned()) {
+        return false;
+    }
+    def.fields
+        .iter()
+        .any(|field| contains_callback(model, &field.ty, visited))
+}
+
+fn borrowed_fields_js(fields: &[BorrowSpec]) -> String {
+    let values = fields
+        .iter()
+        .map(|field| {
+            let length = field
+                .length_offset
+                .map_or_else(|| "null".into(), |offset| offset.to_string());
+            format!(
+                "{{ pointerOffset: {}, lengthOffset: {length}, size: {}, align: {}, borrows: {} }}",
+                field.pointer_offset,
+                field.size,
+                field.align,
+                borrowed_fields_js(&field.borrows)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("[{values}]")
+}
+
+fn offset_borrow(mut borrow: BorrowSpec, offset: usize) -> BorrowSpec {
+    borrow.pointer_offset += offset;
+    borrow.length_offset = borrow.length_offset.map(|length| length + offset);
+    borrow
+}
+
+fn borrowed_fields(model: &ApiModel, ty: &str) -> Vec<BorrowSpec> {
+    if let Some((inner, count)) = parse_fixed_array(ty) {
+        let children = borrowed_fields(model, inner);
+        if children.is_empty() {
+            return Vec::new();
+        }
+        let stride = fixed_type_size(model, inner).expect("validated inline array layout");
+        return (0..count)
+            .flat_map(|index| {
+                children
+                    .iter()
+                    .cloned()
+                    .map(move |borrow| offset_borrow(borrow, index * stride))
+            })
+            .collect();
+    }
+    let Some(def) = model.types.iter().find(|def| def.name == ty) else {
+        return Vec::new();
+    };
+    if def.kind != TypeKind::Struct {
+        return Vec::new();
+    }
+    if !model.contains_inline_borrows(def, &mut HashSet::new()) {
+        return Vec::new();
+    }
+    let inline: Vec<_> = def
+        .fields
+        .iter()
+        .filter(|field| !is_pointer(&field.ty))
+        .map(|field| (field, borrowed_fields(model, &field.ty)))
+        .filter(|(_, borrows)| !borrows.is_empty())
+        .collect();
+    if def.web_borrows.is_empty() && inline.is_empty() {
+        return Vec::new();
+    }
+    let fields = web_field_offsets(model, ty).expect("validated borrowed struct layout");
+    let mut borrows: Vec<_> = def
+        .web_borrows
+        .iter()
+        .map(|borrow| {
+            let (field, pointer_offset) = fields
+                .iter()
+                .find(|(field, _)| field.name == borrow.pointer)
+                .unwrap();
+            let base = field.ty.strip_prefix("*const ").unwrap();
+            let length_offset = borrow.length.as_ref().map(|name| {
+                fields
+                    .iter()
+                    .find(|(field, _)| field.name == *name)
+                    .unwrap()
+                    .1
+            });
+            BorrowSpec {
+                pointer_offset: *pointer_offset,
+                length_offset,
+                size: fixed_type_size(model, base).expect("borrowed type size"),
+                align: fixed_type_align(model, base),
+                borrows: borrowed_fields(model, base),
+            }
+        })
+        .collect();
+    for (field, children) in inline {
+        let offset = fields
+            .iter()
+            .find(|(candidate, _)| candidate.name == field.name)
+            .unwrap()
+            .1;
+        borrows.extend(
+            children
+                .into_iter()
+                .map(|borrow| offset_borrow(borrow, offset)),
+        );
+    }
+    borrows
 }
 
 fn lowered_params(model: &ApiModel, func: &FunctionDesc) -> Vec<LoweredParam> {
@@ -161,6 +292,8 @@ fn pointer_spec(
     });
     let unsupported =
         pointer_depth > 1 && !c_string_array && !string_out && param.web_buffer_release.is_none();
+    let borrows = borrowed_fields(model, base);
+    let unsupported = unsupported || (mutable && !borrows.is_empty());
     Some(PointerSpec {
         inner: base.to_string(),
         element_size,
@@ -169,6 +302,7 @@ fn pointer_spec(
         pointer_depth,
         length_param,
         length_multiplier,
+        borrows,
         fixed_bytes,
         c_string_array,
         string_out,

@@ -114,6 +114,21 @@ pub fn refresh_project_assets_with_options(
     })
 }
 
+/// Re-read the registry for a filesystem change the watcher saw. Nobody asked
+/// for it, so it keeps the undo history as a background import does; only a
+/// refresh the user invokes ends it.
+pub fn rescan_project_assets(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Full)?;
+    state.set_assets_preserving_history(assets);
+    refresh_data_asset_type_names(state, &project_dir);
+    state.report_info("Asset registry refreshed.", "assets");
+    Ok(())
+}
+
 /// Refresh managed importer outputs and asset rows after a successful script
 /// build. Only managed sources are checked for reimport; a full stale scan of
 /// unrelated assets can block large projects unnecessarily.

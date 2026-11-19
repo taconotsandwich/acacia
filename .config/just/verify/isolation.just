@@ -388,3 +388,9 @@ isolation-runtime-script-ui-lint:
 [metadata("id=isolation.runtime-project-tests-lint", "timeout=600", "host=per-host")]
 isolation-runtime-project-tests-lint:
     cargo clippy --no-deps -p acacia-runtime --all-targets --features project-tests -- -D warnings
+
+# audio backend integration targets compile independently of their isolated servers
+[group("feature-isolation"), group("linux")]
+[metadata("id=isolation.audio-backend-tests-check", "timeout=1200", "host=linux")]
+isolation-audio-backend-tests-check:
+    cargo check --locked -p acacia-audio --tests --features asio,jack,pipewire,pulseaudio

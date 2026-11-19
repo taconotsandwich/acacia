@@ -2,12 +2,14 @@ use std::sync::Arc;
 
 use super::parameter_value::ParameterValue;
 use super::{AudioEventDefinition, ParameterDefinition, ParameterFlags};
-use crate::{AudioClip, Fade, Placement, Quantization, VoiceId, VoiceMonitor};
+use crate::{AudioClip, AudioError, Fade, Placement, Quantization, VoiceId, VoiceMonitor};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct AudioEventId(pub u32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
 pub enum EventState {
     Created,
@@ -18,10 +20,20 @@ pub enum EventState {
 }
 
 pub(super) struct EventVoice {
+    pub listeners: crate::ListenerSelection,
+    pub time_stretch: crate::TimeStretchOptions,
+    pub ducking_gain: f32,
+    pub layer_volume: f32,
+    pub layer_playback_rate: f32,
+    /// Index into the layers of a layered instrument, when this voice plays one.
+    pub layer: Option<u8>,
+    pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+    pub modulators:
+        [Option<crate::voice::modulation::control::ModulatorSlot>; crate::MAX_MODULATORS],
     pub id: VoiceId,
     pub monitor: VoiceMonitor,
     pub volume: f32,
-    pub pitch: f32,
+    pub playback_rate: f32,
     pub paused: bool,
     pub stop_sent: bool,
     pub key_off_sent: bool,
@@ -31,21 +43,44 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) bank_leases: crate::memory::buffer::DspBuffer<Arc<crate::AudioBankLease>>,
+    pub(super) listeners: Option<crate::ListenerSelection>,
+    pub(super) timeline_actions: super::timeline_actions::TimelineActions,
+    pub(super) time_stretch: crate::TimeStretchOptions,
+    pub(super) ducking: super::ducking::DuckingState,
+    pub(super) concurrency_owner: u64,
+    pub(super) transition: Option<super::transition_runtime::PendingTransition>,
+    pub(super) last_transition: Option<super::transition_status::TransitionObservation>,
+    pub(super) transition_matches: crate::memory::buffer::DspBuffer<bool>,
+    pub(super) layer_start: Option<Arc<crate::voice::group::GroupStart>>,
+    pub(super) auto_release: bool,
+    pub(super) snapshot: super::snapshot_runtime::SnapshotState,
+    pub(super) nested: super::nested::NestedState,
+    pub(super) music: super::music::MusicState,
+    pub(super) inherited: super::nested::InheritedControls,
+    pub(super) effects: crate::memory::buffer::DspBuffer<super::effects::EventEffect>,
+    pub(super) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+    pub(super) modulators:
+        [Option<crate::voice::modulation::control::ModulatorSlot>; crate::MAX_MODULATORS],
     pub(super) definition: Arc<AudioEventDefinition>,
     pub(super) state: EventState,
-    pub(super) parameters: Vec<ParameterValue>,
+    pub(super) parameters: crate::memory::buffer::DspBuffer<ParameterValue>,
     pub(super) builtins: [f32; 4],
-    pub(super) voices: Vec<EventVoice>,
+    pub(super) voices: crate::memory::vector::DspVec<EventVoice>,
+    pub(super) retiring: crate::memory::vector::DspVec<EventVoice>,
     pub(super) volume: f32,
-    pub(super) pitch: f32,
+    pub(super) playback_rate: f32,
     pub(super) placement: Option<Placement>,
     pub(super) paused: bool,
     pub(super) released: bool,
     pub(super) key_off: bool,
     pub(super) requested_start: Option<Quantization>,
-    pub(super) start_sample: Option<u64>,
+    pub(super) start_at: Option<crate::ScheduledTime>,
     pub(super) last_sample: Option<u64>,
     pub(super) timeline: f64,
+    /// A timeline position the game asked for, applied to the voices on the
+    /// next update or used as the start offset of the first voice.
+    pub(super) seek: Option<f64>,
     pub(super) played_seconds: f64,
     pub(super) initial_markers_sent: bool,
     pub(super) spawned: u32,
@@ -56,32 +91,96 @@ pub struct EventInstance {
     pub(super) error: Option<String>,
     pub(super) previous_position: Option<glam::Vec3>,
     pub(super) position: Option<glam::Vec3>,
+    pub(super) pending_layers: crate::memory::vector::DspVec<acacia_loader::Handle<AudioClip>>,
     pub(super) pending_clip: Option<acacia_loader::Handle<AudioClip>>,
     pub(super) pending_offset: glam::Vec3,
 }
 
 impl EventInstance {
-    pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
-        Self {
-            parameters: definition
-                .parameters
-                .iter()
-                .map(ParameterValue::new)
-                .collect(),
+    /// Fade of the next voice: a crossfade the parent asked for, else `fade_in`.
+    pub(super) fn entry_fade(&self) -> Fade {
+        self.nested.entry_fade.unwrap_or(self.definition.fade_in)
+    }
+
+    pub(super) fn scheduled_start(
+        &self,
+        audio: &crate::AudioState,
+        beat: &mut crate::BeatClock,
+    ) -> Result<crate::ScheduledTime, AudioError> {
+        if let Some(at) = &self.start_at {
+            return Ok(at.clone());
+        }
+        match self.requested_start.unwrap_or(Quantization::Immediate) {
+            Quantization::Immediate => Ok(beat.clock_sample().into()),
+            grid => beat.schedule_quantized(audio, grid),
+        }
+    }
+
+    pub(super) fn new(
+        definition: Arc<AudioEventDefinition>,
+        effects: crate::memory::buffer::DspBuffer<super::effects::EventEffect>,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let transition_matches = crate::memory::buffer::DspBuffer::filled(
+            definition.timeline.transitions.len(),
+            false,
+            memory,
+        )?;
+        let parameters = crate::memory::buffer::DspBuffer::try_from_fn(
+            definition.parameters.len(),
+            memory,
+            |index| Ok(ParameterValue::new(&definition.parameters[index])),
+        )?;
+        Ok(Self {
+            bank_leases: Default::default(),
+            listeners: definition.listeners,
+            timeline_actions: Default::default(),
+            time_stretch: definition.time_stretch,
+            ducking: Default::default(),
+            concurrency_owner: 0,
+            transition: None,
+            last_transition: None,
+            transition_matches,
+            layer_start: None,
+            auto_release: false,
+            music: Default::default(),
+            nested: {
+                let (inherit_bus, inherit_parameters) =
+                    super::nested::storage::child_inheritance(&definition.instrument);
+                super::nested::NestedState {
+                    inherit_bus,
+                    inherit_parameters,
+                    ..Default::default()
+                }
+            },
+            snapshot: Default::default(),
+            inherited: Default::default(),
+            effects,
+            sends: definition.initial_sends().expect("validated event sends"),
+            modulators: std::array::from_fn(|slot| {
+                definition
+                    .modulators
+                    .get(slot)
+                    .copied()
+                    .map(crate::voice::modulation::control::ModulatorSlot::new)
+            }),
+            parameters,
             definition,
             state: EventState::Created,
             builtins: [0.0; 4],
-            voices: Vec::new(),
+            voices: crate::memory::vector::DspVec::retaining_capacity(),
+            retiring: crate::memory::vector::DspVec::retaining_capacity(),
             volume: 1.0,
-            pitch: 1.0,
+            playback_rate: 1.0,
             placement: None,
             paused: false,
             released: false,
             key_off: false,
             requested_start: None,
-            start_sample: None,
+            start_at: None,
             last_sample: None,
             timeline: 0.0,
+            seek: None,
             played_seconds: 0.0,
             initial_markers_sent: false,
             spawned: 0,
@@ -92,16 +191,45 @@ impl EventInstance {
             error: None,
             previous_position: None,
             position: None,
+            pending_layers: Default::default(),
             pending_clip: None,
             pending_offset: glam::Vec3::ZERO,
-        }
+        })
+    }
+
+    /// Parent ownership does not transfer through this ID.
+    pub fn parent(&self) -> Option<AudioEventId> {
+        self.nested.parent
+    }
+
+    /// Runtime-owned events may be controlled but cannot be restarted or
+    /// released by a caller. They are retained until their playback finishes.
+    pub fn is_runtime_owned(&self) -> bool {
+        self.auto_release || self.nested.parent.is_some()
+    }
+
+    /// Asset reference used by a nested or command instrument; empty for a root.
+    pub fn asset_reference(&self) -> &str {
+        &self.nested.reference
     }
 
     pub fn definition(&self) -> &AudioEventDefinition {
         &self.definition
     }
+
+    /// Effective bus for playback and bus automation. A nested parent may
+    /// override the asset's bus when creating this instance.
+    pub fn bus(&self) -> &str {
+        self.nested
+            .inherited_bus
+            .as_deref()
+            .unwrap_or(&self.definition.bus)
+    }
     pub fn state(&self) -> EventState {
         self.state
+    }
+    pub fn concurrency_owner(&self) -> u64 {
+        self.concurrency_owner
     }
     pub fn is_released(&self) -> bool {
         self.released
@@ -109,14 +237,21 @@ impl EventInstance {
     pub fn volume(&self) -> f32 {
         self.volume
     }
-    pub fn pitch(&self) -> f32 {
-        self.pitch
+    pub fn playback_rate(&self) -> f32 {
+        self.playback_rate
     }
     pub fn paused(&self) -> bool {
-        self.paused
+        self.paused || self.inherited.paused
     }
     pub fn timeline_position(&self) -> f64 {
-        self.timeline
+        self.seek
+            .or_else(|| {
+                self.transition
+                    .as_ref()
+                    .filter(|request| request.immediate_cursor)
+                    .map(|request| request.seconds)
+            })
+            .unwrap_or(self.timeline)
     }
     pub fn error(&self) -> Option<&str> {
         self.error.as_deref()
@@ -139,5 +274,14 @@ impl EventInstance {
             .iter()
             .enumerate()
             .find(|(_, p)| p.name == name)
+    }
+
+    pub(super) fn local_parameter(&self, index: usize) -> f32 {
+        self.nested
+            .inherited_parameters
+            .get(index)
+            .copied()
+            .flatten()
+            .unwrap_or_else(|| self.parameters[index].read(&self.definition.parameters[index].kind))
     }
 }

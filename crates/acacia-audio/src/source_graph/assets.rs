@@ -1,0 +1,173 @@
+use std::sync::Arc;
+
+use acacia_binary::{Value, binary_value};
+use acacia_loader::{AssetError, AssetLoader, LoadContext};
+
+use super::{GraphError, GraphLayout, SourceGraphDefinition, SourceGraphNodeKind};
+use crate::AudioClip;
+
+impl SourceGraphDefinition {
+    pub fn from_value(value: Value) -> Result<Self, GraphError> {
+        let definition: Self = acacia_binary::from_value(value)
+            .map_err(|error| GraphError::new(None, None, error.to_string()))?;
+        definition.validate_structure()?;
+        Ok(definition)
+    }
+
+    pub fn from_runtime_bytes(bytes: &[u8]) -> Result<Self, GraphError> {
+        let value = binary_value::decode(bytes)
+            .map_err(|error| GraphError::new(None, None, error.to_string()))?;
+        Self::from_value(value)
+    }
+
+    pub fn to_runtime_bytes(&self) -> Result<Vec<u8>, GraphError> {
+        self.validate_structure()?;
+        let value = acacia_binary::to_value(self)
+            .map_err(|error| GraphError::new(None, None, error.to_string()))?;
+        binary_value::encode(&value).map_err(|error| GraphError::new(None, None, error.to_string()))
+    }
+
+    pub fn asset_references(&self) -> impl Iterator<Item = &str> {
+        self.nodes.iter().filter_map(|node| match &node.kind {
+            SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => {
+                Some(clip.as_str())
+            }
+            #[cfg(feature = "convolution")]
+            SourceGraphNodeKind::Effect { effect, .. } => {
+                if let crate::EffectDefinition::BuiltIn(
+                    crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                ) = &effect.effect
+                {
+                    Some(ir.as_str())
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        })
+    }
+
+    pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
+        let mut references = Vec::new();
+        for node in &mut self.nodes {
+            match &mut node.kind {
+                SourceGraphNodeKind::Clip { clip, .. }
+                | SourceGraphNodeKind::Granular { clip, .. } => references.push(clip),
+                #[cfg(feature = "convolution")]
+                SourceGraphNodeKind::Effect { effect, .. } => {
+                    if let crate::EffectDefinition::BuiltIn(
+                        crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                    ) = &mut effect.effect
+                    {
+                        references.push(ir);
+                    }
+                }
+                _ => {}
+            }
+        }
+        references
+    }
+
+    /// Resolves clip references on the control thread. The closure can use an
+    /// asset server or in-memory clips; absent/not-yet-loaded assets are errors.
+    pub fn validate_assets(
+        &self,
+        processors: Option<&crate::processor::AudioProcessors>,
+        sample_rate: u32,
+        resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
+    ) -> Result<GraphLayout, GraphError> {
+        self.check_assets(self.validate(processors)?, sample_rate, resolve)
+    }
+
+    pub(super) fn check_assets(
+        &self,
+        layout: GraphLayout,
+        sample_rate: u32,
+        mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
+    ) -> Result<GraphLayout, GraphError> {
+        if sample_rate == 0 {
+            return Err(GraphError::new(
+                None,
+                None,
+                "mixer sample rate must be positive",
+            ));
+        }
+        for node in &self.nodes {
+            let fail = |pin, message| GraphError::new(Some(node.id), Some(pin), message);
+            let reference = match &node.kind {
+                SourceGraphNodeKind::Clip { clip, .. }
+                | SourceGraphNodeKind::Granular { clip, .. } => Some(("clip", clip)),
+                #[cfg(feature = "convolution")]
+                SourceGraphNodeKind::Effect { effect, .. } => match &effect.effect {
+                    crate::EffectDefinition::BuiltIn(
+                        crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                    ) => Some(("effect.ir", ir)),
+                    _ => None,
+                },
+                SourceGraphNodeKind::Oscillator { options } => {
+                    options
+                        .validate(sample_rate)
+                        .map_err(|error| fail("frequency", error.to_string()))?;
+                    None
+                }
+                _ => None,
+            };
+            let Some((pin, reference)) = reference else {
+                continue;
+            };
+            let clip = resolve(reference)
+                .ok_or_else(|| fail(pin, format!("missing or unloaded clip '{reference}'")))?;
+            crate::state::validate_clip(&clip, sample_rate)
+                .map_err(|error| fail(pin, error.to_string()))?;
+            match &node.kind {
+                SourceGraphNodeKind::Clip { channels, .. } if clip.channels != *channels => {
+                    return Err(fail(
+                        "channels",
+                        format!(
+                            "clip has {} channels, pin declares {channels}",
+                            clip.channels
+                        ),
+                    ));
+                }
+                SourceGraphNodeKind::Granular { .. } => {
+                    crate::voice::granular::validate_clip(&clip)
+                        .map_err(|error| fail(pin, error.to_string()))?;
+                }
+                #[cfg(feature = "convolution")]
+                SourceGraphNodeKind::Effect { channels, .. } => {
+                    if !matches!(&clip.data, crate::AudioClipData::Buffer(samples) if !samples.is_empty())
+                    {
+                        return Err(fail(
+                            pin,
+                            "impulse response must contain nonempty buffered PCM".into(),
+                        ));
+                    }
+                    if clip.channels != 1 && clip.channels != *channels {
+                        return Err(fail(
+                            pin,
+                            "impulse response must be mono or match the effect channel count"
+                                .into(),
+                        ));
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(layout)
+    }
+}
+
+pub struct SourceGraphLoader;
+
+impl AssetLoader for SourceGraphLoader {
+    type Asset = SourceGraphDefinition;
+
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Self::Asset, AssetError> {
+        SourceGraphDefinition::from_runtime_bytes(bytes)
+            .map_err(|error| AssetError::Deserialize(error.to_string()))
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["acaciadata"]
+    }
+}

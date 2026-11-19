@@ -59,6 +59,7 @@ default = [
     "audio-opus",
     "audio-qoa",
     "audio-convolution",
+    "audio-analysis",
 ]
 scripting = [
     "acacia-core",
@@ -180,7 +181,14 @@ audio-mp3 = ["acacia-audio?/mp3"]
 audio-opus = ["acacia-audio?/opus"]
 audio-qoa = ["acacia-audio?/qoa"]
 audio-convolution = ["acacia-audio?/convolution"]
+# Spectrum taps on buses. The FFT crate is shared with the convolution
+# reverb, so turning both knobs off is what removes it from a build.
+audio-analysis = ["acacia-audio?/analysis"]
 audio-hrtf = ["acacia-audio?/hrtf"]
+audio-asio = ["acacia-audio?/asio"]
+audio-jack = ["acacia-audio?/jack"]
+audio-pipewire = ["acacia-audio?/pipewire"]
+audio-pulseaudio = ["acacia-audio?/pulseaudio"]
 # cpal's AudioWorklet host for web builds. Weak forward on the same grounds
 # as `audio-vorbis`, but not in `default`: the worklet only exists in a wasm
 # build with the `atomics` target feature served cross-origin isolated, so
@@ -324,6 +332,7 @@ acacia-ui = [
 internal-physics = ["acacia-script-cs?/internal-physics"]
 acacia-physics2d = [
     "acacia-core",
+    "acacia-audio?/physics-2d",
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
     "internal-physics",
@@ -335,6 +344,7 @@ acacia-physics2d = [
 ]
 acacia-physics3d = [
     "acacia-core",
+    "acacia-audio?/physics-3d",
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
     "internal-physics",

@@ -139,6 +139,97 @@ fn package_driven_registry_uses_the_strict_v1_shape() {
     }
 }
 
+/// The whole path a new project takes: the scaffolded settings reach the real
+/// generator through the scaffolded props, and its constants compile against the
+/// real engine assembly next to the scaffolded sample script.
+#[test]
+#[ignore = "builds the managed engine and a scaffolded C# project with dotnet"]
+fn a_scaffolded_audio_project_builds_bus_constants_from_its_settings() {
+    fn dotnet_build(project: &Path, properties: &[String]) {
+        let status = std::process::Command::new("dotnet")
+            .arg("build")
+            .arg(project)
+            .args(["-nodeReuse:false", "-p:UseSharedCompilation=false"])
+            .args(properties)
+            .status()
+            .unwrap();
+        assert!(
+            status.success(),
+            "dotnet build {} failed",
+            project.display()
+        );
+    }
+
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap();
+    let managed = workspace.join("dotnet/Acacia");
+    dotnet_build(&managed.join("Engine/Acacia.Engine.csproj"), &[]);
+    dotnet_build(
+        &managed.join("SourceGenerator/Acacia.SourceGenerator.csproj"),
+        &[],
+    );
+    let output = workspace.join("target/dotnet/bin");
+    let paths = EnginePaths {
+        engine_dll: output.join("Acacia.Engine/Debug/net10.0/Acacia.Engine.dll"),
+        source_generator_dll: Some(
+            output.join("Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll"),
+        ),
+        weaver_dll: None,
+        editor_dll: None,
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("bus-build");
+    create_project_with_packages(
+        &project,
+        "bus-build",
+        PackageScaffoldOptions {
+            engine_packages: ["acacia-rendering3d", "acacia-audio", "acacia-script-cs"]
+                .iter()
+                .map(|package| package.to_string())
+                .collect(),
+            skip_git_init: true,
+            engine_paths: Some(&paths),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    let scripts = project.join("assets/scripts/csharp");
+    std::fs::write(
+        scripts.join("BusUse.cs"),
+        "namespace BusBuild;\n\npublic static class BusUse\n{\n    public static readonly Acacia.Engine.AudioBusId Music = ProjectAudioBuses.Music;\n}\n",
+    )
+    .unwrap();
+    let generated = dir.path().join("generated");
+    dotnet_build(
+        &scripts.join("BusBuild.csproj"),
+        &[
+            "-p:EmitCompilerGeneratedFiles=true".to_string(),
+            format!(
+                "-p:CompilerGeneratedFilesOutputPath={}",
+                generated.display()
+            ),
+        ],
+    );
+
+    let constants = std::fs::read_to_string(generated.join(
+        "Acacia.SourceGenerator/Acacia.SourceGenerator.AudioBusesGenerator/ProjectAudioBuses.g.cs",
+    ))
+    .unwrap();
+    for constant in [
+        "Master => new(0u)",
+        "Music => new(1u)",
+        "Sfx => new(2u)",
+        "Voice => new(3u)",
+        "Ui => new(4u)",
+    ] {
+        assert!(constants.contains(constant), "{constant} in {constants}");
+    }
+}
+
 #[test]
 fn scaffolded_audio_projects_carry_the_default_bus_graph() {
     let dir = tempfile::tempdir().unwrap();
@@ -150,13 +241,15 @@ fn scaffolded_audio_projects_carry_the_default_bus_graph() {
         &["acacia-rendering3d", "acacia-audio", "acacia-script-cs"],
     );
 
-    // The bus surface is compiled from this file by a Roslyn generator, so the
-    // scaffold's job ends at writing a graph the generator can read.
-    let content =
-        std::fs::read_to_string(project_path.join("settings/project/audio_mixer.toml")).unwrap();
-    assert!(content.contains("name = \"Master\""));
-    assert!(content.contains("id = 1"));
-    assert!(content.contains("name = \"SFX\""));
+    // The bus surface is compiled from the typed settings by a Roslyn generator,
+    // so the scaffold's job ends at writing one document both can read.
+    let content = std::fs::read_to_string(project_path.join(PROJECT_AUDIO_MIXER_CONFIG)).unwrap();
+    assert!(content.starts_with("type = \"AudioMixerSettings\""));
+    assert!(!content.contains("name = \"Master\""));
+    assert!(content.contains("name = \"Music\"\nid = 1"));
+    assert!(content.contains("name = \"SFX\"\nid = 2"));
+    assert!(content.contains("name = \"Voice\"\nid = 3"));
+    assert!(content.contains("name = \"UI\"\nid = 4"));
 }
 
 #[test]

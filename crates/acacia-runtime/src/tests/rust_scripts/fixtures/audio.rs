@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_audio::{
-    AudioClip, AudioClock, AudioConfig, AudioEvents, AudioMixer, AudioNotice, AudioState,
-    BeatClock, BusId, DspEffectConfig, PlayOptions,
+    AudioClip, AudioClock, AudioConfig, AudioDevices, AudioEvents, AudioInput, AudioMixer,
+    AudioNotice, AudioState, BeatClock, BusId, DspEffectConfig, PlayOptions,
 };
 use acacia_script_rs::{ScriptCtx, Update, script};
 
@@ -11,8 +11,8 @@ static BEATS: AtomicUsize = AtomicUsize::new(0);
 static STARTS: AtomicUsize = AtomicUsize::new(0);
 
 #[script(access(
-    resource_write(AudioState, AudioMixer),
-    resource_read(AudioEvents, BeatClock, AudioClock, AudioConfig),
+    resource_write(AudioState, AudioMixer, AudioInput),
+    resource_read(AudioEvents, BeatClock, AudioClock, AudioConfig, AudioDevices),
     event_read(AudioNotice)
 ))]
 #[derive(Default, Clone)]
@@ -39,6 +39,11 @@ impl Update for AudioProbe {
         assert!(cx.resource::<BeatClock>().is_some());
         assert!(cx.resource::<AudioClock>().is_some());
         assert!(cx.resource::<AudioConfig>().is_some());
+        assert!(cx.resource::<AudioDevices>().is_some());
+        {
+            let mut input = cx.resource_mut::<AudioInput>().expect("host audio input");
+            input.close_all();
+        }
         {
             let mut audio = cx.resource_mut::<AudioState>().expect("host audio state");
             let clip = AudioClip::buffered(Arc::from([0.5; 16]), 48_000, 1, 16, 0.0);

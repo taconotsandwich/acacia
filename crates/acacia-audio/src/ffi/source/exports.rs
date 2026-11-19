@@ -1,9 +1,12 @@
 use crate::AudioState;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode};
+use acacia_scripting_core::{
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
+    FfiAudioMixMatrix, FfiAudioPreset, FfiAudioSource, FfiEntity, StatusCode,
+};
 
-use crate::ffi::FfiAudioPlayOptions;
+use crate::ffi::{FfiAudioPlayOptions, event, status_from_audio_error};
 
 #[cfg(feature = "dimension-2d")]
 use super::AudioSource2DDomain;
@@ -24,15 +27,32 @@ pub extern "C" fn acacia_audio_source3d_add(entity: FfiEntity) -> StatusCode {
 /// # Safety
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
-/// `spatializer_len` is 0.
+/// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
+/// or point to readable storage for their declared counts. `markers_ptr`
+/// points to `markers_len` readable floats, or `markers_len` is 0.
+/// A non-null `concurrency` has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
+/// A non-null `mix_matrix` has gains that are null or point to
+/// `gain_count` readable floats.
+/// `curve_ptr` points to `curve_len` readable attenuation points, or
+/// `curve_len` is 0.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_source3d_play(
     entity: FfiEntity,
     asset_handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
+    preset: In<'_, FfiAudioPreset>,
+    markers_ptr: *const f32,
+    markers_len: u32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
+    mix_matrix: In<'_, FfiAudioMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -41,11 +61,45 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
         Ok(bytes) => bytes,
         Err(err) => return report("spatializer_ptr", err),
     };
+    // SAFETY: C# passes the preset's arrays as this export's contract states.
+    let preset = match unsafe { crate::ffi::preset::optional(preset) } {
+        Ok(preset) => preset,
+        Err(status) => return status,
+    };
+    // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
+    // zero length.
+    let markers = match unsafe { crate::ffi::marker_positions(markers_ptr, markers_len) } {
+        Ok(markers) => markers,
+        Err(status) => return status,
+    };
+    // SAFETY: C# passes the concurrency groups as this export's contract
+    // states.
+    let concurrency = match unsafe { event::concurrency::resolve_options(concurrency) } {
+        Ok(concurrency) => concurrency,
+        Err(error) => return status_from_audio_error(error),
+    };
+    // SAFETY: C# passes the matrix gains as this export's contract states.
+    let mix_matrix = match unsafe { crate::ffi::channels::resolve_matrix(mix_matrix) } {
+        Ok(matrix) => matrix,
+        Err(error) => return status_from_audio_error(error),
+    };
+    // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
+    // zero length.
+    let curve = match unsafe { crate::ffi::attenuation::curve(curve_ptr, curve_len) } {
+        Ok(curve) => curve,
+        Err(status) => return status,
+    };
     audio_source_play::<AudioSource3DDomain>(
         entity,
         asset_handle,
         options,
         spatializer,
+        preset,
+        markers,
+        concurrency,
+        mix_matrix,
+        ambisonic,
+        curve,
         out_voice_id,
     )
 }
@@ -129,15 +183,32 @@ pub extern "C" fn acacia_audio_source2d_add(entity: FfiEntity) -> StatusCode {
 /// # Safety
 ///
 /// `spatializer_ptr` points to `spatializer_len` readable bytes, or
-/// `spatializer_len` is 0.
+/// `spatializer_len` is 0. A non-null `preset` has nested arrays that are null
+/// or point to readable storage for their declared counts. `markers_ptr`
+/// points to `markers_len` readable floats, or `markers_len` is 0.
+/// A non-null `concurrency` has a group array that is null or points to
+/// `group_count` readable groups, each naming `length` readable bytes.
+/// A non-null `mix_matrix` has gains that are null or point to
+/// `gain_count` readable floats.
+/// `curve_ptr` points to `curve_len` readable attenuation points, or
+/// `curve_len` is 0.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_source2d_play(
     entity: FfiEntity,
     asset_handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
+    preset: In<'_, FfiAudioPreset>,
+    markers_ptr: *const f32,
+    markers_len: u32,
+    concurrency: In<'_, FfiAudioConcurrencyOptions>,
+    mix_matrix: In<'_, FfiAudioMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -146,11 +217,45 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
         Ok(bytes) => bytes,
         Err(err) => return report("spatializer_ptr", err),
     };
+    // SAFETY: C# passes the preset's arrays as this export's contract states.
+    let preset = match unsafe { crate::ffi::preset::optional(preset) } {
+        Ok(preset) => preset,
+        Err(status) => return status,
+    };
+    // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
+    // zero length.
+    let markers = match unsafe { crate::ffi::marker_positions(markers_ptr, markers_len) } {
+        Ok(markers) => markers,
+        Err(status) => return status,
+    };
+    // SAFETY: C# passes the concurrency groups as this export's contract
+    // states.
+    let concurrency = match unsafe { event::concurrency::resolve_options(concurrency) } {
+        Ok(concurrency) => concurrency,
+        Err(error) => return status_from_audio_error(error),
+    };
+    // SAFETY: C# passes the matrix gains as this export's contract states.
+    let mix_matrix = match unsafe { crate::ffi::channels::resolve_matrix(mix_matrix) } {
+        Ok(matrix) => matrix,
+        Err(error) => return status_from_audio_error(error),
+    };
+    // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
+    // zero length.
+    let curve = match unsafe { crate::ffi::attenuation::curve(curve_ptr, curve_len) } {
+        Ok(curve) => curve,
+        Err(status) => return status,
+    };
     audio_source_play::<AudioSource2DDomain>(
         entity,
         asset_handle,
         options,
         spatializer,
+        preset,
+        markers,
+        concurrency,
+        mix_matrix,
+        ambisonic,
+        curve,
         out_voice_id,
     )
 }

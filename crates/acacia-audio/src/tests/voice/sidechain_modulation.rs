@@ -1,0 +1,366 @@
+use crate::*;
+use std::sync::Arc;
+
+fn source(invert: bool) -> ModulatorSource {
+    ModulatorSource::Sidechain {
+        key_bus: BusId(9),
+        attack: 0.0,
+        release: 0.0,
+        floor_db: -20.0,
+        ceiling_db: 0.0,
+        min: 0.0,
+        max: 1.0,
+        invert,
+    }
+}
+
+struct Harness {
+    audio: AudioState,
+    engine: MixerEngine,
+    receiver: crossbeam_channel::Receiver<AudioCommand>,
+    voice: VoiceId,
+    key: VoiceId,
+}
+
+impl Harness {
+    fn new(mut options: PlayOptions, signal: &[f32]) -> Self {
+        let config = AudioConfig {
+            mix_layout: Some(crate::SpeakerLayout::mono()),
+            sample_rate: 1000,
+            buffer_size: 64,
+            buses: vec![
+                BusConfig {
+                    name: "Silent".into(),
+                    id: Some(41),
+                    volume_db: -80.0,
+                    ..Default::default()
+                },
+                BusConfig {
+                    name: "Silent/Key".into(),
+                    id: Some(9),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let (sender, receiver) = crossbeam_channel::bounded(32);
+        let mut audio = AudioState::new(sender, &config);
+        let engine = MixerEngine::new_from_config(&config);
+        assert_eq!(audio.modulation_latency_frames(), 64);
+        let clip = AudioClip::buffered(
+            Arc::from(signal),
+            1000,
+            1,
+            signal.len() as u64,
+            signal.len() as f64 / 1000.0,
+        );
+        options.looping = true;
+        let voice = audio.play(&clip, &options).unwrap();
+        let pulses: Vec<f32> = (0..19).map(|i| f32::from(i == 13)).collect();
+        let clip = AudioClip::buffered(Arc::from(pulses), 1000, 1, 19, 0.019);
+        // Create the key after the target, so evaluation cannot rely on voice order.
+        let key = audio
+            .play(
+                &clip,
+                &PlayOptions {
+                    bus: BusId(9),
+                    looping: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        Self {
+            audio,
+            engine,
+            receiver,
+            voice,
+            key,
+        }
+    }
+
+    fn render(&mut self, output: &mut [f32]) {
+        while let Ok(command) = self.receiver.try_recv() {
+            self.engine.apply_command(command).unwrap();
+        }
+        let memory = crate::test_allocation::measure_memory_operations(|| {
+            self.engine.render(output, output.len(), 1, 1000);
+            self.engine.advance_clock(output.len() as u64);
+        });
+        assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+    }
+}
+
+fn options(target: ModulationTarget, source: ModulatorSource) -> PlayOptions {
+    PlayOptions {
+        preset: Some(AudioPreset {
+            modulators: vec![Some(Modulator {
+                target,
+                source,
+                combination: if matches!(target, ModulationTarget::EffectParameter { .. }) {
+                    ModulationCombination::Add
+                } else {
+                    ModulationCombination::Multiply
+                },
+            })],
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn sidechain_volume_tracks_key_samples_with_fixed_latency_across_callback_sizes() {
+    for invert in [false, true] {
+        for chunk in [1, 3, 64, 512, 1200] {
+            let mut h = Harness::new(options(ModulationTarget::Volume, source(invert)), &[0.1; 4]);
+            let mut output = [0.0; 1200];
+            for block in output.chunks_mut(chunk) {
+                h.render(block);
+            }
+            for (frame, sample) in output.iter().enumerate() {
+                let pulse = frame >= 64 && (frame - 64) % 19 == 13;
+                assert!(
+                    (*sample - if pulse != invert { 0.1 } else { 0.0 }).abs() < 1e-6,
+                    "frame {frame}, chunk {chunk}: {sample}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn downstream_self_keys_use_fixed_delay_without_render_order_dependence() {
+    let render = |chunk| {
+        let source = ModulatorSource::Sidechain {
+            key_bus: BusId(0),
+            attack: 0.0,
+            release: 0.0,
+            floor_db: -20.0,
+            ceiling_db: 0.0,
+            min: 0.5,
+            max: 1.0,
+            invert: false,
+        };
+        let mut h = Harness::new(options(ModulationTarget::Volume, source), &[1.0; 4]);
+        let mut output = [0.0; 512];
+        for block in output.chunks_mut(chunk) {
+            h.render(block);
+        }
+        assert_eq!(&output[..64], &[0.5; 64]);
+        let second = 0.5 + 0.5 * ((20.0 * 0.5_f32.log10() + 20.0) / 20.0);
+        assert!(
+            output[64..128]
+                .iter()
+                .all(|value| (*value - second).abs() < 1e-6)
+        );
+        assert!(
+            output
+                .iter()
+                .all(|value| value.is_finite() && (0.5..=1.0).contains(value))
+        );
+        output
+    };
+    let expected = render(1);
+    for chunk in [3, 64, 512] {
+        assert_eq!(render(chunk), expected);
+    }
+}
+
+#[test]
+fn sidechain_history_invalidates_old_samples_on_clock_gaps_and_resize() {
+    let mut history = crate::mixer::sidechain::SidechainHistory::default();
+    assert_eq!(history.delayed(0), 0.0);
+    history
+        .prepare(4, 1, &crate::AudioMemory::default())
+        .unwrap();
+    history.record(&[1.0, 2.0, 3.0, 4.0], 1, 0);
+    assert_eq!(
+        (0..8)
+            .map(|sample| history.delayed(sample))
+            .collect::<Vec<_>>(),
+        [0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0]
+    );
+    history.record(&[5.0, 6.0], 1, 4);
+    assert_eq!(
+        (4..10)
+            .map(|sample| history.delayed(sample))
+            .collect::<Vec<_>>(),
+        [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    );
+    history.record(&[9.0], 1, 100);
+    assert_eq!(history.delayed(103), 0.0);
+    assert_eq!(history.delayed(104), 9.0);
+    history
+        .prepare(8, 2, &crate::AudioMemory::default())
+        .unwrap();
+    assert_eq!(history.delayed(108), 0.0);
+    history.record(&[f32::MAX, -f32::MAX], 2, 101);
+    assert_eq!(history.delayed(109), f32::MAX);
+    history.reset();
+    assert_eq!(history.delayed(109), 0.0);
+}
+
+#[test]
+fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
+    for send in [false, true] {
+        for chunk in [1, 3, 64, 512] {
+            let target = if send {
+                ModulationTarget::SendLevel {
+                    bus: BusId(0),
+                    tap: SendTap::PreFader,
+                }
+            } else {
+                ModulationTarget::EffectParameter {
+                    slot: 0,
+                    kind: DspEffectKind::Gain,
+                    index: 0,
+                    amount: -20.0,
+                }
+            };
+            let mut options = options(target, source(false));
+            if send {
+                options.bus = BusId(41);
+                options.preset.as_mut().unwrap().sends = vec![VoiceSend {
+                    bus: BusId(0),
+                    tap: SendTap::PreFader,
+                    level: 0.5,
+                }];
+            } else {
+                options.preset.as_mut().unwrap().effects =
+                    vec![DspEffectConfig::Gain { gain_db: 0.0 }.into()];
+            }
+            let mut h = Harness::new(options, &[0.1; 4]);
+            let mut output = [0.0; 512];
+            for block in output.chunks_mut(chunk) {
+                h.render(block);
+            }
+            for (frame, sample) in output.iter().enumerate() {
+                let pulse = frame >= 64 && (frame - 64) % 19 == 13;
+                let expected = if send {
+                    if pulse { 0.05 } else { 0.0 }
+                } else if pulse {
+                    0.01
+                } else {
+                    0.1
+                };
+                assert!(
+                    (*sample - expected).abs() < 1e-6,
+                    "frame {frame}: {sample} != {expected}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn sidechain_pitch_envelope_has_identical_audio_and_progress_across_callbacks() {
+    let render = |chunk| {
+        let source = ModulatorSource::Sidechain {
+            key_bus: BusId(9),
+            attack: 0.004,
+            release: 0.02,
+            floor_db: -40.0,
+            ceiling_db: 0.0,
+            min: 0.5,
+            max: 2.0,
+            invert: false,
+        };
+        let signal: Vec<_> = (0..97).map(|i| (i as f32 * 0.03).sin() * 0.1).collect();
+        let mut h = Harness::new(options(ModulationTarget::PlaybackRate, source), &signal);
+        let monitor = h.audio.voice_monitor(h.voice).unwrap();
+        let mut output = [0.0; 1200];
+        for block in output.chunks_mut(chunk) {
+            h.render(block);
+        }
+        (output, monitor.position_seconds())
+    };
+    let expected = render(1);
+    for chunk in [3, 64, 512, 1200] {
+        let actual = render(chunk);
+        for (a, b) in actual.0.iter().zip(expected.0) {
+            assert!((a - b).abs() < 1e-6);
+        }
+        assert!((actual.1 - expected.1).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
+    let source = ModulatorSource::Sidechain {
+        key_bus: BusId(9),
+        attack: 0.0,
+        release: 0.1,
+        floor_db: -20.0,
+        ceiling_db: 0.0,
+        min: 0.0,
+        max: 1.0,
+        invert: false,
+    };
+    let mut h = Harness::new(options(ModulationTarget::Volume, source), &[1.0; 4]);
+    h.render(&mut [0.0; 78]);
+    h.audio.pause(h.voice).unwrap();
+    h.audio.pause(h.key).unwrap();
+    h.render(&mut [0.0; 128]);
+    h.audio.resume(h.voice).unwrap();
+    let mut output = [0.0];
+    h.render(&mut output);
+    assert!(output[0] > 0.9 && output[0] < 1.0);
+    h.audio
+        .set_modulator(
+            h.voice,
+            0,
+            Some(Modulator::volume(ModulatorSource::Sidechain {
+                key_bus: BusId(u32::MAX),
+                attack: 0.0,
+                release: 0.0,
+                floor_db: -20.0,
+                ceiling_db: 0.0,
+                min: 0.25,
+                max: 0.75,
+                invert: false,
+            })),
+        )
+        .unwrap();
+    h.render(&mut output);
+    assert_eq!(output, [0.25]);
+}
+
+#[test]
+fn sidechain_level_mapping_validates_ranges_and_roundtrips() {
+    let mut state = crate::voice::modulation::ModulatorState::new(Modulator::volume(source(false)));
+    for (input, expected) in [
+        (0.0, 0.0),
+        (0.1, 0.0),
+        (10.0_f32.powf(-0.5), 0.5),
+        (1.0, 1.0),
+        (2.0, 1.0),
+    ] {
+        assert!((state.next(1000, input) - expected).abs() < 1e-6);
+    }
+    let encoded = toml::to_string(&Modulator::volume(source(true))).unwrap();
+    let decoded: Modulator = toml::from_str(&encoded).unwrap();
+    assert_eq!(decoded, Modulator::volume(source(true)));
+    for (floor_db, ceiling_db, attack, release) in [
+        (0.0, 0.0, 0.0, 0.0),
+        (-121.0, 0.0, 0.0, 0.0),
+        (-20.0, 25.0, 0.0, 0.0),
+        (f32::NAN, 0.0, 0.0, 0.0),
+        (-20.0, 0.0, -1.0, 0.0),
+        (-20.0, 0.0, 0.0, f32::INFINITY),
+    ] {
+        assert!(
+            Modulator::volume(ModulatorSource::Sidechain {
+                key_bus: BusId(9),
+                attack,
+                release,
+                floor_db,
+                ceiling_db,
+                min: 0.0,
+                max: 1.0,
+                invert: false
+            })
+            .validate()
+            .is_err()
+        );
+    }
+}

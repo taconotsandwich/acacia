@@ -220,8 +220,21 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
 
     match name {
         "FfiBehaviorYield" | "FfiBehaviorState" => Some("acacia-behavior"),
-        "FfiAudioSource" | "FfiAudioBusInfo" | "FfiAudioBusMeter" | "FfiAudioSidechain"
-        | "FfiAudioCone" | "FfiAudioNotice" => Some("acacia-audio"),
+        "FfiAudioSource"
+        | "FfiAudioBusInfo"
+        | "FfiAudioBusMeter"
+        | "FfiAudioSidechain"
+        | "FfiAudioCone"
+        | "FfiAudioNotice"
+        | "FfiAudioDeviceInfo"
+        | "FfiAudioOutputFormat"
+        | "FfiAudioInputFormat"
+        | "FfiAudioInputPosition"
+        | "FfiAudioInputDiagnostics"
+        | "FfiAudioSpectrumSnapshot"
+        | "FfiAudioLoudnessSnapshot"
+        | "FfiAudioCaptureStatus"
+        | "FfiAudioCpuCost" => Some("acacia-audio"),
         "CameraClearMode" => Some("acacia-rendering"),
         "ProjectionType"
         | "CameraRenderType"

@@ -9,11 +9,12 @@ namespace Acacia.Engine.Tests;
 /// once its sound is loaded, at the clip's local time.
 /// </summary>
 /// <remarks>
-/// Engine tests have no live world, so no <see cref="AudioSource3D"/> exists: the binder records
-/// its play and stop calls in place of the component lookup and the <c>SetSound</c>,
-/// <c>Play</c> and per-voice <c>Stop</c> calls, and a test loader registered for
-/// <see cref="AudioClipAsset"/> serves the sounds.
+/// Engine tests have no live world, so no <see cref="AudioSource3D"/> exists: a recording output
+/// stands in for the component lookup and the <c>SetSound</c>, <c>Play</c> and per-voice
+/// <c>Stop</c> calls, and a test loader registered for <see cref="AudioClipAsset"/> serves the
+/// sounds.
 /// </remarks>
+[Collection("ContinuationScheduler")]
 public sealed class TimelineAudioTrackBinderTests : IDisposable
 {
     private static readonly AssetId Door = AssetId.Parse("0f8e2d6c-51a4-4b7e-8c3d-9a1b2c3d4e5f");
@@ -28,14 +29,10 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
 
     public TimelineAudioTrackBinderTests()
     {
+        ContinuationScheduler.Clear();
         TimelineRegistry.Reset();
-        TimelineRegistry.Register(BuiltinTrackTypeId.Audio.AsHandle(), () => new AudioTrackBinder(
-            (entity, sound, startTime) =>
-            {
-                _starts.Add((entity, sound.Id, startTime));
-                return new AudioVoice((uint)_starts.Count);
-            },
-            (voice, fadeSeconds) => { _stops.Add(fadeSeconds); _stoppedVoices.Add(voice); }, _ => { }));
+        var output = new RecordingOutput(_starts, _stops, _stoppedVoices);
+        TimelineRegistry.Register(BuiltinTrackTypeId.Audio.AsHandle(), () => new AudioTrackBinder(output));
         Assets.RegisterLoader(_loader);
     }
 
@@ -43,6 +40,7 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     {
         Assets.UnregisterLoader<AudioClipAsset>();
         TimelineRegistry.ResetForPlayExit();
+        ContinuationScheduler.Clear();
     }
 
     [Fact]
@@ -229,8 +227,36 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     private static TimelineAudioClip Cue(string id, float start, AssetId sound, float duration = 1f) =>
         new(new TimelineClipId(id), start, duration, AssetRef<AudioClipAsset>.From(sound)) { FadeOutSeconds = 0.5f };
 
+    /// <summary>Records each start and numbers its voice in start order.</summary>
+    private sealed class RecordingOutput(
+        List<(EntityRef Entity, AssetId Sound, float StartTime)> starts,
+        List<float> stops,
+        List<AudioVoice> stoppedVoices) : ITimelineAudioOutput
+    {
+        public void Validate(EntityRef target) { }
+
+        public ITimelineAudioVoice Start(EntityRef target, AudioClipAsset sound, in AudioPlayOptions options)
+        {
+            starts.Add((target, sound.Id, options.StartTime ?? 0f));
+            return new RecordedVoice(new AudioVoice((uint)starts.Count), stops, stoppedVoices);
+        }
+    }
+
+    private sealed class RecordedVoice(AudioVoice voice, List<float> stops, List<AudioVoice> stoppedVoices)
+        : ITimelineAudioVoice
+    {
+        public void Pause() { }
+        public void Resume() { }
+
+        public void Stop(float fadeSeconds)
+        {
+            stops.Add(fadeSeconds);
+            stoppedVoices.Add(voice);
+        }
+    }
+
     /// <summary>Serves sounds that are loaded unless held or failed, and logs loads and releases.</summary>
-    private sealed class SoundLoader : IAssetLoader<AudioClipAsset>
+    internal sealed class SoundLoader : IAssetLoader<AudioClipAsset>
     {
         private readonly Dictionary<AssetId, (AssetState State, string Error)> _notLoaded = new();
         private ulong _nextHandle;

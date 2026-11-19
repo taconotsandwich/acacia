@@ -1,0 +1,45 @@
+using System.Numerics;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public class AudioOscillatorTests
+{
+    [Fact]
+    public void InvalidOscillatorsAreRejectedBeforeNativeCalls()
+    {
+        var voice = new AudioVoice(42);
+        foreach (AudioOscillatorOptions options in new[] {
+            new AudioOscillatorOptions { Frequency = 0 },
+            new AudioOscillatorOptions { Frequency = -1 },
+            new AudioOscillatorOptions { Frequency = double.NaN },
+            new AudioOscillatorOptions { Frequency = double.PositiveInfinity },
+            new AudioOscillatorOptions { Waveform = (AudioWaveform)5 },
+        })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayOscillator(options));
+            Assert.Throws<ArgumentOutOfRangeException>(() => voice.Oscillator = options);
+        }
+        Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { Loop = true }));
+        Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { StartTime = 1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayOscillatorAt2D(new(), new Vector2(float.NaN, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayOscillatorAt3D(new(), new Vector3(0, 0, float.PositiveInfinity)));
+        foreach (double phase in new[] { -0.1, 1, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>(() => voice.ResetOscillatorPhase(phase));
+    }
+
+    [Fact]
+    public void LiveOscillatorsRequireAnAudioWorld()
+    {
+        Assert.Throws<InvalidOperationException>(() => Audio.PlayOscillator());
+        Assert.Throws<InvalidOperationException>(() => Audio.PlayOscillatorAt2D(new(), Vector2.Zero));
+        Assert.Throws<InvalidOperationException>(() => Audio.PlayOscillatorAt3D(new(), Vector3.Zero));
+        var voice = new AudioVoice(42);
+        Assert.Throws<InvalidOperationException>(() => voice.Oscillator);
+        Assert.Throws<InvalidOperationException>(() => voice.Oscillator = new AudioOscillatorOptions());
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).Oscillator);
+        Assert.Throws<InvalidOperationException>(() => voice.ResetOscillatorPhase());
+        Assert.Throws<InvalidOperationException>(() => voice.ResetOscillatorPhase(0.25));
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).ResetOscillatorPhase());
+    }
+}

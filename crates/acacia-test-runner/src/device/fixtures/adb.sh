@@ -23,7 +23,19 @@ uninstall)
     fi
     rm -f "$DEVICE_FIXTURE/installed"
     ;;
-shell) exit 0 ;;
+shell)
+    if [ "$2" = pm ]; then
+        test -e "$DEVICE_FIXTURE/installed" || exit 3
+        test "$3 $4 $5" = 'grant org.acacia.fixture.acaciatests android.permission.RECORD_AUDIO' || exit 4
+        touch "$DEVICE_FIXTURE/permission"
+        touch "$DEVICE_FIXTURE/trigger"
+        if [ "$DEVICE_MODE" = android-permission-denied ]; then
+            printf 'injected permission denial' >&2
+            exit 17
+        fi
+        sleep 30
+    fi
+    ;;
 forward)
     case "$2" in
     --list) cat "$DEVICE_FIXTURE/forwards" ;;

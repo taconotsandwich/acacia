@@ -119,6 +119,7 @@ fn discover_image(
     let mut backend = WorkerClient::spawn(
         image,
         None,
+        false,
         timeout,
         Arc::clone(&canceled),
         Instant::now() + timeout,

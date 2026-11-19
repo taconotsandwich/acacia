@@ -3,6 +3,7 @@
 //! all read it, so a field the runtime does not read cannot be authored.
 
 use super::super::curve_keys::CurveValueKind;
+use super::descriptor::timeline_track_is_registered;
 
 const EASES: &[&str] = &[
     "Linear",
@@ -216,6 +217,21 @@ const fn event(clip: &'static [FieldRule]) -> TrackSchema {
 }
 
 pub(super) fn track_schema(type_name: &str) -> TrackSchema {
+    let schema = builtin_track_schema(type_name);
+    // A registered track: its descriptor holds what its clips carry, in place of
+    // any fields a built-in track of that name has.
+    if timeline_track_is_registered(type_name) {
+        return TrackSchema {
+            clip: &[],
+            curve: false,
+            kind: None,
+            ..schema
+        };
+    }
+    schema
+}
+
+fn builtin_track_schema(type_name: &str) -> TrackSchema {
     use CurveValueKind::{Float, Vector};
     use TrackTarget::{AnyNode, Nodes2D, Nodes3D};
     match type_name {

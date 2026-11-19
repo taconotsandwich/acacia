@@ -1,24 +1,58 @@
 use super::*;
 
-#[derive(Default)]
 pub(crate) struct PlaybackBatch {
-    publications: Vec<Publication>,
-    streams: Vec<crate::voice::stream::playback::StreamPlayback>,
+    publications: DspVec<Publication>,
+    streams: DspVec<crate::voice::stream::playback::StreamPlayback>,
+}
+
+impl Default for PlaybackBatch {
+    fn default() -> Self {
+        Self {
+            publications: DspVec::retaining_capacity(),
+            streams: DspVec::retaining_capacity(),
+        }
+    }
 }
 
 impl DeliveryQueue {
+    pub(crate) fn recycle(&self, batch: &mut PlaybackBatch) {
+        batch.finish();
+        reuse(
+            &mut self
+                .0
+                .publications
+                .lock()
+                .expect("audio publication recycling"),
+            &mut batch.publications,
+        );
+        reuse(
+            &mut self.0.streams.lock().expect("stream playback recycling"),
+            &mut batch.streams,
+        );
+    }
+
     pub(crate) fn take(&self, batch: &mut PlaybackBatch) {
         batch.finish();
-        batch.publications.append(
+        std::mem::swap(
+            &mut batch.publications,
             &mut self
                 .0
                 .publications
                 .lock()
                 .expect("audio publication staging"),
         );
-        batch
-            .streams
-            .append(&mut self.0.streams.lock().expect("stream playback staging"));
+        std::mem::swap(
+            &mut batch.streams,
+            &mut self.0.streams.lock().expect("stream playback staging"),
+        );
+    }
+}
+
+fn reuse<T>(pending: &mut DspVec<T>, recycled: &mut DspVec<T>) {
+    assert!(recycled.is_empty());
+    if recycled.capacity() > pending.capacity() {
+        recycled.extend_reserved(pending.drain());
+        std::mem::swap(pending, recycled);
     }
 }
 
@@ -67,7 +101,7 @@ impl PlaybackBatch {
     /// Runs when the producer recycles a block, or when the output owner drops
     /// it. Only markers for copied PCM are delivered; stale PCM has no progress.
     pub(crate) fn finish(&mut self) {
-        for publication in self.publications.drain(..) {
+        for publication in self.publications.drain() {
             match publication {
                 Publication::Progress {
                     monitor,

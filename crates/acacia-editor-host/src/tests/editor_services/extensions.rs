@@ -86,6 +86,55 @@ fn replacement_removes_previous_routes_and_conflicting_ids_are_rejected() {
 }
 
 #[test]
+fn an_asset_opens_in_the_lowest_ordered_window_declaring_its_data_type_and_extension() {
+    use crate::managed_editor::EditorWindowDeclaration;
+    use acacia_editor::state::AssetEntry;
+    use acacia_script_manifest::editor::EditorWindowOpens;
+    let window = |id: &str, data_type: &str, extension: &str, order: i32| EditorWindowDeclaration {
+        id: id.into(),
+        title: id.into(),
+        category: "Test".into(),
+        default_dock_area: "Right".into(),
+        instances: Default::default(),
+        opens: vec![EditorWindowOpens {
+            data_type: data_type.into(),
+            extension: extension.into(),
+            order,
+        }],
+    };
+    let services =
+        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            ManagedEditorDeclarations {
+                windows: vec![
+                    window("later", "Palette", "acaciadata", 2),
+                    window("first", "Palette", "acaciadata", 1),
+                    window("tied", "Palette", "acaciadata", 1),
+                    window("other-extension", "Palette", "palette", 0),
+                    window("other-type", "Other", "acaciadata", 0),
+                ],
+                ..Default::default()
+            },
+            ExtensionProvider::Rust,
+        ))
+        .unwrap();
+    let asset = AssetEntry::new(
+        "id",
+        "palette.acaciadata",
+        "data",
+        "assets/palette.acaciadata",
+    );
+    assert_eq!(services.window_opening_asset(&asset), None);
+    assert_eq!(
+        services
+            .window_opening_asset(&asset.with_data_type_name("Palette"))
+            .as_deref(),
+        Some("first")
+    );
+}
+
+#[test]
 fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
     use crate::managed_editor::EditorWindowDeclaration;
     let services =
@@ -99,6 +148,7 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
                     category: "Test".into(),
                     default_dock_area: "Right".into(),
                     instances: Default::default(),
+                    opens: vec![],
                 }],
                 ..Default::default()
             },

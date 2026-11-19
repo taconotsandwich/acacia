@@ -7,13 +7,13 @@ use crate::{
     Placement, VoiceId,
 };
 use acacia_ecs::Active;
-use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands;
+use acacia_scripting_core::{FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiEntity};
 use glam::Vec3;
 
 use crate::ffi::{
@@ -33,11 +33,12 @@ pub(super) trait AudioSourceFfiDomain {
     const COMPONENT_NAME: &'static str;
     const REGISTERED_NAME: &'static str;
     const OVERLAY_KEY: &'static str;
+    const CURVE_KEY: &'static str;
     const DOMAIN: AudioSourceDomain;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3;
-    fn forward(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3;
-    fn placement(position: Vec3) -> Placement;
+    fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat;
+    fn placement(entity: acacia_core::Entity) -> Placement;
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -50,6 +51,7 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
     const COMPONENT_NAME: &'static str = "AudioSource3D";
     const REGISTERED_NAME: &'static str = "AudioSource3D";
     const OVERLAY_KEY: &'static str = AUDIO_SOURCE3D_KEY;
+    const CURVE_KEY: &'static str = "acacia.audio_source3d.attenuation";
     const DOMAIN: AudioSourceDomain = AudioSourceDomain::Source3D;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
@@ -58,14 +60,14 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
             .map_or(Vec3::ZERO, |transform| transform.position)
     }
 
-    fn forward(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
+    fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat {
         world
             .get_component::<acacia_ecs::GlobalTransform3D>(entity)
-            .map_or(Vec3::Z, |transform| transform.rotation * Vec3::Z)
+            .map_or(glam::Quat::IDENTITY, |transform| transform.rotation)
     }
 
-    fn placement(position: Vec3) -> Placement {
-        Placement::At3D(position)
+    fn placement(entity: acacia_core::Entity) -> Placement {
+        Placement::Attached3D(entity)
     }
 }
 
@@ -79,6 +81,7 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
     const COMPONENT_NAME: &'static str = "AudioSource2D";
     const REGISTERED_NAME: &'static str = "AudioSource2D";
     const OVERLAY_KEY: &'static str = AUDIO_SOURCE2D_KEY;
+    const CURVE_KEY: &'static str = "acacia.audio_source2d.attenuation";
     const DOMAIN: AudioSourceDomain = AudioSourceDomain::Source2D;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
@@ -89,16 +92,16 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
             })
     }
 
-    fn forward(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
+    fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat {
         world
             .get_component::<acacia_ecs::GlobalTransform2D>(entity)
-            .map_or(Vec3::Y, |transform| {
-                Vec3::new(-transform.rotation.sin(), transform.rotation.cos(), 0.0)
+            .map_or(glam::Quat::IDENTITY, |transform| {
+                glam::Quat::from_rotation_z(transform.rotation)
             })
     }
 
-    fn placement(position: Vec3) -> Placement {
-        Placement::At2D(glam::Vec2::new(position.x, position.y))
+    fn placement(entity: acacia_core::Entity) -> Placement {
+        Placement::Attached2D(entity)
     }
 }
 
@@ -132,11 +135,18 @@ pub(super) fn audio_source_add<D: AudioSourceFfiDomain>(entity: FfiEntity) -> St
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
     asset_handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
+    preset: Option<crate::ffi::preset::PresetInput<'_>>,
+    markers: &[f32],
+    concurrency: crate::ConcurrencyOptions,
+    mix_matrix: Option<crate::ChannelMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve: &[FfiAudioAttenuationPoint],
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -150,8 +160,8 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             return StatusCode::EntityDead;
         }
 
-        let mut component_defaults = match world.get_component::<D::Component>(e) {
-            Some(component) => component.settings().clone(),
+        let component = match world.get_component::<D::Component>(e) {
+            Some(component) => component,
             None => {
                 set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));
                 return StatusCode::ComponentNotFound;
@@ -166,9 +176,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             ));
             return StatusCode::InvalidArgument;
         }
-        if let Some(data) = script_commands::overlay_get_value(e, D::OVERLAY_KEY) {
-            super::data::apply_source_data(&mut component_defaults, data);
-        }
+        let component_defaults = component.settings();
         let clip = if asset_handle == 0 {
             let Some(sound) = component_defaults.sound.as_ref() else {
                 set_last_error(&format!("{} has no sound assigned", D::COMPONENT_NAME));
@@ -189,24 +197,39 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             }
         };
         let position = D::position(world, e);
-        let mut resolved =
-            match resolve_play_options(options, spatializer, Some(&component_defaults), true) {
-                Ok(options) => options,
-                Err(error) => return status_from_audio_error(error),
-            };
-        resolved.placement = Some(D::placement(position));
-        if let Some(cone) = &mut resolved.cone {
-            cone.forward = D::forward(world, e);
+        let rotation = D::rotation(world, e);
+        let mut resolved = match resolve_play_options(
+            options,
+            spatializer,
+            preset,
+            markers,
+            concurrency,
+            mix_matrix,
+            ambisonic,
+            curve,
+            Some(crate::ffi::options::SourceDefaults {
+                settings: component_defaults,
+                overlay: script_commands::overlay_get_value(e, D::OVERLAY_KEY),
+                curve: script_commands::overlay_get_value(e, D::CURVE_KEY),
+            }),
+            true,
+            &world.resource::<AudioState>().memory(),
+        ) {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
+        resolved.placement = Some(D::placement(e));
+        drop(component);
+        if let Err(error) = world.resource_mut::<AudioState>().observe_source_pose(
+            source_key::<D>(e),
+            position,
+            rotation,
+        ) {
+            return status_from_audio_error(error);
         }
 
         match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
-                world
-                    .resource_mut::<AudioState>()
-                    .tracked_audio_sources
-                    .entry(source_key::<D>(e))
-                    .or_default()
-                    .push(voice_id);
                 if let Some(component) = world.get_component_mut::<D::Component>(e) {
                     component.settings_mut().instances.push(voice_id);
                 }

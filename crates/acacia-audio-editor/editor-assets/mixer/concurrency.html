@@ -1,0 +1,78 @@
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+      #audio-mixer-concurrency { width: 100%; height: 100%; display: flex; flex-direction: column; }
+      #audio-doc-chrome { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .mixer-body { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; gap: 8px; }
+      .mixer-controls { display: flex; flex-direction: column; width: 600px; flex-shrink: 0; overflow-y: auto; }
+      .mixer-results { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; overflow-y: auto; }
+      .mixer-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .mixer-row input { width: 90px; }
+      .mixer-results label { flex-shrink: 0; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-mixer-concurrency">
+      <div id="audio-doc-chrome">
+        <label id="audio-doc-title"></label>
+        <label id="audio-doc-status"></label>
+        <button id="audio-doc-save">Save</button>
+        <button id="audio-doc-reload">Reload</button>
+        <button id="audio-doc-undo">Undo</button>
+        <button id="audio-doc-redo">Redo</button>
+        <style>#audio-doc-panels { width: 160px; height: 22px; flex-shrink: 0; padding: 3px 18px 0 7px; border-width: 1px; border-color: #505050; font-size: 12px; } #audio-doc-panels > context-menu { display: flex; flex-direction: column; width: 160px; max-height: 320px; overflow-y: auto; padding: 2px 0; border-width: 1px; border-color: #343434; background-color: #0c0c0c; color: #eeeeee; } .audio-doc-panel { height: 22px; flex-shrink: 0; padding: 0 7px; align-content: center; font-size: 12px; } .audio-doc-panel:hover { background-color: #181818; } .audio-doc-panel:selected { background-color: #2b4a73; font-weight: 700; }</style>
+        <ui-template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" data-item-key="$key" data-bind-text="$item.title"></option></ui-template>
+        <select id="audio-doc-panels" data-items="audio-doc-panels" data-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
+        <button id="audio-doc-close">Close</button>
+      </div>
+      <div class="mixer-body">
+        <div class="mixer-controls">
+          <div class="mixer-row">
+            <label>Group</label>
+            <input id="mixer-concurrency-name" />
+            <label>Max Count</label>
+            <input id="mixer-concurrency-max-count" />
+            <label>Rule</label>
+            <input id="mixer-concurrency-rule" />
+          </div>
+          <div class="mixer-row">
+            <label>Limit to Owner</label>
+            <input id="mixer-concurrency-owner" />
+            <label>Retrigger (s)</label>
+            <input id="mixer-concurrency-retrigger" />
+          </div>
+          <div class="mixer-row">
+            <label>Steal Fade (s)</label>
+            <input id="mixer-concurrency-fade" />
+            <label>Fade Shape</label>
+            <input id="mixer-concurrency-shape" />
+          </div>
+          <div class="mixer-row">
+            <label>Duck Scale</label>
+            <input id="mixer-concurrency-duck-scale" />
+            <label>Duck Mode</label>
+            <input id="mixer-concurrency-duck-mode" />
+          </div>
+          <div class="mixer-row">
+            <label>Attack (s)</label>
+            <input id="mixer-concurrency-duck-attack" />
+            <label>Recovery (s)</label>
+            <input id="mixer-concurrency-duck-recovery" />
+            <label>Can Recover</label>
+            <input id="mixer-concurrency-duck-recovers" />
+          </div>
+          <div class="mixer-row">
+            <button id="mixer-concurrency-set">Set Group</button>
+            <button id="mixer-concurrency-remove">Remove Group</button>
+          </div>
+        </div>
+        <div class="mixer-results">
+          <label id="mixer-concurrency-groups"></label>
+          <label id="mixer-concurrency-problems"></label>
+          <label id="audio-doc-diagnostics"></label>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

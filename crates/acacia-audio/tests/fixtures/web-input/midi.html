@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Acacia MIDI acceptance</title>
+<pre id="status">Loading</pre>
+<script type="module">
+import init from "./pkg/acacia_audio_web_input.js";
+import { run } from "./midi-tests.js";
+await init();
+globalThis.runMidiAcceptance = run;
+document.querySelector("#status").textContent = "Ready";
+</script>
+</html>

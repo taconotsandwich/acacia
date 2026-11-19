@@ -1,6 +1,6 @@
 //! Decoding AV1 with rav1d, driven by the byte-source demuxer.
 //!
-//! The decoder pulls one packet at a time and asks for a picture after each,
+//! The decoder feeds one coded unit at a time and asks for a picture after each,
 //! which is the loop dav1d's own tools use: frame threading means a picture
 //! usually becomes available a few packets after the one that produced it, and
 //! draining after every packet would serialise the threads it exists to use.
@@ -13,11 +13,12 @@
 use std::sync::Arc;
 
 use crate::decode::budget::DecodeThreads;
+use crate::decode::container::obu::next_obu;
 use crate::decode::limits;
 use crate::decode::{
     ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor,
-    FramePayload, FrameTimeline, InterruptFlag, SeekLanding, TransferFunction, VideoAudioMetadata,
-    VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
+    FramePayload, FrameTimeline, InterruptFlag, Packet, SeekLanding, TransferFunction,
+    VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -40,8 +41,10 @@ pub(crate) struct Av1Decoder {
     demuxer: Demuxer,
     decoder: NativeDecoder,
     feeding: Feeding,
-    /// A packet rav1d accepted only partly, to be re-offered before any new one.
+    /// A coded unit rav1d accepted only partly, re-offered before any new one.
     has_pending: bool,
+    packet: Option<Packet>,
+    packet_offset: usize,
     width: u32,
     height: u32,
     geometry: DisplayGeometry,
@@ -116,6 +119,8 @@ impl Av1Decoder {
             decoder,
             feeding: Feeding::Packets,
             has_pending: false,
+            packet: None,
+            packet_offset: 0,
             width: track.width,
             height: track.height,
             geometry: track.geometry,
@@ -130,6 +135,9 @@ impl Av1Decoder {
 
     /// Hand rav1d more input, reporting whether any remains after this.
     fn feed(&mut self) -> Result<(), VideoError> {
+        if self.interrupt.is_set() {
+            return Err(VideoError::Interrupted);
+        }
         if self.has_pending {
             match self.decoder.retry() {
                 Ok(()) => self.has_pending = false,
@@ -141,10 +149,22 @@ impl Av1Decoder {
             return Ok(());
         }
 
-        let Some(packet) = self.demuxer.next_video_packet()? else {
+        if self.packet.is_none() {
+            self.packet = self.demuxer.next_video_packet()?;
+            self.packet_offset = 0;
+        }
+        let Some(packet) = &self.packet else {
             self.feeding = Feeding::Draining;
             return Ok(());
         };
+        // A container packet can contain several hidden frames. Handing all
+        // of them to rav1d at once prevents interruption until its next visible
+        // picture. Complete OBUs preserve decoder state across calls while
+        // giving shutdown a boundary between those frames.
+        let remaining = &packet.data[self.packet_offset..];
+        let (_, rest) = next_obu(remaining)
+            .ok_or_else(|| VideoError::Decode("invalid AV1 OBU boundary".into()))?;
+        let end = self.packet_offset + remaining.len() - rest.len();
         // Both travel with the packet rather than being re-derived on the way
         // out: rav1d reorders, so by the time a picture emerges the packet it
         // came from is several packets back and a variable-frame-rate clip's
@@ -155,10 +175,17 @@ impl Av1Decoder {
         let duration = packet
             .duration
             .map(|duration| (duration * TIMESTAMP_TICKS_PER_SECOND).round() as i64);
-        match self.decoder.send(&packet.data, timestamp, duration) {
+        match self
+            .decoder
+            .send(&packet.data[self.packet_offset..end], timestamp, duration)
+        {
             Ok(()) => {}
             Err(error) if error == -libc::EAGAIN => self.has_pending = true,
             Err(error) => return Err(decode_error("send packet", error)),
+        }
+        self.packet_offset = end;
+        if end == packet.data.len() {
+            self.packet = None;
         }
         Ok(())
     }
@@ -223,7 +250,7 @@ impl Av1Decoder {
             width,
             height,
             color: FrameColor {
-                matrix: color_matrix(header.mtrx, width, height),
+                matrix: color_matrix(header.mtrx, width, height)?,
                 range: color_range(header.color_range),
                 primaries: color_primaries(header.pri),
                 transfer: transfer_function(header.trc)?,
@@ -239,10 +266,10 @@ impl Av1Decoder {
 
     fn pull_next(&mut self) -> Result<Option<VideoFrame>, VideoError> {
         loop {
-            // Cooperative interruption, checked once per packet. Every other
+            // Cooperative interruption, checked once per coded unit. Every other
             // step here is bounded decode work, and the one step that is not --
             // reading the source -- refuses on the same flag, so a decoder in
-            // either place answers within a packet.
+            // either place answers within a coded unit.
             if self.interrupt.is_set() {
                 return Err(VideoError::Interrupted);
             }
@@ -277,6 +304,8 @@ impl Av1Decoder {
         // Everything queued belongs to the old position.
         self.decoder.flush();
         self.has_pending = false;
+        self.packet = None;
+        self.packet_offset = 0;
         self.feeding = Feeding::Packets;
         self.timeline.reset_to(time);
         self.seek_landing = Some(landing);
@@ -364,21 +393,21 @@ fn decode_error(what: &str, error: i32) -> VideoError {
     ))
 }
 
-/// Pick the conversion matrix, falling back the way the FFmpeg backend does.
-///
-/// AV1 signals `Unspecified` for most encoder output, including everything the
-/// canonical import path produces, so the fallback is the common case rather
-/// than an edge. It has to match the FFmpeg backend's exactly: the two decode
-/// the same fixtures during conformance and a disagreement here would read as
-/// a decoder bug.
-fn color_matrix(matrix: headers::Dav1dMatrixCoefficients, width: u32, height: u32) -> ColorMatrix {
+/// Guess from dimensions only when metadata is unspecified. An explicit
+/// unsupported matrix must not be interpreted with different coefficients.
+pub(super) fn color_matrix(
+    matrix: headers::Dav1dMatrixCoefficients,
+    width: u32,
+    height: u32,
+) -> Result<ColorMatrix, VideoError> {
     match matrix {
-        headers::DAV1D_MC_FCC
-        | headers::DAV1D_MC_BT470BG
-        | headers::DAV1D_MC_BT601
-        | headers::DAV1D_MC_SMPTE240 => ColorMatrix::Bt601,
-        headers::DAV1D_MC_UNKNOWN if width < 1280 && height <= 576 => ColorMatrix::Bt601,
-        _ => ColorMatrix::Bt709,
+        headers::DAV1D_MC_BT470BG | headers::DAV1D_MC_BT601 => Ok(ColorMatrix::Bt601),
+        headers::DAV1D_MC_BT709 => Ok(ColorMatrix::Bt709),
+        headers::DAV1D_MC_UNKNOWN if width < 1280 && height <= 576 => Ok(ColorMatrix::Bt601),
+        headers::DAV1D_MC_UNKNOWN => Ok(ColorMatrix::Bt709),
+        explicit => Err(VideoError::Unsupported(format!(
+            "AV1 matrix coefficients {explicit:?} are not supported; expected BT.601 or BT.709"
+        ))),
     }
 }
 
@@ -444,3 +473,7 @@ pub(super) fn transfer_function(
         _ => Ok(TransferFunction::Srgb),
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/decode/av1/interruption.rs"]
+mod interruption_tests;

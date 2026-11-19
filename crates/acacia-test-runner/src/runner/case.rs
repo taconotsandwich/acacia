@@ -91,6 +91,7 @@ pub(super) fn run_case(
         let mut backend = WorkerClient::spawn(
             image,
             request.device.as_deref(),
+            request.grant_microphone,
             timeout,
             Arc::clone(&canceled),
             started + timeout,

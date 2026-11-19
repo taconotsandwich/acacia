@@ -13,8 +13,13 @@ fn response(azimuth: f32) -> HrtfMeasurement {
 #[test]
 fn exact_measurement_is_reproduced_and_reset_removes_its_history() {
     let measurement = response(0.5);
-    let dataset = Arc::new(HrtfDataset::new(48_000, vec![measurement.clone()]).unwrap());
-    let mut renderer = MeasuredHrtf::new(dataset);
+    let dataset = HrtfDataset::new(
+        48_000,
+        std::slice::from_ref(&measurement),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let mut renderer = MeasuredHrtf::new(dataset).unwrap();
     renderer.set_direction(0.5, 0.0);
     for frame in 0..4 {
         assert_eq!(
@@ -32,20 +37,27 @@ fn exact_measurement_is_reproduced_and_reset_removes_its_history() {
 
 #[test]
 fn dataset_rejects_invalid_measurements_before_rendering() {
-    assert!(HrtfDataset::new(0, vec![response(0.0)]).is_err());
-    assert!(HrtfDataset::new(48_000, vec![]).is_err());
-    assert!(HrtfDataset::new(48_000, vec![response(f32::NAN)]).is_err());
+    assert!(HrtfDataset::new(0, &[response(0.0)], &crate::AudioMemory::default()).is_err());
+    assert!(HrtfDataset::new(48_000, &[], &crate::AudioMemory::default()).is_err());
+    assert!(
+        HrtfDataset::new(
+            48_000,
+            &[response(f32::NAN)],
+            &crate::AudioMemory::default()
+        )
+        .is_err()
+    );
     let mut invalid = response(0.0);
     invalid.left.push(f32::INFINITY);
-    assert!(HrtfDataset::new(48_000, vec![invalid]).is_err());
+    assert!(HrtfDataset::new(48_000, &[invalid], &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
 fn kemar_retains_measured_elevation_and_front_back_differences() {
-    let dataset = HrtfDataset::kemar(44_100).unwrap();
+    let dataset = HrtfDataset::kemar(44_100, &crate::AudioMemory::default()).unwrap();
     assert!(dataset.measurement_count() >= 700);
     let render = |azimuth, elevation| {
-        let mut renderer = MeasuredHrtf::new(Arc::clone(&dataset));
+        let mut renderer = MeasuredHrtf::new(Arc::clone(&dataset)).unwrap();
         renderer.set_direction(azimuth, elevation);
         (0..128)
             .map(|frame| renderer.process(if frame == 0 { [1.0; 2] } else { [0.0; 2] }))
@@ -71,10 +83,12 @@ fn preparation_preserves_impulse_duration_and_integrated_gain_across_rates() {
     measured.left = vec![0.0; 128];
     measured.left[48] = 1.0;
     measured.right = measured.left.clone();
-    let source = HrtfDataset::new(48_000, vec![measured]).unwrap();
+    let source = HrtfDataset::new(48_000, &[measured], &crate::AudioMemory::default()).unwrap();
     for rate in [32_000, 44_100, 48_000, 96_000] {
-        let dataset = Arc::new(source.resampled(rate).unwrap());
-        let mut renderer = MeasuredHrtf::new(dataset);
+        let dataset = source
+            .resampled(rate, &crate::AudioMemory::default())
+            .unwrap();
+        let mut renderer = MeasuredHrtf::new(dataset).unwrap();
         renderer.set_direction(0.0, 0.0);
         let output: Vec<_> = (0..=renderer.tail_frames())
             .map(|frame| renderer.process(if frame == 0 { [1.0; 2] } else { [0.0; 2] })[0])

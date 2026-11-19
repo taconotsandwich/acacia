@@ -1,0 +1,65 @@
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
+      .music-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+      .music-body { display: flex; flex-direction: column; flex-shrink: 0; padding: 4px; gap: 2px; }
+      .music-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .music-part { display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; }
+      .music-text { width: 100%; flex-shrink: 0; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-music-matrix" class="music-scroll">
+      <div class="music-body">
+        <div id="audio-doc-chrome" class="music-row">
+          <label id="audio-doc-title"></label>
+          <label id="audio-doc-status"></label>
+          <button id="audio-doc-save">Save</button>
+          <button id="audio-doc-reload">Reload</button>
+          <button id="audio-doc-undo">Undo</button>
+          <button id="audio-doc-redo">Redo</button>
+          <style>#audio-doc-panels { width: 160px; height: 22px; flex-shrink: 0; padding: 3px 18px 0 7px; border-width: 1px; border-color: #505050; font-size: 12px; } #audio-doc-panels > context-menu { display: flex; flex-direction: column; width: 160px; max-height: 320px; overflow-y: auto; padding: 2px 0; border-width: 1px; border-color: #343434; background-color: #0c0c0c; color: #eeeeee; } .audio-doc-panel { height: 22px; flex-shrink: 0; padding: 0 7px; align-content: center; font-size: 12px; } .audio-doc-panel:hover { background-color: #181818; } .audio-doc-panel:selected { background-color: #2b4a73; font-weight: 700; }</style>
+          <ui-template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" data-item-key="$key" data-bind-text="$item.title"></option></ui-template>
+          <select id="audio-doc-panels" data-items="audio-doc-panels" data-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
+          <button id="audio-doc-close">Close</button>
+          <label id="audio-doc-diagnostics" class="music-text"></label>
+        </div>
+        <label>Transition Matrix</label>
+        <label id="matrix-note" class="music-text"></label>
+        <button id="matrix-make">Make it a Music Switch</button>
+        <div id="matrix-part-fields" class="music-part">
+          <label>Parameter: the labeled parameter that selects the music</label>
+          <input id="matrix-parameter" />
+          <label>Cases, one per line: label = event</label>
+          <textarea id="matrix-cases"></textarea>
+          <label>Default event: what a label with no case plays. Empty plays nothing</label>
+          <input id="matrix-default" />
+          <label id="matrix-uncased" class="music-text"></label>
+          <label>Rules, one per line: from -> to, each a label or Any</label>
+          <label>Then any of: sync=immediate, next_beat, next_bar, next_cue name or exit_cue; fade_out=seconds shape; fade_in=seconds shape; bridge=event; marker=name</label>
+          <label>A name holding a comma, an arrow or a quote, or a label named Any, goes in double quotes</label>
+          <textarea id="matrix-rules"></textarea>
+          <label>An edit the runtime would refuse writes nothing and waits with its text, so a change across fields goes in whole</label>
+          <label>Which rule a move follows: a rule naming both labels, then one naming either, then Any to Any, and among equals the first listed. The default event has no label, so only Any matches it, and the first segment starts with no rule</label>
+          <label>From</label>
+          <input id="matrix-from" />
+          <label>To: a label, or (default)</label>
+          <input id="matrix-to" />
+          <label id="matrix-answer" class="music-text"></label>
+          <label>Rename a label: its cases and every rule naming it follow</label>
+          <input id="matrix-rename-from" />
+          <input id="matrix-rename-to" />
+          <button id="matrix-rename">Rename</button>
+          <label>Child Parameters: name=value, name=value</label>
+          <input id="matrix-child-parameters" />
+          <label id="matrix-child-inherits"></label>
+          <div class="music-row">
+            <button id="matrix-child-inherit-parameters">Toggle Parent's Parameters</button>
+            <button id="matrix-child-inherit-bus">Toggle Parent's Bus</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

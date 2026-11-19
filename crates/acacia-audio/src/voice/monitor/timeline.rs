@@ -3,7 +3,27 @@ use std::ops::Range;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-pub(crate) type MarkerWriter = Box<rtrb::Producer<VoiceMarker>>;
+pub(crate) type MarkerWriter = Box<MarkerSender>;
+
+#[derive(Debug)]
+pub(crate) struct MarkerSender {
+    producer: rtrb::Producer<VoiceMarker>,
+    _ring: std::sync::Arc<crate::memory::MemoryReservation>,
+    _storage: crate::memory::MemoryReservation,
+}
+
+impl std::ops::Deref for MarkerSender {
+    type Target = rtrb::Producer<VoiceMarker>;
+    fn deref(&self) -> &Self::Target {
+        &self.producer
+    }
+}
+
+impl std::ops::DerefMut for MarkerSender {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.producer
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VoiceMarker {
@@ -58,55 +78,77 @@ impl RenderProgress {
 }
 
 struct Markers {
-    positions: Box<[(f64, u32)]>,
+    positions: crate::memory::buffer::DspBuffer<(f64, u32)>,
     sample_rate: f64,
-    writer: crate::transport::Mailbox<rtrb::Producer<VoiceMarker>>,
+    writer: crate::transport::Mailbox<MarkerSender>,
     receiver: Mutex<rtrb::Consumer<VoiceMarker>>,
     dropped: AtomicU64,
     started: AtomicBool,
+    _ring: std::sync::Arc<crate::memory::MemoryReservation>,
 }
 
 pub(super) struct PlaybackTimeline {
     position: AtomicU64,
     played: AtomicU64,
     sustaining: AtomicBool,
-    offset: f64,
+    offset: AtomicU64,
     markers: Option<Markers>,
 }
 
 impl PlaybackTimeline {
-    pub(super) fn new(positions: &[f32], rate: u32, start: f64, offset: f64) -> Self {
-        let markers = (!positions.is_empty()).then(|| {
-            let mut positions: Vec<_> = positions
-                .iter()
-                .enumerate()
-                .map(|(index, position)| {
-                    (
-                        (f64::from(*position) * f64::from(rate)).round(),
-                        index as u32,
-                    )
-                })
-                .collect();
-            positions.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-            let (sender, receiver) = rtrb::RingBuffer::new((positions.len() * 4).clamp(64, 4096));
+    pub(super) fn from_frames(
+        mut frames: impl ExactSizeIterator<Item = (f64, u32)>,
+        rate: u32,
+        start: f64,
+        offset: f64,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let mut positions =
+            crate::memory::buffer::DspBuffer::try_from_fn(frames.len(), memory, |_| {
+                Ok(frames.next().expect("counted marker position"))
+            })?;
+        let markers = if positions.is_empty() {
+            None
+        } else {
+            positions.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let capacity = positions.len().saturating_mul(4).clamp(64, 4096);
+            let ring_bytes = capacity * size_of::<VoiceMarker>()
+                + crate::memory::arc_storage_bytes::<rtrb::RingBuffer<VoiceMarker>>()
+                + crate::memory::arc_storage_bytes::<crate::memory::MemoryReservation>();
+            let ring = memory.reserve(crate::AudioMemoryCategory::Dsp, ring_bytes as u64)?;
+            let storage = memory.reserve(
+                crate::AudioMemoryCategory::Dsp,
+                size_of::<MarkerSender>() as u64,
+            )?;
+            let ring = std::sync::Arc::new(ring);
+            let (sender, receiver) = rtrb::RingBuffer::new(capacity);
             let writer = crate::transport::Mailbox::default();
-            writer.put(Box::new(sender));
-            Markers {
-                positions: positions.into_boxed_slice(),
+            writer.put(Box::new(MarkerSender {
+                producer: sender,
+                _ring: std::sync::Arc::clone(&ring),
+                _storage: storage,
+            }));
+            Some(Markers {
+                positions,
                 sample_rate: f64::from(rate),
                 writer,
                 receiver: Mutex::new(receiver),
                 dropped: AtomicU64::new(0),
                 started: AtomicBool::new(false),
-            }
-        });
-        Self {
+                _ring: ring,
+            })
+        };
+        Ok(Self {
             position: AtomicU64::new(start.to_bits()),
             played: AtomicU64::new(0),
             sustaining: AtomicBool::new(false),
-            offset,
+            offset: AtomicU64::new(offset.to_bits()),
             markers,
-        }
+        })
+    }
+
+    fn offset(&self) -> f64 {
+        f64::from_bits(self.offset.load(Ordering::Acquire))
     }
 
     pub(super) fn position(&self) -> f64 {
@@ -130,6 +172,18 @@ impl PlaybackTimeline {
             .map_or(0, |markers| markers.dropped.load(Ordering::Relaxed))
     }
 
+    /// Report a jump to `position` (seconds into the source, which `offset`
+    /// shifts to clip seconds) and let the next block fire a marker sitting
+    /// exactly on it, as the first block does.
+    pub(super) fn rebase(&self, position: f64, offset: f64) {
+        self.offset.store(offset.to_bits(), Ordering::Release);
+        self.position
+            .store((position + offset).to_bits(), Ordering::Release);
+        if let Some(markers) = &self.markers {
+            markers.started.store(false, Ordering::Relaxed);
+        }
+    }
+
     pub(super) fn record(&self, progress: RenderProgress, writer: Option<&mut MarkerWriter>) {
         let advanced = if progress.looping {
             progress.frames as f64 * progress.step
@@ -137,7 +191,7 @@ impl PlaybackTimeline {
             (progress.end - progress.start).max(0.0)
         };
         self.position
-            .store((progress.end + self.offset).to_bits(), Ordering::Release);
+            .store((progress.end + self.offset()).to_bits(), Ordering::Release);
         self.played
             .store((self.played() + advanced).to_bits(), Ordering::Release);
         self.sustaining.store(
@@ -170,7 +224,7 @@ impl PlaybackTimeline {
         if progress.frames == 0 || advanced <= 0.0 {
             return;
         }
-        let mut start = snap_frame((progress.start + self.offset) * markers.sample_rate);
+        let mut start = snap_frame((progress.start + self.offset()) * markers.sample_rate);
         let mut remaining = snap_frame(advanced * markers.sample_rate);
         let mut traversed = 0.0;
         let step = progress.step * markers.sample_rate;

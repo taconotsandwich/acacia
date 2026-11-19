@@ -20,6 +20,9 @@ const TIMELINE_SCHEMA_V1: &str = "acacia.timeline.v1";
 #[path = "timeline/defaults.rs"]
 mod defaults;
 #[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline/descriptor.rs"]
+mod descriptor;
+#[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "timeline/document.rs"]
 mod document;
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -41,6 +44,15 @@ mod view;
 use defaults::{
     timeline_apply_default_payload, timeline_default_binding_target, timeline_ensure_slot,
     timeline_release_slot, timeline_scene_transforms, timeline_slot_keys,
+};
+#[cfg(feature = "editor-package-acacia-timeline")]
+use descriptor::timeline_apply_descriptor_payload;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub(crate) use descriptor::timeline_track_is_registered;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use descriptor::{
+    TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track,
+    timeline_edit_clip_payload, timeline_track_types,
 };
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) use document::set_project_timeline_field_journaled;
@@ -256,13 +268,23 @@ pub fn timeline_add_clip(
             if schema::track_schema(&track_type).timed {
                 clip["duration"] = toml_edit::value(duration);
             }
-            let slots = timeline_apply_default_payload(
-                &mut clip,
-                &track_type,
-                binding.as_deref(),
-                &transforms,
-                duration,
-            );
+            let slots = if timeline_track_is_registered(&track_type) {
+                timeline_apply_descriptor_payload(
+                    &mut clip,
+                    &track_type,
+                    binding.as_deref(),
+                    duration,
+                )?;
+                Vec::new()
+            } else {
+                timeline_apply_default_payload(
+                    &mut clip,
+                    &track_type,
+                    binding.as_deref(),
+                    &transforms,
+                    duration,
+                )
+            };
             clips.push(clip);
             for (slot, kind) in slots {
                 timeline_ensure_slot(document, &slot, Some(kind))?;

@@ -48,7 +48,8 @@ public static partial class EditorPluginBootstrap
             descriptor.Title,
             descriptor.Category,
             descriptor.DefaultDockArea.ToString(),
-            descriptor.Instances.ToString());
+            descriptor.Instances.ToString(),
+            descriptor.Opens ?? []);
 
     private static CommandDeclaration ToDto(CommandDescriptor descriptor) =>
         new(descriptor.Id, descriptor.DisplayName, descriptor.Category, descriptor.Description);
@@ -92,7 +93,7 @@ public static partial class EditorPluginBootstrap
             descriptor.CommandId);
 
     private static AssetPreviewProviderDeclaration ToDto(AssetPreviewProviderDescriptor descriptor) =>
-        new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.Order);
+        new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.DataTypes ?? [], descriptor.Order);
 
     private static EditorOverlayDeclaration ToDto(EditorOverlayDescriptor descriptor) =>
         new(descriptor.Id, descriptor.Title, descriptor.DefaultDisplay);
@@ -193,7 +194,8 @@ internal sealed record EditorWindowDeclaration(
     string Title,
     string Category,
     string DefaultDockArea,
-    string Instances);
+    string Instances,
+    IReadOnlyList<EditorWindowOpens> Opens);
 
 internal sealed record CommandDeclaration(
     string Id,
@@ -246,7 +248,32 @@ internal sealed record AssetPreviewProviderDeclaration(
     string Id,
     string DisplayName,
     IReadOnlyList<string> Extensions,
+    IReadOnlyList<string> DataTypes,
     int Order);
+
+/// <summary>An asset preview operation as the native editor sends it.</summary>
+internal sealed record AssetPreviewCall(string Operation, AssetPreviewCallArguments Arguments);
+
+internal sealed record AssetPreviewCallArguments(
+    string Provider,
+    ulong Request,
+    string? Project = null,
+    AssetPreviewAsset? Asset = null);
+
+/// <summary>A provider's answer as the native editor reads it, or why it has none.</summary>
+internal sealed record AssetPreviewReply(
+    ulong? Request = null,
+    string? Status = null,
+    string? Detail = null,
+    string? Message = null,
+    string? Error = null)
+{
+    internal static AssetPreviewReply Of(AssetPreviewAnswer answer) => new(
+        answer.Request,
+        answer.State == AssetPreviewState.Ready ? "ready" : "pending",
+        answer.Detail,
+        answer.Message);
+}
 
 internal sealed record EditorOverlayDeclaration(
     string Id,

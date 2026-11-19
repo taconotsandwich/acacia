@@ -23,6 +23,7 @@ public partial class SourceGeneratorTests
                 public string Category { get; set; } = "General";
                 public Windows.DockArea Dock { get; set; } = Windows.DockArea.Right;
                 public Windows.EditorWindowInstances Instances { get; set; }
+                public string[] Opens { get; set; } = new string[0];
             }
 
             [AttributeUsage(AttributeTargets.Method)] public sealed class OnCodeDeinitializingAttribute : Attribute { }
@@ -113,7 +114,11 @@ public partial class SourceGeneratorTests
                 {
                     Entries.Add($"window {typeof(TWindow).FullName} {(create is null ? "fixed" : "creatable")}");
                     if (descriptor is not null)
+                    {
                         Entries.Add($"declared {descriptor.Id}|{descriptor.Title}|{descriptor.Category}|{descriptor.DefaultDockArea}|{descriptor.Instances}");
+                        foreach (var opens in descriptor.Opens ?? Array.Empty<Windows.EditorWindowOpens>())
+                            Entries.Add($"opens {descriptor.Id}|{opens.DataType}|{opens.Extension}|{opens.Order}");
+                    }
                 }
 
                 public void Overlay<TOverlay>(string id, string title, bool defaultDisplay, Func<TOverlay> create)
@@ -201,7 +206,8 @@ public partial class SourceGeneratorTests
             }
             public enum DockArea { Left, Right, Top, Bottom, Center, Floating }
             public enum EditorWindowInstances { Single, Multiple }
-            public sealed record EditorWindowDescriptor(string Id, string Title, string Category, DockArea DefaultDockArea, EditorWindowInstances Instances);
+            public sealed record EditorWindowOpens(string DataType, string Extension, int Order = 0);
+            public sealed record EditorWindowDescriptor(string Id, string Title, string Category, DockArea DefaultDockArea, EditorWindowInstances Instances, System.Collections.Generic.IReadOnlyList<EditorWindowOpens>? Opens = null);
         }
 
         namespace Acacia.Editor.Viewports

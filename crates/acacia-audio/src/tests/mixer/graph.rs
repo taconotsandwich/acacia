@@ -7,6 +7,14 @@ use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::{AudioCommand, AudioMixer, AudioState, BusId, Fade, VoiceId, VoiceSource, VoiceStart};
 use std::sync::Arc;
 
+#[path = "solo.rs"]
+mod solo;
+
+#[path = "ducking.rs"]
+mod ducking;
+#[path = "profile.rs"]
+mod profile;
+
 fn config(buses: Vec<BusConfig>) -> AudioConfig {
     AudioConfig {
         sample_rate: 1000,
@@ -21,8 +29,13 @@ fn bus(name: &str) -> BusConfig {
         ..Default::default()
     }
 }
-fn graph(config: &AudioConfig) -> BusGraph {
-    BusGraph::from_config(config, &RenderLimits::new(4, 1)).unwrap()
+fn graph(config: &AudioConfig) -> Box<BusGraph> {
+    BusGraph::from_config(
+        config,
+        &RenderLimits::new(4, 1),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap()
 }
 fn close(actual: f32, expected: f32) {
     assert!((actual - expected).abs() < 1e-5, "{actual} != {expected}");
@@ -41,8 +54,8 @@ fn nested_paths_route_children_before_parents_with_explicit_ids() {
     let mut graph = graph(&config);
     assert_eq!(graph.buses[2].parent, Some(BusId(42)));
     graph.buses[2].mix_buffer.fill(1.0);
-    graph.process(4, 1, 1000, 0);
-    for sample in &graph.buses[0].mix_buffer {
+    graph.process(4, 1, 1000, 0, None);
+    for sample in graph.buses[0].mix_buffer.iter() {
         close(*sample, 0.5);
     }
 }
@@ -83,10 +96,24 @@ fn graph_rejects_bad_parents_ids_effect_capacity_and_cycles() {
             ..bus("A")
         }],
     ] {
-        assert!(BusGraph::from_config(&config(buses), &RenderLimits::new(4, 1)).is_err());
+        assert!(
+            BusGraph::from_config(
+                &config(buses),
+                &RenderLimits::new(4, 1),
+                &crate::AudioMemory::default()
+            )
+            .is_err()
+        );
     }
     let config = config((0..64).map(|i| bus(&format!("B{i}"))).collect());
-    assert!(BusGraph::from_config(&config, &RenderLimits::new(4, 1)).is_err());
+    assert!(
+        BusGraph::from_config(
+            &config,
+            &RenderLimits::new(4, 1),
+            &crate::AudioMemory::default()
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -108,7 +135,7 @@ fn sends_tap_after_effects_and_on_the_requested_side_of_fader() {
         });
         let mut graph = graph(&config);
         graph.buses[1].mix_buffer.fill(1.0);
-        graph.process(4, 1, 1000, 0);
+        graph.process(4, 1, 1000, 0, None);
         close(graph.buses[2].mix_buffer[0], expected);
         close(graph.buses[0].mix_buffer[0], 1.0 + expected);
     }
@@ -120,10 +147,11 @@ fn master_fader_and_effects_are_applied() {
     config.master = MasterConfig {
         volume_db: -6.0206,
         effects: vec![DspEffectConfig::Gain { gain_db: -6.0206 }],
+        ..Default::default()
     };
     let mut graph = graph(&config);
     graph.buses[1].mix_buffer.fill(1.0);
-    graph.process(4, 1, 1000, 0);
+    graph.process(4, 1, 1000, 0, None);
     close(graph.buses[0].mix_buffer[0], 0.25);
 }
 
@@ -147,9 +175,9 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
     graph.vcas[0].fade = crate::FadeState::new_transition(0.0, 1.0, 4, crate::FadeShape::EaseIn);
     graph.buses[1].mix_buffer.fill(1.0);
     graph.buses[2].mix_buffer.fill(1.0);
-    graph.process(4, 1, 1000, 0);
-    assert_eq!(graph.buses[1].mix_buffer, graph.buses[2].mix_buffer);
-    assert_eq!(graph.buses[0].mix_buffer, [0.125, 0.5, 1.125, 2.0]);
+    graph.process(4, 1, 1000, 0, None);
+    assert_eq!(&*graph.buses[1].mix_buffer, &*graph.buses[2].mix_buffer);
+    assert_eq!(&*graph.buses[0].mix_buffer, &[0.125, 0.5, 1.125, 2.0]);
 }
 
 #[test]
@@ -161,14 +189,14 @@ fn live_send_and_sidechain_cycles_leave_previous_routing_intact() {
             .set_send(BusId(1), BusId(2), 1.0, SendTap::PostFader)
     );
     let order = graph.layout.order;
-    let sends = graph.layout.sends.clone();
+    let sends = graph.layout.sends.to_vec();
     assert!(
         !graph
             .layout
             .set_send(BusId(2), BusId(1), 1.0, SendTap::PostFader)
     );
     assert_eq!(graph.layout.order, order);
-    assert_eq!(graph.layout.sends, sends);
+    assert_eq!(&*graph.layout.sends, sends.as_slice());
     let duck = super::super::super::mixer::topology::SidechainDuck {
         key_bus: BusId(2),
         threshold_db: -20.0,
@@ -198,7 +226,7 @@ fn sidechain_reads_key_post_fader_rms_before_processing_ducked_bus() {
     let mut graph = graph(&config);
     graph.buses[1].mix_buffer.fill(1.0);
     graph.buses[2].mix_buffer.fill(1.0);
-    graph.process(4, 1, 1000, 0);
+    graph.process(4, 1, 1000, 0, None);
     close(graph.buses[1].mix_buffer[0], 10.0_f32.powf(-0.5));
     let meter = graph.buses[1].meter.read();
     close(meter.rms[0], graph.buses[1].mix_buffer[0]);
@@ -296,7 +324,11 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
         feedback: 0.0,
         mix: 0.5,
     }
-    .build(4, 2, 1000);
+    .build(4, 2, 1000, &crate::AudioMemory::default())
+    .unwrap();
+    let replacement =
+        crate::dsp::chain::PreparedEffect::new(replacement, &crate::AudioMemory::default())
+            .unwrap();
     let operations = measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::SetBusEffect {
@@ -324,13 +356,7 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
             })
             .unwrap();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(engine.drain_reclaims(), 2);
 }
 
@@ -338,7 +364,9 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
 fn bus_fade_commands_reach_the_fader_at_exact_sample_positions() {
     let config = config(vec![bus("A")]);
     let mut engine = MixerEngine::new_from_config(&config);
-    engine.prepare_render(RenderLimits::new(4, 1), 1000);
+    engine
+        .prepare_render(RenderLimits::new(4, 1), 1000)
+        .unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),
@@ -378,20 +406,15 @@ fn graph_replacement_retires_all_old_effects_without_callback_destruction() {
         ..bus("A")
     }]);
     let mut engine = MixerEngine::new_from_config(&config);
-    let resources = engine.render_resources();
-    let replacement = AudioMixer::reset_graph(&config, &resources).unwrap();
+    let resources = engine.render_resources().unwrap();
+    let replacement =
+        AudioMixer::reset_graph(&config, &resources, &crate::AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::SetBusGraph { graph: replacement })
             .unwrap();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert!(Arc::ptr_eq(
         &engine.graph.buses[1].meter,
         &resources.meters[1]

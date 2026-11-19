@@ -238,7 +238,8 @@ impl Timeline {
                             ("width", (duration * scale).max(3.0)),
                         ],
                     );
-                    Some(UiCollectionRow::new(key).text("label", &clip.id).text(
+                    let label = clip.payload.first().map_or(&clip.id, |row| &row.value);
+                    Some(UiCollectionRow::new(key).text("label", label).text(
                         "class",
                         if selection.clip == clip.id && selection.track == clip.track_id {
                             "selected"

@@ -1,0 +1,257 @@
+use std::collections::VecDeque;
+use std::sync::Mutex;
+
+use acacia_audio::{
+    AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat,
+    AudioStreamBuffering,
+};
+
+use crate::document::FieldEdit;
+use crate::mixer::output::{
+    OutputChoice, OutputEntry, OutputHost, Trial, actual_text, buffering_text, devices_text,
+    fallback_text, plan_output_settings, requested_text, try_output,
+};
+use crate::mixer::plans::load_mixer;
+
+const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+
+/// A host that answers each open from a script and remembers what it was asked.
+#[derive(Default)]
+struct Scripted {
+    opens: Mutex<VecDeque<Result<AudioOutputFormat, String>>>,
+    asked: Mutex<Vec<AudioConfig>>,
+}
+
+impl Scripted {
+    fn answering(opens: impl IntoIterator<Item = Result<AudioOutputFormat, String>>) -> Self {
+        Self {
+            opens: Mutex::new(opens.into_iter().collect()),
+            asked: Mutex::default(),
+        }
+    }
+
+    fn asked(&self) -> usize {
+        self.asked.lock().unwrap().len()
+    }
+}
+
+impl OutputHost for Scripted {
+    fn devices(&self) -> Result<Vec<AudioDeviceInfo>, String> {
+        Ok(devices())
+    }
+
+    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
+        self.asked.lock().unwrap().push(config.clone());
+        self.opens.lock().unwrap().pop_front().unwrap()
+    }
+}
+
+fn devices() -> Vec<AudioDeviceInfo> {
+    let device = |id: &str, name: &str, is_default| AudioDeviceInfo {
+        id: id.to_string(),
+        backend: AudioBackend::CoreAudio,
+        name: name.to_string(),
+        kind: AudioDeviceKind::Output,
+        is_default,
+        channels: Some(2),
+        sample_rate: Some(48_000),
+    };
+    vec![
+        device("coreaudio:speakers", "Speakers", true),
+        device("coreaudio:headset", "Headset", false),
+    ]
+}
+
+fn format(id: &str, name: &str) -> AudioOutputFormat {
+    AudioOutputFormat {
+        buffering: AudioStreamBuffering {
+            requested_frames: Some(512),
+            callback_frames: Some(480),
+            device_latency_nanos: Some(5_000_000),
+            ..AudioStreamBuffering::default()
+        },
+        backend: AudioBackend::CoreAudio,
+        device_id: id.to_string(),
+        device_name: name.to_string(),
+        sample_rate: 48_000,
+        channels: 2,
+    }
+}
+
+fn config() -> AudioConfig {
+    load_mixer(MIXER).unwrap()
+}
+
+fn choosing(device: &str) -> OutputChoice {
+    OutputEntry {
+        device: Some(device.to_string()),
+        ..OutputEntry::default()
+    }
+    .choice(&config())
+    .unwrap()
+}
+
+#[test]
+fn the_default_selection_opens_and_leaves_the_settings_alone() {
+    let host = Scripted::answering([Ok(format("coreaudio:speakers", "Speakers"))]);
+    let choice = OutputEntry::default().choice(&config()).unwrap();
+    assert_eq!(choice.device, None);
+
+    let trial = try_output(&host, &config(), &choice);
+    assert!(matches!(trial, Trial::Opened(_)), "{trial:?}");
+    assert_eq!(trial.refusal(), None);
+    assert!(plan_output_settings(MIXER, &choice).unwrap().is_empty());
+
+    assert!(requested_text(&choice).contains("the default device"));
+    let actual = actual_text(Some(&trial));
+    assert!(
+        actual.contains("Speakers") && actual.contains("48000 Hz") && actual.contains("stereo")
+    );
+    assert!(devices_text(&devices(), &choice).contains("Speakers (default) [coreaudio:speakers]"));
+}
+
+#[test]
+fn an_unavailable_device_is_named_and_the_output_that_stood_in_refused() {
+    let choice = choosing("coreaudio:gone");
+    assert!(devices_text(&devices(), &choice).contains("Unavailable: coreaudio:gone"));
+
+    let host = Scripted::answering([Ok(format("coreaudio:speakers", "Speakers"))]);
+    let trial = try_output(&host, &config(), &choice);
+    assert!(matches!(trial, Trial::Moved(_)), "{trial:?}");
+    let refusal = trial.refusal().unwrap();
+    assert!(refusal.contains("Speakers"), "{refusal}");
+    assert!(actual_text(Some(&trial)).contains("Speakers"));
+}
+
+#[test]
+fn a_failed_switch_reports_the_device_error_and_a_retry_recovers() {
+    let host = Scripted::answering([
+        Err("device unplugged".to_string()),
+        Ok(format("coreaudio:headset", "Headset")),
+    ]);
+    let choice = choosing("coreaudio:headset");
+
+    let failed = try_output(&host, &config(), &choice);
+    assert_eq!(failed, Trial::Failed("device unplugged".to_string()));
+    assert!(failed.refusal().unwrap().contains("device unplugged"));
+    assert_eq!(actual_text(Some(&failed)), "Actual: nothing opened");
+    assert!(buffering_text(Some(&failed)).contains("unknown"));
+
+    let recovered = try_output(&host, &config(), &choice);
+    assert!(matches!(recovered, Trial::Opened(_)), "{recovered:?}");
+    assert_eq!(recovered.refusal(), None);
+    let edits = plan_output_settings(MIXER, &choice).unwrap();
+    assert_eq!(edits.len(), 1, "{edits:?}");
+    assert_eq!(host.asked(), 2);
+    assert_eq!(
+        host.asked.lock().unwrap()[1].output_device.as_deref(),
+        Some("coreaudio:headset")
+    );
+}
+
+#[test]
+fn a_rejected_choice_reaches_neither_the_device_nor_the_file() {
+    let entry = OutputEntry {
+        device: Some("wasapi:speakers".to_string()),
+        backend: Some("coreaudio".to_string()),
+        ..OutputEntry::default()
+    };
+    let choice = entry.choice(&config()).unwrap();
+    let host = Scripted::default();
+
+    let trial = try_output(&host, &config(), &choice);
+    assert!(matches!(&trial, Trial::Failed(reason) if reason.contains("does not belong")));
+    assert_eq!(host.asked(), 0);
+    assert!(plan_output_settings(MIXER, &choice).is_err());
+
+    let unknown = OutputEntry {
+        backend: Some("glass".to_string()),
+        ..OutputEntry::default()
+    };
+    assert!(unknown.choice(&config()).unwrap_err().contains("glass"));
+    let rate = OutputEntry {
+        sample_rate: Some("fast".to_string()),
+        ..OutputEntry::default()
+    };
+    assert!(rate.choice(&config()).unwrap_err().contains("fast"));
+}
+
+#[test]
+fn a_blank_device_means_the_default_and_a_blank_backend_takes_the_key_out() {
+    let text = MIXER.replacen(
+        "[[buses]]",
+        "output_backend = \"coreaudio\"\n\n[[buses]]",
+        1,
+    );
+    let authored = load_mixer(&text).unwrap();
+    assert_eq!(authored.output_backend, Some(AudioBackend::CoreAudio));
+
+    let blank = OutputEntry {
+        device: Some("  ".to_string()),
+        ..OutputEntry::default()
+    }
+    .choice(&authored)
+    .unwrap();
+    assert_eq!(blank.device, None);
+
+    let cleared = OutputEntry {
+        backend: Some(String::new()),
+        ..OutputEntry::default()
+    }
+    .choice(&authored)
+    .unwrap();
+    assert_eq!(
+        plan_output_settings(&text, &cleared).unwrap(),
+        vec![FieldEdit::set("output_backend", "")]
+    );
+}
+
+#[test]
+fn buffering_and_latency_come_from_what_opened() {
+    let trial = Trial::Opened(format("coreaudio:speakers", "Speakers"));
+    let text = buffering_text(Some(&trial));
+    assert!(text.contains("480 frames a callback"), "{text}");
+    assert!(text.contains("512 requested"), "{text}");
+    assert!(text.contains("about 15.0 ms"), "{text}");
+    assert!(text.contains("10.0 ms a callback"), "{text}");
+    assert!(text.contains("5.0 ms in the device"), "{text}");
+
+    let mut wide = format("coreaudio:rig", "Rig");
+    wide.channels = 8;
+    wide.buffering = AudioStreamBuffering::default();
+    let trial = Trial::Opened(wide);
+    assert!(actual_text(Some(&trial)).contains("8 discrete channels"));
+    assert!(buffering_text(Some(&trial)).contains("Latency: unknown"));
+}
+
+#[test]
+fn the_fallback_policy_reads_in_the_order_an_open_tries() {
+    let choice = OutputChoice {
+        device: Some("coreaudio:headset".to_string()),
+        backend: None,
+        fallback: Some(AudioBackend::Jack),
+        sample_rate: 48_000,
+        buffer_size: 512,
+    };
+    assert_eq!(
+        fallback_text(&choice),
+        "Fallback: coreaudio:headset, then the default device of coreaudio, then the default \
+         device of jack, then an error"
+    );
+
+    let same = OutputChoice {
+        fallback: Some(AudioBackend::CoreAudio),
+        ..choice.clone()
+    };
+    assert!(!fallback_text(&same).ends_with("of coreaudio, then the default device of coreaudio"));
+
+    let plain = OutputChoice {
+        device: None,
+        fallback: None,
+        ..choice
+    };
+    assert_eq!(
+        fallback_text(&plain),
+        "Fallback: the default device, then an error"
+    );
+}

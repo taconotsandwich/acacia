@@ -48,6 +48,22 @@ fn mingw_toolchain_is_required_only_for_windows_gnu_cross_builds() {
 }
 
 #[test]
+fn script_inspection_runs_on_the_target_only_when_it_is_this_host() {
+    let host = TargetPlatform::detect_host();
+    assert_eq!(inspection_runs_on_target(false, host), host.is_native_host());
+    assert!(!inspection_runs_on_target(true, host));
+    for target in [
+        TargetPlatform::Android,
+        TargetPlatform::Ios,
+        TargetPlatform::IosSimulator,
+        TargetPlatform::Web,
+        TargetPlatform::Bare,
+    ] {
+        assert!(!inspection_runs_on_target(false, target), "{target:?}");
+    }
+}
+
+#[test]
 fn windows_runtime_reuses_only_a_matching_gnu_host_abi() {
     assert!(runtime_target_abi_matches_host(
         TargetPlatform::Windows,

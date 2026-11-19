@@ -1,0 +1,352 @@
+use super::evidence::failure;
+use super::live_support::{Fixture, InputProbe};
+use acacia_audio::{
+    AudioBackend, AudioClipData, AudioClock, AudioInput, AudioInputOptions, AudioInputSession,
+    AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, AudioState, Fade,
+    PlaybackState, VoiceId, VoiceMonitor,
+};
+use acacia_script_rs::ScriptCtx;
+use acacia_test::native::{EventProbe, Expect, ScriptTest, TestContext, TestStep};
+use acacia_test::{acacia_test, TestFailure};
+use serde_json::json;
+use std::time::{Duration, Instant};
+
+#[derive(Debug, Default, Clone, Copy)]
+enum Phase {
+    #[default]
+    Opening,
+    FirstSignal,
+    Recording,
+    Manual,
+    Reopening,
+    SwitchedSignal,
+    Disconnected,
+    Recovering,
+    RecoveredSignal,
+    Closing,
+}
+
+#[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "live"], max_frames = 10000)]
+#[derive(Default)]
+struct LiveLifecycle {
+    fixture: Option<Fixture>,
+    voice: Option<VoiceId>,
+    monitor: Option<VoiceMonitor>,
+    capture: Option<AudioInputSession>,
+    recording: Option<AudioRecording>,
+    notices: Option<EventProbe<AudioNotice>>,
+    phase: Phase,
+    deadline: Option<Instant>,
+    probe: InputProbe,
+    checkpoint: (u64, f64),
+    notice_start: usize,
+}
+
+impl LiveLifecycle {
+    fn advance(&mut self, phase: Phase) {
+        self.phase = phase;
+        self.deadline = Some(Instant::now() + Duration::from_secs(8));
+    }
+
+    fn checkpoint(&mut self, cx: &ScriptCtx<'_>) {
+        self.checkpoint = (
+            cx.resource::<AudioState>()
+                .unwrap()
+                .clock_handle()
+                .current_samples(),
+            self.monitor.as_ref().unwrap().played_seconds(),
+        );
+        self.notice_start = self.notices.as_ref().unwrap().count();
+    }
+
+    fn preserved(&self, cx: &ScriptCtx<'_>) -> Result<(), TestFailure> {
+        let audio = cx.resource::<AudioState>().unwrap();
+        let monitor = self.monitor.as_ref().unwrap();
+        Expect::is_true(audio.clock_handle().current_samples() >= self.checkpoint.0)?;
+        Expect::is_true(monitor.played_seconds() >= self.checkpoint.1)?;
+        Expect::equal(PlaybackState::Playing, monitor.read().state)
+    }
+
+    fn saw(&self, wanted: AudioNotice) -> bool {
+        self.notices.as_ref().unwrap().values()[self.notice_start..].contains(&wanted)
+    }
+
+    fn ready(&self, cx: &ScriptCtx<'_>) -> bool {
+        let audio = cx.resource::<AudioState>().unwrap();
+        audio
+            .output_format()
+            .is_some_and(|format| format.backend == self.fixture.as_ref().unwrap().backend)
+            && audio.output_error().is_none()
+            && self.capture.as_ref().is_none_or(|capture| {
+                capture.is_capturing() && !capture.is_suspended() && capture.error().is_none()
+            })
+    }
+
+    fn signal(
+        &mut self,
+        cx: &ScriptCtx<'_>,
+        test: &mut TestContext,
+        phase: &str,
+    ) -> Result<bool, TestFailure> {
+        let capture = self.capture.as_mut().unwrap();
+        if !self.probe.drain(capture)? {
+            return Ok(false);
+        }
+        self.probe.observe(test, phase)?;
+        self.fixture
+            .as_ref()
+            .unwrap()
+            .observe(cx, test, capture, phase)?;
+        test.observe("input_diagnostics", capture.diagnostics())?;
+        test.observe(
+            "diagnostics",
+            cx.resource::<AudioState>().unwrap().diagnostics(),
+        )?;
+        Ok(true)
+    }
+}
+
+impl ScriptTest for LiveLifecycle {
+    fn before_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        let fixture = Fixture::load()?;
+        self.notices = Some(test.watch_events::<AudioNotice>(cx));
+        self.voice = Some(super::offline::play(cx)?);
+        let mut audio = cx.resource_mut::<AudioState>().unwrap();
+        self.monitor = audio.voice_monitor(self.voice.unwrap());
+        Expect::is_true(self.monitor.is_some())?;
+        audio
+            .switch_output_device(Some(&fixture.output), Some(fixture.backend))
+            .map_err(failure)?;
+        self.fixture = Some(fixture);
+        self.advance(Phase::Opening);
+        Ok(())
+    }
+
+    fn resume(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        if Instant::now() >= self.deadline.unwrap() {
+            test.observe(
+                "timeout",
+                json!({"phase": format!("{:?}", self.phase),
+                "output_error": cx.resource::<AudioState>().unwrap().output_error(),
+                "input_error": self.capture.as_ref().and_then(AudioInputSession::error),
+                "input_position": self.capture.as_ref().map(AudioInputSession::position)}),
+            )?;
+            return Err(failure(format!(
+                "audio lifecycle timed out in {:?}",
+                self.phase
+            )));
+        }
+        let phase = self.phase;
+        match phase {
+            Phase::Opening if self.ready(cx) => {
+                let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
+                let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+                let capture = cx
+                    .resource_mut::<AudioInput>()
+                    .unwrap()
+                    .open(
+                        &AudioInputOptions {
+                            device: Some(self.fixture.as_ref().unwrap().input.clone()),
+                            channels: 2,
+                            sample_rate: Some(48000),
+                            buffer_size: 256,
+                            ..Default::default()
+                        },
+                        &clock,
+                        &memory,
+                    )
+                    .map_err(failure)?;
+                self.probe = InputProbe::new(&capture);
+                self.capture = Some(capture);
+                self.fixture
+                    .as_ref()
+                    .unwrap()
+                    .control(json!({"action": "connect"}))?;
+                self.advance(Phase::FirstSignal);
+            }
+            Phase::FirstSignal if self.signal(cx, test, "initial")? => {
+                self.recording = Some(
+                    self.capture
+                        .as_ref()
+                        .unwrap()
+                        .start_recording(AudioRecordingOptions { max_frames: 48000 })
+                        .map_err(failure)?,
+                );
+                self.advance(Phase::Recording);
+            }
+            Phase::Recording => {
+                self.probe.drain(self.capture.as_mut().unwrap())?;
+                if self.recording.as_ref().unwrap().status().frames >= 2048 {
+                    let recording = self.recording.take().unwrap().finish();
+                    let status = recording.status;
+                    Expect::is_true(status.finished && status.frames >= 2048)?;
+                    Expect::equal(0, status.dropped_frames)?;
+                    let AudioClipData::Buffer(samples) = &recording.clip.data else {
+                        return Err(failure("recording did not produce buffered PCM"));
+                    };
+                    for frame in samples.as_chunks::<2>().0 {
+                        Expect::near(0.125, f64::from(frame[0]), 0.001)?;
+                        Expect::near(-0.25, f64::from(frame[1]), 0.001)?;
+                    }
+                    test.observe("recording", json!({"frames": status.frames, "dropped_frames": status.dropped_frames,
+                        "discontinuities": status.discontinuities, "finished": status.finished,
+                        "sample_rate": recording.clip.sample_rate, "channels": recording.clip.channels}))?;
+                    self.checkpoint(cx);
+                    cx.resource_mut::<AudioState>()
+                        .unwrap()
+                        .set_output_mode(AudioOutputMode::Manual)
+                        .map_err(failure)?;
+                    self.advance(Phase::Manual);
+                }
+            }
+            Phase::Manual => {
+                let mut audio = cx.resource_mut::<AudioState>().unwrap();
+                if audio.output_mode() == Some(AudioOutputMode::Manual)
+                    && !audio.output_mode_pending()
+                {
+                    let capture = self.capture.as_ref().unwrap();
+                    Expect::is_true(capture.is_suspended())?;
+                    let position = capture.position();
+                    let before = audio.clock_handle().current_samples();
+                    super::offline::signal(&audio.render(512).map_err(failure)?)?;
+                    Expect::equal(before + 512, audio.clock_handle().current_samples())?;
+                    Expect::equal(position, capture.position())?;
+                    test.observe(
+                        "switch",
+                        json!({"manual_frames": 512, "input_suspended": true,
+                        "dsp_before": before, "dsp_after": audio.clock_handle().current_samples()}),
+                    )?;
+                    let fixture = self.fixture.as_ref().unwrap();
+                    audio
+                        .switch_output_device(Some(&fixture.output), Some(fixture.backend))
+                        .map_err(failure)?;
+                    self.advance(Phase::Reopening);
+                }
+            }
+            Phase::Reopening if self.ready(cx) => {
+                self.preserved(cx)?;
+                self.fixture
+                    .as_ref()
+                    .unwrap()
+                    .control(json!({"action": "connect"}))?;
+                self.probe = InputProbe::new(self.capture.as_ref().unwrap());
+                self.advance(Phase::SwitchedSignal);
+            }
+            Phase::SwitchedSignal if self.signal(cx, test, "after_switch")? => {
+                self.checkpoint(cx);
+                let fixture = self.fixture.as_ref().unwrap();
+                if fixture.backend == AudioBackend::Jack {
+                    fixture.control(json!({"action": "restart", "rate": 44100}))?;
+                    self.advance(Phase::Recovering);
+                } else {
+                    fixture.control(json!({"action": "stop", "crash": true}))?;
+                    self.advance(Phase::Disconnected);
+                }
+            }
+            Phase::Disconnected if self.saw(AudioNotice::OutputDeviceFailed) => {
+                let audio = cx.resource::<AudioState>().unwrap();
+                test.observe(
+                    "disconnection",
+                    json!({
+                        "output_error": audio.output_error(),
+                        "dsp_sample": audio.clock_handle().current_samples(),
+                    }),
+                )?;
+                self.fixture
+                    .as_ref()
+                    .unwrap()
+                    .control(json!({"action": "start", "rate": 44100}))?;
+                self.advance(Phase::Recovering);
+            }
+            Phase::Recovering if self.saw(AudioNotice::OutputDeviceChanged) && self.ready(cx) => {
+                self.preserved(cx)?;
+                self.fixture
+                    .as_ref()
+                    .unwrap()
+                    .control(json!({"action": "connect"}))?;
+                self.probe = InputProbe::new(self.capture.as_ref().unwrap());
+                self.advance(Phase::RecoveredSignal);
+            }
+            Phase::RecoveredSignal if self.signal(cx, test, "after_recovery")? => {
+                self.preserved(cx)?;
+                self.capture.take().unwrap().stop();
+                let mut audio = cx.resource_mut::<AudioState>().unwrap();
+                audio
+                    .stop(self.voice.unwrap(), Fade::NONE)
+                    .map_err(failure)?;
+                audio
+                    .set_output_mode(AudioOutputMode::Manual)
+                    .map_err(failure)?;
+                self.advance(Phase::Closing);
+            }
+            Phase::Closing => {
+                let mut audio = cx.resource_mut::<AudioState>().unwrap();
+                if audio.output_mode() == Some(AudioOutputMode::Manual)
+                    && !audio.output_mode_pending()
+                {
+                    audio.render(256).map_err(failure)?;
+                    if !self.monitor.as_ref().unwrap().read().state.is_terminal() {
+                        return Ok(TestStep::WaitFrames(1));
+                    }
+                    let (released, state) = self.fixture.as_ref().unwrap().released()?;
+                    if released {
+                        Expect::is_true(audio.output_format().is_none())?;
+                        audio.reconcile_voices();
+                        Expect::is_true(audio.voice_monitor(self.voice.unwrap()).is_none())?;
+                        self.voice = None;
+                        test.observe(
+                            "cleanup",
+                            json!({"voice_released": true, "capture_closed": true,
+                            "device_open": false, "server_resources": state}),
+                        )?;
+                        return Ok(TestStep::Complete);
+                    }
+                }
+            }
+            _ => {}
+        }
+        std::thread::sleep(Duration::from_millis(5));
+        Ok(TestStep::WaitFrames(1))
+    }
+
+    fn after_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        self.recording = None;
+        self.capture = None;
+        if let Some(mut audio) = cx.resource_mut::<AudioState>() {
+            if let Some(voice) = self.voice.take() {
+                audio.stop(voice, Fade::NONE).map_err(failure)?;
+            }
+            audio
+                .set_output_mode(AudioOutputMode::Manual)
+                .map_err(failure)?;
+        }
+        if let Some(notices) = &self.notices {
+            test.observe(
+                "notices",
+                notices
+                    .entries()
+                    .iter()
+                    .map(|notice| {
+                        json!({
+                            "frame": notice.frame, "fixed_tick": notice.fixed_tick,
+                            "notice": format!("{:?}", notice.value),
+                        })
+                    })
+                    .collect::<Vec<_>>(),
+            )?;
+        }
+        Ok(())
+    }
+}

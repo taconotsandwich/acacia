@@ -99,7 +99,6 @@ struct Sinks {
     ui_rects: usize,
     ui_texts: usize,
     ui_images: usize,
-    physical_voices: usize,
     virtual_voices: usize,
     bodies_2d: usize,
     colliders_2d: usize,
@@ -122,9 +121,6 @@ fn sinks(world: &World) -> Sinks {
         ui_rects: ui.as_ref().map_or(0, |list| list.rect_instances.len()),
         ui_texts: ui.as_ref().map_or(0, |list| list.text_instances.len()),
         ui_images: ui.as_ref().map_or(0, |list| list.image_instances.len()),
-        physical_voices: audio
-            .as_ref()
-            .map_or(0, |state| state.voice_pool.physical_count()),
         virtual_voices: audio
             .as_ref()
             .map_or(0, |state| state.voice_pool.virtual_count()),

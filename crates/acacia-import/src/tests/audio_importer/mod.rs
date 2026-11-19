@@ -2,6 +2,9 @@ use super::*;
 use acacia_audio::stream::imported::{ImportedAudioBytes, parse_imported_audio};
 use acacia_core::AssetId;
 
+mod ambisonics;
+mod conversion;
+
 const TONE_FLAC: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../acacia-audio/src/tests/stream/fixtures/tone.flac"
@@ -21,6 +24,10 @@ const TONE_VORBIS: &[u8] = include_bytes!(concat!(
 
 fn settings(load_type: &str, streaming_threshold_seconds: f64) -> ImporterSettings {
     ImporterSettings::new([
+        (
+            "ambisonic_format",
+            ImporterSettingValue::String("auto".into()),
+        ),
         (
             "load_type",
             ImporterSettingValue::String(load_type.to_string()),
@@ -156,7 +163,7 @@ fn analysis_accepts_complete_audio_settings() {
     )
     .unwrap();
     let analysis = AudioImporter.analyze(&request).expect("analyze audio");
-    assert_eq!(analysis.action_variant(), "v1");
+    assert_eq!(analysis.action_variant(), "2");
 }
 
 #[test]
@@ -185,7 +192,7 @@ fn import_wav_writes_header() {
     let version = u32::from_le_bytes(cached[4..8].try_into().unwrap());
     assert_eq!(
         version,
-        acacia_audio::stream::imported::IMPORTED_AUDIO_VERSION_V1
+        acacia_audio::stream::imported::IMPORTED_AUDIO_VERSION
     );
     let codec = u32::from_le_bytes(cached[8..12].try_into().unwrap());
     assert_eq!(codec, 0);

@@ -1,0 +1,234 @@
+use super::evidence::failure;
+use acacia_audio::{
+    AudioClock, AudioError, AudioInput, AudioInputOptions, AudioInputProcessingMode as Mode,
+    AudioInputProcessingOptions as Options, AudioInputProcessingState as State, AudioInputSession,
+    AudioState,
+};
+use acacia_script_rs::ScriptCtx;
+use acacia_test::native::{Expect, TestContext};
+use acacia_test::TestFailure;
+use serde_json::json;
+use std::time::{Duration, Instant};
+
+#[derive(Default)]
+pub(super) struct AppleProcessing {
+    phase: usize,
+    session: Option<AudioInputSession>,
+    preferred: Option<AudioInputSession>,
+    after: u64,
+    frames: usize,
+    deadline: Option<Instant>,
+}
+
+impl AppleProcessing {
+    pub fn resume(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<bool, TestFailure> {
+        if self.deadline.is_none() {
+            let capabilities = AudioInput::processing_capabilities().map_err(failure)?;
+            Expect::is_true(
+                capabilities.echo_cancellation
+                    && capabilities.noise_suppression
+                    && capabilities.automatic_gain_control,
+            )?;
+            self.session = Some(open(cx, all(Mode::RequireDisabled))?);
+            self.advance();
+        }
+        let (name, echo, gain) = match self.phase {
+            0 => ("strict_raw", State::Disabled, Some(State::Disabled)),
+            1 => ("preferred_fallback", State::Disabled, Some(State::Disabled)),
+            2 => (
+                "raw_survives_conflict",
+                State::Disabled,
+                Some(State::Disabled),
+            ),
+            3 => ("voice_processing", State::Enabled, None),
+            4 => ("voice_without_gain", State::Enabled, Some(State::Disabled)),
+            5 => ("voice_with_gain", State::Enabled, Some(State::Enabled)),
+            6 => ("raw_restored", State::Disabled, Some(State::Disabled)),
+            _ => return Ok(true),
+        };
+        let session = self.preferred.as_mut().or(self.session.as_mut()).unwrap();
+        if Instant::now() >= self.deadline.unwrap() {
+            return Err(failure(format!(
+                "processing capture timed out: {name}, {:?}, {:?}",
+                session.error(),
+                session.processing_status()
+            )));
+        }
+        Expect::is_true(session.is_capturing() && session.error().is_none())?;
+        let mut samples = [0.0; 1024];
+        for _ in 0..32 {
+            let read = session.read(&mut samples).map_err(failure)?;
+            if read.frames == 0 {
+                break;
+            }
+            Expect::is_true(
+                samples[..read.frames]
+                    .iter()
+                    .all(|sample| sample.is_finite()),
+            )?;
+            if read.source_frame >= self.after {
+                self.frames += read.frames;
+            }
+        }
+        if self.frames < 2048 {
+            return Ok(false);
+        }
+        let status = session
+            .processing_status()
+            .ok_or_else(|| failure("processing status is missing"))?;
+        Expect::equal(echo, status.echo_cancellation)?;
+        Expect::equal(echo, status.noise_suppression)?;
+        if let Some(gain) = gain {
+            Expect::equal(gain, status.automatic_gain_control)?;
+        }
+        Expect::is_true(!session.is_suspended())?;
+        test.observe("processing", json!({"phase": name, "frames": self.frames,
+            "echo_cancellation": status.echo_cancellation, "noise_suppression": status.noise_suppression,
+            "automatic_gain_control": status.automatic_gain_control, "suspended": session.is_suspended()}))?;
+        match self.phase {
+            0 => self.preferred = Some(open(cx, all(Mode::Preferred))?),
+            1 => {
+                let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
+                let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+                let result = cx.resource_mut::<AudioInput>().unwrap().open(
+                    &options(all(Mode::Required)),
+                    &clock,
+                    &memory,
+                );
+                match result {
+                    Err(error) => {
+                        let conflict = AudioError::InvalidParameter {
+                            name: "echo_cancellation",
+                            reason: "another input requires the opposite session-wide setting",
+                        };
+                        Expect::equal(conflict.to_string(), error.to_string())?;
+                        test.observe(
+                            "processing_conflict",
+                            json!({"rejected": true, "error": error.to_string()}),
+                        )?;
+                    }
+                    Ok(_) => return Err(failure("conflicting required processing was accepted")),
+                }
+                self.preferred = None;
+            }
+            2 => {
+                self.session = None;
+                self.session = Some(open(cx, voice(Mode::Disabled))?);
+            }
+            3 => {
+                self.session = None;
+                let confirmed = status.automatic_gain_control != State::Unknown;
+                test.observe(
+                    "processing_support",
+                    json!({
+                        "agc_readback_confirmed": confirmed,
+                        "agc_state": status.automatic_gain_control,
+                        "acoustic_coverage": "untested",
+                    }),
+                )?;
+                if confirmed {
+                    self.session = Some(open(cx, voice(Mode::RequireDisabled))?);
+                } else {
+                    require_gain_rejection(cx, test, Mode::RequireDisabled, "disabled")?;
+                    require_gain_rejection(cx, test, Mode::Required, "enabled")?;
+                    self.session = Some(open(cx, Options::default())?);
+                    self.phase = 5;
+                }
+            }
+            4 => {
+                self.session = None;
+                self.session = Some(open(cx, all(Mode::Required))?);
+            }
+            5 => {
+                self.session = None;
+                self.session = Some(open(cx, Options::default())?);
+            }
+            6 => {
+                self.session = None;
+                return Ok(true);
+            }
+            _ => unreachable!(),
+        }
+        self.phase += 1;
+        self.advance();
+        Ok(false)
+    }
+
+    fn advance(&mut self) {
+        self.frames = 0;
+        self.after = self
+            .preferred
+            .as_ref()
+            .or(self.session.as_ref())
+            .unwrap()
+            .position()
+            .captured;
+        self.deadline = Some(Instant::now() + Duration::from_secs(8));
+    }
+}
+
+fn all(mode: Mode) -> Options {
+    Options {
+        echo_cancellation: mode,
+        noise_suppression: mode,
+        automatic_gain_control: mode,
+    }
+}
+
+fn voice(gain: Mode) -> Options {
+    Options {
+        echo_cancellation: Mode::Required,
+        noise_suppression: Mode::Required,
+        automatic_gain_control: gain,
+    }
+}
+
+fn require_gain_rejection(
+    cx: &mut ScriptCtx<'_>,
+    test: &mut TestContext,
+    mode: Mode,
+    requested: &str,
+) -> Result<(), TestFailure> {
+    let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
+    let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+    let error =
+        match cx
+            .resource_mut::<AudioInput>()
+            .unwrap()
+            .open(&options(voice(mode)), &clock, &memory)
+        {
+            Err(error) => error.to_string(),
+            Ok(_) => return Err(failure("unverified required AGC setting was accepted")),
+        };
+    Expect::is_true(error.contains(
+        "automatic_gain_control: the device did not confirm the required processing setting",
+    ))?;
+    test.observe(
+        "processing_requirement",
+        json!({
+            "requested": requested, "rejected": true, "error": error,
+        }),
+    )
+}
+
+fn options(processing: Options) -> AudioInputOptions {
+    AudioInputOptions {
+        channels: 1,
+        sample_rate: Some(48000),
+        processing,
+        ..Default::default()
+    }
+}
+
+fn open(cx: &mut ScriptCtx<'_>, processing: Options) -> Result<AudioInputSession, TestFailure> {
+    let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
+    let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+    cx.resource_mut::<AudioInput>()
+        .unwrap()
+        .open(&options(processing), &clock, &memory)
+        .map_err(failure)
+}

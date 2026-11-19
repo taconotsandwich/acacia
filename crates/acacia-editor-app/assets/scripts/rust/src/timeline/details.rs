@@ -203,11 +203,20 @@ impl Details {
             }
             "timeline-track-type-next" => {
                 if event.what() == (UiEventId::Command, UiEventPhase::End) {
-                    let at = BUILTIN_TRACK_TYPES
+                    // The panel offers the built-in tracks, then the registered.
+                    let snapshot = session.read().snapshot;
+                    let offered = snapshot
+                        .timeline_panel
+                        .as_ref()
+                        .map(|view| view.track_types.as_slice())
+                        .unwrap_or_default();
+                    if let Some(next) = offered
                         .iter()
-                        .position(|name| *name == self.track_type())
-                        .map_or(0, |at| (at + 1) % BUILTIN_TRACK_TYPES.len());
-                    self.track_type = BUILTIN_TRACK_TYPES[at].to_owned();
+                        .position(|name| name == self.track_type())
+                        .map_or(offered.first(), |at| offered.get((at + 1) % offered.len()))
+                    {
+                        self.track_type = next.clone();
+                    }
                 }
                 return Some(Ok(()));
             }

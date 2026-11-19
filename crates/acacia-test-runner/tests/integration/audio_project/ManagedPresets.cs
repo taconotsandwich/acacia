@@ -1,0 +1,157 @@
+using Acacia.Engine;
+using Acacia.Testing;
+
+internal static class ManagedPresets
+{
+    internal static async Task Check(TestContext test, AudioVoice voice)
+    {
+        AudioBank bank = AudioBanks.Create("managed-presets");
+        using var impulse = AudioClipAsset.Buffered([0.25f], channels: 1);
+        try {
+            voice.ApplyPreset(new AudioPreset {
+                Effects = [new AudioEffectPreset(AudioEffectType.Gain) {
+                    Parameters = [new AudioEffectParameter(0, -6.0206f)],
+                }],
+            });
+            AudioEffect old = voice.GetEffect(0);
+            Signal(Audio.Render(64), 0.5);
+            voice.ApplyPreset(Convolution("project://assets/audio/missing-preset-impulse.wav"));
+            Expect.Equal(AudioEffectLoadState.Loading, voice.PresetLoadState);
+            Signal(Audio.Render(64), 0.5);
+            await FinishLoading(test, voice);
+            Expect.Equal(AudioEffectLoadState.Failed, voice.PresetLoadState);
+            Expect.True(voice.PresetLoadError.Length > 0);
+            Expect.Near(-6.0206, old.GetParameter(0), 0.00001);
+            Signal(Audio.Render(64), 0.5);
+
+            bank.Insert("room", impulse.Asset);
+            voice.ApplyPreset(Convolution(bank.AssetReference("room")));
+            Expect.Equal(AudioEffectLoadState.Loading, voice.PresetLoadState);
+            Signal(Audio.Render(64), 0.5);
+            await FinishLoading(test, voice);
+            Expect.Equal(AudioEffectLoadState.Ready, voice.PresetLoadState);
+            Expect.Equal("", voice.PresetLoadError);
+            Audio.Render(4096);
+            Signal(Audio.Render(64), 0.25);
+            bool oldHandleRejected = false;
+            try { old.GetParameter(0); }
+            catch (InvalidOperationException) { oldHandleRejected = true; }
+            Expect.True(oldHandleRejected);
+            await InitialPlayback(test, voice, bank.AssetReference("room"));
+            await BusPlayback(test, voice, bank.AssetReference("room"));
+            test.Observe("managed_presets", new Dictionary<string, object?> {
+                ["failure_preserves_audio"] = true,
+                ["failure_preserves_handle"] = true,
+                ["loading_preserves_audio"] = true,
+                ["complete_chain_rendered"] = true,
+                ["retired_handle_rejected"] = true,
+                ["initial_silence"] = true,
+                ["initial_position_preserved"] = true,
+                ["initial_chain_rendered"] = true,
+                ["bus_failure_preserves_audio_and_handle"] = true,
+                ["bus_loading_preserves_audio"] = true,
+                ["bus_complete_chain_rendered"] = true,
+            });
+        }
+        finally {
+            voice.ApplyPreset(new AudioPreset());
+            Audio.Render(256);
+            bank.Unload();
+        }
+    }
+
+    private static async Task InitialPlayback(TestContext test, AudioVoice background, string key)
+    {
+        using var clip = AudioClipAsset.Buffered([0.125f, -0.25f]);
+        background.Pause();
+        AudioVoice? voice = null;
+        try {
+            voice = Audio.Play(clip.Asset, new AudioPlayOptions {
+                Loop = true,
+                Preset = Convolution(key),
+                MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
+            });
+            using var monitor = voice.Value.GetMonitor();
+            Expect.Equal(AudioEffectLoadState.Loading, voice.Value.PresetLoadState);
+            Expect.SequenceEqual(new float[128], Audio.Render(64));
+            Expect.Equal(0.0, monitor.Read().PositionSeconds);
+            Expect.Equal(0.0, monitor.Read().PlayedSeconds);
+            await FinishLoading(test, voice.Value);
+            Expect.Equal(AudioEffectLoadState.Ready, voice.Value.PresetLoadState);
+            Audio.Render(4096);
+            Signal(Audio.Render(64), 0.25);
+            Expect.True(monitor.Read().PlayedSeconds > 0);
+        }
+        finally {
+            voice?.Stop();
+            Audio.Render(256);
+            background.Resume();
+        }
+    }
+
+    private static AudioPreset Convolution(string key) => new() {
+        Effects = [new AudioEffectPreset(AudioEffectType.ConvolutionReverb) {
+            ImpulseResponse = key,
+            Parameters = [new AudioEffectParameter(0, 1f), new AudioEffectParameter(1, 0f)],
+        }],
+    };
+
+    private static async Task BusPlayback(TestContext test, AudioVoice voice, string key)
+    {
+        voice.ApplyPreset(new AudioPreset());
+        Audio.Render(256);
+        AudioBus bus = AudioMixer.MasterBus;
+        try {
+            bus.ApplyPreset(new AudioPreset {
+                Effects = [new AudioEffectPreset(AudioEffectType.Gain) {
+                    Parameters = [new AudioEffectParameter(0, -6.0206f)],
+                }],
+            });
+            AudioEffect old = bus.GetEffect(0);
+            Signal(Audio.Render(64), 0.5);
+            bus.ApplyPreset(Convolution("project://assets/audio/missing-bus-preset-impulse.wav"));
+            Expect.Equal(AudioEffectLoadState.Loading, bus.PresetLoadState);
+            Signal(Audio.Render(64), 0.5);
+            await FinishLoading(test, bus);
+            Expect.Equal(AudioEffectLoadState.Failed, bus.PresetLoadState);
+            Expect.True(bus.PresetLoadError.Length > 0);
+            Expect.Near(-6.0206, old.GetParameter(0), 0.00001);
+            Signal(Audio.Render(64), 0.5);
+            bus.ApplyPreset(Convolution(key));
+            Signal(Audio.Render(64), 0.5);
+            await FinishLoading(test, bus);
+            Expect.Equal(AudioEffectLoadState.Ready, bus.PresetLoadState);
+            Expect.Equal("", bus.PresetLoadError);
+            Audio.Render(4096);
+            Signal(Audio.Render(64), 0.25);
+            bool retired = false;
+            try { old.GetParameter(0); }
+            catch (InvalidOperationException) { retired = true; }
+            Expect.True(retired);
+        }
+        finally {
+            bus.ApplyPreset(new AudioPreset());
+            Audio.Render(256);
+        }
+    }
+
+    private static async Task FinishLoading(TestContext test, AudioBus bus)
+    {
+        for (int frame = 0; frame < 16 && bus.PresetLoadState == AudioEffectLoadState.Loading; frame++)
+            await test.Wait.Frames(1);
+        Expect.True(bus.PresetLoadState != AudioEffectLoadState.Loading);
+    }
+
+    private static async Task FinishLoading(TestContext test, AudioVoice voice)
+    {
+        for (int frame = 0; frame < 16 && voice.PresetLoadState == AudioEffectLoadState.Loading; frame++)
+            await test.Wait.Frames(1);
+        Expect.True(voice.PresetLoadState != AudioEffectLoadState.Loading);
+    }
+
+    private static void Signal(float[] samples, double gain)
+    {
+        for (int index = 0; index < samples.Length; index++)
+            Expect.Near((index % 2 == 0 ? 0.125 : -0.25) * gain, samples[index], 0.00001);
+    }
+}

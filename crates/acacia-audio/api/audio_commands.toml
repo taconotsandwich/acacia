@@ -1,0 +1,273 @@
+[[types]]
+name = "AudioCommandCaptureOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioCommandCaptureOptions"
+fields = [
+    { name = "max_checkpoint_bytes", type = "u32" },
+    { name = "max_input_bytes", type = "u32" },
+    { name = "max_commands", type = "u32" },
+    { name = "max_payload_bytes", type = "u32" },
+    { name = "max_render_blocks", type = "u32" },
+]
+
+[[types]]
+name = "AudioCommandReplayProgress"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioCommandReplayProgress"
+fields = [
+    { name = "position_frames", type = "u64" },
+    { name = "total_frames", type = "u64" },
+    { name = "sample_rate", type = "u32" },
+    { name = "channels", type = "u16" },
+    { name = "finished", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_command_capture_start"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "options", type = "*const AudioCommandCaptureOptions", web_single_value = true },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_capture_stop"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_command_capture_snapshot"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_capture_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_command_log_import"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "memory", type = "u64" },
+    { name = "data", type = "*const u8" },
+    { name = "length", type = "u64" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_log_size"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_log_read"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "offset", type = "u64" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "u32" },
+    { name = "read", type = "*mut u32", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_log_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_command_replay_create"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "memory", type = "u64" },
+    { name = "log", type = "u64" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_get_progress"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut AudioCommandReplayProgress", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_render"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "samples", type = "*mut f32" },
+    { name = "sample_count", type = "u32" },
+    { name = "frames", type = "*mut u32", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_command_replay_get_loudness"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out", type = "*mut AudioLoudnessSnapshot", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_get_envelope"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out", type = "*mut AudioEnvelopeSnapshot", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_get_onset"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out", type = "*mut AudioOnsetSnapshot", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_poll_onset"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out", type = "*mut AudioOnsetEvent", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_get_pcm_format"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out", type = "*mut AudioPcmFormat", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_get_pcm_status"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out", type = "*mut AudioPcmStatus", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_get_recording_status"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out", type = "*mut AudioRecordingStatus", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_read_spectrum"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out", type = "*mut AudioSpectrumSnapshot", web_single_value = true },
+    { name = "magnitudes", type = "*mut f32", web_length = "capacity" },
+    { name = "phases", type = "*mut f32" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_read_constant_q"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out", type = "*mut AudioConstantQSnapshot", web_single_value = true },
+    { name = "magnitudes", type = "*mut f32", web_length = "capacity" },
+    { name = "phases", type = "*mut f32" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_read_loudness_histogram"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out", type = "*mut AudioLoudnessSnapshot", web_single_value = true },
+    { name = "counts", type = "*mut u64" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_read_pcm"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "samples", type = "*mut f32" },
+    { name = "sample_count", type = "u32" },
+    { name = "out", type = "*mut AudioPcmRead", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_take_recording"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "out_id", type = "*mut u8" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+    { name = "out_status", type = "*mut AudioRecordingStatus", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_audio_command_replay_export_capture"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "analyzer", type = "u64" },
+    { name = "path", type = "*const u8" },
+    { name = "length", type = "i32" },
+    { name = "out", type = "*mut AudioCaptureStatus", web_single_value = true },
+]

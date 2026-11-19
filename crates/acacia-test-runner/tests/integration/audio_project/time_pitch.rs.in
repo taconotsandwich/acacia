@@ -1,0 +1,146 @@
+use super::evidence::failure;
+use acacia_audio::{
+    AudioClip, AudioState, ChannelMixMatrix, DspEffectConfig, Fade, PlayOptions,
+    TimeStretchOptions, TimeStretchQuality, VoiceId,
+};
+use acacia_test::native::{Expect, TestContext};
+use acacia_test::TestFailure;
+use serde_json::json;
+
+const RATE: u32 = 48_000;
+const FRAMES: usize = 8192;
+
+pub(super) fn check(
+    audio: &mut AudioState,
+    test: &mut TestContext,
+    baseline: VoiceId,
+) -> Result<(), TestFailure> {
+    audio.pause(baseline).map_err(failure)?;
+    audio.render(256).map_err(failure)?;
+    let result = qualify(audio, test);
+    audio.resume(baseline).map_err(failure)?;
+    audio.render(256).map_err(failure)?;
+    result
+}
+
+fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFailure> {
+    let samples = (0..RATE * 2)
+        .flat_map(|frame| {
+            let value = (std::f64::consts::TAU * 220.0 * f64::from(frame) / f64::from(RATE)).sin()
+                as f32
+                * 0.25;
+            [value, value * -0.4]
+        })
+        .collect::<Vec<_>>();
+    let clip = AudioClip::buffered(samples.into(), RATE, 2, u64::from(RATE) * 2, 1.0);
+    let options = PlayOptions {
+        looping: true,
+        mix_matrix: Some(ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).map_err(failure)?),
+        ..Default::default()
+    };
+    let mut lookaheads = Vec::new();
+    for quality in [
+        TimeStretchQuality::LowLatency,
+        TimeStretchQuality::Balanced,
+        TimeStretchQuality::HighQuality,
+    ] {
+        let voice = audio
+            .play(
+                &clip,
+                &PlayOptions {
+                    time_stretch: TimeStretchOptions {
+                        tempo: 0.75,
+                        transpose_semitones: 12.0,
+                        quality,
+                    },
+                    ..options.clone()
+                },
+            )
+            .map_err(failure)?;
+        let result = (|| {
+            let lookahead = audio
+                .time_stretch_lookahead_frames(voice)
+                .map_err(failure)?;
+            Expect::equal(quality.max_lookahead_frames(), lookahead)?;
+            lookaheads.push(lookahead);
+            audio.render(16384).map_err(failure)?;
+            measure(audio, voice, 0.75, 440.0)?;
+            audio.set_tempo(voice, 1.5).map_err(failure)?;
+            audio
+                .set_transpose_semitones(voice, -12.0)
+                .map_err(failure)?;
+            let current = audio.time_stretch(voice).map_err(failure)?;
+            Expect::equal(1.5, current.tempo)?;
+            Expect::equal(-12.0, current.transpose_semitones)?;
+            Expect::equal(quality, current.quality)?;
+            audio.render(16384).map_err(failure)?;
+            measure(audio, voice, 1.5, 110.0)
+        })();
+        audio.stop(voice, Fade::NONE).map_err(failure)?;
+        audio.render(256).map_err(failure)?;
+        result?;
+    }
+    let voice = audio.play(&clip, &options).map_err(failure)?;
+    let result = (|| {
+        let effect = audio
+            .add_effect(
+                voice,
+                &DspEffectConfig::PitchShift {
+                    semitones: 12.0,
+                    mix: 1.0,
+                },
+            )
+            .map_err(failure)?;
+        let latency = audio
+            .effect_latency_frames(effect)
+            .ok_or_else(|| failure("missing pitch effect latency"))?;
+        Expect::is_true(latency > 0)?;
+        audio.render(latency + 16384).map_err(failure)?;
+        measure(audio, voice, 1.0, 440.0)?;
+        audio.set_effect_param(effect, 0, -12.0).map_err(failure)?;
+        audio.render(latency + 16384).map_err(failure)?;
+        measure(audio, voice, 1.0, 110.0)?;
+        audio.remove_effect(effect).map_err(failure)?;
+        audio.render(16384).map_err(failure)?;
+        measure(audio, voice, 1.0, 220.0)
+    })();
+    audio.stop(voice, Fade::NONE).map_err(failure)?;
+    audio.render(256).map_err(failure)?;
+    result?;
+    test.observe(
+        "time_pitch",
+        json!({
+            "qualities": 3, "lookahead_frames": lookaheads,
+            "tempo_and_pitch_independent": true, "live_controls_rendered": true,
+            "stereo_balance_preserved": true, "effect_pitch_and_removal_rendered": true,
+        }),
+    )?;
+    Ok(())
+}
+
+fn measure(
+    audio: &AudioState,
+    voice: VoiceId,
+    tempo: f64,
+    frequency: f64,
+) -> Result<(), TestFailure> {
+    let monitor = audio
+        .voice_monitor(voice)
+        .ok_or_else(|| failure("missing processed voice monitor"))?;
+    let before = monitor.played_seconds();
+    let clock = audio.clock_handle();
+    let start = clock.current_samples();
+    let samples = audio.render(FRAMES).map_err(failure)?;
+    Expect::equal(start + FRAMES as u64, clock.current_samples())?;
+    let delta = (monitor.played_seconds() - before).rem_euclid(2.0);
+    Expect::near(FRAMES as f64 * tempo, delta * f64::from(RATE), 1.0)?;
+    let (mut real, mut imaginary) = (0.0, 0.0);
+    for (frame, pair) in samples.chunks_exact(2).enumerate() {
+        Expect::is_true(pair[0].is_finite() && pair[1].is_finite())?;
+        Expect::near(f64::from(pair[0]) * -0.4, f64::from(pair[1]), 0.001)?;
+        let phase = std::f64::consts::TAU * frequency * frame as f64 / f64::from(RATE);
+        real += f64::from(pair[0]) * phase.cos();
+        imaginary += f64::from(pair[0]) * phase.sin();
+    }
+    Expect::near(0.25, 2.0 * real.hypot(imaginary) / FRAMES as f64, 0.0625)
+}

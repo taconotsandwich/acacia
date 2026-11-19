@@ -1,15 +1,18 @@
-//! Uniformly partitioned overlap-save convolution for mono and stereo buses.
+//! Uniformly partitioned overlap-save convolution with independent channel histories.
 
 use std::sync::Arc;
 
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex, num_complex::Complex};
 
-use crate::AudioError;
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, clamp_param, db_to_gain, defaults, flush_non_finite,
-    input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
+
+mod state;
 
 pub const MAX_IR_PARTITIONS: usize = 256;
 
@@ -21,17 +24,19 @@ pub struct ConvolutionReverb {
     fft_size: usize,
     fft: Arc<dyn RealToComplex<f32>>,
     ifft: Arc<dyn ComplexToReal<f32>>,
-    scratch: Box<[Complex<f32>]>,
-    spectrum: Box<[Complex<f32>]>,
-    time: Box<[f32]>,
-    time_windows: Box<[f32]>,
+    scratch: DspBuffer<Complex<f32>>,
+    spectrum: DspBuffer<Complex<f32>>,
+    time: DspBuffer<f32>,
+    time_windows: DspBuffer<f32>,
     ir_channels: usize,
     ir_frames: usize,
     partition_count: usize,
-    ir_partitions: Box<[Complex<f32>]>,
-    input_fdl: Box<[Complex<f32>]>,
+    ir_partitions: DspBuffer<Complex<f32>>,
+    input_fdl: DspBuffer<Complex<f32>>,
     head: usize,
     block_fill: usize,
+    memory: AudioMemory,
+    _fft_storage: crate::memory::MemoryReservation,
 }
 
 impl ConvolutionReverb {
@@ -42,20 +47,40 @@ impl ConvolutionReverb {
         DspParam::new("gain_db", -80.0, 24.0, 0.0),
     ];
 
-    pub fn new(max_frames: usize, channels: usize) -> Self {
-        let partition_size = max_frames.max(1).next_power_of_two();
-        let fft_size = partition_size * 2;
-        let channels = if matches!(channels, 1 | 2) {
+    pub fn new(
+        max_frames: usize,
+        channels: usize,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let invalid_capacity = || AudioError::InvalidParameter {
+            name: "convolution storage",
+            reason: "capacity exceeds the addressable range",
+        };
+        let partition_size = max_frames
+            .max(1)
+            .checked_next_power_of_two()
+            .ok_or_else(invalid_capacity)?;
+        let fft_size = partition_size.checked_mul(2).ok_or_else(invalid_capacity)?;
+        let bins = partition_size.checked_add(1).ok_or_else(invalid_capacity)?;
+        let channels = if (1..=super::MAX_CHANNELS).contains(&channels) {
             channels
         } else {
             0
         };
+        let window_samples = channels
+            .checked_mul(fft_size)
+            .ok_or_else(invalid_capacity)?;
+        let fft_storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::fft::plan_storage_bytes(fft_size, 2)? as u64,
+        )?;
+        let time = DspBuffer::filled(fft_size, 0.0, memory)?;
+        let spectrum = DspBuffer::filled(bins, Complex::default(), memory)?;
+        let time_windows = DspBuffer::filled(window_samples, 0.0, memory)?;
         let mut planner = RealFftPlanner::<f32>::new();
         let fft = planner.plan_fft_forward(fft_size);
         let ifft = planner.plan_fft_inverse(fft_size);
         let scratch_len = fft.get_scratch_len().max(ifft.get_scratch_len());
-        let spectrum = fft.make_output_vec().into_boxed_slice();
-        let time = fft.make_input_vec().into_boxed_slice();
         let mut effect = Self {
             values: defaults(Self::PARAMS),
             gain: 1.0,
@@ -64,20 +89,22 @@ impl ConvolutionReverb {
             fft_size,
             fft,
             ifft,
-            scratch: vec![Complex::default(); scratch_len].into_boxed_slice(),
+            scratch: DspBuffer::filled(scratch_len, Complex::default(), memory)?,
             spectrum,
             time,
-            time_windows: vec![0.0; channels * fft_size].into_boxed_slice(),
+            time_windows,
             ir_channels: 0,
             ir_frames: 0,
             partition_count: 0,
-            ir_partitions: Box::new([]),
-            input_fdl: Box::new([]),
+            ir_partitions: DspBuffer::default(),
+            input_fdl: DspBuffer::default(),
             head: 0,
             block_fill: 0,
+            memory: memory.clone(),
+            _fft_storage: fft_storage,
         };
         effect.recompute();
-        effect
+        Ok(effect)
     }
 
     pub fn set_impulse_response(
@@ -89,8 +116,22 @@ impl ConvolutionReverb {
         let ir_frames = impulse_response.len() / channels;
         let partition_count = ir_frames.div_ceil(self.partition_size);
         let bins = self.spectrum.len();
+        let storage_len = |channels: usize| {
+            channels
+                .checked_mul(partition_count)
+                .and_then(|count| count.checked_mul(bins))
+                .ok_or(AudioError::InvalidParameter {
+                    name: "convolution impulse storage",
+                    reason: "capacity exceeds the addressable range",
+                })
+        };
         let mut ir_partitions =
-            vec![Complex::default(); channels * partition_count * bins].into_boxed_slice();
+            DspBuffer::filled(storage_len(channels)?, Complex::default(), &self.memory)?;
+        let input_fdl = DspBuffer::filled(
+            storage_len(self.channels)?,
+            Complex::default(),
+            &self.memory,
+        )?;
 
         for ir_channel in 0..channels {
             for partition in 0..partition_count {
@@ -112,8 +153,7 @@ impl ConvolutionReverb {
         self.ir_frames = ir_frames;
         self.partition_count = partition_count;
         self.ir_partitions = ir_partitions;
-        self.input_fdl =
-            vec![Complex::default(); self.channels * partition_count * bins].into_boxed_slice();
+        self.input_fdl = input_fdl;
         self.reset();
         Ok(())
     }
@@ -124,19 +164,13 @@ impl ConvolutionReverb {
         channels: usize,
     ) -> Result<(), AudioError> {
         if self.channels == 0 {
-            return Err(invalid_ir(
-                "convolution effects require a mono or stereo bus",
-            ));
+            return Err(invalid_ir("convolution effects require 1..=64 channels"));
         }
-        if !matches!(channels, 1 | 2) {
+        if channels != 1 && channels != self.channels {
             return Err(invalid_ir(format!(
-                "expected one or two channels, got {channels}"
+                "expected a mono impulse or {} matching channels, got {channels}",
+                self.channels
             )));
-        }
-        if channels == 2 && self.channels != 2 {
-            return Err(invalid_ir(
-                "a stereo impulse response requires a stereo effect",
-            ));
         }
         if impulse_response.is_empty() {
             return Err(invalid_ir("the impulse response is empty"));
@@ -269,7 +303,24 @@ fn invalid_ir(message: impl Into<String>) -> AudioError {
 }
 
 impl DspEffect for ConvolutionReverb {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _sample_rate: u32) {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        _sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };
@@ -302,7 +353,7 @@ impl DspEffect for ConvolutionReverb {
         self.ir_frames
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -311,8 +362,8 @@ impl DspEffect for ConvolutionReverb {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {

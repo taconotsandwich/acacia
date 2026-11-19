@@ -20,6 +20,7 @@ mod values;
 
 pub(in crate::host) use queries::answer as answer_queries;
 
+use super::assets::fields::{RouteEdit, invalid};
 use crate::session::{EditorCommandStatus, EditorSession};
 
 pub(in crate::host) fn dispatch(
@@ -72,6 +73,12 @@ pub(in crate::host) fn dispatch(
             session.inspector_revert_all_route(request)
         }
         InspectionRoute::SettingsSettingsPageValue => settings_page_value(session, request),
+        InspectionRoute::SettingsSettingsPageGetRevision => {
+            settings_page_revision(session, request)
+        }
+        InspectionRoute::SettingsSettingsPageEditFields => {
+            settings_page_edit_fields(session, request)
+        }
     }
 }
 
@@ -100,4 +107,55 @@ fn settings_page_value(
         .flatten()
         .map(EditorHostValue::String);
     crate::host::command_response(result, value)
+}
+
+fn settings_page_revision(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    let category = match crate::host::string_arg(request, "category") {
+        Ok(category) => category,
+        Err(response) => return response,
+    };
+    match session.project_settings_revision(&category) {
+        Ok(revision) => EditorHostResponse::success(Some(revision.to_string().into())),
+        Err(error) => EditorHostResponse::error(EditorHostErrorKind::Project, error.to_string()),
+    }
+}
+
+fn settings_page_edit_fields(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    let category = match crate::host::string_arg(request, "category") {
+        Ok(category) => category,
+        Err(response) => return response,
+    };
+    let label = match crate::host::string_arg(request, "undoLabel") {
+        Ok(label) => label,
+        Err(response) => return response,
+    };
+    let revision = match crate::host::optional_string_arg(request, "revision")
+        .map(|revision| revision.parse::<acacia_asset::Sha256Digest>())
+        .transpose()
+    {
+        Ok(revision) => revision,
+        Err(error) => return invalid(request, format!("'revision' is not a SHA-256: {error}")),
+    };
+    let Some(EditorHostValue::List(items)) = request.arguments.get("edits") else {
+        return invalid(request, "requires list argument 'edits'".to_string());
+    };
+    let parsed = match items
+        .iter()
+        .map(RouteEdit::parse)
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(parsed) => parsed,
+        Err(message) => return invalid(request, message),
+    };
+    let edits = parsed.iter().map(RouteEdit::edit).collect::<Vec<_>>();
+    crate::host::command_response(
+        session.edit_project_settings(&category, revision.as_ref(), &label, &edits),
+        None,
+    )
 }

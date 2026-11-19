@@ -4,12 +4,14 @@
 
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
+use crate::settings_fields::absent_settings_value;
 use crate::state::{FieldPathSeg, parse_field_path};
 
 /// One edit of the value or the array at a field path.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DocumentEditOp {
-    /// Set the value at the path, adding its key when the table lacks it.
+    /// Set the value at the path, adding its key when the table lacks it. The
+    /// absent settings value removes the key instead.
     Set(acacia_binary::Value),
     /// Insert `value` into the array at the path, at `index`.
     Insert {
@@ -29,6 +31,11 @@ pub(crate) fn apply_document_edit(
     op: &DocumentEditOp,
 ) -> Result<(), String> {
     let segments = parse_field_path(path).ok_or_else(|| format!("'{path}' is not a field path"))?;
+    if let DocumentEditOp::Insert { index, value } = op
+        && first_section(document, &segments, *index, value, path)?
+    {
+        return Ok(());
+    }
     let root = Slot::Table(document.as_table_mut());
     match op {
         DocumentEditOp::Set(value) => {
@@ -107,17 +114,27 @@ fn set_child(
     value: &acacia_binary::Value,
     path: &str,
 ) -> Result<(), String> {
+    let absent = *value == absent_settings_value();
     match (parent, segment) {
         (Slot::Table(table) | Slot::Item(Item::Table(table)), FieldPathSeg::Key(key)) => {
+            if absent {
+                table.remove(key);
+                return Ok(());
+            }
             match table.get_mut(key) {
                 Some(Item::Value(existing)) => replace_value(existing, value),
                 Some(item @ Item::Table(_)) => *item = Item::Table(toml_table(value, path)?),
+                Some(Item::ArrayOfTables(_)) if matches!(value, acacia_binary::Value::Array(items) if items.is_empty()) =>
+                {
+                    table.remove(key);
+                    table.insert(key, Item::Value(toml_value(value)));
+                }
                 Some(item @ Item::ArrayOfTables(_)) => {
                     *item = Item::ArrayOfTables(toml_tables(value, path)?)
                 }
                 Some(item) => *item = Item::Value(toml_value(value)),
                 None => {
-                    table.insert(key, Item::Value(toml_value(value)));
+                    table.insert(key, new_item(value, path)?);
                 }
             }
             Ok(())
@@ -132,6 +149,10 @@ fn set_child(
         (Slot::Item(Item::Value(parent)) | Slot::Value(parent), segment) => {
             match (parent, segment) {
                 (Value::InlineTable(table), FieldPathSeg::Key(key)) => {
+                    if absent {
+                        table.remove(key);
+                        return Ok(());
+                    }
                     match table.get_mut(key) {
                         Some(existing) => replace_value(existing, value),
                         None => {
@@ -140,6 +161,7 @@ fn set_child(
                     }
                     Ok(())
                 }
+                (Value::Array(_), FieldPathSeg::Index(_)) if absent => Err(shape_error(path)),
                 (Value::Array(array), FieldPathSeg::Index(index)) => {
                     let existing = array
                         .get_mut(*index)
@@ -152,6 +174,57 @@ fn set_child(
         }
         _ => Err(shape_error(path)),
     }
+}
+
+/// `value` as the item of a key a table lacks: an array of tables goes in as
+/// `[[key]]` sections, which is how the rest of a document writes one.
+fn new_item(value: &acacia_binary::Value, path: &str) -> Result<Item, String> {
+    match value {
+        acacia_binary::Value::Array(items)
+            if !items.is_empty()
+                && items
+                    .iter()
+                    .all(|item| matches!(item, acacia_binary::Value::Table(_))) =>
+        {
+            Ok(Item::ArrayOfTables(toml_tables(value, path)?))
+        }
+        // An empty table will take keys, so it goes in as a section of its own.
+        acacia_binary::Value::Table(table) if table.is_empty() => {
+            Ok(Item::Table(toml_table(value, path)?))
+        }
+        _ => Ok(Item::Value(toml_value(value))),
+    }
+}
+
+/// An empty `key = []` takes its first table as a `[[key]]` section. Returns
+/// whether `value` went in that way.
+fn first_section(
+    document: &mut DocumentMut,
+    segments: &[FieldPathSeg],
+    index: usize,
+    value: &acacia_binary::Value,
+    path: &str,
+) -> Result<bool, String> {
+    let Some((FieldPathSeg::Key(key), parents)) = segments.split_last() else {
+        return Ok(false);
+    };
+    if !matches!(value, acacia_binary::Value::Table(_)) {
+        return Ok(false);
+    }
+    let root = Slot::Table(document.as_table_mut());
+    let (Slot::Table(table) | Slot::Item(Item::Table(table))) = slot_at(root, parents, path)?
+    else {
+        return Ok(false);
+    };
+    if !matches!(table.get(key), Some(Item::Value(Value::Array(array))) if array.is_empty()) {
+        return Ok(false);
+    }
+    check_insert(index, 0, path)?;
+    let mut tables = ArrayOfTables::new();
+    tables.push(toml_table(value, path)?);
+    table.remove(key);
+    table.insert(key, Item::ArrayOfTables(tables));
+    Ok(true)
 }
 
 fn insert_element(
@@ -295,3 +368,7 @@ fn toml_tables(value: &acacia_binary::Value, path: &str) -> Result<ArrayOfTables
     }
     Ok(tables)
 }
+
+#[cfg(test)]
+#[path = "../tests/project/document_edit.rs"]
+mod tests;

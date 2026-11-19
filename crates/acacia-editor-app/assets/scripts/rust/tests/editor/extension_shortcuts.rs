@@ -22,6 +22,7 @@ pub(super) fn install(app: &mut App, thread: &SessionThread, shortcut: &'static 
                             category: "Test".into(),
                             default_dock_area: "Right".into(),
                             instances: Default::default(),
+                            opens: vec![],
                         }],
                         commands: vec![CommandDeclaration {
                             id: "fixture.next".into(),

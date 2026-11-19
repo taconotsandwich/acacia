@@ -1,0 +1,10 @@
+type = "acacia.audio.audioevent"
+name = "managed-bank-event"
+bus = "Master"
+priority = 128
+max_instances = 4
+stealing = "none"
+
+[instrument]
+type = "single"
+clip = "project://assets/audio/bank_tone.wav"

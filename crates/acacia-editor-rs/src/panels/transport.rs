@@ -107,33 +107,29 @@ impl Panels {
             .collect()
     }
     fn present(&self, panel: &Rc<LivePanel>, canvas: u64) {
-        let result: Result<(), String> = (|| {
-            if canvas == 0 {
-                return Err("The editor panel canvas is not mounted".into());
-            }
-            if panel.gui.canvas.replace(canvas) != canvas {
-                panel.gui.cursor.set(0);
-            }
-            let bytes: Vec<u8> =
+        if canvas == 0 {
+            self.failures
+                .borrow_mut()
+                .push("The editor panel canvas is not mounted".into());
+            return;
+        }
+        if panel.gui.canvas.replace(canvas) != canvas {
+            panel.gui.cursor.set(None);
+        }
+        let failures = crate::gui::read_actions(
+            &panel.gui,
+            |cursor| {
                 serde_json::from_value(self.context.transport(HostRequest::Presentation {
                     owner: panel.surface.target.clone(),
                     instance: panel.surface.instance,
                     canvas,
-                    operation: PresentationOperation::ReadActions {
-                        cursor: panel.gui.cursor.get(),
-                    },
+                    operation: PresentationOperation::ReadActions { cursor },
                 })?)
-                .map_err(|error| error.to_string())?;
-            let (cursor, actions) = crate::gui::actions(&bytes)?;
-            panel.gui.cursor.set(cursor);
-            for action in actions {
-                if !panel.surface.active.get() || panel.gui.canvas.get() != canvas {
-                    break;
-                }
-                panel.invoke(|code| code.action(action))?;
-            }
-            Ok(())
-        })();
-        self.failures.borrow_mut().extend(result.err());
+                .map_err(|error| error.to_string())
+            },
+            || panel.surface.active.get() && panel.gui.canvas.get() == canvas,
+            |action| panel.invoke(|code| code.action(action)),
+        );
+        self.failures.borrow_mut().extend(failures);
     }
 }

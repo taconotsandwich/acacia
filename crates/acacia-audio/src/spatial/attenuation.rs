@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub enum AttenuationModel {
     Linear,
     Inverse,
+    #[default]
     InverseSquared,
     Logarithmic,
     /// Custom curve: Vec of (distance, gain) pairs, linearly interpolated.
@@ -30,6 +31,13 @@ impl Default for Attenuation {
 }
 
 impl AttenuationModel {
+    pub(crate) fn copy_storage_bytes(&self) -> usize {
+        match self {
+            Self::Custom { curve } => std::mem::size_of_val(curve.as_slice()),
+            _ => 0,
+        }
+    }
+
     /// Evaluate attenuation at a given distance.
     /// Returns a gain value in [0.0, 1.0].
     pub fn evaluate(&self, distance: f32, min_distance: f32, max_distance: f32) -> f32 {
@@ -77,6 +85,12 @@ impl AttenuationModel {
                 curve[curve.len() - 1].1
             }
         }
+    }
+}
+
+impl AsRef<AttenuationModel> for AttenuationModel {
+    fn as_ref(&self) -> &AttenuationModel {
+        self
     }
 }
 

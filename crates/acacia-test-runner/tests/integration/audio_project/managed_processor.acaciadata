@@ -1,0 +1,6 @@
+type = "acacia.audio.audiosnapshot"
+name = "managed-processor-snapshot"
+priority = 0
+effect_params = [["Master", 0, 0, 0.25]]
+fade_in_seconds = 0.0
+fade_out_seconds = 0.0

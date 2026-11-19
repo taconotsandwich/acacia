@@ -6,6 +6,9 @@ use acacia_video::VideoError;
 
 use super::{SerializedVideoEncoder, TranscodeOptions, fit};
 
+mod color;
+use color::Color;
+
 /// AV1 encoders in the order they are tried.
 ///
 /// Ordered by how fast they encode at comparable quality, because an import
@@ -48,6 +51,7 @@ pub(super) struct VideoPlan {
     encoder_name: String,
     width: u32,
     height: u32,
+    color: Color,
 }
 
 pub(super) struct VideoLeg {
@@ -87,6 +91,7 @@ impl VideoPlan {
             .map_err(|error| {
                 crate::input_decoder_open_error("video", input_index, codec, "open decoder", error)
             })?;
+        let color = Color::from_decoder(&decoder)?;
         let (width, height) = fit(decoder.width(), decoder.height(), options);
         // FFmpeg only exposes the coded size through an opened decoder. It
         // must die here so none survives into the audio pass; `decoder.rs`
@@ -111,6 +116,7 @@ impl VideoPlan {
                 time_base: encoder_time_base,
                 frame_rate,
                 global_header,
+                color,
             },
             input_index,
         )?;
@@ -131,6 +137,7 @@ impl VideoPlan {
             encoder_name: opened.name,
             width,
             height,
+            color,
         })
     }
 
@@ -227,6 +234,14 @@ impl VideoLeg {
                     return Err(decode_error(self.plan.input_index, "receive_frame", error));
                 }
             }
+            let color = Color::from_frame(&decoded)?;
+            if color != self.plan.color {
+                return Err(unsupported_error(
+                    self.plan.input_index,
+                    "color profile",
+                    "picture color description changed after encoder initialization",
+                ));
+            }
             let mut converted =
                 ff::frame::Video::new(PIXEL_FORMAT, self.plan.width, self.plan.height);
             self.scaler_for(&decoded)?
@@ -236,10 +251,7 @@ impl VideoLeg {
             // colour description have to be carried over by hand or the
             // encoder writes a stream that says nothing about its own space.
             converted.set_pts(decoded.pts());
-            converted.set_color_space(decoded.color_space());
-            converted.set_color_range(decoded.color_range());
-            converted.set_color_primaries(decoded.color_primaries());
-            converted.set_color_transfer_characteristic(decoded.color_transfer_characteristic());
+            color.apply_to_frame(&mut converted);
             self.plan
                 .encoder
                 .send_frame(&converted)
@@ -282,7 +294,7 @@ impl VideoLeg {
                 && scaler.source_height == frame.height()
         });
         if !matches {
-            let context = ff::software::scaling::context::Context::get(
+            let mut context = ff::software::scaling::context::Context::get(
                 frame.format(),
                 frame.width(),
                 frame.height(),
@@ -292,6 +304,7 @@ impl VideoLeg {
                 ff::software::scaling::flag::Flags::BILINEAR,
             )
             .map_err(|e| decode_error(self.plan.input_index, "open scaler", e))?;
+            self.plan.color.configure_scaler(&mut context, frame)?;
             self.scaler = Some(Scaler {
                 source_format: frame.format(),
                 source_width: frame.width(),
@@ -315,6 +328,7 @@ struct Encoding {
     time_base: ff::Rational,
     frame_rate: ff::Rational,
     global_header: bool,
+    color: Color,
 }
 
 /// An encoder that opened, and which one it was.
@@ -389,6 +403,7 @@ fn build_encoder(
     encoder.set_time_base(encoding.time_base);
     encoder.set_frame_rate(Some(encoding.frame_rate));
     encoder.set_gop(GOP);
+    encoding.color.apply_to_encoder(&mut encoder);
     if encoding.global_header {
         encoder.set_flags(ff::codec::flag::Flags::GLOBAL_HEADER);
     }

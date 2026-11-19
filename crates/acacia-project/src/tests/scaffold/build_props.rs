@@ -259,7 +259,7 @@ fn generates_directory_build_props_when_paths_provided() {
             "Directory.Build.props must expose {generator_input} to the generators"
         );
     }
-    assert!(!content.contains("settings/project/audio_mixer.toml"));
+    assert!(!content.contains(PROJECT_AUDIO_MIXER_CONFIG));
     // The generators name their output namespace after the project's
     // RootNamespace, which only reaches them through a CompilerVisibleProperty.
     assert!(
@@ -367,7 +367,7 @@ fn audio_generator_input_requires_the_package_and_authored_source() {
     assert!(!generate(&with_audio).contains(&audio_item));
 
     std::fs::create_dir_all(audio_path.parent().unwrap()).unwrap();
-    std::fs::write(&audio_path, "[[buses]]\nname = \"Master\"\nid = 0\n").unwrap();
+    std::fs::write(&audio_path, "type = \"AudioMixerSettings\"\n").unwrap();
 
     assert!(!generate(&without_audio).contains(&audio_item));
     assert!(generate(&with_audio).contains(&audio_item));

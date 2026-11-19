@@ -82,6 +82,7 @@ impl Fade {
 
 mod state;
 pub(crate) use state::FadeState;
+pub use state::RecordedFade;
 
 #[cfg(test)]
 #[path = "../tests/voice/fade/mod.rs"]

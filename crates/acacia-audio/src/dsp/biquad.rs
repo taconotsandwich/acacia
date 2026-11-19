@@ -7,8 +7,8 @@ use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 use std::marker::PhantomData;
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 pub type LowPass = Filter<LowPassMode>;
@@ -30,7 +30,7 @@ const fn cutoff_param(default: f32) -> DspParam {
 }
 
 /// Cookbook coefficients with `a0` divided out.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Coefficients {
     b0: f32,
     b1: f32,
@@ -70,9 +70,49 @@ pub struct Filter<M: FilterMode> {
     mode: PhantomData<M>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(super) struct FilterState<S> {
+    values: [f32; 3],
+    sample_rate: u32,
+    coefficients: Coefficients,
+    state: S,
+}
+
 impl<M: FilterMode> Filter<M> {
     pub const CUTOFF: usize = 0;
     pub const PARAMS: &'static [DspParam] = M::PARAMS;
+
+    pub(super) fn snapshot_state(&self) -> FilterState<&[[f32; 2]]> {
+        FilterState {
+            values: self.values,
+            sample_rate: self.sample_rate,
+            coefficients: self.coefficients,
+            state: self.state.as_slice(),
+        }
+    }
+
+    pub(super) fn from_snapshot_state(
+        saved: FilterState<Vec<[f32; 2]>>,
+    ) -> Result<Self, DspSnapshotError> {
+        let state = <[[f32; 2]; MAX_CHANNELS]>::try_from(saved.state)
+            .map_err(|_| DspSnapshotError::InvalidState)?;
+        let c = saved.coefficients;
+        if !snapshot::parameters(&saved.values, M::PARAMS)
+            || ![c.b0, c.b1, c.b2, c.a1, c.a2]
+                .iter()
+                .all(|value| value.is_finite())
+            || !state.iter().flatten().all(|value| value.is_finite())
+        {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        Ok(Self {
+            values: saved.values,
+            sample_rate: saved.sample_rate,
+            coefficients: saved.coefficients,
+            state,
+            mode: PhantomData,
+        })
+    }
 
     pub fn new(sample_rate: u32) -> Self {
         let mut filter = Self {
@@ -127,10 +167,44 @@ impl Filter<HighShelfMode> {
 impl Filter<PeakingMode> {
     pub const Q: usize = FILTER_Q_INDEX;
     pub const GAIN_DB: usize = PEAKING_GAIN_DB_INDEX;
+
+    pub(super) fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    pub(super) fn is_idle(&self) -> bool {
+        self.state.iter().flatten().all(|value| *value == 0.0)
+    }
+
+    /// At zero gain the numerator equals the denominator, so an idle band
+    /// passes every sample through.
+    pub(super) fn is_transparent(&self) -> bool {
+        self.values[Self::GAIN_DB] == 0.0 && self.is_idle()
+    }
 }
 
 impl<M: FilterMode> DspEffect for Filter<M> {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        *self = Self::from_snapshot_state(snapshot::read(self.kind(), input)?)?;
+        Ok(())
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };
@@ -166,7 +240,7 @@ impl<M: FilterMode> DspEffect for Filter<M> {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(M::PARAMS, index, value) else {
             return false;
         };
@@ -175,8 +249,8 @@ impl<M: FilterMode> DspEffect for Filter<M> {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        M::PARAMS.get(index).map(|_| self.values[index])
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (M::PARAMS.get(index).map(|_| self.values[index])).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {

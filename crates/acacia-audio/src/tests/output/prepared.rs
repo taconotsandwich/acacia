@@ -3,9 +3,15 @@ use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::mixer::reclaim::reclaim_channel;
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::transport::{RuntimeSender, runtime_channel};
-use crate::{AudioCommand, PlaybackState, VoiceId, VoiceMonitor, VoiceSource, VoiceStart};
+use crate::{
+    AudioCommand, AudioConfig, PlaybackState, VoiceId, VoiceMonitor, VoiceSource, VoiceStart,
+};
 
-fn bridge(
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "wake.rs"]
+mod wake;
+
+pub(super) fn bridge(
     frames: usize,
 ) -> (
     RenderProducer,
@@ -31,19 +37,27 @@ fn bridge_with_callback(
         ..Default::default()
     };
     let (sender, receiver) = runtime_channel(32);
-    let (reclaim_tx, reclaim_rx) = reclaim_channel(2);
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
+    let (reclaim_tx, reclaim_rx) = reclaim_channel(2, &control.memory).unwrap();
     control.begin_generation();
-    let mixer = MixerEngine::new_realtime(&config, AudioDiagnostics::default(), reclaim_tx);
-    let (producer, consumer, _) = RenderProducer::new(
+    let mixer = MixerEngine::new_realtime(
+        &config,
+        AudioDiagnostics::default(),
+        reclaim_tx,
+        &control.memory,
+    )
+    .unwrap();
+    let (mut producer, consumer, _) = RenderProducer::new(
         mixer,
         receiver,
         reclaim_rx,
         control.clone(),
-        &config,
+        frames,
         callback_frames,
         1,
-    );
+    )
+    .unwrap();
+    producer.activate();
     (producer, consumer, sender, control)
 }
 
@@ -67,7 +81,16 @@ fn small_device_quanta_preserve_two_configured_blocks_of_prepared_audio() {
     assert_eq!(output, [0.0; 128]);
 }
 
-fn play(
+#[test]
+fn small_device_quanta_report_their_actual_duration_in_the_latency_estimate() {
+    let (mut producer, mut consumer, _, _) = bridge_with_callback(512, 128);
+    producer.pump();
+    consumer.render(&mut [0.0; 128]);
+    producer.pump();
+    assert_eq!(consumer.clock.output_latency_frames(), 896 + 128);
+}
+
+pub(super) fn play(
     sender: &RuntimeSender,
     control: &AudioRuntimeControl,
     samples: Vec<f32>,
@@ -92,14 +115,21 @@ fn play(
 #[test]
 fn consumer_copies_prepared_pitch_conversion_and_delivers_completion_after_consumption() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::new(&[0.0, 4.0 / 24_000.0], 24_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 4.0 / 24_000.0],
+        24_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     play(
         &sender,
         &control,
         vec![0.25; 16],
         24_000,
         VoiceStart {
-            pitch: 2.0,
+            playback_rate: 2.0,
             monitor: Some(monitor.clone()),
             ..Default::default()
         },
@@ -112,10 +142,7 @@ fn consumer_copies_prepared_pitch_conversion_and_delivers_completion_after_consu
         measure_memory_operations(|| {
             assert_eq!(consumer.render(&mut output), 0);
         }),
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
+        MemoryOperations::default()
     );
     assert_eq!(output, [0.25; 8]);
     producer.pump();
@@ -176,10 +203,7 @@ fn generation_change_discards_prepared_audio_without_callback_destruction() {
         measure_memory_operations(|| {
             consumer.render(&mut output);
         }),
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
+        MemoryOperations::default()
     );
     assert_eq!(output, [0.0; 8]);
     producer.pump();
@@ -232,9 +256,9 @@ fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
     sender
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
-            command: AudioCommand::SetVoicePitch {
+            command: AudioCommand::SetVoicePlaybackRate {
                 voice_id: VoiceId(1),
-                pitch: 1.5,
+                playback_rate: 1.5,
             },
         })
         .unwrap();
@@ -242,13 +266,7 @@ fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
     let operations = measure_memory_operations(|| {
         assert_eq!(consumer.render(&mut output), 0);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(observed.cursor().unwrap().consumed_frames, 128);
     producer.pump();
     let converted = observed.cursor().unwrap().consumed_frames;
@@ -306,7 +324,14 @@ fn stream_playback_cursor_holds_during_starvation_and_tracks_partial_blocks() {
 #[test]
 fn buffer_position_and_markers_follow_copied_pcm_even_when_a_rendered_block_is_late() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::new(&[0.0, 12.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 12.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     play(
         &sender,
         &control,
@@ -362,4 +387,31 @@ fn stream_end_waits_until_its_last_pcm_is_consumed_and_recycled() {
     assert!(!observed.is_active());
     assert_eq!(observed.cursor().unwrap().consumed_frames, 8);
     assert_eq!(observed.ended_generation(), Some(source.generation()));
+}
+
+#[test]
+fn the_clock_estimates_output_latency_from_the_queued_blocks_and_the_device_buffer() {
+    let (mut producer, mut consumer, _sender, _control) = bridge(256);
+    let clock = Arc::clone(&producer.clock);
+    assert_eq!(clock.output_latency_frames(), 0, "nothing runs yet");
+    producer.pump();
+    assert_eq!(
+        clock.output_latency_frames(),
+        768,
+        "two blocks ahead of a 256-frame callback"
+    );
+    consumer.render(&mut [0.0; 512]);
+    producer.pump();
+    assert_eq!(
+        clock.output_latency_frames(),
+        1024,
+        "blocks stay at 256 frames while the device asks for 512"
+    );
+    assert_eq!(clock.output_latency_seconds(), 1024.0 / 48_000.0);
+    drop(producer);
+    assert_eq!(
+        clock.output_latency_frames(),
+        0,
+        "the estimate leaves with the stream"
+    );
 }

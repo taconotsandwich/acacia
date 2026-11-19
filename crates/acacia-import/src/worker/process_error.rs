@@ -85,6 +85,7 @@ impl WorkerStartupError {
 
 pub(super) enum InvocationError {
     Process(acacia_process_supervisor::ProcessRunError),
+    RequestCanceled(acacia_process_supervisor::ProcessRunError),
     Remote(ImportFailure),
     Transport(WorkerTransportError),
 }

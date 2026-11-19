@@ -39,7 +39,7 @@ pub fn project_image(
         ));
     }
     if request.host == TestHost::Player {
-        use acacia_build::{BuildOptions, BuildProfile, ManagedRuntimeRequest, TargetPlatform};
+        use acacia_build::{BuildOptions, TargetPlatform};
         let target = match request.target {
             TestTarget::Native => TargetPlatform::detect_native_host()
                 .ok_or_else(|| setup("no native Player target is available"))?,
@@ -47,14 +47,7 @@ pub fn project_image(
             TestTarget::Android => TargetPlatform::Android,
             TestTarget::IosSimulator => TargetPlatform::IosSimulator,
         };
-        let (profile, managed_mode) = match request.runtime {
-            TestRuntime::Default => (BuildProfile::Dev, None),
-            TestRuntime::Coreclr => (BuildProfile::Release, Some(ManagedRuntimeRequest::CoreClr)),
-            TestRuntime::Nativeaot => (
-                BuildProfile::Release,
-                Some(ManagedRuntimeRequest::NativeAot),
-            ),
-        };
+        let (profile, managed_mode) = player_runtime(target, request.runtime)?;
         let build = acacia_build::build::build_packaged_project_tests(
             project,
             acacia_build::build::TestPlayerBuildOptions {
@@ -129,6 +122,36 @@ pub fn project_image(
         .publish(Some(deadline), &should_cancel)
         .map(|image| TestImage::native(image.executable))
         .map_err(play_image_failure)
+}
+
+fn player_runtime(
+    target: acacia_build::TargetPlatform,
+    runtime: TestRuntime,
+) -> Result<
+    (
+        acacia_build::BuildProfile,
+        Option<acacia_build::ManagedRuntimeRequest>,
+    ),
+    TestFailure,
+> {
+    use acacia_build::{BuildProfile, ManagedRuntimeRequest, TargetPlatform};
+    match runtime {
+        TestRuntime::Default => Ok((BuildProfile::Dev, None)),
+        _ if target == TargetPlatform::Web => Err(TestFailure::new(
+            FailureKind::Capability,
+            "web Player tests require the default managed runtime",
+        )),
+        TestRuntime::Coreclr if target.requires_nativeaot() => Err(TestFailure::new(
+            FailureKind::Capability,
+            "mobile Player tests require NativeAOT; CoreCLR is unavailable",
+        )),
+        TestRuntime::Nativeaot if target.requires_nativeaot() => Ok((BuildProfile::Release, None)),
+        TestRuntime::Coreclr => Ok((BuildProfile::Release, Some(ManagedRuntimeRequest::CoreClr))),
+        TestRuntime::Nativeaot => Ok((
+            BuildProfile::Release,
+            Some(ManagedRuntimeRequest::NativeAot),
+        )),
+    }
 }
 
 fn build_failure(error: acacia_build::error::BuildError) -> TestFailure {

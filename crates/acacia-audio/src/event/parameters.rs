@@ -4,6 +4,27 @@ use super::runtime::AudioEvents;
 use super::{BuiltinParameter, ParameterFlags, ParameterKind};
 use crate::AudioError;
 
+pub(super) mod bus_bindings;
+pub(super) mod bus_meters;
+pub(super) mod owners;
+pub(super) mod state_groups;
+
+pub use bus_bindings::{AudioBusBindingInspection, AudioBusBindings};
+pub use bus_meters::{AudioBusMeter, AudioBusMeterInspection};
+pub use owners::{
+    AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
+};
+pub use state_groups::AudioStateGroupInspection;
+
+/// Game sync state of `AudioEvents`. It lives on the main thread, so the audio
+/// thread and replay only ever see the commands it causes.
+#[derive(Default)]
+pub(super) struct GameSyncs {
+    pub(super) owners: owners::OwnerTable,
+    pub(super) state_groups: state_groups::StateGroupTable,
+    pub(super) bus_bindings: bus_bindings::BusBindingTable,
+}
+
 impl AudioEvents {
     pub fn set_parameter(
         &mut self,
@@ -18,17 +39,28 @@ impl AudioEvents {
         if definition.flags.contains(ParameterFlags::GLOBAL) {
             return self.set_global_parameter(name, value);
         }
+        if definition.flags.contains(ParameterFlags::OWNER) {
+            let owner = instance.concurrency_owner;
+            return self.set_instance_owner_parameter(owner, name, value);
+        }
         let definition = &instance.definition.parameters[index];
         instance.parameters[index].set(definition, value)
     }
 
     pub fn parameter(&self, id: AudioEventId, name: &str) -> Option<f32> {
         let instance = self.instance(id)?;
+        self.parameter_for(instance, name)
+    }
+
+    pub(super) fn parameter_for(&self, instance: &super::EventInstance, name: &str) -> Option<f32> {
         if let Some((index, definition)) = instance.parameter_definition(name) {
             if definition.flags.contains(ParameterFlags::GLOBAL) {
                 return self.global_parameter(name);
             }
-            return Some(instance.parameters[index].read(&definition.kind));
+            if definition.flags.contains(ParameterFlags::OWNER) {
+                return self.owner_parameter(AudioOwnerId(instance.concurrency_owner), name);
+            }
+            return Some(instance.local_parameter(index));
         }
         BuiltinParameter::ALL
             .iter()
@@ -80,6 +112,10 @@ impl AudioEvents {
         if definition.flags.contains(ParameterFlags::GLOBAL) {
             return self.set_global_parameter_velocity(name, units_per_second);
         }
+        if definition.flags.contains(ParameterFlags::OWNER) {
+            let owner = instance.concurrency_owner;
+            return self.set_instance_owner_velocity(owner, name, units_per_second);
+        }
         instance.parameters[index].velocity = units_per_second;
         Ok(())
     }
@@ -122,3 +158,33 @@ fn validate_velocity(value: f32) -> Result<(), AudioError> {
         Err(invalid("velocity must be finite and positive"))
     }
 }
+
+impl AudioEvents {
+    /// Per-frame game sync work. Installed as a system by the audio plugin,
+    /// ahead of `audio_event_update`, so events read this frame's values.
+    pub fn update_game_syncs(
+        &mut self,
+        audio: &crate::AudioState,
+        mixer: &mut crate::AudioMixer,
+        mut resolve_snapshot: impl FnMut(
+            &str,
+        ) -> Result<
+            acacia_loader::Handle<super::SnapshotData>,
+            AudioError,
+        >,
+    ) {
+        self.advance_owner_parameters();
+        self.update_bus_bindings(mixer);
+        let sample = audio.clock_handle().current_samples();
+        let banks = audio.banks().clone();
+        self.syncs.state_groups.update(sample, mixer, |path: &str| {
+            banks
+                .resolve(path)
+                .unwrap_or_else(|| resolve_snapshot(path))
+        });
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/event/sync/mod.rs"]
+mod sync_tests;

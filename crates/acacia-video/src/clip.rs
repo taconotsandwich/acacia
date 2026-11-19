@@ -1,7 +1,8 @@
 //! Compressed video asset and runtime loader.
 //!
-//! Load, play, and poster all go through the engine's own decoder and read the
-//! container as a byte range, so a clip needs no path and no copy. Inspecting
+//! The asset loader copies the complete compressed payload into shared memory.
+//! Playback and posters read ranges from that allocation without spooling a
+//! file or copying it per decoder. Inspecting
 //! media the engine cannot play -- probe, validate, the editor's thumbnail --
 //! is `acacia-video-ffmpeg`'s job and is not reachable from here. Video packets
 //! remain compressed until a presented surface asks for frames or samples.
@@ -124,9 +125,9 @@ impl std::fmt::Debug for VideoClip {
 impl VideoClip {
     /// Load compressed container bytes through the engine's own decoder.
     ///
-    /// Nothing here touches the filesystem: the container is read as a byte
-    /// range, which is what lets a clip decode straight out of a packed asset
-    /// archive where it has no path of its own.
+    /// Copies the borrowed payload once into owned memory. Budget its complete
+    /// compressed size for the clip lifetime, plus the caller's input during
+    /// loading and bounded decoder buffers. Clones share the owned allocation.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, AssetError> {
         if bytes.is_empty() {
             return Err(AssetError::Deserialize("video file is empty".into()));

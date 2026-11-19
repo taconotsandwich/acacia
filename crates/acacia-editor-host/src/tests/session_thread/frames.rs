@@ -538,6 +538,7 @@ fn a_tick_opens_the_windows_of_mounted_extension_panels() {
                         category: "Test".into(),
                         default_dock_area: "Right".into(),
                         instances: Default::default(),
+                        opens: vec![],
                     }],
                     ..Default::default()
                 },

@@ -3,9 +3,9 @@ use std::sync::Arc;
 use crate::{AudioClipLoadType, AudioCodec, AudioError};
 
 pub const IMPORTED_AUDIO_MAGIC: &[u8; 4] = b"AAUD";
-pub const IMPORTED_AUDIO_VERSION_V1: u32 = 1;
+pub const IMPORTED_AUDIO_VERSION: u32 = 2;
 
-pub const IMPORTED_AUDIO_HEADER_LEN: usize = 36;
+pub const IMPORTED_AUDIO_HEADER_LEN: usize = 40;
 
 #[derive(Clone, Debug)]
 pub struct ImportedAudioBytes {
@@ -14,6 +14,7 @@ pub struct ImportedAudioBytes {
     pub sample_rate: u32,
     pub channels: u16,
     pub frames: u64,
+    pub ambisonic_format: Option<crate::AmbisonicFormat>,
     pub encoded: Arc<[u8]>,
 }
 
@@ -24,6 +25,7 @@ pub fn parse_imported_audio(bytes: &[u8]) -> Option<Result<ImportedAudioBytes, A
     Some(parse_imported_audio_inner(bytes))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn write_imported_audio_header(
     codec: AudioCodec,
     load_type: AudioClipLoadType,
@@ -31,18 +33,29 @@ pub fn write_imported_audio_header(
     channels: u16,
     frames: u64,
     encoded_len: usize,
+    ambisonic_format: Option<crate::AmbisonicFormat>,
     out: &mut Vec<u8>,
 ) -> Result<(), AudioError> {
+    if ambisonic_format.is_some() && channels != 4 {
+        return Err(crate::channels::invalid(
+            "ambisonic import requires four channels",
+        ));
+    }
     let encoded_len = u32::try_from(encoded_len)
         .map_err(|_| AudioError::Decode("audio source is too large to import".to_string()))?;
     out.extend_from_slice(IMPORTED_AUDIO_MAGIC);
-    out.extend_from_slice(&IMPORTED_AUDIO_VERSION_V1.to_le_bytes());
+    out.extend_from_slice(&IMPORTED_AUDIO_VERSION.to_le_bytes());
     out.extend_from_slice(&codec_to_u32(codec).to_le_bytes());
     out.extend_from_slice(&load_type_to_u32(load_type).to_le_bytes());
     out.extend_from_slice(&sample_rate.to_le_bytes());
     out.extend_from_slice(&(channels as u32).to_le_bytes());
     out.extend_from_slice(&frames.to_le_bytes());
     out.extend_from_slice(&encoded_len.to_le_bytes());
+    out.extend_from_slice(
+        &ambisonic_format
+            .map_or(0, |format| u32::from(format as u8) + 1)
+            .to_le_bytes(),
+    );
     Ok(())
 }
 
@@ -54,9 +67,9 @@ fn parse_imported_audio_inner(bytes: &[u8]) -> Result<ImportedAudioBytes, AudioE
     }
 
     let version = read_u32(bytes, 4)?;
-    if version != IMPORTED_AUDIO_VERSION_V1 {
+    if version != IMPORTED_AUDIO_VERSION {
         return Err(AudioError::Decode(format!(
-            "unsupported imported audio version {version}; expected v1"
+            "unsupported imported audio version {version}; expected {IMPORTED_AUDIO_VERSION}"
         )));
     }
 
@@ -67,6 +80,21 @@ fn parse_imported_audio_inner(bytes: &[u8]) -> Result<ImportedAudioBytes, AudioE
     let channels = u16::try_from(channels)
         .map_err(|_| AudioError::Decode("imported audio channel count is invalid".to_string()))?;
     let frames = read_u64(bytes, 24)?;
+    let ambisonic_format = match read_u32(bytes, 36)? {
+        0 => None,
+        1 => Some(crate::AmbisonicFormat::Ambix),
+        2 => Some(crate::AmbisonicFormat::Fuma),
+        value => {
+            return Err(AudioError::Decode(format!(
+                "unsupported ambisonic format {value}"
+            )));
+        }
+    };
+    if ambisonic_format.is_some() && channels != 4 {
+        return Err(crate::channels::invalid(
+            "ambisonic import requires four channels",
+        ));
+    }
     let data_len = read_u32(bytes, 32)? as usize;
     let data_end = IMPORTED_AUDIO_HEADER_LEN
         .checked_add(data_len)
@@ -83,6 +111,7 @@ fn parse_imported_audio_inner(bytes: &[u8]) -> Result<ImportedAudioBytes, AudioE
         sample_rate,
         channels,
         frames,
+        ambisonic_format,
         encoded: Arc::from(&bytes[IMPORTED_AUDIO_HEADER_LEN..data_end]),
     })
 }

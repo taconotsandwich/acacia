@@ -480,7 +480,7 @@ fn streamed_clips_are_rejected() {
 fn motion_database_import_requires_the_animation_package() {
     let fixture = Fixture::new();
     let (request, _) = fixture.import().unwrap();
-    let error = match AcaciaDataImporter::for_packages(false, false, false, false)
+    let error = match AcaciaDataImporter::for_packages(false, false, false, false, false)
         .execute(&request, &mut ())
     {
         Ok(_) => panic!("the import must require acacia-animation3d"),

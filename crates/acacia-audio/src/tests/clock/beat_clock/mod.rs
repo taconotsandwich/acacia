@@ -47,7 +47,7 @@ fn set_bpm_keeps_the_current_beat_continuous() {
     dsp_clock.advance(30_000);
     let before = clock.beat();
 
-    clock.set_bpm(60.0);
+    clock.set_bpm(60.0).unwrap();
 
     assert!((clock.beat() - before).abs() < 1e-12);
     assert_eq!(clock.sample_for_beat(before + 1.0), 78_000);
@@ -60,7 +60,7 @@ fn set_bpm_keeps_the_current_beat_continuous() {
 fn seven_eight_uses_seven_tempo_beats_per_bar() {
     let dsp_clock = Arc::new(DspClock::new(48_000));
     let mut clock = BeatClock::new(Arc::clone(&dsp_clock));
-    clock.set_bpm(140.0);
+    clock.set_bpm(140.0).unwrap();
     clock.set_signature(7, 8);
 
     assert_eq!(clock.signature(), (7, 8));
@@ -90,7 +90,7 @@ fn reinstalling_the_plugin_preserves_the_existing_beat_clock() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(crate::AudioPlugin::without_output());
-    app.world.resource_mut::<BeatClock>().set_bpm(90.0);
+    app.world.resource_mut::<BeatClock>().set_bpm(90.0).unwrap();
 
     app.add_plugin(crate::AudioPlugin::without_output());
 
@@ -102,7 +102,7 @@ fn reinstalling_after_the_audio_clock_changes_rebuilds_the_beat_clock() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(crate::AudioPlugin::without_output());
-    app.world.resource_mut::<BeatClock>().set_bpm(90.0);
+    app.world.resource_mut::<BeatClock>().set_bpm(90.0).unwrap();
 
     let replacement = Arc::new(DspClock::new(44_100));
     replacement.advance(123);

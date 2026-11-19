@@ -1,4 +1,5 @@
 use super::*;
+use crate::mixer::reclaim::reclaim_channel;
 
 #[test]
 fn audio_state_construction() {
@@ -32,10 +33,14 @@ fn try_send_returns_original_command_when_queue_is_full() {
 #[test]
 fn retired_runtime_generation_rejects_commands_without_filling_the_queue() {
     let config = AudioConfig::default();
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     let generation = runtime_control.begin_generation();
     let (command_tx, command_rx) = crate::transport::runtime_channel(1);
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(
+        config.physical_voices as usize,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let state = AudioState::from_runtime(
         command_tx,
         Arc::new(DspClock::new(config.sample_rate)),
@@ -45,7 +50,8 @@ fn retired_runtime_generation_rejects_commands_without_filling_the_queue() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     runtime_control.retire(generation);
 
     let returned = state
@@ -66,10 +72,14 @@ fn request_stop_all_reports_whether_the_runtime_was_fenced() {
     let (direct_tx, _direct_rx) = crossbeam_channel::bounded(1);
     assert!(!AudioState::new(direct_tx, &config).request_stop_all());
 
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     let generation = runtime_control.begin_generation();
     let (runtime_tx, _runtime_rx) = crate::transport::runtime_channel(1);
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(
+        config.physical_voices as usize,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let state = AudioState::from_runtime(
         runtime_tx,
         Arc::new(DspClock::new(config.sample_rate)),
@@ -79,7 +89,8 @@ fn request_stop_all_reports_whether_the_runtime_was_fenced() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
 
     assert!(state.request_stop_all());
     assert_ne!(runtime_control.current_generation(), generation);
@@ -92,7 +103,8 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     let mut state = AudioState::new(old_tx, &config);
     let clip = crate::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
     let voice_id = state.play(&clip, &PlayOptions::default()).unwrap();
-    state.tracked_audio_sources.insert(
+    crate::state::track_source(
+        &mut state,
         AudioSourceKey {
             entity: Entity::new(1, 0),
             domain: AudioSourceDomain::Source3D,
@@ -101,6 +113,10 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     );
     state.master_volume = 0.25;
     state.speed_of_sound = 300.0;
+    state.set_listener(0, None).unwrap();
+    state
+        .set_listener(7, Some(crate::AudioListener::default()))
+        .unwrap();
 
     let replacement_config = AudioConfig {
         physical_voices: 4,
@@ -109,8 +125,12 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
         ..AudioConfig::default()
     };
     let (new_tx, _new_rx) = crate::transport::runtime_channel(1);
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(replacement_config.physical_voices as usize);
-    let runtime_control = AudioRuntimeControl::new();
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(
+        replacement_config.physical_voices as usize,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let runtime_control = AudioRuntimeControl::new(state.memory());
     let runtime_generation = runtime_control.begin_generation();
     state.replace_runtime(
         new_tx,
@@ -124,11 +144,11 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     );
 
     assert!(state.voice_pool.virtual_voices.is_empty());
-    assert_eq!(state.voice_pool.max_physical, 4);
     assert_eq!(state.voice_pool.max_virtual_voices, 7);
     assert!(state.tracked_audio_sources.is_empty());
     assert_eq!(state.master_volume(), 1.0);
     assert_eq!(state.speed_of_sound(), 330.0);
+    assert_eq!(state.listeners(), crate::ListenerSet::default());
 }
 
 #[test]
@@ -162,7 +182,6 @@ fn queue_full_play_restores_the_voice_selected_for_eviction() {
     };
     let original = state.play(&clip, &low_priority).expect("first voice");
     rx.try_recv().expect("drain the first play command");
-    state.voice_pool.physical_slots.push(original);
     state
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("fill the queue");
@@ -177,7 +196,6 @@ fn queue_full_play_restores_the_voice_selected_for_eviction() {
     assert_eq!(state.voice_pool.virtual_voices.len(), 1);
     assert_eq!(state.voice_pool.virtual_voices[0].id, original);
     assert_eq!(state.voice_pool.virtual_voices[0].priority, 10);
-    assert_eq!(state.voice_pool.physical_slots, vec![original]);
 }
 
 #[test]
@@ -203,3 +221,5 @@ fn velocity_tiny_dt_is_zero() {
     let v = velocity_from_delta(Some(Vec3::ZERO), Vec3::new(1.0, 0.0, 0.0), 0.0);
     assert_eq!(v, Vec3::ZERO);
 }
+
+mod storage;

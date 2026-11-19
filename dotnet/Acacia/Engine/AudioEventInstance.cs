@@ -11,11 +11,40 @@ public enum EventState : byte
     Stopped = 4,
 }
 
-public sealed class AudioEventInstance : IDisposable
+public enum AudioTransitionLatePolicy : byte
+{
+    /// <summary>Keep the old source playing until destination streams are primed.</summary>
+    WaitForReady = 0,
+    /// <summary>Keep the outgoing fade deadline; late destination data can leave a silent gap.</summary>
+    KeepDeadline = 1,
+}
+
+public enum AudioTransitionPhase : byte
+{
+    Preparing = 0,
+    WaitingForData = 1,
+    Scheduled = 2,
+    Fading = 3,
+    Started = 4,
+    Cancelled = 5,
+    Rejected = 6,
+}
+
+public readonly record struct AudioTransitionStatus(
+    AudioTransitionPhase Phase, AudioTransitionLatePolicy LatePolicy,
+    double DestinationSeconds, ulong? StartSample, bool CancellationRequested);
+
+public sealed partial class AudioEventInstance : IDisposable
 {
     private bool _released;
 
-    internal AudioEventInstance(uint id, string eventPath = "") { Id = id; EventPath = eventPath; }
+    internal AudioEventInstance(uint id, string eventPath = "", bool ownsInstance = true)
+    {
+        Id = id;
+        EventPath = eventPath;
+        OwnsInstance = ownsInstance;
+    }
+    internal bool OwnsInstance { get; }
     internal uint Id { get; }
     internal string EventPath { get; }
     internal bool LocallyReleased => _released;
@@ -27,7 +56,104 @@ public sealed class AudioEventInstance : IDisposable
         return new AudioCallback<AudioMarker>(MarkerCallbacks, callback);
     }
 
+    /// <summary>A borrowed view of the nested child, available after its asset loads. Disposing the view does not release the child.</summary>
+    public unsafe AudioEventInstance? Child
+    {
+        get
+        {
+            ThrowIfReleased();
+            uint child;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_child(Id, (IntPtr)(&child)), "Nested child read failed");
+            return child == 0 ? null : AudioEventDispatcher.GetOrRegisterBorrowed(child);
+        }
+    }
+
+    public unsafe AudioEventInstance? Parent
+    {
+        get
+        {
+            ThrowIfReleased();
+            uint parent;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_parent(Id, (IntPtr)(&parent)), "Nested parent read failed");
+            return parent == 0 ? null : AudioEventDispatcher.GetOrRegisterBorrowed(parent);
+        }
+    }
+
+    public string AssetReference
+    {
+        get { ThrowIfReleased(); return AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_asset_reference); }
+    }
+
+    /// <summary>Effective playback and bus-automation destination, inherited or authored.</summary>
+    public string BusName
+    {
+        get { ThrowIfReleased(); return AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_bus); }
+    }
+
+    /// <summary>For nested instruments, route children through this event's effective bus. Change before Start or after stopping; effects, sends and timeline remain the child's. The choice survives restarts.</summary>
+    public bool InheritBus
+    {
+        get
+        {
+            ThrowIfReleased();
+            return AudioInterop.ReadBool(NativeMethods.acacia_audio_event_get_inherit_bus(Id), "Bus inheritance read failed");
+        }
+        set
+        {
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_inherit_bus(Id, value ? (byte)1 : (byte)0), "Bus inheritance change failed");
+        }
+    }
+
+    /// <summary>For nested instruments, follow matching local parent parameters on the next update. Explicit overrides and read-only child parameters are excluded. Numeric kinds must match and values clamp to child ranges; labels map by name. Disabling restores independently edited child values. Unloaded children are validated on load.</summary>
+    public bool InheritParameters
+    {
+        get
+        {
+            ThrowIfReleased();
+            return AudioInterop.ReadBool(NativeMethods.acacia_audio_event_get_inherit_parameters(Id), "Parameter inheritance read failed");
+        }
+        set
+        {
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_inherit_parameters(Id, value ? (byte)1 : (byte)0), "Parameter inheritance change failed");
+        }
+    }
+
+    public unsafe AudioListenerSelection? Listeners
+    {
+        get
+        {
+            ThrowIfReleased();
+            byte present = 0, mask = 0, blend = 0;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_listeners(Id, (IntPtr)(&present), (IntPtr)(&mask), (IntPtr)(&blend)), "Event listener read failed");
+            return present != 0 ? new AudioListenerSelection(mask, (AudioListenerBlend)blend) : null;
+        }
+        set
+        {
+            value?.Validate();
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_listeners(Id, value.HasValue ? (byte)1 : (byte)0, value?.Mask ?? 0, (byte)(value?.Blend ?? AudioListenerBlend.Nearest)), "Event listener update failed");
+        }
+    }
+
+    public unsafe AudioListenerSelection EffectiveListeners
+    {
+        get
+        {
+            ThrowIfReleased();
+            byte mask = 0, blend = 0;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_effective_listeners(Id, (IntPtr)(&mask), (IntPtr)(&blend)), "Effective event listener read failed");
+            return new(mask, (AudioListenerBlend)blend);
+        }
+    }
+
     public bool IsReleased => _released || AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(Id), "Audio event ownership read failed");
+
+    public bool IsRuntimeOwned
+    {
+        get { ThrowIfReleased(); return AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_runtime_owned(Id), "Audio event ownership read failed"); }
+    }
 
     public EventState State
     {
@@ -52,20 +178,95 @@ public sealed class AudioEventInstance : IDisposable
         }
     }
 
-    public float Pitch
+    /// <summary>Desired local weight in 0..1 for a snapshot instrument. Same-name instances contribute their maximum current weight; zero keeps the instance owned. The target survives restarts.</summary>
+    public float SnapshotIntensity
     {
-        get { ThrowIfReleased(); return RequireFinite(NativeMethods.acacia_audio_event_get_pitch(Id)); }
+        get { ThrowIfReleased(); return RequireFinite(NativeMethods.acacia_audio_event_get_snapshot_intensity(Id)); }
+        set => SetSnapshotIntensity(value, AudioFade.Immediate);
+    }
+
+    /// <summary>Apply on the next event update, no earlier than the scheduled start. Before starting, this overrides the asset attack. Fades follow the DSP clock while paused; stopping instances reject edits.</summary>
+    public void SetSnapshotIntensity(float intensity, AudioFade fade)
+    {
+        if (!float.IsFinite(intensity) || intensity < 0 || intensity > 1)
+            throw new ArgumentOutOfRangeException(nameof(intensity));
+        AudioGuards.RequireFade(fade, nameof(fade));
+        ThrowIfReleased();
+        AudioInterop.Check(NativeMethods.acacia_audio_event_set_snapshot_intensity(Id, intensity, fade.Seconds, (byte)fade.Shape), "Snapshot intensity change failed");
+    }
+
+    public float PlaybackRate
+    {
+        get { ThrowIfReleased(); return RequireFinite(NativeMethods.acacia_audio_event_get_playback_rate(Id)); }
         set
         {
             AudioGuards.RequirePositive(value, nameof(value));
             ThrowIfReleased();
-            AudioInterop.Check(NativeMethods.acacia_audio_event_set_pitch(Id, value), "Audio event pitch change failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_playback_rate(Id, value), "Audio event playback rate change failed");
+        }
+    }
+
+    /// <summary>Desired local processing controls. Parent tempo multiplies and transposition adds; authored parameter transposition curves add semitones during event updates without changing these base values. Leaf quality remains fixed while running. Updates retry on queue backpressure.</summary>
+    public unsafe AudioTimeStretchOptions TimeStretch
+    {
+        get
+        {
+            ThrowIfReleased();
+            float tempo = 0, transpose = 0;
+            byte quality = 0;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_time_stretch(Id, (IntPtr)(&tempo), (IntPtr)(&transpose), (IntPtr)(&quality)), "Time stretch read failed");
+            return new(tempo, transpose, (AudioTimeStretchQuality)quality);
+        }
+        set
+        {
+            value.Validate();
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_time_stretch(Id, value.Tempo, value.TransposeSemitones, (byte)value.Quality), "Time stretch update failed");
+        }
+    }
+
+    public float Tempo
+    {
+        get => TimeStretch.Tempo;
+        set
+        {
+            if (!float.IsFinite(value) || value < 0.25f || value > 4) throw new ArgumentOutOfRangeException(nameof(value));
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_tempo(Id, value), "Tempo update failed");
+        }
+    }
+
+    public float TransposeSemitones
+    {
+        get => TimeStretch.TransposeSemitones;
+        set
+        {
+            if (!float.IsFinite(value) || value < -24 || value > 24) throw new ArgumentOutOfRangeException(nameof(value));
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_transpose_semitones(Id, value), "Transposition update failed");
         }
     }
 
     public bool IsPaused
     {
         get { ThrowIfReleased(); return AudioInterop.ReadBool(NativeMethods.acacia_audio_event_get_paused(Id), "Audio event pause state read failed"); }
+    }
+
+    /// <summary>Owner identity for owner-scoped concurrency. Change before Start or after stopping. Referenced events inherit it.</summary>
+    public unsafe ulong ConcurrencyOwner
+    {
+        get
+        {
+            ThrowIfReleased();
+            ulong owner;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_concurrency_owner(Id, (IntPtr)(&owner)), "Concurrency owner read failed");
+            return owner;
+        }
+        set
+        {
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_concurrency_owner(Id, value), "Concurrency owner change failed");
+        }
     }
 
     public double TimelinePosition
@@ -77,6 +278,29 @@ public sealed class AudioEventInstance : IDisposable
             if (!double.IsFinite(position))
                 throw new InvalidOperationException(NativeErrors.Describe("Audio event timeline read failed"));
             return position;
+        }
+        set
+        {
+            AudioGuards.RequireNonNegative(value, nameof(value));
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_timeline_position(Id, value), "Audio event timeline change failed");
+        }
+    }
+
+    /// <summary>Latest accepted transition or live seek, until restart or another request. StartSample is planned until Started, then actual. Renderer progress may lead audible output.</summary>
+    public unsafe AudioTransitionStatus? Transition
+    {
+        get
+        {
+            ThrowIfReleased();
+            FfiAudioTransitionStatus status;
+            int result = NativeMethods.acacia_audio_event_get_transition_status(Id, (IntPtr)(&status));
+            if (result < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio event transition status read failed"));
+            return result == 0 ? null : new AudioTransitionStatus(
+                (AudioTransitionPhase)status.Phase, (AudioTransitionLatePolicy)status.LatePolicy,
+                status.DestinationSeconds, status.HasStartSample != 0 ? status.StartSample : null,
+                status.CancellationRequested != 0);
         }
     }
 
@@ -99,6 +323,18 @@ public sealed class AudioEventInstance : IDisposable
 
     public void Stop(float fadeSeconds = 0.1f) => Stop(AudioFade.Linear(fadeSeconds));
 
+    /// <summary>Trigger a matching named transition. A null policy uses the event definition.</summary>
+    public unsafe void TriggerTransition(string name, AudioTransitionLatePolicy? latePolicy = null)
+    {
+        if (latePolicy is { } policy && !Enum.IsDefined(policy))
+            throw new ArgumentOutOfRangeException(nameof(latePolicy));
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        ThrowIfReleased();
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_event_trigger_transition(Id, (IntPtr)data, bytes.Length,
+                latePolicy is { } value ? (byte)value : byte.MaxValue), "Audio event transition failed");
+    }
+
     public void Stop(AudioFade fade)
     {
         AudioGuards.RequireFade(fade, nameof(fade));
@@ -106,9 +342,63 @@ public sealed class AudioEventInstance : IDisposable
         AudioInterop.Check(NativeMethods.acacia_audio_event_stop(Id, AudioVoice.SecondsToMilliseconds(fade.Seconds), (byte)fade.Shape), "Audio event stop failed");
     }
 
+    /// <summary>Request cancellation before the outgoing fade commits, preserving the original source. True queues an attempt for the next event update; the renderer may still commit first. Inspect Transition for the outcome.</summary>
+    public bool CancelTransition()
+    {
+        ThrowIfReleased();
+        int result = NativeMethods.acacia_audio_event_cancel_transition(Id);
+        if (result < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio event transition cancellation failed"));
+        return result != 0;
+    }
+
     public void KeyOff() { ThrowIfReleased(); AudioInterop.Check(NativeMethods.acacia_audio_event_key_off(Id), "Audio event key-off failed"); }
     public void Pause() { ThrowIfReleased(); AudioInterop.Check(NativeMethods.acacia_audio_event_pause(Id), "Audio event pause failed"); }
     public void Resume() { ThrowIfReleased(); AudioInterop.Check(NativeMethods.acacia_audio_event_resume(Id), "Audio event resume failed"); }
+
+    /// <summary>Configure one of eight modulators for current and future voices. Event updates retry when the audio command queue is full.</summary>
+    public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
+    {
+        AudioModulator.ValidateSlot(slot);
+        FfiAudioModulator value = modulator?.ToNative() ?? default;
+        ThrowIfReleased();
+        FfiAudioModulatorHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_event_set_modulator(Id, (uint)slot, (IntPtr)(&value), (IntPtr)(&handle)),
+            "Event modulator change failed");
+        return AudioModulation.FromNative(handle);
+    }
+
+    /// <summary>Read the desired installation handle, or null for an empty slot.</summary>
+    public unsafe AudioModulation? GetModulator(int slot)
+    {
+        AudioModulator.ValidateSlot(slot);
+        ThrowIfReleased();
+        FfiAudioModulatorHandle value;
+        AudioInterop.Check(NativeMethods.acacia_audio_event_get_modulator(Id, (uint)slot, (IntPtr)(&value)),
+            "Event modulator read failed");
+        return AudioModulation.FromNative(value);
+    }
+
+    /// <summary>Set a route on current and future voices. Zero removes it; updates retry when the command queue is full.</summary>
+    public void SetSend(AudioBusId bus, float level, bool preFader = false)
+    {
+        RuntimeReferenceGuards.RequireFinite(level, nameof(level));
+        if (level < 0) throw new ArgumentOutOfRangeException(nameof(level));
+        ThrowIfReleased();
+        AudioInterop.Check(NativeMethods.acacia_audio_event_set_send(Id, bus.Value, level, preFader ? (byte)1 : (byte)0), "Event send change failed");
+    }
+
+    public float GetSendLevel(AudioBusId bus, bool preFader = false)
+    {
+        ThrowIfReleased();
+        return RequireFinite(NativeMethods.acacia_audio_event_get_send(Id, bus.Value, preFader ? (byte)1 : (byte)0));
+    }
+
+    public void RemoveSend(AudioBusId bus, bool preFader = false)
+    {
+        ThrowIfReleased();
+        AudioInterop.Check(NativeMethods.acacia_audio_event_remove_send(Id, bus.Value, preFader ? (byte)1 : (byte)0), "Event send removal failed");
+    }
 
     public unsafe void SetParameter(string name, float value)
     {
@@ -171,7 +461,7 @@ public sealed class AudioEventInstance : IDisposable
     {
         if (_released)
             return;
-        if (!IsReleased)
+        if (OwnsInstance && !IsReleased)
             AudioInterop.Check(NativeMethods.acacia_audio_event_release(Id), "Audio event release failed");
         Invalidate();
         AudioEventDispatcher.Unregister(this);

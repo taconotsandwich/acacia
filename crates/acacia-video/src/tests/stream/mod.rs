@@ -103,6 +103,23 @@ fn budget() -> Arc<DecodeBudget> {
     Arc::new(DecodeBudget::for_host())
 }
 
+pub(crate) fn stream_over_decoder(
+    clip: Arc<VideoClip>,
+    budget: &Arc<DecodeBudget>,
+    decoder: Box<dyn VideoDecoder>,
+) -> StreamState {
+    StreamState::over_decoder(
+        clip,
+        budget.reserve().expect("test decoder lease"),
+        decoder,
+        Selection {
+            chosen: BackendId::Av1Software,
+            declined: Vec::new(),
+        },
+    )
+    .expect("test decoder worker")
+}
+
 /// A stream over a hand-built worker, plus the budget room it stands for.
 ///
 /// A real stream hands its lease to the worker, so the room lasts as long as
@@ -119,6 +136,7 @@ fn stream_with_worker(
         requests: Some(requests),
         responses: Some(Mutex::new(responses)),
         worker: Some(worker),
+        shutdown: Arc::new(AtomicBool::new(false)),
         interrupt: None,
         clip: clip(),
         current: None,
@@ -411,7 +429,7 @@ fn stale_seek_generation_cannot_replace_current_frame() {
 }
 
 #[test]
-fn drop_unblocks_and_joins_saturated_worker() {
+fn drop_unblocks_saturated_worker() {
     let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
     let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
     let (saturated_tx, saturated_rx) = mpsc::sync_channel(1);
@@ -435,7 +453,7 @@ fn drop_unblocks_and_joins_saturated_worker() {
                 generation: 0,
                 update: Ok(DecodeUpdate::Unchanged),
             })
-            .expect("teardown drains the response queue");
+            .expect_err("teardown closes the response queue");
         worker_finished.store(true, Ordering::Release);
     });
     let (stream, _lease) = stream_with_worker(request_tx, response_rx, worker);
@@ -450,9 +468,9 @@ fn drop_unblocks_and_joins_saturated_worker() {
     });
     dropped_rx
         .recv_timeout(Duration::from_secs(5))
-        .expect("stream drop joins worker");
+        .expect("stream drop returns");
     dropper.join().expect("dropper exits");
-    assert!(finished.load(Ordering::Acquire));
+    wait_until_dropped(&finished);
 }
 
 #[test]
@@ -597,8 +615,13 @@ fn a_world_that_is_already_decoding_its_share_refuses_another_surface() {
         "another surface stopping is what frees the room"
     );
 
-    // Dropping a responsive stream joins its worker, which returns the room.
+    // Retirement keeps the lease until the worker has destroyed its decoder.
     streams.pop();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while budget.live_decoders() == DecodeBudget::MAX_DECODERS {
+        assert!(Instant::now() < deadline, "retired decoder kept its lease");
+        std::thread::yield_now();
+    }
     StreamState::for_clip(clip(), &budget).expect("the room came back with the stream");
 }
 

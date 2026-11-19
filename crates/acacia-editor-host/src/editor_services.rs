@@ -21,6 +21,7 @@ use crate::render_coordinator::{
 use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 
+mod asset_preview;
 mod build_pipeline;
 mod component_guis;
 mod extensions;
@@ -82,6 +83,8 @@ pub struct EditorServices {
     viewport_overlays: RefCell<overlays::ViewportOverlays>,
     settings_pages: RefCell<settings_pages::SettingsPages>,
     extension_tool: RefCell<tools::ExtensionTool>,
+    /// The asset preview a provider holds, and the declared providers.
+    asset_previews: RefCell<acacia_editor::presentation::preview::provider::AssetPreviewOwner>,
     /// Routes dispatched so far, to tell whether a managed callback changed
     /// the session.
     route_dispatches: Cell<u64>,
@@ -151,6 +154,7 @@ impl EditorServices {
             viewport_overlays: RefCell::default(),
             settings_pages: RefCell::default(),
             extension_tool: RefCell::default(),
+            asset_previews: RefCell::default(),
             route_dispatches: Cell::new(0),
             build_request: Cell::new(false),
             window_refresh_due: Cell::new(false),

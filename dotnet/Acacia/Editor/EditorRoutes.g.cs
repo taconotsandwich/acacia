@@ -160,6 +160,8 @@ internal static class EditorRoutes
     internal const string INSPECTION_INSPECTOR_REVERT_PROPERTY = "Acacia.Editor.Inspection.Inspector.RevertProperty";
     internal const string INSPECTION_INSPECTOR_REVERT_ALL = "Acacia.Editor.Inspection.Inspector.RevertAll";
     internal const string SETTINGS_SETTINGS_PAGE_VALUE = "Acacia.Editor.Settings.SettingsPage.Value";
+    internal const string SETTINGS_SETTINGS_PAGE_GET_REVISION = "Acacia.Editor.Settings.SettingsPage.GetRevision";
+    internal const string SETTINGS_SETTINGS_PAGE_EDIT_FIELDS = "Acacia.Editor.Settings.SettingsPage.EditFields";
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_GET_ENTRIES = "Acacia.Editor.Diagnostics.EditorConsole.GetEntries";
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_CLEAR = "Acacia.Editor.Diagnostics.EditorConsole.Clear";
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_SET_ERROR_PAUSE_ENABLED = "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled";

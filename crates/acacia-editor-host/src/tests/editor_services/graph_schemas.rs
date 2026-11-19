@@ -9,6 +9,7 @@ use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{DiagnosticSeverity, GraphElementId, GraphNode};
 
 use super::EditorServices;
+use crate::import_watcher::build_import_watcher;
 
 extern crate acacia_graph_editor;
 
@@ -158,5 +159,44 @@ fn the_linked_graph_editor_authors_shader_graphs() {
 
     install(&services, &project, &[]);
     assert!(services.session().borrow().graph_templates().is_empty());
+    services.shutdown_with_host();
+}
+
+fn node_count(session: &EditorSession) -> usize {
+    session.graph_snapshot().unwrap().document.nodes.len()
+}
+
+/// A folder arriving under assets makes the watcher rescan the project, and
+/// that can land between an edit and its undo. Nobody asked for the rescan, so
+/// the edit stays undoable.
+#[test]
+fn a_watcher_rescan_leaves_a_graph_edit_undoable() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("rescan-project");
+    let services = services(&project, &["acacia-graph"]);
+    install(&services, &project, &[GRAPH_EDITOR]);
+    {
+        let mut session = services.session().borrow_mut();
+        let created = session.create_and_select_asset(AssetCreation::Graph(TEMPLATE));
+        assert!(created.is_success(), "{}", created.message);
+        let mut watcher = build_import_watcher(&session).unwrap();
+        let nodes = node_count(&session);
+
+        create(&mut session, "acacia.shader.node.add");
+        assert_eq!(node_count(&session), nodes + 1);
+        watcher.run_test_rescan(&mut session);
+        assert_eq!(node_count(&session), nodes + 1);
+
+        let undone = session.undo();
+        assert!(undone.is_success(), "{}", undone.message);
+        assert_eq!(node_count(&session), nodes);
+
+        watcher.run_test_rescan(&mut session);
+        let redone = session.redo();
+        assert!(redone.is_success(), "{}", redone.message);
+        assert_eq!(node_count(&session), nodes + 1);
+        watcher.shutdown();
+    }
+    install(&services, &project, &[]);
     services.shutdown_with_host();
 }

@@ -1,4 +1,8 @@
 #[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline_tracks.rs"]
+mod timeline_tracks;
+
+#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn sample_timeline_table_weight_blends_same_component_tracks() {
     // Two TransformPosition tracks drive the same node's position. At t=2 the

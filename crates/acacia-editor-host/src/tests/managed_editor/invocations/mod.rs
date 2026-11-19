@@ -88,6 +88,7 @@ fn runtime_window_ownership_preserves_other_providers_and_rejects_conflicts_atom
         category: "Test".into(),
         default_dock_area: "Right".into(),
         instances: Default::default(),
+        opens: vec![],
     };
     let mut routes = LoadedEditorDeclarations::from_provider(
         ManagedEditorDeclarations {

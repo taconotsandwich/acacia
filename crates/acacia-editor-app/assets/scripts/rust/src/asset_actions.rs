@@ -183,12 +183,27 @@ fn scope(entries: &mut [Entry], enabled: bool) {
     }
 }
 
+/// Hand the selected asset to the editor window that declares it opens it.
+fn open_in_extension_window(session: &SessionHandle) -> Result<bool, String> {
+    let snapshot = session.read().snapshot;
+    let Some(asset) = selected_asset(&snapshot).cloned() else {
+        return Ok(false);
+    };
+    // No services means no extension windows, so the asset opens as a file.
+    session
+        .with_services(move |services| services.open_asset_in_extension_window(&asset))
+        .unwrap_or(Ok(false))
+}
+
 pub(crate) fn execute(
     key: &str,
     session: &SessionHandle,
 ) -> Result<Option<PlatformRequest>, String> {
     match key {
         "asset-open" | "asset-reveal" => {
+            if key == "asset-open" && open_in_extension_window(session)? {
+                return Ok(None);
+            }
             // Slint does nothing without a selected asset source
             // (`asset_actions/edit.rs` 51-106).
             let Some((relative, path)) = session

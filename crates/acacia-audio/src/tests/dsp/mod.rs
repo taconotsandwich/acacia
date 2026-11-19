@@ -2,6 +2,9 @@ use super::*;
 use crate::test_allocation::measure_memory_operations;
 
 mod additional;
+mod band_growth;
+mod snapshots;
+mod wide;
 
 const SAMPLE_RATE: u32 = 48_000;
 const CHANNELS: usize = 2;
@@ -29,6 +32,9 @@ const CONFIG_TAGS: &[&str] = &[
     "Bitcrusher",
     "Eq",
     "PitchShift",
+    "Normalize",
+    "MultibandDynamics",
+    "Harmonizer",
 ];
 
 fn default_effects() -> Vec<Box<dyn DspEffect>> {
@@ -37,7 +43,14 @@ fn default_effects() -> Vec<Box<dyn DspEffect>> {
         .map(|tag| {
             let source = format!("type = \"{tag}\"");
             let config: DspEffectConfig = toml::from_str(&source).unwrap();
-            config.build(FRAMES, CHANNELS, SAMPLE_RATE)
+            config
+                .build(
+                    FRAMES,
+                    CHANNELS,
+                    SAMPLE_RATE,
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap()
         })
         .collect()
 }
@@ -76,7 +89,7 @@ fn associated_indices_cover_each_parameter_table_in_order() {
     assert_indices(&Gain::new(), &[Gain::GAIN_DB]);
     assert_indices(&Pan::new(), &[Pan::PAN]);
     assert_indices(
-        &Delay::new(CHANNELS, SAMPLE_RATE),
+        &Delay::new(CHANNELS, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap(),
         &[Delay::TIME_MS, Delay::FEEDBACK, Delay::MIX],
     );
     assert_indices(
@@ -90,7 +103,7 @@ fn associated_indices_cover_each_parameter_table_in_order() {
         ],
     );
     assert_indices(
-        &Limiter::new(CHANNELS, SAMPLE_RATE),
+        &Limiter::new(CHANNELS, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap(),
         &[
             Limiter::CEILING_DB,
             Limiter::LOOKAHEAD_MS,
@@ -107,7 +120,7 @@ fn associated_indices_cover_each_parameter_table_in_order() {
         ],
     );
     assert_indices(
-        &Reverb::new(CHANNELS, SAMPLE_RATE),
+        &Reverb::new(CHANNELS, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap(),
         &[
             Reverb::ROOM_SIZE,
             Reverb::DAMPING,
@@ -116,9 +129,17 @@ fn associated_indices_cover_each_parameter_table_in_order() {
             Reverb::DECAY_SECONDS,
         ],
     );
+    assert_indices(
+        &Normalize::new(SAMPLE_RATE),
+        &[
+            Normalize::FADE_MS,
+            Normalize::THRESHOLD,
+            Normalize::MAX_GAIN,
+        ],
+    );
     #[cfg(feature = "convolution")]
     assert_indices(
-        &ConvolutionReverb::new(FRAMES, CHANNELS),
+        &ConvolutionReverb::new(FRAMES, CHANNELS, &crate::AudioMemory::default()).unwrap(),
         &[ConvolutionReverb::MIX, ConvolutionReverb::GAIN_DB],
     );
 }
@@ -128,33 +149,43 @@ fn parameter_tables_have_valid_defaults_and_runtime_clamping() {
     for mut effect in default_effects() {
         for param in effect.params() {
             assert!(
-                param.min <= param.default,
+                param.float_bounds().unwrap().0 <= param.float_bounds().unwrap().2,
                 "{}: {}",
                 effect.name(),
                 param.name
             );
             assert!(
-                param.default <= param.max,
+                param.float_bounds().unwrap().2 <= param.float_bounds().unwrap().1,
                 "{}: {}",
                 effect.name(),
                 param.name
             );
         }
 
-        for (index, param) in effect.params().iter().copied().enumerate() {
-            assert!(effect.set_param(index, f32::INFINITY));
-            assert_eq!(effect.param(index), Some(param.max));
-            assert!(effect.set_param(index, f32::NEG_INFINITY));
-            assert_eq!(effect.param(index), Some(param.min));
-            assert!(effect.set_param(index, f32::NAN));
-            assert_eq!(effect.param(index), Some(param.default));
+        let parameters = effect.params().to_vec();
+        for (index, param) in parameters.iter().enumerate() {
+            assert!(effect.set_param(index, (f32::INFINITY).into()));
+            assert_eq!(
+                effect.param(index).and_then(|value| value.float()),
+                Some(param.float_bounds().unwrap().1)
+            );
+            assert!(effect.set_param(index, (f32::NEG_INFINITY).into()));
+            assert_eq!(
+                effect.param(index).and_then(|value| value.float()),
+                Some(param.float_bounds().unwrap().0)
+            );
+            assert!(effect.set_param(index, (f32::NAN).into()));
+            assert_eq!(
+                effect.param(index).and_then(|value| value.float()),
+                Some(param.float_bounds().unwrap().2)
+            );
         }
 
         let unknown = effect.params().len();
-        let prior = effect.param(0);
-        assert!(!effect.set_param(unknown, 1.0));
-        assert_eq!(effect.param(unknown), None);
-        assert_eq!(effect.param(0), prior);
+        let prior = effect.param(0).and_then(|value| value.float());
+        assert!(!effect.set_param(unknown, (1.0).into()));
+        assert_eq!(effect.param(unknown).and_then(|value| value.float()), None);
+        assert_eq!(effect.param(0).and_then(|value| value.float()), prior);
     }
 }
 
@@ -165,7 +196,7 @@ fn every_effect_flushes_non_finite_samples() {
         buffer[0] = f32::NAN;
         buffer[1] = f32::INFINITY;
         buffer[2] = f32::NEG_INFINITY;
-        effect.process(&mut buffer, FRAMES, CHANNELS, SAMPLE_RATE);
+        effect.process(&mut buffer, FRAMES, CHANNELS, SAMPLE_RATE, None);
         assert!(
             buffer.iter().all(|sample| sample.is_finite()),
             "{} left a non-finite output",
@@ -180,7 +211,7 @@ fn every_effect_processes_without_allocating() {
         let mut buffer = [0.25; FRAMES * CHANNELS];
         effect.reset();
         let operations = measure_memory_operations(|| {
-            effect.process(&mut buffer, FRAMES, CHANNELS, SAMPLE_RATE);
+            effect.process(&mut buffer, FRAMES, CHANNELS, SAMPLE_RATE, None);
         });
         assert_eq!(operations.allocations, 0, "{} allocated", effect.name());
         assert_eq!(operations.deallocations, 0, "{} deallocated", effect.name());

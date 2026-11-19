@@ -1,0 +1,38 @@
+use serde::{Deserialize, Serialize};
+
+use crate::spatial::paths::VoiceTap;
+use crate::{AudioEvents, AudioMixer, AudioReflectSettings, AudioState, BeatClock, VoiceId};
+
+/// Present while at least one voice renders a tap.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReflectInspection {
+    pub settings: AudioReflectSettings,
+    pub voices: Vec<VoiceTapsInspection>,
+}
+
+/// The taps the last update published for one voice.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VoiceTapsInspection {
+    pub voice: VoiceId,
+    pub taps: Vec<VoiceTap>,
+}
+
+pub(super) fn capture(
+    audio: &AudioState,
+    _mixer: &AudioMixer,
+    _events: Option<&AudioEvents>,
+    _beat: Option<&BeatClock>,
+) -> Option<ReflectInspection> {
+    let mut voices: Vec<_> = audio
+        .published_reflections()
+        .map(|(voice, taps)| VoiceTapsInspection {
+            voice,
+            taps: taps.to_vec(),
+        })
+        .collect();
+    voices.sort_by_key(|voice| voice.voice);
+    (!voices.is_empty()).then(|| ReflectInspection {
+        settings: *audio.reflection_settings(),
+        voices,
+    })
+}

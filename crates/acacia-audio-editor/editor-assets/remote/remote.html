@@ -1,0 +1,47 @@
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+      #audio-remote { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+      .remote-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .remote-row input { width: 220px; }
+      #audio-remote label { flex-shrink: 0; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-remote">
+      <label>Connect to a game this editor did not start: the address and token its live-update service was given</label>
+      <div class="remote-row">
+        <label>Address</label>
+        <input id="remote-address" />
+        <label>Token</label>
+        <input id="remote-token" type="password" />
+        <button id="remote-connect">Connect</button>
+        <button id="remote-disconnect">Disconnect</button>
+      </div>
+      <label id="remote-status" data-bind-text="remote_status"></label>
+      <label>Play a value on the game: it changes nothing in the project until saved</label>
+      <div class="remote-row">
+        <label>Control</label>
+        <input id="remote-control" />
+        <label>Value</label>
+        <input id="remote-value" />
+        <button id="remote-play">Play</button>
+      </div>
+      <label id="remote-result" data-bind-text="remote_result"></label>
+      <label id="remote-notes" data-bind-text="remote_notes"></label>
+      <label>Changes kept for the project. Name rows by number, or leave blank for all</label>
+      <div class="remote-row">
+        <label>Rows</label>
+        <input id="remote-rows" />
+        <button id="remote-save">Save</button>
+        <button id="remote-discard">Discard</button>
+        <button id="remote-undo">Undo</button>
+        <button id="remote-redo">Redo</button>
+      </div>
+      <label id="remote-changes" data-bind-text="remote_changes"></label>
+      <label>Controls the game reports</label>
+      <label id="remote-controls" data-bind-text="remote_controls"></label>
+    </div>
+  </body>
+</html>

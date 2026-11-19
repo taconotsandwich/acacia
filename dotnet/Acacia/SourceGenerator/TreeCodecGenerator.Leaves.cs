@@ -34,6 +34,8 @@ namespace Acacia.SourceGenerator
                     case SpecialType.System_Double: return Reader(code, "ToDouble", Plain);
                     case SpecialType.System_String: return Shape.Leaf(code, "TreeReader.StringOf({0})", Plain);
                 }
+                if (type is INamedTypeSymbol audio && AudioLeaf(audio, code) is { } audioLeaf)
+                    return audioLeaf;
                 if (type.TypeKind == TypeKind.Enum)
                 {
                     string[] former = FormerMembers(type);
@@ -107,6 +109,26 @@ namespace Acacia.SourceGenerator
 
             private static Shape Reader(string code, string method, string write) =>
                 Shape.Leaf(code, "DataValueReader." + method + "({0})", write);
+
+            /// <summary>
+            /// The audio settings values that keep the native mixer's spelling, read and written by
+            /// <c>AudioSettingsDataValues</c>: a backend by its native id, and a speaker layout and
+            /// an effect preset as the tables the native configuration holds.
+            /// </summary>
+            private static Shape? AudioLeaf(INamedTypeSymbol type, string code)
+            {
+                string? value = type.Name switch
+                {
+                    "AudioBackend" => "Backend",
+                    "AudioSpeakerLayout" => "SpeakerLayout",
+                    "AudioEffectPreset" => "Effect",
+                    _ => null,
+                };
+                if (value == null || !GeneratorTypes.IsExactEngineType(type, type.Name))
+                    return null;
+                const string Values = "global::Acacia.Engine.AudioSettingsDataValues.";
+                return Shape.Leaf(code, Values + "Read" + value + "({0})", Values + "Write" + value + "({0})");
+            }
 
             /// <summary><c>System.Numerics</c> vectors, quaternion and matrix, from whichever framework assembly declares them.</summary>
             private static bool IsNumericsType(INamedTypeSymbol type)

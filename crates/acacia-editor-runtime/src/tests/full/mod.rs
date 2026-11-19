@@ -28,6 +28,11 @@ mod configuration;
 mod cursor;
 mod enter_hooks;
 mod enter_hydration;
+#[cfg(all(
+    feature = "editor-package-acacia-audio",
+    feature = "editor-package-acacia-input"
+))]
+mod haptics;
 mod inspection;
 mod logs;
 mod native_plugins;
@@ -35,6 +40,8 @@ mod package_parity;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod present;
 mod preview_lifecycle;
+#[cfg(feature = "editor-package-acacia-audio")]
+mod reflect_document;
 mod stepping;
 #[cfg(feature = "editor-package-acacia-window")]
 mod text_input;

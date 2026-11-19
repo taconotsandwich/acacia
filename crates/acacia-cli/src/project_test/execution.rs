@@ -37,6 +37,7 @@ pub(super) fn run(
     request.target = args.target;
     request.runtime = args.runtime;
     request.device = args.device;
+    request.grant_microphone = args.grant_microphone;
     request.presentation = args.presentation;
     request.gpu_adapter = args.gpu_adapter;
     request.artifact_root = args.artifact_root;

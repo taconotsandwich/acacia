@@ -77,6 +77,52 @@ impl EditorServices {
         result.and(refreshed)
     }
 
+    /// Open the window that declares it opens `asset`, the lowest order first
+    /// and then the lowest id, and hand it the asset. False when none does.
+    pub fn open_asset_in_extension_window(
+        self: &Rc<Self>,
+        asset: &acacia_editor::state::AssetEntry,
+    ) -> Result<bool, String> {
+        let Some(id) = self.window_opening_asset(asset) else {
+            return Ok(false);
+        };
+        if !self.dock.borrow_mut().open_or_select_panel(&id) {
+            return Err(format!("Editor window '{id}' has no dock panel."));
+        }
+        self.sync_extension_windows();
+        if let Some(error) = self.extension_window_error(&id) {
+            return Err(error);
+        }
+        if self.extension_window_content(&id).is_none() {
+            return Err(format!("Editor window '{id}' closed as it opened."));
+        }
+        let _scope = self.extension_scope();
+        let result = self.provider_window_asset_opened(&id, &asset.id, &asset.path);
+        let refreshed = self.refresh_managed_windows();
+        result.and(refreshed).map(|()| true)
+    }
+
+    pub(crate) fn window_opening_asset(
+        &self,
+        asset: &acacia_editor::state::AssetEntry,
+    ) -> Option<String> {
+        let data_type = asset.data_type_name.as_deref()?;
+        let extension = std::path::Path::new(&asset.path).extension()?.to_str()?;
+        self.managed_editor
+            .borrow()
+            .windows
+            .iter()
+            .flat_map(|window| {
+                window
+                    .opens
+                    .iter()
+                    .filter(|opens| opens.data_type == data_type && opens.extension == extension)
+                    .map(|opens| (opens.order, &window.id))
+            })
+            .min()
+            .map(|(_, id)| id.clone())
+    }
+
     pub(crate) fn update_extension_windows(self: &Rc<Self>, now: Instant) -> bool {
         if self.extension_windows.borrow().visible.is_empty() {
             return false;

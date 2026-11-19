@@ -1,9 +1,13 @@
 //! An eight-line feedback delay network with damped, orthonormal feedback.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    frames_for_ms, input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, frames_for_ms, input_samples, snapshot,
 };
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
+
+mod state;
 
 const LINE_COUNT: usize = 8;
 const MAX_PRE_DELAY_MS: f32 = 100.0;
@@ -16,15 +20,16 @@ pub struct Reverb {
     values: [f32; 5],
     sample_rate: u32,
     channels: usize,
+    channel_gains: [f32; MAX_CHANNELS],
     line_capacity: usize,
-    lines: Box<[f32]>,
+    lines: DspBuffer<f32>,
     line_lengths: [usize; LINE_COUNT],
     line_write: usize,
-    damping_state: Box<[f32]>,
+    damping_state: DspBuffer<f32>,
     damping_coefficient: f32,
     feedback_gains: [f32; LINE_COUNT],
     pre_delay_capacity: usize,
-    pre_delay: Box<[f32]>,
+    pre_delay: DspBuffer<f32>,
     pre_delay_frames: usize,
     pre_delay_position: usize,
 }
@@ -43,30 +48,56 @@ impl Reverb {
         DspParam::new("decay_seconds", 0.1, 20.0, 1.5),
     ];
 
-    pub fn new(channels: usize, sample_rate: u32) -> Self {
+    pub fn new(
+        channels: usize,
+        sample_rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
+        let invalid_capacity = || AudioError::InvalidParameter {
+            name: "effect history",
+            reason: "capacity exceeds the addressable range",
+        };
         let rate_scale = sample_rate.max(1) as f32 / REFERENCE_SAMPLE_RATE;
-        let line_capacity =
-            (BASE_LINE_FRAMES[LINE_COUNT - 1] as f32 * rate_scale).ceil() as usize + 2;
-        let pre_delay_capacity = frames_for_ms(MAX_PRE_DELAY_MS, sample_rate).max(1) + 1;
+        let line_capacity = ((BASE_LINE_FRAMES[LINE_COUNT - 1] as f32 * rate_scale).ceil()
+            as usize)
+            .checked_add(2)
+            .ok_or_else(invalid_capacity)?;
+        let pre_delay_capacity = frames_for_ms(MAX_PRE_DELAY_MS, sample_rate)
+            .max(1)
+            .checked_add(1)
+            .ok_or_else(invalid_capacity)?;
+        let line_samples = LINE_COUNT
+            .checked_mul(line_capacity)
+            .ok_or_else(invalid_capacity)?;
+        let pre_delay_samples = LINE_COUNT
+            .checked_mul(pre_delay_capacity)
+            .ok_or_else(invalid_capacity)?;
         let mut reverb = Self {
             values: defaults(Self::PARAMS),
             sample_rate,
             channels,
+            channel_gains: std::array::from_fn(|channel| {
+                if channel < channels {
+                    1.0 / ((channels - channel % LINE_COUNT).div_ceil(LINE_COUNT) as f32).sqrt()
+                } else {
+                    0.0
+                }
+            }),
             line_capacity,
-            lines: vec![0.0; LINE_COUNT * line_capacity].into_boxed_slice(),
+            lines: DspBuffer::filled(line_samples, 0.0, memory)?,
             line_lengths: [1; LINE_COUNT],
             line_write: 0,
-            damping_state: vec![0.0; LINE_COUNT].into_boxed_slice(),
+            damping_state: DspBuffer::filled(LINE_COUNT, 0.0, memory)?,
             damping_coefficient: 0.0,
             feedback_gains: [0.0; LINE_COUNT],
             pre_delay_capacity,
-            pre_delay: vec![0.0; LINE_COUNT * pre_delay_capacity].into_boxed_slice(),
+            pre_delay: DspBuffer::filled(pre_delay_samples, 0.0, memory)?,
             pre_delay_frames: 0,
             pre_delay_position: 0,
         };
         reverb.recompute();
-        reverb
+        Ok(reverb)
     }
 
     fn recompute(&mut self) {
@@ -74,12 +105,7 @@ impl Reverb {
         let room_scale = MIN_ROOM_SCALE + self.values[Self::ROOM_SIZE] * (1.0 - MIN_ROOM_SCALE);
         let decay_seconds = self.values[Self::DECAY_SECONDS];
         for (index, base_frames) in BASE_LINE_FRAMES.iter().copied().enumerate() {
-            let scaled = base_frames as f32 * (rate / REFERENCE_SAMPLE_RATE) * room_scale;
-            let mut length = (scaled.round() as usize).max(1);
-            if length.is_multiple_of(2) {
-                length += 1;
-            }
-            length = length.min(self.line_capacity - 1);
+            let length = line_length(base_frames, room_scale, rate, self.line_capacity);
             self.line_lengths[index] = length;
             let delay_seconds = length as f32 / rate;
             self.feedback_gains[index] = 10.0f32.powf(-3.0 * delay_seconds / decay_seconds);
@@ -145,7 +171,24 @@ impl Reverb {
 }
 
 impl DspEffect for Reverb {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };
@@ -157,16 +200,18 @@ impl DspEffect for Reverb {
         let mix = self.values[Self::MIX];
         for frame in samples.chunks_exact_mut(channels) {
             let mut dry = [0.0; LINE_COUNT];
-            dry[..active_channels].copy_from_slice(&frame[..active_channels]);
+            // Unit-length rows fold channels into the fixed delay network;
+            // the transpose distributes its wet field without growing gain.
+            for (channel, sample) in frame[..active_channels].iter().enumerate() {
+                let sample = if sample.is_finite() { *sample } else { 0.0 };
+                dry[channel % LINE_COUNT] += sample * self.channel_gains[channel];
+            }
             let encoded = hadamard8(dry);
             let input = self.pre_delayed_inputs(encoded);
             let wet = self.process_network(input);
-            for (sample, (dry, wet)) in frame
-                .iter_mut()
-                .zip(dry.into_iter().zip(wet))
-                .take(active_channels)
-            {
-                *sample = dry * (1.0 - mix) + wet * mix;
+            for (channel, sample) in frame[..active_channels].iter_mut().enumerate() {
+                *sample = *sample * (1.0 - mix)
+                    + wet[channel % LINE_COUNT] * self.channel_gains[channel] * mix;
             }
             self.advance();
         }
@@ -182,21 +227,33 @@ impl DspEffect for Reverb {
     }
 
     fn tail_samples(&self) -> usize {
-        if self.values[Self::MIX] <= 0.0 {
+        self.tail_samples_with_params(&[])
+    }
+    fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
+        let upper = |index| super::tail::bounds(Self::PARAMS, ranges, index, self.values[index]).1;
+        if upper(Self::MIX) <= 0.0 {
             return 0;
         }
-        let damping_tail = if self.damping_coefficient <= 0.0 {
+        let damping = upper(Self::DAMPING) * 0.8;
+        let damping_tail = if damping <= 0.0 {
             0
         } else {
-            (0.001f32.ln() / self.damping_coefficient.ln()).ceil() as usize
+            (0.001f32.ln() / damping.ln()).ceil() as usize
         };
-        self.pre_delay_frames
-            + self.line_lengths.iter().copied().max().unwrap_or(0)
-            + (self.values[Self::DECAY_SECONDS] * self.sample_rate as f32).ceil() as usize
+        let room_scale = MIN_ROOM_SCALE + upper(Self::ROOM_SIZE) * (1.0 - MIN_ROOM_SCALE);
+        let line = line_length(
+            BASE_LINE_FRAMES[LINE_COUNT - 1],
+            room_scale,
+            self.sample_rate.max(1) as f32,
+            self.line_capacity,
+        );
+        frames_for_ms(upper(Self::PRE_DELAY_MS), self.sample_rate).min(self.pre_delay_capacity - 1)
+            + line
+            + (upper(Self::DECAY_SECONDS) * self.sample_rate as f32).ceil() as usize
             + damping_tail
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -205,8 +262,8 @@ impl DspEffect for Reverb {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {
@@ -254,3 +311,12 @@ fn hadamard8(input: [f32; LINE_COUNT]) -> [f32; LINE_COUNT] {
 #[cfg(test)]
 #[path = "../tests/dsp/reverb/mod.rs"]
 mod tests;
+
+fn line_length(base: usize, room_scale: f32, rate: f32, capacity: usize) -> usize {
+    let scaled = base as f32 * (rate / REFERENCE_SAMPLE_RATE) * room_scale;
+    let mut length = (scaled.round() as usize).max(1);
+    if length.is_multiple_of(2) {
+        length += 1;
+    }
+    length.min(capacity - 1)
+}

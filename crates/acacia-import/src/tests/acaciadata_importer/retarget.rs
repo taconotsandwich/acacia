@@ -211,7 +211,7 @@ fn retarget_import_reports_invalid_paths_and_changed_objects() {
 #[test]
 fn retarget_import_requires_the_animation_package() {
     let fixture = fixture(false);
-    let error = AcaciaDataImporter::for_packages(false, false, false, false)
+    let error = AcaciaDataImporter::for_packages(false, false, false, false, false)
         .execute(&fixture.request, &mut ())
         .unwrap_err();
     assert!(error.to_string().contains("acacia-animation3d"), "{error}");

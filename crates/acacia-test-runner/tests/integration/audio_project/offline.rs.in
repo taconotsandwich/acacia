@@ -1,0 +1,209 @@
+use super::evidence::{cleanup, describe, failure};
+use acacia_audio::{
+    AudioCaptureFormat, AudioCaptureOptions, AudioClip, AudioMixer, AudioState, BusId,
+    ChannelMixMatrix, PlayOptions, VoiceId,
+};
+use acacia_script_rs::ScriptCtx;
+use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
+use acacia_test::{acacia_test, TestFailure};
+use serde_json::json;
+
+const BLOCKS: [usize; 6] = [1, 513, 17, 4096, 8191, 37];
+
+pub(super) fn play(cx: &mut ScriptCtx<'_>) -> Result<VoiceId, TestFailure> {
+    let clip = AudioClip::buffered([0.125, -0.25].repeat(48000).into(), 48000, 2, 48000, 1.0);
+    cx.resource_mut::<AudioState>()
+        .ok_or_else(|| failure("missing AudioState"))?
+        .play(
+            &clip,
+            &PlayOptions {
+                looping: true,
+                mix_matrix: Some(
+                    ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).map_err(failure)?,
+                ),
+                ..Default::default()
+            },
+        )
+        .map_err(failure)
+}
+
+pub(super) fn signal(samples: &[f32]) -> Result<(), TestFailure> {
+    Expect::is_true(!samples.is_empty() && samples.len().is_multiple_of(2))?;
+    for (index, sample) in samples.iter().enumerate() {
+        Expect::near([0.125, -0.25][index % 2], f64::from(*sample), 0.00001)?;
+    }
+    Ok(())
+}
+
+#[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "offline"], max_frames = 30)]
+#[derive(Default)]
+struct OfflineSignal {
+    voice: Option<VoiceId>,
+}
+
+impl ScriptTest for OfflineSignal {
+    fn before_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        describe(cx, test)?;
+        self.voice = Some(play(cx)?);
+        Ok(())
+    }
+
+    fn resume(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        let mut audio = cx
+            .resource_mut::<AudioState>()
+            .ok_or_else(|| failure("missing AudioState"))?;
+        let clock = audio.clock_handle();
+        let start = clock.current_samples();
+        let monitor = audio
+            .voice_monitor(self.voice.unwrap())
+            .ok_or_else(|| failure("missing monitor"))?;
+        let mut frames = 0;
+        for count in BLOCKS {
+            signal(&audio.render(count).map_err(failure)?)?;
+            frames += count as u64;
+            Expect::equal(start + frames, clock.current_samples())?;
+            test.observe(
+                "render_block",
+                json!({"frames": count, "dsp_sample": clock.current_samples()}),
+            )?;
+        }
+        let before_pause = clock.current_samples();
+        audio.set_paused(true).map_err(failure)?;
+        Expect::equal(vec![0.0; 514], audio.render(257).map_err(failure)?)?;
+        Expect::equal(before_pause, clock.current_samples())?;
+        audio.set_paused(false).map_err(failure)?;
+        signal(&audio.render(31).map_err(failure)?)?;
+        frames += 31;
+        Expect::equal(start + frames, clock.current_samples())?;
+        let drift = monitor.played_seconds() * 48000.0 - frames as f64;
+        Expect::near(0.0, drift, 0.000001)?;
+        let diagnostics = audio.diagnostics();
+        test.observe("diagnostics", diagnostics)?;
+        Expect::equal(0, diagnostics.commands_dropped)?;
+        Expect::equal(0, diagnostics.output_underrun_frames)?;
+        test.observe(
+            "signal",
+            json!({"frames": frames, "channels": 2,
+            "dsp_start": start, "dsp_end": clock.current_samples(), "drift_frames": drift,
+            "left": 0.125, "right": -0.25, "clock_pause_verified": true}),
+        )?;
+        super::time_pitch::check(&mut audio, test, self.voice.unwrap())?;
+        Ok(TestStep::Complete)
+    }
+
+    fn after_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        cleanup(cx, test, &mut self.voice)
+    }
+}
+
+#[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "offline"], max_frames = 30)]
+#[derive(Default)]
+struct OfflineRecording {
+    voice: Option<VoiceId>,
+    directory: Option<tempfile::TempDir>,
+}
+
+impl ScriptTest for OfflineRecording {
+    fn before_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        describe(cx, test)?;
+        self.directory = Some(tempfile::tempdir().map_err(failure)?);
+        let path = self.directory.as_ref().unwrap().path().join("capture.wav");
+        cx.resource_mut::<AudioMixer>()
+            .ok_or_else(|| failure("missing AudioMixer"))?
+            .start_capture(
+                BusId(0),
+                path,
+                &AudioCaptureOptions {
+                    format: AudioCaptureFormat::Float32,
+                    buffer_ms: 1,
+                },
+            )
+            .map_err(failure)?;
+        self.voice = Some(play(cx)?);
+        Ok(())
+    }
+
+    fn resume(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        let mut expected = Vec::new();
+        for count in BLOCKS {
+            let audio = cx
+                .resource::<AudioState>()
+                .ok_or_else(|| failure("missing AudioState"))?;
+            expected.extend(audio.render(count).map_err(failure)?);
+        }
+        cx.resource_mut::<AudioMixer>()
+            .unwrap()
+            .set_capture_paused(BusId(0), true)
+            .map_err(failure)?;
+        cx.resource::<AudioState>()
+            .unwrap()
+            .render(137)
+            .map_err(failure)?;
+        cx.resource_mut::<AudioMixer>()
+            .unwrap()
+            .set_capture_paused(BusId(0), false)
+            .map_err(failure)?;
+        expected.extend(
+            cx.resource::<AudioState>()
+                .unwrap()
+                .render(513)
+                .map_err(failure)?,
+        );
+        let status = cx
+            .resource_mut::<AudioMixer>()
+            .unwrap()
+            .stop_capture(BusId(0))
+            .map_err(failure)?
+            .ok_or_else(|| failure("capture disappeared"))?;
+        test.observe(
+            "recording",
+            json!({"frames": status.frames, "dropped_frames": status.dropped_frames,
+            "finished": status.finished, "error": status.error, "paused_frames_omitted": 137,
+            "ring_ms": 1, "format": "float32"}),
+        )?;
+        Expect::equal(expected.len() as u64 / 2, status.frames)?;
+        Expect::equal(0, status.dropped_frames)?;
+        Expect::is_true(status.finished && status.error.is_none())?;
+        signal(&expected)?;
+        let path = self.directory.as_ref().unwrap().path().join("capture.wav");
+        let mut wave = hound::WavReader::open(&path).map_err(failure)?;
+        Expect::equal(48000, wave.spec().sample_rate)?;
+        Expect::equal(2, wave.spec().channels)?;
+        Expect::equal(hound::SampleFormat::Float, wave.spec().sample_format)?;
+        let actual = wave
+            .samples::<f32>()
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(failure)?;
+        Expect::equal(expected, actual)?;
+        test.attach_file("capture.wav", path.to_string_lossy());
+        Ok(TestStep::Complete)
+    }
+
+    fn after_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        cleanup(cx, test, &mut self.voice)
+    }
+}

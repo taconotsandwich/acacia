@@ -5,9 +5,9 @@ namespace Acacia.Engine.Timeline;
 /// optional fade-out duration applied when the clip exits.
 /// </summary>
 /// <remarks>
-/// Spec: the design notes section 4.5. Volume/pitch curves can be layered through
+/// Spec: the design notes section 4.5. Volume/playback rate curves can be layered through
 /// additional <see cref="TimelineCurveClip{T}"/> tracks bound to <c>AudioSource2D</c> or
-/// <c>AudioSource3D</c> volume and pitch properties; keeping the audio clip itself minimal keeps the binder
+/// <c>AudioSource3D</c> volume and playback rate properties; keeping the audio clip itself minimal keeps the binder
 /// dispatch fast for the common case (fire-and-forget cue at clip start).
 /// </remarks>
 public sealed class TimelineAudioClip : TimelineClip
@@ -15,7 +15,7 @@ public sealed class TimelineAudioClip : TimelineClip
     /// <summary>The audio clip asset to play when this clip enters.</summary>
     public AssetRef<AudioClipAsset> Sound { get; }
 
-    /// <summary>Optional fade duration in seconds applied to <c>StopAll</c> on clip exit.</summary>
+    /// <summary>Optional fade duration in seconds applied to this clip's own voice when it stops at clip exit, on a player stop, or on a track mute.</summary>
     public float FadeOutSeconds { get; set; }
 
     /// <summary>Construct an audio clip with timing and a sound reference.</summary>

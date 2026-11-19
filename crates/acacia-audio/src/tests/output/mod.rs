@@ -82,7 +82,7 @@ fn requested_f32_sample_rate_prefers_the_default_channel_count() {
         ),
     ];
 
-    let selected = select_f32_output_config(44_100, default, &supported)
+    let selected = select_stream_config(44_100, default, &supported)
         .expect("an advertised f32 configuration should be selected");
 
     assert_eq!(selected.sample_rate(), 44_100);
@@ -114,7 +114,7 @@ fn unsupported_requested_sample_rate_uses_the_f32_device_default() {
 
     for requested_sample_rate in [44_100, 96_000] {
         assert_eq!(
-            select_f32_output_config(requested_sample_rate, default, &supported),
+            select_stream_config(requested_sample_rate, default, &supported),
             Some(default)
         );
     }
@@ -136,7 +136,7 @@ fn non_f32_device_default_falls_back_to_f32_at_the_default_rate() {
         cpal::SampleFormat::F32,
     )];
 
-    let selected = select_f32_output_config(96_000, default, &supported)
+    let selected = select_stream_config(96_000, default, &supported)
         .expect("the f32 configuration at the default rate should be selected");
 
     assert_eq!(selected.sample_rate(), default.sample_rate());
@@ -144,22 +144,22 @@ fn non_f32_device_default_falls_back_to_f32_at_the_default_rate() {
 }
 
 #[test]
-fn selection_fails_when_the_device_reports_no_usable_f32_configuration() {
+fn selection_fails_when_the_device_reports_only_dsd() {
     let default = cpal::SupportedStreamConfig::new(
         2,
         48_000,
         cpal::SupportedBufferSize::Unknown,
-        cpal::SampleFormat::I16,
+        cpal::SampleFormat::DsdU8,
     );
     let supported = [cpal::SupportedStreamConfigRange::new(
         2,
         44_100,
         48_000,
         cpal::SupportedBufferSize::Unknown,
-        cpal::SampleFormat::I16,
+        cpal::SampleFormat::DsdU8,
     )];
 
-    assert_eq!(select_f32_output_config(44_100, default, &supported), None);
+    assert_eq!(select_stream_config(44_100, default, &supported), None);
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn buffered_play_command(
         clip_sample_rate: 48_000,
         clip_channels: 1,
         start: crate::VoiceStart {
-            start_at,
+            start_at: start_at.map(Into::into),
             ..crate::VoiceStart::default()
         },
     }
@@ -221,7 +221,7 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     };
     let mut mixer = MixerEngine::new_from_config(&config);
     let (command_tx, mut command_rx) = runtime_channel(2);
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     let generation = runtime_control.begin_generation();
     command_tx
         .try_send(RuntimeAudioCommand {
@@ -252,7 +252,19 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     assert_eq!(mixer.scheduled_voices.len(), 1);
     mixer.master_volume = 0.25;
     mixer.speed_of_sound = 123.0;
-    mixer.listener.position = glam::Vec3::ONE;
+    mixer
+        .listeners
+        .set(
+            0,
+            Some(crate::AudioListener {
+                state: crate::ListenerState {
+                    position: glam::Vec3::ONE,
+                    ..Default::default()
+                },
+                ..Default::default()
+            }),
+        )
+        .unwrap();
     mixer.clock.set_paused(true);
     mixer.graph.buses[0].volume = 0.5;
     mixer.graph.buses[0].muted = true;
@@ -275,7 +287,7 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     assert!(mixer.scheduled_voices.is_empty());
     assert_eq!(mixer.master_volume, 1.0);
     assert_eq!(mixer.speed_of_sound, config.speed_of_sound);
-    assert_eq!(mixer.listener.position, glam::Vec3::ZERO);
+    assert_eq!(mixer.listeners, crate::ListenerSet::default());
     assert!(!mixer.clock.is_paused());
     assert_eq!(mixer.graph.buses[0].volume, 1.0);
     assert!(!mixer.graph.buses[0].muted);
@@ -288,7 +300,7 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     let (command_tx, mut command_rx) = runtime_channel(3);
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     let old_generation = runtime_control.begin_generation();
     runtime_control.retire(old_generation);
     let new_generation = runtime_control.begin_generation();
@@ -336,7 +348,7 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
 #[test]
 fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     let config = AudioConfig::default();
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let mut active = control.begin_generation();
     let (old_sender, mut receiver) = runtime_channel(1);
     let samples: std::sync::Arc<[f32]> = std::sync::Arc::from([0.25]);
@@ -367,7 +379,12 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
             command: crate::AudioCommand::SetMasterVolume { volume: 0.5 },
         })
         .unwrap();
-    let graph = crate::AudioMixer::reset_graph(&config, &mixer.render_resources()).unwrap();
+    let graph = crate::AudioMixer::reset_graph(
+        &config,
+        &mixer.render_resources().unwrap(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     control.updates.publish(generation, next_receiver, graph);
     let mut pending = None;
     let operations = crate::test_allocation::measure_memory_operations(|| {
@@ -409,8 +426,8 @@ fn native_output_reports_autoplay_resumed_from_open() {
 fn autoplay_status_is_shared_with_the_audio_resource() {
     let config = AudioConfig::default();
     let (sender, _receiver) = runtime_channel(1);
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &control.memory).unwrap();
     let generation = control.begin_generation();
     let state = crate::AudioState::from_runtime(
         sender,
@@ -421,7 +438,8 @@ fn autoplay_status_is_shared_with_the_audio_resource() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     assert!(!state.web_autoplay_resumed());
     control.autoplay_resumed.store(true, Ordering::Release);
     assert!(state.web_autoplay_resumed());
@@ -435,11 +453,12 @@ fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
 
     let config = AudioConfig {
         physical_voices: 1,
+        virtual_voices: 1,
         ..AudioConfig::default()
     };
     let mut mixer = MixerEngine::new_from_config(&config);
     let (sender, mut receiver) = runtime_channel(200);
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     for _ in 0..200 {
         sender
@@ -495,20 +514,83 @@ fn audio_output_device_smoke_opens_default_stream() {
 }
 
 #[test]
-#[ignore = "requires a real default audio output device supporting 44100 Hz f32 output"]
+#[ignore = "requires a real default audio output device"]
 fn audio_output_device_smoke_honors_requested_sample_rate() {
     let config = AudioConfig {
         sample_rate: AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
         ..AudioConfig::default()
     };
     let diagnostics = AudioDiagnostics::default();
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     runtime_control.begin_generation();
-    let (stream, resources) = AudioOutputStream::open(&config, diagnostics, runtime_control)
+    let (stream, resources) = AudioOutputStream::open(&config, diagnostics, runtime_control, None)
         .expect("44100 Hz default audio output stream should open");
 
     assert_eq!(resources.clock.sample_rate(), config.sample_rate);
     drop(stream);
+}
+
+#[test]
+fn a_missing_output_device_is_refused_by_id() {
+    let host = cpal::default_host();
+    let Err(error) = crate::devices::find_native_device(
+        &host,
+        crate::AudioDeviceKind::Output,
+        Some("acacia-test:no-such-device"),
+    ) else {
+        panic!("no such device");
+    };
+    assert!(error.contains("acacia-test:no-such-device"), "{error}");
+    let Err(error) =
+        crate::devices::find_native_device(&host, crate::AudioDeviceKind::Output, Some("no-colon"))
+    else {
+        panic!("an id without a host");
+    };
+    assert!(error.contains("no-colon"), "{error}");
+}
+
+#[test]
+#[ignore = "requires a real default audio output device"]
+fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
+    let config = AudioConfig::default();
+    let diagnostics = AudioDiagnostics::default();
+    let control = AudioRuntimeControl::new(Default::default());
+    control.begin_generation();
+    let (owner, resources) =
+        open_output(&config, diagnostics.clone(), control, None).expect("open the default device");
+    let clock = std::sync::Arc::clone(&resources.clock);
+    std::thread::sleep(Duration::from_millis(150));
+    drop(owner);
+    let before = clock.current_samples();
+    assert!(before > 0, "the first output counted");
+
+    let config = AudioConfig {
+        sample_rate: clock.sample_rate(),
+        output_device: Some(resources.format.as_ref().unwrap().device_id.clone())
+            .filter(|id| !id.is_empty()),
+        ..config
+    };
+    let control = AudioRuntimeControl::new(Default::default());
+    control.begin_generation();
+    let (owner, reopened) = open_output(
+        &config,
+        diagnostics,
+        control,
+        Some(std::sync::Arc::clone(&clock)),
+    )
+    .expect("reopen the device on the inherited clock");
+    assert!(std::sync::Arc::ptr_eq(&reopened.clock, &clock));
+    let reopened_format = reopened.format.as_ref().unwrap();
+    let previous_format = resources.format.as_ref().unwrap();
+    assert_eq!(reopened_format.sample_rate, previous_format.sample_rate);
+    assert_eq!(reopened_format.device_id, previous_format.device_id);
+    std::thread::sleep(Duration::from_millis(150));
+    let after = clock.current_samples();
+    assert!(
+        after > before,
+        "the clock kept counting: {before} -> {after}"
+    );
+    drop(owner);
 }
 
 #[test]

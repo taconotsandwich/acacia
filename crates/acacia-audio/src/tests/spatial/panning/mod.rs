@@ -47,6 +47,26 @@ fn constant_power_sum_of_squares() {
 }
 
 #[test]
+fn hard_pan_gains_stay_in_range_and_restore_from_a_snapshot() {
+    use crate::spatial::hrtf::{HrtfSpatializer, PanningSpatializer};
+
+    for azimuth in [FRAC_PI_2, -FRAC_PI_2] {
+        let (left, right) = constant_power_pan(azimuth);
+        assert!((0.0..=1.0).contains(&left), "left gain {left}");
+        assert!((0.0..=1.0).contains(&right), "right gain {right}");
+
+        let mut original = PanningSpatializer::default();
+        original.set_direction(azimuth, 0.0);
+        let mut bytes = Vec::new();
+        original.write_snapshot(&mut bytes).unwrap();
+
+        let mut restored = PanningSpatializer::default();
+        restored.restore_snapshot(&bytes).unwrap();
+        assert_eq!(original.process([1.0, 1.0]), restored.process([1.0, 1.0]));
+    }
+}
+
+#[test]
 fn pan_angle_center() {
     // Source directly in front of listener
     let source_pos = Vec3::new(0.0, 0.0, -5.0);

@@ -75,6 +75,11 @@ acacia-animation3d = [
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
+    "dep:flacenc",
+    "dep:hound",
+    "dep:ogg",
+    "dep:ropus",
+    "dep:rusty_mp3",
 ]
 acacia-ui = [
     "acacia-input",
@@ -91,6 +96,7 @@ acacia-graph = [
     "dep:acacia-shader",
     "acacia-shader/graph-authoring",
     "acacia-animation3d?/graph-authoring",
+    "acacia-audio?/graph-authoring",
     "acacia-behavior?/graph-authoring",
 ]
 acacia-video = [
@@ -219,7 +225,7 @@ acacia-shader = { path = "../acacia-shader", default-features = false, optional 
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
-acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-audio = { path = "../acacia-audio", optional = true, features = ["wav", "vorbis", "flac", "mp3", "opus", "qoa"] }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-fs = { path = "../acacia-fs", features = ["watch"] }
 acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
@@ -271,9 +277,14 @@ quick-xml = { version = "=0.42.0", optional = true }
 flate2 = { version = "=1.1.10", optional = true }
 base64 = { version = "=0.23.1", optional = true }
 crunch = { version = "=0.5.3", optional = true }
+flacenc = { workspace = true, optional = true }
 glam.workspace = true
 glob = { workspace = true, optional = true }
+hound = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
+ogg = { workspace = true, optional = true }
+ropus = { workspace = true, optional = true }
+rusty_mp3 = { workspace = true, optional = true }
 serde.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
@@ -283,6 +294,8 @@ ureq.workspace = true
 libc = { version = "=0.2.191", optional = true }
 
 [dev-dependencies]
+crossbeam-channel.workspace = true
+acacia-video = { path = "../acacia-video", default-features = false, features = ["audio"] }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-graph-view = { path = "../acacia-graph-view" }

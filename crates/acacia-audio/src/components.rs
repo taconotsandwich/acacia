@@ -7,12 +7,16 @@ use glam::Vec3;
 
 #[derive(Debug, Clone)]
 pub struct AudioSourceSettings {
+    pub listeners: crate::ListenerSelection,
     pub sound_id: Option<AssetId>,
     pub sound: Option<Handle<AudioClip>>,
     pub instances: Vec<VoiceId>,
     pub bus: BusId,
     pub volume: f32,
-    pub pitch: f32,
+    pub playback_rate: f32,
+    /// Initial processing settings for new voices. Live voices keep their
+    /// own tempo, transposition and prepared quality.
+    pub time_stretch: crate::TimeStretchOptions,
     pub pan: f32,
     pub min_distance: f32,
     pub max_distance: f32,
@@ -27,12 +31,14 @@ pub struct AudioSourceSettings {
 impl Default for AudioSourceSettings {
     fn default() -> Self {
         Self {
+            listeners: Default::default(),
             sound_id: None,
             sound: None,
             instances: Vec::new(),
             bus: BusId(0),
             volume: 1.0,
-            pitch: 1.0,
+            playback_rate: 1.0,
+            time_stretch: Default::default(),
             pan: 0.0,
             min_distance: 1.0,
             max_distance: 100.0,
@@ -46,20 +52,29 @@ impl Default for AudioSourceSettings {
 }
 
 impl AudioSourceSettings {
-    pub fn spatial_params_at(&self, position: Vec3) -> SpatialParams {
-        self.spatial_params_at_with_velocity(position, Vec3::ZERO)
+    pub fn spatial_params_at(
+        &self,
+        position: Vec3,
+        memory: &crate::AudioMemory,
+    ) -> Result<crate::PreparedSpatialParams, crate::AudioError> {
+        self.spatial_params_at_with_velocity(position, Vec3::ZERO, memory)
     }
 
-    pub fn spatial_params_at_with_velocity(&self, position: Vec3, velocity: Vec3) -> SpatialParams {
-        SpatialParams {
+    pub fn spatial_params_at_with_velocity(
+        &self,
+        position: Vec3,
+        velocity: Vec3,
+        memory: &crate::AudioMemory,
+    ) -> Result<crate::PreparedSpatialParams, crate::AudioError> {
+        Ok(SpatialParams {
             position,
             velocity,
             min_distance: self.min_distance,
             max_distance: self.max_distance,
-            attenuation_model: self.attenuation_model.clone(),
+            attenuation_model: crate::PreparedAttenuation::copy(&self.attenuation_model, memory)?,
             cone: self.cone,
             occlusion: self.occlusion,
-        }
+        })
     }
 }
 
@@ -177,8 +192,24 @@ pub struct AudioListener3D {
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(
+            rename = "Index",
+            group = crate::node_descriptors::listener::ListenerIndexKey
+        )
+    )]
+    pub index: u8,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
+            rename = "Weight",
+            group = crate::node_descriptors::listener::ListenerGainKey
+        )
+    )]
+    pub weight: f32,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
             rename = "Volume",
-            group = crate::node_descriptors::listener::ListenerVolumeKey
+            group = crate::node_descriptors::listener::ListenerGainKey
         )
     )]
     pub volume: f32,
@@ -186,7 +217,11 @@ pub struct AudioListener3D {
 
 impl Default for AudioListener3D {
     fn default() -> Self {
-        Self { volume: 1.0 }
+        Self {
+            index: 0,
+            weight: 1.0,
+            volume: 1.0,
+        }
     }
 }
 
@@ -207,8 +242,24 @@ pub struct AudioListener2D {
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(
+            rename = "Index",
+            group = crate::node_descriptors::listener::ListenerIndexKey
+        )
+    )]
+    pub index: u8,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
+            rename = "Weight",
+            group = crate::node_descriptors::listener::ListenerGainKey
+        )
+    )]
+    pub weight: f32,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
             rename = "Volume",
-            group = crate::node_descriptors::listener::ListenerVolumeKey
+            group = crate::node_descriptors::listener::ListenerGainKey
         )
     )]
     pub volume: f32,
@@ -216,7 +267,11 @@ pub struct AudioListener2D {
 
 impl Default for AudioListener2D {
     fn default() -> Self {
-        Self { volume: 1.0 }
+        Self {
+            index: 0,
+            weight: 1.0,
+            volume: 1.0,
+        }
     }
 }
 

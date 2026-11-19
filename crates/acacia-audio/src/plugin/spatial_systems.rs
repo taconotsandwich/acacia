@@ -8,14 +8,12 @@ use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{Active, IncludeInactive, Phase, Query, Res, ResMut, With};
 
-use crate::Fade;
 use crate::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
-use crate::components::{AudioListener2D, AudioSource2D};
+use crate::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
-use crate::components::{AudioListener3D, AudioSource3D};
+use crate::components::AudioSource3D;
 use crate::components::{AudioSourceComponent, AudioSourceSettings};
-use crate::spatial::ListenerState;
 use crate::state::{
     AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache, AudioState, CachedVoiceUpdate,
     velocity_from_delta,
@@ -32,10 +30,6 @@ pub(super) struct AudioCleanupScratch {
 impl acacia_ecs::Resource for AudioCleanupScratch {}
 
 pub(super) fn ensure_resources(app: &mut App) {
-    if app.world.get_resource::<ListenerState>().is_none() {
-        app.add_resource(ListenerState::default());
-    }
-
     if app
         .world
         .get_resource::<AudioSourceVelocityCache>()
@@ -50,9 +44,12 @@ pub(super) fn ensure_resources(app: &mut App) {
 }
 
 pub(super) fn install_systems(app: &mut App) {
-    app.add_system(Phase::LateUpdate, audio_listener_sync);
+    super::listener_sync::install(app);
     super::source_start::install(app);
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
+    super::spatial::install_rooms(app);
+    #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
+    app.add_system(Phase::LateUpdate, super::geometry::update);
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
 }
 
@@ -93,92 +90,6 @@ fn retain_component_instances<T>(
     }
 }
 
-pub(super) fn audio_listener_sync(
-    #[cfg(feature = "dimension-3d")] listeners_3d: Query<
-        '_,
-        (&'static AudioListener3D, &'static GlobalTransform3D),
-        Active,
-    >,
-    #[cfg(feature = "dimension-2d")] listeners_2d: Query<
-        '_,
-        (&'static AudioListener2D, &'static GlobalTransform2D),
-        Active,
-    >,
-    listener_state: Option<ResMut<'_, ListenerState>>,
-    velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
-    time: Option<Res<'_, Time>>,
-    state: Option<Res<'_, AudioState>>,
-) {
-    let Some(mut listener_state) = listener_state else {
-        return;
-    };
-    let Some(mut velocity_cache) = velocity_cache else {
-        return;
-    };
-    let Some(state) = state else { return };
-    let dt = time.map_or(0.0, |t| t.delta_secs());
-
-    // A 3D listener wins when both dimensions have one.
-    #[cfg(feature = "dimension-3d")]
-    let listener = listeners_3d.iter().next().map(|(_listener, transform)| {
-        (
-            transform.position,
-            transform.rotation * glam::Vec3::Z,
-            transform.rotation * glam::Vec3::Y,
-        )
-    });
-    #[cfg(not(feature = "dimension-3d"))]
-    let listener: Option<(glam::Vec3, glam::Vec3, glam::Vec3)> = None;
-    #[cfg(feature = "dimension-2d")]
-    let listener = listener.or_else(|| {
-        listeners_2d.iter().next().map(|(_listener, transform)| {
-            (
-                glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
-                glam::Vec3::NEG_Z,
-                glam::Vec3::Y,
-            )
-        })
-    });
-
-    if let Some((position, forward, up)) = listener {
-        send_listener_state(
-            &mut listener_state,
-            &mut velocity_cache,
-            &state,
-            position,
-            forward,
-            up,
-            dt,
-        );
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(super) fn send_listener_state(
-    listener_state: &mut ListenerState,
-    velocity_cache: &mut AudioSourceVelocityCache,
-    state: &AudioState,
-    position: glam::Vec3,
-    forward: glam::Vec3,
-    up: glam::Vec3,
-    dt: f32,
-) {
-    let velocity = velocity_from_delta(velocity_cache.listener_position, position, dt);
-    velocity_cache.listener_position = Some(position);
-
-    listener_state.position = position;
-    listener_state.forward = forward;
-    listener_state.up = up;
-    listener_state.velocity = velocity;
-
-    let _ = state.try_send(AudioCommand::SetListenerState {
-        position,
-        forward,
-        up,
-        velocity,
-    });
-}
-
 pub(super) fn audio_source_spatial_update(
     #[cfg(feature = "dimension-3d")] sources_3d: Query<
         '_,
@@ -192,9 +103,9 @@ pub(super) fn audio_source_spatial_update(
     >,
     velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
     time: Option<Res<'_, Time>>,
-    state: Option<Res<'_, AudioState>>,
+    state: Option<ResMut<'_, AudioState>>,
 ) {
-    let Some(state) = state else { return };
+    let Some(mut state) = state else { return };
     let Some(mut velocity_cache) = velocity_cache else {
         return;
     };
@@ -204,12 +115,12 @@ pub(super) fn audio_source_spatial_update(
     {
         for (entity, source, transform) in sources_3d.iter() {
             update_source_spatial(
-                &state,
+                &mut state,
                 &mut velocity_cache,
                 entity,
                 AudioSourceDomain::Source3D,
                 source.settings(),
-                (transform.position, transform.rotation * glam::Vec3::Z),
+                (transform.position, transform.rotation),
                 dt,
             );
         }
@@ -219,14 +130,14 @@ pub(super) fn audio_source_spatial_update(
     {
         for (entity, source, transform) in sources_2d.iter() {
             update_source_spatial(
-                &state,
+                &mut state,
                 &mut velocity_cache,
                 entity,
                 AudioSourceDomain::Source2D,
                 source.settings(),
                 (
                     glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
-                    glam::Vec3::new(-transform.rotation.sin(), transform.rotation.cos(), 0.0),
+                    glam::Quat::from_rotation_z(transform.rotation),
                 ),
                 dt,
             );
@@ -235,38 +146,43 @@ pub(super) fn audio_source_spatial_update(
 }
 
 pub(super) fn update_source_spatial(
-    state: &AudioState,
+    state: &mut AudioState,
     velocity_cache: &mut AudioSourceVelocityCache,
     entity: Entity,
     domain: AudioSourceDomain,
     source: &AudioSourceSettings,
-    pose: (glam::Vec3, glam::Vec3),
+    pose: (glam::Vec3, glam::Quat),
     dt: f32,
 ) {
-    let (position, forward) = pose;
+    let (position, rotation) = pose;
+    let key = AudioSourceKey { entity, domain };
+    if state.observe_source_pose(key, position, rotation).is_err() {
+        return;
+    }
+    let pose = state.source_poses[&key];
     let prev = velocity_cache.positions.get(&entity).copied();
     let velocity = velocity_from_delta(prev, position, dt);
     velocity_cache.positions.insert(entity, position);
 
-    let mut spatial = source.spatial_params_at_with_velocity(position, velocity);
+    let Ok(mut spatial) =
+        source.spatial_params_at_with_velocity(position, velocity, &state.memory())
+    else {
+        return;
+    };
     if let Some(cone) = &mut spatial.cone {
-        cone.forward = forward;
+        cone.forward = pose.forward(domain);
     }
     let desired = CachedVoiceUpdate {
+        source_rotation: pose.rotation,
+        listeners: source.listeners,
         volume: source.volume,
-        pitch: source.pitch,
+        playback_rate: source.playback_rate,
         pan: source.pan,
         spatial: Some(spatial),
     };
-    for &voice_id in &source.instances {
-        send_voice_update(state, velocity_cache, voice_id, &desired);
-    }
-    let key = AudioSourceKey { entity, domain };
     if let Some(tracked) = state.tracked_audio_sources.get(&key) {
         for &voice_id in tracked {
-            if !source.instances.contains(&voice_id) {
-                send_voice_update(state, velocity_cache, voice_id, &desired);
-            }
+            send_voice_update(state, velocity_cache, voice_id, &desired);
         }
     }
 }
@@ -281,9 +197,11 @@ fn send_voice_update(
         return;
     }
     let command = AudioCommand::UpdateVoice {
+        source_rotation: Some(desired.source_rotation),
         voice_id,
+        listeners: desired.listeners,
         volume: desired.volume,
-        pitch: desired.pitch,
+        playback_rate: desired.playback_rate,
         pan: desired.pan,
         spatial: desired.spatial.clone(),
     };
@@ -350,23 +268,11 @@ pub(super) fn audio_source_cleanup(
         }
     }
 
+    state
+        .source_poses
+        .retain(|key, _| scratch.alive_sources.contains(key));
     for key in scratch.dead_entries.drain(..) {
-        if let Some(mut voice_ids) = state.tracked_audio_sources.remove(&key) {
-            let mut failed = 0;
-            for index in 0..voice_ids.len() {
-                let voice_id = voice_ids[index];
-                if state.stop(voice_id, Fade::NONE).is_ok() {
-                    state.voice_pool.free(voice_id);
-                } else {
-                    voice_ids[failed] = voice_id;
-                    failed += 1;
-                }
-            }
-            voice_ids.truncate(failed);
-            if !voice_ids.is_empty() {
-                state.tracked_audio_sources.insert(key, voice_ids);
-            }
-        }
+        state.stop_source_voices(key);
     }
 
     if let Some(mut velocity_cache) = velocity_cache {

@@ -7,6 +7,18 @@ pub fn emit_web_bridge_c(model: &ApiModel) -> String {
     );
 
     emit_type_definitions(model, &mut out);
+    out.push_str(include_str!("managed_callbacks.c"));
+    out.push_str(include_str!("audio_worker.c"));
+    if [
+        "AudioProcessorDescriptor",
+        "AudioProcessorFormat",
+        "AudioProcessorValue",
+    ]
+    .iter()
+    .all(|name| model.types.iter().any(|ty| ty.name == *name))
+    {
+        out.push_str(include_str!("audio_processors.c"));
+    }
 
     for func in &model.functions {
         if func.name == "acacia_ui_free_string" {
@@ -30,6 +42,11 @@ pub fn emit_web_bridge_js(model: &ApiModel) -> String {
         emit_function_spec_js(model, func, &mut out);
     }
     out.push_str("};\n\n");
+    out.push_str(include_str!("borrows.js"));
+    out.push_str(include_str!("managed_exports.js"));
+    out.push_str(include_str!("audio_worker.js"));
+    out.push_str(include_str!("audio_memory.js"));
+    out.push_str(include_str!("audio_processors.js"));
     out.push_str(&WEB_BRIDGE_JS_RUNTIME.replace(
         "__ACACIA_MANAGED_ABI_V1__",
         &crate::WEB_MANAGED_ABI_V1.to_string(),
@@ -39,6 +56,11 @@ pub fn emit_web_bridge_js(model: &ApiModel) -> String {
 
 fn emit_type_definitions(model: &ApiModel, out: &mut String) {
     for ty in &model.types {
+        if ty.kind == TypeKind::Callback {
+            // Function references crossing this bridge are indices into the
+            // engine Wasm instance's function table, never host addresses.
+            let _ = writeln!(out, "typedef uint32_t {};", c_named_type(&ty.name));
+        }
         if ty.kind == TypeKind::Enum {
             let repr = c_scalar_type(&ty.repr);
             let c_name = c_named_type(&ty.name);
@@ -207,6 +229,19 @@ fn c_function_signature(model: &ApiModel, func: &FunctionDesc) -> String {
 fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String) {
     let lowered = lowered_params(model, func);
     let _ = writeln!(out, "  {}: {{", js_string(&func.name));
+    // Managed and engine Wasm instances have separate function tables. Copying
+    // a callback index between them can invoke an unrelated engine function.
+    let mut visited = HashSet::new();
+    let audio_processor = emit_audio_processor_spec(model, func, out);
+    if !audio_processor
+        && (contains_callback(model, &func.returns, &mut visited)
+            || func
+                .params
+                .iter()
+                .any(|param| contains_callback(model, &param.ty, &mut visited)))
+    {
+        out.push_str("    unsupportedCallback: true,\n");
+    }
     let _ = writeln!(
         out,
         "    result: {},",
@@ -250,6 +285,9 @@ fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String
                 }
                 if let Some(index) = spec.length_multiplier {
                     parts.push(format!("lengthMultiplier: {index}"));
+                }
+                if !spec.borrows.is_empty() {
+                    parts.push(format!("borrows: {}", borrowed_fields_js(&spec.borrows)));
                 }
                 if spec.c_string_array {
                     parts.push("cStringArray: true".to_string());

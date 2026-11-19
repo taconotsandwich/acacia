@@ -13,11 +13,20 @@ pub mod distortion;
 pub mod dynamics;
 pub mod eq;
 pub mod gain_pan;
+pub mod harmonizer;
 pub mod modulated_delay;
+pub mod multiband;
+pub mod normalize;
+mod owned;
 pub mod phaser;
 pub mod pitch_shift;
 pub mod reverb;
+mod sidechain;
+pub(crate) mod snapshot;
+pub use sidechain::DspSidechain;
+mod tail;
 pub mod tremolo;
+pub use tail::DspParamRange;
 
 pub use biquad::{BandPass, HighPass, HighShelf, LowPass, LowShelf, Notch, Peaking};
 pub use bitcrusher::Bitcrusher;
@@ -29,40 +38,29 @@ pub use distortion::Distortion;
 pub use dynamics::{Compressor, Gate, Limiter};
 pub use eq::Eq;
 pub use gain_pan::{Gain, Pan};
+pub use harmonizer::Harmonizer;
 pub use modulated_delay::{Chorus, Flanger};
+pub use multiband::{DynamicsBandConfig, MultibandDynamics};
+pub use normalize::Normalize;
 pub use phaser::Phaser;
 pub use pitch_shift::PitchShift;
 pub use reverb::Reverb;
+pub use snapshot::DspSnapshotError;
 pub use tremolo::Tremolo;
 
 /// The most channels an effect keeps per-channel state for. Channels beyond
 /// it pass through untouched.
-pub const MAX_CHANNELS: usize = 8;
+pub const MAX_CHANNELS: usize = crate::MAX_AUDIO_CHANNELS;
 
-/// One runtime parameter of an effect. `set_param` clamps into `min..=max`
-/// and a constructor starts the value at `default`.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DspParam {
-    pub name: &'static str,
-    pub min: f32,
-    pub max: f32,
-    pub default: f32,
-}
-
-impl DspParam {
-    pub const fn new(name: &'static str, min: f32, max: f32, default: f32) -> Self {
-        Self {
-            name,
-            min,
-            max,
-            default,
-        }
-    }
-}
+pub(crate) mod parameter;
+pub use parameter::{
+    DspParam, DspParamKind, DspValue, MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS, PreparedDspValue,
+};
 
 /// Every effect the audio stack has or will have; the config tag and the
 /// managed `AudioEffectType` enum mirror it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum DspEffectKind {
     LowPass = 0,
@@ -88,10 +86,17 @@ pub enum DspEffectKind {
     Distortion = 20,
     Bitcrusher = 21,
     PitchShift = 22,
+    Normalize = 23,
+    /// An effect a Rust script inserts through
+    /// `AudioMixer::add_custom_effect`: it has no config, and its parameters
+    /// are the table the effect itself reports.
+    Custom = 24,
+    MultibandDynamics = 25,
+    Harmonizer = 26,
 }
 
 impl DspEffectKind {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 27] = [
         Self::LowPass,
         Self::HighPass,
         Self::BandPass,
@@ -115,6 +120,10 @@ impl DspEffectKind {
         Self::Distortion,
         Self::Bitcrusher,
         Self::PitchShift,
+        Self::Normalize,
+        Self::Custom,
+        Self::MultibandDynamics,
+        Self::Harmonizer,
     ];
 
     pub const fn params(self) -> &'static [DspParam] {
@@ -145,6 +154,10 @@ impl DspEffectKind {
             Self::Distortion => Distortion::PARAMS,
             Self::Bitcrusher => Bitcrusher::PARAMS,
             Self::PitchShift => PitchShift::PARAMS,
+            Self::Normalize => Normalize::PARAMS,
+            Self::Custom => &[],
+            Self::MultibandDynamics => MultibandDynamics::PARAMS,
+            Self::Harmonizer => Harmonizer::PARAMS,
         }
     }
 
@@ -173,6 +186,10 @@ impl DspEffectKind {
             Self::Distortion => "Distortion",
             Self::Bitcrusher => "Bitcrusher",
             Self::PitchShift => "PitchShift",
+            Self::Normalize => "Normalize",
+            Self::Custom => "Custom",
+            Self::MultibandDynamics => "MultibandDynamics",
+            Self::Harmonizer => "Harmonizer",
         }
     }
 }
@@ -195,16 +212,63 @@ impl TryFrom<u8> for DspEffectKind {
 /// allocates, locks or does IO, and flushes NaN and infinite samples to zero
 /// at its output.
 pub trait DspEffect: Send + 'static {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32);
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        sidechain: Option<DspSidechain<'_>>,
+    );
+    /// Optional bus used as the external detector. The mixer supplies its
+    /// delayed PCM to `process`; processors must reserve the program delay
+    /// during preparation and include it in `latency_frames`.
+    fn sidechain(&self) -> Option<crate::BusId> {
+        None
+    }
+    /// Configure a prepared external detector without allocation. Unsupported
+    /// processors reject the route and leave their state unchanged.
+    fn set_sidechain(&mut self, _key: Option<crate::BusId>) -> bool {
+        false
+    }
     fn reset(&mut self);
+    /// Size of the current processor snapshot, without allocating or changing state.
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        Err(DspSnapshotError::Unsupported)
+    }
+    /// Write the complete processor state without allocating or changing it.
+    /// On the render thread the supplied writer, including `flush`, must be
+    /// nonblocking and allocation-free. A short buffer returns an error.
+    fn write_snapshot(&self, _output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        Err(DspSnapshotError::Unsupported)
+    }
+    /// Restore on the control thread. Validate before changing the processor;
+    /// the destination must have the same preparation and buffer capacities.
+    fn restore_snapshot(&mut self, _input: &[u8]) -> Result<(), DspSnapshotError> {
+        Err(DspSnapshotError::Unsupported)
+    }
     /// Samples the effect keeps producing after its input goes silent.
     fn tail_samples(&self) -> usize;
-    /// Clamps `value` into the table range; false for an index outside the
-    /// table.
-    fn set_param(&mut self, index: usize, value: f32) -> bool;
-    fn param(&self, index: usize) -> Option<f32>;
-    fn params(&self) -> &'static [DspParam];
-    fn name(&self) -> &'static str;
+    /// Conservative tail over the current values and the supplied parameter
+    /// ranges, without changing processor state. Effects whose tail depends
+    /// on a modulated parameter must override this method.
+    fn tail_samples_with_params(&self, _ranges: &[DspParamRange]) -> usize {
+        self.tail_samples()
+    }
+    /// Processing delay in output frames, excluding intentional echoes and
+    /// reverberation. A zero-latency effect can use the default.
+    fn latency_frames(&self) -> usize {
+        0
+    }
+    /// Clamp numeric values to their descriptor bounds. Return false for an
+    /// unknown index, a type mismatch or data beyond the declared capacity.
+    /// Data is borrowed for this call only; copy it into preallocated storage.
+    fn set_param(&mut self, index: usize, value: DspValue<'_>) -> bool;
+    /// Return the current value without allocating. Data borrows processor storage.
+    fn param(&self, index: usize) -> Option<DspValue<'_>>;
+    /// Descriptors remain unchanged for the processor's lifetime.
+    fn params(&self) -> &[DspParam];
+    fn name(&self) -> &str;
     fn kind(&self) -> DspEffectKind;
 }
 
@@ -236,19 +300,23 @@ pub(crate) fn smoothing_coefficient(time_ms: f32, sample_rate: u32) -> f32 {
 pub(crate) fn defaults<const N: usize>(params: &[DspParam]) -> [f32; N] {
     let mut values = [0.0; N];
     for (value, param) in values.iter_mut().zip(params) {
-        *value = param.default;
+        *value = param
+            .default_value()
+            .float()
+            .expect("built-in float parameter");
     }
     values
 }
 
 /// `value` clamped to the table entry at `index`, or None outside the table.
 /// A NaN falls back to the default so no effect ever computes from one.
-pub(crate) fn clamp_param(params: &[DspParam], index: usize, value: f32) -> Option<f32> {
-    let param = params.get(index)?;
+pub(crate) fn clamp_param(params: &[DspParam], index: usize, value: DspValue<'_>) -> Option<f32> {
+    let (min, max, default) = params.get(index)?.float_bounds()?;
+    let value = value.float()?;
     Some(if value.is_nan() {
-        param.default
+        default
     } else {
-        value.clamp(param.min, param.max)
+        value.clamp(min, max)
     })
 }
 
@@ -284,3 +352,7 @@ pub(crate) fn flush_non_finite(samples: &mut [f32]) {
 #[cfg(test)]
 #[path = "../tests/dsp/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/dsp/history_memory.rs"]
+mod history_memory;

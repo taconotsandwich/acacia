@@ -9,7 +9,8 @@ expression: document
       "title": "Fixture Notes",
       "category": "Fixture",
       "defaultDockArea": "Right",
-      "instances": "Single"
+      "instances": "Single",
+      "opens": []
     }
   ],
   "commands": [
@@ -79,6 +80,9 @@ expression: document
       "displayName": "Fixture Preview",
       "extensions": [
         ".png"
+      ],
+      "dataTypes": [
+        "FixtureData"
       ],
       "order": 50
     }

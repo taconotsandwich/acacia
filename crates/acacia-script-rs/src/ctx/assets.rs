@@ -20,7 +20,7 @@
 //! every context, and a script's asset operation is an ordinary in-process
 //! indirect call into the image that owns the table.
 //!
-//! The seam names the thirteen *operations* rather than forwarding an
+//! The seam names the fourteen *operations* rather than forwarding an
 //! `AssetOpError` or a `HandleState`, for the reason
 //! [`CommandSeam`](super::CommandSeam) names the five verbs rather than
 //! forwarding a `CoreCommand`: both of those types come from `acacia-loader`,
@@ -43,6 +43,7 @@
 
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::any::Any;
 
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, World};
@@ -63,7 +64,7 @@ use acacia_loader::HandleState;
 use acacia_scripting_core::assets::{
     AssetOpError, add_asset_ref, asset_path, binary_asset, handle_error_message, handle_progress,
     handle_state, load_by_id, load_by_key, raw_bytes, release_asset_handle, text_asset,
-    type_name_for_id,
+    type_name_for_id, with_loaded_asset,
 };
 
 mod ctx_api;
@@ -108,12 +109,10 @@ pub enum AssetError {
     /// The catalog knows the id, but files it under another asset type than the
     /// one asked for.
     ///
-    /// Raised by [`ScriptCtx::load_asset_by_id`](super::ScriptCtx::load_asset_by_id)
-    /// alone, and before any reference is taken: it is the one entry with both
-    /// halves of the comparison in hand, the catalog's type name for the id and
-    /// the [`Asset::TYPE_NAME`](acacia_core::Asset::TYPE_NAME) the caller
-    /// claimed. It sits last so the codes the seam's own operations produce keep
-    /// the discriminants they had.
+    /// Checked before loading by [`ScriptCtx::load_asset_by_id`](super::ScriptCtx::load_asset_by_id)
+    /// against the catalog's type name. [`AssetHandle::with_loaded`] also raises
+    /// this when the payload's Rust type identity differs from the requested type.
+    /// It sits last to preserve the existing discriminants.
     WrongType,
 }
 
@@ -181,6 +180,8 @@ fn mirror_state(state: HandleState) -> AssetState {
     }
 }
 
+type VisitLoadedAsset = fn(u64, &mut dyn FnMut(&dyn Any)) -> Result<(), AssetError>;
+
 /// The asset operations a [`ScriptCtx`](super::ScriptCtx) issues, as pointers
 /// into the image that owns the asset handle table.
 ///
@@ -225,6 +226,8 @@ pub struct AssetSeam {
     /// Replace the buffer with the bytes an asset id is stored as, read without
     /// a load or a handle.
     raw_bytes: fn(&World, AssetId, &mut Vec<u8>) -> Result<(), AssetError>,
+    /// Visit the resident payload while its owning image keeps it alive.
+    with_loaded: VisitLoadedAsset,
 }
 
 impl AssetSeam {
@@ -252,6 +255,7 @@ impl AssetSeam {
             type_name: |_, _, _| Err(AssetError::Unavailable),
             path: |_, _, _| Err(AssetError::Unavailable),
             raw_bytes: |_, _, _| Err(AssetError::Unavailable),
+            with_loaded: |_, _| Err(AssetError::Unavailable),
         }
     }
 
@@ -265,6 +269,7 @@ impl AssetSeam {
     pub fn local() -> Self {
         Self {
             spawn_node: acacia_node::script_spawn::enqueue_node_asset,
+            with_loaded: |handle, visit| with_loaded_asset(handle, visit).map_err(flatten),
             load_key: |world, key| load_by_key(world, key).map_err(flatten),
             load_id: |world, id| load_by_id(world, id).map_err(flatten),
             state: |handle| handle_state(handle).map(mirror_state).map_err(flatten),

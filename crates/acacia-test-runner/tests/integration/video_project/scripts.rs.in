@@ -1,0 +1,292 @@
+use acacia_script_rs::{script, ScriptCtx, Update};
+
+#[script]
+#[derive(Clone, Default)]
+struct Gameplay;
+impl Update for Gameplay {
+    fn update(&mut self, _: &mut ScriptCtx<'_>) {}
+}
+
+#[cfg(feature = "acacia-tests")]
+mod tests {
+    use super::*;
+    use acacia_audio::{
+        AudioCheckpointStatus, AudioClipData, AudioCommandCapture, AudioCommandCaptureOptions,
+        AudioMixer, AudioOutputMode, AudioRecording, AudioRecordingOptions, AudioState, BusId,
+    };
+    use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
+    use acacia_test::{acacia_test, TestFailure, TestHost, TestPresentation};
+    use acacia_video::{PlaybackState, Readiness, VideoState, VideoSurfaceId};
+    use std::time::{Duration, Instant};
+
+    fn failure(error: impl std::fmt::Display) -> TestFailure {
+        TestFailure::assertion(error.to_string())
+    }
+
+    #[acacia_test(host = TestHost::Player, presentation = TestPresentation::Offscreen, fixture = "assets/worlds/video.acacia", max_frames = 3000)]
+    #[derive(Default)]
+    struct PackedVideo {
+        stage: u8,
+        deadline: Option<Instant>,
+        position: f64,
+        generation: u32,
+        recording: Option<AudioRecording>,
+        cleanup_capture: Option<AudioCommandCapture>,
+    }
+    impl ScriptTest for PackedVideo {
+        fn before_each(
+            &mut self,
+            cx: &mut ScriptCtx<'_>,
+            _: &mut TestContext,
+        ) -> Result<(), TestFailure> {
+            cx.resource_mut::<AudioState>()
+                .ok_or_else(|| failure("AudioState absent"))?
+                .switch_output_device(None, None)
+                .map_err(failure)?;
+            self.deadline = Some(Instant::now() + Duration::from_secs(20));
+            Ok(())
+        }
+        fn resume(
+            &mut self,
+            cx: &mut ScriptCtx<'_>,
+            test: &mut TestContext,
+        ) -> Result<TestStep, TestFailure> {
+            let entity = cx
+                .resolve_node(test.fixture.node("Video")?)
+                .ok_or_else(|| failure("canvas absent"))?;
+            let token = VideoSurfaceId::authored(entity, "picture").token();
+            let snapshot = cx
+                .resource::<VideoState>()
+                .ok_or_else(|| failure("VideoState is not accessible to scripts"))?
+                .snapshot(token);
+            if Instant::now() >= self.deadline.unwrap() {
+                return Err(failure(format!(
+                    "video stage {} timed out: snapshot={snapshot:?}, recording={:?}, output={:?}",
+                    self.stage,
+                    self.recording.as_ref().map(AudioRecording::status),
+                    cx.resource::<AudioState>().unwrap().output_format(),
+                )));
+            }
+            let Some(snapshot) = snapshot else {
+                std::thread::sleep(Duration::from_millis(5));
+                return Ok(TestStep::WaitFrames(1));
+            };
+            if let Some(error) = snapshot.last_error {
+                return Err(failure(format!("{error:?}")));
+            }
+            match self.stage {
+                0 if snapshot.readiness == Readiness::Ready
+                    && snapshot.position > 0.05
+                    && snapshot.position < 0.35 =>
+                {
+                    Expect::is_true(
+                        snapshot.has_audio && snapshot.width == 64 && snapshot.height == 64,
+                    )?;
+                    self.recording = Some(
+                        cx.resource_mut::<AudioMixer>()
+                            .unwrap()
+                            .start_recording(BusId(0), AudioRecordingOptions { max_frames: 16_000 })
+                            .map_err(failure)?,
+                    );
+                    test.capture_frame("playing", None)?;
+                    self.stage = 1;
+                }
+                1 if self.recording.as_ref().unwrap().status().frames >= 4096 => {
+                    let take = self.recording.take().unwrap().finish();
+                    Expect::equal(take.status.dropped_frames, 0)?;
+                    let AudioClipData::Buffer(samples) = &take.clip.data else {
+                        return Err(failure("recording is not PCM"));
+                    };
+                    Expect::is_true(samples.iter().all(|sample| sample.is_finite()))?;
+                    Expect::is_true(samples.iter().any(|sample| sample.abs() > 0.0001))?;
+                    let audio = cx.resource::<AudioState>().unwrap();
+                    Expect::is_true(
+                        audio.output_format().is_some() && audio.output_error().is_none(),
+                    )?;
+                    test.observe("mixer_pcm_with_native_output", take.status.frames)?;
+                    drop(audio);
+                    cx.resource_mut::<VideoState>()
+                        .unwrap()
+                        .surface(token)
+                        .unwrap()
+                        .pause();
+                    self.stage = 2;
+                    return Ok(TestStep::WaitFrames(3));
+                }
+                2 => {
+                    self.position = snapshot.position;
+                    self.stage = 3;
+                    return Ok(TestStep::WaitFrames(10));
+                }
+                3 => {
+                    Expect::equal(snapshot.state, PlaybackState::Paused)?;
+                    Expect::near(snapshot.position, self.position, 1e-9)?;
+                    test.observe("pause", snapshot.position)?;
+                    self.position = 0.75;
+                    cx.resource_mut::<VideoState>()
+                        .unwrap()
+                        .surface(token)
+                        .unwrap()
+                        .seek(self.position);
+                    self.stage = 4;
+                }
+                4 if snapshot.readiness == Readiness::Ready
+                    && (snapshot.position - self.position).abs() < 0.001 =>
+                {
+                    let video = cx.resource::<VideoState>().unwrap();
+                    let frame = video
+                        .sessions
+                        .get(&VideoSurfaceId::authored(entity, "picture"))
+                        .and_then(|session| session.presented());
+                    let Some(frame) = frame else {
+                        return Ok(TestStep::WaitFrames(1));
+                    };
+                    let end = frame.frame.pts + frame.frame.duration;
+                    if !(frame.frame.pts <= self.position && self.position < end) {
+                        return Ok(TestStep::WaitFrames(1));
+                    }
+                    test.observe("seek", (self.position, frame.frame.pts, end))?;
+                    test.capture_frame("seek", None)?;
+                    drop(video);
+                    // Let the paused target reach GPU readback before resuming.
+                    self.stage = 9;
+                    return Ok(TestStep::WaitFrames(2));
+                }
+                9 => {
+                    let mut video = cx.resource_mut::<VideoState>().unwrap();
+                    let mut surface = video.surface(token).unwrap();
+                    surface.set_looping(false);
+                    surface.set_speed(1.25);
+                    surface.play();
+                    self.stage = 5;
+                }
+                5 if snapshot.state == PlaybackState::Stopped => {
+                    test.observe("ended", snapshot.position)?;
+                    self.generation = snapshot.generation;
+                    let mut video = cx.resource_mut::<VideoState>().unwrap();
+                    let mut surface = video.surface(token).unwrap();
+                    surface.set_source("project://assets/videos/mono.webm");
+                    surface.set_looping(true);
+                    surface.play();
+                    self.stage = 6;
+                }
+                6 if snapshot.generation > self.generation
+                    && snapshot.readiness == Readiness::Ready
+                    && snapshot.position > snapshot.duration * 0.25 =>
+                {
+                    test.observe("replacement", snapshot.generation)?;
+                    test.capture_frame("replacement", None)?;
+                    cx.resource_mut::<VideoState>()
+                        .unwrap()
+                        .surface(token)
+                        .unwrap()
+                        .stop();
+                    self.stage = 7;
+                    return Ok(TestStep::WaitFrames(3));
+                }
+                7 => {
+                    Expect::equal(snapshot.state, PlaybackState::Stopped)?;
+                    cx.resource_mut::<VideoState>()
+                        .unwrap()
+                        .surface(token)
+                        .unwrap()
+                        .clear_source();
+                    self.stage = 8;
+                }
+                8 => {
+                    let video = cx.resource::<VideoState>().unwrap();
+                    if !video.sessions.is_empty() || video.budget().live_decoders() != 0 {
+                        return Ok(TestStep::WaitFrames(1));
+                    }
+                    test.observe(
+                        "decoder_cleanup",
+                        (video.sessions.len(), video.budget().live_decoders()),
+                    )?;
+                    drop(video);
+                    self.cleanup_capture = Some(
+                        cx.resource::<AudioState>()
+                            .unwrap()
+                            .capture_commands(AudioCommandCaptureOptions::default())
+                            .map_err(failure)?,
+                    );
+                    self.recording = Some(
+                        cx.resource_mut::<AudioMixer>()
+                            .unwrap()
+                            .start_recording(BusId(0), AudioRecordingOptions { max_frames: 8192 })
+                            .map_err(failure)?,
+                    );
+                    self.stage = 10;
+                }
+                10 if self.recording.as_ref().unwrap().status().frames >= 4096 => {
+                    let capture = self.cleanup_capture.as_ref().unwrap();
+                    let log = capture.snapshot();
+                    if log.status.checkpoint == AudioCheckpointStatus::Pending {
+                        return Ok(TestStep::WaitFrames(1));
+                    }
+                    Expect::equal(log.status.checkpoint, AudioCheckpointStatus::Ready)?;
+                    let state = log
+                        .checkpoint
+                        .ok_or_else(|| failure("cleanup checkpoint absent"))?;
+                    let active = state.active.iter().flatten().count();
+                    let scheduled = state.scheduled.iter().flatten().count();
+                    Expect::equal(active, 0)?;
+                    Expect::equal(scheduled, 0)?;
+                    Expect::is_true(
+                        state.groups.is_empty() && state.transitions.iter().all(Option::is_none),
+                    )?;
+                    test.observe("voice_cleanup", (active, scheduled))?;
+                    capture.stop();
+                    self.cleanup_capture = None;
+                    let take = self.recording.take().unwrap().finish();
+                    Expect::equal(take.status.dropped_frames, 0)?;
+                    let AudioClipData::Buffer(samples) = &take.clip.data else {
+                        return Err(failure("cleanup recording is not PCM"));
+                    };
+                    Expect::is_true(
+                        samples
+                            .iter()
+                            .all(|sample| sample.is_finite() && sample.abs() < 1e-6),
+                    )?;
+                    test.observe("silent_after_cleanup", take.status.frames)?;
+                    cx.resource_mut::<AudioState>()
+                        .unwrap()
+                        .set_output_mode(AudioOutputMode::Manual)
+                        .map_err(failure)?;
+                    self.stage = 11;
+                }
+                11 => {
+                    let audio = cx.resource::<AudioState>().unwrap();
+                    if audio.output_mode() != Some(AudioOutputMode::Manual)
+                        || audio.output_mode_pending()
+                    {
+                        return Ok(TestStep::WaitFrames(1));
+                    }
+                    Expect::is_true(audio.output_format().is_none())?;
+                    Expect::equal(audio.diagnostics().commands_dropped, 0)?;
+                    test.observe(
+                        "cleanup",
+                        "zero sessions, decoder leases and mixer voices; silent PCM; native output closed",
+                    )?;
+                    return Ok(TestStep::Complete);
+                }
+                _ => {}
+            }
+            std::thread::sleep(Duration::from_millis(5));
+            Ok(TestStep::WaitFrames(1))
+        }
+        fn after_each(
+            &mut self,
+            cx: &mut ScriptCtx<'_>,
+            _: &mut TestContext,
+        ) -> Result<(), TestFailure> {
+            self.recording = None;
+            self.cleanup_capture = None;
+            if let Some(mut audio) = cx.resource_mut::<AudioState>() {
+                audio
+                    .set_output_mode(AudioOutputMode::Manual)
+                    .map_err(failure)?;
+            }
+            Ok(())
+        }
+    }
+}

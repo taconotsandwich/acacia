@@ -14,6 +14,8 @@ use acacia_core::{Asset, AssetId};
 
 use crate::error::AssetError;
 
+mod create;
+
 // ---------------------------------------------------------------------------
 // HandleState
 // ---------------------------------------------------------------------------
@@ -112,31 +114,6 @@ pub struct Handle<T: Asset> {
 }
 
 impl<T: Asset> Handle<T> {
-    /// Create a new handle in the `NotLoaded` state.
-    pub fn new(id: AssetId) -> Handle<T> {
-        Handle {
-            inner: Arc::new(HandleInner {
-                id,
-                state: AtomicU8::new(HandleState::NotLoaded as u8),
-                data: PayloadSlot::empty(),
-                error: Mutex::new(None),
-                ref_count: AtomicU32::new(1),
-                wakers: Mutex::new(Vec::new()),
-                #[cfg(feature = "std")]
-                residency: None,
-            }),
-        }
-    }
-
-    #[cfg(feature = "std")]
-    pub(crate) fn tracked(id: AssetId, residency: Arc<crate::memory::ResidencyLedger>) -> Self {
-        let mut handle = Self::new(id);
-        Arc::get_mut(&mut handle.inner)
-            .expect("fresh handle is unshared")
-            .residency = Some(residency);
-        handle
-    }
-
     /// The asset's unique identifier.
     pub fn id(&self) -> AssetId {
         self.inner.id

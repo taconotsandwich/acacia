@@ -1,21 +1,31 @@
 use std::path::{Path, PathBuf};
 
 use acacia_fs::{WalkOptions, copy_dir_if_exists, walk_files};
+use acacia_project::manifest::BundleSection;
 
+use super::apple::xml_escaped;
 use super::{find_named_or_ext, identifier_suffix};
+
+mod project;
+
+/// The project test harness reports results over the network.
+const TEST_TRANSPORT_PERMISSION: &str = "android.permission.INTERNET";
 
 pub fn bundle_android(
     output_dir: &Path,
     app_name: &str,
     linked_dir: &Path,
+    source_project: &Path,
+    bundle: &BundleSection,
     project_tests: bool,
 ) -> Result<(), std::io::Error> {
+    let activity = project::activity_name(&bundle.android)?;
+    let sources = project::source_files(source_project, &bundle.android)?;
     let project_dir = output_dir.join(format!("{app_name}-android"));
     let app_dir = project_dir.join("app");
     let main_dir = app_dir.join("src/main");
     let jni_dir = main_dir.join("jniLibs/arm64-v8a");
     let assets_dir = main_dir.join("assets");
-
     let native_lib =
         find_named_or_ext(linked_dir, "libacacia_runtime.so", "so").ok_or_else(|| {
             std::io::Error::new(std::io::ErrorKind::NotFound, "missing Android runtime .so")
@@ -33,6 +43,28 @@ pub fn bundle_android(
                 "android-build-tools must be a nonempty string in .config/dev-tools.toml",
             )
         })?;
+
+    project::stage_sources(&main_dir.join("project-java"), &sources)?;
+    let java_dir = main_dir.join("java/com/acacia/audio");
+    std::fs::create_dir_all(&java_dir)?;
+    std::fs::write(
+        java_dir.join("AudioFocus.java"),
+        include_str!("../../../acacia-audio/platform/android/com/acacia/audio/AudioFocus.java"),
+    )?;
+    std::fs::write(
+        java_dir.join("AudioDevices.java"),
+        include_str!("../../../acacia-audio/platform/android/com/acacia/audio/AudioDevices.java"),
+    )?;
+    std::fs::write(
+        java_dir.join("MidiConnection.java"),
+        include_str!("../../../acacia-audio/platform/android/com/acacia/audio/MidiConnection.java"),
+    )?;
+    std::fs::write(
+        java_dir.join("MidiDeviceOwner.java"),
+        include_str!(
+            "../../../acacia-audio/platform/android/com/acacia/audio/MidiDeviceOwner.java"
+        ),
+    )?;
 
     // Re-stage the inputs we own from scratch so a rebuild never ships a stale
     // managed library or asset left behind by an earlier bundle (e.g. a `.so`
@@ -93,6 +125,7 @@ android {{
     compileSdkMinor = 2
     buildToolsVersion = "{build_tools}"
     enableKotlin = false
+    sourceSets.main.java.srcDirs += "src/main/project-java"
 
     defaultConfig {{
         applicationId = "com.acacia.{id}"
@@ -106,21 +139,34 @@ android {{
             id = identifier_suffix(app_name, project_tests),
         ),
     )?;
-    let transport_permission = if project_tests {
-        "    <uses-permission android:name=\"android.permission.INTERNET\" />\n"
-    } else {
-        ""
-    };
+    let mut permissions: Vec<&str> = bundle
+        .android
+        .permissions
+        .iter()
+        .map(String::as_str)
+        .collect();
+    if project_tests && !permissions.contains(&TEST_TRANSPORT_PERMISSION) {
+        permissions.push(TEST_TRANSPORT_PERMISSION);
+    }
+    let uses_permissions: String = permissions
+        .iter()
+        .map(|name| {
+            format!(
+                "    <uses-permission android:name=\"{}\" />\n",
+                xml_escaped(name)
+            )
+        })
+        .collect();
     std::fs::write(
         main_dir.join("AndroidManifest.xml"),
         format!(
             r#"<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-{transport_permission}    <application
+{uses_permissions}    <application
         android:allowBackup="false"
-        android:hasCode="false"
+        android:hasCode="true"
         android:label="{app_name}">
         <activity
-            android:name="android.app.NativeActivity"
+            android:name="{activity}"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
             android:exported="true"
             android:screenOrientation="fullSensor">

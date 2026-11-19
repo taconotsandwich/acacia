@@ -1,0 +1,8 @@
+namespace = "Acacia.Engine"
+
+[[functions]]
+name = "acacia_audio_delivery_set_language"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "language", type = "*const u8" }, { name = "len", type = "i32" }]
+doc = "Select the language language documents resolve to. Fails, keeping the old language, unless every resident document's asset in it is resident."

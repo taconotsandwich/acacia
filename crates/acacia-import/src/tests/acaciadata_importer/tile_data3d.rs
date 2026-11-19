@@ -41,7 +41,7 @@ fn tile_data3d_source_rejects_invalid_cells_and_disabled_package_without_output(
         dir.path().join("cache").to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let error = AcaciaDataImporter::for_packages(false, false, false, false)
+    let error = AcaciaDataImporter::for_packages(false, false, false, false, false)
         .execute(&context, &mut ())
         .unwrap_err();
     assert!(

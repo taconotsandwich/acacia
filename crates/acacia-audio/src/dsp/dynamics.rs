@@ -1,9 +1,14 @@
 //! Linked dynamics processors with fixed state and allocation-free callbacks.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
-    flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain,
+    defaults, flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient,
+    snapshot,
 };
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
+
+mod state;
 
 const MAX_LOOKAHEAD_MS: f32 = 5.0;
 
@@ -68,7 +73,24 @@ impl Compressor {
 }
 
 impl DspEffect for Compressor {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };
@@ -101,7 +123,7 @@ impl DspEffect for Compressor {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -110,8 +132,8 @@ impl DspEffect for Compressor {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {
@@ -132,8 +154,8 @@ pub struct Limiter {
     sample_rate: u32,
     channels: usize,
     capacity: usize,
-    lines: Box<[f32]>,
-    peaks: Box<[f32]>,
+    lines: DspBuffer<f32>,
+    peaks: DspBuffer<f32>,
     write: usize,
     lookahead_frames: usize,
     release_coefficient: f32,
@@ -150,23 +172,37 @@ impl Limiter {
         DspParam::new("release_ms", 0.0, 2000.0, 50.0),
     ];
 
-    pub fn new(channels: usize, sample_rate: u32) -> Self {
+    pub fn new(
+        channels: usize,
+        sample_rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
-        let capacity = frames_for_ms(MAX_LOOKAHEAD_MS, sample_rate).max(1) + 1;
+        let invalid_capacity = || AudioError::InvalidParameter {
+            name: "effect history",
+            reason: "capacity exceeds the addressable range",
+        };
+        let capacity = frames_for_ms(MAX_LOOKAHEAD_MS, sample_rate)
+            .max(1)
+            .checked_add(1)
+            .ok_or_else(invalid_capacity)?;
+        let samples = channels
+            .checked_mul(capacity)
+            .ok_or_else(invalid_capacity)?;
         let mut limiter = Self {
             values: defaults(Self::PARAMS),
             sample_rate,
             channels,
             capacity,
-            lines: vec![0.0; channels * capacity].into_boxed_slice(),
-            peaks: vec![0.0; capacity].into_boxed_slice(),
+            lines: DspBuffer::filled(samples, 0.0, memory)?,
+            peaks: DspBuffer::filled(capacity, 0.0, memory)?,
             write: 0,
             lookahead_frames: 0,
             release_coefficient: 0.0,
             gain: 1.0,
         };
         limiter.recompute();
-        limiter
+        Ok(limiter)
     }
 
     fn recompute(&mut self) {
@@ -186,7 +222,24 @@ impl Limiter {
 }
 
 impl DspEffect for Limiter {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };
@@ -240,11 +293,26 @@ impl DspEffect for Limiter {
         self.gain = 1.0;
     }
 
-    fn tail_samples(&self) -> usize {
+    fn latency_frames(&self) -> usize {
         self.lookahead_frames
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn tail_samples(&self) -> usize {
+        self.tail_samples_with_params(&[])
+    }
+
+    fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
+        let lookahead = super::tail::bounds(
+            Self::PARAMS,
+            ranges,
+            Self::LOOKAHEAD_MS,
+            self.values[Self::LOOKAHEAD_MS],
+        )
+        .1;
+        frames_for_ms(lookahead, self.sample_rate).min(self.capacity - 1)
+    }
+
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -253,8 +321,8 @@ impl DspEffect for Limiter {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {
@@ -317,7 +385,24 @@ impl Gate {
 }
 
 impl DspEffect for Gate {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };
@@ -355,7 +440,7 @@ impl DspEffect for Gate {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: f32) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -364,8 +449,8 @@ impl DspEffect for Gate {
         true
     }
 
-    fn param(&self, index: usize) -> Option<f32> {
-        self.values.get(index).copied()
+    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+        (self.values.get(index).copied()).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {

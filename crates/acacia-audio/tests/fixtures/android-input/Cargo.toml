@@ -1,0 +1,22 @@
+[package]
+name = "acacia-audio-android-input"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+acacia-app = { path = "../../../../acacia-app" }
+acacia-loader = { path = "../../../../acacia-loader" }
+acacia-audio = { path = "../../.." }
+jni = "=0.22.4"
+ndk-context = "=0.1.1"
+
+[profile.dev]
+opt-level = 2
+debug = 0
+incremental = false

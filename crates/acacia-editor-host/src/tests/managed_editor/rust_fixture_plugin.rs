@@ -40,6 +40,7 @@ static FIXTURE_WINDOW: EditorDeclaration = EditorDeclaration {
         category: "Fixture",
         default_dock_area: "Right",
         instances: acacia_script_rs::editor::EditorWindowInstances::Single,
+        opens: &[],
     }),
 };
 
@@ -148,6 +149,7 @@ static FIXTURE_ASSET_PREVIEW_PROVIDER: EditorDeclaration = EditorDeclaration {
         id: "fixture.preview.png",
         display_name: "Fixture Preview",
         extensions: &[".png"],
+        data_types: &["FixtureData"],
         order: 50,
     }),
 };

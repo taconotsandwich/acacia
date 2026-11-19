@@ -32,24 +32,28 @@ public sealed partial class AudioSource3D : Component3D
         AudioGuards.RequirePlayOptions(options, nameof(options));
         unsafe
         {
-            byte[]? spatializerBytes = options.Spatializer is { } renderer
-                ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
-            fixed (byte* spatializerName = spatializerBytes)
-            {
-                FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
-                uint voiceId;
-                StatusCode status = NativeMethods.acacia_audio_source3d_play(
-                    Entity.Inner,
-                    0,
-                    (nint)(&ffiOptions),
-                    (nint)spatializerName,
-                    (uint)(spatializerBytes?.Length ?? 0),
-                    (nint)(&voiceId));
-                if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(NativeErrors.Describe("Audio source 3D play failed", status));
+            using var scope = new AudioPlayScope(options);
+            FfiAudioPlayOptions ffiOptions = scope.Value;
+            uint voiceId;
+            StatusCode status = NativeMethods.acacia_audio_source3d_play(
+                Entity.Inner,
+                0,
+                (nint)(&ffiOptions),
+                scope.SpatializerName,
+                scope.SpatializerLength,
+                scope.Preset,
+                scope.MarkerPositions,
+                scope.MarkerCount,
+                scope.Concurrency,
+                scope.MixMatrix,
+                scope.Ambisonic,
+                scope.AttenuationCurve,
+                scope.AttenuationCurveCount,
+                (nint)(&voiceId));
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio source 3D play failed", status));
 
-                return new AudioVoice(voiceId);
-            }
+            return new AudioVoice(voiceId);
         }
     }
 
@@ -104,6 +108,24 @@ public sealed partial class AudioSource3D : Component3D
     /// <summary>Whether this component has at least one playing voice.</summary>
     public bool IsPlaying => ReadData().IsPlaying != 0;
 
+    /// <summary>Listener slots this component's voices are heard through, and how they blend.</summary>
+    public AudioListenerSelection Listeners
+    {
+        get
+        {
+            FfiAudioSource data = ReadData();
+            return new(data.ListenerMask, (AudioListenerBlend)data.ListenerBlend);
+        }
+        set
+        {
+            value.Validate();
+            FfiAudioSource data = ReadData();
+            data.ListenerMask = value.Mask;
+            data.ListenerBlend = (byte)value.Blend;
+            WriteData(in data);
+        }
+    }
+
     /// <summary>Default linear volume for new voices played by this component.</summary>
     public float Volume
     {
@@ -117,15 +139,34 @@ public sealed partial class AudioSource3D : Component3D
         }
     }
 
-    /// <summary>Default pitch multiplier for new voices played by this component.</summary>
-    public float Pitch
+    /// <summary>Default playback rate multiplier for new voices played by this component.</summary>
+    public float PlaybackRate
     {
-        get => ReadData().Pitch;
+        get => ReadData().PlaybackRate;
         set
         {
             AudioGuards.RequirePositive(value, nameof(value));
             FfiAudioSource data = ReadData();
-            data.Pitch = value;
+            data.PlaybackRate = value;
+            WriteData(in data);
+        }
+    }
+
+    /// <summary>Initial tempo, transposition and quality for new voices. Change the returned voice to control an existing playback.</summary>
+    public AudioTimeStretchOptions TimeStretch
+    {
+        get
+        {
+            FfiAudioSource data = ReadData();
+            return new(data.Tempo, data.TransposeSemitones, (AudioTimeStretchQuality)data.TimeStretchQuality);
+        }
+        set
+        {
+            value.Validate();
+            FfiAudioSource data = ReadData();
+            data.Tempo = value.Tempo;
+            data.TransposeSemitones = value.TransposeSemitones;
+            data.TimeStretchQuality = (byte)value.Quality;
             WriteData(in data);
         }
     }
@@ -166,16 +207,12 @@ public sealed partial class AudioSource3D : Component3D
                 MinDistance = data.MinDistance,
                 MaxDistance = data.MaxDistance,
                 Mode = (AudioAttenuationMode)data.FalloffModel,
+                Curve = data.FalloffModel == 4 ? AudioAttenuation.ReadCurve(Entity, true) : null,
             };
         }
         set
         {
-            value = AudioGuards.RequireAttenuation(value, nameof(value));
-            FfiAudioSource data = ReadData();
-            data.MinDistance = value.MinDistance;
-            data.MaxDistance = value.MaxDistance;
-            data.FalloffModel = (byte)value.Mode;
-            WriteData(in data);
+            value.WriteSource(Entity, true);
         }
     }
 

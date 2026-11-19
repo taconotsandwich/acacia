@@ -1,6 +1,10 @@
-use super::source::StreamSource;
+use std::sync::Arc;
+
+use super::source::{DecoderSource, ReadLimit, StreamSource};
 use crate::AudioCodec;
 use crate::error::AudioError;
+
+pub(crate) mod storage;
 
 pub(crate) fn codec_enabled(codec: AudioCodec) -> bool {
     match codec {
@@ -13,27 +17,35 @@ pub(crate) fn codec_enabled(codec: AudioCodec) -> bool {
     }
 }
 
-pub(crate) fn open_decoder(
+fn open_configured(
     codec: AudioCodec,
-    source: StreamSource,
+    source: DecoderSource,
 ) -> Result<Box<dyn AudioDecoder>, AudioError> {
     match codec {
         #[cfg(feature = "wav")]
-        AudioCodec::Wav => Ok(Box::new(super::wav::WavDecoder::from_source(source)?)),
+        AudioCodec::Wav => Ok(Box::new(super::wav::WavDecoder::from_configured_source(
+            source,
+        )?)),
         #[cfg(feature = "vorbis")]
-        AudioCodec::Vorbis => Ok(Box::new(super::vorbis::VorbisDecoder::from_source(source)?)),
+        AudioCodec::Vorbis => Ok(Box::new(
+            super::vorbis::VorbisDecoder::from_configured_source(source)?,
+        )),
         #[cfg(feature = "flac")]
-        AudioCodec::Flac => Ok(Box::new(super::symphonia::SymphoniaDecoder::from_source(
-            codec, source,
-        )?)),
+        AudioCodec::Flac => Ok(Box::new(
+            super::symphonia::SymphoniaDecoder::from_configured_source(codec, source)?,
+        )),
         #[cfg(feature = "mp3")]
-        AudioCodec::Mp3 => Ok(Box::new(super::symphonia::SymphoniaDecoder::from_source(
-            codec, source,
-        )?)),
+        AudioCodec::Mp3 => Ok(Box::new(
+            super::symphonia::SymphoniaDecoder::from_configured_source(codec, source)?,
+        )),
         #[cfg(feature = "opus")]
-        AudioCodec::Opus => Ok(Box::new(super::opus::OpusDecoder::from_source(source)?)),
+        AudioCodec::Opus => Ok(Box::new(super::opus::OpusDecoder::from_configured_source(
+            source,
+        )?)),
         #[cfg(feature = "qoa")]
-        AudioCodec::Qoa => Ok(Box::new(super::qoa::QoaDecoder::from_source(source)?)),
+        AudioCodec::Qoa => Ok(Box::new(super::qoa::QoaDecoder::from_configured_source(
+            source,
+        )?)),
         #[allow(unreachable_patterns)]
         _ => {
             let _ = source;
@@ -42,6 +54,15 @@ pub(crate) fn open_decoder(
             )))
         }
     }
+}
+
+/// A decoder for a whole encoded file in memory, chosen by its codec. A codec
+/// whose feature is off is an `UnsupportedFormat` error.
+pub fn open_bytes(codec: AudioCodec, bytes: &[u8]) -> Result<Box<dyn AudioDecoder>, AudioError> {
+    open_configured(
+        codec,
+        DecoderSource::new(StreamSource::Bytes(Arc::from(bytes)), ReadLimit::default()),
+    )
 }
 
 pub trait AudioDecoder: Send + 'static {

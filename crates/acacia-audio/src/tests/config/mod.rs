@@ -1,5 +1,45 @@
 use super::*;
 
+mod concurrency;
+
+#[test]
+fn mixer_layout_round_trips_and_rejects_invalid_speaker_definitions() {
+    for layout in [
+        crate::SpeakerLayout::surround_7_1_4(),
+        crate::SpeakerLayout::discrete(64).unwrap(),
+        crate::SpeakerLayout::new(vec![crate::Speaker::FrontRight, crate::Speaker::FrontLeft])
+            .unwrap(),
+    ] {
+        let config = AudioConfig {
+            mix_layout: Some(layout.clone()),
+            ..Default::default()
+        };
+        let table = config.to_value_table().unwrap();
+        assert_eq!(
+            AudioConfig::from_value_table(&table).unwrap().mix_layout,
+            Some(layout.clone())
+        );
+        let encoded = toml::to_string(&config).unwrap();
+        assert_eq!(
+            toml::from_str::<AudioConfig>(&encoded).unwrap().mix_layout,
+            Some(layout)
+        );
+    }
+    assert_eq!(
+        AudioConfig::from_value_table(&Table::new())
+            .unwrap()
+            .mix_layout,
+        None
+    );
+    for input in [
+        r#"mix_layout = { kind = "discrete", channels = 65 }"#,
+        r#"mix_layout = { kind = "speakers", speakers = ["front_left", "front_left"] }"#,
+    ] {
+        let table: Table = toml::from_str(input).unwrap();
+        assert!(AudioConfig::from_value_table(&table).is_err());
+    }
+}
+
 #[test]
 fn default_sample_rate_is_48000() {
     let config = AudioConfig::default();
@@ -48,6 +88,10 @@ fn serde_round_trip() {
         virtual_voices: 256,
         command_queue_capacity: 128,
         stream_ring_ms: 750,
+        stream_decode_frames: 2048,
+        stream_read_chunk_bytes: 512,
+        stream_refill_percent: 73,
+        stream_prebuffer_percent: 51,
         max_stream_voices: 8,
         speed_of_sound: 340.0,
         buses: vec![BusConfig {
@@ -60,6 +104,31 @@ fn serde_round_trip() {
     let json = serde_json::to_string(&config).unwrap();
     let deserialized: AudioConfig = serde_json::from_str(&json).unwrap();
     assert_eq!(config, deserialized);
+}
+
+#[test]
+fn settings_preserve_stream_thresholds_and_reject_unreachable_prebuffering() {
+    let table: Table =
+        toml::from_str("stream_refill_percent = 73\nstream_prebuffer_percent = 51").unwrap();
+    let config = AudioConfig::from_value_table(&table).unwrap();
+    assert_eq!(
+        (
+            config.stream_refill_percent,
+            config.stream_prebuffer_percent
+        ),
+        (73, 51)
+    );
+    assert_eq!(
+        AudioConfig::from_value_table(&config.to_value_table().unwrap()).unwrap(),
+        config
+    );
+    for (refill, prebuffer) in [(0, 0), (101, 25), (50, 51), (100, 101)] {
+        let table: Table = toml::from_str(&format!(
+            "stream_refill_percent = {refill}\nstream_prebuffer_percent = {prebuffer}"
+        ))
+        .unwrap();
+        assert!(AudioConfig::from_value_table(&table).is_err());
+    }
 }
 
 #[test]
@@ -188,4 +257,138 @@ fn db_to_linear_below_minus_80_is_zero() {
 fn db_to_linear_minus_6_is_approximately_half() {
     let linear = db_to_linear(-6.0);
     assert!((linear - 0.501_187).abs() < 1e-4, "got {linear}");
+}
+
+#[test]
+fn output_device_defaults_to_the_host_default() {
+    assert_eq!(AudioConfig::default().output_device, None);
+    assert!(
+        !AudioConfig::default()
+            .to_value_table()
+            .unwrap()
+            .contains_key("output_device")
+    );
+}
+
+#[test]
+fn output_device_round_trips_through_serde_and_settings() {
+    let config = AudioConfig {
+        output_device: Some("host:dev".into()),
+        ..AudioConfig::default()
+    };
+    let json = serde_json::to_string(&config).unwrap();
+    let deserialized: AudioConfig = serde_json::from_str(&json).unwrap();
+    assert_eq!(deserialized.output_device.as_deref(), Some("host:dev"));
+
+    let table = config.to_value_table().unwrap();
+    assert_eq!(
+        table.get("output_device"),
+        Some(&Value::String("host:dev".into()))
+    );
+    assert_eq!(
+        AudioConfig::from_value_table(&table).unwrap().output_device,
+        config.output_device
+    );
+}
+
+#[test]
+fn an_empty_output_device_in_settings_means_the_host_default() {
+    let mut blank = Table::new();
+    blank.insert("output_device".to_string(), Value::String("  ".to_string()));
+    assert_eq!(
+        AudioConfig::from_value_table(&blank).unwrap().output_device,
+        None
+    );
+
+    let mut wrong_type = Table::new();
+    wrong_type.insert("output_device".to_string(), Value::Integer(3));
+    assert!(AudioConfig::from_value_table(&wrong_type).is_err());
+}
+
+#[test]
+fn validation_rejects_a_blank_output_device() {
+    let config = AudioConfig {
+        output_device: Some(String::new()),
+        ..AudioConfig::default()
+    };
+    assert!(matches!(
+        config.validate(),
+        Err(SettingsError::InvalidValue { field, .. }) if field == "output_device"
+    ));
+}
+
+#[test]
+fn settings_validate_live_file_read_chunk_limits() {
+    for bytes in [256, 512, 131_072, 1_048_576] {
+        let table: Table = toml::from_str(&format!("stream_read_chunk_bytes = {bytes}")).unwrap();
+        let config = AudioConfig::from_value_table(&table).unwrap();
+        assert_eq!(config.stream_read_chunk_bytes, bytes);
+        assert_eq!(
+            AudioConfig::from_value_table(&config.to_value_table().unwrap()).unwrap(),
+            config
+        );
+    }
+    for bytes in [0, 255, 1_048_577, u32::MAX] {
+        let table: Table = toml::from_str(&format!("stream_read_chunk_bytes = {bytes}")).unwrap();
+        assert!(AudioConfig::from_value_table(&table).is_err());
+    }
+}
+
+fn retired_bus_config() -> AudioConfig {
+    let table: Table = toml::from_str(
+        r#"
+            [[retired_buses]]
+            id = 1
+            name = "OldMusic"
+            replacement = "Music"
+
+            [[retired_buses]]
+            id = 3
+
+            [[buses]]
+            name = "Music"
+
+            [[buses]]
+            name = "SFX"
+        "#,
+    )
+    .unwrap();
+    AudioConfig::from_value_table(&table).unwrap()
+}
+
+#[test]
+fn a_retired_id_is_not_handed_to_a_bus_without_an_explicit_id() {
+    let config = retired_bus_config();
+    let (sender, _receiver) = crossbeam_channel::bounded(1);
+    let state = crate::AudioState::new(sender, &config);
+    let mixer = crate::AudioMixer::new(&state, &config).unwrap();
+
+    assert_eq!(mixer.find_bus("Master"), Some(crate::BusId(0)));
+    assert_eq!(mixer.find_bus("Music"), Some(crate::BusId(2)));
+    assert_eq!(mixer.find_bus("SFX"), Some(crate::BusId(4)));
+}
+
+#[test]
+fn retired_buses_survive_a_settings_save() {
+    let config = retired_bus_config();
+    assert_eq!(config.retired_buses.len(), 2);
+    assert_eq!(
+        AudioConfig::from_value_table(&config.to_value_table().unwrap()).unwrap(),
+        config
+    );
+}
+
+#[test]
+fn settings_refuse_the_retired_ids_the_generators_refuse() {
+    for source in [
+        "[[retired_buses]]\nid = 0\n",
+        "[[retired_buses]]\nid = 5\n\n[[retired_buses]]\nid = 5\n",
+        "[[retired_buses]]\nid = 5\n\n[[buses]]\nname = \"Music\"\nid = 5\n",
+    ] {
+        let table: Table = toml::from_str(source).unwrap();
+        assert!(
+            AudioConfig::from_value_table(&table).is_err(),
+            "accepted {source}"
+        );
+    }
 }

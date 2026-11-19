@@ -38,8 +38,8 @@ impl Inspectors {
                 for (id, canvas) in canvases {
                     let entry = self.shown.borrow().get(&id).cloned();
                     if let Some(entry) = entry {
-                        let error = self.present(&entry, canvas).err();
-                        self.failures.borrow_mut().extend(error);
+                        let failures = self.present(&entry, canvas);
+                        self.failures.borrow_mut().extend(failures);
                     }
                 }
                 Ok(Value::Null)
@@ -47,37 +47,35 @@ impl Inspectors {
             _ => Err(format!("Unknown Rust inspector operation '{operation}'")),
         }
     }
-    fn present(&self, entry: &registry::Entry, canvas: u64) -> Result<(), String> {
+    fn present(&self, entry: &registry::Entry, canvas: u64) -> Vec<String> {
         if canvas == 0 {
-            return Err("The inspector canvas is not mounted".into());
+            return vec!["The inspector canvas is not mounted".into()];
         }
         if entry.gui.canvas.replace(canvas) != canvas {
-            entry.gui.cursor.set(0);
+            entry.gui.cursor.set(None);
         }
-        let bytes: Vec<u8> =
-            serde_json::from_value(self.context.transport(HostRequest::Presentation {
-                owner: entry.surface.target.clone(),
-                instance: entry.surface.instance,
-                canvas,
-                operation: PresentationOperation::ReadActions {
-                    cursor: entry.gui.cursor.get(),
-                },
-            })?)
-            .map_err(|error| error.to_string())?;
-        let (cursor, actions) = crate::gui::actions(&bytes)?;
-        entry.gui.cursor.set(cursor);
-        for action in actions {
-            if !entry.surface.active.get() || entry.gui.canvas.get() != canvas {
-                break;
-            }
-            let mut code = entry
-                .code
-                .try_borrow_mut()
-                .map_err(|_| "The inspector action is already running")?;
-            if let Some(code) = code.as_mut() {
-                catch_callback(|| code.action(action))?;
-            }
-        }
-        Ok(())
+        crate::gui::read_actions(
+            &entry.gui,
+            |cursor| {
+                serde_json::from_value(self.context.transport(HostRequest::Presentation {
+                    owner: entry.surface.target.clone(),
+                    instance: entry.surface.instance,
+                    canvas,
+                    operation: PresentationOperation::ReadActions { cursor },
+                })?)
+                .map_err(|error| error.to_string())
+            },
+            || entry.surface.active.get() && entry.gui.canvas.get() == canvas,
+            |action| {
+                let mut code = entry
+                    .code
+                    .try_borrow_mut()
+                    .map_err(|_| "The inspector action is already running")?;
+                if let Some(code) = code.as_mut() {
+                    catch_callback(|| code.action(action))?;
+                }
+                Ok(())
+            },
+        )
     }
 }

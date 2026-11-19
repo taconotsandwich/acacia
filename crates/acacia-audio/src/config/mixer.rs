@@ -1,12 +1,40 @@
 use serde::{Deserialize, Serialize};
 
+use super::SecondaryOutputRow;
 use crate::dsp::DspEffectConfig;
+use crate::{AudioBackend, HdrConfig, SecondaryOutputConfig};
+
+impl SecondaryOutputRow {
+    /// What the engine's API takes for this row: blank is the default device or
+    /// backend.
+    pub fn output_config(&self) -> Result<SecondaryOutputConfig, String> {
+        let backend = match self.backend.as_str() {
+            "" => None,
+            id => Some(
+                AudioBackend::ALL
+                    .into_iter()
+                    .find(|backend| backend.id() == id)
+                    .ok_or_else(|| format!("'{id}' is not an audio backend."))?,
+            ),
+        };
+        Ok(SecondaryOutputConfig {
+            name: self.name.clone(),
+            bus: self.bus.clone(),
+            device: (!self.device.is_empty()).then(|| self.device.clone()),
+            backend,
+            volume_db: self.volume_db,
+        })
+    }
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MasterConfig {
     pub volume_db: f32,
     pub effects: Vec<DspEffectConfig>,
+    /// The bus's HDR window, in force from the first sample.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hdr: Option<HdrConfig>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -19,6 +47,20 @@ pub struct BusConfig {
     pub vca: Option<String>,
     pub effects: Vec<DspEffectConfig>,
     pub sidechain: Option<SidechainConfig>,
+    /// The bus's HDR window, in force from the first sample.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hdr: Option<HdrConfig>,
+}
+
+/// A bus id no bus may take again, so that constants compiled against a removed
+/// bus cannot come to name another one.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RetiredBusConfig {
+    pub id: u32,
+    pub name: Option<String>,
+    /// The bus that took over the role of the removed one.
+    pub replacement: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -28,7 +70,7 @@ pub struct VcaConfig {
     pub volume_db: f32,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SendTap {
     PreFader,
     #[default]
@@ -64,4 +106,12 @@ impl Default for SidechainConfig {
             release_ms: 100.0,
         }
     }
+}
+
+/// A concurrency group the project declares, set up when the game starts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConcurrencyGroupConfig {
+    pub name: String,
+    #[serde(default)]
+    pub settings: crate::ConcurrencySettings,
 }

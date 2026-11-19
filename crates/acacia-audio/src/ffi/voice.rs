@@ -7,6 +7,31 @@ use crate::{AudioState, VoiceId, VoiceState};
 use super::status_from_audio_error;
 
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_set_tape_speed(
+    voice: u32,
+    speed: f32,
+    seconds: f32,
+    shape: u8,
+) -> StatusCode {
+    with_audio_state_mut(|state| {
+        state.set_tape_speed(
+            VoiceId(voice),
+            speed,
+            super::options::resolve_fade(seconds, shape)?,
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_get_tape_speed(voice: u32) -> f32 {
+    read_voice_value(
+        voice,
+        |state, voice| state.tape_speed(voice).ok(),
+        "clip transport is unavailable",
+    )
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32, shape: u8) -> StatusCode {
     with_audio_state_mut(|state| {
         state.stop(
@@ -27,6 +52,11 @@ pub extern "C" fn acacia_audio_voice_resume(voice_id: u32) -> StatusCode {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_key_off(voice_id: u32) -> StatusCode {
+    with_audio_state_mut(|state| state.key_off(VoiceId(voice_id)))
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_volume(
     voice_id: u32,
     volume: f32,
@@ -43,8 +73,11 @@ pub extern "C" fn acacia_audio_voice_set_volume(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_pitch(voice_id: u32, pitch: f32) -> StatusCode {
-    with_audio_state_mut(|state| state.set_pitch(VoiceId(voice_id), pitch))
+pub extern "C" fn acacia_audio_voice_set_playback_rate(
+    voice_id: u32,
+    playback_rate: f32,
+) -> StatusCode {
+    with_audio_state_mut(|state| state.set_playback_rate(VoiceId(voice_id), playback_rate))
 }
 
 #[unsafe(no_mangle)]
@@ -74,8 +107,12 @@ pub extern "C" fn acacia_audio_voice_get_volume(voice_id: u32) -> f32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_pitch(voice_id: u32) -> f32 {
-    read_voice_value(voice_id, AudioState::voice_pitch, "audio voice not found")
+pub extern "C" fn acacia_audio_voice_get_playback_rate(voice_id: u32) -> f32 {
+    read_voice_value(
+        voice_id,
+        AudioState::voice_playback_rate,
+        "audio voice not found",
+    )
 }
 
 #[unsafe(no_mangle)]

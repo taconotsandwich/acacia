@@ -63,6 +63,20 @@ editor-declaration-reload: import-fixture-worker editor-play-child-fixture edito
 editor-workflows: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration -- workflows::
 
+# one session authoring, playing and shipping audio in the real editor
+[group("editor"), group("dev-only-host")]
+[metadata("id=editor.audio-qualification", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+editor-audio-qualification: import-fixture-worker
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-ui --test integration audio_qualification
+
+# the editor's live audio client joined to the real Play child
+[group("editor"), group("dev-only-host")]
+[metadata("id=editor.audio-live-play", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+editor-audio-live-play: editor-play-child-fixture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-audio-editor --test live_play_child a_live_edit_reaches_the_audio_of_a_real_play_child -- --ignored --exact
+
 # editor UX snapshot tests
 [group("editor"), group("dev-only-host")]
 [metadata("id=editor.ux-snapshots", "timeout=600", "host=dev-only-host", "kind=libtest")]
@@ -101,3 +115,10 @@ editor-project-tests-authoring: import-fixture-worker
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-native:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- native_project:: --ignored
+
+# native audio project output, clock, recording and cleanup probes
+[group("test-framework"), group("dev-only-host")]
+[metadata("id=editor.project-tests-audio-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest")]
+[env("CARGO_INCREMENTAL", "0")]
+editor-project-tests-audio-native:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration audio_project::native_offline_audio_preserves_signals_clocks_recordings_and_cleanup -- --ignored --exact

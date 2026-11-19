@@ -1,21 +1,71 @@
-use super::prepared::RenderProducer;
+use super::OutputAccess;
+#[cfg(not(all(
+    target_arch = "wasm32",
+    feature = "web-worklet",
+    target_feature = "atomics"
+)))]
+use std::sync::Arc;
+
+mod wake;
+pub(super) use wake::RenderWake;
+
+#[cfg(target_os = "macos")]
+pub(crate) fn configure_render_thread() -> Result<(), i32> {
+    // SAFETY: QoS applies only to the calling worker thread.
+    let status = unsafe {
+        libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0)
+    };
+    if status == 0 { Ok(()) } else { Err(status) }
+}
+
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(feature = "web-worklet", target_feature = "atomics")
+))]
+fn run(output: &OutputAccess, control: &control::WorkerControl, wake: &RenderWake) {
+    #[cfg(not(target_arch = "wasm32"))]
+    wake.register();
+    loop {
+        let observed = wake.snapshot();
+        if control.stopped.load(std::sync::atomic::Ordering::Acquire) {
+            break;
+        }
+        output.pump();
+        // Poll control changes while suspended; buffer returns wake playback.
+        wake.wait(observed, std::time::Duration::from_millis(1));
+    }
+}
+
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(feature = "web-worklet", target_feature = "atomics")
+))]
+mod control;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) struct RenderWorker {
-    stopped: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    control: Arc<control::WorkerControl>,
     thread: Option<std::thread::JoinHandle<()>>,
+    output: Arc<OutputAccess>,
+    wake: RenderWake,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl RenderWorker {
-    pub(super) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
-        use std::sync::{
-            Arc,
-            atomic::{AtomicBool, Ordering},
-        };
-        producer.pump();
-        let stopped = Arc::new(AtomicBool::new(false));
-        let closing = Arc::clone(&stopped);
+    pub(super) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
+        let control = control::WorkerControl::new(&output.consumer.memory).map_err(|error| {
+            cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
+        })?;
+        output.pump();
+        let wake = output
+            .producer
+            .lock()
+            .expect("new output renderer")
+            .wake
+            .clone();
+        let rendering_wake = wake.clone();
+        let closing = Arc::clone(&control);
+        let rendering = Arc::clone(&output);
         let thread = std::thread::Builder::new()
             .name("acacia-audio-render".into())
             .spawn(move || {
@@ -23,34 +73,43 @@ impl RenderWorker {
                 {
                     // This worker must replenish short output buffers before
                     // the device consumes them, including during UI/build load.
-                    // SAFETY: QoS applies only to the calling worker thread.
-                    let status = unsafe {
-                        libc::pthread_set_qos_class_self_np(
-                            libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE,
-                            0,
-                        )
-                    };
-                    if status != 0 {
+                    if let Err(status) = configure_render_thread() {
                         eprintln!("audio render worker QoS request failed: {status}");
                     }
                 }
-                while !closing.load(Ordering::Acquire) {
-                    producer.pump();
-                    std::thread::sleep(std::time::Duration::from_millis(1));
-                }
+                run(&rendering, &closing, &rendering_wake);
             })
             .map_err(|error| {
                 cpal::Error::with_message(cpal::ErrorKind::Other, error.to_string())
             })?;
         Ok(Self {
-            stopped,
+            control,
             thread: Some(thread),
+            output,
+            wake,
         })
     }
 
+    pub(super) fn prepare_callback(
+        &self,
+        consumer: std::sync::Arc<super::device::DeviceConsumer>,
+        frames: usize,
+    ) -> Result<(), String> {
+        let mut producer = self
+            .output
+            .producer
+            .lock()
+            .map_err(|_| "audio render worker failed".to_owned())?;
+        consumer
+            .prepare_callback(&mut producer, frames)
+            .map_err(|error| error.to_string())
+    }
+
     pub(super) fn shutdown(&mut self) {
-        self.stopped
+        self.control
+            .stopped
             .store(true, std::sync::atomic::Ordering::Release);
+        self.wake.notify();
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -69,7 +128,7 @@ mod shared;
     feature = "web-worklet",
     target_feature = "atomics"
 ))]
-pub(super) use shared::{DeferredStream as OutputStream, RenderWorker};
+pub(super) use shared::RenderWorker;
 
 #[cfg(all(
     target_arch = "wasm32",
@@ -86,7 +145,7 @@ pub(super) struct RenderWorker {
     not(all(feature = "web-worklet", target_feature = "atomics"))
 ))]
 impl RenderWorker {
-    pub(super) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
+    pub(super) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
         use wasm_bindgen::{JsCast, closure::Closure};
         let window = web_sys::window().ok_or_else(|| {
             cpal::Error::with_message(
@@ -94,10 +153,10 @@ impl RenderWorker {
                 "audio renderer requires the browser main thread",
             )
         })?;
-        producer.pump();
+        output.pump();
         // The non-threaded WebAudio host and its producer share the main thread.
         // Its device callback still only consumes prepared PCM.
-        let pump = Closure::<dyn FnMut()>::new(move || producer.pump());
+        let pump = Closure::<dyn FnMut()>::new(move || output.pump());
         let timer = window
             .set_interval_with_callback_and_timeout_and_arguments_0(
                 pump.as_ref().unchecked_ref(),
@@ -116,37 +175,13 @@ impl RenderWorker {
         })
     }
 
+    pub(super) fn has_failed(&self) -> bool {
+        false
+    }
+
     pub(super) fn shutdown(&mut self) {
         self.window.clear_interval_with_handle(self.timer);
         self.pump.take();
-    }
-}
-
-#[cfg(not(all(
-    target_arch = "wasm32",
-    feature = "web-worklet",
-    target_feature = "atomics"
-)))]
-pub(super) type OutputStream = cpal::Stream;
-
-#[cfg(not(all(
-    target_arch = "wasm32",
-    feature = "web-worklet",
-    target_feature = "atomics"
-)))]
-impl RenderWorker {
-    /// The device callback only copies prepared PCM, so it may start at once.
-    pub(super) fn build_stream<D>(
-        &self,
-        device: &cpal::Device,
-        config: cpal::StreamConfig,
-        data: D,
-    ) -> Result<cpal::Stream, cpal::Error>
-    where
-        D: FnMut(&mut [f32], &cpal::OutputCallbackInfo) + Send + 'static,
-    {
-        use cpal::traits::DeviceTrait;
-        device.build_output_stream(config, data, super::stream_error, None)
     }
 }
 
@@ -155,3 +190,7 @@ impl Drop for RenderWorker {
         self.shutdown();
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "../tests/output/worker.rs"]
+mod tests;

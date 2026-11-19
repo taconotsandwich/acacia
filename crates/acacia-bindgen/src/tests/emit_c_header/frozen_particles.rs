@@ -68,7 +68,9 @@ fn render(model: &ApiModel) -> String {
             // Only the representation: the enums the particle ABI names
             // (StatusCode) are shared, and gain variants for other packages.
             TypeKind::Enum => writeln!(out, "enum {} : {}", ty.name, ty.repr).unwrap(),
-            TypeKind::Primitive => unreachable!("primitives are not listed"),
+            TypeKind::Primitive | TypeKind::Callback => {
+                unreachable!("primitives and callbacks are not listed")
+            }
         }
     }
     out

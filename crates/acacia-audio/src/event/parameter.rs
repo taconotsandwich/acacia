@@ -17,6 +17,9 @@ bitflags! {
         const VELOCITY = 0b0100;
         /// Keeps its value while the instance stops instead of resetting.
         const HOLD_ON_STOP = 0b1000;
+        /// Held per game object and shared by that object's instances, falling
+        /// back to the global value. Excludes `GLOBAL`.
+        const OWNER = 0b1_0000;
     }
 }
 
@@ -41,6 +44,14 @@ impl ParameterDefinition {
         if self.name.is_empty() {
             return Err(AudioError::InvalidEvent(
                 "name: must not be empty".to_string(),
+            ));
+        }
+        if self
+            .flags
+            .contains(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
+        {
+            return Err(AudioError::InvalidEvent(
+                "flags: a parameter cannot be both global and owner scoped".to_string(),
             ));
         }
         match &self.kind {
@@ -73,6 +84,25 @@ impl ParameterDefinition {
                 Ok(())
             }
         }
+    }
+}
+
+/// The labels of a parameter that data selects from by name.
+pub(super) fn labeled_parameter<'a>(
+    parameters: &'a [ParameterDefinition],
+    name: &str,
+) -> Result<&'a [String], AudioError> {
+    match parameters.iter().find(|parameter| parameter.name == name) {
+        Some(ParameterDefinition {
+            kind: ParameterKind::Labeled { labels, .. },
+            ..
+        }) => Ok(labels),
+        Some(_) => Err(AudioError::InvalidEvent(format!(
+            "parameter: '{name}' must be a labeled parameter"
+        ))),
+        None => Err(AudioError::InvalidEvent(format!(
+            "parameter: unknown parameter '{name}'"
+        ))),
     }
 }
 

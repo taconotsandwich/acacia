@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use crate::stream::opus::OpusDecoder;
 use crate::stream::source::StreamSource;
-use crate::stream::worker::StreamDriver;
+use crate::stream::worker::{StreamDriver, StreamOpen};
 use crate::{AudioCodec, AudioDecoder};
 
 fn ffmpeg(arguments: &[&str], output: &Path) {
@@ -119,7 +119,7 @@ fn opus_matches_libopus_across_rates_channels_frames_and_seeks() {
             &reference,
         );
         let expected = read_pcm(&reference);
-        let source = StreamSource::Path(encoded);
+        let source = StreamSource::Path(encoded.into());
         let mut decoder = OpusDecoder::from_source(source.clone()).unwrap();
         let mut actual = Vec::new();
         let mut chunk = vec![0.0; 997 * usize::from(channels)];
@@ -187,21 +187,34 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     let steady_clip = directory.path().join("steady.wav");
     write_signal(&steady_clip, 48_000, 2);
     let diagnostics = crate::mixer::diagnostics::AudioDiagnostics::default();
-    let (_reclaim_tx, reclaim_rx) = crate::mixer::reclaim::reclaim_channel(2);
-    let driver = StreamDriver::new(2, diagnostics.clone(), reclaim_rx).unwrap();
+    let (_reclaim_tx, reclaim_rx) =
+        crate::mixer::reclaim::reclaim_channel(2, &crate::AudioMemory::default()).unwrap();
+    let driver = StreamDriver::new(
+        2,
+        diagnostics.clone(),
+        reclaim_rx,
+        std::sync::Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(512, 2),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let (steady, _) = driver
-        .open(
-            StreamSource::Path(steady_clip),
-            AudioCodec::Wav,
-            48_000,
-            48_000,
-            2,
-            1_500,
-            0,
-            true,
-            None,
-            144_137,
-        )
+        .open(StreamOpen {
+            memory: crate::AudioMemory::default(),
+            source: StreamSource::Path(steady_clip.into()),
+            codec: AudioCodec::Wav,
+            source_rate: 48_000,
+            channels: 2,
+            buffers: crate::StreamBufferOptions {
+                ring_ms: 1_500,
+                decode_frames: 1024,
+                ..Default::default()
+            },
+            start_frame: 0,
+            looping: true,
+            loop_region: None,
+            total_frames: 144_137,
+        })
         .unwrap();
     let monitor = steady.monitor();
     let mut reader = steady.claim();
@@ -212,18 +225,22 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     }
     let started = Instant::now();
     let (seeked, _) = driver
-        .open(
-            StreamSource::Path(long_clip),
-            AudioCodec::Flac,
-            rate,
-            48_000,
+        .open(StreamOpen {
+            memory: crate::AudioMemory::default(),
+            source: StreamSource::Path(long_clip.into()),
+            codec: AudioCodec::Flac,
+            source_rate: rate,
             channels,
-            1_500,
-            175 * u64::from(rate),
-            false,
-            None,
-            180 * u64::from(rate),
-        )
+            buffers: crate::StreamBufferOptions {
+                ring_ms: 1_500,
+                decode_frames: 1024,
+                ..Default::default()
+            },
+            start_frame: 175 * u64::from(rate),
+            looping: false,
+            loop_region: None,
+            total_frames: 180 * u64::from(rate),
+        })
         .unwrap();
     let seek_monitor = seeked.monitor();
     let quantum = Duration::from_secs_f64(512.0 / 48_000.0);
@@ -232,7 +249,7 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     let mut missing = 0;
     let mut max_gap = Duration::ZERO;
     let mut last_callback = started;
-    while seek_monitor.buffered_frames() < 18_000 {
+    while seek_monitor.buffered_frames() < (u64::from(rate) * 375 / 1000) as usize {
         assert!(
             started.elapsed() < Duration::from_secs(45),
             "seek did not finish"
@@ -284,7 +301,8 @@ fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
         );
         let expected = read_pcm(&reference);
         let mut decoder =
-            SymphoniaDecoder::from_source(AudioCodec::Flac, StreamSource::Path(encoded)).unwrap();
+            SymphoniaDecoder::from_source(AudioCodec::Flac, StreamSource::Path(encoded.into()))
+                .unwrap();
         assert_eq!(decoder.sample_rate(), rate);
         assert_eq!(decoder.channels(), channels);
         let total = expected.len() / usize::from(channels);
@@ -369,7 +387,7 @@ fn mp3_matches_ffmpeg_across_rates_channels_gapless_modes_and_seeks() {
                 "{rate} Hz, {channels} channels, VBR {vbr}, Xing {xing}"
             );
             let mut decoder =
-                SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(encoded))
+                SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(encoded.into()))
                     .unwrap();
             let mut actual = vec![0.0; expected.len()];
             assert_eq!(decoder.decode(&mut actual, total).unwrap(), total);

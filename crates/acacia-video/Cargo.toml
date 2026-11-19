@@ -12,7 +12,8 @@ default = ["ui", "audio"]
 # compiler merges into the authoring manifest. No decoding, no UI pipeline.
 authoring = ["dep:acacia-api-desc", "dep:acacia-ui-api"]
 ui = [
-    "authoring",
+    "dep:acacia-api-desc",
+    "dep:acacia-ui-api",
     "dep:acacia-ui",
     "dep:acacia-ui-paint",
     "dep:acacia-ui-layout",

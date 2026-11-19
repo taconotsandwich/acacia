@@ -26,7 +26,14 @@ extern "C" {
 }
 
 impl DspEffect for DeadlineProbe {
-    fn process(&mut self, _: &mut [f32], _: usize, _: usize, _: u32) {
+    fn process(
+        &mut self,
+        _: &mut [f32],
+        _: usize,
+        _: usize,
+        _: u32,
+        _sidechain: Option<acacia_audio::DspSidechain<'_>>,
+    ) {
         if std::mem::take(&mut self.0) {
             let start = acceptance_now();
             while acceptance_now() - start < STALL_MS {
@@ -41,10 +48,10 @@ impl DspEffect for DeadlineProbe {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _: usize, _: f32) -> bool {
+    fn set_param(&mut self, _: usize, _: acacia_audio::dsp::DspValue<'_>) -> bool {
         false
     }
-    fn param(&self, _: usize) -> Option<f32> {
+    fn param(&self, _: usize) -> Option<acacia_audio::dsp::DspValue<'_>> {
         None
     }
     fn params(&self) -> &'static [DspParam] {

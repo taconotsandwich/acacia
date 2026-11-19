@@ -381,6 +381,7 @@ namespace Acacia.SourceGenerator
             AppendModuleCalls("                    ", "RegisterScriptsForNativeHost");
             sb.AppendLine("                    ScriptRuntime.LoadFieldMapForRegisteredScripts();");
             sb.AppendLine("                    DataRegistration.RegisterAll();");
+            sb.AppendLine("                    DataBridge.RegisterEngineDataTypes();");
             AppendModuleCalls("                    ", "RegisterData");
             sb.AppendLine("                }");
             sb.AppendLine("                else");
@@ -420,6 +421,7 @@ namespace Acacia.SourceGenerator
             AppendModuleCalls("                ", "RegisterScriptsForNativeHost");
             sb.AppendLine("                ScriptRuntime.CommitScriptRegistration();");
             sb.AppendLine("                DataRegistration.RegisterAll();");
+            sb.AppendLine("                DataBridge.RegisterEngineDataTypes();");
             AppendModuleCalls("                ", "RegisterData");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
             AppendModuleCalls("                ", "RegisterSerializers");

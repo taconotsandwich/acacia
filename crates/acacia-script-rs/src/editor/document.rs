@@ -166,6 +166,15 @@ fn window_of(window: &EditorWindow) -> EditorWindowDeclaration {
                 acacia_script_manifest::editor::EditorWindowInstances::Multiple
             }
         },
+        opens: window
+            .opens
+            .iter()
+            .map(|opens| acacia_script_manifest::editor::EditorWindowOpens {
+                data_type: opens.data_type.to_string(),
+                extension: opens.extension.to_string(),
+                order: opens.order,
+            })
+            .collect(),
     }
 }
 
@@ -239,6 +248,7 @@ fn asset_preview_provider_of(
         id: provider.id.to_string(),
         display_name: provider.display_name.to_string(),
         extensions: strings_of(provider.extensions),
+        data_types: strings_of(provider.data_types),
         order: provider.order,
     }
 }

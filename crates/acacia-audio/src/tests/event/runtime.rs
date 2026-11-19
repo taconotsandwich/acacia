@@ -4,11 +4,64 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
 
+#[path = "runtime/banks.rs"]
+mod banks;
+
+#[path = "runtime/commands.rs"]
+mod commands;
+#[path = "runtime/concurrency.rs"]
+mod concurrency;
+#[path = "runtime/container.rs"]
+mod container;
+#[path = "runtime/ducking.rs"]
+mod ducking;
+#[path = "runtime/effects.rs"]
+mod effects;
+#[path = "runtime/every_instrument.rs"]
+mod every_instrument;
 #[cfg(feature = "ffi")]
 #[path = "runtime/ffi_notices.rs"]
 mod ffi_notices;
+#[path = "runtime/language.rs"]
+mod language;
+#[path = "runtime/layer_seek.rs"]
+mod layer_seek;
+#[path = "runtime/layer_stream_seek.rs"]
+mod layer_stream_seek;
+#[path = "runtime/layers.rs"]
+mod layers;
+#[path = "runtime/listeners.rs"]
+mod listeners;
+#[path = "runtime/loop_progress.rs"]
+mod loop_progress;
+#[path = "runtime/modulation.rs"]
+mod modulation;
+#[path = "runtime/music.rs"]
+mod music;
+#[path = "runtime/musical_starts.rs"]
+mod musical_starts;
+#[path = "runtime/nested.rs"]
+mod nested;
+#[path = "../parity.rs"]
+mod parity;
+#[path = "runtime/registered_effects.rs"]
+mod registered_effects;
+#[path = "runtime/routing.rs"]
+mod routing;
+#[path = "runtime/snapshots.rs"]
+mod snapshots;
+#[path = "runtime/time_stretch.rs"]
+mod time_stretch;
+#[path = "runtime/timeline_actions.rs"]
+mod timeline_actions;
 #[path = "runtime/timing.rs"]
 mod timing;
+#[path = "runtime/transition_schedule.rs"]
+mod transition_schedule;
+#[path = "runtime/transitions.rs"]
+mod transitions;
+#[path = "runtime/transposition_mapping.rs"]
+mod transposition_mapping;
 
 struct Harness {
     events: AudioEvents,
@@ -18,24 +71,32 @@ struct Harness {
     beat: BeatClock,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
     clips: HashMap<String, Handle<AudioClip>>,
+    definitions: HashMap<String, Handle<AudioEventDefinition>>,
+    snapshots: HashMap<String, Handle<SnapshotData>>,
 }
 
 impl Harness {
     fn new(queue_capacity: usize) -> Self {
-        let config = AudioConfig::default();
+        Self::with_config(AudioConfig::default(), queue_capacity)
+    }
+    fn with_config(config: AudioConfig, queue_capacity: usize) -> Self {
         let (sender, receiver) = crossbeam_channel::bounded(queue_capacity);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(&audio, &config).unwrap();
-        let engine = MixerEngine::new_from_config(&config);
+        let mut engine = MixerEngine::new_from_config(&config);
+        engine.clock = audio.clock_handle();
         let beat = BeatClock::new(engine.clock_handle());
+        let events = AudioEvents::new(&audio, 512, 0x6163_6163_6961).unwrap();
         Self {
-            events: AudioEvents::default(),
+            events,
             audio,
             mixer,
             engine,
             beat,
             receiver,
             clips: HashMap::new(),
+            definitions: HashMap::new(),
+            snapshots: HashMap::new(),
         }
     }
     fn clip(&mut self, path: &str, frames: usize) {
@@ -51,13 +112,29 @@ impl Harness {
         self.clips.insert(path.into(), handle);
     }
     fn tick(&mut self) {
-        self.events
-            .update(&mut self.audio, &mut self.mixer, &self.beat, |path| {
+        self.events.update(
+            &mut self.audio,
+            &mut self.mixer,
+            &mut self.beat,
+            |path| {
                 self.clips
                     .get(path)
                     .cloned()
                     .ok_or_else(|| AudioError::InvalidEvent(path.into()))
-            });
+            },
+            |path| {
+                self.definitions
+                    .get(path)
+                    .cloned()
+                    .ok_or_else(|| AudioError::InvalidEvent(path.into()))
+            },
+            |path| {
+                self.snapshots
+                    .get(path)
+                    .cloned()
+                    .ok_or_else(|| AudioError::InvalidEvent(path.into()))
+            },
+        );
     }
     fn render(&mut self, frames: usize) -> Vec<f32> {
         while let Ok(command) = self.receiver.try_recv() {
@@ -73,6 +150,12 @@ impl Harness {
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {
+        listeners: None,
+        time_stretch: Default::default(),
+        concurrency: Vec::new(),
+        effects: Vec::new(),
+        sends: Vec::new(),
+        modulators: Vec::new(),
         spatializer: None,
         name: "test".into(),
         bus: "Master".into(),
@@ -299,6 +382,8 @@ fn sequential_multi_keeps_selection_between_instances() {
     let definition = Arc::new(definition(Instrument::Multi {
         clips: vec!["one".into(), "two".into()],
         selection: SelectionMode::Sequential,
+        events: Vec::new(),
+        sequence: None,
     }));
     for expected_frames in [4, 8, 4] {
         let id = h.events.create(definition.clone()).unwrap();
@@ -438,19 +523,16 @@ fn attached_event_follows_a_transform_without_an_audio_source_component() {
     h.events
         .set_placement(id, Placement::Attached3D(entity))
         .unwrap();
-    let listener = crate::spatial::ListenerState::default();
-    h.events
-        .update_spatial(&listener, 0.01, |_| Some(glam::Vec3::Z));
+    h.events.update_spatial(0.01, |_| Some(glam::Vec3::Z));
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.render(1);
-    h.events
-        .update_spatial(&listener, 0.01, |_| Some(glam::Vec3::X));
+    h.events.update_spatial(0.01, |_| Some(glam::Vec3::X));
     h.tick();
     h.render(1);
     let voice = h.engine.active_voices.iter().next().unwrap();
     assert_eq!(voice.spatial.as_ref().unwrap().position, glam::Vec3::X);
-    h.events.update_spatial(&listener, 0.01, |_| None);
+    h.events.update_spatial(0.01, |_| None);
     h.tick();
     h.render(1);
     h.tick();
@@ -494,3 +576,18 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
 }
+
+#[path = "runtime/parameter_storage.rs"]
+mod parameter_storage;
+
+#[path = "runtime/instance_storage.rs"]
+mod instance_storage;
+
+#[path = "runtime/global_storage.rs"]
+mod global_storage;
+
+#[path = "runtime/nested_storage.rs"]
+mod nested_storage;
+
+#[path = "runtime/voice_storage.rs"]
+mod voice_storage;

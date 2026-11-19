@@ -42,7 +42,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
         .expect("load managed reference lifecycle node");
     let source = load.root_entities[0];
     assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path())
+        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
             .expect("initialize managed play runtime")
     );
 
