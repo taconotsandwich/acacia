@@ -38,12 +38,14 @@ fn test_importer_catalog(
     ImporterCatalog::new(vec![entry]).expect("construct test importer catalog")
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "editor-package-acacia-animation3d"))]
 use crate::data_fields::DataAssetManifest;
+#[cfg(all(test, feature = "editor-package-acacia-animation3d"))]
+use crate::state::NodeDimension;
 #[cfg(test)]
 use crate::state::{AssetLifecycleState, InspectorField};
 #[cfg(test)]
-use crate::state::{NodeDimension, ScriptBehaviorEntry, ScriptDimension};
+use crate::state::{ScriptBehaviorEntry, ScriptDimension};
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use crate::state::{TimelineClipView, TimelineSampleEdit, TimelineSampleValue, TimelineTrackView};
 
@@ -223,16 +225,18 @@ pub use css_authoring::edit_css_stylesheet_field_journaled;
     feature = "editor-package-acacia-animation3d"
 ))]
 pub use curve_keys::CurveKeyEdit;
+#[cfg(all(test, feature = "editor-package-acacia-animation3d"))]
+use data_inspector::data_inspector_fields;
 #[cfg(any(
     feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-timeline"
 ))]
 use data_inspector::read_data_document;
 #[cfg(test)]
-use data_inspector::{DATA_HINT_GROUP, data_inspector_fields, data_kind_label};
+use data_inspector::{DATA_HINT_GROUP, data_kind_label};
 #[cfg(feature = "editor-package-acacia-timeline")]
 use data_types::TIMELINE_DATA_TYPE;
-#[cfg(any(test, feature = "editor-package-acacia-animation3d"))]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 use data_types::{ANIMATION_CLIP_3D_DATA_TYPE, SPRITE_ANIMATION_CLIP_DATA_TYPE};
 use data_types::{is_animation_clip_data_type, is_timeline_type};
 pub use error::EditorProjectError;
@@ -323,7 +327,7 @@ pub use ui_authoring::{
     move_ui_document_element_journaled, prepare_ui_document_authoring_ids_journaled,
     rename_ui_document_element_id_journaled, set_ui_document_style_property_journaled,
 };
-#[cfg(test)]
+#[cfg(all(test, feature = "editor-package-acacia-video"))]
 use video_inspector::video_inspector_fields;
 
 pub use asset_registry::{
