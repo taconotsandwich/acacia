@@ -27,7 +27,7 @@ use acacia_audio::{
     AudioState, BeatClock, Quantization,
 };
 
-use crate::document::{merge_document, parse_valid};
+use crate::document::{document_table, merge_document, parse_valid};
 use crate::preview::PreviewOutput;
 
 const BLOCK: usize = 256;
@@ -51,8 +51,8 @@ pub(super) fn authored(text: &str, edit: impl FnOnce(&mut AudioEventDefinition))
     edit(&mut after);
     merge_document(
         text,
-        &toml::Table::try_from(&before).unwrap(),
-        &toml::Table::try_from(&after).unwrap(),
+        &document_table(&before).unwrap(),
+        &document_table(&after).unwrap(),
     )
     .unwrap()
 }

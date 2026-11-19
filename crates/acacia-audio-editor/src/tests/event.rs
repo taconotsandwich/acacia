@@ -27,7 +27,7 @@ use acacia_audio::{
 use acacia_loader::{AssetLoaderPlugin, Handle};
 use acacia_script_rs::editor::AssetId;
 
-use crate::document::merge_document;
+use crate::document::{document_table, merge_document};
 
 /// The seed the audio plugin gives a game.
 pub(super) const SEED: u64 = 0x6163_6163_6961;
@@ -45,8 +45,8 @@ pub(super) fn authored(text: &str, edit: impl FnOnce(&mut AudioEventDefinition))
     edit(&mut after);
     merge_document(
         text,
-        &toml::Table::try_from(&before).unwrap(),
-        &toml::Table::try_from(&after).unwrap(),
+        &document_table(&before).unwrap(),
+        &document_table(&after).unwrap(),
     )
     .unwrap()
 }

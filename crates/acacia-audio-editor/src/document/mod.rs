@@ -32,7 +32,7 @@ pub use host::{FieldEdit, UndoGroup};
 pub(crate) use panel::audio_panel;
 pub use panel::{AUDIO_PANELS, AudioPanel, PanelHost, PanelRegistration, action_text, panels_for};
 pub use session::{DocumentSession, DocumentSource, SyncOutcome, create_asset};
-pub use stage::merge_document;
+pub use stage::{document_table, merge_document};
 
 #[cfg(test)]
 #[path = "../tests/document.rs"]

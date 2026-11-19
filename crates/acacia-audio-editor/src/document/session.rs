@@ -7,7 +7,7 @@ use acacia_editor_rs::EditorContext;
 
 use super::check::{Diagnostic, diagnose};
 use super::host::{self, FieldEdit};
-use super::stage::merge_document;
+use super::stage::{document_table, merge_document};
 
 /// Where a document's text lives.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -132,9 +132,9 @@ impl DocumentSession {
         edit: impl FnOnce(&mut D),
     ) -> Result<(), String> {
         let mut document: D = self.read()?;
-        let before = toml::Table::try_from(&document).map_err(|error| error.to_string())?;
+        let before = document_table(&document)?;
         edit(&mut document);
-        let after = toml::Table::try_from(&document).map_err(|error| error.to_string())?;
+        let after = document_table(&document)?;
         let text = merge_document(self.text(), &before, &after)?;
         self.set_text(text);
         Ok(())

@@ -13,7 +13,9 @@ use super::automation::{
 };
 use super::curve::{AutomationDomain, control_points, y_axis};
 use super::parameters::{ParameterForm, parameter_line};
-use crate::document::{Diagnostic, curve_surface, merge_document, panels_for, parameter_axis};
+use crate::document::{
+    Diagnostic, curve_surface, document_table, merge_document, panels_for, parameter_axis,
+};
 use crate::event::EVENT_DATA_TYPE;
 
 pub(super) const EVENT: &str = "# Footsteps on every surface.\ntype = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbus = \"Music\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
@@ -569,10 +571,10 @@ fn a_labeled_axis_says_what_its_numbers_stand_for() {
 /// Change the event in `source` as a panel's save does, through the document.
 pub(super) fn merged(source: &str, change: impl FnOnce(&mut AudioEventDefinition)) -> String {
     let read: AudioEventDefinition = toml::from_str(source).unwrap();
-    let before = toml::Table::try_from(&read).unwrap();
+    let before = document_table(&read).unwrap();
     let mut changed = read.clone();
     change(&mut changed);
-    let after = toml::Table::try_from(&changed).unwrap();
+    let after = document_table(&changed).unwrap();
     merge_document(source, &before, &after).unwrap()
 }
 

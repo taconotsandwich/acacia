@@ -10,7 +10,7 @@ use acacia_audio::{
 };
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::document::merge_document;
+use crate::document::{document_table, merge_document};
 
 use super::plans::{MASTER_BUS, load_mixer};
 use super::rack::{bus_chain, descriptor, editable_kind, parameter_value};
@@ -19,10 +19,10 @@ use super::rack::{bus_chain, descriptor, editable_kind, parameter_value};
 /// the text, so comments and keys the model does not hold stay.
 fn edited(text: &str, edit: impl FnOnce(&mut SnapshotData)) -> Result<String, String> {
     let mut snapshot: SnapshotData = toml::from_str(text).map_err(|error| error.to_string())?;
-    let before = toml::Table::try_from(&snapshot).map_err(|error| error.to_string())?;
+    let before = document_table(&snapshot)?;
     edit(&mut snapshot);
     snapshot.validate().map_err(|error| error.to_string())?;
-    let after = toml::Table::try_from(&snapshot).map_err(|error| error.to_string())?;
+    let after = document_table(&snapshot)?;
     merge_document(text, &before, &after)
 }
 

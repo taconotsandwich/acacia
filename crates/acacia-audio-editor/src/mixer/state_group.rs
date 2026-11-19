@@ -4,7 +4,7 @@
 
 use acacia_audio::{AudioStateEntry, AudioStateGroup, AudioStateTransition, Fade, FadeShape};
 
-use crate::document::merge_document;
+use crate::document::{document_table, merge_document};
 
 /// `text` with `edit` made to its group, if the group is still valid after it.
 fn edited(
@@ -12,10 +12,10 @@ fn edited(
     edit: impl FnOnce(&mut AudioStateGroup) -> Result<(), String>,
 ) -> Result<String, String> {
     let mut group: AudioStateGroup = toml::from_str(text).map_err(|error| error.to_string())?;
-    let before = toml::Table::try_from(&group).map_err(|error| error.to_string())?;
+    let before = document_table(&group)?;
     edit(&mut group)?;
     group.validate().map_err(|error| error.to_string())?;
-    let after = toml::Table::try_from(&group).map_err(|error| error.to_string())?;
+    let after = document_table(&group)?;
     merge_document(text, &before, &after)
 }
 
