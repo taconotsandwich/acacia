@@ -27,7 +27,7 @@ use acacia_graph_editor::{AnimationInspection, AnimationRow, EntrySelection};
 use acacia_node::file::{NodeData, NodeFile};
 use uuid::Uuid;
 
-use super::graph_schema_tests::{GRAPH_EDITOR, install, services};
+use super::graph_schema_tests::{GRAPH_EDITOR, install, project_session, services};
 
 #[path = "../../../../acacia-editor/src/tests/session/animation_graph_fixture.rs"]
 mod graph_fixture;
@@ -484,7 +484,10 @@ fn graph_of(session: &EditorSession) -> GraphDocument {
 fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("playing-project");
-    let services = services(&project, &PACKAGES);
+    let session = project_session(&project, &PACKAGES);
+    crate::startup::tests::play_child_on_test_gpu(&project);
+    // Only the child draws: the editor's own renderers would compile their pipelines for nothing.
+    let services = crate::startup::tests::services_without_gpu(session);
     let (imported, sprite_clip) = {
         let mut session = services.session().borrow_mut();
         let imported = Imported::into(&mut session, &project);

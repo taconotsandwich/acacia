@@ -220,7 +220,9 @@ animation-inspection-play-nothing-animating:
 
 # Animation inspection: a compiled child answers the inspector and its rows lead to what was authored
 [group("animation"), group("dev-only-host")]
-[metadata("id=animation.inspection.play.child-navigation", "timeout=2400", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.play.child-navigation", "timeout=2400", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
