@@ -4,12 +4,13 @@ use acacia_gpu::{GpuDevice, VideoDecodeProfile, VulkanInterop};
 use ash::vk;
 use ash::vk::native::StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN;
 
-use crate::probe::DpbLayout;
+use crate::probe::{DpbLayout, Readback};
 use crate::session::{ACTIVE_REFERENCE_PICTURE_COUNT, DPB_SLOT_COUNT};
 
 #[derive(Clone, Copy)]
 pub(super) struct PhysicalDeviceSupport {
     pub(super) dpb_layout: DpbLayout,
+    pub(super) readback: Readback,
     pub(super) minimum_width: u32,
     pub(super) minimum_height: u32,
 }
@@ -128,9 +129,7 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
     };
     let queue_support = families.iter().zip(&video).any(|(queue, video)| {
         queue.queue_count > 0
-            && queue
-                .queue_flags
-                .contains(vk::QueueFlags::VIDEO_DECODE_KHR | vk::QueueFlags::TRANSFER)
+            && queue.queue_flags.contains(vk::QueueFlags::VIDEO_DECODE_KHR)
             && video
                 .video_codec_operations
                 .contains(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
@@ -138,6 +137,21 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
     if !queue_support {
         return None;
     }
+    // Pictures are read back on the decode queue when its family transfers,
+    // and on the renderer's queue otherwise.
+    let decode_family = interop
+        .queue_family_index()
+        .expect("a device with an AV1 decode family opens a decode queue");
+    let readback = if families
+        .get(decode_family as usize)
+        .is_some_and(|family| family.queue_flags.contains(vk::QueueFlags::TRANSFER))
+    {
+        Readback::DecodeQueue
+    } else {
+        Readback::RenderQueue {
+            family_index: interop.render_queue_family_index(),
+        }
+    };
 
     let Ok(capabilities) = interop.av1_decode_capabilities() else {
         return None;
@@ -171,6 +185,7 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
         );
     (distinct || coincide).then_some(PhysicalDeviceSupport {
         dpb_layout,
+        readback,
         minimum_width: capabilities.min_coded_extent.width,
         minimum_height: capabilities.min_coded_extent.height,
     })

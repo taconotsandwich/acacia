@@ -4,11 +4,13 @@ use acacia_gpu::VulkanInterop;
 use ash::vk;
 use ash::vk::native::StdVideoAV1SequenceHeader;
 
+use super::commands::QueueHandoff;
 use super::error;
+use super::handoff::Handoff;
 use super::profile::{av1_profile, video_profile};
 use super::resources::{ImageResource, allocate_memory};
 use super::{DPB_SLOT_COUNT, Session, SessionError};
-use crate::probe::{DpbLayout, ImageFormat, OutputMode};
+use crate::probe::{DpbLayout, ImageFormat, OutputMode, Readback};
 
 impl Session {
     /// Creates the VkVideoSessionKHR parent object.
@@ -202,7 +204,8 @@ impl Session {
         Ok(())
     }
 
-    /// Creates the reusable command buffer and bounded-wait fence.
+    /// Creates the reusable command buffer, bounded-wait fence and, for a
+    /// decode family that cannot transfer, the readback handoff.
     pub(super) fn create_command_objects(&mut self) -> Result<(), SessionError> {
         let pool_info = vk::CommandPoolCreateInfo::default()
             .flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER)
@@ -232,6 +235,16 @@ impl Session {
                 .create_fence(&vk::FenceCreateInfo::default(), None)
         }
         .map_err(|result| error::vk_error("vkCreateFence", result))?;
+        if let Readback::RenderQueue { family_index } = self.support.readback {
+            self.handoff = Some(Handoff::create(
+                self.interop.device(),
+                self.command_pool,
+                QueueHandoff {
+                    decode_family: self.support.queue_family_index,
+                    transfer_family: family_index,
+                },
+            )?);
+        }
         Ok(())
     }
 }

@@ -149,6 +149,7 @@ fn the_probe_accepts_supported_hardware_or_names_the_missing_vulkan_capability()
         (Some(expected), Ok(())) => {
             assert_eq!(backend.id(), BackendId::Vulkan);
             assert_eq!(selected_layout, Some(expected.dpb_layout));
+            assert_eq!(backend.selected_readback(), Some(expected.readback));
             assert_tiny_fixture_declines_below_minimum(&backend, expected);
         }
         (Some(_), Err(reason)) => {
@@ -192,6 +193,8 @@ fn decoding_is_complete_on_supported_hardware() {
         panic!("physical device accepts AV1 Main 8-bit 4:2:0 but probe declined: {reason}");
     }
     assert_eq!(selected_layout, Some(expected.dpb_layout));
+    assert_eq!(backend.selected_readback(), Some(expected.readback));
+    eprintln!("decode: reads pictures back on {:?}", expected.readback);
     assert_fixture_matches_software(backend, "hardware WebM", HARDWARE_WEBM, request);
 }
 

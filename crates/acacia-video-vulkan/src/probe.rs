@@ -1,5 +1,6 @@
 mod formats;
 mod layout;
+mod queues;
 
 use std::ffi::{CStr, CString};
 
@@ -14,6 +15,9 @@ use crate::session::{ACTIVE_REFERENCE_PICTURE_COUNT, DPB_SLOT_COUNT};
 
 pub(crate) use self::formats::{format_report, preferred_420_format};
 pub(crate) use self::layout::DpbLayout;
+use self::queues::{
+    queue_family_properties, queue_family_report, select_readback, validate_recorded_queue,
+};
 
 const REQUIRED_DEVICE_EXTENSIONS: [&CStr; 3] = [
     ash::khr::video_queue::NAME,
@@ -66,10 +70,22 @@ pub(crate) enum OutputMode {
     Coincide,
 }
 
+/// The queue that copies decoded pictures into host-readable memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Readback {
+    /// The decode family also transfers, so one command buffer decodes and
+    /// copies.
+    DecodeQueue,
+    /// The decode family cannot transfer. Each picture is released to the
+    /// renderer's queue family for the copy and acquired back afterwards.
+    RenderQueue { family_index: u32 },
+}
+
 /// Device facts proven by [`probe_vulkan`] and consumed by session creation.
 #[derive(Clone)]
 pub(crate) struct ProbeSupport {
     pub(super) queue_family_index: u32,
+    pub(super) readback: Readback,
     pub(super) capabilities: VideoCapabilities,
     pub(super) output_mode: OutputMode,
     pub(super) dpb_layout: DpbLayout,
@@ -87,25 +103,6 @@ pub(crate) struct VideoCapabilities {
     pub(super) max_active_reference_pictures: u32,
     pub(super) max_level: StdVideoAV1Level,
     pub(super) std_header_version: vk::ExtensionProperties,
-}
-
-#[derive(Clone, Copy)]
-struct QueueFamilyCapabilities {
-    queue_flags: vk::QueueFlags,
-    queue_count: u32,
-    codec_operations: vk::VideoCodecOperationFlagsKHR,
-}
-
-impl QueueFamilyCapabilities {
-    fn supports_av1_decode(self) -> bool {
-        self.queue_count > 0
-            && self
-                .queue_flags
-                .contains(vk::QueueFlags::VIDEO_DECODE_KHR | vk::QueueFlags::TRANSFER)
-            && self
-                .codec_operations
-                .contains(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
-    }
 }
 
 /// Probes the renderer-owned Vulkan device for AV1 Main, 8-bit, 4:2:0 decode.
@@ -146,7 +143,7 @@ pub(crate) fn probe_vulkan(interop: Option<&VulkanInterop>) -> Result<ProbeSuppo
         .map(|index| index as u32)
         .ok_or_else(|| {
             unsupported(format!(
-                "physical device has no queue family with VK_QUEUE_VIDEO_DECODE_BIT_KHR, VK_QUEUE_TRANSFER_BIT, a nonzero queue count, and VK_VIDEO_CODEC_OPERATION_DECODE_AV1_BIT_KHR; reported families: {}",
+                "physical device has no queue family with VK_QUEUE_VIDEO_DECODE_BIT_KHR, a nonzero queue count, and VK_VIDEO_CODEC_OPERATION_DECODE_AV1_BIT_KHR; reported families: {}",
                 queue_family_report(&queue_properties)
             ))
         })?;
@@ -183,6 +180,7 @@ pub(crate) fn probe_vulkan(interop: Option<&VulkanInterop>) -> Result<ProbeSuppo
             "physical device recorded video queue family {recorded_family} index {recorded_queue}, but no queue handle is available"
         )));
     }
+    let readback = select_readback(interop, recorded_family, &queue_properties)?;
     if capabilities.max_dpb_slots < DPB_SLOT_COUNT as u32
         || capabilities.max_active_reference_pictures < ACTIVE_REFERENCE_PICTURE_COUNT
     {
@@ -202,6 +200,7 @@ pub(crate) fn probe_vulkan(interop: Option<&VulkanInterop>) -> Result<ProbeSuppo
 
     Ok(ProbeSupport {
         queue_family_index: recorded_family,
+        readback,
         capabilities,
         output_mode,
         dpb_layout,
@@ -257,93 +256,6 @@ fn logical_extension_state(interop: &VulkanInterop) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
-}
-
-fn queue_family_properties(
-    instance: &ash::Instance,
-    physical_device: vk::PhysicalDevice,
-) -> Vec<QueueFamilyCapabilities> {
-    let mut count = 0_u32;
-    // SAFETY: the checked procedure belongs to this live instance and the
-    // physical-device handle is valid; null output requests only the count.
-    unsafe {
-        (instance
-            .fp_v1_1()
-            .get_physical_device_queue_family_properties2)(
-            physical_device,
-            &mut count,
-            std::ptr::null_mut(),
-        )
-    };
-    let mut video_properties = vec![vk::QueueFamilyVideoPropertiesKHR::default(); count as usize];
-    let families = {
-        let mut properties = video_properties
-            .iter_mut()
-            .map(|video| vk::QueueFamilyProperties2::default().push_next(video))
-            .collect::<Vec<_>>();
-        let capacity = count;
-        // SAFETY: the writable root array has `capacity` initialized elements,
-        // and each root's pNext is its own initialized video-properties element,
-        // which stays borrowed and alive until this synchronous query returns.
-        unsafe {
-            (instance
-                .fp_v1_1()
-                .get_physical_device_queue_family_properties2)(
-                physical_device,
-                &mut count,
-                properties.as_mut_ptr(),
-            )
-        };
-        let written = usize::try_from(count.min(capacity)).unwrap_or(properties.len());
-        properties
-            .iter()
-            .take(written)
-            .map(|properties| properties.queue_family_properties)
-            .collect::<Vec<_>>()
-    };
-    families
-        .into_iter()
-        .zip(video_properties)
-        .map(|(family, video)| QueueFamilyCapabilities {
-            queue_flags: family.queue_flags,
-            queue_count: family.queue_count,
-            codec_operations: video.video_codec_operations,
-        })
-        .collect()
-}
-
-fn queue_family_report(properties: &[QueueFamilyCapabilities]) -> String {
-    properties
-        .iter()
-        .enumerate()
-        .map(|(index, properties)| {
-            format!(
-                "{index}:flags={:?},count={},videoCodecOperations={:?}",
-                properties.queue_flags, properties.queue_count, properties.codec_operations
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
-}
-
-fn validate_recorded_queue(
-    family: u32,
-    queue: u32,
-    properties: &[QueueFamilyCapabilities],
-) -> Result<(), Unsupported> {
-    let Some(properties) = properties.get(family as usize) else {
-        return Err(unsupported(format!(
-            "physical device recorded logical video queue family {family}, but only {} families were reported",
-            properties.len()
-        )));
-    };
-    if !properties.supports_av1_decode() || queue >= properties.queue_count {
-        return Err(unsupported(format!(
-            "physical device recorded logical video queue family {family} index {queue}, but that family reported flags {:?}, queue_count {}, and videoCodecOperations {:?}; the backend requires VIDEO_DECODE_KHR, TRANSFER, a nonzero count containing index {queue}, and DECODE_AV1",
-            properties.queue_flags, properties.queue_count, properties.codec_operations
-        )));
-    }
-    Ok(())
 }
 
 fn require_synchronization2(

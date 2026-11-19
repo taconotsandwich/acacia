@@ -40,6 +40,24 @@ pub(super) struct ReferenceRecord {
     pub(super) extent: vk::Extent2D,
 }
 
+/// A decoded picture and the host-visible buffer it is copied into.
+#[derive(Clone, Copy)]
+pub(super) struct ReadbackRecord<'a> {
+    pub(super) resource: PictureResourceRecord,
+    /// The layout video coding leaves the picture in, and expects it back in.
+    pub(super) video_layout: vk::ImageLayout,
+    pub(super) buffer: vk::Buffer,
+    pub(super) layout: &'a PlaneCopyLayout,
+}
+
+/// The queue families a picture moves between when the decode family cannot
+/// transfer: released to `transfer` for the copy, then released back.
+#[derive(Clone, Copy)]
+pub(super) struct QueueHandoff {
+    pub(super) decode_family: u32,
+    pub(super) transfer_family: u32,
+}
+
 pub(super) struct DecodeRecord<'a> {
     pub(super) bitstream_buffer: vk::Buffer,
     pub(super) bitstream_range: vk::DeviceSize,
@@ -50,11 +68,9 @@ pub(super) struct DecodeRecord<'a> {
     pub(super) reference_name_slots: [i32; vk::MAX_VIDEO_AV1_REFERENCES_PER_FRAME_KHR],
     pub(super) references: &'a [ReferenceRecord],
     pub(super) setup: ReferenceRecord,
-    pub(super) output: PictureResourceRecord,
-    pub(super) output_layout: vk::ImageLayout,
+    /// The decode output, which is also the picture read back.
+    pub(super) readback: ReadbackRecord<'a>,
     pub(super) coded_extent: vk::Extent2D,
-    pub(super) readback_buffer: vk::Buffer,
-    pub(super) readback_layout: &'a PlaneCopyLayout,
     pub(super) initialize_dpb_images: &'a [ImageSubresourceRecord],
     pub(super) initialize_output_image: Option<vk::Image>,
     pub(super) reset_session: bool,
@@ -68,6 +84,8 @@ pub(super) struct CommandRecorder<'a> {
     pub(super) command_buffer: vk::CommandBuffer,
     pub(super) video_session: vk::VideoSessionKHR,
     pub(super) parameters: vk::VideoSessionParametersKHR,
+    /// Present when the decode family cannot transfer.
+    pub(super) handoff: Option<QueueHandoff>,
 }
 
 impl CommandRecorder<'_> {
@@ -143,7 +161,8 @@ impl CommandRecorder<'_> {
             .frame_header_offset(record.frame_header_offset)
             .tile_offsets(record.tile_offsets)
             .tile_sizes(record.tile_sizes);
-        let dst_resource = picture_resource(record.output, record.coded_extent);
+        let output = record.readback.resource;
+        let dst_resource = picture_resource(output, record.coded_extent);
         let decode_info = vk::VideoDecodeInfoKHR::default()
             .src_buffer(record.bitstream_buffer)
             .src_buffer_offset(0)
@@ -160,17 +179,12 @@ impl CommandRecorder<'_> {
         let end_info = vk::VideoEndCodingInfoKHR::default();
         // SAFETY: this exactly closes the video coding scope begun above.
         unsafe { (self.video_queue.fp().cmd_end_video_coding_khr)(self.command_buffer, &end_info) };
-        if record.setup.resource.image != record.output.image
-            || record.setup.resource.image_array_layer != record.output.image_array_layer
+        if record.setup.resource.image != output.image
+            || record.setup.resource.image_array_layer != output.image_array_layer
         {
             self.make_setup_reference_visible(record.setup.resource);
         }
-        self.copy_picture_to_readback(
-            record.output,
-            record.output_layout,
-            record.readback_buffer,
-            record.readback_layout,
-        );
+        self.read_back_or_release(record.readback);
         self.end()
     }
 
@@ -194,20 +208,125 @@ impl CommandRecorder<'_> {
         };
     }
 
-    pub(super) fn record_existing(
+    pub(super) fn record_existing(&self, readback: ReadbackRecord<'_>) -> Result<(), SessionError> {
+        self.begin()?;
+        self.read_back_or_release(readback);
+        self.end()
+    }
+
+    /// On the transfer family: acquires a picture the decode queue released,
+    /// copies it, and releases it back for later decodes to reference.
+    pub(super) fn record_handoff_copy(
         &self,
-        resource: PictureResourceRecord,
-        readback_buffer: vk::Buffer,
-        layout: &PlaneCopyLayout,
+        readback: ReadbackRecord<'_>,
+        handoff: QueueHandoff,
     ) -> Result<(), SessionError> {
         self.begin()?;
-        self.copy_picture_to_readback(
-            resource,
-            vk::ImageLayout::VIDEO_DECODE_DPB_KHR,
-            readback_buffer,
-            layout,
-        );
+        // The acquire's first scope is the stage the semaphore wait blocks, so
+        // the layout transition runs after the decode queue's release.
+        let acquire = image_barrier(
+            readback.resource.image_subresource(),
+            readback.video_layout,
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+            vk::PipelineStageFlags2::TRANSFER,
+            vk::PipelineStageFlags2::TRANSFER,
+            vk::AccessFlags2::NONE,
+            vk::AccessFlags2::TRANSFER_READ,
+        )
+        .src_queue_family_index(handoff.decode_family)
+        .dst_queue_family_index(handoff.transfer_family);
+        let acquire_barriers = [acquire];
+        let acquire_dependency =
+            vk::DependencyInfo::default().image_memory_barriers(&acquire_barriers);
+        // SAFETY: the matching release was recorded on the decode queue, whose
+        // submission signals the semaphore this command buffer's batch waits on.
+        unsafe {
+            self.pipeline_barrier2
+                .record(self.command_buffer, &acquire_dependency)
+        };
+        self.copy_to_buffer(readback);
+        let release = image_barrier(
+            readback.resource.image_subresource(),
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+            readback.video_layout,
+            vk::PipelineStageFlags2::TRANSFER,
+            vk::PipelineStageFlags2::NONE,
+            vk::AccessFlags2::NONE,
+            vk::AccessFlags2::NONE,
+        )
+        .src_queue_family_index(handoff.transfer_family)
+        .dst_queue_family_index(handoff.decode_family);
+        let image_barriers = [release];
+        let host_barriers = [host_read_barrier(readback)];
+        let dependency = vk::DependencyInfo::default()
+            .buffer_memory_barriers(&host_barriers)
+            .image_memory_barriers(&image_barriers);
+        // SAFETY: the copy precedes these barriers in this command buffer; the
+        // release names the same subresource and layouts as the decode queue's
+        // acquire that follows it.
+        unsafe {
+            self.pipeline_barrier2
+                .record(self.command_buffer, &dependency)
+        };
         self.end()
+    }
+
+    /// On the decode family: acquires the picture the transfer family released
+    /// back, in the layout video coding left it in.
+    pub(super) fn record_handoff_return(
+        &self,
+        readback: ReadbackRecord<'_>,
+        handoff: QueueHandoff,
+    ) -> Result<(), SessionError> {
+        self.begin()?;
+        let acquire = image_barrier(
+            readback.resource.image_subresource(),
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+            readback.video_layout,
+            vk::PipelineStageFlags2::ALL_COMMANDS,
+            vk::PipelineStageFlags2::VIDEO_DECODE_KHR,
+            vk::AccessFlags2::NONE,
+            vk::AccessFlags2::VIDEO_DECODE_READ_KHR | vk::AccessFlags2::VIDEO_DECODE_WRITE_KHR,
+        )
+        .src_queue_family_index(handoff.transfer_family)
+        .dst_queue_family_index(handoff.decode_family);
+        let barriers = [acquire];
+        let dependency = vk::DependencyInfo::default().image_memory_barriers(&barriers);
+        // SAFETY: the matching release was recorded on the transfer family,
+        // whose submission signals the semaphore this batch waits on.
+        unsafe {
+            self.pipeline_barrier2
+                .record(self.command_buffer, &dependency)
+        };
+        self.end()
+    }
+
+    /// Copies the picture on this queue, or releases it to the transfer family
+    /// when this one cannot copy.
+    fn read_back_or_release(&self, readback: ReadbackRecord<'_>) {
+        let Some(handoff) = self.handoff else {
+            self.copy_picture_to_readback(readback);
+            return;
+        };
+        let release = image_barrier(
+            readback.resource.image_subresource(),
+            readback.video_layout,
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+            vk::PipelineStageFlags2::VIDEO_DECODE_KHR,
+            vk::PipelineStageFlags2::NONE,
+            vk::AccessFlags2::VIDEO_DECODE_READ_KHR | vk::AccessFlags2::VIDEO_DECODE_WRITE_KHR,
+            vk::AccessFlags2::NONE,
+        )
+        .src_queue_family_index(handoff.decode_family)
+        .dst_queue_family_index(handoff.transfer_family);
+        let barriers = [release];
+        let dependency = vk::DependencyInfo::default().image_memory_barriers(&barriers);
+        // SAFETY: video coding has ended; the transfer family's acquire names
+        // the same subresource and layouts after waiting for this submission.
+        unsafe {
+            self.pipeline_barrier2
+                .record(self.command_buffer, &dependency)
+        };
     }
 
     fn begin(&self) -> Result<(), SessionError> {
@@ -297,16 +416,10 @@ impl CommandRecorder<'_> {
         };
     }
 
-    fn copy_picture_to_readback(
-        &self,
-        resource: PictureResourceRecord,
-        video_layout: vk::ImageLayout,
-        buffer: vk::Buffer,
-        layout: &PlaneCopyLayout,
-    ) {
+    fn copy_picture_to_readback(&self, readback: ReadbackRecord<'_>) {
         let to_transfer = image_barrier(
-            resource.image_subresource(),
-            video_layout,
+            readback.resource.image_subresource(),
+            readback.video_layout,
             vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
             vk::PipelineStageFlags2::VIDEO_DECODE_KHR,
             vk::PipelineStageFlags2::TRANSFER,
@@ -316,40 +429,23 @@ impl CommandRecorder<'_> {
         let to_transfer_barriers = [to_transfer];
         let to_transfer_dependency =
             vk::DependencyInfo::default().image_memory_barriers(&to_transfer_barriers);
-        let regions = layout.regions_for_layer(resource.image_array_layer);
         // SAFETY: video coding has ended and the barrier covers the same image
         // subresource that decode produced.
         unsafe {
             self.pipeline_barrier2
                 .record(self.command_buffer, &to_transfer_dependency);
-            self.device.cmd_copy_image_to_buffer(
-                self.command_buffer,
-                resource.image,
-                vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
-                buffer,
-                &regions,
-            );
         }
+        self.copy_to_buffer(readback);
         let from_transfer = image_barrier(
-            resource.image_subresource(),
+            readback.resource.image_subresource(),
             vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
-            video_layout,
+            readback.video_layout,
             vk::PipelineStageFlags2::TRANSFER,
             vk::PipelineStageFlags2::VIDEO_DECODE_KHR,
             vk::AccessFlags2::TRANSFER_READ,
             vk::AccessFlags2::VIDEO_DECODE_READ_KHR | vk::AccessFlags2::VIDEO_DECODE_WRITE_KHR,
         );
-        let host_barrier = vk::BufferMemoryBarrier2::default()
-            .src_stage_mask(vk::PipelineStageFlags2::TRANSFER)
-            .src_access_mask(vk::AccessFlags2::TRANSFER_WRITE)
-            .dst_stage_mask(vk::PipelineStageFlags2::HOST)
-            .dst_access_mask(vk::AccessFlags2::HOST_READ)
-            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .buffer(buffer)
-            .offset(0)
-            .size(layout.byte_len as u64);
-        let host_barriers = [host_barrier];
+        let host_barriers = [host_read_barrier(readback)];
         let image_barriers = [from_transfer];
         let dependency = vk::DependencyInfo::default()
             .buffer_memory_barriers(&host_barriers)
@@ -361,6 +457,37 @@ impl CommandRecorder<'_> {
                 .record(self.command_buffer, &dependency)
         };
     }
+
+    fn copy_to_buffer(&self, readback: ReadbackRecord<'_>) {
+        let regions = readback
+            .layout
+            .regions_for_layer(readback.resource.image_array_layer);
+        // SAFETY: a barrier recorded before this copy moved the picture to
+        // TRANSFER_SRC_OPTIMAL on this queue, and the regions fit the buffer.
+        unsafe {
+            self.device.cmd_copy_image_to_buffer(
+                self.command_buffer,
+                readback.resource.image,
+                vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                readback.buffer,
+                &regions,
+            );
+        }
+    }
+}
+
+/// Makes the copy's writes to the readback buffer visible to the host.
+fn host_read_barrier(readback: ReadbackRecord<'_>) -> vk::BufferMemoryBarrier2<'static> {
+    vk::BufferMemoryBarrier2::default()
+        .src_stage_mask(vk::PipelineStageFlags2::TRANSFER)
+        .src_access_mask(vk::AccessFlags2::TRANSFER_WRITE)
+        .dst_stage_mask(vk::PipelineStageFlags2::HOST)
+        .dst_access_mask(vk::AccessFlags2::HOST_READ)
+        .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .buffer(readback.buffer)
+        .offset(0)
+        .size(readback.layout.byte_len as u64)
 }
 
 fn picture_resource(

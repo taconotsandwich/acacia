@@ -2,14 +2,16 @@ mod commands;
 mod create;
 mod dpb;
 mod error;
+mod handoff;
 mod limits;
 mod profile;
 mod readback;
 mod resources;
+mod submit;
 
 use std::ptr;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acacia_gpu::VulkanInterop;
 use acacia_video::decode::InterruptFlag;
@@ -19,8 +21,11 @@ use ash::vk::native::{
     StdVideoDecodeAV1ReferenceInfo,
 };
 
-use self::commands::{CommandRecorder, DecodeRecord, PictureResourceRecord, ReferenceRecord};
+use self::commands::{
+    CommandRecorder, DecodeRecord, PictureResourceRecord, ReadbackRecord, ReferenceRecord,
+};
 pub(crate) use self::error::SessionError;
+use self::handoff::Handoff;
 use self::limits::VideoSessionRequest;
 pub(crate) use self::limits::{ACTIVE_REFERENCE_PICTURE_COUNT, DPB_SLOT_COUNT};
 pub(crate) use self::readback::DecodedPlanes;
@@ -82,6 +87,8 @@ pub(crate) struct Session {
     readback: Option<BufferResource>,
     command_pool: vk::CommandPool,
     command_buffer: vk::CommandBuffer,
+    // Present when the decode family cannot transfer.
+    handoff: Option<Handoff>,
     fence: vk::Fence,
     reference_slots: ReferenceSlots<usize>,
     slot_states: [Option<StoredReference>; DPB_SLOT_COUNT],
@@ -130,6 +137,7 @@ impl Session {
             readback: None,
             command_pool: vk::CommandPool::null(),
             command_buffer: vk::CommandBuffer::null(),
+            handoff: None,
             fence: vk::Fence::null(),
             reference_slots: ReferenceSlots::default(),
             slot_states: [None; DPB_SLOT_COUNT],
@@ -235,9 +243,14 @@ impl Session {
             .as_ref()
             .ok_or_else(|| SessionError::Unsupported("bitstream buffer is missing".to_owned()))?
             .buffer;
+        let readback = ReadbackRecord {
+            resource: output,
+            video_layout: output_layout,
+            buffer: readback_buffer,
+            layout: &layout,
+        };
         self.prepare_command_buffer()?;
-        let recorder = self.recorder();
-        recorder.record_decode(&DecodeRecord {
+        self.recorder().record_decode(&DecodeRecord {
             bitstream_buffer,
             bitstream_range: padded_range,
             picture_info: submission.picture_info,
@@ -247,15 +260,13 @@ impl Session {
             reference_name_slots,
             references: &references,
             setup,
-            output,
-            output_layout,
+            readback,
             coded_extent: submission.coded_extent,
-            readback_buffer,
-            readback_layout: &layout,
             initialize_dpb_images: &initialize_dpb,
             initialize_output_image: initialize_output,
             reset_session: self.needs_reset,
         })?;
+        self.record_handoff(readback)?;
         self.submit_and_wait(interrupt)?;
         self.layouts_initialized = true;
         self.needs_reset = false;
@@ -306,12 +317,15 @@ impl Session {
             .as_ref()
             .ok_or_else(|| SessionError::Unsupported("readback buffer is missing".to_owned()))?
             .buffer;
+        let readback = ReadbackRecord {
+            resource: self.dpb_picture_resource(slot)?,
+            video_layout: vk::ImageLayout::VIDEO_DECODE_DPB_KHR,
+            buffer: readback_buffer,
+            layout: &layout,
+        };
         self.prepare_command_buffer()?;
-        self.recorder().record_existing(
-            self.dpb_picture_resource(slot)?,
-            readback_buffer,
-            &layout,
-        )?;
+        self.recorder().record_existing(readback)?;
+        self.record_handoff(readback)?;
         self.submit_and_wait(interrupt)?;
         let planes = self.read_planes(&layout)?;
         // AV1 section 5.9.2 refreshes every logical reference when the shown
@@ -341,72 +355,28 @@ impl Session {
             self.interop
                 .device()
                 .reset_command_pool(self.command_pool, vk::CommandPoolResetFlags::empty())
-                .map_err(|result| error::vk_error("vkResetCommandPool", result))
+                .map_err(|result| error::vk_error("vkResetCommandPool", result))?;
+        }
+        match &self.handoff {
+            Some(handoff) => handoff.reset(self.interop.device()),
+            None => Ok(()),
         }
     }
 
     fn recorder(&self) -> CommandRecorder<'_> {
+        self.recorder_for(self.command_buffer)
+    }
+
+    fn recorder_for(&self, command_buffer: vk::CommandBuffer) -> CommandRecorder<'_> {
         CommandRecorder {
             device: self.interop.device(),
             pipeline_barrier2: self.pipeline_barrier2,
             video_queue: &self.video_queue,
             video_decode: &self.video_decode,
-            command_buffer: self.command_buffer,
+            command_buffer,
             video_session: self.video_session,
             parameters: self.parameters,
-        }
-    }
-
-    fn submit_and_wait(&mut self, interrupt: &Arc<InterruptFlag>) -> Result<(), SessionError> {
-        let command_buffers = [self.command_buffer];
-        let submit = vk::SubmitInfo::default().command_buffers(&command_buffers);
-        let result = self
-            .interop
-            .with_video_queue(|queue| {
-                // SAFETY: queue access is externally serialized by interop;
-                // the command buffer is executable and fence is unsignaled.
-                unsafe {
-                    self.interop
-                        .device()
-                        .queue_submit(queue, &[submit], self.fence)
-                }
-            })
-            .ok_or_else(|| {
-                SessionError::Unsupported("renderer video queue disappeared".to_owned())
-            })?;
-        result.map_err(|result| error::vk_error("vkQueueSubmit", result))?;
-        self.in_flight = true;
-        let started = Instant::now();
-        loop {
-            if interrupt.is_set() {
-                // Vulkan has no queue-submission cancellation primitive. The
-                // caller must return promptly, while Drop quarantines resources
-                // if this fence is still unsignaled.
-                return Err(SessionError::Interrupted);
-            }
-            // SAFETY: the fence belongs to this device; the timeout is short
-            // and finite so a driver that never signals cannot block forever.
-            match unsafe {
-                self.interop.device().wait_for_fences(
-                    &[self.fence],
-                    true,
-                    FENCE_POLL.as_nanos() as u64,
-                )
-            } {
-                Ok(()) => {
-                    self.in_flight = false;
-                    return Ok(());
-                }
-                Err(vk::Result::TIMEOUT) if started.elapsed() < FENCE_DEADLINE => {}
-                Err(vk::Result::TIMEOUT) => {
-                    return Err(SessionError::FenceTimeout {
-                        milliseconds: FENCE_DEADLINE.as_millis() as u64,
-                    });
-                }
-                Err(result) => {
-                    return Err(error::vk_error("vkWaitForFences", result));
-                }
-            }
+            handoff: self.handoff.as_ref().map(|handoff| handoff.families),
         }
     }
 
@@ -494,6 +464,9 @@ impl Drop for Session {
             }
         }
         let device = self.interop.device();
+        if let Some(handoff) = &mut self.handoff {
+            handoff.destroy(device);
+        }
         // SAFETY: no queue submission is in flight; every non-null handle below
         // is directly owned by this Session and destroyed once, child first.
         unsafe {

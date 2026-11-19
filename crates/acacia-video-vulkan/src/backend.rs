@@ -11,7 +11,7 @@ use acacia_video::{VideoCodec, VideoContainer, VideoSource};
 
 use crate::decoder::VulkanDecoder;
 #[cfg(test)]
-use crate::probe::DpbLayout;
+use crate::probe::{DpbLayout, Readback};
 use crate::probe::{ProbeSupport, probe_vulkan};
 
 /// AV1 hardware decoding on the Vulkan device already used by the renderer.
@@ -43,6 +43,11 @@ impl VulkanBackend {
     #[cfg(test)]
     pub(crate) fn selected_dpb_layout(&self) -> Option<DpbLayout> {
         self.support.as_ref().ok().map(|support| support.dpb_layout)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn selected_readback(&self) -> Option<Readback> {
+        self.support.as_ref().ok().map(|support| support.readback)
     }
 }
 
