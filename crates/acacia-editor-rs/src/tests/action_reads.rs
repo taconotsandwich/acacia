@@ -15,7 +15,7 @@ use crate::{
 };
 use std::{cell::RefCell, rc::Rc};
 
-const CONTROLS: [&str; 3] = ["early", "kept", "late"];
+const CONTROLS: [&str; 4] = ["early", "kept", "late", "refused"];
 
 thread_local! {
     static HEARD: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
@@ -23,7 +23,11 @@ thread_local! {
 
 fn hear(action: UiAction<'_>) -> Result<(), String> {
     let id = action.authored_id()?.to_string();
+    let refused = id == "refused";
     HEARD.with(|heard| heard.borrow_mut().push(id));
+    if refused {
+        return Err("the fixture handler refused the action".into());
+    }
     Ok(())
 }
 
@@ -284,5 +288,23 @@ fn a_cursor_the_stream_never_issued_is_reported_and_the_reader_recovers() {
         reader.present(&session);
         assert_eq!(heard(), ["late"], "{reader:?}");
         assert_eq!(reader.failures(&session), [] as [String; 0], "{reader:?}");
+    }
+}
+
+#[test]
+fn a_handler_that_fails_does_not_take_the_rest_of_its_batch_with_it() {
+    for reader in READERS {
+        let actions = [(0, "refused"), (1, "kept"), (2, "late")];
+        let stream = Rc::new(RefCell::new(Stream::holding(0, 3, &actions)));
+        let session = session(&stream);
+        reader.open(&session);
+        reader.present(&session);
+        assert_eq!(heard(), ["refused", "kept", "late"], "{reader:?}");
+        let failures = reader.failures(&session);
+        assert_eq!(failures.len(), 1, "{reader:?}: {failures:?}");
+        assert!(failures[0].contains("refused"), "{reader:?}: {failures:?}");
+
+        reader.present(&session);
+        assert_eq!(heard(), [] as [String; 0], "{reader:?}");
     }
 }

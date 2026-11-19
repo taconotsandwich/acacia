@@ -320,19 +320,21 @@ pub(crate) fn read_actions(
     mut deliver: impl FnMut(UiAction<'_>) -> Result<(), String>,
 ) -> Vec<String> {
     let mut failures = Vec::new();
-    let delivered: Result<(), String> = (|| {
+    let reading: Result<(), String> = (|| {
         let bytes = unread_actions(state, &read, &mut failures)?;
         let (cursor, events) = actions(&bytes)?;
+        // The cursor is already past the whole batch, so an action skipped
+        // here is never read again: a failed handler answers for itself only.
         state.cursor.set(Some(cursor));
         for action in events {
             if !live() {
                 break;
             }
-            deliver(action)?;
+            failures.extend(deliver(action).err());
         }
         Ok(())
     })();
-    failures.extend(delivered.err());
+    failures.extend(reading.err());
     failures
 }
 
