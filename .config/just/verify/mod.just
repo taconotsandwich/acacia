@@ -3,6 +3,10 @@
 
 set working-directory := "../../.."
 
+import "animation.just"
+import "animation-editor.just"
+import "animation-inspection.just"
+import "animation-inspection-editor.just"
 import "fast.just"
 import "linux.just"
 import "import.just"

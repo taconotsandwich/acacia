@@ -1,5 +1,3 @@
-#if ACACIA_EDITOR
-using System.Numerics;
 using Acacia.Engine.Animation;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Tweening;
@@ -42,7 +40,7 @@ public static partial class TimelineTomlLoader
     {
         if (TimelineRegistry.TryBuiltInTypeName(typeName, out BuiltinTrackTypeId id))
             return id.AsHandle();
-        if (TimelineRegistry.TryResolveTrackType(typeName, out var customId))
+        if (!string.IsNullOrWhiteSpace(typeName) && TimelineRegistry.TryResolveTrackType(typeName, out var customId))
             return customId;
         throw new FormatException($"timeline TOML: unknown track type '{typeName}'");
     }
@@ -54,7 +52,7 @@ public static partial class TimelineTomlLoader
     {
         if (TimelineRegistry.TryBuiltInTypeName(typeName, out BuiltinMarkerTypeId id))
             return id.AsHandle();
-        if (TimelineRegistry.TryResolveMarkerType(typeName, out var customId))
+        if (!string.IsNullOrWhiteSpace(typeName) && TimelineRegistry.TryResolveMarkerType(typeName, out var customId))
             return customId;
         throw new FormatException($"timeline TOML: unknown marker type '{typeName}'");
     }
@@ -71,9 +69,27 @@ public static partial class TimelineTomlLoader
         }
     }
 
+    private static readonly string[] TrackKeys = ["id", "name", "type", "binding", "clips", "muted", "locked"];
+
+    private static readonly string[] ClipKeys =
+    [
+        "id",
+        "start",
+        "duration",
+        "speed",
+        "blend_in",
+        "blend_out",
+        "blend_in_curve",
+        "blend_out_curve",
+        "pre_extrapolation",
+        "post_extrapolation",
+    ];
+
+    private static readonly string[] CurveClipKeys = [.. ClipKeys, "interpolation", "keyframes"];
+
     private static string[] BuiltinTrackKeys(string typeName)
     {
-        var baseKeys = new[] { "id", "name", "type", "binding", "clips", "muted", "locked" };
+        var baseKeys = TrackKeys;
         return typeName switch
         {
             "AnimationOverride" => baseKeys.Concat(new[] { "parameter" }).ToArray(),
@@ -84,24 +100,12 @@ public static partial class TimelineTomlLoader
 
     private static string[] BuiltinClipKeys(string typeName)
     {
-        var baseKeys = new[]
-        {
-            "id",
-            "start",
-            "duration",
-            "speed",
-            "blend_in",
-            "blend_out",
-            "blend_in_curve",
-            "blend_out_curve",
-            "pre_extrapolation",
-            "post_extrapolation",
-        };
-
+        var baseKeys = ClipKeys;
         return typeName switch
         {
-            "TransformPosition" or "TransformRotation" or "TransformScale" or "AnimationOverride" =>
-                baseKeys.Concat(new[] { "interpolation", "keyframes" }).ToArray(),
+            "TransformPosition" or "TransformRotation" or "TransformScale" or "AnimationOverride"
+                or "Transform2DPosition" or "Transform2DRotation" or "Transform2DScale" =>
+                CurveClipKeys,
             "Activation" => baseKeys.Concat(new[] { "active_when_in_clip" }).ToArray(),
             "Audio" => baseKeys.Concat(new[] { "sound", "fade_out" }).ToArray(),
             "MethodCall" => baseKeys,
@@ -115,18 +119,7 @@ public static partial class TimelineTomlLoader
     }
 
     private static bool IsBuiltinTrackTypeName(string typeName) =>
-        typeName is "TransformPosition"
-            or "TransformRotation"
-            or "TransformScale"
-            or "Activation"
-            or "Control"
-            or "NestedTimeline"
-            or "CameraCut"
-            or "CameraBlend"
-            or "Playable"
-            or "MethodCall"
-            or "AnimationOverride"
-            or "Audio";
+        TimelineRegistry.TryBuiltInTypeName<BuiltinTrackTypeId>(typeName, out _);
 
     // -----------------------------------------------------------------
     // Primitive readers -- handle TOML numeric type normalization without accepting strings.
@@ -197,14 +190,16 @@ public static partial class TimelineTomlLoader
             ? mode
             : throw new FormatException($"timeline TOML: unknown control mode '{raw}'");
 
-    // An empty sound is the empty ref; anything else must be an asset id.
-    private static AssetRef<AudioClipAsset> ParseAudioRef(string? raw)
+    /// <summary>
+    /// Read an asset reference from a document string: empty is <c>Empty</c>, an asset id is
+    /// that asset, and anything else fails the load naming <paramref name="field"/>.
+    /// </summary>
+    internal static AssetRef<T> ParseAssetRef<T>(string raw, string field) where T : Asset
     {
-        if (string.IsNullOrEmpty(raw)) return AssetRef<AudioClipAsset>.Empty;
-        return AssetRef<AudioClipAsset>.TryParse(raw, out var parsed)
+        if (string.IsNullOrEmpty(raw)) return AssetRef<T>.Empty;
+        return AssetRef<T>.TryParse(raw, out var parsed)
             ? parsed
-            : throw new FormatException($"timeline TOML: invalid sound asset id '{raw}'");
+            : throw new FormatException($"timeline TOML: invalid {field} asset id '{raw}'");
     }
 
 }
-#endif

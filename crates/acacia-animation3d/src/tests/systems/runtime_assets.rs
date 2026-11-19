@@ -3,9 +3,9 @@ fn test_evaluate_single_entity_blend_space_2d_sync_samples_and_advances_cursors(
     let skeleton = make_test_skeleton(1);
     let left_id = AssetId::new();
     let right_id = AssetId::new();
-    let left = make_translation_clip(left_id, 0.0);
-    let right = make_translation_clip(right_id, 10.0);
-    let server = server_with_clips(&[left, right]);
+    let left = make_translation_clip(AssetId::NIL, 0.0);
+    let right = make_translation_clip(AssetId::NIL, 10.0);
+    let server = server_with_clips(&[(left_id, left), (right_id, right)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
@@ -17,12 +17,12 @@ fn test_evaluate_single_entity_blend_space_2d_sync_samples_and_advances_cursors(
                 entries: vec![
                     crate::graph::node::BlendEntry2D {
                         position: [0.0, 0.0],
-                        clip_id: left_id,
+                        clip: (left_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry2D {
                         position: [1.0, 0.0],
-                        clip_id: right_id,
+                        clip: (right_id).into(),
                         cursor_offset: 4,
                     },
                 ],
@@ -82,12 +82,12 @@ fn test_evaluate_single_entity_blend_space_2d_sync_samples_and_advances_cursors(
 fn test_evaluate_single_entity_autoloads_catalog_clip() {
     let skeleton = make_test_skeleton(2);
     let clip_id = AssetId::new();
-    let clip = make_translation_clip(clip_id, 8.0);
+    let clip = make_translation_clip(AssetId::NIL, 8.0);
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
@@ -186,7 +186,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
         entity,
     );
 
-    assert!((pose_output.local_transforms[0].translation.x - 8.0).abs() < 1e-5);
+    assert!((pose_output.local_transforms[0].translation.x - 4.0).abs() < 1e-5);
     assert_eq!(pose_output.local_transforms[1], skeleton.rest_pose[1]);
 }
 
@@ -279,7 +279,14 @@ fn test_evaluate_single_entity_resets_triggers() {
 #[test]
 fn test_evaluate_single_entity_disabled_speed() {
     let skeleton = make_test_skeleton(1);
-    let graph = make_simple_graph();
+    let clip_id = AssetId::new();
+    let server = server_with_clips(&[(clip_id, make_translation_clip(AssetId::NIL, 1.0))]);
+    let mut graph = make_simple_graph();
+    let GraphNode::SampleClip { clip, .. } = &mut graph.nodes[0] else {
+        unreachable!()
+    };
+    *clip = clip_id.into();
+    graph.clip_references = vec![clip_id];
     let layout = &graph.parameter_layout;
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, layout);
@@ -300,7 +307,7 @@ fn test_evaluate_single_entity_disabled_speed() {
         &mut skinning,
         AnimationEvalOptions {
             dt: 1.0 / 60.0,
-            asset_server: None,
+            asset_server: Some(&server),
         },
         entity,
     );
@@ -324,7 +331,7 @@ fn test_evaluate_single_entity_no_output_node() {
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
         nodes: vec![GraphNode::SampleClip {
-            clip_id: AssetId::NIL,
+            clip: (AssetId::NIL).into(),
             cursor_offset: 0,
             speed_param: None,
             out: 0,

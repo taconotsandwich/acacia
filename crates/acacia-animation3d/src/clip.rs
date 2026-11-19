@@ -3,7 +3,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::curve::AnimationCurve;
-use crate::morph::MorphTrack;
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton};
 use crate::sync::SyncMarker;
@@ -13,11 +12,52 @@ use acacia_core::AssetId;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::{Quat, Vec3};
 
+mod compression;
+pub mod streaming;
+mod tracks;
+pub use compression::{
+    ClipCompressionError, ClipCompressionSettings, MorphTrackKey, ResolvedClipCompression,
+    RootMotionErrorBounds, TransformErrorBounds,
+};
+pub use streaming::{ClipStreamError, ClipTrackStorage};
+pub use tracks::ClipTracks;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LoopMode {
     Once,
     Loop,
     PingPong,
+}
+
+impl LoopMode {
+    /// Maps a raw time to a time inside a clip of `duration`.
+    ///
+    /// - **Once**: clamps to `[0, duration]`.
+    /// - **Loop**: wraps with modulo (handles negative times).
+    /// - **PingPong**: ping-pongs between `0` and `duration`.
+    pub fn wrap(self, time: f32, duration: f32) -> f32 {
+        if duration <= 0.0 {
+            return 0.0;
+        }
+
+        match self {
+            Self::Once => time.clamp(0.0, duration),
+            Self::Loop => {
+                let t = time % duration;
+                // Rust's `%` preserves sign, so fix negative results.
+                if t < 0.0 { t + duration } else { t }
+            }
+            Self::PingPong => {
+                // Map time into [0, 2*duration) cycle, then reflect the second half.
+                let cycle = 2.0 * duration;
+                let mut t = time % cycle;
+                if t < 0.0 {
+                    t += cycle;
+                }
+                if t <= duration { t } else { cycle - t }
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -211,11 +251,12 @@ fn repeat_transform_positive(transform: RootMotionTransform, count: u64) -> Root
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnimationClip3D {
+    magic: u32,
+    version: u16,
     pub skeleton_id: AssetId,
     pub duration: f32,
     pub sample_rate: f32,
-    pub tracks: Vec<BoneTrack>,
-    pub morph_tracks: Vec<MorphTrack>,
+    pub tracks: ClipTrackStorage,
     pub tags: Vec<AnimationTag>,
     pub sync_markers: Vec<SyncMarker>,
     pub root_motion: Option<RootMotionTrack>,
@@ -234,7 +275,11 @@ impl AssetLoader for AnimationClipLoader3D {
     type Asset = AnimationClip3D;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {
-        crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
+        let clip: AnimationClip3D = crate::asset_codec::decode(bytes)
+            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        clip.validate_tracks()
+            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        Ok(clip)
     }
 
     fn extensions(&self) -> &[&str] {
@@ -243,17 +288,42 @@ impl AssetLoader for AnimationClipLoader3D {
 }
 
 impl AnimationClip3D {
+    pub fn root_motion_delta(
+        &self,
+        previous: f32,
+        cursor: f32,
+    ) -> crate::root_motion::RootMotionDelta {
+        let Some(root) = &self.root_motion else {
+            return crate::root_motion::RootMotionDelta::default();
+        };
+        let (translation, rotation) = if self.loop_mode == LoopMode::Loop && self.duration > 0.0 {
+            root.compute_delta_raw_loop(previous, cursor, self.duration)
+        } else {
+            root.compute_delta(
+                self.wrap_time(previous),
+                self.wrap_time(cursor),
+                self.duration,
+                self.loop_mode,
+            )
+        };
+        crate::root_motion::RootMotionDelta {
+            translation,
+            rotation,
+        }
+    }
+
     /// Create a new empty animation clip.
     ///
     /// The clip starts with no tracks, no tags, `AdditiveMode::Normal`, and
     /// `LoopMode::Once`.
     pub fn new(skeleton_id: AssetId, duration: f32, sample_rate: f32) -> Self {
         Self {
+            magic: 0x414e_434c,
+            version: 2,
             skeleton_id,
             duration,
             sample_rate,
-            tracks: Vec::new(),
-            morph_tracks: Vec::new(),
+            tracks: ClipTrackStorage::default(),
             tags: Vec::new(),
             sync_markers: Vec::new(),
             root_motion: None,
@@ -269,27 +339,7 @@ impl AnimationClip3D {
     /// - **Loop**: wraps with modulo (handles negative times).
     /// - **PingPong**: ping-pongs between `0` and `duration`.
     pub fn wrap_time(&self, time: f32) -> f32 {
-        if self.duration <= 0.0 {
-            return 0.0;
-        }
-
-        match self.loop_mode {
-            LoopMode::Once => time.clamp(0.0, self.duration),
-            LoopMode::Loop => {
-                let t = time % self.duration;
-                // Rust's `%` preserves sign, so fix negative results.
-                if t < 0.0 { t + self.duration } else { t }
-            }
-            LoopMode::PingPong => {
-                // Map time into [0, 2*duration) cycle, then reflect the second half.
-                let cycle = 2.0 * self.duration;
-                let mut t = time % cycle;
-                if t < 0.0 {
-                    t += cycle;
-                }
-                if t <= self.duration { t } else { cycle - t }
-            }
-        }
+        self.loop_mode.wrap(time, self.duration)
     }
 
     /// Sample all bone tracks at the given `time` and write results into
@@ -300,32 +350,29 @@ impl AnimationClip3D {
     /// and written to `output.transforms[bone_index]`. Bones without a
     /// corresponding track are left unchanged, allowing callers to pre-fill the
     /// buffer with a rest pose or a previous layer's output.
-    pub fn sample(&self, time: f32, skeleton: &Skeleton, output: &mut PoseBuffer) {
+    pub fn sample(
+        &self,
+        time: f32,
+        skeleton: &Skeleton,
+        output: &mut PoseBuffer,
+    ) -> Result<(), ClipStreamError> {
         let t = self.wrap_time(time);
+        self.tracks.resident()?.sample(t, skeleton, output);
+        Ok(())
+    }
 
-        for track in &self.tracks {
-            let idx = track.bone_index as usize;
-            if idx >= output.transforms.len() {
-                continue;
-            }
-
-            let transform = &mut output.transforms[idx];
-            let rest = skeleton.rest_pose.get(idx).copied().unwrap_or(*transform);
-            transform.translation = if track.translations.keyframes.is_empty() {
-                rest.translation
-            } else {
-                track.translations.sample(t)
-            };
-            transform.rotation = if track.rotations.keyframes.is_empty() {
-                rest.rotation
-            } else {
-                track.rotations.sample(t)
-            };
-            transform.scale = if track.scales.keyframes.is_empty() {
-                rest.scale
-            } else {
-                track.scales.sample(t)
-            };
+    pub(crate) fn validate_tracks(&self) -> Result<(), ClipStreamError> {
+        if self.magic != 0x414e_434c || self.version != 2 {
+            return Err(ClipStreamError::Invalid(
+                "unsupported animation clip header".into(),
+            ));
+        }
+        if !self.duration.is_finite() || self.duration < 0.0 {
+            return Err(ClipStreamError::Invalid("invalid clip duration".into()));
+        }
+        match &self.tracks {
+            ClipTrackStorage::Resident(tracks) => tracks.validate(),
+            ClipTrackStorage::Segmented(index) => index.validate(self.duration),
         }
     }
 }

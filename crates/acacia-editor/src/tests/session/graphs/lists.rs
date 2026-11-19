@@ -201,8 +201,12 @@ fn declared_list_schema(key: &str, default: GraphValue) -> GraphSchema {
         choices: Vec::new(),
         blank: None,
         element: None,
+        choice_source: None,
     });
     GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor("test.editor.graph").unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
@@ -235,9 +239,10 @@ fn a_list_the_node_does_not_hold_yet_edits_from_its_declared_default() {
 fn a_list_element_commits_from_its_control_text_and_undoes_as_one_step() {
     let mut fixture = list_fixture(Vec::new());
     let node = fixture.node.clone();
-    let (result, _) = fixture
-        .service
-        .set_graph_node_list_element_by_text(&node, LIST, 1, None, "9.5");
+    let (result, _) =
+        fixture
+            .service
+            .set_graph_node_list_element_by_text(&node, LIST, 1, &[], None, "9.5");
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(fixture.value(LIST), numbers(&[1.0, 9.5, 3.0]));
     assert!(fixture.service.undo().is_success());
@@ -246,7 +251,7 @@ fn a_list_element_commits_from_its_control_text_and_undoes_as_one_step() {
     let (result, _) =
         fixture
             .service
-            .set_graph_node_list_element_by_text(&node, POINTS, 0, Some(1), "6");
+            .set_graph_node_list_element_by_text(&node, POINTS, 0, &[], Some(1), "6");
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(
         fixture.value(POINTS),
@@ -255,9 +260,10 @@ fn a_list_element_commits_from_its_control_text_and_undoes_as_one_step() {
     assert!(fixture.service.undo().is_success());
     assert_eq!(fixture.bytes(), fixture.original_bytes);
 
-    let (result, _) = fixture
-        .service
-        .set_graph_node_list_element_by_text(&node, LIST, 3, None, "9.5");
+    let (result, _) =
+        fixture
+            .service
+            .set_graph_node_list_element_by_text(&node, LIST, 3, &[], None, "9.5");
     assert!(!result.is_success());
     assert_eq!(fixture.bytes(), fixture.original_bytes);
 }

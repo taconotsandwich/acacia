@@ -159,6 +159,14 @@ impl Picker {
         }
     }
 
+    fn placeholder(&self) -> &'static str {
+        match &self.target {
+            Target::Reference(field) if field.kind == "node" => "Search nodes",
+            Target::Reference(field) if field.kind != "asset" => "Search",
+            _ => "Search assets",
+        }
+    }
+
     /// Reads the width of the field that opened the picker as the snapshot
     /// carries it, the frame after the field is laid out. Returns whether it
     /// changed.
@@ -352,11 +360,7 @@ pub(super) fn publish(
         commands,
         document,
         "picker-placeholder",
-        if picker.class() == "nodes" {
-            "Search nodes"
-        } else {
-            "Search assets"
-        },
+        picker.placeholder(),
     );
     flag(
         commands,

@@ -1,6 +1,8 @@
 use super::*;
 use crate::graph::parameter::AnimationParameters;
 
+mod ownership;
+
 fn asset(_name: &str) -> AssetId {
     AssetId::new()
 }
@@ -36,7 +38,7 @@ fn animation_graph_loader_decodes_runtime_binary_shape() {
     let clip_id = AssetId::new();
     let mut bytes = Vec::new();
     bytes.extend_from_slice(ANIMATION_GRAPH_MAGIC);
-    write_u16(&mut bytes, ANIMATION_GRAPH_BINARY_V1);
+    write_u16(&mut bytes, ANIMATION_GRAPH_BINARY_VERSION);
     write_u16(&mut bytes, 0);
     write_asset(&mut bytes, AssetId::NIL);
 
@@ -54,6 +56,7 @@ fn animation_graph_loader_decodes_runtime_binary_shape() {
     write_u8(&mut bytes, 0);
     write_u32(&mut bytes, 1);
     write_asset(&mut bytes, clip_id);
+    write_u8(&mut bytes, 0);
     write_u8(&mut bytes, 1);
     write_u32(&mut bytes, 1);
 
@@ -66,6 +69,7 @@ fn animation_graph_loader_decodes_runtime_binary_shape() {
     write_f32(&mut bytes, 1.0);
 
     write_u32(&mut bytes, 2);
+    write_u32(&mut bytes, 0);
 
     let loader = AnimationGraphLoader;
     let mut ctx = LoadContext::new(graph_id);
@@ -114,9 +118,10 @@ fn compile_descriptor_builds_typed_graph() {
     let walk = AnimationNodeId(2);
     let blend = AnimationNodeId(3);
     let air = AnimationNodeId(4);
-    let state_machine = AnimationNodeId(5);
+    let playback_channel = AnimationNodeId(5);
 
     let descriptor = AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:hero"),
         parameters: vec![
             AnimationParameterDescriptor {
@@ -139,12 +144,12 @@ fn compile_descriptor_builds_typed_graph() {
         nodes: vec![
             AnimationNodeDescriptor::Clip {
                 id: idle,
-                clip_id: asset("clip:idle"),
+                clip: (asset("clip:idle")).into(),
                 speed_parameter: None,
             },
             AnimationNodeDescriptor::Clip {
                 id: walk,
-                clip_id: asset("clip:walk"),
+                clip: (asset("clip:walk")).into(),
                 speed_parameter: Some(speed),
             },
             AnimationNodeDescriptor::Blend {
@@ -155,11 +160,11 @@ fn compile_descriptor_builds_typed_graph() {
             },
             AnimationNodeDescriptor::Clip {
                 id: air,
-                clip_id: asset("clip:air"),
+                clip: (asset("clip:air")).into(),
                 speed_parameter: None,
             },
-            AnimationNodeDescriptor::StateMachine {
-                id: state_machine,
+            AnimationNodeDescriptor::PlaybackChannel {
+                id: playback_channel,
                 states: vec![
                     AnimationStateDescriptor {
                         name: "Grounded".to_string(),
@@ -172,30 +177,9 @@ fn compile_descriptor_builds_typed_graph() {
                         tags: Vec::new(),
                     },
                 ],
-                transitions: vec![
-                    AnimationTransitionDescriptor {
-                        source: AnimationTransitionSourceDescriptor::State("Grounded".to_string()),
-                        target: "Air".to_string(),
-                        condition: AnimationConditionDescriptor::Trigger { parameter: jump },
-                        duration: 0.1,
-                        priority: 0,
-                        interruptible: true,
-                    },
-                    AnimationTransitionDescriptor {
-                        source: AnimationTransitionSourceDescriptor::State("Air".to_string()),
-                        target: "Grounded".to_string(),
-                        condition: AnimationConditionDescriptor::Bool {
-                            parameter: grounded,
-                            expected: true,
-                        },
-                        duration: 0.2,
-                        priority: 0,
-                        interruptible: true,
-                    },
-                ],
             },
         ],
-        output: state_machine,
+        output: playback_channel,
     };
 
     let compiled = compile_descriptor(&descriptor).expect("compile descriptor");
@@ -213,21 +197,21 @@ fn compile_descriptor_builds_typed_graph() {
         .nodes
         .iter()
         .find_map(|node| match node {
-            GraphNode::StateMachine {
-                states,
-                transitions,
-                ..
-            } => Some((states, transitions)),
+            GraphNode::PlaybackChannel { states, .. } => Some(states),
             _ => None,
         })
-        .expect("state machine node");
-    assert_eq!(state_node.0[0].sub_graph_range, 2..3);
-    assert_eq!(state_node.1.len(), 2);
+        .expect("playback channel node");
+    // The channel precedes the nodes its states own: Grounded's idle, walk
+    // and blend, then Air's clip.
+    assert_eq!(state_node[0].pose, Some(3));
+    assert_eq!(state_node[0].nodes, 1..4);
+    assert_eq!(state_node[1].nodes, 4..5);
 }
 
 #[test]
 fn compiled_parameter_layout_seeds_authored_defaults() {
     let descriptor = AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
         parameters: vec![
             AnimationParameterDescriptor {
@@ -254,7 +238,7 @@ fn compiled_parameter_layout_seeds_authored_defaults() {
         slots: Vec::new(),
         nodes: vec![AnimationNodeDescriptor::Clip {
             id: AnimationNodeId(1),
-            clip_id: asset("clip:idle"),
+            clip: (asset("clip:idle")).into(),
             speed_parameter: None,
         }],
         output: AnimationNodeId(1),
@@ -279,6 +263,7 @@ fn compile_descriptor_allocates_look_at_state_per_chain_bone() {
     let rest_pose = AnimationNodeId(1);
     let look_at = AnimationNodeId(2);
     let descriptor = AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:look-at"),
         parameters: vec![AnimationParameterDescriptor {
             id: target,
@@ -323,6 +308,7 @@ fn compile_descriptor_rejects_parameter_kind_mismatch() {
     let b = AnimationNodeId(2);
     let blend = AnimationNodeId(3);
     let descriptor = AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
         parameters: vec![AnimationParameterDescriptor {
             id: speed,
@@ -333,12 +319,12 @@ fn compile_descriptor_rejects_parameter_kind_mismatch() {
         nodes: vec![
             AnimationNodeDescriptor::Clip {
                 id: a,
-                clip_id: asset("clip:a"),
+                clip: (asset("clip:a")).into(),
                 speed_parameter: None,
             },
             AnimationNodeDescriptor::Clip {
                 id: b,
-                clip_id: asset("clip:b"),
+                clip: (asset("clip:b")).into(),
                 speed_parameter: None,
             },
             AnimationNodeDescriptor::Blend {

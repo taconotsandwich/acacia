@@ -1,3 +1,29 @@
+/// One editable field of a timeline track, clip or marker. `choices` is what the
+/// panel's next-choice button walks; a field without any is typed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimelineFieldView {
+    pub key: String,
+    pub label: String,
+    pub value: String,
+    pub choices: Vec<String>,
+}
+
+/// One key of a timeline clip's curve, at clip-local `time`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimelineKeyView {
+    pub time: f64,
+    pub value: String,
+}
+
+/// One event marker on the timeline's ruler.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimelineMarkerView {
+    pub id: String,
+    pub type_name: String,
+    pub time: f64,
+    pub fields: Vec<TimelineFieldView>,
+}
+
 /// One track of the selected timeline, for the read-only Timeline panel. Mirrors
 /// a `[[tracks]]` table in the timeline `.acaciadata` document.
 #[derive(Clone, Debug, PartialEq)]
@@ -18,6 +44,7 @@ pub struct TimelineTrackView {
     pub muted: bool,
     pub locked: bool,
     pub clip_count: usize,
+    pub fields: Vec<TimelineFieldView>,
 }
 
 /// One clip on a timeline track, positioned on its lane by `[start, start +
@@ -28,6 +55,14 @@ pub struct TimelineClipView {
     pub track_id: String,
     pub start: f64,
     pub duration: f64,
+    pub fields: Vec<TimelineFieldView>,
+    /// In time order. Key times run from 0 at the clip's start at its `speed`.
+    pub keys: Vec<TimelineKeyView>,
+    /// Whether its clips hold keys at all.
+    pub curve: bool,
+    /// Whether the keys hold a value that can only step.
+    pub discrete: bool,
+    pub speed: f64,
 }
 
 /// The selected timeline context parsed for the Timeline panel. `None` in
@@ -51,6 +86,14 @@ pub struct TimelinePanelView {
     pub duration: f32,
     pub tracks: Vec<TimelineTrackView>,
     pub clips: Vec<TimelineClipView>,
+    pub markers: Vec<TimelineMarkerView>,
+}
+
+/// The time an open scrub preview shows its timeline at.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimelinePreviewSnapshot {
+    pub asset_id: String,
+    pub time: f32,
 }
 
 /// One key in an animation lane. Time values are seconds in the selected clip.
@@ -63,9 +106,14 @@ pub struct AnimationKeyView {
     pub source: String,
     pub time: f32,
     pub duration: f32,
+    /// What keeps this key from playing, empty when nothing does.
+    pub problem: String,
+    /// The sprite asset a sprite clip frame resolves to, empty when it resolves
+    /// to none.
+    pub sprite_asset: String,
 }
 
-/// One editable/readable animation property lane. 2D sprite clips expose
+/// One editable/readable animation property lane. Sprite clips expose
 /// `SpriteRenderer/Sprite`; 3D clips expose authored bone, morph, and
 /// root-motion curve lanes when those curves exist in the clip source.
 #[derive(Clone, Debug, PartialEq)]
@@ -76,12 +124,29 @@ pub struct AnimationLaneView {
     pub name: String,
     pub value_kind: String,
     pub summary: String,
+    /// How the lane's curve runs between keys. Empty for a lane with no curve.
+    pub interpolation: String,
     pub keys: Vec<AnimationKeyView>,
+}
+
+/// What the selected 3D clip's keys answer to, when that is not simply its own
+/// document. See `project::animation::imported` for the policy.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClipSourceView {
+    pub status: String,
+    pub action: ClipSourceAction,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipSourceAction {
+    None,
+    MakeEditableCopy,
+    RefreshFromSource,
 }
 
 /// The selected animation context parsed for the Animation panel. `None` in
 /// [`super::EditorState::snapshot`]; the session snapshot populates it from
-/// selected `AnimationClip2D`/`AnimationClip3D` assets or from an explicit
+/// selected `SpriteAnimationClip`/`AnimationClip3D` assets or from an explicit
 /// animator component binding on the selected world node.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AnimationPanelView {
@@ -94,13 +159,36 @@ pub struct AnimationPanelView {
     pub duration: f32,
     pub frame_duration: f32,
     pub sample_rate: f32,
-    /// Exact `AnimationClip2D` traversal count as authored; empty for other
+    /// Exact `SpriteAnimationClip` traversal count as authored; empty for other
     /// clip types. `0` means indefinite playback.
     pub repeat_count: String,
-    /// `AnimationClip3D` loop mode; empty for 2D clips.
+    /// `AnimationClip3D` loop mode; empty for sprite clips.
     pub loop_mode: String,
     pub direction: String,
     pub lanes: Vec<AnimationLaneView>,
+    /// Why the clip would not import or play as authored, most specific first.
+    pub problems: Vec<String>,
+}
+
+/// The preview of the clip the Animation panel shows, evaluated by the runtime's
+/// own animator. `None` in the snapshot unless a sprite clip is open in a showing
+/// panel.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AnimationPreviewView {
+    pub asset_id: String,
+    /// Whether the clip's timing can play at all; `problem` says why not.
+    pub playable: bool,
+    pub playing: bool,
+    pub speed: f32,
+    /// The animator's playback time in seconds.
+    pub time: f32,
+    /// The frame the animator resolved.
+    pub frame: Option<usize>,
+    pub frame_label: String,
+    /// The sprite asset that frame shows, empty when it resolves to none.
+    pub frame_asset: String,
+    pub total_label: String,
+    pub problem: String,
 }
 
 /// One transform value a timeline produces at a scrub time, ready to overlay
@@ -116,6 +204,15 @@ pub enum TimelineSampleValue {
     Rotation([f32; 4]),
     /// Local scale `[x, y, z]` (a `TransformScale` track).
     Scale([f32; 3]),
+    /// Local 2D position `[x, y]` (a `Transform2DPosition` track).
+    Position2D([f32; 2]),
+    /// Local 2D rotation in radians (a `Transform2DRotation` track).
+    Rotation2D(f32),
+    /// Local 2D scale `[x, y]` (a `Transform2DScale` track).
+    Scale2D([f32; 2]),
+    /// Whether the node is enabled (an `Activation` track, or a `Control` track
+    /// enabling an entity).
+    Enabled(bool),
 }
 
 /// A single timeline-sampled edit: the value a track contributes to its bound

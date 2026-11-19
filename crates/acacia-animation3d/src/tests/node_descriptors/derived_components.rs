@@ -5,10 +5,11 @@ use acacia_ecs::World;
 use acacia_node::{NodeComponent, NodeComponentDescriptor};
 
 use crate::graph::parameter::ParameterLayout;
+use crate::lod_mode::AnimationLodMode;
 use crate::montage::{BlendCurve, BlendParams, Montage};
 use crate::root_motion::RootMotionMode;
 
-const ANIMATOR_KEYS: [&str; 3] = ["Graph", "Speed", "LodLevel"];
+const ANIMATOR_KEYS: [&str; 5] = ["Graph", "Speed", "LodMode", "LodLevel", "UpdateMode"];
 const POSE_OUTPUT_KEYS: [&str; 1] = ["BoneCount"];
 const SKINNING_DATA_KEYS: [&str; 1] = ["BoneCount"];
 const MORPH_WEIGHTS_KEYS: [&str; 1] = ["Weights"];
@@ -53,14 +54,14 @@ fn assert_fresh_animator(animator: &Animator3D, graph: AssetId, speed: f32, lod_
         animator
             .graph_instance
             .runtime
-            .state_machine_transition_poses
+            .channel_fade_poses
             .is_empty()
     );
     assert!(
         animator
             .graph_instance
             .runtime
-            .state_machine_transition_deltas
+            .channel_fade_deltas
             .is_empty()
     );
     assert!(
@@ -110,7 +111,7 @@ fn empty_montage() -> Montage {
         blend_out: blend,
         blend_out_trigger: 0.0,
         root_motion: false,
-        tags: Vec::new(),
+        interruption: Default::default(),
     }
 }
 
@@ -124,7 +125,9 @@ fn default_animator_value() -> Value {
     let mut table = Table::new();
     table.insert("Graph".to_string(), Value::String(AssetId::NIL.to_string()));
     table.insert("Speed".to_string(), Value::Float(1.0));
+    table.insert("LodMode".to_string(), Value::String("View".to_string()));
     table.insert("LodLevel".to_string(), Value::Integer(0));
+    table.insert("UpdateMode".to_string(), Value::String("Frame".to_string()));
     Value::Table(table)
 }
 
@@ -164,7 +167,9 @@ fn animator3d_round_trips_the_complete_on_disk_table() {
     let mut authored = Table::new();
     authored.insert("Graph".to_string(), Value::String(graph.to_string()));
     authored.insert("Speed".to_string(), Value::Float(0.5));
+    authored.insert("LodMode".to_string(), Value::String("Manual".to_string()));
     authored.insert("LodLevel".to_string(), Value::Integer(2));
+    authored.insert("UpdateMode".to_string(), Value::String("Fixed".to_string()));
     assert_exact_keys(&authored, &ANIMATOR_KEYS);
 
     let entity = world.spawn();
@@ -176,10 +181,18 @@ fn animator3d_round_trips_the_complete_on_disk_table() {
         0.5,
         2,
     );
+    assert_eq!(
+        world.get_component::<Animator3D>(entity).unwrap().lod_mode,
+        AnimationLodMode::Manual
+    );
     let handle = world
         .get_component_mut::<Animator3D>(entity)
         .unwrap()
-        .play_montage(&empty_montage(), AssetId::NIL, 1.0);
+        .play_montage(
+            &empty_montage(),
+            AssetId::NIL,
+            crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
+        );
     assert_eq!(handle.id(), 1);
 
     let encoded = encoded_table(descriptor, &world, entity);

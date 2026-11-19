@@ -126,6 +126,7 @@ warnings-runtime:
     @cargo clippy \
         -p acacia \
         -p acacia-acceptance-native-script-probe \
+        -p acacia-acl \
         -p acacia-animation2d \
         -p acacia-animation3d \
         -p acacia-api-desc \
@@ -388,6 +389,7 @@ warnings-editor:
         -p acacia-play-child \
         -p acacia-terrain-editor \
         -p acacia-tilemap-editor \
+        -p acacia-animation-inspection \
         -p acacia-behavior-inspection \
         --all-targets --locked \
         --features acacia-editor-runtime/editor-package-acacia-rendering \

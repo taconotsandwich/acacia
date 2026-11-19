@@ -4,7 +4,8 @@ use std::collections::HashSet;
 
 use crate::graph::eval::GraphInstance;
 use crate::graph::node::{
-    AnimationGraph, GraphNode, LOOK_AT_BONE_STATE_BYTES, STATE_MACHINE_STATE_BYTES,
+    AnimationGraph, FOOT_PLACEMENT_STATE_BYTES, GraphNode, INERTIALIZE_STATE_BYTES,
+    LOOK_AT_BONE_STATE_BYTES, MOTION_MATCH_STATE_BYTES, PLAYBACK_CHANNEL_STATE_BYTES,
 };
 
 /// Transfer state from an old graph instance to a new one.
@@ -111,8 +112,7 @@ fn copy_node_state(
         ) => {
             for new_entry in new_entries {
                 let Some(old_entry) = old_entries.iter().find(|old_entry| {
-                    old_entry.clip_id == new_entry.clip_id
-                        && old_entry.position == new_entry.position
+                    old_entry.clip == new_entry.clip && old_entry.position == new_entry.position
                 }) else {
                     continue;
                 };
@@ -137,8 +137,7 @@ fn copy_node_state(
         ) => {
             for new_entry in new_entries {
                 let Some(old_entry) = old_entries.iter().find(|old_entry| {
-                    old_entry.clip_id == new_entry.clip_id
-                        && old_entry.position == new_entry.position
+                    old_entry.clip == new_entry.clip && old_entry.position == new_entry.position
                 }) else {
                     continue;
                 };
@@ -152,11 +151,11 @@ fn copy_node_state(
             }
         }
         (
-            GraphNode::StateMachine {
+            GraphNode::PlaybackChannel {
                 state_offset: old_offset,
                 ..
             },
-            GraphNode::StateMachine {
+            GraphNode::PlaybackChannel {
                 state_offset: new_offset,
                 ..
             },
@@ -165,7 +164,7 @@ fn copy_node_state(
             new_state,
             *old_offset,
             *new_offset,
-            STATE_MACHINE_STATE_BYTES,
+            PLAYBACK_CHANNEL_STATE_BYTES,
         ),
         (
             GraphNode::MotionMatch {
@@ -176,7 +175,13 @@ fn copy_node_state(
                 state_offset: new_offset,
                 ..
             },
-        ) => copy_state_range(old_state, new_state, *old_offset, *new_offset, 16),
+        ) => copy_state_range(
+            old_state,
+            new_state,
+            *old_offset,
+            *new_offset,
+            MOTION_MATCH_STATE_BYTES,
+        ),
         (
             GraphNode::Inertialize {
                 state_offset: old_offset,
@@ -186,7 +191,13 @@ fn copy_node_state(
                 state_offset: new_offset,
                 ..
             },
-        ) => copy_state_range(old_state, new_state, *old_offset, *new_offset, 64),
+        ) => copy_state_range(
+            old_state,
+            new_state,
+            *old_offset,
+            *new_offset,
+            INERTIALIZE_STATE_BYTES,
+        ),
         (
             GraphNode::FootPlacement {
                 state_offset: old_offset,
@@ -196,7 +207,13 @@ fn copy_node_state(
                 state_offset: new_offset,
                 ..
             },
-        ) => copy_state_range(old_state, new_state, *old_offset, *new_offset, 32),
+        ) => copy_state_range(
+            old_state,
+            new_state,
+            *old_offset,
+            *new_offset,
+            FOOT_PLACEMENT_STATE_BYTES,
+        ),
         (
             GraphNode::LookAt {
                 config: old_config,
@@ -276,11 +293,13 @@ fn copy_node_runtime(
                 .insert(*new_offset, state);
         }
     } else if let (
-        GraphNode::StateMachine {
+        GraphNode::PlaybackChannel {
+            id: old_id,
             state_offset: old_offset,
             ..
         },
-        GraphNode::StateMachine {
+        GraphNode::PlaybackChannel {
+            id: new_id,
             state_offset: new_offset,
             ..
         },
@@ -288,25 +307,31 @@ fn copy_node_runtime(
     {
         if let Some(pose) = old_instance
             .runtime
-            .state_machine_transition_poses
+            .channel_fade_poses
             .get(old_offset)
             .cloned()
         {
             new_instance
                 .runtime
-                .state_machine_transition_poses
+                .channel_fade_poses
                 .insert(*new_offset, pose);
         }
         if let Some(delta) = old_instance
             .runtime
-            .state_machine_transition_deltas
+            .channel_fade_deltas
             .get(old_offset)
             .copied()
         {
             new_instance
                 .runtime
-                .state_machine_transition_deltas
+                .channel_fade_deltas
                 .insert(*new_offset, delta);
+        }
+        if let Some(channel) = old_instance.runtime.playback_channels.get(old_id).cloned() {
+            new_instance
+                .runtime
+                .playback_channels
+                .insert(*new_id, channel);
         }
     }
 }

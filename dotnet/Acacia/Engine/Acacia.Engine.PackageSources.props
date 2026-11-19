@@ -244,20 +244,53 @@
     <Compile Include="ZoneProfile.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))))">
-    <Compile Include="Animation2D/AnimationClip2D.cs" />
+    <Compile Include="Animation2D/Animator2D.Playback.cs" />
     <Compile Include="Animation2D/Animator2D.cs" />
+    <Compile Include="Animation2D/SpriteAnimationClip.cs" />
+    <Compile Include="Animation2D/SpritePlayback.cs" />
     <Compile Include="Enablement/Animator2D.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
     <Compile Include="Animation/AnimationCurve.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
+    <Compile Include="Animation/Playback.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+    <Compile Include="Animation/Tasks/AnimationTaskBlackboard.cs" />
+    <Compile Include="Animation/Tasks/AnimationTaskTypes.cs" />
+    <Compile Include="Animation/Tasks/PlaybackTasks.cs" />
+    <Compile Include="Animation/Tasks/TaskPlayback.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+    <Compile Include="Animation2D/Tasks/SpriteTasks.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+    <Compile Include="Animation3D/Tasks/PoseObserveTasks.cs" />
+    <Compile Include="Animation3D/Tasks/PoseParameterTasks.cs" />
+    <Compile Include="Animation3D/Tasks/PosePlaybackTasks.cs" />
+    <Compile Include="Animation3D/Tasks/PoseTaskChoices.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
+    <Compile Include="Animation3D/AnimationClip3D.cs" />
+    <Compile Include="Animation3D/AnimationClipSource.cs" />
     <Compile Include="Animation3D/AnimationGraph.Binary.cs" />
     <Compile Include="Animation3D/AnimationGraph.BuildersAndAssets.cs" />
     <Compile Include="Animation3D/AnimationGraph.Runtime.cs" />
     <Compile Include="Animation3D/AnimationGraph.cs" />
     <Compile Include="Animation3D/Animator3D.Graph.cs" />
+    <Compile Include="Animation3D/AnimationRuntime.cs" />
+    <Compile Include="Animation3D/AnimationCheckpoint.cs" />
+    <Compile Include="Animation3D/Animator3D.Diagnostics.cs" />
+    <Compile Include="Animation3D/AnimatorDiagnosticsSnapshot.cs" />
+    <Compile Include="Animation3D/Animator3D.Lod.cs" />
+    <Compile Include="Animation3D/Animator3D.Ragdoll.cs" />
+    <Compile Include="Animation3D/Animator3D.Timing.cs" />
     <Compile Include="Animation3D/Animator3D.cs" />
     <Compile Include="Enablement/Animator3D.g.cs" />
-    <Compile Include="Animation3D/MontageHandle.cs" />
+    <Compile Include="Animation3D/AnimationPlayback.cs" />
+    <Compile Include="Animation3D/Animator3D.Playback.cs" />
+    <Compile Include="Animation3D/MontageAsset.cs" />
     <Compile Include="Animation3D/RootMotionMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
@@ -333,7 +366,6 @@
     <Compile Include="Gameplay/AgentBrain.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS'))))">
-    <Compile Include="Cameras/AnimationCurve.cs" />
     <Compile Include="Cameras/CameraChannel.cs" />
     <Compile Include="Cameras/CinemachineGuards.cs" />
   </ItemGroup>
@@ -722,7 +754,9 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
     <Compile Include="Timeline/AnimationOverrideBinder.cs" />
+    <Compile Include="Timeline/AnimationPropertyAttribute.cs" />
     <Compile Include="Timeline/AudioTrackBinder.cs" />
+    <Compile Include="Timeline/CallbackFailures.cs" />
     <Compile Include="Timeline/ClipExtrapolation.cs" />
     <Compile Include="Timeline/Generated/TimelineValidator.g.cs" />
     <Compile Include="Timeline/Generated/TrackBinders.g.cs" />
@@ -735,17 +769,31 @@
     <Compile Include="Timeline/TimelineAdvancedBinders.cs" />
     <Compile Include="Timeline/TimelineAdvancedClips.cs" />
     <Compile Include="Timeline/TimelineAnimationOverrideClip.cs" />
-    <Compile Include="Timeline/TimelineAsset.cs" />
+    <Compile Include="Timeline/TimelineDefinition.cs" />
     <Compile Include="Timeline/TimelineAudioClip.cs" />
     <Compile Include="Timeline/TimelineBindingSet.cs" />
+    <Compile Include="Timeline/TimelineCheckpoint.cs" />
+    <Compile Include="Timeline/TimelineCheckpoint.Replay.cs" />
+    <Compile Include="Timeline/ActivationBinder.Checkpoints.cs" />
+    <Compile Include="Timeline/ControlTrackBinder.Checkpoints.cs" />
+    <Compile Include="Timeline/AudioTrackBinder.Checkpoints.cs" />
+    <Compile Include="Timeline/AnimationOverrideBinder.Checkpoints.cs" />
+    <Compile Include="Timeline/TimelinePlayer.Checkpoints.cs" />
+    <Compile Include="Timeline/TimelineBlendCoordinator.Checkpoints.cs" />
+    <Compile Include="Timeline/TimelineBlendCoordinator.Ownership.cs" />
     <Compile Include="Timeline/TimelineBlendCoordinator.cs" />
     <Compile Include="Timeline/TimelineClip.cs" />
     <Compile Include="Timeline/TimelineClipBuilderRegistry.cs" />
     <Compile Include="Timeline/TimelineCurveClip.cs" />
+    <Compile Include="Timeline/TimelineAsset.cs" />
     <Compile Include="Timeline/TimelineIds.cs" />
+    <Compile Include="Timeline/TimelineKeyReader.cs" />
     <Compile Include="Timeline/TimelineMarker.cs" />
     <Compile Include="Timeline/TimelineMethodCallClip.cs" />
+    <Compile Include="Timeline/TimelinePlayer.Authoring.cs" />
+    <Compile Include="Timeline/TimelinePlayer.ClipLifecycle.cs" />
     <Compile Include="Timeline/TimelinePlayer.Controls.cs" />
+    <Compile Include="Timeline/TimelinePlayer.PropertyOwnership.cs" />
     <Compile Include="Timeline/TimelinePlayer.cs" />
     <Compile Include="Timeline/TimelineRegistry.cs" />
     <Compile Include="Timeline/TimelineSampler.cs" />
@@ -754,6 +802,7 @@
     <Compile Include="Timeline/TimelineTomlReaders.cs" />
     <Compile Include="Timeline/TimelineTomlText.cs" />
     <Compile Include="Timeline/TimelineTrack.cs" />
+    <Compile Include="Timeline/TimelineValidator.Clips.cs" />
     <Compile Include="Timeline/TimelineValidator.cs" />
     <Compile Include="Timeline/TrackGroup.cs" />
     <Compile Include="Timeline/TrackTypeId.cs" />

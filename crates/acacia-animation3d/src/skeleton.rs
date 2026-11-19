@@ -3,6 +3,11 @@ use serde::{Deserialize, Serialize};
 
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
+mod lod;
+pub use lod::{BoneLodError, SkeletonLod};
+mod validation;
+pub use validation::SkeletonError;
+
 // ---------------------------------------------------------------------------
 // BoneTransform
 // ---------------------------------------------------------------------------
@@ -44,12 +49,8 @@ impl BoneTransform {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoneLodLevel {
-    /// Bone indices required at this LOD level.
+    /// Bone indices required at this LOD level. Ancestors are retained automatically.
     pub required_bones: Vec<u16>,
-    /// Compacted bone indices (maps LOD-local index to full skeleton index).
-    pub compact_index: Vec<u16>,
-    /// Parent indices in the compacted space (-1 for root).
-    pub compact_parents: Vec<i16>,
 }
 
 // ---------------------------------------------------------------------------
@@ -64,6 +65,7 @@ pub struct Skeleton {
     pub rest_pose: Vec<BoneTransform>,
     pub inverse_bind_matrices: Vec<Mat4>,
     pub bone_count: u16,
+    /// Reduced levels, selected by Animator3D levels 1..=len. Level 0 is full detail.
     pub bone_lods: Vec<BoneLodLevel>,
 }
 
@@ -78,7 +80,12 @@ impl AssetLoader for SkeletonLoader {
     type Asset = Skeleton;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Skeleton, AssetError> {
-        crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
+        let skeleton: Skeleton = crate::asset_codec::decode(bytes)
+            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        skeleton
+            .validate()
+            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        Ok(skeleton)
     }
 
     fn extensions(&self) -> &[&str] {
@@ -120,7 +127,7 @@ impl Skeleton {
     /// than its own index, ensuring a valid topological ordering.
     pub fn validate_parent_ordering(&self) -> bool {
         for (i, &parent) in self.parent_indices.iter().enumerate() {
-            if parent >= 0 && parent as usize >= i {
+            if parent < -1 || (parent >= 0 && parent as usize >= i) {
                 return false;
             }
         }

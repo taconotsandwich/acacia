@@ -265,6 +265,15 @@ impl RenderCoordinator {
         self.state_mut().viewport.orbit_view(dx, dy);
     }
 
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
+    pub fn orbit_asset_preview(&self, dx: f32, dy: f32) {
+        self.state_mut().asset_preview.orbit_view(dx, dy);
+        self.request_asset_preview(VIEWPORT_SINGLE_FRAME_REQUEST);
+    }
+
     pub fn pan_viewport(&self, dx: f32, dy: f32) {
         self.state_mut().viewport.pan_view(dx, dy);
     }
@@ -285,6 +294,16 @@ impl RenderCoordinator {
     /// of the world viewport.
     pub fn viewport_ray(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {
         self.state().viewport.ray_at(x, y)
+    }
+
+    /// The world ray through render-buffer pixel `(x, y)` of the asset preview.
+    pub fn asset_preview_ray(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {
+        self.state().asset_preview.ray_at(x, y)
+    }
+
+    /// The render-buffer pixel of the asset preview a world point draws at.
+    pub fn asset_preview_screen_point(&self, world: [f32; 3]) -> Option<[i32; 2]> {
+        self.state().asset_preview.screen_point(world)
     }
 
     /// Whether the world viewport has a frame to draw.

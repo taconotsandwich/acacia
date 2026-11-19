@@ -1,0 +1,21 @@
+[package]
+name = "acacia-animation-inspection"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Animation's side of inspection in a running Play session, for skeletal and
+# sprite animators alike. It stands apart from the animation crates because the
+# play runtime the providers plug into depends on them.
+
+[dependencies]
+acacia-animation2d = { path = "../acacia-animation2d" }
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"] }
+acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime" }
+linkme.workspace = true
+uuid.workspace = true

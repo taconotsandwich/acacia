@@ -1,16 +1,21 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
-/// AcaciaScript that drives a <see cref="TimelineAsset"/> on its owning entity. Holds all
-/// per-entity playback state (current time, fired-marker set, fired-method-call set) and
-/// invokes resolved <see cref="ITrackBinder"/>s through <see cref="TimelineSampler"/> each
-/// frame. Sole runtime entry point for timeline evaluation.
+/// AcaciaScript that drives a <see cref="TimelineDefinition"/> on its owning entity. Holds all
+/// per-entity playback state (current time, fired-marker set, fired-method-call set, entered-clip
+/// set, and one <see cref="ITrackBinder"/> per track) and invokes those binders through
+/// <see cref="TimelineSampler"/> each frame. Sole runtime entry point for timeline evaluation.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The per-frame logic is exposed as an internal <c>Tick(float deltaTime)</c> seam so unit
 /// tests can drive playback with synthetic deltas without standing up the engine. The
 /// engine's IUpdate hook is a thin shell over <c>Tick</c>.
+/// </para>
+/// <para>
+/// Every clip the player enters gets exactly one exit: when the head leaves it, or when the
+/// player stops, finishes, is disabled or destroyed, or replaces its timeline. A callback that
+/// throws does not stop the others; the player commits its state first and then rethrows.
 /// </para>
 /// <para>
 /// Spec: the design notes sections 8.1, 8.2, 8.3, 8.5, 9.1.
@@ -22,26 +27,28 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     private readonly HashSet<int> _firedMarkers = new();
     private readonly HashSet<long> _firedMethodCallClips = new();
     private readonly Dictionary<MarkerTypeId, ITimelineMarkerHandler> _markerHandlers = new();
+    private ITrackBinder?[] _binders = Array.Empty<ITrackBinder?>();
 
     private float _currentTime;
     private float _previousTime;
+    [SerializeField]
     private float _speed = 1f;
+    [SerializeField]
     private float _weight = 1f;
-    private bool _includeLifecycleStartBoundary;
+    [SerializeField]
+    private WrapMode _wrapMode = WrapMode.Once;
+    [SerializeField]
+    private float _initialTime = 0f;
     /// <summary>Playback direction for PingPong mode. +1 forward, -1 backward.</summary>
     private int _direction = 1;
 
-    // -----------------------------------------------------------------
-    // Serialized fields
-    // -----------------------------------------------------------------
-
-    private TimelineAsset? _timeline;
+    private TimelineDefinition? _timeline;
 
     /// <summary>
     /// The timeline asset this player drives. Assign with <see cref="SetTimeline"/> so the
     /// required runtime binding set is supplied at the same time.
     /// </summary>
-    public TimelineAsset? Timeline
+    public TimelineDefinition? Timeline
     {
         get => _timeline;
         private set => _timeline = value;
@@ -50,22 +57,69 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// <summary>Runtime values assigned to the timeline's authored binding slots.</summary>
     public TimelineBindingSet? Bindings { get; private set; }
 
-    /// <summary>Assign the reusable timeline asset and the runtime binding values used to play it.</summary>
-    public void SetTimeline(TimelineAsset asset, TimelineBindingSet bindings)
+    /// <summary>
+    /// Binders this player created for the assigned timeline, indexed like
+    /// <see cref="TimelineDefinition.Tracks"/>. Null entries mark track types with no registered binder.
+    /// </summary>
+    internal IReadOnlyList<ITrackBinder?> Binders => _binders;
+
+    /// <summary>
+    /// Assign the reusable timeline asset and the runtime binding values used to play it. The
+    /// player creates its own binder for every track, so players sharing one asset never share
+    /// binder state. Binders start loading the assets their tracks reference here. The binders
+    /// this call replaces exit their entered clips, the player releases every property it drives,
+    /// and then the binders release their assets; the new timeline's clips at the playback head
+    /// enter on the next <see cref="Tick"/>.
+    /// </summary>
+    public void SetTimeline(TimelineDefinition asset, TimelineBindingSet bindings)
+    {
+        var failures = new CallbackFailures();
+        AssignTimeline(asset, bindings, retainAuthoredSource: false, ref failures);
+        failures.ThrowIfAny();
+    }
+
+    private void AssignTimeline(
+        TimelineDefinition asset, TimelineBindingSet bindings, bool retainAuthoredSource,
+        ref CallbackFailures failures)
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(bindings);
+        if (IsReplaying) throw new InvalidOperationException("Cannot replace a timeline during checkpoint replay.");
 
+        var binders = TimelineRegistry.CreateBinders(asset);
+        // Load before releasing the replaced binders so an asset both timelines use stays loaded.
+        for (int i = 0; i < binders.Length; i++)
+        {
+            if (binders[i] is ITrackAssetOwner owner)
+                owner.LoadAssets(asset.Tracks[i]);
+        }
+        ExitAllClips(ref failures);
+        ReleaseAllProperties(ref failures);
+        ReleaseBinderAssets();
         Timeline = asset;
         Bindings = bindings;
-        ResolveBinders(asset);
+        _binders = binders;
+        _trackMuted = new bool[asset.Tracks.Count];
+        if (!retainAuthoredSource) ReleaseAuthoredSource();
         ResolveMarkerHandlers(asset, _markerHandlers);
+        _reconcilePending = true;
     }
 
-    /// <summary>Validate the assigned asset and binding set. Returns errors when either is absent.</summary>
+    /// <summary>Release the assets the current binders hold.</summary>
+    private void ReleaseBinderAssets()
+    {
+        foreach (var binder in _binders)
+        {
+            if (binder is ITrackAssetOwner owner)
+                owner.ReleaseAssets();
+        }
+    }
+
+    /// <summary>Validate the assigned asset and binding set. Returns an error when none is assigned.</summary>
     public IReadOnlyList<TimelineValidationDiagnostic> Validate()
     {
-        if (Timeline is null)
+        // SetTimeline assigns both together and rejects a null binding set.
+        if (Timeline is not { } timeline || Bindings is not { } bindings)
         {
             return new[]
             {
@@ -76,32 +130,20 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             };
         }
 
-        return Bindings is null
-            ? TimelineValidator.Validate(Timeline)
-            : TimelineValidator.Validate(Timeline, Bindings);
+        return TimelineValidator.Validate(timeline, bindings, _binders);
     }
 
     /// <summary>Validate the assigned timeline and throw when any error is present.</summary>
     public void ValidateOrThrow()
     {
         var diagnostics = Validate();
-        var error = diagnostics.FirstOrDefault(static d => d.Severity == TimelineDiagnosticSeverity.Error);
-        if (error.Severity == TimelineDiagnosticSeverity.Error)
-            throw new InvalidOperationException(error.Message);
-    }
-
-    private static void ResolveBinders(TimelineAsset asset)
-    {
-        foreach (var track in asset.Tracks)
-        {
-            if (track.Binder is not null) continue;
-            if (TimelineRegistry.TryCreate(track.TypeId, out var binder) && binder is not null)
-                track.Binder = binder;
-        }
+        foreach (var diagnostic in diagnostics)
+            if (diagnostic.Severity == TimelineDiagnosticSeverity.Error)
+                throw new InvalidOperationException(diagnostic.Message);
     }
 
     private static void ResolveMarkerHandlers(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         Dictionary<MarkerTypeId, ITimelineMarkerHandler> handlers)
     {
         handlers.Clear();
@@ -113,11 +155,12 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         }
     }
 
-    /// <summary>If true, calls <see cref="Play"/> automatically when the script first starts.</summary>
-    public bool PlayOnStart { get; set; }
-
     /// <summary>How playback wraps at the end of the timeline.</summary>
-    public WrapMode WrapMode { get; set; } = WrapMode.Once;
+    public WrapMode WrapMode
+    {
+        get => _wrapMode;
+        set => _wrapMode = value;
+    }
 
     /// <summary>Global speed multiplier applied to every <see cref="Update"/>'s delta time.</summary>
     public float Speed
@@ -127,7 +170,11 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     }
 
     /// <summary>Time offset at which playback begins when <see cref="Play"/> is called.</summary>
-    public float InitialTime { get; set; }
+    public float InitialTime
+    {
+        get => _initialTime;
+        set => _initialTime = value;
+    }
 
     /// <summary>
     /// Blend weight contributed by this player when multiple players drive the same property.
@@ -169,14 +216,16 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     // Lifecycle
     // -----------------------------------------------------------------
 
-    /// <summary>Implements <see cref="IStart"/>. Honors <see cref="PlayOnStart"/>.</summary>
-    public void Start()
-    {
-        if (PlayOnStart) Play();
-    }
-
     /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="Tick"/>.</summary>
-    public void Update() => Tick(Time.DeltaTime);
+    public void Update()
+    {
+        if (State == PlaybackState.Playing && Entity.Inner.Bits != 0 && !IsAlive)
+        {
+            Stop();
+            return;
+        }
+        Tick(Time.DeltaTime);
+    }
 
     /// <summary>
     /// Implements <see cref="ILateUpdate"/>. Triggers the blend coordinator's flush so weighted
@@ -191,67 +240,87 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// </summary>
     internal void Tick(float deltaTime)
     {
-        if (State != PlaybackState.Playing) return;
+        if (_ticking) throw new InvalidOperationException("Timeline tick cannot reenter.");
+        _ticking = true;
+        try { TickCore(deltaTime); }
+        finally { _ticking = false; }
+    }
 
-        // Spec 8.5: stop cleanly if the owning entity is gone. Only check when an entity is
-        // actually assigned (bits != 0). The base AcaciaScript follows the same pattern for
-        // its Enabled setter; without the guard, unit tests that exercise the playback math
-        // without standing up the engine would hit an FFI entrypoint that does not exist.
-        if (Entity.Inner.Bits != 0 && !IsAlive)
-        {
-            State = PlaybackState.Stopped;
-            return;
-        }
+    private void TickCore(float deltaTime)
+    {
+        RefreshAuthoredTimeline();
+        if (State != PlaybackState.Playing) return;
 
         if (Timeline is null) return;
 
         float effectiveDelta = deltaTime * _speed * _direction;
+        var failures = new CallbackFailures();
         float newTime;
         bool finished = false;
 
         switch (WrapMode)
         {
             case WrapMode.Once:
-                newTime = AdvanceOnce(effectiveDelta, out finished);
+                newTime = AdvanceOnce(effectiveDelta, out finished, ref failures);
                 break;
 
             case WrapMode.Loop:
-                newTime = AdvanceLoop(effectiveDelta);
+                newTime = AdvanceLoop(effectiveDelta, ref failures);
                 break;
 
             case WrapMode.PingPong:
-                newTime = AdvancePingPong(effectiveDelta);
+                newTime = AdvancePingPong(effectiveDelta, ref failures);
                 break;
 
             default:
-                throw new ArgumentOutOfRangeException(
+                failures.Add(new ArgumentOutOfRangeException(
                     nameof(WrapMode),
                     WrapMode,
-                    "Unsupported timeline wrap mode.");
+                    "Unsupported timeline wrap mode."));
+                Stop(ref failures);
+                failures.ThrowIfAny();
+                return;
         }
 
-        EvaluateValueTracks(newTime);
+        EvaluateValueTracks(newTime, ref failures);
 
         _previousTime = _currentTime;
         _currentTime = newTime;
-        _includeLifecycleStartBoundary = false;
 
-        if (finished)
+        // A finished timeline holds only properties still contributing at its endpoint.
+        if (State == PlaybackState.Stopped) ReleaseAllProperties(ref failures);
+        else
         {
-            State = PlaybackState.Stopped;
-            OnFinished?.Invoke();
+            if (finished) HoldEndingProperties(newTime, ref failures);
+            ReleaseUnclaimedProperties(ref failures);
         }
+        if (finished) State = PlaybackState.Stopped;
+        // Also covers a callback that stopped the player during this tick.
+        if (State == PlaybackState.Stopped) ExitAllClips(ref failures);
+        if (finished && !SuppressReplayEvents)
+        {
+            try
+            {
+                OnFinished?.Invoke();
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
+            }
+        }
+        failures.ThrowIfAny();
     }
 
-    private void ProcessAllCrossings(float prev, float curr, bool includeLifecycleStartBoundary = false)
+    private void ProcessAllCrossings(float prev, float curr, ref CallbackFailures failures)
     {
-        ProcessMarkerCrossings(prev, curr);
-        ProcessMethodCallClipCrossings(prev, curr);
-        ProcessClipLifecycleCrossings(prev, curr, includeLifecycleStartBoundary);
+        ProcessMarkerCrossings(prev, curr, ref failures);
+        ProcessMethodCallClipCrossings(prev, curr, ref failures);
+        ProcessClipCrossings(prev, curr, ref failures);
     }
 
-    private float AdvanceOnce(float effectiveDelta, out bool finished)
+    private float AdvanceOnce(float effectiveDelta, out bool finished, ref CallbackFailures failures)
     {
+        BeginTravel(_currentTime, ref failures);
         float rawNewTime = _currentTime + effectiveDelta;
         float newTime = rawNewTime;
         finished = false;
@@ -268,81 +337,84 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
         // Crossings processed once on the clamped interval; the fired-set persists for the
         // rest of the Once session so markers never re-fire after Stop.
-        ProcessAllCrossings(_currentTime, newTime, _includeLifecycleStartBoundary);
+        ProcessAllCrossings(_currentTime, newTime, ref failures);
         return newTime;
     }
 
-    private float AdvanceLoop(float effectiveDelta)
+    private float AdvanceLoop(float effectiveDelta, ref CallbackFailures failures)
     {
         if (Timeline is null) return _currentTime;
         float duration = Timeline.Duration;
         if (duration <= 0f)
         {
-            ProcessAllCrossings(_currentTime, _currentTime);
+            BeginTravel(0f, ref failures);
             return 0f;
         }
 
         float current = NormalizeLoopTime(_currentTime, duration);
+        BeginTravel(current, ref failures);
         if (effectiveDelta >= 0f)
-            return AdvanceLoopForward(current, effectiveDelta, duration, _includeLifecycleStartBoundary);
-        return AdvanceLoopBackward(current, -effectiveDelta, duration);
+            return AdvanceLoopForward(current, effectiveDelta, duration, ref failures);
+        return AdvanceLoopBackward(current, -effectiveDelta, duration, ref failures);
     }
 
-    private float AdvanceLoopForward(
-        float current,
-        float remaining,
-        float duration,
-        bool includeStartBoundary)
+    private float AdvanceLoopForward(float current, float remaining, float duration, ref CallbackFailures failures)
     {
         while (remaining > 0f)
         {
             float toEnd = duration - current;
             if (toEnd <= 0f)
             {
-                ClearLoopFiredSets();
-                current = 0f;
+                current = WrapLoop(0f, ref failures);
                 continue;
             }
 
             if (remaining < toEnd)
             {
                 float next = current + remaining;
-                ProcessAllCrossings(current, next, includeStartBoundary);
+                ProcessAllCrossings(current, next, ref failures);
                 return next;
             }
 
-            ProcessAllCrossings(current, duration, includeStartBoundary);
+            ProcessAllCrossings(current, duration, ref failures);
             remaining -= toEnd;
-            ClearLoopFiredSets();
-            current = 0f;
-            includeStartBoundary = true;
+            current = WrapLoop(0f, ref failures);
         }
         return current;
     }
 
-    private float AdvanceLoopBackward(float current, float remaining, float duration)
+    private float AdvanceLoopBackward(float current, float remaining, float duration, ref CallbackFailures failures)
     {
         while (remaining > 0f)
         {
             if (current <= 0f)
             {
-                ClearLoopFiredSets();
-                current = duration;
+                current = WrapLoop(duration, ref failures);
                 continue;
             }
 
             if (remaining <= current)
             {
                 float next = current - remaining;
-                ProcessAllCrossings(current, next);
+                ProcessAllCrossings(current, next, ref failures);
                 return next;
             }
 
             remaining -= current;
-            ProcessAllCrossings(current, 0f);
-            ClearLoopFiredSets();
-            current = duration;
+            ProcessAllCrossings(current, 0f, ref failures);
+            current = WrapLoop(duration, ref failures);
         }
         return current;
+    }
+
+    /// <summary>
+    /// Jump the head to the other end of the loop: markers and method calls may fire again, and
+    /// the entered clips follow the jump.
+    /// </summary>
+    private float WrapLoop(float time, ref CallbackFailures failures)
+    {
+        ClearLoopFiredSets();
+        ReconcileEnteredClips(time, ref failures);
+        return time;
     }
 }

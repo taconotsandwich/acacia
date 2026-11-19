@@ -27,6 +27,23 @@ const PREVIEW_REFRESH_HINTS: &[EditorRefreshHint] = &[
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct PreviewOwnerId(u64);
 
+impl PreviewOwnerId {
+    /// The number the session issued, for naming this preview in the runtime.
+    #[cfg(all(
+        feature = "editor-package-acacia-animation2d",
+        feature = "editor-package-acacia-animation3d"
+    ))]
+    pub(crate) fn raw(self) -> u64 {
+        self.0
+    }
+}
+
+impl std::fmt::Display for PreviewOwnerId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
 /// What a preview shows, which decides the events that reach it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PreviewSubject {
@@ -115,6 +132,12 @@ pub trait PreviewHooks: Any + std::fmt::Debug + Send {
 
     /// Add what the preview shows to a panel snapshot.
     fn project(&self, _snapshot: &mut EditorPanelSnapshot) {}
+
+    /// Assets besides its subject that the preview shows. Replacing one reaches
+    /// the preview as [`PreviewEvent::AssetReplaced`].
+    fn watched_assets(&self) -> Vec<AssetId> {
+        Vec::new()
+    }
 }
 
 #[derive(Debug)]
@@ -223,14 +246,53 @@ impl EditorSession {
         self.previews_assets_replaced(&asset_ids, &paths);
     }
 
+    /// Journal an operation that can take away more than it names, such as the
+    /// other assets of a deleted source. It is still one event to a preview.
+    pub(super) fn record_asset_removal(
+        &mut self,
+        operation: project::AssetFilesystemOperation,
+        before: Vec<PreviewAssetRow>,
+    ) {
+        let (mut asset_ids, paths) = operation.touched();
+        self.workspace.record_asset_operation(operation);
+        asset_ids.extend(self.changed_rows(before));
+        self.previews_assets_replaced(&asset_ids, &paths);
+    }
+
     pub(super) fn previews_document_closed(&mut self, subject: PreviewSubject) {
         self.dispatch_preview_event(PreviewEvent::DocumentClosed, |entry| {
             entry.owner.subject == subject
         });
     }
 
+    /// Tell previews what an import replaced. One source can import to several
+    /// assets, and a preview of any of them, or watching any of them, is
+    /// replaced along with it.
+    pub(super) fn previews_imports_replaced(&mut self, asset_ids: &[AssetId]) {
+        let state = &self.workspace.state;
+        let source_file =
+            |id: &AssetId| project::registered_asset_source_file(state, &id.to_string());
+        let paths: Vec<_> = asset_ids.iter().filter_map(source_file).collect();
+        let watched = self
+            .previews
+            .entries
+            .values()
+            .flat_map(|entry| entry.hooks.watched_assets())
+            .filter(|id| source_file(id).is_some_and(|file| paths.contains(&file)));
+        let replaced: Vec<_> = asset_ids.iter().copied().chain(watched).collect();
+        self.previews_assets_replaced(&replaced, &paths);
+    }
+
     pub(super) fn previews_assets_replaced(&mut self, asset_ids: &[AssetId], paths: &[PathBuf]) {
         self.dispatch_preview_event(PreviewEvent::AssetReplaced, |entry| {
+            if entry
+                .hooks
+                .watched_assets()
+                .iter()
+                .any(|id| asset_ids.contains(id))
+            {
+                return true;
+            }
             let PreviewSubject::Asset(asset_id) = entry.owner.subject else {
                 return false;
             };
@@ -254,20 +316,28 @@ impl EditorSession {
     pub(super) fn previewed_asset_rows(&self) -> Vec<PreviewAssetRow> {
         let entries = self.previews.entries.values();
         entries
-            .filter_map(|entry| match entry.owner.subject {
-                PreviewSubject::Asset(asset_id) => Some((asset_id, self.asset_row(asset_id))),
-                PreviewSubject::World => None,
+            .flat_map(|entry| {
+                let subject = match entry.owner.subject {
+                    PreviewSubject::Asset(asset_id) => Some(asset_id),
+                    PreviewSubject::World => None,
+                };
+                subject.into_iter().chain(entry.hooks.watched_assets())
             })
+            .map(|asset_id| (asset_id, self.asset_row(asset_id)))
             .collect()
     }
 
     pub(super) fn previews_rows_changed(&mut self, before: Vec<PreviewAssetRow>) {
-        let changed: Vec<_> = before
+        let changed = self.changed_rows(before);
+        self.previews_assets_replaced(&changed, &[]);
+    }
+
+    fn changed_rows(&self, before: Vec<PreviewAssetRow>) -> Vec<AssetId> {
+        before
             .into_iter()
             .filter(|(asset_id, row)| self.asset_row(*asset_id) != *row)
             .map(|(asset_id, _)| asset_id)
-            .collect();
-        self.previews_assets_replaced(&changed, &[]);
+            .collect()
     }
 
     pub(super) fn previews_project_switched(&mut self) {

@@ -4,7 +4,11 @@ use crate::pose::PoseArena;
 use crate::skeleton::{BoneTransform, Skeleton};
 use glam::{Mat4, Quat, Vec3};
 
+mod foot_placement;
 mod look_at;
+#[cfg(feature = "authoring")]
+mod motion_matching;
+mod playback_channel;
 
 fn make_skeleton(bone_count: u16) -> Skeleton {
     Skeleton::new(
@@ -19,6 +23,7 @@ fn make_skeleton(bone_count: u16) -> Skeleton {
 
 fn make_ctx(skeleton: &Skeleton) -> EvalContext<'_> {
     EvalContext {
+        sampling: Default::default(),
         delta_time: 1.0 / 60.0,
         skeleton,
         asset_server: None,
@@ -29,6 +34,7 @@ fn make_ctx(skeleton: &Skeleton) -> EvalContext<'_> {
         motion_match_lod_level: 0,
         motion_match_async_queries: None,
         entity: Entity::new(0, 1),
+        frames_elapsed: 1,
     }
 }
 
@@ -66,192 +72,6 @@ fn test_state_blob_u16_roundtrip() {
     write_u16(&mut blob, 2, 65535);
     assert_eq!(read_u16(&blob, 0), 42);
     assert_eq!(read_u16(&blob, 2), 65535);
-}
-
-// -----------------------------------------------------------------------
-// TransitionCondition
-// -----------------------------------------------------------------------
-
-fn make_params_with_layout() -> (ParameterLayout, AnimationParameters) {
-    let mut layout = ParameterLayout::default();
-    layout.float_names.insert("speed".into(), 0);
-    layout.float_names.insert("blend".into(), 1);
-    layout.bool_names.insert("grounded".into(), 0);
-    layout.bool_names.insert("crouching".into(), 1);
-    layout.int_names.insert("combo".into(), 0);
-    layout.trigger_names.insert("jump".into(), 0);
-    let params = AnimationParameters::new(&layout);
-    (layout, params)
-}
-
-#[test]
-fn test_condition_bool_param() {
-    let (layout, mut params) = make_params_with_layout();
-
-    let cond_true = TransitionCondition::BoolParam {
-        index: 0,
-        expected: true,
-    };
-    let cond_false = TransitionCondition::BoolParam {
-        index: 0,
-        expected: false,
-    };
-
-    // grounded defaults to false
-    assert!(!cond_true.evaluate(&params, false));
-    assert!(cond_false.evaluate(&params, false));
-
-    params.set_bool(&layout, "grounded", true);
-    assert!(cond_true.evaluate(&params, false));
-    assert!(!cond_false.evaluate(&params, false));
-}
-
-#[test]
-fn test_condition_float_compare() {
-    let (layout, mut params) = make_params_with_layout();
-    params.set_float(&layout, "speed", 5.0);
-
-    let gt = TransitionCondition::FloatCompare {
-        index: 0,
-        op: CompareOp::Greater,
-        threshold: 3.0,
-    };
-    assert!(gt.evaluate(&params, false));
-
-    let lt = TransitionCondition::FloatCompare {
-        index: 0,
-        op: CompareOp::Less,
-        threshold: 3.0,
-    };
-    assert!(!lt.evaluate(&params, false));
-
-    let ge = TransitionCondition::FloatCompare {
-        index: 0,
-        op: CompareOp::GreaterEqual,
-        threshold: 5.0,
-    };
-    assert!(ge.evaluate(&params, false));
-
-    let le = TransitionCondition::FloatCompare {
-        index: 0,
-        op: CompareOp::LessEqual,
-        threshold: 5.0,
-    };
-    assert!(le.evaluate(&params, false));
-
-    let eq = TransitionCondition::FloatCompare {
-        index: 0,
-        op: CompareOp::Equal,
-        threshold: 5.0,
-    };
-    assert!(eq.evaluate(&params, false));
-
-    let ne = TransitionCondition::FloatCompare {
-        index: 0,
-        op: CompareOp::NotEqual,
-        threshold: 3.0,
-    };
-    assert!(ne.evaluate(&params, false));
-}
-
-#[test]
-fn test_condition_trigger() {
-    let (layout, mut params) = make_params_with_layout();
-
-    let cond = TransitionCondition::Trigger { index: 0 };
-    assert!(!cond.evaluate(&params, false));
-
-    params.set_trigger(&layout, "jump");
-    assert!(cond.evaluate(&params, false));
-
-    params.reset_triggers();
-    assert!(!cond.evaluate(&params, false));
-}
-
-#[test]
-fn test_condition_and_or_not() {
-    let (layout, mut params) = make_params_with_layout();
-    params.set_bool(&layout, "grounded", true);
-    params.set_float(&layout, "speed", 5.0);
-
-    // And: grounded == true AND speed > 3.0 -> true
-    let cond_and = TransitionCondition::And(vec![
-        TransitionCondition::BoolParam {
-            index: 0,
-            expected: true,
-        },
-        TransitionCondition::FloatCompare {
-            index: 0,
-            op: CompareOp::Greater,
-            threshold: 3.0,
-        },
-    ]);
-    assert!(cond_and.evaluate(&params, false));
-
-    // And fails when one subcondition is false.
-    let cond_and_fail = TransitionCondition::And(vec![
-        TransitionCondition::BoolParam {
-            index: 0,
-            expected: false,
-        },
-        TransitionCondition::FloatCompare {
-            index: 0,
-            op: CompareOp::Greater,
-            threshold: 3.0,
-        },
-    ]);
-    assert!(!cond_and_fail.evaluate(&params, false));
-
-    // Or: grounded == false OR speed > 3.0 -> true (second is true)
-    let cond_or = TransitionCondition::Or(vec![
-        TransitionCondition::BoolParam {
-            index: 0,
-            expected: false,
-        },
-        TransitionCondition::FloatCompare {
-            index: 0,
-            op: CompareOp::Greater,
-            threshold: 3.0,
-        },
-    ]);
-    assert!(cond_or.evaluate(&params, false));
-
-    // Or: both false
-    let cond_or_fail = TransitionCondition::Or(vec![
-        TransitionCondition::BoolParam {
-            index: 0,
-            expected: false,
-        },
-        TransitionCondition::FloatCompare {
-            index: 0,
-            op: CompareOp::Less,
-            threshold: 3.0,
-        },
-    ]);
-    assert!(!cond_or_fail.evaluate(&params, false));
-
-    // Not: negate a true condition -> false
-    let cond_not = TransitionCondition::Not(Box::new(TransitionCondition::BoolParam {
-        index: 0,
-        expected: true,
-    }));
-    assert!(!cond_not.evaluate(&params, false));
-
-    // Not: negate a false condition -> true
-    let cond_not2 = TransitionCondition::Not(Box::new(TransitionCondition::BoolParam {
-        index: 0,
-        expected: false,
-    }));
-    assert!(cond_not2.evaluate(&params, false));
-}
-
-#[test]
-fn test_condition_clip_ended() {
-    let (_layout, params) = make_params_with_layout();
-
-    let cond = TransitionCondition::ClipEnded;
-    assert!(!cond.evaluate(&params, false));
-    assert!(cond.evaluate(&params, true));
 }
 
 // -----------------------------------------------------------------------
@@ -384,149 +204,26 @@ fn test_evaluate_no_output_returns_none() {
 }
 
 #[test]
-fn test_evaluate_state_machine_transition() {
-    let skel = make_skeleton(1);
-    let ctx = make_ctx(&skel);
-
-    let mut layout = ParameterLayout::default();
-    layout.bool_names.insert("run".into(), 0);
-    let mut params = AnimationParameters::new(&layout);
-
-    let mut arena = PoseArena::new(2, 1);
-
-    // State machine: states Idle(0) and Run(1).
-    // Transition from Idle to Run when "run" is true.
-    let nodes = vec![
-        GraphNode::StateMachine {
-            states: vec![
-                State {
-                    name: "Idle".into(),
-                    sub_graph_range: 0..0,
-                    tags: Vec::new(),
-                },
-                State {
-                    name: "Run".into(),
-                    sub_graph_range: 0..0,
-                    tags: Vec::new(),
-                },
-            ],
-            transitions: vec![Transition {
-                source: TransitionSource::State(0),
-                target: 1,
-                condition: TransitionCondition::BoolParam {
-                    index: 0,
-                    expected: true,
-                },
-                duration: 0.2,
-                priority: 0,
-                interruptible: false,
-            }],
-            state_offset: 0,
-            out: 0,
-        },
-        GraphNode::Output { input: 0 },
-    ];
-
-    let mut state = vec![0u8; STATE_MACHINE_STATE_BYTES as usize];
-
-    // Initially in state 0 (Idle).
-    evaluate(&nodes, &mut state, &params, &mut arena, &ctx);
-    assert_eq!(read_u16(&state, 0), 0);
-
-    // Set "run" to true -> should begin transitioning to state 1.
-    params.set_bool(&layout, "run", true);
-    evaluate(&nodes, &mut state, &params, &mut arena, &ctx);
-    assert_eq!(read_u16(&state, STATE_MACHINE_TARGET_OFFSET), 1);
-
-    // Completes after enough update time.
-    for _ in 0..16 {
-        evaluate(&nodes, &mut state, &params, &mut arena, &ctx);
-    }
-    assert_eq!(read_u16(&state, 0), 1);
-}
-
-#[test]
-fn test_evaluate_state_machine_interruptible_transition_accepts_higher_priority() {
-    let skel = make_skeleton(1);
-    let ctx = make_ctx(&skel);
-
-    let mut layout = ParameterLayout::default();
-    layout.bool_names.insert("run".into(), 0);
-    layout.bool_names.insert("jump".into(), 1);
-    let mut params = AnimationParameters::new(&layout);
-    let mut arena = PoseArena::new(3, 1);
-
-    let nodes = vec![
-        GraphNode::StateMachine {
-            states: vec![
-                State {
-                    name: "Idle".into(),
-                    sub_graph_range: 0..0,
-                    tags: Vec::new(),
-                },
-                State {
-                    name: "Run".into(),
-                    sub_graph_range: 0..0,
-                    tags: Vec::new(),
-                },
-                State {
-                    name: "Jump".into(),
-                    sub_graph_range: 0..0,
-                    tags: Vec::new(),
-                },
-            ],
-            transitions: vec![
-                Transition {
-                    source: TransitionSource::State(0),
-                    target: 1,
-                    condition: TransitionCondition::BoolParam {
-                        index: 0,
-                        expected: true,
-                    },
-                    duration: 1.0,
-                    priority: 0,
-                    interruptible: true,
-                },
-                Transition {
-                    source: TransitionSource::Any,
-                    target: 2,
-                    condition: TransitionCondition::BoolParam {
-                        index: 1,
-                        expected: true,
-                    },
-                    duration: 0.25,
-                    priority: 10,
-                    interruptible: true,
-                },
-            ],
-            state_offset: 0,
-            out: 0,
-        },
-        GraphNode::Output { input: 0 },
-    ];
-
-    let mut state = vec![0u8; STATE_MACHINE_STATE_BYTES as usize];
-    params.set_bool(&layout, "run", true);
-    evaluate(&nodes, &mut state, &params, &mut arena, &ctx);
-    assert_eq!(read_u16(&state, STATE_MACHINE_TARGET_OFFSET), 1);
-
-    params.set_bool(&layout, "jump", true);
-    evaluate(&nodes, &mut state, &params, &mut arena, &ctx);
-    assert_eq!(read_u16(&state, STATE_MACHINE_TARGET_OFFSET), 2);
-    assert_eq!(read_u16(&state, STATE_MACHINE_ACTIVE_TRANSITION_OFFSET), 1);
-}
-
-#[test]
 fn test_evaluate_sample_clip_advances_cursor() {
     let skel = make_skeleton(1);
-    let ctx = make_ctx(&skel);
+    let clip_id = AssetId::new();
+    let mut server = acacia_loader::AssetServer::new();
+    server.register_loader(crate::clip::AnimationClipLoader3D);
+    let clip = crate::clip::AnimationClip3D::new(AssetId::NIL, 1.0, 30.0);
+    let handle = server.load_from_bytes::<crate::clip::AnimationClip3D>(
+        clip_id,
+        &crate::asset_codec::encode(&clip).unwrap(),
+    );
+    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    let mut ctx = make_ctx(&skel);
+    ctx.asset_server = Some(&server);
     let layout = ParameterLayout::default();
     let params = AnimationParameters::new(&layout);
     let mut arena = PoseArena::new(1, 1);
 
     let nodes = vec![
         GraphNode::SampleClip {
-            clip_id: AssetId::default(),
+            clip: clip_id.into(),
             cursor_offset: 0,
             speed_param: None,
             out: 0,
@@ -559,7 +256,7 @@ fn test_evaluate_sample_clip_rest_pose_fallback_is_explicit() {
 
     let nodes = vec![
         GraphNode::SampleClip {
-            clip_id: AssetId::default(),
+            clip: (AssetId::default()).into(),
             cursor_offset: 0,
             speed_param: None,
             out: 0,

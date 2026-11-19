@@ -1,13 +1,31 @@
+use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_window::{WindowId, WindowInputFrames};
 
-use crate::{collection_elements::CollectionElements, elements::Elements};
+use crate::{
+    collection_elements::CollectionElements, elements::Elements, reference_field::ReferenceField,
+};
 
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod clip;
 mod editing;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod ik;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod montage;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod motion_database;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod pose_layers;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod pose_preview;
 mod presentation;
+mod preview;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod retarget;
 
 const GUTTER: f32 = 240.0;
 
@@ -25,6 +43,22 @@ pub struct Animation {
     context: String,
     capture: Option<Capture>,
     editing: editing::Editing,
+    preview: preview::Preview,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    retarget: retarget::Retarget,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    clip: clip::ClipPlayback,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    montage: montage::MontagePanel,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    motion_database: motion_database::MotionDatabasePanel,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    ik: ik::IkPanel,
+    /// The create row stays folded away: this panel can be 184 pixels tall, and
+    /// the lanes need that room more often than the row does.
+    new_open: bool,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    pose_preview: pose_preview::PosePreview,
 }
 
 impl Animation {
@@ -33,6 +67,13 @@ impl Animation {
     }
 
     pub fn cancel(&mut self, session: &SessionHandle) -> bool {
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            self.retarget.cancel();
+            self.montage.cancel();
+            self.motion_database.cancel();
+            self.ik.cancel();
+        }
         let active = self.capture.take().is_some();
         self.editing.cancel(&session.read().snapshot) || active
     }
@@ -54,6 +95,9 @@ impl Animation {
             .unwrap_or_default();
         let changed = self.bounds != bounds;
         self.bounds = bounds;
+        // A dragged target stands in another panel, so this one need not be showing.
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        self.ik.observe(frames, session);
         if !visible || self.context != session.read().snapshot.animation_selection.context {
             return self.cancel(session) || changed;
         }
@@ -77,11 +121,122 @@ impl Animation {
         changed || cancelled
     }
 
+    pub fn thumbnails(
+        &self,
+        canvas: acacia_core::Entity,
+        snapshot: &UiPresentationSnapshot,
+        editor: &EditorPanelSnapshot,
+        elements: &Elements,
+    ) -> Vec<crate::thumbnails::ThumbnailTarget> {
+        preview::thumbnails(canvas, snapshot, editor, elements)
+    }
+
+    /// Keep the previews on what the panel shows and their clocks running.
+    pub fn update(&mut self, visible: bool, now: f64, session: &SessionHandle) -> bool {
+        let previewed = self.preview.drive(now, visible, session);
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            self.pose_preview.advance(now, visible, session);
+            self.clip.update(visible, now, session) || previewed
+        }
+        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
+        {
+            previewed
+        }
+    }
+
+    /// Seconds until a preview clock needs another frame, while one runs.
+    pub fn next_expiry(&self, now: f64, session: &SessionHandle) -> Option<f64> {
+        let previewed = self.preview.next_expiry(session);
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            [
+                clip::ClipPlayback::next_expiry(session),
+                self.pose_preview.next_expiry(now),
+                previewed,
+            ]
+            .into_iter()
+            .flatten()
+            .reduce(f64::min)
+        }
+        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
+        {
+            let _ = now;
+            previewed
+        }
+    }
+
+    /// The reference field a press in this panel asks to open, and its anchor.
+    pub fn reference_field(
+        &self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<(ReferenceField, UiElementId)> {
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(field) = clip::reference_field(event, session)
+            .or_else(|| retarget::reference_field(event, session))
+            .or_else(|| motion_database::reference_field(event, session))
+            .or_else(|| ik::reference_field(event, session))
+        {
+            return Some(field);
+        }
+        preview::reference_field(event, session)
+    }
+
+    /// A press on a target in the asset preview, and the drag it starts. Anything
+    /// else that happens there is the preview's own.
+    pub fn preview_pointer(
+        &mut self,
+        event: &UiActionEvent,
+        bounds: [f32; 4],
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            self.ik.preview_pointer(event, bounds, session)
+        }
+        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
+        {
+            let _ = (event, bounds, session);
+            None
+        }
+    }
+
     pub fn handle(
         &mut self,
         event: &UiActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
+        if event.authored_id() == "animation-new" {
+            if event.what() == (UiEventId::Command, UiEventPhase::End) {
+                self.new_open = !self.new_open;
+            }
+            return Some(Ok(()));
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = self.retarget.handle(event, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = clip::ClipPlayback::handle(event, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = self.montage.handle(event, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = self.motion_database.handle(event, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = self.ik.handle(event, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = self.pose_preview.handle(event, session) {
+            return Some(result);
+        }
         if !event.authored_id().starts_with("animation-") {
             return None;
         }
@@ -99,6 +254,25 @@ impl Animation {
         }
         if let Some(result) = self.editing.handle(event, session) {
             return Some(result);
+        }
+        if event.what() == (UiEventId::Command, UiEventPhase::End) {
+            let command: Option<fn(&mut EditorSession) -> EditorCommandResult> =
+                match event.authored_id() {
+                    "animation-key-add" => Some(EditorSession::add_animation_key_at_playhead),
+                    "animation-key-remove" => Some(EditorSession::remove_animation_key),
+                    "animation-key-interpolation" => {
+                        Some(EditorSession::cycle_animation_key_interpolation)
+                    }
+                    "animation-source-copy" => Some(EditorSession::make_editable_clip_copy),
+                    "animation-source-refresh" => Some(EditorSession::refresh_clip_from_source),
+                    _ => None,
+                };
+            if let Some(command) = command {
+                return Some(crate::actions::result(session.command(command)?));
+            }
+            if let Some(result) = preview::command(event.authored_id(), session) {
+                return Some(result);
+            }
         }
         if event.authored_id() == "animation-key"
             && event.what() == (UiEventId::Command, UiEventPhase::End)

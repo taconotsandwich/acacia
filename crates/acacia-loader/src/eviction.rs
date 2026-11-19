@@ -22,7 +22,7 @@ pub enum PriorityTier {
 
 /// Configuration for the asset memory budget and eviction pool.
 pub struct AssetMemoryConfig {
-    /// Total memory budget in MB. 0 = unlimited (default).
+    /// Accounted resident payload budget in MB. 0 = unlimited (default).
     pub budget_mb: u32,
     /// Max memory for unreferenced assets in MB before eviction starts.
     pub unreferenced_pool_mb: u32,
@@ -44,7 +44,7 @@ impl Resource for AssetMemoryConfig {}
 // ---------------------------------------------------------------------------
 
 /// Emitted when eviction cannot bring memory usage under budget.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryPressureEvent {
     pub current_usage_bytes: u64,
     pub budget_bytes: u64,
@@ -60,8 +60,8 @@ impl Event for MemoryPressureEvent {}
 /// Tracks unreferenced assets in insertion order within each priority tier.
 #[derive(Default)]
 pub struct LruPool {
-    tiers: [LinkedHashMap<AssetId, u32>; 4],
-    total_bytes: u64,
+    tiers: [LinkedHashMap<AssetId, u64>; 4],
+    total_bytes: u128,
 }
 
 impl LruPool {
@@ -70,12 +70,12 @@ impl LruPool {
     }
 
     /// Add an unreferenced asset to the pool.
-    pub fn insert(&mut self, id: AssetId, size_bytes: u32, priority: PriorityTier) {
+    pub fn insert(&mut self, id: AssetId, size_bytes: u64, priority: PriorityTier) {
         if self.contains(id) {
             return;
         }
         self.tiers[priority as usize].insert(id, size_bytes);
-        self.total_bytes += u64::from(size_bytes);
+        self.total_bytes += u128::from(size_bytes);
     }
 
     /// Remove an asset from the pool (e.g. re-referenced).
@@ -83,7 +83,7 @@ impl LruPool {
     pub fn remove(&mut self, id: AssetId) -> bool {
         for tier in &mut self.tiers {
             if let Some(size_bytes) = tier.remove(&id) {
-                self.total_bytes -= u64::from(size_bytes);
+                self.total_bytes -= u128::from(size_bytes);
                 return true;
             }
         }
@@ -97,7 +97,7 @@ impl LruPool {
 
     /// Total bytes tracked by the pool.
     pub fn total_bytes(&self) -> u64 {
-        self.total_bytes
+        self.total_bytes.min(u128::from(u64::MAX)) as u64
     }
 
     /// Evict assets until the pool is at or below `budget_bytes`.
@@ -105,21 +105,55 @@ impl LruPool {
     /// then High. Critical assets are never evicted.
     /// Returns the IDs of evicted assets.
     pub fn evict_to_budget(&mut self, budget_bytes: u64) -> Vec<AssetId> {
-        if self.total_bytes <= budget_bytes {
+        if self.total_bytes <= u128::from(budget_bytes) {
             return Vec::new();
         }
 
         let mut evicted = Vec::new();
         for tier in &mut self.tiers[..PriorityTier::Critical as usize] {
-            while self.total_bytes > budget_bytes {
+            while self.total_bytes > u128::from(budget_bytes) {
                 let Some((id, size_bytes)) = tier.pop_front() else {
                     break;
                 };
-                self.total_bytes -= u64::from(size_bytes);
+                self.total_bytes -= u128::from(size_bytes);
                 evicted.push(id);
             }
         }
         evicted
+    }
+
+    /// Refresh an existing allocation without changing FIFO order in its tier.
+    pub(crate) fn refresh(&mut self, id: AssetId, size: u64, priority: PriorityTier) {
+        if let Some(previous) = self.tiers[priority as usize].get_mut(&id) {
+            self.total_bytes = self.total_bytes - u128::from(*previous) + u128::from(size);
+            *previous = size;
+        } else {
+            self.remove(id);
+            self.insert(id, size, priority);
+        }
+    }
+
+    pub(crate) fn retain(&mut self, mut keep: impl FnMut(AssetId) -> bool) {
+        for tier in &mut self.tiers {
+            tier.retain(|id, size| {
+                if keep(*id) {
+                    true
+                } else {
+                    self.total_bytes -= u128::from(*size);
+                    false
+                }
+            });
+        }
+    }
+
+    pub(crate) fn pop_candidate(&mut self) -> Option<AssetId> {
+        for tier in &mut self.tiers[..PriorityTier::Critical as usize] {
+            if let Some((id, size)) = tier.pop_front() {
+                self.total_bytes -= u128::from(size);
+                return Some(id);
+            }
+        }
+        None
     }
 
     /// Number of assets in the pool.
@@ -139,3 +173,7 @@ impl LruPool {
 #[cfg(test)]
 #[path = "tests/eviction/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/budget.rs"]
+mod budget_tests;

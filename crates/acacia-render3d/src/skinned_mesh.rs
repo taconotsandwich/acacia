@@ -1,6 +1,7 @@
 use acacia_ecs::Component;
 use glam::Mat4;
 
+mod bounds;
 mod feature;
 mod gpu;
 mod pipeline;
@@ -51,6 +52,8 @@ pub struct SkinnedMeshRenderer3D {
     used_joints: Vec<u16>,
     #[node_component(skip)]
     morph_position_deltas: Vec<[f32; 3]>,
+    #[node_component(skip)]
+    morph_position_bounds: Option<acacia_mesh::BoundingBox>,
     #[node_component(skip)]
     morph_normal_deltas: Vec<[f32; 3]>,
     #[node_component(skip)]
@@ -165,6 +168,7 @@ impl SkinnedMeshRenderer3D {
         {
             return;
         }
+        self.morph_position_bounds = bounds::morph_bounds(&position_deltas);
         self.morph_position_deltas = position_deltas;
         self.morph_normal_deltas = normal_deltas;
         advance_revision(&mut self.morph_revision);
@@ -176,6 +180,7 @@ impl SkinnedMeshRenderer3D {
             return;
         }
         self.morph_position_deltas.clear();
+        self.morph_position_bounds = None;
         self.morph_normal_deltas.clear();
         advance_revision(&mut self.morph_revision);
         self.advance_geometry_revision();

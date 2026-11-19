@@ -1,3 +1,9 @@
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-rendering3d"
+))]
+mod skeletal;
+
 use acacia_editor::authoring_source::node_asset_source_path;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::authoring_source::project_source_file;
@@ -118,6 +124,13 @@ pub fn sync_asset_preview(
     active_key: &mut Option<ViewportPreviewKey>,
 ) -> Result<bool, String> {
     let snapshot = session.snapshot();
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
+    if let Some(changed) = skeletal::sync(selection, &snapshot, renderer, active_key)? {
+        return Ok(changed);
+    }
     let preview = asset_preview_world(selection, &snapshot)?;
     renderer.set_selection(preview.selection.clone());
     // Mirror the Asset Structure element selection into the UI-document preview

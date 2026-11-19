@@ -8,6 +8,7 @@
 //! or source-mutation surface.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::ops::Range;
 
 #[cfg(test)]
 use acacia_graph::GraphValue;
@@ -15,13 +16,19 @@ use acacia_graph::{
     DescriptorKey, EdgeId, GraphDocument, GraphElementId, GraphNode, GraphSchema, GroupId, NodeId,
     NoteId, PortDirection, PortId,
 };
+use uuid::Uuid;
 
 mod bounds;
+mod document;
 mod interaction;
 mod properties;
 mod wires;
 
 pub use bounds::{MinimapTransform, graph_bounds, minimap_fit_region, minimap_transform};
+pub use document::{
+    GraphPlanePoint, GraphPointPlane, GraphVariableTypeProjection, VARIABLE_NAME,
+    graph_point_plane, graph_variable_types,
+};
 pub use interaction::{
     GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap,
     graph_drag_snap, graph_elements_in_rect, graph_hit_at, rank_graph_create_options,
@@ -146,7 +153,8 @@ pub struct GraphNoteProjection {
 /// the by-text setters parse the value strings back.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphPropertyProjection {
-    pub owner: GraphElementId,
+    /// The node, edge, variable or graph the row's value belongs to.
+    pub owner: Uuid,
     /// Descriptor key of the property and the commit callback's target.
     pub property: String,
     pub label: String,
@@ -155,7 +163,8 @@ pub struct GraphPropertyProjection {
     pub x: f32,
     pub y: f32,
     pub width: f32,
-    /// "text" | "slider" | "bool" | "enum" | "vector" | "color" | "asset" | "list".
+    /// "text" | "slider" | "bool" | "enum" | "vector" | "color" | "asset" | "list",
+    /// or "header" for the row above a map element's fields.
     pub control_kind: &'static str,
     /// Whole-value text for text/slider; the current enum label for enum; the
     /// asset id for asset, empty when unset; the element count for list; empty
@@ -165,6 +174,8 @@ pub struct GraphPropertyProjection {
     pub asset_kind: String,
     /// The element's index on a list element's row, -1 on any other row.
     pub list_index: i32,
+    /// The row offers to delete what it names.
+    pub removable: bool,
     pub checked: bool,
     /// 0 for scalars; 2/3/4 for a vector; 4 for a color's channels.
     pub component_count: i32,
@@ -181,7 +192,7 @@ pub struct GraphPropertyProjection {
 impl GraphPropertyProjection {
     /// The id the by-text setters and an item's key name the row's owner by.
     pub fn owner_id(&self) -> String {
-        self.owner.uuid().to_string()
+        self.owner.to_string()
     }
 }
 
@@ -200,9 +211,13 @@ pub struct GraphProjection {
     /// Flat property rows across every node, ordered ascending by node id then by
     /// property index (nodes are id-sorted and each node's map iterates in key
     /// order), matching the ordering the other row vectors use. The rows of
-    /// `edge_panels` follow them.
+    /// `edge_panels` follow them, then the rows `settings` and `variables` name.
     pub properties: Vec<GraphPropertyProjection>,
     pub edge_panels: Vec<GraphEdgePanelProjection>,
+    /// The rows of what the graph declares for itself, set for an open document.
+    pub settings: Range<usize>,
+    /// The rows of the graph's variables, in their authored order.
+    pub variables: Range<usize>,
 }
 
 /// Projects a Graph, showing the property fields its domain's schema declares
@@ -280,7 +295,12 @@ impl<'a> GraphProjector<'a> {
             );
             let port_count = port_views.len() - port_start;
             let prop_start = property_views.len();
-            property_views.extend(node_property_rows(node, layout, self.schema));
+            property_views.extend(node_property_rows(
+                node,
+                layout,
+                self.schema,
+                &graph.variables,
+            ));
             let prop_count = property_views.len() - prop_start;
             node_views.push(GraphNodeProjection {
                 id: node.id,
@@ -354,6 +374,7 @@ impl<'a> GraphProjector<'a> {
             port_anchors: &port_anchors,
             port_tints: &port_tints,
             schema: self.schema,
+            variables: &graph.variables,
         }
         .project(&mut element_rects, &mut property_views);
 
@@ -369,6 +390,8 @@ impl<'a> GraphProjector<'a> {
             notes: note_views,
             properties: property_views,
             edge_panels,
+            settings: 0..0,
+            variables: 0..0,
         })
     }
 }

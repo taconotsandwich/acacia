@@ -25,30 +25,22 @@ public class TimelineAnimationOverrideTests
     }
 
     [Fact]
-    public void OverrideClip_DefaultSnapshotIsNull()
-    {
-        var clip = AnimationOverrideClip("override", 0f, 1f, ConstantCurve(1f), "Speed");
-        Assert.Null(clip.Snapshot);
-    }
-
-    [Fact]
     public void OnClipEnter_WithoutEntity_ThrowsAndClearsSnapshot()
     {
         var clip = AnimationOverrideClip("override", 0f, 1f, ConstantCurve(1f), "Speed");
-        clip.Snapshot = 42f;  // simulate a stale value from a previous attempt
         var binder = new AnimationOverrideBinder();
+        binder.Snapshots[clip.Id] = 42f;  // simulate a stale value from a previous attempt
         Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, clip));
-        Assert.Null(clip.Snapshot);
+        Assert.Empty(binder.Snapshots);
     }
 
     [Fact]
     public void OnClipExit_WithoutSnapshot_IsNoOp()
     {
         var clip = AnimationOverrideClip("override", 0f, 1f, ConstantCurve(1f), "Speed");
-        Assert.Null(clip.Snapshot);
         var binder = new AnimationOverrideBinder();
         binder.OnClipExit(default, clip);  // must not throw
-        Assert.Null(clip.Snapshot);
+        Assert.Empty(binder.Snapshots);
     }
 
     [Fact]

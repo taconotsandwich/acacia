@@ -77,6 +77,16 @@ fn dangling_references_in_port_and_variable_defaults_are_rejected() {
 }
 
 #[test]
+fn a_nil_reference_names_nothing_rather_than_something_missing() {
+    let mut graph = fixture_graph();
+    graph.nodes[1].ports[0].default_value = Some(GraphValue::Node(NodeId::NIL));
+    graph.variables[0].default_value = Some(GraphValue::Variable(VariableId::NIL));
+    let diagnostics = validate_core(&graph);
+    assert!(!has_code(&diagnostics, "graph.missing_node_reference"));
+    assert!(!has_code(&diagnostics, "graph.missing_variable_reference"));
+}
+
+#[test]
 fn graph_level_setting_errors_have_no_fake_element() {
     let mut graph = fixture_graph();
     graph.settings.insert(

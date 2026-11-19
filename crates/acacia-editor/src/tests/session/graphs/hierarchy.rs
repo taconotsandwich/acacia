@@ -66,6 +66,7 @@ fn property(
         choices,
         blank: None,
         element: None,
+        choice_source: None,
     }
 }
 
@@ -83,6 +84,9 @@ fn schema() -> GraphSchema {
         node
     };
     GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
@@ -372,7 +376,7 @@ fn an_edge_edits_the_properties_its_schema_declares() {
 
     let (inserted, _) = session.edit_graph_edge_list(&id, DELAYS, ComponentArrayOp::Insert);
     assert!(inserted.is_success(), "{}", inserted.message);
-    let (element, _) = session.set_graph_edge_list_element_by_text(&id, DELAYS, 1, None, "4");
+    let (element, _) = session.set_graph_edge_list_element_by_text(&id, DELAYS, 1, &[], None, "4");
     assert!(element.is_success(), "{}", element.message);
     let GraphValue::List(delays) = edge_value(&session, edge, DELAYS) else {
         panic!("the delays stay a list");

@@ -38,12 +38,11 @@ pub(super) fn write_u16(state: &mut [u8], offset: u32, value: u16) {
     state[o..o + 2].copy_from_slice(&bytes);
 }
 
-pub(super) const STATE_MACHINE_CURRENT_OFFSET: u32 = 0;
-pub(super) const STATE_MACHINE_PREVIOUS_OFFSET: u32 = 2;
-pub(super) const STATE_MACHINE_TARGET_OFFSET: u32 = 4;
-pub(super) const STATE_MACHINE_ELAPSED_OFFSET: u32 = 6;
-pub(super) const STATE_MACHINE_DURATION_OFFSET: u32 = 10;
-pub(super) const STATE_MACHINE_ACTIVE_TRANSITION_OFFSET: u32 = 14;
+pub(super) const PLAYBACK_CHANNEL_CURRENT_OFFSET: u32 = 0;
+pub(super) const PLAYBACK_CHANNEL_PREVIOUS_OFFSET: u32 = 2;
+pub(super) const PLAYBACK_CHANNEL_TARGET_OFFSET: u32 = 4;
+pub(super) const PLAYBACK_CHANNEL_ELAPSED_OFFSET: u32 = 6;
+pub(super) const PLAYBACK_CHANNEL_DURATION_OFFSET: u32 = 10;
 
 pub(super) const MOTION_MATCH_CLIP_OFFSET: u32 = 0;
 pub(super) const MOTION_MATCH_CURSOR_OFFSET: u32 = 2;

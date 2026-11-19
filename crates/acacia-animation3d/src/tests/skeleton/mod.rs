@@ -1,6 +1,8 @@
 use super::*;
 use std::f32::consts::FRAC_PI_4;
 
+mod validation;
+
 fn approx_eq(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-5
 }

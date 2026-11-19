@@ -61,7 +61,7 @@ pub(super) fn preload_viewport_asset_handles(world: &World) {
         #[cfg(feature = "editor-package-acacia-animation2d")]
         {
             for id in refs.anim_clips {
-                server.load::<acacia_animation2d::AnimationClip2D>(id);
+                server.load::<acacia_animation2d::SpriteAnimationClip>(id);
             }
         }
         #[cfg(feature = "editor-package-acacia-tilemap")]
@@ -173,7 +173,7 @@ fn viewport_2d_asset_status(world: &World) -> ViewportAssetStatus {
         count_asset_states::<acacia_render2d::Sprite>(&server, &refs.sprites, &mut status);
         #[cfg(feature = "editor-package-acacia-animation2d")]
         {
-            count_asset_states::<acacia_animation2d::AnimationClip2D>(
+            count_asset_states::<acacia_animation2d::SpriteAnimationClip>(
                 &server,
                 &refs.anim_clips,
                 &mut status,

@@ -58,7 +58,7 @@ impl EditorHost {
             HostRoute::Inspection(route) => {
                 super::routes::inspection::answer_queries(snapshot, route, request)
             }
-            HostRoute::Packages(_) => None,
+            HostRoute::Animation(_) | HostRoute::Packages(_) => None,
             HostRoute::World(route) => world::answer(snapshot, route, request),
             HostRoute::WorldDocument(route) => world::answer_document(snapshot, route, request),
         };

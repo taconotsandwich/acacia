@@ -11,7 +11,7 @@ use crate::external::{collect_external_inputs, resolve_external_tilesets};
 use crate::{AsepriteError, AsepriteImportSettings, decode_document};
 
 pub const ASEPRITE_IMPORTER_ALGORITHM: &str =
-    "aseprite-native-acaciadata-straight-mips-aligned-base-cell-bounds";
+    "aseprite-native-acaciadata-straight-mips-aligned-base-cell-bounds-sprite-animation-clip";
 
 pub struct AsepriteImporter;
 

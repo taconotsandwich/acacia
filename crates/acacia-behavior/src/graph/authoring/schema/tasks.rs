@@ -6,14 +6,16 @@ use std::collections::HashSet;
 
 use acacia_graph::{
     GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphValue,
-    NodeKindDescriptor, PropertyChoice, PropertyDescriptor, descriptor,
+    NodeKindDescriptor, PropertyChoice, PropertyChoiceSource, PropertyDescriptor, descriptor,
 };
 
 use super::super::catalog::{
-    BehaviorLeafEntry, BehaviorTaskCatalog, BehaviorTaskField, BehaviorTaskFieldKind,
-    BehaviorTaskManifestStatus, BehaviorTaskType, blank_asset, enum_choice_key,
+    BehaviorLeafEntry, BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskField,
+    BehaviorTaskFieldKind, BehaviorTaskManifestStatus, BehaviorTaskType, blank_asset,
+    enum_choice_key,
 };
 use super::super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
+use super::claims;
 use super::nodes::{leaf_property, node_kind, property, tree_parents};
 
 const CATEGORY_TASKS: &str = "Tasks";
@@ -76,11 +78,29 @@ fn field_property(field: &BehaviorTaskField) -> PropertyDescriptor {
         required: field.required,
         choices,
         blank: Some(blank),
+        choice_source: field.choices.as_ref().map(choice_source),
         ..property(&field_key(&field.name), &field.name, value_type)
     }
 }
 
-fn field_key(name: &str) -> String {
+fn choice_source(choices: &BehaviorTaskChoices) -> PropertyChoiceSource {
+    PropertyChoiceSource {
+        domain: choices.domain.clone(),
+        source: choices.source.clone(),
+        from: choices
+            .from
+            .iter()
+            .map(|name| key_ref(&field_key(name)).key)
+            .collect(),
+        filter: choices.filter.clone(),
+        filter_from: choices
+            .filter_from
+            .as_ref()
+            .map(|name| key_ref(&field_key(name)).key),
+    }
+}
+
+pub(super) fn field_key(name: &str) -> String {
     format!("{}{name}", Keys::TASK_FIELD_PREFIX)
 }
 
@@ -175,6 +195,7 @@ pub(super) fn check_tasks(
             }
         }
     }
+    claims::check_claims(catalog, graph, out);
 }
 
 fn absent_reason(catalog: &BehaviorTaskCatalog, id: &str) -> String {

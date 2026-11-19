@@ -3,6 +3,8 @@ use super::*;
 pub(super) struct EmitNodeContext<'a> {
     pub(super) slot_by_node: &'a HashMap<AnimationNodeId, u8>,
     pub(super) node_index_by_id: &'a HashMap<AnimationNodeId, u16>,
+    /// For each channel, the index range of the nodes each state owns.
+    pub(super) state_nodes: &'a HashMap<AnimationNodeId, Vec<std::ops::Range<u16>>>,
     pub(super) slots: &'a HashMap<AnimationSlotId, String>,
     pub(super) parameters: &'a HashMap<AnimationParameterId, ParameterBinding>,
     pub(super) state_offset: &'a mut u32,
@@ -17,6 +19,7 @@ pub(super) fn emit_node(
     let EmitNodeContext {
         slot_by_node,
         node_index_by_id,
+        state_nodes,
         slots,
         parameters,
         state_offset,
@@ -24,14 +27,15 @@ pub(super) fn emit_node(
     } = context;
     match node {
         AnimationNodeDescriptor::Clip {
-            clip_id,
+            clip,
             speed_parameter,
             ..
         } => {
-            push_unique_asset(clip_references, *clip_id);
+            validate_clip(node.id(), *clip)?;
+            push_unique_asset(clip_references, clip.clip_id);
             let cursor_offset = alloc_state(state_offset, 4);
             Ok(GraphNode::SampleClip {
-                clip_id: *clip_id,
+                clip: *clip,
                 cursor_offset,
                 speed_param: speed_parameter
                     .map(|id| resolve_parameter(parameters, id, ParameterKind::Float))
@@ -56,10 +60,11 @@ pub(super) fn emit_node(
         } => {
             let mut compiled_entries = Vec::with_capacity(entries.len());
             for entry in entries {
-                push_unique_asset(clip_references, entry.clip_id);
+                validate_clip(node.id(), entry.clip)?;
+                push_unique_asset(clip_references, entry.clip.clip_id);
                 compiled_entries.push(BlendEntry1D {
                     position: entry.position,
-                    clip_id: entry.clip_id,
+                    clip: entry.clip,
                     cursor_offset: alloc_state(state_offset, 4),
                 });
             }
@@ -78,10 +83,11 @@ pub(super) fn emit_node(
         } => {
             let mut compiled_entries = Vec::with_capacity(entries.len());
             for entry in entries {
-                push_unique_asset(clip_references, entry.clip_id);
+                validate_clip(node.id(), entry.clip)?;
+                push_unique_asset(clip_references, entry.clip.clip_id);
                 compiled_entries.push(BlendEntry2D {
                     position: entry.position,
-                    clip_id: entry.clip_id,
+                    clip: entry.clip,
                     cursor_offset: alloc_state(state_offset, 4),
                 });
             }
@@ -117,21 +123,12 @@ pub(super) fn emit_node(
             alpha_param: resolve_parameter(parameters, *alpha_parameter, ParameterKind::Float)?,
             out,
         }),
-        AnimationNodeDescriptor::StateMachine {
-            id,
-            states,
-            transitions,
-        } => {
-            let compiled_states = compile_states(*id, states, node_index_by_id)?;
-            let compiled_transitions =
-                compile_transitions(*id, transitions, &compiled_states, parameters)?;
-            Ok(GraphNode::StateMachine {
-                states: compiled_states,
-                transitions: compiled_transitions,
-                state_offset: alloc_state(state_offset, STATE_MACHINE_STATE_BYTES),
-                out,
-            })
-        }
+        AnimationNodeDescriptor::PlaybackChannel { id, states } => Ok(GraphNode::PlaybackChannel {
+            id: id.0,
+            states: compile_states(*id, states, node_index_by_id, &state_nodes[id])?,
+            state_offset: alloc_state(state_offset, PLAYBACK_CHANNEL_STATE_BYTES),
+            out,
+        }),
         AnimationNodeDescriptor::Select {
             condition_parameter,
             branches,
@@ -162,7 +159,7 @@ pub(super) fn emit_node(
         } => Ok(GraphNode::Inertialize {
             input: node_slot(slot_by_node, *input)?,
             duration: *duration,
-            state_offset: alloc_state(state_offset, 64),
+            state_offset: alloc_state(state_offset, INERTIALIZE_STATE_BYTES),
             out,
         }),
         AnimationNodeDescriptor::IKTwoBone { input, config, .. } => Ok(GraphNode::IKTwoBone {
@@ -189,30 +186,39 @@ pub(super) fn emit_node(
             },
             out,
         }),
-        AnimationNodeDescriptor::IKChain { input, config, .. } => Ok(GraphNode::IKChain {
-            input: node_slot(slot_by_node, *input)?,
-            config: ChainIKConfig {
-                bone_chain: config.bone_chain.clone(),
-                target_param: resolve_parameter(
-                    parameters,
-                    config.target_parameter,
-                    ParameterKind::Vec3,
-                )?,
-                pole_param: config
-                    .pole_parameter
-                    .map(|id| resolve_parameter(parameters, id, ParameterKind::Vec3))
-                    .transpose()?,
-                blend_weight: resolve_parameter(
-                    parameters,
-                    config.weight_parameter,
-                    ParameterKind::Float,
-                )?,
-                max_iterations: config.max_iterations,
-                convergence_threshold: config.convergence_threshold,
-                solver: config.solver,
-            },
-            out,
-        }),
+        AnimationNodeDescriptor::IKChain { id, input, config } => {
+            if !(0.0..=1.0).contains(&config.soft_reach) {
+                return Err(DescriptorCompileError::InvalidNodeInput {
+                    node: id.0,
+                    reason: "chain IK soft reach must be finite and between zero and one".into(),
+                });
+            }
+            Ok(GraphNode::IKChain {
+                input: node_slot(slot_by_node, *input)?,
+                config: ChainIKConfig {
+                    bone_chain: config.bone_chain.clone(),
+                    target_param: resolve_parameter(
+                        parameters,
+                        config.target_parameter,
+                        ParameterKind::Vec3,
+                    )?,
+                    pole_param: config
+                        .pole_parameter
+                        .map(|id| resolve_parameter(parameters, id, ParameterKind::Vec3))
+                        .transpose()?,
+                    blend_weight: resolve_parameter(
+                        parameters,
+                        config.weight_parameter,
+                        ParameterKind::Float,
+                    )?,
+                    max_iterations: config.max_iterations,
+                    convergence_threshold: config.convergence_threshold,
+                    soft_reach: config.soft_reach,
+                    solver: config.solver,
+                },
+                out,
+            })
+        }
         AnimationNodeDescriptor::LookAt { id, input, config } => {
             let state_size = u32::try_from(config.bone_chain.len())
                 .ok()
@@ -243,16 +249,16 @@ pub(super) fn emit_node(
             Ok(GraphNode::FootPlacement {
                 input: node_slot(slot_by_node, *input)?,
                 config: config.clone(),
-                state_offset: alloc_state(state_offset, 32),
+                state_offset: alloc_state(state_offset, FOOT_PLACEMENT_STATE_BYTES),
                 out,
             })
         }
         AnimationNodeDescriptor::FullBodyIK {
+            id,
             input,
             effectors,
             bone_settings,
             solver,
-            ..
         } => Ok(GraphNode::FullBodyIK {
             input: node_slot(slot_by_node, *input)?,
             config: FullBodyIKConfig {
@@ -278,21 +284,44 @@ pub(super) fn emit_node(
                         })
                     })
                     .collect::<Result<_, DescriptorCompileError>>()?,
-                bone_settings: bone_settings.clone(),
+                bone_settings: checked_bone_settings(*id, bone_settings)?,
                 solver: solver.clone(),
             },
             out,
         }),
         AnimationNodeDescriptor::MotionMatch {
+            id,
             database_id,
             config,
-            ..
-        } => Ok(GraphNode::MotionMatch {
-            db_id: *database_id,
-            config: config.clone(),
-            state_offset: alloc_state(state_offset, 16),
-            out,
-        }),
+        } => {
+            if !(config.steering_half_life.is_finite() && config.steering_half_life > 0.0) {
+                return Err(DescriptorCompileError::InvalidNodeInput {
+                    node: id.0,
+                    reason: "motion match steering half-life must be finite and positive"
+                        .to_string(),
+                });
+            }
+            let vec3 = |id: Option<AnimationParameterId>| {
+                id.map(|id| resolve_parameter(parameters, id, ParameterKind::Vec3))
+                    .transpose()
+            };
+            Ok(GraphNode::MotionMatch {
+                db_id: *database_id,
+                config: MotionMatchConfig {
+                    pose_weight: config.pose_weight,
+                    trajectory_weight: config.trajectory_weight,
+                    query_rate: config.query_rate,
+                    inertialize_duration: config.inertialize_duration,
+                    change_threshold: config.change_threshold,
+                    async_queries: config.async_queries,
+                    desired_velocity_param: vec3(config.desired_velocity_parameter)?,
+                    desired_facing_param: vec3(config.desired_facing_parameter)?,
+                    steering_half_life: config.steering_half_life,
+                },
+                state_offset: alloc_state(state_offset, MOTION_MATCH_STATE_BYTES),
+                out,
+            })
+        }
         AnimationNodeDescriptor::MontageSlot {
             slot, source, mask, ..
         } => Ok(GraphNode::MontageSlot {
@@ -311,142 +340,37 @@ fn compile_states(
     node_id: AnimationNodeId,
     states: &[AnimationStateDescriptor],
     node_index_by_id: &HashMap<AnimationNodeId, u16>,
+    owned: &[std::ops::Range<u16>],
 ) -> Result<Vec<State>, DescriptorCompileError> {
     if states.is_empty() {
         return Err(DescriptorCompileError::InvalidNodeInput {
             node: node_id.0,
-            reason: "state machine requires at least one state".to_string(),
+            reason: "playback channel requires at least one state".to_string(),
         });
     }
 
     let mut names = HashSet::new();
     states
         .iter()
-        .map(|state| {
+        .enumerate()
+        .map(|(index, state)| {
             if state.name.trim().is_empty() || !names.insert(state.name.clone()) {
                 return Err(DescriptorCompileError::InvalidState {
                     node: node_id.0,
                     state: state.name.clone(),
                 });
             }
-            let index = *node_index_by_id
+            let pose = *node_index_by_id
                 .get(&state.pose)
                 .ok_or(DescriptorCompileError::UnknownNodeId(state.pose.0))?;
             Ok(State {
                 name: state.name.clone(),
-                sub_graph_range: index..index + 1,
+                pose: Some(pose),
+                nodes: owned.get(index).cloned().unwrap_or_default(),
                 tags: state.tags.clone(),
             })
         })
         .collect()
-}
-
-fn compile_transitions(
-    node_id: AnimationNodeId,
-    transitions: &[AnimationTransitionDescriptor],
-    states: &[State],
-    parameters: &HashMap<AnimationParameterId, ParameterBinding>,
-) -> Result<Vec<Transition>, DescriptorCompileError> {
-    transitions
-        .iter()
-        .map(|transition| {
-            let target = state_index(states, &transition.target).ok_or_else(|| {
-                DescriptorCompileError::InvalidState {
-                    node: node_id.0,
-                    state: transition.target.clone(),
-                }
-            })?;
-            let source = match &transition.source {
-                AnimationTransitionSourceDescriptor::Any => TransitionSource::Any,
-                AnimationTransitionSourceDescriptor::State(name) => {
-                    TransitionSource::State(state_index(states, name).ok_or_else(|| {
-                        DescriptorCompileError::InvalidState {
-                            node: node_id.0,
-                            state: name.clone(),
-                        }
-                    })?)
-                }
-            };
-            Ok(Transition {
-                source,
-                target,
-                condition: compile_condition(&transition.condition, parameters)?,
-                duration: transition.duration,
-                priority: transition.priority,
-                interruptible: transition.interruptible,
-            })
-        })
-        .collect()
-}
-
-fn state_index(states: &[State], name: &str) -> Option<u16> {
-    states
-        .iter()
-        .position(|state| state.name == name)
-        .map(|index| index as u16)
-}
-
-fn compile_condition(
-    condition: &AnimationConditionDescriptor,
-    parameters: &HashMap<AnimationParameterId, ParameterBinding>,
-) -> Result<TransitionCondition, DescriptorCompileError> {
-    Ok(match condition {
-        AnimationConditionDescriptor::Bool {
-            parameter,
-            expected,
-        } => TransitionCondition::BoolParam {
-            index: resolve_parameter(parameters, *parameter, ParameterKind::Bool)?,
-            expected: *expected,
-        },
-        AnimationConditionDescriptor::Float {
-            parameter,
-            op,
-            threshold,
-        } => TransitionCondition::FloatCompare {
-            index: resolve_parameter(parameters, *parameter, ParameterKind::Float)?,
-            op: compile_compare_op(*op),
-            threshold: *threshold,
-        },
-        AnimationConditionDescriptor::Int {
-            parameter,
-            op,
-            threshold,
-        } => TransitionCondition::IntCompare {
-            index: resolve_parameter(parameters, *parameter, ParameterKind::Int)?,
-            op: compile_compare_op(*op),
-            threshold: *threshold,
-        },
-        AnimationConditionDescriptor::Trigger { parameter } => TransitionCondition::Trigger {
-            index: resolve_parameter(parameters, *parameter, ParameterKind::Trigger)?,
-        },
-        AnimationConditionDescriptor::ClipEnded => TransitionCondition::ClipEnded,
-        AnimationConditionDescriptor::And(children) => TransitionCondition::And(
-            children
-                .iter()
-                .map(|child| compile_condition(child, parameters))
-                .collect::<Result<_, _>>()?,
-        ),
-        AnimationConditionDescriptor::Or(children) => TransitionCondition::Or(
-            children
-                .iter()
-                .map(|child| compile_condition(child, parameters))
-                .collect::<Result<_, _>>()?,
-        ),
-        AnimationConditionDescriptor::Not(child) => {
-            TransitionCondition::Not(Box::new(compile_condition(child, parameters)?))
-        }
-    })
-}
-
-fn compile_compare_op(op: AnimationCompareOp) -> CompareOp {
-    match op {
-        AnimationCompareOp::Greater => CompareOp::Greater,
-        AnimationCompareOp::Less => CompareOp::Less,
-        AnimationCompareOp::GreaterOrEqual => CompareOp::GreaterEqual,
-        AnimationCompareOp::LessOrEqual => CompareOp::LessEqual,
-        AnimationCompareOp::Equal => CompareOp::Equal,
-        AnimationCompareOp::NotEqual => CompareOp::NotEqual,
-    }
 }
 
 fn resolve_parameter(
@@ -465,6 +389,30 @@ fn resolve_parameter(
         });
     }
     Ok(binding.index)
+}
+
+/// The solver clamps limited axes with `f32::clamp`, which needs finite bounds
+/// in order.
+fn checked_bone_settings(
+    node: AnimationNodeId,
+    settings: &[FBIKBoneSetting],
+) -> Result<Vec<FBIKBoneSetting>, DescriptorCompileError> {
+    let limits = settings
+        .iter()
+        .flat_map(|setting| [setting.x_limit, setting.y_limit, setting.z_limit]);
+    for limit in limits {
+        if let AxisLimit::Limited { min, max } = limit
+            && !(min.is_finite() && max.is_finite() && min <= max)
+        {
+            return Err(DescriptorCompileError::InvalidNodeInput {
+                node: node.0,
+                reason: format!(
+                    "full-body IK axis limit [{min}, {max}] must be finite with min <= max"
+                ),
+            });
+        }
+    }
+    Ok(settings.to_vec())
 }
 
 fn node_slot(
@@ -487,4 +435,15 @@ fn push_unique_asset(assets: &mut Vec<AssetId>, asset: AssetId) {
     if !assets.contains(&asset) {
         assets.push(asset);
     }
+}
+
+fn validate_clip(
+    node: AnimationNodeId,
+    clip: crate::ClipSource,
+) -> Result<(), DescriptorCompileError> {
+    clip.validate()
+        .map_err(|error| DescriptorCompileError::InvalidNodeInput {
+            node: node.0,
+            reason: error.to_string(),
+        })
 }

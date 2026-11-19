@@ -47,7 +47,7 @@ public static partial class Assets
         RegisterAssetServerAsset<VideoClipAsset>("acacia.video.videoclip", static (id, handle) => new VideoClipAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-        RegisterAssetServerAsset<AnimationClip3DAsset>("acacia.animation3d.animationclip3d", static (id, handle) => new AnimationClip3DAsset(id, handle));
+        RegisterAssetServerAsset<AnimationClip3D>("acacia.animation3d.animationclip3d", static (id, handle) => new AnimationClip3D(id, handle));
         RegisterAssetServerAsset<MontageAsset>("acacia.animation3d.montage", static (id, handle) => new MontageAsset(id, handle));
         RegisterAssetServerAsset<MorphTargetDataAsset>("acacia.animation3d.morphtargetdata", static (id, handle) => new MorphTargetDataAsset(id, handle));
 #endif
@@ -56,7 +56,7 @@ public static partial class Assets
         RegisterAssetServerAsset<Sprite>("acacia.render2d.sprite", static (id, handle) => new Sprite(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-        RegisterAssetServerAsset<AnimationClip2D>("acacia.animation2d.animationclip2d", static (id, handle) => new AnimationClip2D(id, handle));
+        RegisterAssetServerAsset<SpriteAnimationClip>("acacia.animation2d.spriteanimationclip", static (id, handle) => new SpriteAnimationClip(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         RegisterDataAssetType<Behavior.BehaviorGraphAsset>("BehaviorGraphAsset");
@@ -74,6 +74,11 @@ public static partial class Assets
     internal static void RegisterLoader<T>(IAssetLoader<T> loader) where T : Asset
     {
         AssetSlot<T>.Loader = loader;
+    }
+
+    internal static void UnregisterLoader<T>() where T : Asset
+    {
+        AssetSlot<T>.Loader = null;
     }
 
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

@@ -51,6 +51,46 @@ pub struct BehaviorTaskField {
     /// The value a new node starts with. A required field has none, and neither
     /// has an optional one the manifest defaults to null.
     pub default: Option<GraphValue>,
+    /// Where the field's values come from, when the assets it references say.
+    pub choices: Option<BehaviorTaskChoices>,
+    /// What the field's value claims while its task runs.
+    pub claim: Option<BehaviorTaskClaim>,
+}
+
+/// Declares that a field's choices come from the assets other fields hold. The
+/// editor of `domain` reads them; the behavior domain only passes this along.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BehaviorTaskChoices {
+    pub domain: String,
+    pub source: String,
+    pub from: Vec<String>,
+    #[serde(default)]
+    pub filter: Option<String>,
+    #[serde(default)]
+    pub filter_from: Option<String>,
+}
+
+/// Declares that a running task owns what a field's value names, so a second
+/// task claiming the same thing at the same time cannot also have it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BehaviorTaskClaim {
+    /// Claims conflict only within one group.
+    pub group: String,
+    /// The fields that, with this one, say what is claimed.
+    #[serde(default)]
+    pub with: Vec<String>,
+    /// The enum field that says whether the task keeps its claim while it runs;
+    /// without one it always does.
+    #[serde(default)]
+    pub held_while: Option<String>,
+    /// The member of `held_while` under which the task keeps its claim.
+    #[serde(default)]
+    pub held_value: Option<String>,
+    /// Whether an identifier of zero claims nothing.
+    #[serde(default)]
+    pub zero_is_free: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -192,6 +232,8 @@ struct ManifestField {
     enum_type: Option<String>,
     #[serde(default)]
     values: Vec<String>,
+    choices: Option<BehaviorTaskChoices>,
+    claim: Option<BehaviorTaskClaim>,
 }
 
 #[derive(Deserialize)]
@@ -244,6 +286,7 @@ fn parse_task(task: ManifestTask) -> Result<BehaviorTaskType, String> {
     for field in task.fields {
         fields.push(parse_field(field).map_err(|reason| format!("task type '{id}': {reason}"))?);
     }
+    check_field_references(&fields).map_err(|reason| format!("task type '{id}': {reason}"))?;
     Ok(BehaviorTaskType {
         id,
         full_name: task.full_name,
@@ -282,9 +325,7 @@ fn parse_field(field: ManifestField) -> Result<BehaviorTaskField, String> {
             let asset_type = field
                 .asset_type
                 .ok_or_else(|| format!("asset field '{name}' names no asset type"))?;
-            // Assets register under their short type name, which pickers filter by.
-            let short = asset_type.rsplit('.').next().unwrap_or(&asset_type);
-            let expected = descriptor(short).map_err(|error| {
+            let expected = descriptor(&asset_type).map_err(|error| {
                 format!("field '{name}' asset type '{asset_type}' is not usable: {error}")
             })?;
             BehaviorTaskFieldKind::AssetRef { expected }
@@ -306,7 +347,60 @@ fn parse_field(field: ManifestField) -> Result<BehaviorTaskField, String> {
         kind,
         required: field.required,
         default,
+        choices: field.choices,
+        claim: field.claim,
     })
+}
+
+/// What a field's choices or claim names among its task's other fields.
+fn check_field_references(fields: &[BehaviorTaskField]) -> Result<(), String> {
+    let kind = |name: &str| {
+        fields
+            .iter()
+            .find(|field| field.name == name)
+            .map(|f| &f.kind)
+    };
+    for field in fields {
+        let name = &field.name;
+        if let Some(choices) = &field.choices {
+            if choices.from.is_empty() {
+                return Err(format!("field '{name}' reads its choices from no field"));
+            }
+            for from in &choices.from {
+                if !matches!(kind(from), Some(BehaviorTaskFieldKind::AssetRef { .. })) {
+                    return Err(format!(
+                        "field '{name}' reads its choices from '{from}', which is no asset field"
+                    ));
+                }
+            }
+            if let Some(filter) = choices.filter_from.as_deref().filter(|f| kind(f).is_none()) {
+                return Err(format!(
+                    "field '{name}' filters by the unknown field '{filter}'"
+                ));
+            }
+        }
+        if let Some(claim) = &field.claim {
+            if let Some(with) = claim.with.iter().find(|with| kind(with).is_none()) {
+                return Err(format!(
+                    "field '{name}' claims with the unknown field '{with}'"
+                ));
+            }
+            let held = match (&claim.held_while, &claim.held_value) {
+                (None, None) => true,
+                (Some(held), Some(value)) => matches!(
+                    kind(held),
+                    Some(BehaviorTaskFieldKind::Enum { members, .. }) if members.contains(value)
+                ),
+                _ => false,
+            };
+            if !held {
+                return Err(format!(
+                    "field '{name}' holds its claim under a value its task has no field for"
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn default_value(kind: &BehaviorTaskFieldKind, value: &serde_json::Value) -> Option<GraphValue> {

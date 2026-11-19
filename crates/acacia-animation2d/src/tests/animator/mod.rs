@@ -7,13 +7,13 @@ fn make_animation(
     frame_duration: f32,
     repeat_count: u32,
     direction: PlaybackDirection,
-) -> AnimationClip2D {
+) -> SpriteAnimationClip {
     let mut frame_offsets = Vec::with_capacity(frames + 1);
     frame_offsets.push(0.0);
     for frame in 1..=frames {
         frame_offsets.push(frame_duration * frame as f32);
     }
-    AnimationClip2D {
+    SpriteAnimationClip {
         frames: (0..frames)
             .map(|_| Handle::<Sprite>::new(AssetId::new()))
             .collect(),
@@ -23,7 +23,7 @@ fn make_animation(
     }
 }
 
-fn forward_animation(frames: usize, frame_duration: f32, repeat_count: u32) -> AnimationClip2D {
+fn forward_animation(frames: usize, frame_duration: f32, repeat_count: u32) -> SpriteAnimationClip {
     make_animation(
         frames,
         frame_duration,
@@ -32,8 +32,8 @@ fn forward_animation(frames: usize, frame_duration: f32, repeat_count: u32) -> A
     )
 }
 
-fn loaded_handle(anim: AnimationClip2D) -> Handle<AnimationClip2D> {
-    let h = Handle::<AnimationClip2D>::new(AssetId::new());
+fn loaded_handle(anim: SpriteAnimationClip) -> Handle<SpriteAnimationClip> {
+    let h = Handle::<SpriteAnimationClip>::new(AssetId::new());
     assert!(h.set_loading());
     assert!(h.set_loaded(anim));
     h
@@ -204,3 +204,5 @@ fn finite_progress_covers_all_traversals() {
     p.seek(1.0);
     assert_eq!(p.progress(), Some(0.5));
 }
+
+mod playback;

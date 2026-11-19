@@ -12,6 +12,7 @@ pub struct AssetLoaderPlugin;
 struct RefCountCleanupTick {
     frame: u8,
     cadence: u8,
+    last_pressure: Option<MemoryPressureEvent>,
 }
 
 impl Resource for RefCountCleanupTick {}
@@ -21,6 +22,7 @@ impl Default for RefCountCleanupTick {
         Self {
             frame: 0,
             cadence: 30,
+            last_pressure: None,
         }
     }
 }
@@ -69,29 +71,17 @@ fn ref_count_cleanup_system(
     mut tick: ResMut<RefCountCleanupTick>,
     mut commands: Commands,
 ) {
-    tick.frame = tick.frame.wrapping_add(1);
-    if !tick.frame.is_multiple_of(tick.cadence.max(1)) {
+    tick.frame = tick.frame.saturating_add(1);
+    if tick.frame < tick.cadence.max(1) {
         return;
     }
-
-    server.update_eviction_pool();
-
-    let budget_bytes = config.unreferenced_pool_mb as u64 * 1024 * 1024;
-    let evicted = server.run_eviction(budget_bytes);
-
-    // If a hard budget is configured and we're still over, emit pressure event.
-    if config.budget_mb > 0 && !evicted.is_empty() {
-        let pool_bytes = server.eviction_pool_bytes();
-        let total_budget = config.budget_mb as u64 * 1024 * 1024;
-        if pool_bytes > total_budget {
-            commands.add(SendMemoryPressureCommand {
-                event: MemoryPressureEvent {
-                    current_usage_bytes: pool_bytes,
-                    budget_bytes: total_budget,
-                    overshoot_bytes: pool_bytes - total_budget,
-                },
-            });
+    tick.frame = 0;
+    let pressure = server.enforce_memory_budget(&config);
+    if pressure != tick.last_pressure {
+        if let Some(event) = pressure.clone() {
+            commands.add(SendMemoryPressureCommand { event });
         }
+        tick.last_pressure = pressure;
     }
 }
 

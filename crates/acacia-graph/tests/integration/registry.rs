@@ -8,6 +8,7 @@ use acacia_graph::{
 
 fn type_descriptor(label: &str) -> GraphTypeDescriptor {
     GraphTypeDescriptor {
+        variable_type: None,
         reference: descriptor("acacia.test.float").unwrap(),
         display_name: label.to_string(),
         color: Some([0.2, 0.6, 1.0, 1.0]),
@@ -70,6 +71,9 @@ struct Schema;
 impl GraphSchemaProvider for Schema {
     fn schema(&self) -> GraphSchema {
         GraphSchema {
+            settings: Vec::new(),
+            variable_types: Vec::new(),
+            point_surfaces: Vec::new(),
             domain: descriptor("acacia.test").unwrap(),
             version: 1,
             capabilities: GraphCapabilities::GROUPS | GraphCapabilities::NOTES,
@@ -135,6 +139,7 @@ fn instantiated_nodes_keep_schema_contracts_and_can_be_connected() {
         choices: Vec::new(),
         blank: None,
         element: None,
+        choice_source: None,
     });
     let mut first = definition.instantiate([10.0, 20.0], None).unwrap();
     let second = definition.instantiate([250.0, 20.0], None).unwrap();
@@ -197,6 +202,7 @@ fn instantiation_does_not_fabricate_required_or_optional_references() {
             choices: Vec::new(),
             blank: None,
             element: None,
+            choice_source: None,
         });
     }
     let node = definition.instantiate([0.0; 2], None).unwrap();
@@ -310,6 +316,7 @@ fn a_property_field_edits_its_default_else_its_first_choice_else_its_blank() {
         choices: Vec::new(),
         blank: None,
         element: None,
+        choice_source: None,
     };
     assert_eq!(property.field_value(), None);
     let blank = GraphValue::String(String::new());
@@ -377,6 +384,7 @@ fn a_blank_stays_out_of_a_new_node_and_out_of_a_schema_that_declares_none() {
         choices: Vec::new(),
         blank: None,
         element: None,
+        choice_source: None,
     };
     let bare = serde_json::to_value(&property).unwrap();
     assert!(bare.get("blank").is_none(), "{bare}");

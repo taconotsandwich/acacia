@@ -24,7 +24,7 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
         "acacia.animation3d.montage",
         "acacia.render2d.textureatlas",
         "acacia.render2d.sprite",
-        "acacia.animation2d.animationclip2d",
+        "acacia.animation2d.spriteanimationclip",
         "acacia.material.diffusionprofile",
     ] {
         assert!(
@@ -136,7 +136,7 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     }
     #[cfg(feature = "acacia-animation2d")]
     {
-        assert_requestable::<acacia_animation2d::AnimationClip2D>();
+        assert_requestable::<acacia_animation2d::SpriteAnimationClip>();
     }
 }
 

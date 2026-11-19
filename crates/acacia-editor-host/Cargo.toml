@@ -52,12 +52,14 @@ default = [
 editor-package-acacia-animation2d = [
     "dep:acacia-animation2d",
     "acacia-editor-manifest?/editor-package-acacia-animation2d",
+    "acacia-editor?/editor-package-acacia-animation2d",
 ]
 editor-package-acacia-animation3d = [
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
     "acacia-world-hydrate/animation3d",
     "acacia-editor-manifest?/editor-package-acacia-animation3d",
+    "acacia-editor?/editor-package-acacia-animation3d",
 ]
 editor-package-acacia-audio = ["acacia-editor-manifest?/editor-package-acacia-audio"]
 editor-package-acacia-behavior = ["acacia-editor-manifest?/editor-package-acacia-behavior"]
@@ -278,7 +280,7 @@ acacia-play-child = { path = "../acacia-play-child", default-features = false }
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host", "plugin"] }
 # A package editor crate the tests link, as the editor app links its packages'.
 acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }
-acacia-graph-editor = { path = "../acacia-graph-editor", features = ["behavior"] }
+acacia-graph-editor = { path = "../acacia-graph-editor", features = ["behavior", "animation3d"] }
 acacia-behavior = { path = "../acacia-behavior", features = ["graph-authoring"] }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["authoring"] }
 # Tests author UI documents the way a project does: markup compiled to the

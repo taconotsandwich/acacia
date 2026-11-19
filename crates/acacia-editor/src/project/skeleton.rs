@@ -1,0 +1,177 @@
+use acacia_animation3d::Skeleton;
+use acacia_asset::{ImportTarget, ProjectImportStore};
+use acacia_core::{Asset, AssetId};
+use glam::{Mat4, Vec3};
+
+use crate::state::{EditorState, SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView};
+
+/// The imported skeleton `id`, for what solves against it.
+pub(crate) fn read_imported_skeleton(
+    state: &EditorState,
+    target: &ImportTarget,
+    id: AssetId,
+) -> Result<Skeleton, String> {
+    let store =
+        ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
+    let output = store
+        .manifest(target)
+        .and_then(|manifest| manifest.output(id));
+    if !output.is_some_and(|output| output.type_name == Skeleton::TYPE_NAME) {
+        return Err(format!(
+            "Skeleton {id} has no imported output. Reimport it for the editor target."
+        ));
+    }
+    let bytes = store
+        .read_output(target, id)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "Skeleton output is unavailable. Reimport the asset.".to_string())?;
+    acacia_animation3d::asset_codec::decode(&bytes)
+        .map_err(|error| format!("Cannot decode skeleton {id}: {error}"))
+}
+
+pub(crate) fn selected_skeleton_view(
+    state: &EditorState,
+    target: Result<&ImportTarget, String>,
+) -> Option<SkeletonInspectionView> {
+    skeleton_view_for_asset(state, &state.selected_asset()?.id, target)
+}
+
+pub(crate) fn skeleton_view_for_asset(
+    state: &EditorState,
+    asset_id: &str,
+    target: Result<&ImportTarget, String>,
+) -> Option<SkeletonInspectionView> {
+    let asset = state
+        .assets()
+        .iter()
+        .find(|asset| asset.id == asset_id && asset.kind == Skeleton::TYPE_NAME)?;
+    let mut view = SkeletonInspectionView {
+        asset_id: asset.id.clone(),
+        asset_name: asset.name.clone(),
+        object_sha256: String::new(),
+        data: Err(String::new()),
+    };
+    view.data = (|| {
+        let target = target?;
+        let id: AssetId = asset
+            .id
+            .parse()
+            .map_err(|error| format!("Invalid skeleton asset id: {error}"))?;
+        let store =
+            ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
+        let output = store
+            .manifest(target)
+            .and_then(|manifest| manifest.output(id))
+            .ok_or_else(|| {
+                format!(
+                    "Skeleton {} has no imported output for {}. Reimport it for the editor target.",
+                    asset.path,
+                    target.cache_key()
+                )
+            })?;
+        if output.type_name != Skeleton::TYPE_NAME {
+            return Err(format!(
+                "Expected {}, found {} in the imported output.",
+                Skeleton::TYPE_NAME,
+                output.type_name
+            ));
+        }
+        view.object_sha256 = output.object_sha256.to_string();
+        let bytes = store
+            .read_output(target, id)
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| "Skeleton output is unavailable. Reimport the asset.".to_string())?;
+        let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(&bytes)
+            .map_err(|error| format!("Cannot decode skeleton {}: {error}", asset.path))?;
+        inspect_skeleton(&skeleton)
+    })();
+    Some(view)
+}
+
+pub(crate) fn inspect_skeleton(skeleton: &Skeleton) -> Result<SkeletonPoseView, String> {
+    let count = usize::from(skeleton.bone_count);
+    if count == 0
+        || [
+            skeleton.bone_names.len(),
+            skeleton.parent_indices.len(),
+            skeleton.rest_pose.len(),
+            skeleton.inverse_bind_matrices.len(),
+        ]
+        .into_iter()
+        .any(|length| length != count)
+    {
+        return Err("Skeleton bone arrays must be nonempty and match bone_count.".into());
+    }
+    let mut bones: Vec<SkeletonBoneView> = Vec::with_capacity(count);
+    let mut bounds_min = Vec3::splat(f32::INFINITY);
+    let mut bounds_max = Vec3::splat(f32::NEG_INFINITY);
+    for index in 0..count {
+        let raw_parent = skeleton.parent_indices[index];
+        if raw_parent < -1 || raw_parent >= 0 && raw_parent as usize >= index {
+            return Err(format!(
+                "Bone {index} ({}) has invalid parent {raw_parent}; parents must precede children.",
+                skeleton.bone_names[index]
+            ));
+        }
+        let parent = (raw_parent >= 0).then_some(raw_parent as usize);
+        let local = skeleton.rest_pose[index];
+        if !local.translation.is_finite()
+            || !local.scale.is_finite()
+            || !local.rotation.is_finite()
+            || (local.rotation.length_squared() - 1.0).abs() > 1e-3
+        {
+            return Err(format!(
+                "Bone {index} has a nonfinite rest transform or a non-unit quaternion."
+            ));
+        }
+        let rest_model = parent.map_or(Mat4::IDENTITY, |parent| {
+            Mat4::from_cols_array(&bones[parent].rest_model)
+        }) * local.to_mat4();
+        let inverse_bind = skeleton.inverse_bind_matrices[index];
+        if !valid_affine(inverse_bind) || inverse_bind.determinant() == 0.0 {
+            return Err(format!(
+                "Bone {index} has a nonfinite, non-affine, or singular inverse bind matrix."
+            ));
+        }
+        let bind_model = inverse_bind.inverse();
+        if !valid_affine(rest_model) || !valid_affine(bind_model) {
+            return Err(format!(
+                "Bone {index} produces a nonfinite model-space transform."
+            ));
+        }
+        let mut path = parent.map_or_else(Vec::new, |parent| bones[parent].path.clone());
+        path.push(skeleton.bone_names[index].clone());
+        for position in [rest_model.w_axis.truncate(), bind_model.w_axis.truncate()] {
+            bounds_min = bounds_min.min(position);
+            bounds_max = bounds_max.max(position);
+        }
+        bones.push(SkeletonBoneView {
+            index,
+            parent,
+            path,
+            rest_translation: local.translation.to_array(),
+            rest_rotation: local.rotation.to_array(),
+            rest_scale: local.scale.to_array(),
+            rest_model: rest_model.to_cols_array(),
+            inverse_bind: inverse_bind.to_cols_array(),
+            bind_model: bind_model.to_cols_array(),
+        });
+    }
+    Ok(SkeletonPoseView {
+        bones,
+        bounds_min: bounds_min.to_array(),
+        bounds_max: bounds_max.to_array(),
+    })
+}
+
+fn valid_affine(matrix: Mat4) -> bool {
+    matrix.is_finite()
+        && matrix.x_axis.w.abs() < 1e-5
+        && matrix.y_axis.w.abs() < 1e-5
+        && matrix.z_axis.w.abs() < 1e-5
+        && (matrix.w_axis.w - 1.0).abs() < 1e-5
+}
+
+#[cfg(test)]
+#[path = "../tests/project/skeleton.rs"]
+mod tests;

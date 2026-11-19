@@ -2,6 +2,8 @@ use super::*;
 use acacia_mesh::{BoundingBox, Mesh, SURFACE_VERTEX_STRIDE, VertexFormat};
 use glam::{Mat4, Vec3};
 
+mod bounds;
+
 fn read_f32(bytes: &[u8], offset: usize) -> f32 {
     f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
 }

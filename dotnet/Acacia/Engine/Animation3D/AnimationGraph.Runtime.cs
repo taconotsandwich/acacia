@@ -74,12 +74,12 @@ public sealed class AnimationGraph
         return slot;
     }
 
-    public AnimationPose Clip(AssetRef<AnimationClip3DAsset> clip, AnimationFloat? speed = null)
+    public AnimationPose Clip(AnimationClipSource clip, AnimationFloat? speed = null)
     {
-        RequireAsset(clip, nameof(clip));
+        clip.Validate(nameof(clip));
         if (speed.HasValue)
             RequireParameter(speed.Value.Id, nameof(speed));
-        return AddNode(new AnimationClipNodeDescriptor3D(NextNode(), clip, speed?.Id));
+        return AddNode(new AnimationClipNodeDescriptor(NextNode(), clip, speed?.Id));
     }
 
     public AnimationPose Blend(AnimationPose a, AnimationPose b, AnimationFloat alpha)
@@ -124,7 +124,7 @@ public sealed class AnimationGraph
         return new AnimationBlendSpace2DBuilder(this, x, y);
     }
 
-    public AnimationStateMachineBuilder StateMachine() => new(this);
+    public AnimationPlaybackChannelBuilder PlaybackChannel() => new(this);
 
     public AnimationPose Select(AnimationInt parameter, params AnimationPose[] branches)
     {
@@ -177,11 +177,15 @@ public sealed class AnimationGraph
         AnimationFloat weight,
         ChainIKSolver solver = ChainIKSolver.Fabrik,
         byte maxIterations = 10,
-        float convergenceThreshold = 0.001f)
+        float convergenceThreshold = 0.001f,
+        AnimationVector3? pole = null,
+        float softReach = 0f)
     {
         ArgumentNullException.ThrowIfNull(chain);
         RequirePose(input, nameof(input));
         RequireParameter(target.Id, nameof(target));
+        if (pole.HasValue)
+            RequireParameter(pole.Value.Id, nameof(pole));
         RequireParameter(weight.Id, nameof(weight));
         EnumGuards.ThrowIfUndefined(solver, nameof(solver));
         if (chain.Count < 2)
@@ -189,15 +193,18 @@ public sealed class AnimationGraph
         if (maxIterations == 0)
             throw new ArgumentOutOfRangeException(nameof(maxIterations), maxIterations, "IK max iterations must be greater than zero.");
         RequireNonNegative(convergenceThreshold, nameof(convergenceThreshold));
+        RequireWeight(softReach, nameof(softReach));
         return AddNode(new AnimationIKChainNodeDescriptor(
             NextNode(),
             input.Id,
             chain.ToArray(),
             target.Id,
+            pole?.Id,
             weight.Id,
             solver,
             maxIterations,
-            convergenceThreshold));
+            convergenceThreshold,
+            softReach));
     }
 
     public AnimationPose LookAt(
@@ -318,7 +325,11 @@ public sealed class AnimationGraph
         float trajectoryWeight = 1f,
         byte queryRate = 1,
         float inertializeDuration = 0.15f,
-        float changeThreshold = 0.1f)
+        float changeThreshold = 0.1f,
+        bool asyncQueries = false,
+        AnimationVector3? desiredVelocity = null,
+        AnimationVector3? desiredFacing = null,
+        float steeringHalfLife = 0.35f)
     {
         RequireAsset(database, nameof(database));
         RequireNonNegative(poseWeight, nameof(poseWeight));
@@ -327,6 +338,11 @@ public sealed class AnimationGraph
             throw new ArgumentOutOfRangeException(nameof(queryRate), queryRate, "MotionMatch query rate must be greater than zero.");
         RequireNonNegative(inertializeDuration, nameof(inertializeDuration));
         RequireNonNegative(changeThreshold, nameof(changeThreshold));
+        if (desiredVelocity.HasValue)
+            RequireParameter(desiredVelocity.Value.Id, nameof(desiredVelocity));
+        if (desiredFacing.HasValue)
+            RequireParameter(desiredFacing.Value.Id, nameof(desiredFacing));
+        RequirePositive(steeringHalfLife, nameof(steeringHalfLife));
         return AddNode(new AnimationMotionMatchNodeDescriptor(
             NextNode(),
             database,
@@ -334,7 +350,11 @@ public sealed class AnimationGraph
             trajectoryWeight,
             queryRate,
             inertializeDuration,
-            changeThreshold));
+            changeThreshold,
+            asyncQueries,
+            desiredVelocity?.Id,
+            desiredFacing?.Id,
+            steeringHalfLife));
     }
 
     public AnimationPose MontageSlot(AnimationSlot slot, AnimationPose source, AnimationBoneMask? mask = null) =>
@@ -369,24 +389,12 @@ public sealed class AnimationGraph
         return AddNode(new AnimationBlendSpace2DNodeDescriptor(NextNode(), x.Id, y.Id, entries.ToArray()));
     }
 
-    internal AnimationPose AddStateMachine(
-        IReadOnlyList<AnimationStateDescriptor> states,
-        IReadOnlyList<AnimationTransitionDescriptor> transitions)
+    internal AnimationPose AddPlaybackChannel(AnimationNodeId? id, IReadOnlyList<AnimationStateDescriptor> states)
     {
         ArgumentNullException.ThrowIfNull(states);
-        ArgumentNullException.ThrowIfNull(transitions);
         if (states.Count == 0)
-            throw new InvalidOperationException("StateMachine requires at least one state.");
-        var names = new HashSet<string>(states.Select(state => state.Name), StringComparer.Ordinal);
-        foreach (var transition in transitions)
-        {
-            if (!string.Equals(transition.Source, AnimationStateMachineBuilder.AnyState, StringComparison.Ordinal)
-                && !names.Contains(transition.Source))
-                throw new InvalidOperationException($"Animation transition source state '{transition.Source}' does not exist.");
-            if (!names.Contains(transition.Target))
-                throw new InvalidOperationException($"Animation transition target state '{transition.Target}' does not exist.");
-        }
-        return AddNode(new AnimationStateMachineNodeDescriptor(NextNode(), states.ToArray(), transitions.ToArray()));
+            throw new InvalidOperationException("PlaybackChannel requires at least one state.");
+        return AddNode(new AnimationPlaybackChannelNodeDescriptor(id ?? NextNode(), states.ToArray()));
     }
 
     private AnimationPose AddMontageSlot(AnimationSlot slot, AnimationPose source, AnimationBoneMask? mask)
@@ -409,7 +417,7 @@ public sealed class AnimationGraph
         return id;
     }
 
-    private AnimationNodeId NextNode() => new(_nextNodeId++);
+    internal AnimationNodeId NextNode() => new(_nextNodeId++);
 
     private AnimationPose AddNode(AnimationNodeDescriptor descriptor)
     {
@@ -474,6 +482,13 @@ public sealed class AnimationGraph
             throw new ArgumentOutOfRangeException(name, value, "Value must be greater than or equal to zero.");
     }
 
+    internal static void RequirePositive(float value, string name)
+    {
+        RequireFinite(value, name);
+        if (value <= 0f)
+            throw new ArgumentOutOfRangeException(name, value, "Value must be greater than zero.");
+    }
+
     internal static void RequireWeight(float value, string name)
     {
         RequireFinite(value, name);
@@ -491,6 +506,18 @@ public sealed class AnimationGraph
             throw new ArgumentException("Bone mask must contain at least one weight.", name);
         foreach (var weight in mask.Weights)
             RequireWeight(weight, name);
+    }
+
+    internal static void RequireAxisLimit(AnimationAxisLimit limit, string name)
+    {
+        EnumGuards.ThrowIfUndefined(limit.Kind, name);
+        if (limit.Kind != AnimationAxisLimitKind.Limited)
+            return;
+
+        RequireFinite(limit.MinDegrees, name);
+        RequireFinite(limit.MaxDegrees, name);
+        if (limit.MinDegrees > limit.MaxDegrees)
+            throw new ArgumentOutOfRangeException(name, limit, "Axis limit minimum must not exceed its maximum.");
     }
 
     private static void RequireFootPlacementSettings(AnimationFootPlacementSettings settings, string name)
@@ -521,6 +548,9 @@ public sealed class AnimationGraph
         RequireNonNegative(setting.RotationStiffness, name);
         RequireNonNegative(setting.PositionStiffness, name);
         RequireFinite(setting.PreferredAngles, name);
+        RequireAxisLimit(setting.XLimit, name);
+        RequireAxisLimit(setting.YLimit, name);
+        RequireAxisLimit(setting.ZLimit, name);
     }
 
     private static void RequireFullBodyIKSolver(AnimationFullBodyIKSolverSettings solver, string name)

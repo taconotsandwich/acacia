@@ -381,7 +381,7 @@ pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
     loaded_asset::<AnimationClip3D>(handle)
-        .map(|asset| (asset.tracks.len() + asset.morph_tracks.len()) as i32)
+        .map(|asset| asset.tracks.track_count() as i32)
         .unwrap_or_else(|| {
             set_last_error("handle is not a loaded AnimationClip3D");
             -1

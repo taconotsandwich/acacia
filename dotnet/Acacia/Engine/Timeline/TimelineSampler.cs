@@ -27,25 +27,44 @@ public static class TimelineSampler
         TimelineClip? Secondary);
 
     /// <summary>
-    /// Local time inside <paramref name="clip"/> after applying its speed multiplier.
-    /// Returns 0 when the clip duration is zero (instantaneous event clips).
+    /// Local time inside <paramref name="clip"/> after applying its speed multiplier:
+    /// <c>u = (timelineTime - StartTime) * SpeedMultiplier</c>. Outside the clip's range, the
+    /// <see cref="ClipExtrapolation"/> mode on that side maps <c>u</c> into the local length
+    /// <c>L = Duration * SpeedMultiplier</c>: <see cref="ClipExtrapolation.Hold"/> clamps to 0
+    /// before the clip and to <c>L</c> after it, <see cref="ClipExtrapolation.Loop"/> wraps into
+    /// <c>[0, L)</c>, and <see cref="ClipExtrapolation.PingPong"/> reflects between 0 and
+    /// <c>L</c>. With <see cref="ClipExtrapolation.None"/>, or on a clip that cannot
+    /// extrapolate, <c>u</c> is returned unmapped. Returns 0 when the clip duration is zero
+    /// (instantaneous event clips).
     /// </summary>
     public static float ClipLocalTime(TimelineClip clip, float timelineTime)
     {
         ArgumentNullException.ThrowIfNull(clip);
         if (clip.Duration <= 0f) return 0f;
-        return (timelineTime - clip.StartTime) * clip.SpeedMultiplier;
+
+        float local = (timelineTime - clip.StartTime) * clip.SpeedMultiplier;
+        float length = clip.Duration * clip.SpeedMultiplier;
+        return ExtrapolationAt(clip, timelineTime) switch
+        {
+            ClipExtrapolation.Hold => timelineTime < clip.StartTime ? 0f : length,
+            ClipExtrapolation.Loop => Repeat(local, length),
+            ClipExtrapolation.PingPong => PingPong(local, length),
+            _ => local,
+        };
     }
 
     /// <summary>
-    /// Normalized time in <c>[0, 1]</c> across <paramref name="clip"/>'s duration. Clamps to
-    /// the bounds so curve samplers can use it without further validation. Returns 0 for
-    /// zero-duration clips.
+    /// Normalized time in <c>[0, 1]</c> across <paramref name="clip"/>'s duration. Where the
+    /// clip extrapolates, it is the mapped <see cref="ClipLocalTime"/> divided by the local
+    /// length <c>Duration * SpeedMultiplier</c>; elsewhere it clamps to the bounds so curve
+    /// samplers can use it without further validation. Returns 0 for zero-duration clips.
     /// </summary>
     public static float ClipNormalizedTime(TimelineClip clip, float timelineTime)
     {
         ArgumentNullException.ThrowIfNull(clip);
         if (clip.Duration <= 0f) return 0f;
+        if (ExtrapolationAt(clip, timelineTime) != ClipExtrapolation.None)
+            return ClipLocalTime(clip, timelineTime) / (clip.Duration * clip.SpeedMultiplier);
 
         float local = (timelineTime - clip.StartTime) / clip.Duration;
         if (local < 0f) return 0f;
@@ -58,8 +77,9 @@ public static class TimelineSampler
     /// Inside the clip with no in/out ramps the weight is 1; in-ramp lifts from 0 to 1 during
     /// the first <see cref="TimelineClip.BlendInDuration"/> seconds; out-ramp falls from 1 to
     /// 0 over the trailing <see cref="TimelineClip.BlendOutDuration"/> seconds. Outside the
-    /// clip the weight is 0 regardless of extrapolation mode -- extrapolation governs the
-    /// sampled value, not the weight.
+    /// clip the weight is 1 on a side the clip extrapolates and 0 otherwise: ramps apply only
+    /// inside the clip's range. Which clip fills a gap on a track is decided by
+    /// <see cref="FindExtrapolatingClip"/>.
     /// </summary>
     public static float ClipBlendWeight(TimelineClip clip, float timelineTime)
     {
@@ -71,7 +91,7 @@ public static class TimelineSampler
         }
 
         if (timelineTime < clip.StartTime || timelineTime >= clip.EndTime)
-            return 0f;
+            return ExtrapolationAt(clip, timelineTime) == ClipExtrapolation.None ? 0f : 1f;
 
         float weight = 1f;
 
@@ -141,6 +161,98 @@ public static class TimelineSampler
         }
 
         return new ActiveClipPair(primary, secondary);
+    }
+
+    /// <summary>
+    /// Find the clip whose extrapolation fills <paramref name="track"/> at
+    /// <paramref name="timelineTime"/>. Returns null when a clip's range contains the time
+    /// (<see cref="FindActiveClips"/> resolves it), when the time is before 0, or when no clip
+    /// claims the gap around it.
+    /// </summary>
+    /// <remarks>
+    /// The gap after clip A and before the next clip B belongs to A's
+    /// <see cref="TimelineClip.PostExtrapolation"/> when A extrapolates there, else to B's
+    /// <see cref="TimelineClip.PreExtrapolation"/>. The first clip's pre-extrapolation reaches
+    /// back to time 0 and the last clip's post-extrapolation has no end. Zero-duration clips
+    /// neither bound nor fill a gap. A gap claimed by two clips is a validation error; here the
+    /// first claimant in track order wins, post-extrapolation first.
+    /// </remarks>
+    public static TimelineClip? FindExtrapolatingClip(TimelineTrack track, float timelineTime)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        if (float.IsNaN(timelineTime) || timelineTime < 0f) return null;
+
+        // The gap runs from the latest clip end at or before the time to the earliest clip
+        // start after it.
+        float gapStart = float.NegativeInfinity;
+        float gapEnd = float.PositiveInfinity;
+        foreach (var clip in track.Clips)
+        {
+            if (clip.Duration <= 0f) continue;
+            if (timelineTime >= clip.StartTime && timelineTime < clip.EndTime) return null;
+            if (clip.EndTime <= timelineTime) gapStart = MathF.Max(gapStart, clip.EndTime);
+            else gapEnd = MathF.Min(gapEnd, clip.StartTime);
+        }
+
+        TimelineClip? next = null;
+        foreach (var clip in track.Clips)
+        {
+            if (clip.EndTime == gapStart && ExtrapolatesAfter(clip)) return clip;
+            if (next is null && clip.StartTime == gapEnd && ExtrapolatesBefore(clip)) next = clip;
+        }
+        return next;
+    }
+
+    /// <summary>
+    /// True when <paramref name="clip"/> can extrapolate: a curve clip whose local length
+    /// <c>Duration * SpeedMultiplier</c> is positive and finite. Extrapolation authored on any
+    /// other clip is a validation error and is not sampled.
+    /// </summary>
+    internal static bool CanExtrapolate(TimelineClip clip)
+    {
+        float length = clip.Duration * clip.SpeedMultiplier;
+        return clip is ITimelineCurveClip && length > 0f && float.IsFinite(length);
+    }
+
+    /// <summary>True when <paramref name="clip"/> fills the gap before its start.</summary>
+    internal static bool ExtrapolatesBefore(TimelineClip clip) =>
+        Effective(clip, clip.PreExtrapolation) != ClipExtrapolation.None;
+
+    /// <summary>True when <paramref name="clip"/> fills the gap after its end.</summary>
+    internal static bool ExtrapolatesAfter(TimelineClip clip) =>
+        Effective(clip, clip.PostExtrapolation) != ClipExtrapolation.None;
+
+    /// <summary>
+    /// The mode that maps <paramref name="timelineTime"/> for <paramref name="clip"/>: its
+    /// pre- or post-extrapolation outside its range, and <see cref="ClipExtrapolation.None"/>
+    /// inside it or when the clip cannot extrapolate.
+    /// </summary>
+    private static ClipExtrapolation ExtrapolationAt(TimelineClip clip, float timelineTime)
+    {
+        if (timelineTime < clip.StartTime) return Effective(clip, clip.PreExtrapolation);
+        if (timelineTime >= clip.EndTime) return Effective(clip, clip.PostExtrapolation);
+        return ClipExtrapolation.None;
+    }
+
+    private static ClipExtrapolation Effective(TimelineClip clip, ClipExtrapolation mode) =>
+        mode is ClipExtrapolation.Hold or ClipExtrapolation.Loop or ClipExtrapolation.PingPong
+        && CanExtrapolate(clip)
+            ? mode
+            : ClipExtrapolation.None;
+
+    /// <summary>Wrap <paramref name="value"/> into <c>[0, length)</c>, negative values included.</summary>
+    private static float Repeat(float value, float length)
+    {
+        float wrapped = value % length;
+        if (wrapped < 0f) wrapped += length;
+        return wrapped < length ? wrapped : 0f;
+    }
+
+    /// <summary>Reflect <paramref name="value"/> between 0 and <paramref name="length"/>.</summary>
+    private static float PingPong(float value, float length)
+    {
+        float phase = Repeat(value, 2f * length);
+        return phase <= length ? phase : 2f * length - phase;
     }
 
     // ------------------------------------------------------------------

@@ -38,7 +38,7 @@ public class TimelineFailureModeTests
             1f,
             new AnimationCurve<float>(new[] { new Keyframe<float>(0f, 1f) }, InterpolationMode.Linear)));
 
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(
             Asset(
                 duration: 1f,
@@ -50,8 +50,10 @@ public class TimelineFailureModeTests
             new TimelineBindingSet());
         player.Play();
 
-        var ex = Assert.Throws<InvalidOperationException>(() => player.Tick(0.5f));
-        Assert.Contains("binding 'Missing' could not be resolved", ex.Message);
+        // The clip enter and the evaluation each fail, and the tick reports both.
+        var ex = Assert.Throws<AggregateException>(() => player.Tick(0.5f));
+        Assert.Equal(2, ex.InnerExceptions.Count);
+        Assert.All(ex.InnerExceptions, inner => Assert.Contains("binding 'Missing' could not be resolved", inner.Message));
     }
 
     // ---------------------------------------------------------------------
@@ -71,12 +73,11 @@ public class TimelineFailureModeTests
                 new[] { new Keyframe<float>(0f, 1f), new Keyframe<float>(2f, 5f) },
                 InterpolationMode.Linear)));
 
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(2f, new[] { track }), RootBindings());
-        Assert.Null(track.Binder);  // resolver could not find a factory
+        Assert.Null(Assert.Single(player.Binders));  // resolver could not find a factory
 
-        var timeline = Assert.IsType<TimelineAsset>(player.Timeline);
-        var diagnostics = TimelineValidator.Validate(timeline);
+        var diagnostics = player.Validate();
         Assert.Contains(diagnostics, d =>
             d.Severity == TimelineDiagnosticSeverity.Error
             && d.Message.Contains("unbound TrackTypeId"));
@@ -95,7 +96,7 @@ public class TimelineFailureModeTests
         var track = Track("Fire", new TrackTypeId(50001));
         track.AddClip(MethodCallClip("fire", 1f, "DoesNotExistComponent", "Fire"));
 
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(2f, new[] { track }), RootBindings());
         player.Play();
         Assert.Throws<InvalidOperationException>(() => player.Tick(2f));
@@ -106,11 +107,11 @@ public class TimelineFailureModeTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void AnimationOverrideClip_SnapshotClearsBetweenBackToBackClips()
+    public void AnimationOverrideClip_BackToBackClipsKeepSeparateSnapshots()
     {
-        // The override binder stores the snapshot on the clip itself; two consecutive clips on
-        // the same track must not interfere. Sanity test that the per-clip Snapshot field is
-        // independent between clip instances.
+        // The override binder keys snapshots by clip id; two consecutive clips on the same
+        // track must not read or clear each other's pre-override value. Capturing a real value
+        // needs a live Animator3D, so c1's snapshot is seeded directly.
         var curve = new AnimationCurve<float>(
             new[] { new Keyframe<float>(0f, 1f), new Keyframe<float>(1f, 2f) },
             InterpolationMode.Linear);
@@ -118,15 +119,15 @@ public class TimelineFailureModeTests
         var c2 = AnimationOverrideClip("b", 1f, 1f, curve, "speed");
 
         var binder = new AnimationOverrideBinder();
-        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, c1));
-        Assert.Null(c1.Snapshot);  // no entity -> null snapshot (documented contract)
-        binder.OnClipExit(default, c1);
-        Assert.Null(c1.Snapshot);
+        binder.Snapshots[c1.Id] = 3f;
 
         Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, c2));
-        Assert.Null(c2.Snapshot);
-        // c1's snapshot is independent of c2's; both clear on their own exits.
-        Assert.Null(c1.Snapshot);
+        Assert.Equal(3f, binder.Snapshots[c1.Id]);  // a failed enter on c2 leaves c1 alone
+        Assert.False(binder.Snapshots.ContainsKey(c2.Id));
+
+        // c1's exit consumes its own snapshot even though the restore fails without an entity.
+        Assert.Throws<InvalidOperationException>(() => binder.OnClipExit(default, c1));
+        Assert.Empty(binder.Snapshots);
     }
 
     // ---------------------------------------------------------------------
@@ -136,7 +137,7 @@ public class TimelineFailureModeTests
     [Fact]
     public void SeekToNegativeTime_ClampsToZero()
     {
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(5f), RootBindings());
         player.Play();
         player.Seek(-100f);
@@ -146,7 +147,7 @@ public class TimelineFailureModeTests
     [Fact]
     public void NullTimeline_Seek_DoesNotThrow()
     {
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.Seek(5f);
         Assert.Equal(5f, player.CurrentTime, Tol);   // Seek without a Timeline accepts the value
     }
@@ -180,8 +181,7 @@ public class TimelineFailureModeTests
         TimelineBlendCoordinator.ResetForTests();
         TimelineRegistry.Reset();
         var id = new TrackTypeId(60001);
-        var binder = new CapturingFloatBinder();
-        TimelineRegistry.Register(id, () => binder);
+        TimelineRegistry.Register<CapturingFloatBinder>(id);
 
         var curve = new AnimationCurve<float>(
             new[] { new Keyframe<float>(0f, 7f), new Keyframe<float>(2f, 7f) },
@@ -190,8 +190,8 @@ public class TimelineFailureModeTests
         track.AddClip(CurveClip("f", 0f, 2f, curve));
         var asset = Asset(2f, new[] { track });
 
-        var p1 = new TimelinePlayer { Weight = 0f };
-        var p2 = new TimelinePlayer { Weight = 0f };
+        var p1 = TimelineTestPlayers.Create(weight: 0f);
+        var p2 = TimelineTestPlayers.Create(weight: 0f);
         p1.SetTimeline(asset, RootBindings());
         p2.SetTimeline(asset, RootBindings());
         p1.Play(); p2.Play();
@@ -199,6 +199,7 @@ public class TimelineFailureModeTests
         p1.LateUpdate();
 
         // Total weight 0 -> nothing applied -> no Apply call -> no divide-by-zero.
-        Assert.Empty(binder.Applies);
+        Assert.Empty(((CapturingFloatBinder)p1.Binders[0]!).Applies);
+        Assert.Empty(((CapturingFloatBinder)p2.Binders[0]!).Applies);
     }
 }

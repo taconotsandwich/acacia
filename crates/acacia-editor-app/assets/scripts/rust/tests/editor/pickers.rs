@@ -83,7 +83,7 @@ fn open_field(
     field.clone()
 }
 
-fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
+pub(super) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     document.view().is_open_popup(
@@ -93,12 +93,12 @@ fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     )
 }
 
-fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
+pub(super) fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
     let element = item(app, entity, "field-options", key, "field-option");
     click_element(app, entity, element);
 }
 
-fn filter(app: &mut App, entity: acacia_core::Entity, value: &str) {
+pub(super) fn filter(app: &mut App, entity: acacia_core::Entity, value: &str) {
     let source = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();

@@ -2,20 +2,38 @@
 //! domains the package compiles, so the editor builds their palettes, nodes,
 //! edges and new assets from the package rather than knowing any domain.
 
+#[cfg(feature = "animation3d")]
+mod animation;
+#[cfg(feature = "animation3d")]
+mod animation_inspector;
 #[cfg(feature = "behavior")]
 mod behavior;
 #[cfg(feature = "behavior")]
 mod behavior_inspector;
+#[cfg(any(feature = "animation3d", feature = "behavior"))]
+mod inspector_lines;
 mod shader;
 
+#[cfg(feature = "animation3d")]
+pub use animation::AnimationGraph;
+#[cfg(feature = "animation3d")]
+pub use animation_inspector::model::{
+    AnimationInspection, AnimationRow, EntrySelection, PreviewState,
+};
 #[cfg(feature = "behavior")]
 pub use behavior::BehaviorGraph;
 #[cfg(feature = "behavior")]
 pub use behavior_inspector::model::{
-    BehaviorInspection, InspectorCondition, InspectorRoutes, InspectorRow, RowSelection,
+    BehaviorInspection, InspectorCondition, InspectorRow, RowSelection,
 };
+#[cfg(any(feature = "animation3d", feature = "behavior"))]
+pub use inspector_lines::{InspectorLine, InspectorRoutes};
 pub use shader::ShaderGraphSchema;
 
 #[cfg(test)]
 #[path = "tests/shader.rs"]
 mod shader_tests;
+
+#[cfg(all(test, feature = "animation3d"))]
+#[path = "tests/animation.rs"]
+mod animation_tests;

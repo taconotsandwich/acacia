@@ -40,6 +40,7 @@ pub(super) fn property(
         choices,
         blank: None,
         element: None,
+        choice_source: None,
     }
 }
 
@@ -49,6 +50,9 @@ pub(super) fn schema() -> GraphSchema {
     let mut child = kind(CHILD, "Child", Vec::new(), Vec::new());
     child.semantic_parents = vec![descriptor(SINK).unwrap()];
     GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),

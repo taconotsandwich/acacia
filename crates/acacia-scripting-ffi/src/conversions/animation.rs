@@ -27,7 +27,7 @@ pub fn root_motion_delta_to_ffi(
 ) -> FfiRootMotionDelta {
     FfiRootMotionDelta {
         translation: delta.translation,
-        rotation: delta.rotation,
+        rotation: delta.rotation.into(),
     }
 }
 

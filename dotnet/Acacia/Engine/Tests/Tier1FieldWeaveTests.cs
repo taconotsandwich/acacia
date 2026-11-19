@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Gameplay;
+using Acacia.Engine.Timeline;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -73,14 +74,14 @@ public class Tier1FieldWeaveTests
                 // the intended loud break for code that reflected over the field.
                 Assert.Null(type.GetField(woven.Name, any));
 
-                // A woven array/list/dictionary/set (tags 19..22) has no
+                // A woven array/list/dictionary/set (tags 240..243) has no
                 // fixed blob width and, unlike a scalar, no same-named property: its
                 // element loads/stores, length/count reads, member calls, and foreach
                 // were rewritten in place to native accessors (an array is fused; a list
                 // is redirected onto the live AcaciaScriptList<T> view), so nothing
                 // survives to reflect over beyond the field removal checked above. It is
                 // recorded with offset and size zero.
-                if (woven.Tag is 19 or 20 or 21 or 22)
+                if (woven.Tag is 240 or 241 or 242 or 243)
                 {
                     Assert.Equal(0, woven.Size);
                     Assert.Equal(0, woven.Offset);
@@ -196,6 +197,21 @@ public class Tier1FieldWeaveTests
             fields.Select(field => field.Name));
         Assert.True(fields[2].HasInitializer);
         Assert.Equal("1", fields[2].DefaultValueJson);
+    }
+
+    [Fact]
+    public void Engine_manifest_preserves_timeline_playback_settings()
+    {
+        using var document = JsonDocument.Parse(ReadManifestJson());
+        var player = document.RootElement.GetProperty("types").EnumerateArray()
+            .Single(type => type.GetProperty("fullName").GetString() == typeof(TimelinePlayer).FullName);
+        var fields = player.GetProperty("fixedFields").EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+
+        Assert.Equal(1f, fields["_speed"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(1f, fields["_weight"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(0f, fields["_initialTime"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal((int)WrapMode.Once, fields["_wrapMode"].GetProperty("defaultValue").GetInt32());
     }
 
     // ------------------------------------------------------------------

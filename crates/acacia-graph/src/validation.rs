@@ -467,14 +467,18 @@ fn validate_references(
     out: &mut GraphDiagnostics,
 ) {
     match value {
-        GraphValue::Node(id) if !nodes.contains(id) => out.push(GraphDiagnostic::error(
-            "graph.missing_node_reference",
-            format!("graph value references missing node {id}"),
-        )),
-        GraphValue::Variable(id) if !variables.contains(id) => out.push(GraphDiagnostic::error(
-            "graph.missing_variable_reference",
-            format!("graph value references missing variable {id}"),
-        )),
+        GraphValue::Node(id) if !id.is_nil() && !nodes.contains(id) => {
+            out.push(GraphDiagnostic::error(
+                "graph.missing_node_reference",
+                format!("graph value references missing node {id}"),
+            ))
+        }
+        GraphValue::Variable(id) if !id.is_nil() && !variables.contains(id) => {
+            out.push(GraphDiagnostic::error(
+                "graph.missing_variable_reference",
+                format!("graph value references missing variable {id}"),
+            ))
+        }
         GraphValue::List(list) => {
             for item in &list.values {
                 validate_references(item, nodes, variables, out);

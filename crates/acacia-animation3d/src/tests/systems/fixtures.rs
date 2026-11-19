@@ -1,20 +1,22 @@
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
-use crate::graph::node::{AnimationGraph, GraphNode, MotionMatchConfig};
+use crate::graph::node::{
+    AnimationGraph, DEFAULT_STEERING_HALF_LIFE, GraphNode, MotionMatchConfig,
+};
 use crate::graph::parameter::ParameterLayout;
 use crate::montage::{BlendCurve, BlendParams, MontageLoader, MontageSection};
 use crate::morph::{
     scoped_morph_target_name, MorphTarget, MorphTargetData, MorphTrack, MorphWeights,
     ScriptedMorphWeights,
 };
-use crate::motion_matching::database::{
-    MotionDatabase, MotionDatabaseLoader, PoseFeature, TrajectoryFeature,
-};
+use crate::motion_matching::database::{MotionDatabase, MotionDatabaseLoader};
+use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 use crate::plugin::AnimationPlugin3D;
 use crate::skeleton::BoneTransform;
 use crate::sync::SyncGroupConfig;
 use crate::tags::{AnimationTag, TagPayload};
+use crate::test_assets::add_asset_catalog;
 use acacia_app::{App, MinimalPlugins};
 use acacia_core::{Asset, AssetId, Resource};
 use acacia_ecs::{IntoSystem, System, World};
@@ -85,7 +87,7 @@ fn make_simple_graph() -> AnimationGraph {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id: AssetId::NIL,
+                clip: (AssetId::NIL).into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
@@ -135,10 +137,10 @@ fn keyframe<T: Serialize>(time: f32, value: T) -> Keyframe<T> {
     Keyframe { time, value }
 }
 
-fn make_translation_clip(clip_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(clip_id, 1.0, 30.0);
+fn make_translation_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
+    let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![
@@ -159,8 +161,8 @@ fn make_translation_clip(clip_id: AssetId, x_at_one_second: f32) -> AnimationCli
     clip
 }
 
-fn make_root_motion_clip(clip_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(clip_id, 1.0, 30.0);
+fn make_root_motion_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
+    let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.root_motion = Some(RootMotionTrack {
         translations: AnimationCurve::new(
@@ -178,41 +180,13 @@ fn make_root_motion_clip(clip_id: AssetId, x_at_one_second: f32) -> AnimationCli
     clip
 }
 
-fn server_with_clips(clips: &[AnimationClip3D]) -> AssetServer {
+fn server_with_clips(clips: &[(AssetId, AnimationClip3D)]) -> AssetServer {
     let mut server = AssetServer::new();
     server.register_loader(AnimationClipLoader3D);
-    for clip in clips {
+    for (id, clip) in clips {
         let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
-        let handle = server.load_from_bytes::<AnimationClip3D>(clip.skeleton_id, &bytes);
+        let handle = server.load_from_bytes::<AnimationClip3D>(*id, &bytes);
         assert_eq!(handle.state(), HandleState::Loaded);
     }
     server
-}
-
-fn add_asset_catalog(server: &mut AssetServer, entries: &[(&str, AssetId, &str)]) {
-    let mut catalog = String::from(
-        r#"
-schema = 1
-
-[[groups]]
-id = 1
-file = "group.bin"
-compression = "none"
-"#,
-    );
-    for (index, (key, asset_id, type_name)) in entries.iter().enumerate() {
-        catalog.push_str(&format!(
-            r#"
-[[entries]]
-asset_id = "{asset_id}"
-type_name = "{type_name}"
-content_group = 1
-offset = {index}
-compressed_size = 0
-uncompressed_size = 0
-keys = ["{key}"]
-"#
-        ));
-    }
-    server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
 }

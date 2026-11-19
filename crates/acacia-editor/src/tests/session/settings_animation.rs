@@ -153,7 +153,7 @@ fn the_game_view_rereads_the_player_settings_only_once_their_stamp_moves() {
 
 #[test]
 #[cfg(feature = "editor-package-acacia-animation3d")]
-fn session_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() {
+fn session_sprite_animation_clip_timing_edit_rewrites_asset_and_refreshes_surfaces() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -162,8 +162,8 @@ fn session_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() 
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-             schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+             schema = \"acacia.sprite_animation_clip\"\n\
              name = \"idle\"\n\
              repeat_count = 0\n\
              direction = \"forward\"\n\n\

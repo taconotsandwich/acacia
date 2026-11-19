@@ -23,6 +23,7 @@ pub struct AssetPreview {
     bounds: [f32; 4],
     selectable: bool,
     has_image: bool,
+    skeleton: bool,
     hovered: Option<u64>,
 }
 
@@ -41,6 +42,11 @@ impl AssetPreview {
             self.cancel();
         }
         changed
+    }
+
+    /// Where the preview's input stands in its window: x, y, width, height.
+    pub fn bounds(&self) -> [f32; 4] {
+        self.bounds
     }
 
     pub fn cancel(&mut self) {
@@ -79,6 +85,24 @@ impl AssetPreview {
                 self.hovered = Some(event.window());
             } else if event.what() == (UiEventId::Hover, UiEventPhase::End) {
                 self.hovered = None;
+            }
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if event.what() == (UiEventId::Command, UiEventPhase::End) {
+            let mode = match event.authored_id() {
+                "preview-skeleton-rest" => Some(acacia_editor::state::SkeletonPreviewMode::Rest),
+                "preview-skeleton-bind" => Some(acacia_editor::state::SkeletonPreviewMode::Bind),
+                "preview-skeleton-overlay" => {
+                    Some(acacia_editor::state::SkeletonPreviewMode::Overlay)
+                }
+                _ => None,
+            };
+            if let Some(mode) = mode {
+                session.with_session(move |session| {
+                    session.presentation_mut().skeleton_preview_mode = mode
+                })?;
+                session.with_services(|services| services.render().request_asset_preview(3));
+                return Some(Ok(()));
             }
         }
         if event.what() == (UiEventId::Command, UiEventPhase::End) {
@@ -144,6 +168,23 @@ impl AssetPreview {
         if !self.has_image {
             return Ok(());
         }
+        #[cfg(all(
+            feature = "editor-package-acacia-animation3d",
+            feature = "editor-package-acacia-rendering3d"
+        ))]
+        if self.skeleton
+            && let Event::Move(point) = &transition
+        {
+            if let Some(last) = self.control.last {
+                let dx = point[0] - last[0];
+                let dy = point[1] - last[1];
+                self.control.last = Some(*point);
+                self.control.dragged |= dx != 0.0 || dy != 0.0;
+                session
+                    .with_services(move |services| services.render().orbit_asset_preview(dx, dy));
+            }
+            return Ok(());
+        }
         let image = session
             .with_services(|services| services.render().asset_preview_size())
             .unwrap_or_default();
@@ -182,6 +223,29 @@ impl AssetPreview {
         let asset = selected_asset(snapshot);
         let source = asset.and_then(|asset| css_source_preview(snapshot, asset));
         self.selectable = asset.is_some_and(is_ui_document_asset);
+        self.skeleton = snapshot.skeleton_inspection.is_some();
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            self.skeleton |= snapshot
+                .retarget_panel
+                .as_ref()
+                .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
+            self.skeleton |=
+                acacia_editor::presentation::clip_preview::selected_clip_preview(snapshot)
+                    .is_some();
+            self.skeleton |= snapshot
+                .montage_panel
+                .as_ref()
+                .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
+            self.skeleton |= snapshot
+                .motion_database_panel
+                .as_ref()
+                .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
+            self.skeleton |= snapshot
+                .ik_panel
+                .as_ref()
+                .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
+        }
         self.has_image = has_preview && source.is_none();
         let identity = asset.map(|asset| asset.id.as_str()).unwrap_or_default();
         self.control.transition(
@@ -232,6 +296,7 @@ impl AssetPreview {
         }
         for (key, value) in [
             ("preview-ui", self.selectable),
+            ("preview-skeleton", snapshot.skeleton_inspection.is_some()),
             ("preview-info", !detail.is_empty() || !message.is_empty()),
             ("preview-image", self.has_image),
             ("preview-source-visible", source.is_some()),

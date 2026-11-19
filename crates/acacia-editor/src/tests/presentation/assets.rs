@@ -55,7 +55,7 @@ fn filtered_assets_non_empty_filter_is_folder_subtree_path_or_name_search() {
         AssetEntry::new(
             "e",
             "Idle",
-            "acacia.animation2d.animationclip2d",
+            "acacia.animation2d.spriteanimationclip",
             "sprites/sword1__idle_down.acaciadata",
         ),
         AssetEntry::new(
@@ -100,14 +100,14 @@ fn asset_kind_icon_maps_known_kinds_to_heroicon_tokens() {
     assert_eq!(asset_kind_icon("acacia.audio.audioclip"), "musical-note");
     assert_eq!(asset_kind_icon("Audio"), "musical-note");
     assert_eq!(
-        asset_kind_icon("acacia.animation2d.animationclip2d"),
+        asset_kind_icon("acacia.animation2d.spriteanimationclip"),
         "film"
     );
     assert_eq!(
         asset_kind_icon("acacia.animation3d.animationclip3d"),
         "film"
     );
-    assert_eq!(asset_kind_icon("Timeline"), "film");
+    assert_eq!(asset_kind_icon("TimelineAsset"), "film");
     assert_eq!(asset_kind_icon("acacia.video.videoclip"), "video-camera");
     assert_eq!(asset_kind_icon("Material"), "swatch");
     assert_eq!(asset_kind_icon("acacia.node.nodeasset"), "globe-alt");
@@ -158,14 +158,14 @@ fn asset_icon_lets_a_concrete_kind_win_over_the_data_bucket() {
     // kind: animation clips and timelines still read as `film`, video clips as
     // `video-camera` (kind precedence, finding: the data-bucket short-circuit
     // hid these behind the generic database glyph).
-    let clip2d = AssetEntry::new(
+    let sprite_clip = AssetEntry::new(
         "a2",
         "idle",
-        "acacia.animation2d.animationclip2d",
+        "acacia.animation2d.spriteanimationclip",
         "sprites/idle.acaciadata",
     )
-    .with_data_type_name("acacia.animation2d.animationclip2d");
-    assert_eq!(asset_icon(&clip2d), "film");
+    .with_data_type_name("acacia.animation2d.spriteanimationclip");
+    assert_eq!(asset_icon(&sprite_clip), "film");
     let clip3d = AssetEntry::new(
         "a3",
         "walk",
@@ -177,10 +177,10 @@ fn asset_icon_lets_a_concrete_kind_win_over_the_data_bucket() {
     let timeline = AssetEntry::new(
         "tl",
         "cutscene",
-        "Timeline",
+        "TimelineAsset",
         "timelines/cutscene.acaciadata",
     )
-    .with_data_type_name("Timeline");
+    .with_data_type_name("TimelineAsset");
     assert_eq!(asset_icon(&timeline), "film");
     let video = AssetEntry::new("v1", "intro", "acacia.video.videoclip", "videos/intro.avi")
         .with_data_type_name("acacia.video.videoclip");

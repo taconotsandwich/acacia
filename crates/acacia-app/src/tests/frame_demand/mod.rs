@@ -159,6 +159,24 @@ fn due_timed_request_becomes_one_frame() {
 }
 
 #[test]
+fn due_timed_request_is_not_untimed_work() {
+    let demand = idle_on_demand();
+
+    demand.request_frame_after(Duration::from_millis(1));
+    std::thread::sleep(Duration::from_millis(5));
+    assert!(demand.has_update_work());
+    assert!(!demand.has_untimed_update_work());
+
+    demand.request_update();
+    assert!(demand.has_untimed_update_work());
+    demand.take_work();
+    assert!(!demand.has_untimed_update_work());
+
+    demand.set_update_mode(FrameUpdateMode::Continuous);
+    assert!(demand.has_untimed_update_work());
+}
+
+#[test]
 fn earliest_timed_request_wins_and_wakes_the_host() {
     let demand = idle_on_demand();
     let wakes = count_wakes(&demand);

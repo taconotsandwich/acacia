@@ -79,6 +79,7 @@ pub(super) fn property(key: &str, name: &str, value_type: &str) -> PropertyDescr
         choices: Vec::new(),
         blank: None,
         element: None,
+        choice_source: None,
     }
 }
 

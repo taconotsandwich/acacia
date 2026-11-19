@@ -1,88 +1,57 @@
-use acacia_graph::{GraphValue, PortCapacity};
+use acacia_core::AssetId;
+use acacia_graph::{GraphDocument, GraphValue, PortCapacity};
+use acacia_loader::{AssetLoader, LoadContext};
 use glam::Vec3;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use crate::graph::descriptor::{
-    AnimationChainIKDescriptor, AnimationConditionDescriptor, AnimationFBIKEffectorDescriptor,
-    AnimationLookAtDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId,
-    AnimationStateDescriptor, AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
-    AnimationTwoBoneIKDescriptor,
+    AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphLoader,
+    AnimationLookAtDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor,
+    AnimationNodeId, AnimationParameterId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
 };
 use crate::graph::node::{
     AxisLimit, ChainIKSolver, FBIKBoneSetting, FBIKRootBehavior, FBIKSolverSettings,
-    FootPlacementConfig, MotionMatchConfig,
+    FootPlacementConfig,
 };
 
 use super::builders::*;
 use super::nodes_basic::{asset, play_clip};
 
 #[test]
-fn state_machine_round_trips() {
+fn playback_channel_round_trips() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    let ready = builder.variable("ready", Keys::TYPE_BOOL, Some(GraphValue::Bool(false)));
     let pose = play_clip(&mut builder, asset("idle"), None);
-    let machine = builder.node(
-        Keys::NODE_STATE_MACHINE,
-        Some(Keys::PORT_STATE_MACHINE_POSE),
-        &[(Keys::PORT_STATE_MACHINE_STATES_POSE, PortCapacity::Multi)],
-        props([
-            (
-                Keys::PROPERTY_STATES,
-                list(vec![map([
-                    ("name", GraphValue::String("Idle".to_string())),
-                    (
-                        "tags",
-                        list(vec![GraphValue::String("grounded".to_string())]),
-                    ),
-                ])]),
-            ),
-            (
-                Keys::PROPERTY_TRANSITIONS,
-                list(vec![map([
-                    ("source", GraphValue::String("any".to_string())),
-                    ("target", GraphValue::String("Idle".to_string())),
-                    (
-                        "condition",
-                        map([
-                            ("kind", GraphValue::String("bool".to_string())),
-                            ("parameter", variable_value(ready)),
-                            ("expected", GraphValue::Bool(true)),
-                        ]),
-                    ),
-                    ("duration", GraphValue::F64(0.2)),
-                    ("priority", GraphValue::I64(-2)),
-                    ("interruptible", GraphValue::Bool(true)),
-                ])]),
-            ),
-        ]),
+    let channel = builder.node(
+        Keys::NODE_PLAYBACK_CHANNEL,
+        Some(Keys::PORT_PLAYBACK_CHANNEL_POSE),
+        &[(Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE, PortCapacity::Multi)],
+        props([(
+            Keys::PROPERTY_STATES,
+            list(vec![map([
+                ("name", GraphValue::String("Idle".to_string())),
+                (
+                    "tags",
+                    list(vec![GraphValue::String("grounded".to_string())]),
+                ),
+            ])]),
+        )]),
     );
     builder.connect(
         &pose,
-        &machine,
-        Keys::PORT_STATE_MACHINE_STATES_POSE,
+        &channel,
+        Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE,
         Some(0),
     );
-    builder.output(&machine);
+    builder.output(&channel);
 
     assert_eq!(
         compile_decode(&builder.graph).nodes[1],
-        AnimationNodeDescriptor::StateMachine {
+        AnimationNodeDescriptor::PlaybackChannel {
             id: AnimationNodeId(2),
             states: vec![AnimationStateDescriptor {
                 name: "Idle".to_string(),
                 pose: AnimationNodeId(1),
                 tags: vec!["grounded".to_string()],
-            }],
-            transitions: vec![AnimationTransitionDescriptor {
-                source: AnimationTransitionSourceDescriptor::Any,
-                target: "Idle".to_string(),
-                condition: AnimationConditionDescriptor::Bool {
-                    parameter: AnimationParameterId(1),
-                    expected: true,
-                },
-                duration: 0.2,
-                priority: -2,
-                interruptible: true,
             }],
         }
     );
@@ -159,6 +128,7 @@ fn ik_chain_round_trips() {
             (Keys::PROPERTY_BLEND_WEIGHT, variable_value(weight)),
             (Keys::PROPERTY_MAX_ITERATIONS, GraphValue::U64(12)),
             (Keys::PROPERTY_CONVERGENCE_THRESHOLD, GraphValue::F64(0.002)),
+            (Keys::PROPERTY_SOFT_REACH, GraphValue::F64(0.25)),
             (Keys::PROPERTY_SOLVER, GraphValue::String("CCD".to_string())),
         ]),
     );
@@ -177,6 +147,7 @@ fn ik_chain_round_trips() {
                 weight_parameter: AnimationParameterId(2),
                 max_iterations: 12,
                 convergence_threshold: 0.002,
+                soft_reach: 0.25,
                 solver: ChainIKSolver::CCD,
             },
         }
@@ -231,8 +202,7 @@ fn look_at_round_trips() {
     );
 }
 
-#[test]
-fn foot_placement_round_trips() {
+fn authored_foot_placement() -> GraphDocument {
     let mut builder = GraphBuilder::new(asset("skeleton"));
     let source = play_clip(&mut builder, asset("clip"), None);
     let node = builder.node(
@@ -268,9 +238,13 @@ fn foot_placement_round_trips() {
     );
     builder.connect(&source, &node, Keys::PORT_FOOT_PLACEMENT_INPUT, None);
     builder.output(&node);
+    builder.graph
+}
 
+#[test]
+fn foot_placement_round_trips() {
     assert_eq!(
-        compile_decode(&builder.graph).nodes[1],
+        compile_decode(&authored_foot_placement()).nodes[1],
         AnimationNodeDescriptor::FootPlacement {
             id: AnimationNodeId(2),
             input: AnimationNodeId(1),
@@ -287,6 +261,24 @@ fn foot_placement_round_trips() {
                 max_correction: 0.4,
             },
         }
+    );
+}
+
+#[test]
+fn authored_foot_placement_compiles_without_physics_but_loads_only_with_it() {
+    let output = compile(&authored_foot_placement()).expect("compile authored foot placement");
+
+    let loaded = AnimationGraphLoader.load(&output.bytes, &mut LoadContext::new(AssetId::new()));
+
+    #[cfg(feature = "physics")]
+    loaded.expect("load authored foot placement");
+    #[cfg(not(feature = "physics"))]
+    assert_eq!(
+        loaded.err().map(|error| error.to_string()).as_deref(),
+        Some(
+            "deserialization error: FootPlacement node 2 needs acacia-animation3d built with \
+             the `physics` feature"
+        )
     );
 }
 
@@ -385,6 +377,16 @@ fn full_body_ik_round_trips() {
 fn motion_match_round_trips() {
     let database = asset("motion-database");
     let mut builder = GraphBuilder::new(asset("skeleton"));
+    let velocity = builder.variable(
+        "desiredVelocity",
+        Keys::TYPE_VEC3,
+        Some(GraphValue::Vec3([0.0, 0.0, 1.5])),
+    );
+    let facing = builder.variable(
+        "desiredFacing",
+        Keys::TYPE_VEC3,
+        Some(GraphValue::Vec3([1.0, 0.0, 0.0])),
+    );
     let node = builder.node(
         Keys::NODE_MOTION_MATCH,
         Some(Keys::PORT_MOTION_MATCH_POSE),
@@ -396,6 +398,13 @@ fn motion_match_round_trips() {
             (Keys::PROPERTY_QUERY_RATE, GraphValue::U64(4)),
             (Keys::PROPERTY_INERTIALIZE_DURATION, GraphValue::F64(0.18)),
             (Keys::PROPERTY_CHANGE_THRESHOLD, GraphValue::F64(0.27)),
+            (Keys::PROPERTY_ASYNC_QUERIES, GraphValue::Bool(true)),
+            (
+                Keys::PROPERTY_DESIRED_VELOCITY_PARAM,
+                variable_value(velocity),
+            ),
+            (Keys::PROPERTY_DESIRED_FACING_PARAM, variable_value(facing)),
+            (Keys::PROPERTY_STEERING_HALF_LIFE, GraphValue::F64(0.4)),
         ]),
     );
     builder.output(&node);
@@ -405,13 +414,16 @@ fn motion_match_round_trips() {
         AnimationNodeDescriptor::MotionMatch {
             id: AnimationNodeId(1),
             database_id: database,
-            config: MotionMatchConfig {
+            config: AnimationMotionMatchDescriptor {
                 pose_weight: 0.8,
                 trajectory_weight: 1.3,
                 query_rate: 4,
                 inertialize_duration: 0.18,
                 change_threshold: 0.27,
-                async_queries: false,
+                async_queries: true,
+                desired_velocity_parameter: Some(AnimationParameterId(1)),
+                desired_facing_parameter: Some(AnimationParameterId(2)),
+                steering_half_life: 0.4,
             },
         }
     );

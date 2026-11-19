@@ -15,6 +15,7 @@ pub enum AssetCreation<'a> {
     Graph(&'a str),
     UiDocument,
     AnimationClip,
+    SpriteClip,
     Timeline,
 }
 
@@ -69,6 +70,7 @@ impl EditorSession {
             AssetCreation::Graph(_) => ("graphs", graph_base.as_str()),
             AssetCreation::UiDocument => ("ui", "UIDocument"),
             AssetCreation::AnimationClip => ("animations", "AnimationClip"),
+            AssetCreation::SpriteClip => ("animations", "SpriteClip"),
             AssetCreation::Timeline => ("timelines", "Timeline"),
         };
         let name_folder = if matches!(request, AssetCreation::Script) {
@@ -100,6 +102,18 @@ impl EditorSession {
             AssetCreation::AnimationClip => {
                 return EditorCommandResult::failed(
                     "This editor build does not include acacia-animation3d.",
+                    "assets",
+                    super::EditorCommandErrorKind::State,
+                    Vec::new(),
+                );
+            }
+            #[cfg(not(all(
+                feature = "editor-package-acacia-animation2d",
+                feature = "editor-package-acacia-animation3d"
+            )))]
+            AssetCreation::SpriteClip => {
+                return EditorCommandResult::failed(
+                    "This editor build does not include sprite clip authoring.",
                     "assets",
                     super::EditorCommandErrorKind::State,
                     Vec::new(),
@@ -137,6 +151,14 @@ impl EditorSession {
             #[cfg(feature = "editor-package-acacia-animation3d")]
             AssetCreation::AnimationClip => {
                 let (result, path) = self.create_animation_clip(&name, 1.0, 30.0);
+                (result, path.and_then(|path| self.asset_id_for_path(&path)))
+            }
+            #[cfg(all(
+                feature = "editor-package-acacia-animation2d",
+                feature = "editor-package-acacia-animation3d"
+            ))]
+            AssetCreation::SpriteClip => {
+                let (result, path) = self.create_sprite_clip(&name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             #[cfg(feature = "editor-package-acacia-timeline")]

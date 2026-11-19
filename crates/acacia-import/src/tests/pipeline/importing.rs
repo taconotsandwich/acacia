@@ -70,8 +70,8 @@ fn import_plan_orders_referenced_image_before_acaciadata() {
     let texture_path = texture_dir.join("sheet.png");
     fs::write(
         &animation_path,
-        br#"type = "acacia.animation2d.animationclip2d"
-schema = "acacia.animation_clip_2d"
+        br#"type = "acacia.animation2d.spriteanimationclip"
+schema = "acacia.sprite_animation_clip"
 repeat_count = 0
 direction = "forward"
 

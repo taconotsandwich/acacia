@@ -5,7 +5,7 @@
 //! the *consumer* of the sprite asset layer — render2d pins the contributor
 //! seam itself with a stub in `render_feature::tests`.
 
-use acacia_animation2d::{AnimationClip2D, AnimationPlugin2D, Animator2D, PlaybackDirection};
+use acacia_animation2d::{AnimationPlugin2D, Animator2D, PlaybackDirection, SpriteAnimationClip};
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
@@ -63,10 +63,10 @@ fn make_global(position: Vec2) -> GlobalTransform2D {
     }
 }
 
-fn one_frame_clip(frame: Handle<Sprite>) -> Handle<AnimationClip2D> {
-    let handle = Handle::<AnimationClip2D>::new(AssetId::new());
+fn one_frame_clip(frame: Handle<Sprite>) -> Handle<SpriteAnimationClip> {
+    let handle = Handle::<SpriteAnimationClip>::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(AnimationClip2D {
+    handle.set_loaded(SpriteAnimationClip {
         frames: vec![frame],
         frame_offsets: vec![0.0, 1.0],
         repeat_count: 0,

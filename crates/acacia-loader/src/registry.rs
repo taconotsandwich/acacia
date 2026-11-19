@@ -88,6 +88,26 @@ where
         }
     }
 
+    /// Test eligibility and remove without releasing the registry lock between them.
+    pub(crate) fn remove_if(&self, key: &K, predicate: impl FnOnce(&V) -> bool) -> bool {
+        #[cfg(feature = "concurrent-registry")]
+        {
+            self.inner
+                .remove_if(key, |_, value| predicate(value))
+                .is_some()
+        }
+        #[cfg(not(feature = "concurrent-registry"))]
+        {
+            let mut entries = self.inner.write();
+            if entries.get(key).is_some_and(predicate) {
+                entries.remove(key);
+                true
+            } else {
+                false
+            }
+        }
+    }
+
     /// Return the value under `key`, inserting what `make` produces if the key
     /// is vacant. The second element reports whether the insert happened.
     ///

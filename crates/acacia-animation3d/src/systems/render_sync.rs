@@ -6,8 +6,14 @@
 pub fn sync_skinned_mesh_renderers(
     mut query: Query<SkinnedMeshSyncItem<'_>, Active>,
     server: Res<AssetServer>,
+    controllers: Option<Res<AnimationControllerOutputCache>>,
 ) {
-    for (skin_ref, skinning, renderer) in query.iter_mut() {
+    for (entity, skin_ref, skinning, renderer) in query.iter_mut() {
+        let matrices = controllers
+            .as_deref()
+            .and_then(|cache| cache.controllers.get(&entity))
+            .and_then(|controller| controller.skinning_matrices.as_deref())
+            .unwrap_or(&skinning.matrices);
         let skin_id = skin_ref.skin.id();
         if skin_id == AssetId::NIL {
             renderer.clear_skinning();
@@ -35,27 +41,26 @@ pub fn sync_skinned_mesh_renderers(
         // collector's model matrix supplies the node transform exactly once.
         // The length guard keeps meshes that bind like the skeleton -- and
         // assets baked before corrections existed -- on the untouched matrices.
-        let corrected = skin.bind_correction.len() == skinning.matrices.len();
+        let corrected = skin.bind_correction.len() == matrices.len();
         let matrices_changed = if corrected {
-            renderer.skin_matrices().len() != skinning.matrices.len()
+            renderer.skin_matrices().len() != matrices.len()
                 || renderer
                     .skin_matrices()
                     .iter()
-                    .zip(skinning.matrices.iter().zip(&skin.bind_correction))
+                    .zip(matrices.iter().zip(&skin.bind_correction))
                     .any(|(current, (matrix, correction))| *current != *matrix * *correction)
         } else {
-            renderer.skin_matrices() != skinning.matrices.as_slice()
+            renderer.skin_matrices() != matrices
         };
         if matrices_changed {
             let skin_matrices = if corrected {
-                skinning
-                    .matrices
+                matrices
                     .iter()
                     .zip(skin.bind_correction.iter())
                     .map(|(matrix, correction)| *matrix * *correction)
                     .collect()
             } else {
-                skinning.matrices.clone()
+                matrices.to_vec()
             };
             renderer.set_skin_matrices(skin_matrices);
         }
@@ -94,11 +99,17 @@ pub fn sync_morph_targets_to_render(
     gpu: Option<Res<GpuDevice>>,
     mut buffers: Option<ResMut<BufferStore>>,
     mut vertex_overrides: Option<ResMut<MeshVertexOverrideStore>>,
+    controllers: Option<Res<AnimationControllerOutputCache>>,
 ) {
     sync_cache.seen.clear();
     for (entity, morph_ref, weights, scripted, mesh_filter, mut skinned_renderer) in
         query.iter_mut()
     {
+        let weights = controllers
+            .as_deref()
+            .and_then(|cache| cache.controllers.get(&entity))
+            .and_then(|controller| controller.morph_weights.as_ref())
+            .unwrap_or(weights);
         if skinned_renderer.is_some() {
             sync_cache.seen.insert(entity);
         } else {

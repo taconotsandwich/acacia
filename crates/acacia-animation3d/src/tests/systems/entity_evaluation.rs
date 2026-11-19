@@ -41,12 +41,12 @@ fn test_evaluate_single_entity_produces_valid_pose() {
 fn test_evaluate_single_entity_samples_loaded_clip() {
     let skeleton = make_test_skeleton(2);
     let clip_id = AssetId::new();
-    let clip = make_translation_clip(clip_id, 6.0);
+    let clip = make_translation_clip(AssetId::NIL, 6.0);
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
@@ -95,36 +95,46 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
     let skeleton = make_test_skeleton(1);
     let clip_a_id = AssetId::new();
     let clip_b_id = AssetId::new();
-    let mut clip_a = make_translation_clip(clip_a_id, 0.0);
-    let mut clip_b = make_translation_clip(clip_b_id, 0.0);
-    clip_a.morph_tracks.push(MorphTrack {
-        target_name: "Smile".to_string(),
-        weights: AnimationCurve::new(
-            vec![keyframe(0.0, 0.2_f32), keyframe(1.0, 0.2_f32)],
-            InterpolationMode::Linear,
-        ),
-    });
-    clip_b.morph_tracks.push(MorphTrack {
-        target_name: "Smile".to_string(),
-        weights: AnimationCurve::new(
-            vec![keyframe(0.0, 1.0_f32), keyframe(1.0, 1.0_f32)],
-            InterpolationMode::Linear,
-        ),
-    });
-    let server = server_with_clips(&[clip_a, clip_b]);
+    let mut clip_a = make_translation_clip(AssetId::NIL, 0.0);
+    let mut clip_b = make_translation_clip(AssetId::NIL, 0.0);
+    clip_a
+        .tracks
+        .resident_mut()
+        .unwrap()
+        .morphs
+        .push(MorphTrack {
+            target_name: "Smile".to_string(),
+            weights: AnimationCurve::new(
+                vec![keyframe(0.0, 0.2_f32), keyframe(1.0, 0.2_f32)],
+                InterpolationMode::Linear,
+            ),
+        });
+    clip_b
+        .tracks
+        .resident_mut()
+        .unwrap()
+        .morphs
+        .push(MorphTrack {
+            target_name: "Smile".to_string(),
+            weights: AnimationCurve::new(
+                vec![keyframe(0.0, 1.0_f32), keyframe(1.0, 1.0_f32)],
+                InterpolationMode::Linear,
+            ),
+        });
+    let server = server_with_clips(&[(clip_a_id, clip_a), (clip_b_id, clip_b)]);
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("blend".to_string(), 0);
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id: clip_a_id,
+                clip: (clip_a_id).into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
             },
             GraphNode::SampleClip {
-                clip_id: clip_b_id,
+                clip: (clip_b_id).into(),
                 cursor_offset: 4,
                 speed_param: None,
                 out: 1,
@@ -175,15 +185,15 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
 #[test]
 fn sampled_zero_morph_weight_is_retained_as_an_override() {
     let clip_id = AssetId::new();
-    let mut clip = make_translation_clip(clip_id, 0.0);
-    clip.morph_tracks.push(MorphTrack {
+    let mut clip = make_translation_clip(AssetId::NIL, 0.0);
+    clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
         target_name: "borelo".to_string(),
         weights: AnimationCurve::new(
             vec![keyframe(0.0, 0.0_f32), keyframe(1.0, 0.0_f32)],
             InterpolationMode::Linear,
         ),
     });
-    let server = server_with_clips(&[clip]);
+    let server = server_with_clips(&[(clip_id, clip)]);
     let mut weights = MorphWeights::default();
     let mut combined = HashMap::new();
 
@@ -197,6 +207,7 @@ fn sampled_zero_morph_weight_is_retained_as_an_override() {
         }],
         Some(&server),
         &mut combined,
+        &mut crate::clip_source::ClipStreamCache::default(),
     );
 
     assert_eq!(weights.weights, vec![("borelo".to_string(), 0.0)]);
@@ -237,19 +248,19 @@ fn test_accumulate_morph_deltas_uses_named_weights() {
 fn test_evaluate_single_entity_updates_animation_tags_from_sampled_clips() {
     let skeleton = make_test_skeleton(1);
     let clip_id = AssetId::new();
-    let mut clip = make_translation_clip(clip_id, 4.0);
+    let mut clip = make_translation_clip(AssetId::NIL, 4.0);
     clip.tags.push(AnimationTag {
         name: "attack".to_string(),
         start_time: 0.25,
         end_time: 0.75,
         payload: TagPayload::None,
     });
-    let server = server_with_clips(&[clip]);
+    let server = server_with_clips(&[(clip_id, clip)]);
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
@@ -304,26 +315,31 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     let source_id = AssetId::new();
     let montage_clip_id = AssetId::new();
     let montage_id = AssetId::new();
-    let source = make_translation_clip(source_id, 0.0);
-    let mut montage_clip = make_root_motion_clip(montage_clip_id, 4.0);
-    montage_clip.tracks.push(BoneTrack {
-        bone_index: 0,
-        translations: AnimationCurve::new(
-            vec![
-                keyframe(0.0, Vec3::ZERO),
-                keyframe(1.0, Vec3::new(4.0, 0.0, 0.0)),
-            ],
-            InterpolationMode::Linear,
-        ),
-        rotations: AnimationCurve::new(
-            vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
-            InterpolationMode::Linear,
-        ),
-        scales: AnimationCurve::new(
-            vec![keyframe(0.0, Vec3::ONE), keyframe(1.0, Vec3::ONE)],
-            InterpolationMode::Linear,
-        ),
-    });
+    let source = make_translation_clip(AssetId::NIL, 0.0);
+    let mut montage_clip = make_root_motion_clip(AssetId::NIL, 4.0);
+    montage_clip
+        .tracks
+        .resident_mut()
+        .unwrap()
+        .bones
+        .push(BoneTrack {
+            bone_index: 0,
+            translations: AnimationCurve::new(
+                vec![
+                    keyframe(0.0, Vec3::ZERO),
+                    keyframe(1.0, Vec3::new(4.0, 0.0, 0.0)),
+                ],
+                InterpolationMode::Linear,
+            ),
+            rotations: AnimationCurve::new(
+                vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
+                InterpolationMode::Linear,
+            ),
+            scales: AnimationCurve::new(
+                vec![keyframe(0.0, Vec3::ONE), keyframe(1.0, Vec3::ONE)],
+                InterpolationMode::Linear,
+            ),
+        });
     montage_clip.tags.push(AnimationTag {
         name: "attack".to_string(),
         start_time: 0.25,
@@ -334,11 +350,12 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
         slot: "UpperBody".to_string(),
         sections: vec![MontageSection {
             name: "Attack".to_string(),
-            clip_id: montage_clip_id,
+            clip: (montage_clip_id).into(),
             clip_start: 0.0,
             clip_end: 1.0,
             next_section: None,
             speed: 1.0,
+            tags: Vec::new(),
         }],
         duration: 1.0,
         blend_in: BlendParams {
@@ -351,7 +368,7 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
         },
         blend_out_trigger: 0.0,
         root_motion: true,
-        tags: Vec::new(),
+        interruption: Default::default(),
     };
 
     let mut server = AssetServer::new();
@@ -377,9 +394,9 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
             ),
         ],
     );
-    for clip in [&source, &montage_clip] {
+    for (id, clip) in [(source_id, &source), (montage_clip_id, &montage_clip)] {
         let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
-        let handle = server.load_from_bytes::<AnimationClip3D>(clip.skeleton_id, &bytes);
+        let handle = server.load_from_bytes::<AnimationClip3D>(id, &bytes);
         assert_eq!(handle.state(), HandleState::Loaded);
     }
     let montage_bytes = crate::asset_codec::encode(&montage).expect("serialize montage");
@@ -391,7 +408,7 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id: source_id,
+                clip: (source_id).into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
@@ -412,7 +429,9 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
-    animator.play_montage(&montage, montage_id, 1.0);
+    use crate::montage::{MontagePlayOptions, SlotReplacement};
+    let options = MontagePlayOptions::new(SlotReplacement::BlendOut);
+    animator.play_montage(&montage, montage_id, options);
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -443,22 +462,25 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
 
 #[test]
 fn test_runtime_motion_match_uses_lod_query_rate() {
-    let skeleton = make_test_skeleton(1);
+    let skeleton = Arc::new(make_test_skeleton(1));
     let clip_id = AssetId::new();
     let db_id = AssetId::new();
-    let clip = make_translation_clip(clip_id, 4.0);
-    let database = MotionDatabase {
-        skeleton_id: AssetId::NIL,
-        clip_ids: vec![clip_id],
-        pose_features: vec![PoseFeature::default()],
-        trajectory_features: vec![TrajectoryFeature::default()],
-        clip_indices: vec![0],
-        clip_times: vec![0.0],
-        tags: vec![0],
-        tag_names: Vec::new(),
-        sample_rate: 30.0,
-        frame_count: 1,
-    };
+    let clip = make_translation_clip(AssetId::NIL, 4.0);
+    let schema = MotionFeatureSchema::new(
+        AssetId::NIL,
+        &skeleton,
+        vec![0],
+        vec![0.5],
+        FeatureWeights::default(),
+    )
+    .unwrap();
+    let mut database = MotionDatabase::new(schema, 30.0);
+    database.clips = vec![clip_id.into()];
+    database.features = vec![0.0; database.schema.dimension()];
+    database.clip_indices = vec![0];
+    database.clip_times = vec![0.0];
+    database.tags = vec![0];
+    database.frame_count = 1;
 
     let mut server = AssetServer::new();
     server.register_loader(AnimationClipLoader3D);
@@ -498,6 +520,9 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
                     inertialize_duration: 0.0,
                     change_threshold: 0.0,
                     async_queries: false,
+                    desired_velocity_param: None,
+                    desired_facing_param: None,
+                    steering_half_life: DEFAULT_STEERING_HALF_LIFE,
                 },
                 state_offset: 0,
                 out: 0,
@@ -538,6 +563,7 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
         },
         Entity::new(0, 1),
         AnimationRuntimeInputs {
+            skeleton_id: graph.skeleton_id,
             physics_world: None,
             entity_global: None,
             tag_events: None,
@@ -545,6 +571,8 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
             motion_match_lod_config: Some(&lod_config),
             motion_match_async_queries: None,
             scratch: &mut evaluation_scratch,
+            prefetch: None,
+            debug: None,
         },
     );
 
@@ -560,13 +588,13 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
 fn test_evaluate_single_entity_keeps_raw_cursor_for_pingpong_clip() {
     let skeleton = make_test_skeleton(1);
     let clip_id = AssetId::new();
-    let mut clip = make_translation_clip(clip_id, 10.0);
+    let mut clip = make_translation_clip(AssetId::NIL, 10.0);
     clip.loop_mode = LoopMode::PingPong;
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,

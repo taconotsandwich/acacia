@@ -11,7 +11,7 @@ use acacia_editor_host::{
     session_thread::SessionHandle,
 };
 use acacia_ui::script::UiActionEvent;
-use acacia_ui_api::{UiActionPayloadData, UiElementId};
+use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase};
 
 use super::{
     Graph,
@@ -38,7 +38,10 @@ impl ReferenceTarget for PropertyReference {
 }
 
 impl Graph {
-    fn shown_property(&self, event: &UiActionEvent) -> Option<(&GraphPropertyProjection, Target)> {
+    pub(super) fn shown_property(
+        &self,
+        event: &UiActionEvent,
+    ) -> Option<(&GraphPropertyProjection, Target)> {
         let (owner, property) = event
             .item_text_key()?
             .strip_prefix("property:")?
@@ -90,11 +93,28 @@ impl Graph {
         }
         let (row, mut target) = self.shown_property(event)?;
         let operation = list_field::operation(button, row.list_index)?;
-        if let Some((list, _)) = list_element(&target.property) {
+        if let Some((list, _, _)) = list_element(&target.property) {
             target.property = list.to_owned();
         }
         Some(commit_edit(target, session, move |session, target| {
             commands::edit_list(session, &target.owner, &target.property, operation)
         }))
+    }
+
+    /// A press on an asset row's open button: the asset it references, shown in Assets.
+    pub(super) fn handle_open(
+        &self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        if event.authored_id() != "graph-property-open"
+            || event.what() != (UiEventId::Command, UiEventPhase::End)
+        {
+            return None;
+        }
+        let asset = self.shown_property(event)?.0.value.clone();
+        Some(crate::actions::result(
+            session.command(move |session| session.select_asset(&asset))?,
+        ))
     }
 }

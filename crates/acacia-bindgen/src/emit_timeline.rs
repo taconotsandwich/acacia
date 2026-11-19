@@ -114,13 +114,22 @@ fn emit_binder_class(track: &TrackTypeDef) -> String {
         track.target_property.as_deref(),
     ) {
         ("TransformPosition", Some("Transform3D"), Some("translation")) => {
-            transform_value_binder(class_name, "Vector3", "LocalPosition")
+            transform_value_binder(class_name, "Transform3D", "Vector3", "LocalPosition")
         }
         ("TransformRotation", Some("Transform3D"), Some("rotation")) => {
-            transform_value_binder(class_name, "Quaternion", "LocalRotation")
+            transform_value_binder(class_name, "Transform3D", "Quaternion", "LocalRotation")
         }
         ("TransformScale", Some("Transform3D"), Some("scale")) => {
-            transform_value_binder(class_name, "Vector3", "LocalScale")
+            transform_value_binder(class_name, "Transform3D", "Vector3", "LocalScale")
+        }
+        ("Transform2DPosition", Some("Transform2D"), Some("translation")) => {
+            transform_value_binder(class_name, "Transform2D", "Vector2", "LocalPosition")
+        }
+        ("Transform2DRotation", Some("Transform2D"), Some("rotation")) => {
+            transform_value_binder(class_name, "Transform2D", "float", "LocalRotation")
+        }
+        ("Transform2DScale", Some("Transform2D"), Some("scale")) => {
+            transform_value_binder(class_name, "Transform2D", "Vector2", "LocalScale")
         }
         ("Activation", _, _) => activation_binder(class_name),
         _ => panic!(
@@ -130,17 +139,23 @@ fn emit_binder_class(track: &TrackTypeDef) -> String {
     }
 }
 
-fn transform_value_binder(class_name: &str, value_type: &str, property: &str) -> String {
+fn transform_value_binder(
+    class_name: &str,
+    component: &str,
+    value_type: &str,
+    property: &str,
+) -> String {
     format!(
         "/// <summary>\n\
-         /// Drives <c>Transform3D.{property}</c> on the resolved target. Sampled from the\n\
+         /// Drives <c>{component}.{property}</c> on the resolved target. Sampled from the\n\
          /// active clip's <c>TimelineCurveClip&lt;{value_type}&gt;</c> in <c>Evaluate</c>.\n\
          /// </summary>\n\
-         public sealed class {class_name} : ITrackBinder<{value_type}>\n\
+         public sealed class {class_name} : ITrackBinder<{value_type}>, ITimelineCheckpointBinder\n\
          {{\n\
-         \x20   /// <summary>Blend pool key: any binder targeting <c>Transform3D.{property}</c>\n\
+         \x20   public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;\n\
+         \x20   /// <summary>Blend pool key: any binder targeting <c>{component}.{property}</c>\n\
          \x20   /// participates in the same weighted blend.</summary>\n\
-         \x20   public string PropertyPath => \"Transform3D.{property}\";\n\
+         \x20   public string PropertyPath => \"{component}.{property}\";\n\
          \n\
          \x20   public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)\n\
          \x20   {{\n\
@@ -153,9 +168,22 @@ fn transform_value_binder(class_name: &str, value_type: &str, property: &str) ->
          \x20   {{\n\
          \x20       if (entity.Inner.Bits == 0)\n\
          \x20           throw new InvalidOperationException(\"Timeline transform target is empty.\");\n\
-         \x20       if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform) || transform is null)\n\
-         \x20           throw new InvalidOperationException(\"Timeline transform target requires Transform3D.\");\n\
+         \x20       if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.{component}>(entity.Inner, out var transform) || transform is null)\n\
+         \x20           throw new InvalidOperationException(\"Timeline transform target requires {component}.\");\n\
          \x20       transform.{property} = value;\n\
+         \x20   }}\n\
+         \n\
+         \x20   public bool TryRead(EntityRef entity, out {value_type} value)\n\
+         \x20   {{\n\
+         \x20       if (entity.Inner.Bits != 0\n\
+         \x20           && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.{component}>(entity.Inner, out var transform)\n\
+         \x20           && transform is not null)\n\
+         \x20       {{\n\
+         \x20           value = transform.{property};\n\
+         \x20           return true;\n\
+         \x20       }}\n\
+         \x20       value = default;\n\
+         \x20       return false;\n\
          \x20   }}\n\
          }}\n"
     )
@@ -164,12 +192,26 @@ fn transform_value_binder(class_name: &str, value_type: &str, property: &str) ->
 fn activation_binder(class_name: &str) -> String {
     format!(
         "/// <summary>\n\
-         /// Toggles <c>Node.Enabled</c> at clip boundaries. Respects\n\
-         /// <see cref=\"TimelineActivationClip.ActiveWhenInClip\"/> so a clip can represent\n\
-         /// either an \"enabled window\" (default) or a \"disabled window\".\n\
+         /// Sets <c>Node.Enabled</c> to <see cref=\"TimelineActivationClip.ActiveWhenInClip\"/> while a\n\
+         /// clip is entered, so a clip can represent either an \"enabled window\" (default) or a\n\
+         /// \"disabled window\". The first clip entered on a target captures its enabled state and\n\
+         /// the last exit restores it.\n\
          /// </summary>\n\
-         public sealed class {class_name} : ITrackBinder\n\
+         public sealed partial class {class_name} : ITrackBinder, ITimelineCheckpointBinder\n\
          {{\n\
+         \x20   private readonly Dictionary<EntityRef, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();\n\
+         \x20   private readonly Func<EntityRef, bool> _getEnabled;\n\
+         \x20   private readonly Action<EntityRef, bool> _setEnabled;\n\
+         \n\
+         \x20   public {class_name}() : this(GetEnabled, SetEnabled) {{ }}\n\
+         \n\
+         \x20   // Engine tests have no live world, so they replace the two Node.Enabled calls.\n\
+         \x20   internal {class_name}(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)\n\
+         \x20   {{\n\
+         \x20       _getEnabled = getEnabled;\n\
+         \x20       _setEnabled = setEnabled;\n\
+         \x20   }}\n\
+         \n\
          \x20   public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)\n\
          \x20   {{\n\
          \x20       // Activation state is applied via OnClipEnter / OnClipExit; per-frame Evaluate is a no-op.\n\
@@ -181,19 +223,34 @@ fn activation_binder(class_name: &str) -> String {
          \x20           throw new ArgumentException(\"{class_name} requires a TimelineActivationClip.\", nameof(clip));\n\
          \x20       if (entity.Inner.Bits == 0)\n\
          \x20           throw new InvalidOperationException(\"Timeline activation target is empty.\");\n\
-         \x20       bool activate = activationClip.ActiveWhenInClip;\n\
-         \x20       new Node(entity.Inner).Enabled = activate;\n\
+         \x20       if (!_captures.TryGetValue(entity, out var capture))\n\
+         \x20       {{\n\
+         \x20           capture = (_getEnabled(entity), new List<TimelineActivationClip>());\n\
+         \x20           _captures.Add(entity, capture);\n\
+         \x20       }}\n\
+         \x20       capture.Clips.Add(activationClip);\n\
+         \x20       _setEnabled(entity, activationClip.ActiveWhenInClip);\n\
          \x20   }}\n\
          \n\
          \x20   public void OnClipExit(EntityRef entity, TimelineClip clip)\n\
          \x20   {{\n\
          \x20       if (clip is not TimelineActivationClip activationClip)\n\
          \x20           throw new ArgumentException(\"{class_name} requires a TimelineActivationClip.\", nameof(clip));\n\
-         \x20       if (entity.Inner.Bits == 0)\n\
-         \x20           throw new InvalidOperationException(\"Timeline activation target is empty.\");\n\
-         \x20       bool activate = activationClip.ActiveWhenInClip;\n\
-         \x20       new Node(entity.Inner).Enabled = !activate;\n\
+         \x20       if (!_captures.TryGetValue(entity, out var capture) || !capture.Clips.Remove(activationClip))\n\
+         \x20           return;\n\
+         \x20       if (capture.Clips.Count > 0)\n\
+         \x20       {{\n\
+         \x20           // Another clip on this target is still entered: the latest one decides.\n\
+         \x20           _setEnabled(entity, capture.Clips[^1].ActiveWhenInClip);\n\
+         \x20           return;\n\
+         \x20       }}\n\
+         \x20       _captures.Remove(entity);\n\
+         \x20       _setEnabled(entity, capture.Enabled);\n\
          \x20   }}\n\
+         \n\
+         \x20   private static bool GetEnabled(EntityRef entity) => new Node(entity.Inner).Enabled;\n\
+         \n\
+         \x20   private static void SetEnabled(EntityRef entity, bool enabled) => new Node(entity.Inner).Enabled = enabled;\n\
          }}\n"
     )
 }
@@ -236,7 +293,7 @@ fn emit_validator_entry(namespace: &str) -> String {
          internal static class GeneratedTimelineValidator\n\
          {\n\
          \x20   /// <summary>Run timeline validation checks and return concrete diagnostics.</summary>\n\
-         \x20   internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineAsset asset) =>\n\
+         \x20   internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineDefinition asset) =>\n\
          \x20       TimelineValidator.Validate(asset);\n\
          }\n",
     );

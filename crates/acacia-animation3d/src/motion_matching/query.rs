@@ -1,74 +1,125 @@
-use super::database::{MotionDatabase, PoseFeature, TagMask, TrajectoryFeature};
+use super::database::{MotionDatabase, TagMask};
 use crate::graph::node::MotionMatchConfig;
 
 /// Result of a motion matching query.
 #[derive(Debug, Clone, Copy)]
 pub struct MotionMatchResult {
+    /// The database frame whose features produced `cost`.
+    pub frame: usize,
     pub clip_index: u16,
     pub time: f32,
     pub cost: f32,
 }
 
-/// Query the motion database for the best matching frame.
+/// Query the motion database for the lowest-cost frame.
 ///
-/// Computes weighted Euclidean distance:
-/// cost = pose_weight * dist(pose, db_pose) + trajectory_weight * dist(traj, db_traj)
-/// Filters by tag_mask (bitwise AND -- only frames matching all required tags are considered).
+/// `query` must be encoded with the database's schema; a query of any other
+/// length matches nothing. Only frames carrying every bit of `tag_mask` are
+/// considered.
 pub fn query_database(
     db: &MotionDatabase,
-    pose: &PoseFeature,
-    trajectory: &TrajectoryFeature,
+    query: &[f32],
     tag_mask: TagMask,
     config: &MotionMatchConfig,
 ) -> Option<MotionMatchResult> {
-    if db.frame_count == 0 {
+    let mut best: Option<MotionMatchResult> = None;
+    for (frame, features, clip_index, time) in considered(db, query, tag_mask)? {
+        let cost = db.schema.cost(query, features, config)?;
+        if cost < best.map_or(f32::INFINITY, |best| best.cost) {
+            best = Some(MotionMatchResult {
+                frame,
+                clip_index,
+                time,
+                cost,
+            });
+        }
+    }
+    best
+}
+
+/// The `limit` lowest-cost frames [`query_database`] considers, lowest first
+/// with ties to the earlier frame, into `out`. A frame whose cost is not below
+/// infinity is left out, as `query_database` never picks it, so the first is
+/// its result.
+pub fn rank_database(
+    db: &MotionDatabase,
+    query: &[f32],
+    tag_mask: TagMask,
+    config: &MotionMatchConfig,
+    limit: usize,
+    out: &mut Vec<MotionMatchResult>,
+) {
+    out.clear();
+    let Some(frames) = considered(db, query, tag_mask) else {
+        return;
+    };
+    for (frame, features, clip_index, time) in frames {
+        let Some(cost) = db.schema.cost(query, features, config) else {
+            out.clear();
+            return;
+        };
+        if cost < f32::INFINITY {
+            let at = out.partition_point(|ranked| ranked.cost <= cost);
+            if at < limit {
+                out.truncate(limit - 1);
+                out.insert(
+                    at,
+                    MotionMatchResult {
+                        frame,
+                        clip_index,
+                        time,
+                        cost,
+                    },
+                );
+            }
+        }
+    }
+}
+
+/// The frames carrying every bit of `tag_mask`, with their index, features,
+/// clip index and time, or `None` when `query` does not have the schema's
+/// dimension.
+fn considered<'a>(
+    db: &'a MotionDatabase,
+    query: &[f32],
+    tag_mask: TagMask,
+) -> Option<impl Iterator<Item = (usize, &'a [f32], u16, f32)> + 'a> {
+    let dimension = db.schema.dimension();
+    if dimension == 0 || query.len() != dimension {
         return None;
     }
+    let frames = db
+        .features
+        .chunks_exact(dimension)
+        .zip(&db.clip_indices)
+        .zip(&db.clip_times)
+        .zip(&db.tags)
+        .take(db.frame_count as usize)
+        .enumerate()
+        .filter(move |&(_, (_, &tags))| tags & tag_mask == tag_mask)
+        .map(|(frame, (((features, &clip_index), &time), _))| (frame, features, clip_index, time));
+    Some(frames)
+}
 
-    let mut best_cost = f32::MAX;
-    let mut best_index: usize = 0;
+/// Cost of database frame `frame` against `query`, with the same metric as [`query_database`].
+pub fn frame_cost(
+    db: &MotionDatabase,
+    frame: usize,
+    query: &[f32],
+    config: &MotionMatchConfig,
+) -> Option<f32> {
+    db.schema.cost(query, db.frame(frame)?, config)
+}
 
-    for i in 0..db.frame_count as usize {
-        // Filter by required tags.
-        let frame_tags = db.tags[i];
-        if frame_tags & tag_mask != tag_mask {
-            continue;
-        }
-
-        // Compute pose distance: sum of squared distances for joint positions + velocities.
-        let db_pose = &db.pose_features[i];
-        let mut pose_dist = 0.0_f32;
-        for j in 0..6 {
-            pose_dist += pose.joint_positions[j].distance_squared(db_pose.joint_positions[j]);
-            pose_dist += pose.joint_velocities[j].distance_squared(db_pose.joint_velocities[j]);
-        }
-
-        // Compute trajectory distance: sum of squared distances for future positions + facings.
-        let db_traj = &db.trajectory_features[i];
-        let mut traj_dist = 0.0_f32;
-        for j in 0..4 {
-            traj_dist +=
-                trajectory.future_positions[j].distance_squared(db_traj.future_positions[j]);
-            traj_dist += trajectory.future_facings[j].distance_squared(db_traj.future_facings[j]);
-        }
-
-        let cost = config.pose_weight * pose_dist + config.trajectory_weight * traj_dist;
-
-        if cost < best_cost {
-            best_cost = cost;
-            best_index = i;
-        }
-    }
-
-    if best_cost == f32::MAX {
-        return None;
-    }
-
-    Some(MotionMatchResult {
-        clip_index: db.clip_indices[best_index],
-        time: db.clip_times[best_index],
-        cost: best_cost,
-    })
+/// The frame of clip `clip_index` sampled closest to `time`.
+pub fn nearest_frame(db: &MotionDatabase, clip_index: u16, time: f32) -> Option<usize> {
+    db.clip_indices
+        .iter()
+        .zip(&db.clip_times)
+        .enumerate()
+        .filter(|(_, (candidate, _))| **candidate == clip_index)
+        .min_by(|(_, (_, a)), (_, (_, b))| (*a - time).abs().total_cmp(&(*b - time).abs()))
+        .map(|(index, _)| index)
 }
 
 #[cfg(test)]

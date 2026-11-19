@@ -6,12 +6,12 @@ use std::time::Duration;
 
 use acacia_editor_rs::{
     EditorContext, EditorGui, EditorWindow, EditorWindows, Value, WindowHandle, editor_window,
-    ui::{UiEventId, UiEventPhase},
 };
 
 pub mod model;
 
-use model::{BehaviorInspection, InspectorLine, InspectorRow};
+use crate::inspector_lines::{on_click, paint, section};
+use model::{BehaviorInspection, InspectorRow};
 
 acacia_editor_rs::package_asset!("behavior-inspector.html");
 
@@ -43,7 +43,10 @@ impl BehaviorInspector {
         if let Err(error) = act(&mut self.inspection, &routes) {
             self.inspection.report(error);
         }
-        self.paint()
+        match &self.gui {
+            Some(gui) => paint(gui, self.lines(), &mut self.painted),
+            None => Ok(()),
+        }
     }
 
     fn lines(&self) -> Vec<(String, String)> {
@@ -62,57 +65,6 @@ impl BehaviorInspector {
         section(&mut lines, "history", HISTORY_LINES, inspection.history());
         lines
     }
-
-    fn paint(&mut self) -> Result<(), String> {
-        let Some(gui) = &self.gui else {
-            return Ok(());
-        };
-        // The canvas mounts after the window opens.
-        let Ok(presentation) = gui.presentation() else {
-            return Ok(());
-        };
-        let lines = self.lines();
-        if lines == self.painted {
-            return Ok(());
-        }
-        for (element, text) in &lines {
-            if let Some(element) = presentation.find_element(element)? {
-                presentation.set_text(element, text)?;
-            }
-        }
-        gui.request_repaint()?;
-        self.painted = lines;
-        Ok(())
-    }
-}
-
-fn section<T: InspectorLine>(
-    lines: &mut Vec<(String, String)>,
-    prefix: &str,
-    count: usize,
-    held: &[T],
-) {
-    for index in 0..count {
-        let text = held.get(index).map_or("", InspectorLine::text);
-        lines.push((format!("{prefix}-{index}"), text.to_owned()));
-    }
-    if held.len() > count {
-        let last = lines.last_mut().expect("the document holds lines");
-        last.1 = format!("and {} more", held.len() - count + 1);
-    }
-}
-
-fn on_click(
-    gui: &EditorGui<BehaviorInspector>,
-    element: String,
-    act: impl Fn(&mut BehaviorInspector) -> Result<(), String> + 'static,
-) -> Result<(), String> {
-    gui.on_action(&element, move |window, _, action| {
-        if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
-            act(window)?;
-        }
-        Ok(())
-    })
 }
 
 #[editor_window(

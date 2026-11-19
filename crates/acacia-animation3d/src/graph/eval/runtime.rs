@@ -1,12 +1,16 @@
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use glam::Mat4;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::graph::node::AnimationGraph;
+use super::channel::{PlayChannel, PlaybackOutcome};
+use crate::graph::node::{AnimationGraph, GraphNode};
 use crate::inertialization::InertializationState;
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
+
+mod lod;
 
 // ---------------------------------------------------------------------------
 // GraphInstance
@@ -16,8 +20,8 @@ use crate::root_motion::RootMotionDelta;
 ///
 /// Contains the flat state blob whose layout is defined by the
 /// [`AnimationGraph`] this instance was created from. Each entity with
-/// an animation graph gets its own `GraphInstance` so that cursors, state
-/// machine indices, and other per-entity bookkeeping are isolated.
+/// an animation graph gets its own `GraphInstance` so that cursors, channel
+/// state indices, and other per-entity bookkeeping are isolated.
 #[derive(Debug, Clone)]
 pub struct GraphInstance {
     pub graph: Handle<AnimationGraph>,
@@ -59,30 +63,76 @@ impl GraphInstance {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct GraphRuntimeState {
+    pub(crate) pose_bones: Option<Vec<u16>>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub inertializers: HashMap<u32, InertializeRuntimeState>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub motion_match_inertializers: HashMap<u32, InertializeRuntimeState>,
-    pub state_machine_transition_poses: HashMap<u32, PoseBuffer>,
-    pub state_machine_transition_deltas: HashMap<u32, RootMotionDelta>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    pub pending_motion_queries:
+        HashMap<u32, crate::motion_matching::async_query::MotionMatchRequest>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    pub channel_fade_poses: HashMap<u32, PoseBuffer>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    pub channel_fade_deltas: HashMap<u32, RootMotionDelta>,
     pub previous_previous_output_pose: Option<PoseBuffer>,
     pub previous_output_pose: Option<PoseBuffer>,
     pub previous_entity_global: Option<Mat4>,
+    /// Requests and playbacks of each playback channel, by node id.
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    pub(crate) playback_channels: HashMap<u32, PlayChannel>,
+    /// What the running evaluation decided about playbacks, until the animator
+    /// records it.
+    #[serde(skip)]
+    pub(crate) playback_outcomes: Vec<PlaybackOutcome>,
+    /// A seek asked that this evaluation's tag events not fire.
+    #[serde(skip)]
+    pub(crate) silence_tags: bool,
 }
 
 impl GraphRuntimeState {
+    /// Drops what the graph's nodes keep. Channels stay: requests wait through a
+    /// size change or the first load, and whoever loses the graph ends them first.
     pub fn clear(&mut self) {
+        self.pose_bones = None;
         self.inertializers.clear();
         self.motion_match_inertializers.clear();
-        self.state_machine_transition_poses.clear();
-        self.state_machine_transition_deltas.clear();
+        self.pending_motion_queries.clear();
+        self.channel_fade_poses.clear();
+        self.channel_fade_deltas.clear();
         self.previous_previous_output_pose = None;
         self.previous_output_pose = None;
         self.previous_entity_global = None;
     }
+
+    /// Drops what `node` keeps here, which returns it to its spawn state.
+    pub(super) fn reset_node(&mut self, node: &GraphNode) {
+        match node {
+            GraphNode::Inertialize { state_offset, .. } => {
+                self.inertializers.remove(state_offset);
+            }
+            GraphNode::MotionMatch { state_offset, .. } => {
+                self.motion_match_inertializers.remove(state_offset);
+                // The query in flight, if any, is never applied.
+                self.pending_motion_queries.remove(state_offset);
+            }
+            GraphNode::PlaybackChannel {
+                id, state_offset, ..
+            } => {
+                self.channel_fade_poses.remove(state_offset);
+                self.channel_fade_deltas.remove(state_offset);
+                if let Some(channel) = self.playback_channels.get_mut(id) {
+                    channel.interrupt(&mut self.playback_outcomes);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InertializeRuntimeState {
     pub(crate) inertialization: InertializationState,
     pub(crate) previous_target: Option<PoseBuffer>,

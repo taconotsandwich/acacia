@@ -351,7 +351,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-animation2d");
     }
     if name.starts_with("acacia_animator3d")
-        || name.starts_with("acacia_animation_clip")
+        || name.starts_with("acacia_animation_")
         || name.starts_with("acacia_skeleton")
     {
         return Some("acacia-animation3d");
@@ -463,6 +463,10 @@ fn ffi_rust_type(ty: &str, all_types: &[crate::schema::TypeDef]) -> String {
         return format!("*mut {}", ffi_rust_type(inner, all_types));
     }
     match ty {
+        // Scripting-core supplies the quaternion record rather than emitting
+        // it: glam's SIMD Quaternion may have stronger alignment than the C
+        // ABI record.
+        "Quat" => rust_ffi_name(ty),
         "f32" => "f32".to_owned(),
         "f64" => "f64".to_owned(),
         "u8" => "u8".to_owned(),

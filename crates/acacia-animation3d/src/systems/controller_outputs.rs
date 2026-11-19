@@ -1,139 +1,14 @@
-// ---------------------------------------------------------------------------
-// animation_evaluate system
-// ---------------------------------------------------------------------------
-
-/// Main animation evaluation system.
-///
-/// For each entity with [`SkeletonRef`], [`Animator3D`], [`PoseOutput`], and
-/// [`SkinningData`], evaluate the animation graph and write results to
-/// `PoseOutput` and `SkinningData`.
-///
-/// Scheduled in `Phase::PreRender` as `"AnimEvaluate"`.
-#[allow(clippy::too_many_arguments)]
-pub fn animation_evaluate(
-    mut query: Query<AnimationEvaluateItem<'_>, Active>,
-    time: Res<Time>,
-    server: Res<AssetServer>,
-    physics_world: Option<Res<PhysicsWorld3D>>,
-    motion_lod: Res<MotionMatchLodConfig>,
-    motion_async_queries: Res<MotionMatchAsyncQueries>,
-    mut tag_events: EventWriter<AnimationTagEvent>,
-    mut mismatch_reports: ResMut<AnimationGraphSkeletonMismatchReports>,
-    mut evaluation_cache: ResMut<AnimationEvaluationCache>,
-) {
-    let dt = time.delta_secs();
-    let physics_world = physics_world.as_deref();
-    let evaluation_frame = evaluation_cache.begin_frame();
-
-    for (
-        entity,
-        skeleton_ref,
-        animator,
-        pose_output,
-        skinning,
-        morph_weights,
-        global,
-        mut root_motion,
-    ) in query.iter_mut()
-    {
-
-        let skeleton_id = skeleton_ref.skeleton.id();
-        if skeleton_ref.skeleton.get().is_none() && skeleton_id != AssetId::NIL {
-            match server.get_handle::<Skeleton>(skeleton_id) { Some(handle) => {
-                skeleton_ref.skeleton = handle;
-            } _ => if skeleton_ref.skeleton.state() == HandleState::NotLoaded
-                && server.has_catalog_entry(skeleton_id)
-            {
-                skeleton_ref.skeleton = server.load::<Skeleton>(skeleton_id);
-            }}
-        }
-
-        let Some(skeleton_arc) = skeleton_ref.skeleton.get() else {
-            skinning.matrices.clear();
-            if let Some(weights) = morph_weights {
-                weights.weights.clear();
-            }
-            clear_root_motion(&mut root_motion);
-            continue;
-        };
-        let skeleton: &Skeleton = &skeleton_arc;
-        let scratch = evaluation_cache.get(entity, evaluation_frame);
-
-        let Some(graph) = resolve_graph_asset(&server, animator) else {
-            let pose_changed = write_rest_pose(skeleton, pose_output, skinning, scratch);
-            scratch.finish_without_evaluation(skeleton, None, animator, pose_changed);
-            if animator.graph_instance.graph_id() != AssetId::NIL
-                && matches!(
-                    animator.graph_instance.graph.state(),
-                    HandleState::Missing | HandleState::Failed
-                )
-                && let Some(weights) = morph_weights
-            {
-                weights.weights.clear();
-            }
-            clear_root_motion(&mut root_motion);
-            continue;
-        };
-
-        if graph.skeleton_id != AssetId::NIL
-            && skeleton_id != AssetId::NIL
-            && graph.skeleton_id != skeleton_id
-        {
-            let pose_changed = write_rest_pose(skeleton, pose_output, skinning, scratch);
-            scratch.finish_without_evaluation(skeleton, Some(&graph), animator, pose_changed);
-            clear_root_motion(&mut root_motion);
-            let graph_id = animator.graph_instance.graph_id();
-            if mismatch_reports.should_report(graph_id, skeleton_id) {
-                tracing::error!(
-                    "animation graph asset {graph_id} was authored for skeleton {} but the entity uses skeleton {skeleton_id}; the graph will not be evaluated",
-                    graph.skeleton_id
-                );
-            }
-            continue;
-        }
-
-        if !scratch.needs_evaluation(skeleton, &graph, animator) {
-            clear_root_motion(&mut root_motion);
-            continue;
-        }
-
-        let lod_level = animator.lod_level;
-        evaluate_single_entity_with_runtime(
-            skeleton,
-            &graph,
-            animator,
-            AnimationEvalTargets {
-                pose_output,
-                skinning,
-                root_motion,
-                morph_weights,
-            },
-            AnimationEvalOptions {
-                dt,
-                asset_server: Some(&server),
-            },
-            entity,
-            AnimationRuntimeInputs {
-                physics_world,
-                entity_global: global.map(|transform| global_transform_to_mat4(*transform)),
-                tag_events: Some(&mut tag_events),
-                motion_match_lod_level: lod_level,
-                motion_match_lod_config: Some(&motion_lod),
-                motion_match_async_queries: Some(&motion_async_queries),
-                scratch,
-            },
-        );
-    }
-    evaluation_cache.finish_frame(evaluation_frame);
-}
-
 pub fn collect_animation_controller_outputs(
-    controllers: Query<AnimationControllerItem<'_>, Active>,
-    boundaries: Query<Entity, acacia_ecs::IncludeInactive, acacia_ecs::With<Animator3D>>,
+    (controllers, boundaries): (
+        Query<AnimationControllerItem<'_>, Active>,
+        Query<Entity, acacia_ecs::IncludeInactive, acacia_ecs::With<Animator3D>>,
+    ),
     parents: Query<AnimationParentItem<'_>, Active>,
     targets: Query<AnimationTargetLookupItem<'_>, Active>,
     local_transforms: Query<AnimationLocalTransformLookupItem<'_>, Active>,
     mut cache: ResMut<AnimationControllerOutputCache>,
+    evaluation_cache: Option<Res<AnimationEvaluationCache>>,
+    fixed: Option<Res<FixedTimestep>>,
 ) {
     cache.seen_controllers.clear();
     cache.controller_boundaries.clear();
@@ -151,25 +26,63 @@ pub fn collect_animation_controller_outputs(
     for (entity, local) in local_transforms.iter() {
         cache.local_transforms.insert(entity, *local);
     }
-    for (entity, skeleton_ref, _animator, pose, morph_weights, skinning) in controllers.iter() {
+    for (entity, skeleton_ref, animator, pose, morph_weights, skinning) in controllers.iter() {
         if skeleton_ref.skeleton.get().is_none() {
             cache.unready_controller_boundaries.insert(entity);
             cache.controllers.remove(&entity);
             continue;
         }
         cache.seen_controllers.insert(entity);
-        if let Some(snapshot) = cache.controllers.get_mut(&entity) {
-            update_controller_snapshot(snapshot, pose, morph_weights, skinning);
-        } else {
-            cache.controllers.insert(
-                entity,
-                AnimationControllerSnapshot {
-                pose: pose.local_transforms.clone(),
-                    morph_weights: morph_weights.map(|weights| weights.weights.clone()),
-                    skinning_matrices: skinning.map(|data| data.matrices.clone()),
+        let snapshot =
+            cache
+                .controllers
+                .entry(entity)
+                .or_insert_with(|| AnimationControllerSnapshot {
+                    pose: Vec::new(),
+                    morph_weights: None,
+                    skinning_matrices: None,
                     import_scale: 1.0,
-                },
-            );
+                    model_space: Vec::new(),
+                });
+        update_controller_snapshot(snapshot, pose, morph_weights, skinning);
+        if animator.update_mode == AnimationUpdateMode::Fixed {
+            let scratch = evaluation_cache
+                .as_deref()
+                .and_then(|cache| cache.entries.get(&entity));
+            if let Some(skeleton) = skeleton_ref.skeleton.get() {
+                let alpha = interpolation_alpha(fixed.as_deref());
+                // A restore leaves a history to draw before its first tick.
+                if let Some(scratch) = scratch
+                    .filter(|scratch| scratch.has_evaluated || scratch.pose_history.initialized)
+                {
+                    scratch
+                        .pose_history
+                        .present(pose, alpha, &mut snapshot.pose);
+                    if let (Some(morphs), Some(output)) =
+                        (morph_weights, snapshot.morph_weights.as_mut())
+                    {
+                        scratch
+                            .pose_history
+                            .present_morphs(morphs, alpha, &mut output.weights);
+                    }
+                } else if evaluation_cache.is_some() {
+                    // A fixed animator may be drawn before its first simulation tick.
+                    snapshot.pose.clone_from(&skeleton.rest_pose);
+                }
+                if let Some(matrices) = snapshot.skinning_matrices.as_mut() {
+                    compute_skinning_matrices_into(
+                        &skeleton,
+                        &snapshot.pose,
+                        &mut snapshot.model_space,
+                        matrices,
+                    );
+                }
+            }
+        } else if let Some(scratch) = evaluation_cache
+            .as_deref()
+            .and_then(|cache| cache.entries.get(&entity))
+        {
+            present_cadenced(snapshot, scratch, skeleton_ref, pose, morph_weights);
         }
     }
 
@@ -204,6 +117,39 @@ pub fn collect_animation_controller_outputs(
     cache.controller_import_scales = controller_import_scales;
 }
 
+/// Draw a frame-clock animator between cadenced evaluations. Alpha 1 draws
+/// the evaluated pose as copied.
+fn present_cadenced(
+    snapshot: &mut AnimationControllerSnapshot,
+    scratch: &AnimationEntityEvaluationScratch,
+    skeleton_ref: &SkeletonRef,
+    pose: &PoseOutput,
+    morph_weights: Option<&MorphWeights>,
+) {
+    let Some(alpha) = scratch.cadence_alpha().filter(|&alpha| alpha < 1.0) else {
+        return;
+    };
+    let Some(skeleton) = skeleton_ref.skeleton.get() else {
+        return;
+    };
+    scratch
+        .pose_history
+        .present(pose, alpha, &mut snapshot.pose);
+    if let (Some(morphs), Some(output)) = (morph_weights, snapshot.morph_weights.as_mut()) {
+        scratch
+            .pose_history
+            .present_morphs(morphs, alpha, &mut output.weights);
+    }
+    if let Some(matrices) = snapshot.skinning_matrices.as_mut() {
+        compute_skinning_matrices_into(
+            &skeleton,
+            &snapshot.pose,
+            &mut snapshot.model_space,
+            matrices,
+        );
+    }
+}
+
 fn update_controller_snapshot(
     snapshot: &mut AnimationControllerSnapshot,
     pose: &PoseOutput,
@@ -213,10 +159,14 @@ fn update_controller_snapshot(
     if snapshot.pose.as_slice() != pose.local_transforms.as_slice() {
         snapshot.pose.clone_from(&pose.local_transforms);
     }
-    update_optional_vec(
-        &mut snapshot.morph_weights,
-        morph_weights.map(|weights| weights.weights.as_slice()),
-    );
+    match (&mut snapshot.morph_weights, morph_weights) {
+        (Some(current), Some(source)) => {
+            if current.weights != source.weights {
+                current.weights.clone_from(&source.weights);
+            }
+        }
+        (current, source) => *current = source.cloned(),
+    }
     update_optional_vec(
         &mut snapshot.skinning_matrices,
         skinning.map(|data| data.matrices.as_slice()),
@@ -275,11 +225,8 @@ pub fn apply_transform_animation_targets(
         };
         let target_bone = nearest_animation_target_bone(entity, &cache);
         let morphs = morph_ref.morphs.get();
-        let resolved = resolve_morph_weights(
-            morphs.as_deref(),
-            controller_weights,
-            target_bone,
-        );
+        let resolved =
+            resolve_morph_weights(morphs.as_deref(), &controller_weights.weights, target_bone);
         if weights.weights != resolved {
             weights.weights = resolved;
         }

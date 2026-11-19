@@ -1,63 +1,22 @@
-fn collect_active_montage_samples(
-    animator: &mut Animator3D,
-    asset_server: Option<&AssetServer>,
-    dt: f32,
-    samples: &mut HashMap<String, ActiveMontageSample>,
-    finished_slots: &mut Vec<String>,
-) {
-    samples.clear();
-    finished_slots.clear();
-    let Some(server) = asset_server else {
-        return;
-    };
-
-    for (slot, instance) in animator.montage_instances_mut() {
-        let Some(montage) = resolve_montage_asset(server, instance.montage_id) else {
-            continue;
-        };
-        let previous_section = instance.current_section;
-        let previous_cursor = instance.cursor;
-        instance.tick(dt, &montage);
-        if instance.is_finished() {
-            finished_slots.push(slot.clone());
-            continue;
-        }
-        let Some(section) = montage.sections.get(instance.current_section as usize) else {
-            finished_slots.push(slot.clone());
-            continue;
-        };
-        samples.insert(
-            slot.clone(),
-            ActiveMontageSample {
-                clip_id: section.clip_id,
-                previous_cursor: if previous_section == instance.current_section {
-                    previous_cursor
-                } else {
-                    section.clip_start
-                },
-                cursor: instance.cursor,
-                weight: instance.blend_weight,
-                root_motion: montage.root_motion,
-            },
-        );
-    }
-
-    for slot in finished_slots.drain(..) {
-        animator.montage_instances_mut().remove(&slot);
-    }
-}
-
-fn resolve_montage_asset(server: &AssetServer, montage_id: AssetId) -> Option<Arc<Montage>> {
+fn montage_asset_state(server: &AssetServer, montage_id: AssetId) -> MontageAssetState {
     if montage_id == AssetId::NIL {
-        return None;
+        return MontageAssetState::Lost;
     }
-    if let Some(handle) = server.get_handle::<Montage>(montage_id) {
-        return handle.get();
+    let handle = server.get_handle::<Montage>(montage_id).or_else(|| {
+        server
+            .has_catalog_entry(montage_id)
+            .then(|| server.load::<Montage>(montage_id))
+    });
+    let Some(handle) = handle else {
+        return MontageAssetState::Lost;
+    };
+    match handle.get() {
+        Some(montage) => MontageAssetState::Ready(montage),
+        None if matches!(handle.state(), HandleState::Failed | HandleState::Missing) => {
+            MontageAssetState::Lost
+        }
+        None => MontageAssetState::Loading,
     }
-    if server.has_catalog_entry(montage_id) {
-        return server.load::<Montage>(montage_id).get();
-    }
-    None
 }
 
 fn resolve_animation_clip_asset(
@@ -76,41 +35,106 @@ fn resolve_animation_clip_asset(
     None
 }
 
+/// One stretch of a montage section this update covered, for its events.
+struct SampledSection {
+    montage: Arc<Montage>,
+    section: u16,
+    previous_cursor: f32,
+    cursor: f32,
+    lands: bool,
+}
+
+impl SampledSection {
+    fn tag_sample(&self) -> Option<AnimationTagSample<'_>> {
+        let section = self.montage.sections.get(self.section as usize)?;
+        Some(AnimationTagSample {
+            tags: &section.tags,
+            previous_cursor: self.previous_cursor - section.clip_start,
+            cursor: self.cursor - section.clip_start,
+            duration: section.clip_end - section.clip_start,
+            loop_mode: LoopMode::Once,
+            lands: self.lands,
+        })
+    }
+}
+
+/// What each montage covered this update, in slot order so events replay exactly.
+fn collect_sampled_sections(
+    montages: &HashMap<String, Vec<ActiveMontageSample>>,
+    server: &AssetServer,
+    sampled: &mut Vec<SampledSection>,
+) {
+    sampled.clear();
+    let mut slots: Vec<_> = montages
+        .iter()
+        .filter(|(_, samples)| !samples.is_empty())
+        .collect();
+    slots.sort_unstable_by_key(|(slot, _)| *slot);
+    for sample in slots.into_iter().flat_map(|(_, samples)| samples) {
+        let MontageAssetState::Ready(montage) = montage_asset_state(server, sample.montage_id)
+        else {
+            continue;
+        };
+        if let Some(left) = sample.left_section {
+            sampled.push(SampledSection {
+                montage: Arc::clone(&montage),
+                section: left.section,
+                previous_cursor: left.from,
+                cursor: left.to,
+                lands: false,
+            });
+        }
+        sampled.push(SampledSection {
+            montage,
+            section: sample.section,
+            previous_cursor: sample.previous_cursor,
+            cursor: sample.cursor,
+            lands: true,
+        });
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn emit_sampled_clip_tag_events(
     animator: &mut Animator3D,
     entity: Entity,
     sampled_clips: &[SampledClipRange],
+    montages: &HashMap<String, Vec<ActiveMontageSample>>,
     asset_server: Option<&AssetServer>,
     tag_events: Option<&mut EventWriter<'_, AnimationTagEvent>>,
     sampled_assets: &mut Vec<(Arc<AnimationClip3D>, f32, f32)>,
+    sampled_sections: &mut Vec<SampledSection>,
 ) {
     sampled_assets.clear();
     let Some(server) = asset_server else {
         return;
     };
+    collect_sampled_sections(montages, server, sampled_sections);
 
     for range in sampled_clips {
         let Some(clip) = resolve_animation_clip_asset(server, range.clip_id) else {
             continue;
         };
-        sampled_assets.push((
-            clip.clone(),
-            clip.wrap_time(range.cursor),
-            clip.wrap_time(range.previous_cursor),
-        ));
+        sampled_assets.push((clip.clone(), range.cursor, range.previous_cursor));
     }
 
-    let events = animator
-        .tag_tracker_mut()
-        .update_many(
-            sampled_assets
-                .iter()
-                .map(|(clip, time, prev_time)| AnimationTagSample {
-                    tags: &clip.tags,
-                    time: *time,
-                    prev_time: *prev_time,
-                }),
-        );
+    let events = animator.tag_tracker_mut().update_many(
+        sampled_assets
+            .iter()
+            .map(|(clip, cursor, previous_cursor)| AnimationTagSample {
+                tags: &clip.tags,
+                previous_cursor: *previous_cursor,
+                cursor: *cursor,
+                duration: clip.duration,
+                loop_mode: clip.loop_mode,
+                lands: true,
+            })
+            .chain(
+                sampled_sections
+                    .iter()
+                    .filter_map(SampledSection::tag_sample),
+            ),
+    );
 
     if let Some(writer) = tag_events {
         for (tag_name, event_type, payload) in events {
@@ -129,14 +153,14 @@ fn apply_sampled_clip_morph_tracks(
     sampled_clips: &[SampledClipRange],
     asset_server: Option<&AssetServer>,
     combined: &mut HashMap<String, f32>,
+    streams: &mut crate::clip_source::ClipStreamCache,
 ) {
     combined.clear();
     let Some(morph_weights) = morph_weights else {
         return;
     };
-    morph_weights.weights.clear();
-
     let Some(server) = asset_server else {
+        morph_weights.weights.clear();
         return;
     };
 
@@ -144,11 +168,17 @@ fn apply_sampled_clip_morph_tracks(
         let Some(clip) = resolve_animation_clip_asset(server, range.clip_id) else {
             continue;
         };
-        if clip.morph_tracks.is_empty() {
-            continue;
-        }
+        let tracks = match clip.resolve_tracks(Some(server), range.cursor, streams) {
+            Ok(tracks) => tracks,
+            // A pose segment is still loading: keep last frame's weights.
+            Err(crate::ClipSampleError::Unavailable { .. }) => {
+                combined.clear();
+                return;
+            }
+            Err(_) => continue,
+        };
         let time = clip.wrap_time(range.cursor);
-        for track in &clip.morph_tracks {
+        for track in &tracks.tracks().morphs {
             let weight = track.weights.sample(time) * range.weight;
             if weight.is_finite() {
                 *combined.entry(track.target_name.clone()).or_default() += weight;
@@ -156,6 +186,7 @@ fn apply_sampled_clip_morph_tracks(
         }
     }
 
+    morph_weights.weights.clear();
     morph_weights.weights.extend(
         combined
             .drain()

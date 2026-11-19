@@ -1,0 +1,160 @@
+using Acacia.Engine.Animation;
+using Acacia.Engine.Animation2D;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public class SpritePlaybackTests
+{
+    private static readonly AssetRef<SpriteAnimationClip> Clip =
+        AssetRef<SpriteAnimationClip>.From(AssetId.FromStableName("sprite-clip:run"));
+
+    private static readonly PlaybackOwner Owner = new(7);
+
+    private static Animator2D Animator =>
+        new(new EntityRef(new Entity { Bits = 0x0000000100000001UL }));
+
+    private static bool NativeIsAvailable => NativeFfiFixture.IsAvailable(
+        "sprite playback",
+        ["acacia_animator2d_play_owned", .. AnimationNativeWorld.Exports]);
+
+    [Fact]
+    public void ReplacementValuesMatchTheNativeContract()
+    {
+        Assert.Equal(
+            new byte[] { 0, 1 },
+            new[] { SpriteReplacement.Interrupt, SpriteReplacement.Reject }.Select(value => (byte)value));
+    }
+
+    [Fact]
+    public void APlaybackThatNeverStartedReadsUnknownAndIgnoresCleanup()
+    {
+        var playback = default(SpritePlayback);
+
+        Assert.Equal(PlaybackStatus.Unknown, playback.Status);
+        Assert.Equal(PlaybackResult.Unknown, playback.Result);
+        Assert.Equal(PlaybackContribution.None, playback.Contribution);
+        playback.Stop();
+        playback.Release();
+    }
+
+    [Fact]
+    public void AnInvalidHandleReadsUnknownWithoutCrossingToNative()
+    {
+        Assert.Equal(PlaybackStatus.Unknown, Animator.QueryPlayback(default));
+    }
+
+    [Fact]
+    public void InvalidInputsAreRefusedBeforeNative()
+    {
+        var animator = Animator;
+
+        Assert.Throws<ArgumentException>(
+            () => animator.Play(AssetRef<SpriteAnimationClip>.Empty, SpriteReplacement.Interrupt));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => animator.Play(Clip, (SpriteReplacement)9));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => animator.Play(Clip, SpriteReplacement.Interrupt, float.NaN));
+        Assert.Throws<ArgumentException>(() => animator.StopPlayback(default));
+        Assert.Throws<ArgumentException>(() => animator.ReleasePlayback(default));
+        Assert.Throws<ArgumentException>(() => animator.ReleaseOwner(PlaybackOwner.None));
+    }
+
+    [Fact]
+    public void TrackedPlaysRoundTripTheirResultsThroughNative()
+    {
+        if (!NativeIsAvailable) return;
+        using var world = new AnimationNativeWorld();
+        var entity = world.Spawn();
+        var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
+        var animator = new Animator2D(entity);
+        animator.Play(clip);
+
+        var first = animator.Play(clip, SpriteReplacement.Interrupt);
+        Assert.Equal(new PlaybackStatus(PlaybackResult.Active, PlaybackContribution.Active), first.Status);
+
+        var refused = animator.Play(clip, SpriteReplacement.Reject);
+        Assert.Equal(new PlaybackStatus(PlaybackResult.Rejected, PlaybackContribution.None), refused.Status);
+        Assert.Equal(PlaybackResult.Active, first.Result);
+
+        var second = animator.Play(clip, SpriteReplacement.Interrupt, speed: 2f);
+        Assert.Equal(new PlaybackStatus(PlaybackResult.Interrupted, PlaybackContribution.None), first.Status);
+
+        second.Stop();
+        Assert.Equal(PlaybackResult.Cancelled, second.Result);
+        second.Stop();
+        Assert.Equal(PlaybackResult.Cancelled, second.Result);
+
+        second.Release();
+        Assert.Equal(PlaybackStatus.Unknown, second.Status);
+    }
+
+    [Fact]
+    public void ATrackedPlayCompletesThroughTheNativeTickAndStaysReadable()
+    {
+        if (!NativeIsAvailable) return;
+        using var world = new AnimationNativeWorld();
+        var entity = world.Spawn();
+        var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
+        var animator = new Animator2D(entity);
+        animator.Play(clip);
+        var playback = animator.Play(clip, SpriteReplacement.Interrupt, speed: 2f);
+
+        world.Step(0.25f);
+        Assert.Equal(PlaybackResult.Active, playback.Result);
+        Assert.Equal(2, animator.CurrentFrame);
+
+        world.Step(0.25f);
+        Assert.Equal(new PlaybackStatus(PlaybackResult.Completed, PlaybackContribution.Active), playback.Status);
+        Assert.True(animator.JustFinished);
+
+        world.Step(0.25f);
+        Assert.False(animator.JustFinished);
+        Assert.Equal(PlaybackResult.Completed, playback.Result);
+
+        var next = animator.Play(clip, SpriteReplacement.Reject);
+        Assert.Equal(PlaybackResult.Active, next.Result);
+        Assert.Equal(new PlaybackStatus(PlaybackResult.Completed, PlaybackContribution.None), playback.Status);
+    }
+
+    [Fact]
+    public void ReleasingAnOwnerStopsAndReclaimsThroughNative()
+    {
+        if (!NativeIsAvailable) return;
+        using var world = new AnimationNativeWorld();
+        var entity = world.Spawn();
+        var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
+        var animator = new Animator2D(entity);
+        animator.Play(clip);
+        var playback = animator.Play(clip, SpriteReplacement.Interrupt, owner: Owner);
+
+        animator.ReleaseOwner(new PlaybackOwner(Owner.Id + 1));
+        Assert.Equal(PlaybackResult.Active, playback.Result);
+
+        animator.ReleaseOwner(Owner);
+        Assert.Equal(PlaybackStatus.Unknown, playback.Status);
+        world.Step(0.25f);
+        Assert.Equal(0, animator.CurrentFrame);
+    }
+
+    [Fact]
+    public void ATrackedPlayNeedsTheComponentAndALiveEntity()
+    {
+        if (!NativeIsAvailable) return;
+        using var world = new AnimationNativeWorld();
+        var entity = world.Spawn();
+        var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
+        var animator = new Animator2D(entity);
+        Assert.Throws<InvalidOperationException>(() => animator.Play(clip, SpriteReplacement.Interrupt));
+
+        animator.Play(clip);
+        var playback = animator.Play(clip, SpriteReplacement.Interrupt);
+        Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_destroy(entity.Inner));
+
+        Assert.Equal(new PlaybackStatus(PlaybackResult.TargetLost, PlaybackContribution.None), playback.Status);
+        playback.Stop();
+        playback.Release();
+        animator.ReleaseOwner(Owner);
+        Assert.Throws<InvalidOperationException>(() => animator.Play(clip, SpriteReplacement.Interrupt));
+    }
+}

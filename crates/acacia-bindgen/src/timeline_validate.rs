@@ -160,6 +160,9 @@ fn check_known_property_types(api: &TimelineApi, out: &mut Vec<TimelineApiDiagno
             ("Transform3D", "translation") => Some("Vec3"),
             ("Transform3D", "rotation") => Some("Quat"),
             ("Transform3D", "scale") => Some("Vec3"),
+            ("Transform2D", "translation") => Some("Vec2"),
+            ("Transform2D", "rotation") => Some("f32"),
+            ("Transform2D", "scale") => Some("Vec2"),
             _ => None,
         };
 
@@ -206,6 +209,13 @@ fn is_supported_codegen_track(track: &crate::timeline_loader::TrackTypeDef) -> b
             Some("translation")
         ) | ("TransformRotation", Some("Transform3D"), Some("rotation"))
             | ("TransformScale", Some("Transform3D"), Some("scale"))
+            | (
+                "Transform2DPosition",
+                Some("Transform2D"),
+                Some("translation")
+            )
+            | ("Transform2DRotation", Some("Transform2D"), Some("rotation"))
+            | ("Transform2DScale", Some("Transform2D"), Some("scale"))
             | ("Activation", _, _)
     )
 }

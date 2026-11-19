@@ -33,19 +33,23 @@ pub const FRAME_SECS: f32 = 1.0 / 60.0;
 /// runs them: until nothing asks for another. The caller woke the editor, with
 /// input or a change on the session thread, so one frame always runs.
 ///
+/// A timer is not asking yet. Its deadline is on the wall clock and the app runs
+/// on [`FRAME_SECS`] here, so a frame slow enough to outlast one says nothing
+/// about the time the app sees. [`wait`] is what moves that time on to a timer.
+///
 /// Fails once [`FRAME_CAP`] frames still leave a frame asked for, naming what
 /// the last of them left behind that asks for the next.
 pub fn run_until_idle(app: &mut App) {
     let demand = app.world.resource::<FrameDemand>().clone();
     for _ in 1..FRAME_CAP {
         host_frame(app);
-        if !demand.has_update_work() {
+        if !demand.has_untimed_update_work() {
             return;
         }
     }
     let published = published_documents(app);
     let commands = host_frame(app);
-    if !demand.has_update_work() {
+    if !demand.has_untimed_update_work() {
         return;
     }
     let news = published != published_documents(app)
@@ -87,7 +91,7 @@ pub fn host_frame(app: &mut App) -> Vec<WindowCommand> {
 
 /// [`host_frame`] for a frame `seconds` after the last, as a host runs the one
 /// it woke for once nothing had asked for a frame meanwhile.
-fn host_frame_after(app: &mut App, seconds: f32) -> Vec<WindowCommand> {
+pub fn host_frame_after(app: &mut App, seconds: f32) -> Vec<WindowCommand> {
     app.world.resource::<FrameDemand>().take_work();
     app.world
         .resource_mut::<Time>()
@@ -107,7 +111,11 @@ fn host_frame_after(app: &mut App, seconds: f32) -> Vec<WindowCommand> {
 pub fn wait(app: &mut App, seconds: f32) {
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
     host_frame_after(app, seconds);
-    if app.world.resource::<FrameDemand>().has_update_work() {
+    if app
+        .world
+        .resource::<FrameDemand>()
+        .has_untimed_update_work()
+    {
         run_until_idle(app);
     }
 }
@@ -211,6 +219,10 @@ fn unread_actions(app: &App) -> bool {
 pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
     let markup = [
         ("editor.css", include_str!("../../assets/ui/editor.css")),
+        (
+            "animation.css",
+            include_str!("../../assets/ui/animation.css"),
+        ),
         ("icons.css", include_str!("../../assets/ui/icons.css")),
     ]
     .into_iter()

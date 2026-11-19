@@ -1,0 +1,209 @@
+use super::*;
+use crate::state::AssetEntry;
+use acacia_animation3d::BoneTransform;
+
+fn skeleton() -> Skeleton {
+    Skeleton::new(
+        vec![
+            "root".into(),
+            "left".into(),
+            "right".into(),
+            "tip".into(),
+            "tip".into(),
+        ],
+        vec![-1, 0, 0, 1, 2],
+        vec![BoneTransform::IDENTITY; 5],
+        vec![Mat4::IDENTITY; 5],
+    )
+}
+
+#[test]
+fn rest_and_bind_are_independent_model_space_poses() {
+    let mut source = skeleton();
+    source.rest_pose[0].translation = Vec3::X;
+    source.rest_pose[1].translation = Vec3::Y * 2.0;
+    source.inverse_bind_matrices[1] = Mat4::from_translation(-Vec3::Z * 3.0);
+    let before = acacia_animation3d::asset_codec::encode(&source).unwrap();
+    let view = inspect_skeleton(&source).unwrap();
+    assert_eq!(
+        Mat4::from_cols_array(&view.bones[1].rest_model)
+            .w_axis
+            .truncate(),
+        Vec3::new(1.0, 2.0, 0.0)
+    );
+    assert_eq!(
+        Mat4::from_cols_array(&view.bones[1].bind_model)
+            .w_axis
+            .truncate(),
+        Vec3::Z * 3.0
+    );
+    assert_eq!(view.bounds_min, [0.0, 0.0, 0.0]);
+    assert_eq!(view.bounds_max, [1.0, 2.0, 3.0]);
+    assert_eq!(
+        before,
+        acacia_animation3d::asset_codec::encode(&source).unwrap()
+    );
+}
+
+#[test]
+fn duplicate_leaf_names_keep_distinct_paths_and_indices() {
+    let view = inspect_skeleton(&skeleton()).unwrap();
+    assert_eq!(view.bones[3].path, ["root", "left", "tip"]);
+    assert_eq!(view.bones[4].path, ["root", "right", "tip"]);
+    assert_eq!(view.bones[3].parent, Some(1));
+    assert_eq!(view.bones[4].parent, Some(2));
+}
+
+#[test]
+fn malformed_skeletons_explain_the_failure_without_indexing_invalid_arrays() {
+    let mut source = skeleton();
+    source.parent_indices.pop();
+    assert!(
+        inspect_skeleton(&source)
+            .unwrap_err()
+            .contains("bone arrays")
+    );
+    let mut source = skeleton();
+    source.parent_indices[1] = 3;
+    assert!(
+        inspect_skeleton(&source)
+            .unwrap_err()
+            .contains("invalid parent 3")
+    );
+    source.parent_indices[1] = -2;
+    assert!(
+        inspect_skeleton(&source)
+            .unwrap_err()
+            .contains("invalid parent -2")
+    );
+    let mut source = skeleton();
+    source.inverse_bind_matrices[2] = Mat4::ZERO;
+    assert!(inspect_skeleton(&source).unwrap_err().contains("Bone 2"));
+    source.inverse_bind_matrices[2] = Mat4::IDENTITY;
+    source.rest_pose[2].rotation = glam::Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
+    assert!(
+        inspect_skeleton(&source)
+            .unwrap_err()
+            .contains("non-unit quaternion")
+    );
+}
+
+#[test]
+fn very_small_finite_bind_scale_is_not_mistaken_for_singularity() {
+    let mut source = skeleton();
+    source.inverse_bind_matrices[0] = Mat4::from_scale(Vec3::splat(1e-5));
+    assert!(inspect_skeleton(&source).is_ok());
+}
+
+#[test]
+fn missing_editor_import_is_visible_and_inspection_does_not_write_or_change_history() {
+    let root = tempfile::tempdir().unwrap();
+    let mut state = EditorState::default();
+    state.set_project("Synthetic skeleton", root.path().to_str().unwrap(), "");
+    let id = AssetId::new().to_string();
+    state.set_assets(vec![AssetEntry::new(
+        &id,
+        "Skeleton",
+        Skeleton::TYPE_NAME,
+        "assets/model.fbx#skeleton.acaciadata",
+    )]);
+    state.select_asset(&id);
+    let before = state.snapshot();
+    let view = selected_skeleton_view(&state, Ok(&ImportTarget::default())).unwrap();
+    assert!(view.data.unwrap_err().contains("no imported output"));
+    assert_eq!(state.snapshot(), before);
+    assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
+    let view = selected_skeleton_view(&state, Err("Import service unavailable".into())).unwrap();
+    assert_eq!(view.data.unwrap_err(), "Import service unavailable");
+}
+
+#[test]
+fn inspection_reads_the_requested_import_target_without_changing_its_generation() {
+    use acacia_asset::{
+        AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
+        ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
+        hash_bytes,
+    };
+
+    let project = tempfile::tempdir().unwrap();
+    let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+    let path = "assets/skeleton.acaciadata";
+    let id = write
+        .registry_mut()
+        .register_authored_source(path, Skeleton::TYPE_NAME)
+        .unwrap();
+    let targets = [
+        ImportTarget::standard("macos", ImportRole::Editor).unwrap(),
+        ImportTarget::standard("macos", ImportRole::Client).unwrap(),
+    ];
+    let mut digests = Vec::new();
+    for (index, target) in targets.iter().enumerate() {
+        let mut source = skeleton();
+        source.rest_pose[0].translation = Vec3::X * (index + 1) as f32;
+        let bytes = acacia_animation3d::asset_codec::encode(&source).unwrap();
+        let savepoint = write.begin_savepoint().unwrap();
+        let staged = savepoint.output_dir().join(format!("{id}.bin"));
+        std::fs::write(&staged, &bytes).unwrap();
+        let prepared = savepoint.prepare(&[staged]).unwrap();
+        let digest = prepared.outputs().next().unwrap().object_sha256().clone();
+        let action = ImportActionIdentity::new(
+            ImportPrimaryInput::new(id, AssetKey::project(path).unwrap(), hash_bytes(&bytes))
+                .unwrap(),
+            vec![],
+            vec![],
+            ImporterSettings::empty(),
+            target.clone(),
+            ImporterActionIdentity::new(
+                "test",
+                "1",
+                "default",
+                "acacia-editor",
+                "test-engine",
+                ImporterImplementation::BuiltIn,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        write
+            .manifest_mut(target)
+            .upsert(ImportRecord {
+                action,
+                outputs: vec![ManifestOutput {
+                    asset_id: id,
+                    subasset: None,
+                    type_name: Skeleton::TYPE_NAME.into(),
+                    object_sha256: digest.clone(),
+                    dependencies: vec![],
+                }],
+            })
+            .unwrap();
+        write.publish_savepoint(prepared).unwrap();
+        digests.push(digest.to_string());
+    }
+    let generation = write.commit().unwrap().generation_sha256().unwrap().clone();
+    let mut state = EditorState::default();
+    state.set_project("Synthetic skeleton", project.path().to_str().unwrap(), "");
+    state.set_assets(vec![AssetEntry::new(
+        id.to_string(),
+        "Skeleton",
+        Skeleton::TYPE_NAME,
+        path,
+    )]);
+    state.select_asset(&id.to_string());
+    let before = state.snapshot();
+    for (index, target) in targets.iter().enumerate() {
+        let view = selected_skeleton_view(&state, Ok(target)).unwrap();
+        assert_eq!(view.object_sha256, digests[index]);
+        assert_eq!(
+            view.data.unwrap().bones[0].rest_translation,
+            [(index + 1) as f32, 0.0, 0.0]
+        );
+    }
+    assert_eq!(state.snapshot(), before);
+    assert_eq!(
+        ProjectImportStore::open(project.path())
+            .unwrap()
+            .generation_sha256(),
+        Some(&generation)
+    );
+}

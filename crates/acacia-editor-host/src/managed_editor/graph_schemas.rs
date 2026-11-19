@@ -4,8 +4,10 @@
 
 use std::collections::BTreeMap;
 
-use acacia_editor::session::{EditorSession, GraphConnectionProposal, GraphSchemaHooks};
-use acacia_graph::{ConnectionDecision, GraphDiagnostic, GraphDocument, GraphSchema};
+use acacia_editor::session::{
+    EditorSession, GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHooks,
+};
+use acacia_graph::{ConnectionDecision, GraphChoice, GraphDiagnostic, GraphDocument, GraphSchema};
 use serde_json::{Value, json};
 
 use super::rust_editor::BoundRustEditor;
@@ -105,6 +107,19 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
         let reply = self
             .editor(domain)?
             .call("graphValidate", json!({"domain": domain, "graph": graph}))?;
+        serde_json::from_value(reply).map_err(|error| error.to_string())
+    }
+
+    fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, String> {
+        let reply = self.editor(&request.domain)?.call(
+            "graphPropertyChoices",
+            json!({
+                "domain": request.domain,
+                "source": request.source,
+                "filter": request.filter,
+                "files": request.files,
+            }),
+        )?;
         serde_json::from_value(reply).map_err(|error| error.to_string())
     }
 }

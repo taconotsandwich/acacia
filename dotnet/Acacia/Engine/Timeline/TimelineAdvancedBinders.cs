@@ -1,9 +1,46 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Binder for <see cref="TimelineControlClip"/>.</summary>
-public sealed class ControlTrackBinder : ITimelineContextTrackBinder
+/// <remarks>
+/// An EnableEntity clip enables its target while it is entered: the first clip entered on a
+/// target captures its enabled state and the last exit restores it.
+/// </remarks>
+public sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
 {
-    private readonly Dictionary<TimelineClipId, Node> _spawnedPrefabs = new();
+    private readonly Dictionary<EntityRef, (bool Enabled, int Clips)> _enableCaptures = new();
+    private readonly Func<EntityRef, bool> _getEnabled;
+    private readonly Action<EntityRef, bool> _setEnabled;
+    private readonly Func<AssetRef<NodeAsset>, Node> _spawn;
+    private readonly Action<Node> _destroy;
+
+    public ControlTrackBinder()
+        : this(
+            entity => new Node(entity.Inner).Enabled,
+            (entity, enabled) => new Node(entity.Inner).Enabled = enabled,
+            prefab => World.Spawn(prefab),
+            node => node.Destroy())
+    {
+    }
+
+    // Engine tests have no live world, so they replace the Node.Enabled, World.Spawn and
+    // Node.Destroy calls.
+    internal ControlTrackBinder(
+        Func<EntityRef, bool> getEnabled,
+        Action<EntityRef, bool> setEnabled,
+        Func<AssetRef<NodeAsset>, Node> spawn,
+        Action<Node> destroy)
+    {
+        _getEnabled = getEnabled;
+        _setEnabled = setEnabled;
+        _spawn = spawn;
+        _destroy = destroy;
+    }
+
+    /// <summary>
+    /// Prefabs spawned by this binder, keyed by clip id. Each <see cref="TimelinePlayer"/> owns
+    /// its own binder, so one player's clip exit never destroys another player's spawn.
+    /// </summary>
+    internal Dictionary<TimelineClipId, Node> SpawnedPrefabs { get; } = new();
 
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
@@ -26,7 +63,7 @@ public sealed class ControlTrackBinder : ITimelineContextTrackBinder
         switch (control.Mode)
         {
             case TimelineControlMode.EnableEntity:
-                SetEntityEnabled(context.Bindings, control.ControlledBindingId, enabled: true);
+                EnableEntity(context.Bindings, control.ControlledBindingId);
                 break;
             case TimelineControlMode.SpawnPrefab:
                 SpawnPrefab(context.Bindings, control.ControlledBindingId, control.Id);
@@ -47,7 +84,7 @@ public sealed class ControlTrackBinder : ITimelineContextTrackBinder
         switch (control.Mode)
         {
             case TimelineControlMode.EnableEntity:
-                SetEntityEnabled(context.Bindings, control.ControlledBindingId, enabled: false);
+                RestoreEntity(context.Bindings, control.ControlledBindingId);
                 break;
             case TimelineControlMode.SpawnPrefab:
                 DestroyPrefab(control.Id);
@@ -61,16 +98,30 @@ public sealed class ControlTrackBinder : ITimelineContextTrackBinder
         }
     }
 
-    private static void SetEntityEnabled(
-        TimelineBindingSet bindings,
-        TimelineBindingId bindingId,
-        bool enabled)
+    private void EnableEntity(TimelineBindingSet bindings, TimelineBindingId bindingId)
     {
         if (!bindings.TryGetEntity(bindingId, out var entity))
             throw new InvalidOperationException($"Timeline control binding '{bindingId}' is not assigned.");
         if (entity.Inner.Bits == 0)
             throw new InvalidOperationException($"Timeline control binding '{bindingId}' is empty.");
-        new Node(entity.Inner).Enabled = enabled;
+        _enableCaptures[entity] = _enableCaptures.TryGetValue(entity, out var capture)
+            ? (capture.Enabled, capture.Clips + 1)
+            : (_getEnabled(entity), 1);
+        _setEnabled(entity, true);
+    }
+
+    private void RestoreEntity(TimelineBindingSet bindings, TimelineBindingId bindingId)
+    {
+        if (!bindings.TryGetEntity(bindingId, out var entity)
+            || !_enableCaptures.TryGetValue(entity, out var capture))
+            return;
+        if (capture.Clips > 1)
+        {
+            _enableCaptures[entity] = (capture.Enabled, capture.Clips - 1);
+            return;
+        }
+        _enableCaptures.Remove(entity);
+        _setEnabled(entity, capture.Enabled);
     }
 
     private void SpawnPrefab(
@@ -80,15 +131,15 @@ public sealed class ControlTrackBinder : ITimelineContextTrackBinder
     {
         if (!bindings.TryGetAsset<NodeAsset>(bindingId, out var prefab) || prefab.IsEmpty)
             throw new InvalidOperationException($"Timeline prefab binding '{bindingId}' is not assigned.");
-        if (_spawnedPrefabs.TryGetValue(clipId, out var existing))
-            existing.Destroy();
-        _spawnedPrefabs[clipId] = World.Spawn(prefab);
+        if (SpawnedPrefabs.TryGetValue(clipId, out var existing))
+            _destroy(existing);
+        SpawnedPrefabs[clipId] = _spawn(prefab);
     }
 
     private void DestroyPrefab(TimelineClipId clipId)
     {
-        if (!_spawnedPrefabs.Remove(clipId, out var spawned)) return;
-        spawned.Destroy();
+        if (!SpawnedPrefabs.Remove(clipId, out var spawned)) return;
+        _destroy(spawned);
     }
 
     private static ITimelineTimeControl RequireTimeControl(
@@ -102,8 +153,9 @@ public sealed class ControlTrackBinder : ITimelineContextTrackBinder
 }
 
 /// <summary>Binder for <see cref="TimelineNestedTimelineClip"/>.</summary>
-public sealed class NestedTimelineTrackBinder : ITimelineContextTrackBinder
+public sealed class NestedTimelineTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
 {
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
     public void Evaluate(
@@ -191,8 +243,9 @@ public sealed class CameraBlendTrackBinder : ITimelineContextTrackBinder
 }
 
 /// <summary>Binder for <see cref="TimelinePlayableClip"/>.</summary>
-public sealed class PlayableTrackBinder : ITimelineContextTrackBinder
+public sealed class PlayableTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
 {
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
     public void Evaluate(

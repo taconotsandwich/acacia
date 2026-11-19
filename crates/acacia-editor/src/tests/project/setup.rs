@@ -94,7 +94,7 @@ fn animation_and_timeline_project_modules_are_package_split() {
     );
     for token in [
         "create_animation_clip_asset",
-        "animation_clip2d_set_sample_rate",
+        "sprite_animation_clip_set_sample_rate",
         "animation_clip3d_set_sample_rate",
         "animation_clip_inspector_fields",
         "selected_animation_view",
@@ -213,7 +213,10 @@ git = "https://example.invalid/remote-scripts.git"
 #[test]
 fn animation_view_is_split_from_animation_authoring() {
     let animation_src = include_str!("../../project/animation.rs");
-    let view_src = include_str!("../../project/animation/view.rs");
+    let view_src = concat!(
+        include_str!("../../project/animation/view.rs"),
+        include_str!("../../project/animation/sprite_view.rs"),
+    );
 
     assert!(
         animation_src.contains("#[path = \"animation/view.rs\"]\nmod view;"),
@@ -228,7 +231,7 @@ fn animation_view_is_split_from_animation_authoring() {
         "pub(in crate::project) fn animation_clip_inspector_fields(",
         "pub(crate) fn selected_animation_view(",
         "fn animation_clip3d_lanes(",
-        "fn selected_animation_clip2d_view(",
+        "fn selected_sprite_animation_clip_view(",
         "fn selected_animation_node_view(",
     ] {
         assert!(
@@ -355,8 +358,8 @@ fn timeline_default_authoring_is_split_from_timeline_commands() {
     for token in [
         "pub(super) fn timeline_default_binding_target(",
         "pub(super) fn timeline_scene_transforms(",
-        "pub(super) fn timeline_ensure_binding_slot(",
-        "pub(super) fn timeline_apply_default_keyframes(",
+        "pub(super) fn timeline_ensure_slot(",
+        "pub(super) fn timeline_apply_default_payload(",
         "fn timeline_keyframe_inline(",
         "fn timeline_ramp_keyframes(",
     ] {

@@ -1,4 +1,6 @@
 use super::*;
+use crate::montage::{Montage, MontagePlayOptions, SlotReplacement};
+use acacia_core::playback::PlaybackStop;
 
 fn make_layout() -> ParameterLayout {
     let mut layout = ParameterLayout::default();
@@ -16,11 +18,12 @@ fn make_montage() -> Montage {
         slot: "UpperBody".to_string(),
         sections: vec![MontageSection {
             name: "Main".to_string(),
-            clip_id: AssetId::NIL,
+            clip: (AssetId::NIL).into(),
             clip_start: 0.0,
             clip_end: 2.0,
             next_section: None,
             speed: 1.0,
+            tags: Vec::new(),
         }],
         duration: 2.0,
         blend_in: BlendParams {
@@ -33,7 +36,7 @@ fn make_montage() -> Montage {
         },
         blend_out_trigger: 0.0,
         root_motion: false,
-        tags: vec![],
+        interruption: Default::default(),
     }
 }
 
@@ -157,25 +160,22 @@ fn test_animator_montage_play_stop() {
 
     assert!(!animator.is_montage_active("UpperBody"));
 
-    let handle = animator.play_montage(&montage, AssetId::NIL, 1.0);
+    let handle = animator.play_montage(
+        &montage,
+        AssetId::NIL,
+        MontagePlayOptions::new(SlotReplacement::Reject),
+    );
     assert!(animator.is_montage_active("UpperBody"));
     assert!(!animator.is_montage_active("LowerBody"));
 
-    animator.montage_stop(handle);
-    // stop() sets phase to BlendOut. With zero blend-out duration, the
-    // next tick will transition to Finished.
-    let inst = animator.montage_instances.get("UpperBody").unwrap();
-    assert_eq!(inst.phase, crate::montage::MontagePhase::BlendOut);
-
-    // Tick to process the blend-out (zero duration -> immediate finish).
-    inst.clone().tick(0.016, &montage);
-    // Tick via mutable reference on the actual instance.
-    animator
-        .montage_instances
-        .get_mut("UpperBody")
-        .unwrap()
-        .tick(0.016, &montage);
+    animator.stop_playback(handle, PlaybackStop::BlendOut);
     assert!(!animator.is_montage_active("UpperBody"));
+    let outgoing = &animator.outgoing_montages()[0];
+    assert_eq!(outgoing.slot, "UpperBody");
+    assert_eq!(
+        outgoing.instance.phase,
+        crate::montage::MontagePhase::BlendOut
+    );
 }
 
 #[test]
@@ -192,7 +192,16 @@ fn test_animator_tag_active() {
         end_time: 2.0,
         payload: crate::tags::TagPayload::None,
     }];
-    animator.tag_tracker_mut().update(&tags, 0.5, 0.0);
+    animator
+        .tag_tracker_mut()
+        .update_many([crate::tags::AnimationTagSample {
+            tags: &tags,
+            previous_cursor: 0.0,
+            cursor: 0.5,
+            duration: 2.0,
+            loop_mode: crate::clip::LoopMode::Once,
+            lands: true,
+        }]);
 
     assert!(animator.is_tag_active("attack"));
 }

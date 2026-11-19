@@ -172,6 +172,8 @@ impl EditorPluginSession {
             "graphConnections" => crate::graph_schemas::connections(self.context.plugins(), arguments),
             #[cfg(feature = "graph")]
             "graphValidate" => crate::graph_schemas::validate(self.context.plugins(), arguments),
+            #[cfg(feature = "graph")]
+            "graphPropertyChoices" => crate::graph_schemas::property_choices(self.context.plugins(), arguments),
             "hooks" => Ok(serde_json::json!(
                 self.run_hooks(arguments.as_str().ok_or("Missing hook kind")?)
             )),

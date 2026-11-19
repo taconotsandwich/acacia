@@ -3,7 +3,9 @@ use acacia_editor::{
     graph_authoring::GraphEditorSnapshot,
     session::{EditorCommandResult, EditorSession},
 };
-use acacia_editor_host::{graph_projection::GraphProjection, session_thread::SessionHandle};
+use acacia_editor_host::{
+    graph_projection::GraphPropertyProjection, session_thread::SessionHandle,
+};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
@@ -106,9 +108,9 @@ impl Editing {
         hidden && self.cancel()
     }
 
-    pub fn preserve(&self, projection: &mut GraphProjection) {
+    pub fn preserve(&self, properties: &mut [GraphPropertyProjection]) {
         let Some(draft) = &self.draft else { return };
-        let Some(property) = projection.properties.iter_mut().find(|property| {
+        let Some(property) = properties.iter_mut().find(|property| {
             property.owner_id() == draft.target.owner && property.property == draft.target.property
         }) else {
             return;

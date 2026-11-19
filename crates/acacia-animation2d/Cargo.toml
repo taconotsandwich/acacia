@@ -32,6 +32,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false }
 serde.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }

@@ -176,8 +176,9 @@ impl Graph {
         let cancelled = self.input.cancel_capture();
         let edited = self.editing.cancel();
         let slider = self.sliders.cancel();
+        let plane = self.plane.cancel(&mut self.input.access);
         let menu = self.menus.cancel(session);
-        self.input.release_focus(session) || cancelled || edited || slider || menu
+        self.input.release_focus(session) || cancelled || edited || slider || plane || menu
     }
 
     pub fn handle(
@@ -210,7 +211,10 @@ impl Graph {
             .menus
             .handle(event, session, self.bounds)
             .or_else(|| self.handle_list(event, session))
+            .or_else(|| self.handle_open(event, session))
             .or_else(|| self.handle_region(event, session))
+            .or_else(|| self.handle_plane(event, session))
+            .or_else(|| self.handle_variable(event, session))
         {
             return Some(result);
         }

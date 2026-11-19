@@ -47,12 +47,16 @@ fn asset_id(thread: &SessionThread) -> String {
     thread.handle().read().snapshot.selected_asset_id.clone()
 }
 
-fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+pub(super) fn center(
+    app: &App,
+    entity: acacia_core::Entity,
+    element: acacia_ui_api::UiElementId,
+) -> [f32; 2] {
     let bounds = rect(app, entity, element);
     [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0]
 }
 
-fn control(app: &App, entity: acacia_core::Entity, row: &str, id: &str) -> [f32; 2] {
+pub(super) fn control(app: &App, entity: acacia_core::Entity, row: &str, id: &str) -> [f32; 2] {
     center(
         app,
         entity,
@@ -60,7 +64,7 @@ fn control(app: &App, entity: acacia_core::Entity, row: &str, id: &str) -> [f32;
     )
 }
 
-fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
+pub(super) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     document.view().is_open_popup(
@@ -71,6 +75,15 @@ fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
 }
 
 fn open_picker(app: &mut App, entity: acacia_core::Entity, row: &str) {
+    open_filtered_picker(app, entity, row, "example");
+}
+
+pub(super) fn open_filtered_picker(
+    app: &mut App,
+    entity: acacia_core::Entity,
+    row: &str,
+    filter: &str,
+) {
     let point = control(app, entity, row, "graph-property-asset");
     click_at(app, point);
     assert!(is_open(app, entity), "picker did not open on {row:?}");
@@ -84,10 +97,10 @@ fn open_picker(app: &mut App, entity: acacia_core::Entity, row: &str) {
                 .unwrap(),
         )
     };
-    type_field(app, entity, &source, "example");
+    type_field(app, entity, &source, filter);
 }
 
-fn option(app: &App, entity: acacia_core::Entity, value: &str) -> [f32; 2] {
+pub(super) fn option(app: &App, entity: acacia_core::Entity, value: &str) -> [f32; 2] {
     center(
         app,
         entity,
@@ -134,7 +147,7 @@ fn shown_list(app: &App, entity: acacia_core::Entity, list: &str) -> Vec<String>
         .collect()
 }
 
-fn undo(thread: &SessionThread) {
+pub(super) fn undo(thread: &SessionThread) {
     thread.handle().command(|session| session.undo()).unwrap();
 }
 
@@ -176,8 +189,12 @@ fn declared_fixture() -> (
         choices: Vec::new(),
         blank: Some(blank),
         element,
+        choice_source: None,
     };
     let schema = GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor("acacia.test").unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),

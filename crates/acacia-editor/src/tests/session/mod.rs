@@ -26,12 +26,24 @@ fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
     std::fs::write(manifest_path, manifest.to_string()).unwrap();
 }
 
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-graph"
+))]
+#[path = "animation_inspection.rs"]
+mod animation_inspection;
 #[path = "architecture.rs"]
 mod architecture;
 #[path = "asset_history.rs"]
 mod asset_history;
 mod camera_asset_fields;
 mod camera_renderers;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "clip_preview.rs"]
+mod clip_preview;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "clip_source.rs"]
+mod clip_source;
 #[path = "data_collections.rs"]
 mod data_collections;
 #[path = "editing.rs"]
@@ -48,6 +60,12 @@ mod input_settings;
 mod jobs_assets;
 #[path = "jobs_build.rs"]
 mod jobs_build;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "montage_preview.rs"]
+mod montage_preview;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "motion_database.rs"]
+mod motion_database;
 #[path = "play.rs"]
 mod play;
 #[path = "play_frames.rs"]
@@ -62,14 +80,30 @@ mod play_node_actions;
 mod play_world;
 #[path = "presets.rs"]
 mod presets;
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-timeline"
+))]
+#[path = "preview_rules.rs"]
+mod preview_rules;
 #[path = "preview_sessions.rs"]
 mod preview_sessions;
 #[path = "project_context.rs"]
 mod project_context;
 #[path = "project_import_service.rs"]
 mod project_import_service;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "retarget_preview.rs"]
+mod retarget_preview;
 #[path = "settings_animation.rs"]
 mod settings_animation;
+#[cfg(all(
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-graph"
+))]
+#[path = "sprite_preview_inspection.rs"]
+mod sprite_preview_inspection;
 #[path = "workflows_nodes.rs"]
 mod workflows_nodes;
 
@@ -209,5 +243,11 @@ fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory>
 mod asset_browser;
 
 #[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline_authoring.rs"]
+mod timeline_authoring;
+#[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "timeline_gestures.rs"]
 mod timeline_gestures;
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline_golden.rs"]
+mod timeline_golden;

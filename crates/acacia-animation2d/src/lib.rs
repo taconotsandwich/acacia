@@ -2,11 +2,11 @@
 //! the `Animator2D` playback component, and the plugin that registers them.
 //!
 //! Shipped here:
-//! - Asset types: [`AnimationClip2D`] and its stored form [`StoredAnimationClip2D`]
+//! - Asset types: [`SpriteAnimationClip`] and its stored form [`StoredSpriteAnimationClip`]
 //! - Playback helpers: [`playback_frame_at`], [`playback_cycle_duration`],
 //!   [`playback_repeat_duration`]
 //! - Component: [`Animator2D`] + [`animator2d_tick_system`]
-//! - [`AnimationClipLoader2D`] for baked `.acaciadata` records
+//! - [`SpriteAnimationClipLoader`] for baked `.acaciadata` records
 //! - [`AnimationPlugin2D`] — data-only registration (no GPU dependency)
 //!
 //! Clip frames are `Handle<acacia_render2d::sprite_asset::Sprite>` values, so
@@ -21,6 +21,8 @@
 pub mod animator;
 pub mod clip;
 #[cfg(feature = "render")]
+pub mod inspection;
+#[cfg(feature = "render")]
 pub mod loader;
 #[cfg(feature = "render")]
 pub mod node_descriptors;
@@ -28,13 +30,13 @@ pub mod node_descriptors;
 pub mod plugin;
 
 #[cfg(feature = "render")]
-pub use animator::{Animator2D, animator2d_tick_system};
+pub use animator::{Animator2D, SpritePlayOptions, SpriteReplacement, animator2d_tick_system};
 pub use clip::{
-    AnimationClip2D, PlaybackDirection, StoredAnimationClip2D, playback_cycle_duration,
+    PlaybackDirection, SpriteAnimationClip, StoredSpriteAnimationClip, playback_cycle_duration,
     playback_frame_at, playback_repeat_duration,
 };
 #[cfg(feature = "render")]
-pub use loader::AnimationClipLoader2D;
+pub use loader::SpriteAnimationClipLoader;
 #[cfg(feature = "render")]
 pub use node_descriptors::register_animator2d_descriptor;
 #[cfg(feature = "render")]

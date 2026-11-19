@@ -438,6 +438,9 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 #timeline-panel > .empty-state, #animation-panel > .empty-state { padding: 0 8px; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .timeline-toolbar > label { flex-grow: 1; min-width: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
 .timeline-toolbar .flat-button { height: 22px; flex-shrink: 0; }
+.timeline-track-type { width: 132px; flex-shrink: 1; min-width: 60px; }
+.timeline-body { display: flex; flex-grow: 1; min-height: 0; }
+.timeline-main { display: flex; flex-direction: column; flex-basis: 0; flex-grow: 1; min-width: 0; }
 .timeline-toolbar .flat-button.timeline-icon { padding: 0 6px; }
 .timeline-toolbar .flat-button:active { background-color: #2b2b2b; }
 .timeline-toolbar .flat-button:disabled { color: #868686; }
@@ -475,49 +478,6 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .timeline-transport label { min-width: 0; white-space: nowrap; overflow: hidden; }
 .timeline-duration { flex-grow: 1; color: #9a9a9a; }
 .timeline-counts { color: #9a9a9a; }
-.animation-toolbar { display: flex; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: #111111; }
-.animation-toolbar label { color: #9a9a9a; overflow: hidden; white-space: nowrap; }
-.animation-status { flex-grow: 1; min-width: 0; font-size: 11px; }
-.animation-key-count { width: 54px; text-align: right; font-size: 10px; }
-.animation-fps { width: 28px; text-align: right; font-size: 10px; }
-#animation-sample-rate { width: 64px; height: 22px; font-size: 10px; text-align: right; }
-#animation-ruler { position: relative; height: 24px; flex-shrink: 0; background-color: #111111; border-bottom-width: 1px; border-color: #343434; overflow: hidden; }
-.animation-ruler-caption { width: 240px; height: 100%; padding: 0 8px; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; font-weight: 700; color: #9a9a9a; }
-#animation-scrub { position: absolute; left: 240px; right: 0; top: 0; height: 100%; cursor: ew-resize; }
-.animation-tick { position: absolute; top: 0; width: 1px; height: 100%; background-color: #202020; pointer-events: none; }
-.animation-tick.start { left: 240px; }
-.animation-tick.end { right: 0; }
-.animation-tick label { position: absolute; left: 5px; height: 100%; width: 72px; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; }
-.animation-tick.end label { left: -77px; text-align: right; }
-#animation-marker { position: absolute; top: 3px; width: 9px; height: 9px; border-radius: 1px; background-color: #ffffff; pointer-events: none; }
-.animation-lanes-host { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; }
-#animation-lanes, #animation-keys { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
-.animation-lane { position: absolute; left: 0; width: 100%; height: 32px; border-bottom-width: 1px; border-color: #202020; pointer-events: none; }
-.animation-property { display: flex; flex-direction: column; justify-content: flex-start; width: 240px; height: 100%; padding: 0 2px 0 8px; background-color: #111111; border-right-width: 1px; border-color: #343434; }
-.animation-property label { flex-shrink: 0; line-height: 1.32; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.animation-property .animation-property-name { color: #ffffff; font-size: 12px; font-weight: 700; }
-.animation-lane-line { position: absolute; left: 240px; right: 0; top: 16px; height: 1px; background-color: #202020; }
-#animation-middle-line, #animation-playhead-line { position: absolute; top: 0; width: 1px; height: 100%; background-color: #202020; pointer-events: none; }
-#animation-playhead-line { background-color: #ffffff; }
-#animation-lane-scrub { position: absolute; left: 240px; right: 0; top: 0; height: 100%; cursor: ew-resize; }
-.animation-key-span { position: absolute; height: 2px; background-color: #505050; pointer-events: box-none; }
-.animation-key-span.selected { background-color: #ffffff; }
-.animation-key-marker { position: absolute; left: -4px; top: -7px; width: 8px; height: 16px; border-width: 1px; border-color: #505050; border-radius: 1px; background-color: #2b2b2b; pointer-events: none; }
-.animation-key-span.selected .animation-key-marker { border-color: #ffffff; background-color: #ffffff; }
-.animation-key-value { position: absolute; left: 9px; top: -18px; width: 110px; height: 16px; font-size: 10px; overflow: hidden; white-space: nowrap; pointer-events: none; }
-.animation-key-hit { position: absolute; left: -11px; top: -16px; width: 22px; height: 32px; padding: 0; background-color: transparent; color: transparent; overflow: hidden; white-space: nowrap; }
-.animation-key-hit:hover, .animation-key-hit:active { background-color: transparent; }
-.animation-lanes-host > .empty-state { pointer-events: none; }
-.animation-footer { display: flex; align-items: center; height: 54px; flex-shrink: 0; padding: 0 8px; border-width: 1px; border-color: #202020; background-color: #080808; overflow: hidden; }
-.animation-footer label { color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; }
-.animation-key-details { display: flex; align-items: center; gap: 6px; width: 100%; height: 100%; }
-.animation-key-details > div { display: flex; flex-direction: column; justify-content: center; }
-.animation-key-label { width: 104px; flex-shrink: 0; }
-.animation-time, .animation-duration { width: 96px; flex-shrink: 0; }
-.animation-value { flex-grow: 1; min-width: 0; }
-.animation-footer .animation-detail-value { color: #ffffff; font-size: 12px; }
-.animation-detail-value.strong { font-weight: 700; }
-#animation-key-duration { width: 86px; height: 22px; font-size: 11px; text-align: right; }
 .status label { min-width: 0; white-space: nowrap; overflow: hidden; }
 #status-play { color: #ffffff; }
 #status-context { flex-grow: 1; text-align: right; }

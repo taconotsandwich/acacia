@@ -4,10 +4,10 @@ fn test_evaluate_single_entity_blend_space_1d_exact_match_samples_one_entry() {
     let slow_id = AssetId::new();
     let mid_id = AssetId::new();
     let fast_id = AssetId::new();
-    let slow = make_translation_clip(slow_id, 0.0);
-    let mid = make_translation_clip(mid_id, 10.0);
-    let fast = make_translation_clip(fast_id, 20.0);
-    let server = server_with_clips(&[slow, mid, fast]);
+    let slow = make_translation_clip(AssetId::NIL, 0.0);
+    let mid = make_translation_clip(AssetId::NIL, 10.0);
+    let fast = make_translation_clip(AssetId::NIL, 20.0);
+    let server = server_with_clips(&[(slow_id, slow), (mid_id, mid), (fast_id, fast)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
@@ -18,17 +18,17 @@ fn test_evaluate_single_entity_blend_space_1d_exact_match_samples_one_entry() {
                 entries: vec![
                     crate::graph::node::BlendEntry1D {
                         position: 0.0,
-                        clip_id: slow_id,
+                        clip: (slow_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry1D {
                         position: 1.0,
-                        clip_id: mid_id,
+                        clip: (mid_id).into(),
                         cursor_offset: 4,
                     },
                     crate::graph::node::BlendEntry1D {
                         position: 2.0,
-                        clip_id: fast_id,
+                        clip: (fast_id).into(),
                         cursor_offset: 8,
                     },
                 ],
@@ -85,9 +85,9 @@ fn test_evaluate_single_entity_blend_space_2d_samples_and_blends() {
     let skeleton = make_test_skeleton(1);
     let left_id = AssetId::new();
     let right_id = AssetId::new();
-    let left = make_translation_clip(left_id, 0.0);
-    let right = make_translation_clip(right_id, 10.0);
-    let server = server_with_clips(&[left, right]);
+    let left = make_translation_clip(AssetId::NIL, 0.0);
+    let right = make_translation_clip(AssetId::NIL, 10.0);
+    let server = server_with_clips(&[(left_id, left), (right_id, right)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
@@ -99,12 +99,12 @@ fn test_evaluate_single_entity_blend_space_2d_samples_and_blends() {
                 entries: vec![
                     crate::graph::node::BlendEntry2D {
                         position: [0.0, 0.0],
-                        clip_id: left_id,
+                        clip: (left_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry2D {
                         position: [1.0, 0.0],
-                        clip_id: right_id,
+                        clip: (right_id).into(),
                         cursor_offset: 4,
                     },
                 ],
@@ -155,12 +155,12 @@ fn test_evaluate_single_entity_blend_space_2d_samples_and_blends() {
 }
 
 #[test]
-fn test_evaluate_single_entity_blend_space_2d_missing_clip_advances_cursor_and_uses_rest_pose() {
+fn test_evaluate_single_entity_blend_space_2d_missing_clip_holds_cursor_and_uses_rest_pose() {
     let skeleton = make_test_skeleton(1);
     let missing_id = AssetId::new();
     let loaded_id = AssetId::new();
-    let loaded = make_translation_clip(loaded_id, 10.0);
-    let server = server_with_clips(&[loaded]);
+    let loaded = make_translation_clip(AssetId::NIL, 10.0);
+    let server = server_with_clips(&[(loaded_id, loaded)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
@@ -172,12 +172,12 @@ fn test_evaluate_single_entity_blend_space_2d_missing_clip_advances_cursor_and_u
                 entries: vec![
                     crate::graph::node::BlendEntry2D {
                         position: [0.0, 0.0],
-                        clip_id: missing_id,
+                        clip: (missing_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry2D {
                         position: [1.0, 0.0],
-                        clip_id: loaded_id,
+                        clip: (loaded_id).into(),
                         cursor_offset: 4,
                     },
                 ],
@@ -218,8 +218,7 @@ fn test_evaluate_single_entity_blend_space_2d_missing_clip_advances_cursor_and_u
 
     assert!((pose_output.local_transforms[0].translation.x - 2.5).abs() < 1e-5);
     assert!(
-        (f32::from_le_bytes(animator.graph_instance.state[0..4].try_into().unwrap()) - 0.5).abs()
-            < 1e-6
+        f32::from_le_bytes(animator.graph_instance.state[0..4].try_into().unwrap()).abs() < 1e-6
     );
     assert!(
         (f32::from_le_bytes(animator.graph_instance.state[4..8].try_into().unwrap()) - 0.5).abs()
@@ -232,9 +231,9 @@ fn test_evaluate_single_entity_blend_space_2d_exact_match_samples_one_entry() {
     let skeleton = make_test_skeleton(1);
     let left_id = AssetId::new();
     let right_id = AssetId::new();
-    let left = make_translation_clip(left_id, 0.0);
-    let right = make_translation_clip(right_id, 10.0);
-    let server = server_with_clips(&[left, right]);
+    let left = make_translation_clip(AssetId::NIL, 0.0);
+    let right = make_translation_clip(AssetId::NIL, 10.0);
+    let server = server_with_clips(&[(left_id, left), (right_id, right)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
@@ -246,12 +245,12 @@ fn test_evaluate_single_entity_blend_space_2d_exact_match_samples_one_entry() {
                 entries: vec![
                     crate::graph::node::BlendEntry2D {
                         position: [0.0, 0.0],
-                        clip_id: left_id,
+                        clip: (left_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry2D {
                         position: [1.0, 0.0],
-                        clip_id: right_id,
+                        clip: (right_id).into(),
                         cursor_offset: 4,
                     },
                 ],
@@ -307,10 +306,10 @@ fn test_evaluate_single_entity_blend_space_2d_weights_three_entries() {
     let a_id = AssetId::new();
     let b_id = AssetId::new();
     let c_id = AssetId::new();
-    let a = make_translation_clip(a_id, 0.0);
-    let b = make_translation_clip(b_id, 10.0);
-    let c = make_translation_clip(c_id, 20.0);
-    let server = server_with_clips(&[a, b, c]);
+    let a = make_translation_clip(AssetId::NIL, 0.0);
+    let b = make_translation_clip(AssetId::NIL, 10.0);
+    let c = make_translation_clip(AssetId::NIL, 20.0);
+    let server = server_with_clips(&[(a_id, a), (b_id, b), (c_id, c)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
@@ -322,17 +321,17 @@ fn test_evaluate_single_entity_blend_space_2d_weights_three_entries() {
                 entries: vec![
                     crate::graph::node::BlendEntry2D {
                         position: [-1.0, 0.0],
-                        clip_id: a_id,
+                        clip: (a_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry2D {
                         position: [1.0, 0.0],
-                        clip_id: b_id,
+                        clip: (b_id).into(),
                         cursor_offset: 4,
                     },
                     crate::graph::node::BlendEntry2D {
                         position: [0.0, 1.0],
-                        clip_id: c_id,
+                        clip: (c_id).into(),
                         cursor_offset: 8,
                     },
                 ],
@@ -379,9 +378,9 @@ fn test_evaluate_single_entity_blend_space_2d_far_parameters_still_normalize_wei
     let skeleton = make_test_skeleton(1);
     let left_id = AssetId::new();
     let right_id = AssetId::new();
-    let left = make_translation_clip(left_id, 0.0);
-    let right = make_translation_clip(right_id, 10.0);
-    let server = server_with_clips(&[left, right]);
+    let left = make_translation_clip(AssetId::NIL, 0.0);
+    let right = make_translation_clip(AssetId::NIL, 10.0);
+    let server = server_with_clips(&[(left_id, left), (right_id, right)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
@@ -393,12 +392,12 @@ fn test_evaluate_single_entity_blend_space_2d_far_parameters_still_normalize_wei
                 entries: vec![
                     crate::graph::node::BlendEntry2D {
                         position: [0.0, 0.0],
-                        clip_id: left_id,
+                        clip: (left_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry2D {
                         position: [1.0, 0.0],
-                        clip_id: right_id,
+                        clip: (right_id).into(),
                         cursor_offset: 4,
                     },
                 ],
@@ -445,12 +444,12 @@ fn test_evaluate_single_entity_blend_space_2d_far_parameters_still_normalize_wei
 }
 
 #[test]
-fn test_evaluate_single_entity_blend_space_1d_missing_clip_advances_cursor_and_uses_rest_pose() {
+fn test_evaluate_single_entity_blend_space_1d_missing_clip_holds_cursor_and_uses_rest_pose() {
     let skeleton = make_test_skeleton(1);
     let missing_id = AssetId::new();
     let loaded_id = AssetId::new();
-    let loaded = make_translation_clip(loaded_id, 10.0);
-    let server = server_with_clips(&[loaded]);
+    let loaded = make_translation_clip(AssetId::NIL, 10.0);
+    let server = server_with_clips(&[(loaded_id, loaded)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
@@ -461,12 +460,12 @@ fn test_evaluate_single_entity_blend_space_1d_missing_clip_advances_cursor_and_u
                 entries: vec![
                     crate::graph::node::BlendEntry1D {
                         position: 0.0,
-                        clip_id: missing_id,
+                        clip: (missing_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry1D {
                         position: 1.0,
-                        clip_id: loaded_id,
+                        clip: (loaded_id).into(),
                         cursor_offset: 4,
                     },
                 ],
@@ -505,8 +504,7 @@ fn test_evaluate_single_entity_blend_space_1d_missing_clip_advances_cursor_and_u
 
     assert!((pose_output.local_transforms[0].translation.x - 2.5).abs() < 1e-5);
     assert!(
-        (f32::from_le_bytes(animator.graph_instance.state[0..4].try_into().unwrap()) - 0.5).abs()
-            < 1e-6
+        f32::from_le_bytes(animator.graph_instance.state[0..4].try_into().unwrap()).abs() < 1e-6
     );
     assert!(
         (f32::from_le_bytes(animator.graph_instance.state[4..8].try_into().unwrap()) - 0.5).abs()
@@ -519,9 +517,9 @@ fn test_evaluate_single_entity_blend_space_1d_sync_samples_and_advances_cursors(
     let skeleton = make_test_skeleton(1);
     let slow_id = AssetId::new();
     let fast_id = AssetId::new();
-    let slow = make_translation_clip(slow_id, 0.0);
-    let fast = make_translation_clip(fast_id, 10.0);
-    let server = server_with_clips(&[slow, fast]);
+    let slow = make_translation_clip(AssetId::NIL, 0.0);
+    let fast = make_translation_clip(AssetId::NIL, 10.0);
+    let server = server_with_clips(&[(slow_id, slow), (fast_id, fast)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
@@ -532,12 +530,12 @@ fn test_evaluate_single_entity_blend_space_1d_sync_samples_and_advances_cursors(
                 entries: vec![
                     crate::graph::node::BlendEntry1D {
                         position: 0.0,
-                        clip_id: slow_id,
+                        clip: (slow_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry1D {
                         position: 1.0,
-                        clip_id: fast_id,
+                        clip: (fast_id).into(),
                         cursor_offset: 4,
                     },
                 ],

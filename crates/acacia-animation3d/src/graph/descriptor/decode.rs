@@ -1,4 +1,3 @@
-use acacia_core::AssetId;
 use glam::Vec3;
 use thiserror::Error;
 use uuid::Uuid;
@@ -7,13 +6,12 @@ use crate::graph::node::*;
 use crate::pose::BoneMask;
 
 use super::{
-    ANIMATION_GRAPH_BINARY_V1, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry,
-    AnimationBlendSpace2DEntry, AnimationChainIKDescriptor, AnimationCompareOp,
-    AnimationConditionDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphDescriptor,
-    AnimationLookAtDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
+    ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry,
+    AnimationBlendSpace2DEntry, AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor,
+    AnimationGraphDescriptor, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
+    AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource, AnimationParameterDefault,
     AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId,
-    AnimationStateDescriptor, AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
-    AnimationTwoBoneIKDescriptor,
+    AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
 };
 
 #[derive(Debug, Error)]
@@ -23,7 +21,7 @@ pub(crate) enum AnimationGraphDecodeError {
     #[error("animation graph binary has invalid magic")]
     InvalidMagic,
     #[error(
-        "animation graph binary: unsupported version {0}; expected {ANIMATION_GRAPH_BINARY_V1}"
+        "animation graph binary: unsupported version {0}; expected {ANIMATION_GRAPH_BINARY_VERSION}"
     )]
     UnsupportedVersion(u16),
     #[error("animation graph binary has trailing bytes")]
@@ -36,104 +34,16 @@ pub(crate) enum AnimationGraphDecodeError {
     UnknownParameterKind(u8),
     #[error("unknown animation node kind {0}")]
     UnknownNodeKind(u8),
-    #[error("unknown animation condition kind {0}")]
-    UnknownConditionKind(u8),
-    #[error("unknown animation compare op {0}")]
-    UnknownCompareOp(u8),
-    #[error("unknown animation transition source kind {0}")]
-    UnknownTransitionSource(u8),
     #[error("unknown chain IK solver {0}")]
     UnknownChainSolver(u8),
     #[error("unknown full-body IK root behavior {0}")]
     UnknownRootBehavior(u8),
+    #[error("unknown full-body IK axis limit {0}")]
+    UnknownAxisLimit(u8),
 }
 
-struct GraphReader<'a> {
-    bytes: &'a [u8],
-    offset: usize,
-}
-
-impl<'a> GraphReader<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, offset: 0 }
-    }
-
-    fn read_exact<const N: usize>(&mut self) -> Result<[u8; N], AnimationGraphDecodeError> {
-        let end = self
-            .offset
-            .checked_add(N)
-            .ok_or(AnimationGraphDecodeError::UnexpectedEof)?;
-        if end > self.bytes.len() {
-            return Err(AnimationGraphDecodeError::UnexpectedEof);
-        }
-        let mut out = [0u8; N];
-        out.copy_from_slice(&self.bytes[self.offset..end]);
-        self.offset = end;
-        Ok(out)
-    }
-
-    fn read_u8(&mut self) -> Result<u8, AnimationGraphDecodeError> {
-        Ok(self.read_exact::<1>()?[0])
-    }
-
-    fn read_bool(&mut self) -> Result<bool, AnimationGraphDecodeError> {
-        match self.read_u8()? {
-            0 => Ok(false),
-            1 => Ok(true),
-            value => Err(AnimationGraphDecodeError::InvalidBool(value)),
-        }
-    }
-
-    fn read_u16(&mut self) -> Result<u16, AnimationGraphDecodeError> {
-        Ok(u16::from_le_bytes(self.read_exact::<2>()?))
-    }
-
-    fn read_i16(&mut self) -> Result<i16, AnimationGraphDecodeError> {
-        Ok(i16::from_le_bytes(self.read_exact::<2>()?))
-    }
-
-    fn read_u32(&mut self) -> Result<u32, AnimationGraphDecodeError> {
-        Ok(u32::from_le_bytes(self.read_exact::<4>()?))
-    }
-
-    fn read_i32(&mut self) -> Result<i32, AnimationGraphDecodeError> {
-        Ok(i32::from_le_bytes(self.read_exact::<4>()?))
-    }
-
-    fn read_f32(&mut self) -> Result<f32, AnimationGraphDecodeError> {
-        Ok(f32::from_le_bytes(self.read_exact::<4>()?))
-    }
-
-    fn read_string(&mut self) -> Result<String, AnimationGraphDecodeError> {
-        let len = self.read_u32()? as usize;
-        let end = self
-            .offset
-            .checked_add(len)
-            .ok_or(AnimationGraphDecodeError::UnexpectedEof)?;
-        if end > self.bytes.len() {
-            return Err(AnimationGraphDecodeError::UnexpectedEof);
-        }
-        let text = std::str::from_utf8(&self.bytes[self.offset..end])
-            .map_err(|_| AnimationGraphDecodeError::InvalidUtf8)?
-            .to_string();
-        self.offset = end;
-        Ok(text)
-    }
-
-    fn read_asset_id(&mut self) -> Result<AssetId, AnimationGraphDecodeError> {
-        Ok(AssetId::from_uuid(Uuid::from_bytes(
-            self.read_exact::<16>()?,
-        )))
-    }
-
-    fn finish(&self) -> Result<(), AnimationGraphDecodeError> {
-        if self.offset == self.bytes.len() {
-            Ok(())
-        } else {
-            Err(AnimationGraphDecodeError::TrailingBytes)
-        }
-    }
-}
+mod reader;
+use reader::GraphReader;
 
 pub(crate) fn decode_animation_graph_descriptor(
     bytes: &[u8],
@@ -143,7 +53,7 @@ pub(crate) fn decode_animation_graph_descriptor(
         return Err(AnimationGraphDecodeError::InvalidMagic);
     }
     let version = reader.read_u16()?;
-    if version != ANIMATION_GRAPH_BINARY_V1 {
+    if version != ANIMATION_GRAPH_BINARY_VERSION {
         return Err(AnimationGraphDecodeError::UnsupportedVersion(version));
     }
     let _flags = reader.read_u16()?;
@@ -171,6 +81,15 @@ pub(crate) fn decode_animation_graph_descriptor(
     }
 
     let output = AnimationNodeId(reader.read_u32()?);
+
+    let source_count = reader.read_u32()?;
+    let mut source_nodes = Vec::with_capacity(source_count as usize);
+    for _ in 0..source_count {
+        source_nodes.push(AnimationNodeSource {
+            node: AnimationNodeId(reader.read_u32()?),
+            source: Uuid::from_bytes(reader.read_exact::<16>()?),
+        });
+    }
     reader.finish()?;
     Ok(AnimationGraphDescriptor {
         skeleton_id,
@@ -178,6 +97,7 @@ pub(crate) fn decode_animation_graph_descriptor(
         slots,
         nodes,
         output,
+        source_nodes,
     })
 }
 
@@ -210,7 +130,7 @@ fn read_node_descriptor(
     Ok(match kind {
         0 => AnimationNodeDescriptor::Clip {
             id,
-            clip_id: reader.read_asset_id()?,
+            clip: read_clip_source(reader)?,
             speed_parameter: read_optional_parameter(reader)?,
         },
         1 => AnimationNodeDescriptor::Blend {
@@ -248,13 +168,16 @@ fn read_node_descriptor(
         15 => AnimationNodeDescriptor::MotionMatch {
             id,
             database_id: reader.read_asset_id()?,
-            config: MotionMatchConfig {
+            config: AnimationMotionMatchDescriptor {
                 pose_weight: reader.read_f32()?,
                 trajectory_weight: reader.read_f32()?,
                 query_rate: reader.read_u8()?,
                 inertialize_duration: reader.read_f32()?,
                 change_threshold: reader.read_f32()?,
-                async_queries: false,
+                async_queries: reader.read_bool()?,
+                desired_velocity_parameter: read_optional_parameter(reader)?,
+                desired_facing_parameter: read_optional_parameter(reader)?,
+                steering_half_life: reader.read_f32()?,
             },
         },
         16 => AnimationNodeDescriptor::MontageSlot {
@@ -281,7 +204,7 @@ fn read_blend_space_node(
             for _ in 0..entry_count {
                 entries.push(AnimationBlendSpace1DEntry {
                     position: reader.read_f32()?,
-                    clip_id: reader.read_asset_id()?,
+                    clip: read_clip_source(reader)?,
                 });
             }
             AnimationNodeDescriptor::BlendSpace1D {
@@ -298,7 +221,7 @@ fn read_blend_space_node(
             for _ in 0..entry_count {
                 entries.push(AnimationBlendSpace2DEntry {
                     position: [reader.read_f32()?, reader.read_f32()?],
-                    clip_id: reader.read_asset_id()?,
+                    clip: read_clip_source(reader)?,
                 });
             }
             AnimationNodeDescriptor::BlendSpace2D {
@@ -332,17 +255,7 @@ fn read_state_control_node(
                 states.push(AnimationStateDescriptor { name, pose, tags });
             }
 
-            let transition_count = reader.read_u32()?;
-            let mut transitions = Vec::with_capacity(transition_count as usize);
-            for _ in 0..transition_count {
-                transitions.push(read_transition_descriptor(reader)?);
-            }
-
-            AnimationNodeDescriptor::StateMachine {
-                id,
-                states,
-                transitions,
-            }
+            AnimationNodeDescriptor::PlaybackChannel { id, states }
         }
         7 => {
             let condition_parameter = read_parameter_id(reader)?;
@@ -387,20 +300,23 @@ fn read_pose_constraint_node(
                 bone_chain.push(reader.read_u16()?);
             }
             let target_parameter = read_parameter_id(reader)?;
+            let pole_parameter = read_optional_parameter(reader)?;
             let weight_parameter = read_parameter_id(reader)?;
             let solver = read_chain_solver(reader.read_u8()?)?;
             let max_iterations = reader.read_u8()?;
             let convergence_threshold = reader.read_f32()?;
+            let soft_reach = reader.read_f32()?;
             AnimationNodeDescriptor::IKChain {
                 id,
                 input,
                 config: AnimationChainIKDescriptor {
                     bone_chain,
                     target_parameter,
-                    pole_parameter: None,
+                    pole_parameter,
                     weight_parameter,
                     max_iterations,
                     convergence_threshold,
+                    soft_reach,
                     solver,
                 },
             }
@@ -471,9 +387,9 @@ fn read_pose_constraint_node(
                     position_stiffness: reader.read_f32()?,
                     preferred_angles: read_vec3(reader)?,
                     use_preferred_angles: reader.read_bool()?,
-                    x_limit: AxisLimit::Free,
-                    y_limit: AxisLimit::Free,
-                    z_limit: AxisLimit::Free,
+                    x_limit: read_axis_limit(reader)?,
+                    y_limit: read_axis_limit(reader)?,
+                    z_limit: read_axis_limit(reader)?,
                 });
             }
 
@@ -496,67 +412,6 @@ fn read_pose_constraint_node(
     })
 }
 
-fn read_transition_descriptor(
-    reader: &mut GraphReader<'_>,
-) -> Result<AnimationTransitionDescriptor, AnimationGraphDecodeError> {
-    let source = match reader.read_u8()? {
-        0 => AnimationTransitionSourceDescriptor::State(reader.read_string()?),
-        1 => AnimationTransitionSourceDescriptor::Any,
-        value => return Err(AnimationGraphDecodeError::UnknownTransitionSource(value)),
-    };
-    Ok(AnimationTransitionDescriptor {
-        source,
-        target: reader.read_string()?,
-        condition: read_condition_descriptor(reader)?,
-        duration: reader.read_f32()?,
-        priority: reader.read_i16()?,
-        interruptible: reader.read_bool()?,
-    })
-}
-
-fn read_condition_descriptor(
-    reader: &mut GraphReader<'_>,
-) -> Result<AnimationConditionDescriptor, AnimationGraphDecodeError> {
-    Ok(match reader.read_u8()? {
-        0 => AnimationConditionDescriptor::Bool {
-            parameter: read_parameter_id(reader)?,
-            expected: reader.read_bool()?,
-        },
-        1 => AnimationConditionDescriptor::Float {
-            parameter: read_parameter_id(reader)?,
-            op: read_compare_op(reader.read_u8()?)?,
-            threshold: reader.read_f32()?,
-        },
-        2 => AnimationConditionDescriptor::Int {
-            parameter: read_parameter_id(reader)?,
-            op: read_compare_op(reader.read_u8()?)?,
-            threshold: reader.read_i32()?,
-        },
-        3 => AnimationConditionDescriptor::Trigger {
-            parameter: read_parameter_id(reader)?,
-        },
-        4 => AnimationConditionDescriptor::ClipEnded,
-        5 => {
-            let count = reader.read_u32()?;
-            let mut children = Vec::with_capacity(count as usize);
-            for _ in 0..count {
-                children.push(read_condition_descriptor(reader)?);
-            }
-            AnimationConditionDescriptor::And(children)
-        }
-        6 => {
-            let count = reader.read_u32()?;
-            let mut children = Vec::with_capacity(count as usize);
-            for _ in 0..count {
-                children.push(read_condition_descriptor(reader)?);
-            }
-            AnimationConditionDescriptor::Or(children)
-        }
-        7 => AnimationConditionDescriptor::Not(Box::new(read_condition_descriptor(reader)?)),
-        value => return Err(AnimationGraphDecodeError::UnknownConditionKind(value)),
-    })
-}
-
 fn read_node_id(
     reader: &mut GraphReader<'_>,
 ) -> Result<AnimationNodeId, AnimationGraphDecodeError> {
@@ -567,6 +422,19 @@ fn read_parameter_id(
     reader: &mut GraphReader<'_>,
 ) -> Result<AnimationParameterId, AnimationGraphDecodeError> {
     Ok(AnimationParameterId(reader.read_u32()?))
+}
+
+fn read_clip_source(
+    reader: &mut GraphReader<'_>,
+) -> Result<crate::ClipSource, AnimationGraphDecodeError> {
+    Ok(crate::ClipSource {
+        clip_id: reader.read_asset_id()?,
+        retarget_map: if reader.read_bool()? {
+            Some(reader.read_asset_id()?)
+        } else {
+            None
+        },
+    })
 }
 
 fn read_optional_parameter(
@@ -607,18 +475,6 @@ fn read_fixed_bone_chain(
     Ok([reader.read_u16()?, reader.read_u16()?, reader.read_u16()?])
 }
 
-fn read_compare_op(value: u8) -> Result<AnimationCompareOp, AnimationGraphDecodeError> {
-    match value {
-        0 => Ok(AnimationCompareOp::Greater),
-        1 => Ok(AnimationCompareOp::Less),
-        2 => Ok(AnimationCompareOp::GreaterOrEqual),
-        3 => Ok(AnimationCompareOp::LessOrEqual),
-        4 => Ok(AnimationCompareOp::Equal),
-        5 => Ok(AnimationCompareOp::NotEqual),
-        value => Err(AnimationGraphDecodeError::UnknownCompareOp(value)),
-    }
-}
-
 fn read_chain_solver(value: u8) -> Result<ChainIKSolver, AnimationGraphDecodeError> {
     match value {
         0 => Ok(ChainIKSolver::CCD),
@@ -633,5 +489,17 @@ fn read_root_behavior(value: u8) -> Result<FBIKRootBehavior, AnimationGraphDecod
         1 => Ok(FBIKRootBehavior::Pinned),
         2 => Ok(FBIKRootBehavior::Free),
         value => Err(AnimationGraphDecodeError::UnknownRootBehavior(value)),
+    }
+}
+
+fn read_axis_limit(reader: &mut GraphReader<'_>) -> Result<AxisLimit, AnimationGraphDecodeError> {
+    match reader.read_u8()? {
+        0 => Ok(AxisLimit::Free),
+        1 => Ok(AxisLimit::Limited {
+            min: reader.read_f32()?,
+            max: reader.read_f32()?,
+        }),
+        2 => Ok(AxisLimit::Locked),
+        value => Err(AnimationGraphDecodeError::UnknownAxisLimit(value)),
     }
 }

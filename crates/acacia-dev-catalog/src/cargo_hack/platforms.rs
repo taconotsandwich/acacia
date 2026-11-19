@@ -6,6 +6,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         "acacia-acceptance"
         | "acacia-api-manifest"
         | "acacia-aseprite"
+        | "acacia-animation-inspection"
         | "acacia-behavior-inspection"
         | "acacia-benchmark-support"
         | "acacia-bindgen"
@@ -79,6 +80,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-xatlas" => Ok(false),
         "acacia"
         | "acacia-acceptance-native-script-probe"
+        | "acacia-acl"
         | "acacia-animation2d"
         | "acacia-animation3d"
         | "acacia-api-desc"

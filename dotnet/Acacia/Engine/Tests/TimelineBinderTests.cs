@@ -14,9 +14,9 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class TimelineBinderTests
 {
-    private static TimelinePlayer Player(TimelineAsset asset, WrapMode wrapMode = WrapMode.Once)
+    private static TimelinePlayer Player(TimelineDefinition asset, WrapMode wrapMode = WrapMode.Once)
     {
-        var player = new TimelinePlayer { WrapMode = wrapMode };
+        var player = TimelineTestPlayers.Create(wrapMode: wrapMode);
         player.SetTimeline(asset, RootBindings());
         return player;
     }
@@ -164,6 +164,41 @@ public class TimelineBinderTests
             TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Signal", new MarkerTypeId(79)));
     }
 
+    [Fact]
+    public void Registry_NamedTrackType_RejectsAnIdOwnedByAnotherName()
+    {
+        TimelineRegistry.Reset();
+        var id = new TrackTypeId(80);
+        TimelineRegistry.Register<RecordingBinder>("Game.Fade", id);
+        TimelineRegistry.Register<RecordingBinder>("Game.Fade", id);
+
+        var taken = Assert.Throws<ArgumentException>(() =>
+            TimelineRegistry.Register<RecordingBinder>("Game.Pulse", id));
+        var builtIn = Assert.Throws<ArgumentException>(() =>
+            TimelineRegistry.Register<RecordingBinder>("Game.Pulse", BuiltinTrackTypeId.TransformPosition.AsHandle()));
+
+        Assert.Contains("'Game.Fade'", taken.Message);
+        Assert.Contains("'Game.Pulse'", taken.Message);
+        Assert.Contains("'TransformPosition'", builtIn.Message);
+        Assert.Contains("'Game.Pulse'", builtIn.Message);
+        Assert.False(TimelineRegistry.TryResolveTrackType("Game.Pulse", out _));
+    }
+
+    [Fact]
+    public void Registry_NamedMarkerType_RejectsAnIdOwnedByAnotherName()
+    {
+        TimelineRegistry.Reset();
+        var id = new MarkerTypeId(81);
+        TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Game.Cue", id);
+
+        var taken = Assert.Throws<ArgumentException>(() =>
+            TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Game.Beat", id));
+
+        Assert.Contains("'Game.Cue'", taken.Message);
+        Assert.Contains("'Game.Beat'", taken.Message);
+        Assert.False(TimelineRegistry.TryResolveMarkerType("Game.Beat", out _));
+    }
+
     // ---------------------------------------------------------------------
     // Context binders
     // ---------------------------------------------------------------------
@@ -248,7 +283,7 @@ public class TimelineBinderTests
         IEnumerable<TimelineBindingSlot> bindingSlots)
     {
         var asset = Asset(2f, new[] { track }, bindings: bindingSlots);
-        return new TimelineEvaluationContext(new TimelinePlayer(), asset, bindings, track, 0f);
+        return new TimelineEvaluationContext(TimelineTestPlayers.Create(), asset, bindings, track, 0f);
     }
 
     // ---------------------------------------------------------------------
@@ -268,12 +303,11 @@ public class TimelineBinderTests
 
         var asset = Asset(2f, new[] { track });
 
-        var player = new TimelinePlayer();
-        Assert.Null(track.Binder);
+        var player = TimelineTestPlayers.Create();
+        Assert.Empty(player.Binders);
 
         player.SetTimeline(asset, RootBindings());
-        Assert.NotNull(track.Binder);
-        Assert.IsType<RecordingBinder>(track.Binder);
+        Assert.IsType<RecordingBinder>(Assert.Single(player.Binders));
     }
 
     [Fact]
@@ -283,7 +317,7 @@ public class TimelineBinderTests
         var track = Track("X", new TrackTypeId(7));
         var asset = Asset(1f, new[] { track });
         var player = Player(asset);
-        Assert.Null(track.Binder);
+        Assert.Null(Assert.Single(player.Binders));
     }
 
     [Fact]
@@ -297,8 +331,10 @@ public class TimelineBinderTests
         var player = Player(Asset(1f, new[] { track }));
         player.Play();
 
-        var ex = Assert.Throws<InvalidOperationException>(() => player.Tick(0.5f));
-        Assert.Contains("has no binder", ex.Message);
+        // The clip enter and the evaluation each fail, and the tick reports both.
+        var ex = Assert.Throws<AggregateException>(() => player.Tick(0.5f));
+        Assert.Equal(2, ex.InnerExceptions.Count);
+        Assert.All(ex.InnerExceptions, inner => Assert.Contains("has no binder", inner.Message));
     }
 
     // ---------------------------------------------------------------------
@@ -317,7 +353,7 @@ public class TimelineBinderTests
         track.AddClip(clip);
 
         var player = Player(Asset(5f, new[] { track }));
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(1.5f);  // crosses StartTime=1
@@ -339,7 +375,7 @@ public class TimelineBinderTests
         track.AddClip(clip);
 
         var player = Player(Asset(5f, new[] { track }));
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(0.25f);
@@ -359,7 +395,7 @@ public class TimelineBinderTests
         track.AddClip(clip);
 
         var player = Player(Asset(2f, new[] { track }), WrapMode.Loop);
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(5.1f);
@@ -380,7 +416,7 @@ public class TimelineBinderTests
         track.AddClip(clip);
 
         var player = Player(Asset(5f, new[] { track }));
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(4f);  // crosses both StartTime=1 and EndTime=3
@@ -401,7 +437,7 @@ public class TimelineBinderTests
         track.AddClip(clip);
 
         var player = Player(Asset(4f, new[] { track }));
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
         player.Tick(2f);
@@ -419,7 +455,7 @@ public class TimelineBinderTests
         track.AddClip(ActivationClip("active", 0f, 2f));
 
         var player = Player(Asset(4f, new[] { track }));
-        var binder = (RecordingBinder)track.Binder!;
+        var binder = (RecordingBinder)player.Binders[0]!;
         track.Muted = true;
 
         player.Play();
@@ -437,7 +473,7 @@ public class TimelineBinderTests
         var track = Track("Activation", id, bindingId: new TimelineBindingId("Missing"));
         track.AddClip(ActivationClip("active", 0f, 2f));
 
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(
             Asset(
                 duration: 4f,
@@ -448,8 +484,10 @@ public class TimelineBinderTests
                 }),
             new TimelineBindingSet());
         player.Play();
-        var ex = Assert.Throws<InvalidOperationException>(() => player.Tick(1f));
-        Assert.Contains("could not be resolved", ex.Message);
+        // The clip enter and the evaluation each fail, and the tick reports both.
+        var ex = Assert.Throws<AggregateException>(() => player.Tick(1f));
+        Assert.Equal(2, ex.InnerExceptions.Count);
+        Assert.All(ex.InnerExceptions, inner => Assert.Contains("could not be resolved", inner.Message));
     }
 
     // ---------------------------------------------------------------------

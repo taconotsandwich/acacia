@@ -1,6 +1,6 @@
-//! The authored 2D animation clip and its on-disk representation.
+//! The authored sprite animation clip and its on-disk representation.
 //!
-//! `AnimationClip2D` holds `Handle<Sprite>` frames — runtime handles, not
+//! `SpriteAnimationClip` holds `Handle<Sprite>` frames — runtime handles, not
 //! on-disk data — following the same split as `acacia-render2d`'s sprite
 //! assets: the `Stored*` sibling carries the serde shape the loader
 //! deserialises, and the loader bridges ids into handles.
@@ -198,7 +198,7 @@ fn frame_index_at(frame_offsets: &[f32], sample_time: f32) -> usize {
 /// traversal end. `repeat_count` is the authored number of traversals (`0`
 /// means indefinitely); ping-pong traversals alternate direction.
 #[derive(Debug, Clone)]
-pub struct AnimationClip2D {
+pub struct SpriteAnimationClip {
     pub frames: Vec<Handle<Sprite>>,
     /// Cumulative frame start times followed by the traversal end. Its length
     /// is always `frames.len() + 1`.
@@ -208,7 +208,7 @@ pub struct AnimationClip2D {
     pub direction: PlaybackDirection,
 }
 
-impl AnimationClip2D {
+impl SpriteAnimationClip {
     /// Duration of one complete traversal of the authored frame range.
     pub fn traversal_duration(&self) -> f32 {
         if self.frame_offsets.len() != self.frames.len() + 1 {
@@ -257,12 +257,12 @@ fn preceding_time(value: f32) -> f32 {
     }
 }
 
-impl Resource for AnimationClip2D {}
-impl Asset for AnimationClip2D {
-    const TYPE_NAME: &'static str = "acacia.animation2d.animationclip2d";
+impl Resource for SpriteAnimationClip {}
+impl Asset for SpriteAnimationClip {
+    const TYPE_NAME: &'static str = "acacia.animation2d.spriteanimationclip";
 }
 
-impl Default for AnimationClip2D {
+impl Default for SpriteAnimationClip {
     fn default() -> Self {
         Self {
             frames: Vec::new(),
@@ -273,11 +273,11 @@ impl Default for AnimationClip2D {
     }
 }
 
-/// Sole on-disk representation of an [`AnimationClip2D`]. Frames reference
+/// Sole on-disk representation of a [`SpriteAnimationClip`]. Frames reference
 /// `Sprite` assets by id and carry one explicit duration each.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct StoredAnimationClip2D {
+pub struct StoredSpriteAnimationClip {
     pub frames: Vec<AssetId>,
     pub frame_durations: Vec<f32>,
     pub repeat_count: u32,

@@ -21,13 +21,20 @@ fn snapshot() -> EditorPanelSnapshot {
             muted: false,
             locked: false,
             clip_count: 1,
+            fields: Vec::new(),
         }],
         clips: vec![TimelineClipView {
             id: "clip".into(),
             track_id: "track".into(),
             start: 1.0,
             duration: 2.0,
+            speed: 1.0,
+            curve: false,
+            discrete: false,
+            keys: Vec::new(),
+            fields: Vec::new(),
         }],
+        markers: Vec::new(),
     });
     snapshot
 }

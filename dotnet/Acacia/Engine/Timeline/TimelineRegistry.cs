@@ -1,18 +1,28 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
 /// Process-wide registry mapping <see cref="TrackTypeId"/>s to <see cref="ITrackBinder"/>
 /// factories. The generated <c>GeneratedTrackBinders.Register</c> entry point populates the
-/// built-in track types at startup; plugins and user code register custom track types via the
-/// <c>Register</c> overloads.
+/// built-in track types at startup, a class marked <see cref="AnimationPropertyAttribute"/>
+/// registers its property track when its assembly loads, and plugins and user code register
+/// other custom track types via the <c>Register</c> overloads.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The registry stores factories rather than singleton instances so each <see cref="TimelinePlayer"/>
 /// gets its own binder instance -- binders carry per-track state (e.g. method-call fired sets,
 /// audio voice handles, animation override snapshots) that must not be shared across players.
+/// <see cref="TryCreate"/> enforces this: a factory that hands out an instance it already
+/// returned is rejected instead of silently sharing state.
+/// </para>
+/// <para>
+/// A type id belongs to one name: registering a name on an id that a built-in type or another
+/// name already owns throws. Leaving play mode drops every registration that references a
+/// collectible assembly, so no factory, clip reader or name keeps an unloaded gameplay context
+/// alive; registrations from non-collectible assemblies survive.
 /// </para>
 /// <para>
 /// Spec: the design notes section 4.6 and 12.
@@ -20,40 +30,35 @@ namespace Acacia.Engine.Timeline;
 /// </remarks>
 public static class TimelineRegistry
 {
-    private static readonly ConcurrentDictionary<uint, Func<ITrackBinder>> _factories = new();
-#if ACACIA_EDITOR
-    private static readonly ConcurrentDictionary<string, TrackTypeId> _typeNames = new(StringComparer.Ordinal);
-#endif
-    private static readonly ConcurrentDictionary<uint, Func<ITimelineMarkerHandler>> _markerFactories = new();
-#if ACACIA_EDITOR
-    private static readonly ConcurrentDictionary<string, MarkerTypeId> _markerTypeNames = new(StringComparer.Ordinal);
-#endif
+    private readonly record struct Registration<T>(T Value, bool Collectible);
 
-    /// <summary>Register a binder factory by <see cref="TrackTypeId"/>.</summary>
-    public static void Register(TrackTypeId id, Func<ITrackBinder> factory)
-    {
-        if (id.IsUnbound)
-            throw new ArgumentException("Cannot register a binder for the unbound track type id.", nameof(id));
-        ArgumentNullException.ThrowIfNull(factory);
-        _factories[id.Value] = factory;
-    }
+    private sealed record PropertyTrack(
+        string TypeName, TrackTypeId Id, Func<ITrackBinder> Create, TimelineClipBuilder Build);
 
-#if ACACIA_EDITOR
+    private static readonly object Gate = new();
+    private static readonly ConcurrentDictionary<uint, Registration<Func<ITrackBinder>>> _factories = new();
+    private static readonly ConditionalWeakTable<ITrackBinder, object?> _issuedBinders = new();
+    private static readonly ConcurrentDictionary<string, Registration<TrackTypeId>> _typeNames = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<uint, Registration<Func<ITimelineMarkerHandler>>> _markerFactories = new();
+    private static readonly ConcurrentDictionary<string, Registration<MarkerTypeId>> _markerTypeNames = new(StringComparer.Ordinal);
+
+    // Property tracks of non-collectible assemblies. Their module initializers run once per
+    // process, so leaving play mode restores them the way it restores the built-in binders.
+    private static readonly Dictionary<string, PropertyTrack> _propertyTracks = new(StringComparer.Ordinal);
+
     /// <summary>
-    /// Register a binder factory and associate it with a TOML track-type name. Custom track
-    /// types loaded from text use this name mapping to resolve their <see cref="TrackTypeId"/>.
+    /// Register a binder factory by <see cref="TrackTypeId"/>. The factory must construct a new
+    /// binder on every call; <see cref="TryCreate"/> rejects an instance it already handed out.
     /// </summary>
-    public static void Register(string typeName, TrackTypeId id, Func<ITrackBinder> factory)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(typeName);
-        if (IsBuiltInTrackTypeName(typeName))
-            throw new ArgumentException(
-                $"'{typeName}' is a built-in timeline track type name and cannot be registered as a custom name.",
-                nameof(typeName));
-        Register(id, factory);
-        _typeNames[typeName] = id;
-    }
-#endif
+    public static void Register(TrackTypeId id, Func<ITrackBinder> factory) =>
+        AddFactory(id, factory, IsCollectible(factory));
+
+    /// <summary>
+    /// Register a binder factory and associate it with an authored track-type name. Custom track
+    /// types in loaded timeline documents use this name mapping to resolve their <see cref="TrackTypeId"/>.
+    /// </summary>
+    public static void Register(string typeName, TrackTypeId id, Func<ITrackBinder> factory) =>
+        AddTrack(typeName, id, factory, IsCollectible(factory));
 
     /// <summary>
     /// Convenience overload for binder types with a parameterless constructor; equivalent to
@@ -61,17 +66,16 @@ public static class TimelineRegistry
     /// </summary>
     public static void Register<TBinder>(TrackTypeId id) where TBinder : ITrackBinder, new()
     {
-        Register(id, static () => new TBinder());
+        AddFactory(id, static () => new TBinder(), typeof(TBinder).IsCollectible);
     }
 
-#if ACACIA_EDITOR
     /// <summary>
     /// Convenience overload for named custom track types with a parameterless binder
     /// constructor.
     /// </summary>
     public static void Register<TBinder>(string typeName, TrackTypeId id) where TBinder : ITrackBinder, new()
     {
-        Register(typeName, id, static () => new TBinder());
+        AddTrack(typeName, id, static () => new TBinder(), typeof(TBinder).IsCollectible);
     }
 
     /// <summary>
@@ -86,13 +90,54 @@ public static class TimelineRegistry
         where TBinder : ITrackBinder, new()
     {
         ArgumentNullException.ThrowIfNull(readClip);
-        Register<TBinder>(typeName, id);
-        TimelineClipBuilderRegistry.Register(typeName, (clipId, start, duration, trackEntry, clipEntry) =>
-            readClip(clipId, start, duration, trackEntry, clipEntry));
+        bool collectible = typeof(TBinder).IsCollectible || typeof(TClip).IsCollectible || IsCollectible(readClip);
+        AddTrack(typeName, id, static () => new TBinder(), collectible,
+            (clipId, start, duration, trackEntry, clipEntry) => readClip(clipId, start, duration, trackEntry, clipEntry));
     }
-#endif
 
-    /// <summary>Try to construct a fresh binder for the given track type id.</summary>
+    /// <summary>
+    /// Register a property track: <typeparamref name="TBinder"/> writes a component member and
+    /// its clips are read like a built-in curve track's, with keyframe values of
+    /// <typeparamref name="TValue"/>, which must have a built-in reader: <c>float</c>,
+    /// <c>Vector2</c>, <c>Vector3</c>, <c>Vector4</c>, <c>Quaternion</c>, <c>Color</c>,
+    /// <c>bool</c> or <c>int</c>. A class marked <see cref="AnimationPropertyAttribute"/> calls
+    /// this, or the overload taking a reader, from a generated module initializer with its full
+    /// type name and the id the generator derives from that name.
+    /// </summary>
+    public static void RegisterPropertyTrack<TBinder, TValue>(string typeName, TrackTypeId id)
+        where TBinder : ITrackBinder<TValue>, new() =>
+        RegisterPropertyTrack<TBinder, TValue>(typeName, id, TimelineTomlLoader.BuiltInKeyReader<TValue>()
+            ?? throw new ArgumentException(
+                $"'{typeof(TValue)}' has no built-in timeline key reader; an enum or asset reference track takes one from TimelineKeyReader.",
+                nameof(TValue)));
+
+    /// <summary>
+    /// Register a property track whose keyframe values <paramref name="readKey"/> reads, such as
+    /// an enum or an asset reference with a reader from <see cref="TimelineKeyReader"/>.
+    /// </summary>
+    public static void RegisterPropertyTrack<TBinder, TValue>(
+        string typeName, TrackTypeId id, TimelineKeyReader<TValue> readKey)
+        where TBinder : ITrackBinder<TValue>, new()
+    {
+        ArgumentNullException.ThrowIfNull(readKey);
+        var track = new PropertyTrack(typeName, id, static () => new TBinder(),
+            (clipId, start, duration, _, clipEntry) =>
+                TimelineTomlLoader.BuildPropertyClip(readKey, clipId, start, duration, clipEntry));
+        bool collectible = typeof(TBinder).IsCollectible;
+        lock (Gate)
+        {
+            AddTrack(track.TypeName, track.Id, track.Create, collectible, track.Build,
+                TimelineTomlLoader.ValidatePropertyTrack);
+            if (!collectible)
+                _propertyTracks[typeName] = track;
+        }
+    }
+
+    /// <summary>
+    /// Try to construct a fresh binder for the given track type id. Every successful call
+    /// returns a new instance; a factory that returns null or an instance it already returned
+    /// throws <see cref="InvalidOperationException"/>.
+    /// </summary>
     public static bool TryCreate(TrackTypeId id, out ITrackBinder? binder)
     {
         if (id.IsUnbound || !_factories.TryGetValue(id.Value, out var factory))
@@ -100,52 +145,57 @@ public static class TimelineRegistry
             binder = null;
             return false;
         }
-        binder = factory();
+        var created = factory.Value();
+        if (created is null || !_issuedBinders.TryAdd(created, null))
+            throw new InvalidOperationException(
+                $"binder factory for TrackTypeId {id.Value} must return a new binder instance on every call");
+        binder = created;
         return true;
+    }
+
+    /// <summary>
+    /// Construct one fresh binder per track of <paramref name="asset"/>, indexed like
+    /// <see cref="TimelineDefinition.Tracks"/>. Entries are null for unbound or unregistered track types.
+    /// </summary>
+    internal static ITrackBinder?[] CreateBinders(TimelineDefinition asset)
+    {
+        var tracks = asset.Tracks;
+        var binders = new ITrackBinder?[tracks.Count];
+        for (int i = 0; i < binders.Length; i++)
+        {
+            if (TryCreate(tracks[i].TypeId, out var binder))
+                binders[i] = binder;
+        }
+        return binders;
     }
 
     /// <summary>True when a binder has been registered for the given track type id.</summary>
     public static bool IsRegistered(TrackTypeId id) =>
         !id.IsUnbound && _factories.ContainsKey(id.Value);
 
-#if ACACIA_EDITOR
     /// <summary>Try to resolve a TOML track-type name registered by user code or a plugin.</summary>
     public static bool TryResolveTrackType(string typeName, out TrackTypeId id)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeName);
-        return _typeNames.TryGetValue(typeName, out id);
+        bool found = _typeNames.TryGetValue(typeName, out var registration);
+        id = registration.Value;
+        return found;
     }
-#endif
 
     /// <summary>Register a marker handler factory by marker type id.</summary>
-    public static void RegisterMarker(MarkerTypeId id, Func<ITimelineMarkerHandler> factory)
-    {
-        if (id.IsUnbound)
-            throw new ArgumentException("Cannot register a handler for the unbound marker type id.", nameof(id));
-        ArgumentNullException.ThrowIfNull(factory);
-        _markerFactories[id.Value] = factory;
-    }
+    public static void RegisterMarker(MarkerTypeId id, Func<ITimelineMarkerHandler> factory) =>
+        AddMarkerFactory(id, factory, IsCollectible(factory));
 
-#if ACACIA_EDITOR
     /// <summary>Register a marker type name and handler factory.</summary>
-    public static void RegisterMarker(string typeName, MarkerTypeId id, Func<ITimelineMarkerHandler> factory)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(typeName);
-        if (IsBuiltInMarkerTypeName(typeName))
-            throw new ArgumentException(
-                $"'{typeName}' is a built-in timeline marker type name and cannot be registered as a custom name.",
-                nameof(typeName));
-        RegisterMarker(id, factory);
-        _markerTypeNames[typeName] = id;
-    }
+    public static void RegisterMarker(string typeName, MarkerTypeId id, Func<ITimelineMarkerHandler> factory) =>
+        AddMarker(typeName, id, factory, IsCollectible(factory));
 
     /// <summary>Register a marker type with a parameterless handler.</summary>
     public static void RegisterMarker<THandler>(string typeName, MarkerTypeId id)
         where THandler : ITimelineMarkerHandler, new()
     {
-        RegisterMarker(typeName, id, static () => new THandler());
+        AddMarker(typeName, id, static () => new THandler(), typeof(THandler).IsCollectible);
     }
-#endif
 
     /// <summary>Try to construct a fresh handler for the given marker type id.</summary>
     public static bool TryCreateMarkerHandler(MarkerTypeId id, out ITimelineMarkerHandler? handler)
@@ -155,7 +205,7 @@ public static class TimelineRegistry
             handler = null;
             return false;
         }
-        handler = factory();
+        handler = factory.Value();
         return true;
     }
 
@@ -163,14 +213,14 @@ public static class TimelineRegistry
     public static bool IsMarkerRegistered(MarkerTypeId id) =>
         !id.IsUnbound && _markerFactories.ContainsKey(id.Value);
 
-#if ACACIA_EDITOR
     /// <summary>Try to resolve a TOML marker-type name registered by user code or a plugin.</summary>
     public static bool TryResolveMarkerType(string typeName, out MarkerTypeId id)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeName);
-        return _markerTypeNames.TryGetValue(typeName, out id);
+        bool found = _markerTypeNames.TryGetValue(typeName, out var registration);
+        id = registration.Value;
+        return found;
     }
-#endif
 
     /// <summary>
     /// Remove every registration. Intended for test isolation; calling this in production
@@ -180,34 +230,125 @@ public static class TimelineRegistry
     /// </summary>
     internal static void Reset()
     {
-        ClearRegistrations();
-#if ACACIA_EDITOR
-        TimelineClipBuilderRegistry.ResetForTests();
-#endif
+        lock (Gate)
+        {
+            _factories.Clear();
+            _typeNames.Clear();
+            _markerFactories.Clear();
+            _markerTypeNames.Clear();
+            TimelineClipBuilderRegistry.ResetForTests();
+        }
     }
 
+    /// <summary>
+    /// Leave play mode: drop the registrations that reference a collectible assembly, then
+    /// restore the built-in binders and the property tracks of non-collectible assemblies.
+    /// </summary>
     internal static void ResetForPlayExit()
     {
-        ClearRegistrations();
-#if ACACIA_EDITOR
-        TimelineClipBuilderRegistry.ResetForPlayExit();
-#endif
-        GeneratedTrackBinders.Register();
+        lock (Gate)
+        {
+            RemoveCollectible(_factories);
+            RemoveCollectible(_typeNames);
+            RemoveCollectible(_markerFactories);
+            RemoveCollectible(_markerTypeNames);
+            TimelineClipBuilderRegistry.ResetForPlayExit();
+            GeneratedTrackBinders.Register();
+            foreach (PropertyTrack track in _propertyTracks.Values)
+                AddTrack(track.TypeName, track.Id, track.Create, collectible: false, track.Build,
+                    TimelineTomlLoader.ValidatePropertyTrack);
+        }
     }
 
-    private static void ClearRegistrations()
+    private static void AddFactory(TrackTypeId id, Func<ITrackBinder> factory, bool collectible)
     {
-        _factories.Clear();
-#if ACACIA_EDITOR
-        _typeNames.Clear();
-#endif
-        _markerFactories.Clear();
-#if ACACIA_EDITOR
-        _markerTypeNames.Clear();
-#endif
+        if (id.IsUnbound)
+            throw new ArgumentException("Cannot register a binder for the unbound track type id.", nameof(id));
+        ArgumentNullException.ThrowIfNull(factory);
+        lock (Gate)
+            _factories[id.Value] = new(factory, collectible);
     }
 
-#if ACACIA_EDITOR
+    private static void AddTrack(
+        string typeName,
+        TrackTypeId id,
+        Func<ITrackBinder> factory,
+        bool collectible,
+        TimelineClipBuilder? build = null,
+        Action<IReadOnlyDictionary<string, object?>>? validateTrack = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(typeName);
+        if (IsBuiltInTrackTypeName(typeName))
+            throw new ArgumentException(
+                $"'{typeName}' is a built-in timeline track type name and cannot be registered as a custom name.",
+                nameof(typeName));
+        lock (Gate)
+        {
+            string? owner = Enum.GetName((BuiltinTrackTypeId)id.Value) ?? OtherName(_typeNames, id, typeName);
+            if (owner is not null)
+                throw new ArgumentException(
+                    $"Track type id {id.Value} already belongs to '{owner}' and cannot also be registered as '{typeName}'.",
+                    nameof(id));
+            AddFactory(id, factory, collectible);
+            _typeNames[typeName] = new(id, collectible);
+            if (build is not null)
+                TimelineClipBuilderRegistry.Register(typeName, build, collectible, validateTrack);
+        }
+    }
+
+    private static void AddMarkerFactory(MarkerTypeId id, Func<ITimelineMarkerHandler> factory, bool collectible)
+    {
+        if (id.IsUnbound)
+            throw new ArgumentException("Cannot register a handler for the unbound marker type id.", nameof(id));
+        ArgumentNullException.ThrowIfNull(factory);
+        lock (Gate)
+            _markerFactories[id.Value] = new(factory, collectible);
+    }
+
+    private static void AddMarker(string typeName, MarkerTypeId id, Func<ITimelineMarkerHandler> factory, bool collectible)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(typeName);
+        if (IsBuiltInMarkerTypeName(typeName))
+            throw new ArgumentException(
+                $"'{typeName}' is a built-in timeline marker type name and cannot be registered as a custom name.",
+                nameof(typeName));
+        lock (Gate)
+        {
+            string? owner = Enum.GetName((BuiltinMarkerTypeId)id.Value) ?? OtherName(_markerTypeNames, id, typeName);
+            if (owner is not null)
+                throw new ArgumentException(
+                    $"Marker type id {id.Value} already belongs to '{owner}' and cannot also be registered as '{typeName}'.",
+                    nameof(id));
+            AddMarkerFactory(id, factory, collectible);
+            _markerTypeNames[typeName] = new(id, collectible);
+        }
+    }
+
+    private static string? OtherName<TId>(ConcurrentDictionary<string, Registration<TId>> names, TId id, string typeName)
+        where TId : struct, IEquatable<TId>
+    {
+        foreach (var (name, registration) in names)
+        {
+            if (registration.Value.Equals(id) && name != typeName)
+                return name;
+        }
+        return null;
+    }
+
+    private static void RemoveCollectible<TKey, TValue>(ConcurrentDictionary<TKey, Registration<TValue>> table)
+        where TKey : notnull
+    {
+        foreach (var entry in table)
+        {
+            if (entry.Value.Collectible)
+                table.TryRemove(entry);
+        }
+    }
+
+    // A delegate keeps both its method's and its target's assemblies alive.
+    private static bool IsCollectible(Delegate? callback) =>
+        callback is not null && (callback.Method.IsCollectible || callback.Target?.GetType().IsCollectible == true);
+
     private static bool IsBuiltInTrackTypeName(string typeName) =>
         TryBuiltInTypeName<BuiltinTrackTypeId>(typeName, out _);
 
@@ -226,11 +367,9 @@ public static class TimelineRegistry
         id = declared ? Enum.Parse<TEnum>(typeName) : default;
         return declared;
     }
-#endif
 }
 
-#if ACACIA_EDITOR
-/// <summary>Reads a typed custom timeline clip from the pre-deserialized TOML view.</summary>
+/// <summary>Reads a typed custom timeline clip from the pre-deserialized timeline document.</summary>
 public delegate TClip TimelineClipReader<out TClip>(
     TimelineClipId id,
     float startTime,
@@ -238,4 +377,3 @@ public delegate TClip TimelineClipReader<out TClip>(
     IReadOnlyDictionary<string, object?> trackEntry,
     IReadOnlyDictionary<string, object?> clipEntry)
     where TClip : TimelineClip;
-#endif

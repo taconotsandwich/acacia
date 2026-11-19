@@ -305,3 +305,46 @@ fn validation_reports_what_the_compiler_would() {
 
     assert!(codes(&diagnostics, fsm).contains(&"behavior.initial_state".to_string()));
 }
+
+#[test]
+fn a_sourced_field_declares_its_source_on_its_row() {
+    let manifest = r#"{"schemaVersion":1,"leaves":[],"tasks":[{"id":"a","fullName":"A","name":"A",
+        "category":null,"tooltip":null,"fields":[
+        {"name":"Source","kind":"assetRef","assetType":"game.source","required":false},
+        {"name":"Channel","kind":"identifier","identifierType":"C","required":false,"default":0},
+        {"name":"Name","kind":"string","required":false,
+         "choices":{"domain":"game.domain","source":"names","from":["Source"],
+                    "filter":"float","filterFrom":"Channel"}}]}]}"#;
+    let schema = BehaviorGraphSchema::new(load_manifest(manifest)).schema();
+    let kind = schema
+        .node_kind(&key_ref("acacia.behavior.task.a").key)
+        .expect("the kind");
+
+    let row = |name: &str| {
+        kind.properties
+            .iter()
+            .find(|property| property.reference.key.as_str() == field(name))
+            .expect("the row")
+    };
+
+    let source = row("Name").choice_source.as_ref().expect("a choice source");
+    assert_eq!(source.domain, "game.domain");
+    assert_eq!(source.source, "names");
+    assert_eq!(
+        source
+            .from
+            .iter()
+            .map(|key| key.as_str().to_string())
+            .collect::<Vec<_>>(),
+        [field("Source")]
+    );
+    assert_eq!(source.filter.as_deref(), Some("float"));
+    assert_eq!(
+        source
+            .filter_from
+            .as_ref()
+            .map(|key| key.as_str().to_string()),
+        Some(field("Channel"))
+    );
+    assert_eq!(row("Source").choice_source, None);
+}

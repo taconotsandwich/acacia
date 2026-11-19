@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use acacia_editor_play::{PlayChild, PlayModeBackend};
 use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_plugins};
 
+mod animation_inspection;
 mod behavior_inspection;
 mod native_snapshots;
 

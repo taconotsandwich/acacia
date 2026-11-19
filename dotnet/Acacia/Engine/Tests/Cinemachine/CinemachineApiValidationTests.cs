@@ -84,15 +84,6 @@ public class CinemachineApiValidationTests
     }
 
     [Fact]
-    public void AnimationCurve_RejectsNonFiniteAndDuplicateKeys()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationCurve(new[] { float.NaN }, new[] { 1f }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationCurve(new[] { 0f }, new[] { float.PositiveInfinity }));
-        Assert.Throws<ArgumentException>(() => new AnimationCurve(new[] { 0f, 0f }, new[] { 1f, 2f }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationCurve().Evaluate(float.NaN));
-    }
-
-    [Fact]
     public void VirtualCameraEvaluate_RejectsInvalidFieldStateBeforeEntityLookup()
     {
         // The lens/channel fields are woven blob-backed fields; each detached

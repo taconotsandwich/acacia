@@ -1,0 +1,41 @@
+<html><head><style>
+.ik-panel { display: flex; flex-direction: column; flex-shrink: 0; max-height: 100%; overflow-y: auto; gap: 4px; padding: 4px; }
+.ik-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
+.ik-row label { flex-shrink: 0; }
+.ik-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
+.ik-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
+.ik-nested { padding-left: 12px; }
+.ik-value { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ik-status { flex-shrink: 0; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
+</style></head><body>
+<ui-template name="ik-row">
+  <div class="ik-row" data-item-key="$key" data-bind-class="$item.class">
+    <label data-bind-text="$item.label"></label>
+    <input id="ik-text" data-bind-visible="$item.is-text" data-bind-value="$item.value">
+    <button id="ik-pick" class="flat-button ik-value" data-action="ik-pick" data-bind-visible="$item.is-pick" data-bind-text="$item.value" focusable="false"></button>
+    <button id="ik-toggle" class="flat-button" data-action="ik-toggle" data-bind-visible="$item.is-toggle" data-bind-text="$item.value" focusable="false"></button>
+    <button id="ik-new-variable" class="flat-button" data-action="ik-new-variable" data-bind-visible="$item.can-bind" focusable="false">New</button>
+    <button id="ik-add" class="flat-button" data-action="ik-add" data-bind-visible="$item.is-list" focusable="false">Add</button>
+    <button id="ik-remove" class="flat-button destructive" data-action="ik-remove" data-bind-visible="$item.removable" focusable="false">Remove</button>
+  </div>
+</ui-template>
+<ui-template name="ik-issue">
+  <label id="ik-issue" class="ik-status" data-item-key="$key" data-bind-text="$item.message"></label>
+</ui-template>
+<ui-component name="ik-offer">
+  <div class="ik-row" data-bind-visible="ik-can-open"><button id="ik-edit" class="flat-button" data-action="ik-edit" focusable="false">Edit Inverse Kinematics</button></div>
+</ui-component>
+<ui-component name="ik-panel">
+  <div id="ik-panel" class="ik-panel" data-bind-visible="ik-open">
+    <div class="ik-row">
+      <label id="ik-title" class="ik-value" data-bind-text="ik-title"></label>
+      <button id="ik-keep" class="flat-button" data-action="ik-keep" data-bind-enabled="ik-moved" focusable="false">Keep Targets</button>
+      <button id="ik-reset" class="flat-button" data-action="ik-reset" data-bind-enabled="ik-moved" focusable="false">Reset Targets</button>
+      <button id="ik-close" class="flat-button" data-action="ik-close" focusable="false">Close</button>
+    </div>
+    <label id="ik-limit" class="ik-status" data-bind-visible="ik-limited" data-bind-text="ik-limit"></label>
+    <div id="ik-issues" data-items="ik-issues" data-item-template="ik-issue"></div>
+    <div id="ik-rows" data-items="ik-rows" data-item-template="ik-row"></div>
+  </div>
+</ui-component>
+</body></html>

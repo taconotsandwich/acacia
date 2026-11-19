@@ -1,6 +1,8 @@
 use super::*;
 use std::f32::consts::FRAC_PI_2;
 
+mod compression;
+
 fn kf<T>(time: f32, value: T) -> Keyframe<T>
 where
     T: Serialize,
@@ -66,9 +68,9 @@ fn test_new_sorts_keyframes_by_total_time_order() {
         InterpolationMode::Linear,
     );
 
-    assert_eq!(curve.keyframes[0].time, 0.0);
-    assert_eq!(curve.keyframes[1].time, 1.0);
-    assert_eq!(curve.keyframes[2].time, 2.0);
+    assert_eq!(curve.key(0).unwrap().time, 0.0);
+    assert_eq!(curve.key(1).unwrap().time, 1.0);
+    assert_eq!(curve.key(2).unwrap().time, 2.0);
     assert!((curve.sample(0.5) - 0.5).abs() < 1e-6);
 }
 
@@ -93,7 +95,7 @@ fn test_negative_nan_time_uses_total_order_without_panic() {
         InterpolationMode::Linear,
     );
 
-    assert!(curve.keyframes[0].time.is_nan());
+    assert!(curve.key(0).unwrap().time.is_nan());
     assert!((curve.sample(0.5) - 0.5).abs() < 1e-6);
 }
 
@@ -108,19 +110,60 @@ fn test_sample_f32_linear() {
     assert!((v - 1.5).abs() < 1e-6);
 }
 
-#[test]
-fn test_sample_f32_step() {
+/// Stepped keys at 0, 1 and 2 seconds: each value holds from its own key time
+/// until the next key, the first holds before the curve and the last after it.
+fn assert_step_holds_each_key_from_its_time<T>(
+    values: [T; 3],
+    sample: fn(&AnimationCurve<T>, f32) -> T,
+) where
+    T: CurveValue + PartialEq + std::fmt::Debug,
+{
     let curve = AnimationCurve::new(
-        vec![kf(0.0, 10.0_f32), kf(1.0, 20.0)],
+        values
+            .iter()
+            .enumerate()
+            .map(|(index, &value)| kf(index as f32, value))
+            .collect(),
         InterpolationMode::Step,
     );
+    for (time, held) in [
+        (-1.0, 0),
+        (0.0, 0),
+        (0.5, 0),
+        (1.0_f32.next_down(), 0),
+        (1.0, 1),
+        (1.5, 1),
+        (2.0_f32.next_down(), 1),
+        (2.0, 2),
+        (99.0, 2),
+    ] {
+        assert_eq!(sample(&curve, time), values[held], "at {time}");
+    }
+}
 
-    // Before second keyframe: holds previous value
-    assert!((curve.sample(0.0) - 10.0).abs() < 1e-6);
-    assert!((curve.sample(0.5) - 10.0).abs() < 1e-6);
-    assert!((curve.sample(0.99) - 10.0).abs() < 1e-6);
-    // At or past last keyframe: still the lower value (step holds)
-    assert!((curve.sample(1.0) - 10.0).abs() < 1e-6);
+#[test]
+fn test_sample_f32_step() {
+    assert_step_holds_each_key_from_its_time([10.0_f32, 20.0, 30.0], AnimationCurve::<f32>::sample);
+}
+
+#[test]
+fn test_sample_vec3_step() {
+    assert_step_holds_each_key_from_its_time(
+        [Vec3::X, Vec3::Y, Vec3::Z],
+        AnimationCurve::<Vec3>::sample,
+    );
+}
+
+#[test]
+fn test_sample_quat_step() {
+    assert_step_holds_each_key_from_its_time(
+        [
+            Quat::IDENTITY,
+            Quat::from_rotation_y(FRAC_PI_2),
+            Quat::from_rotation_x(FRAC_PI_2),
+        ],
+        AnimationCurve::<Quat>::sample,
+    );
 }
 
 #[test]

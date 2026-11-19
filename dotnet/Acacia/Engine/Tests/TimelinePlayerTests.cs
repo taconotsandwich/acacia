@@ -35,15 +35,15 @@ public class TimelinePlayerTests
         }
     }
 
-    private static TimelineAsset MakeAsset(
+    private static TimelineDefinition MakeAsset(
         float duration = 10f,
         IEnumerable<TimelineMarker>? markers = null,
         IEnumerable<TimelineTrack>? tracks = null) =>
         Asset(duration, tracks, markers);
 
-    private static TimelinePlayer MakePlayer(TimelineAsset asset, WrapMode wrap = WrapMode.Once)
+    private static TimelinePlayer MakePlayer(TimelineDefinition asset, WrapMode wrap = WrapMode.Once)
     {
-        var player = new TimelinePlayer { WrapMode = wrap };
+        var player = TimelineTestPlayers.Create(wrapMode: wrap);
         player.SetTimeline(asset, RootBindings());
         return player;
     }
@@ -380,28 +380,34 @@ public class TimelinePlayerTests
         var p = MakePlayer(MakeAsset(tracks: new[] { track }));
 
         p.Play();
-        Assert.Throws<InvalidOperationException>(() => p.Tick(3f));
+        Assert.Throws<InvalidOperationException>(() => p.Tick(2f));
         Assert.Equal(1, binder.EnterCalls);
+        // The failed call does not hold the head back.
+        Assert.Equal(2f, p.CurrentTime, Tol);
 
-        p.Tick(3f);
+        // The next tick starts at the call's time, so it crosses the call again and retries it.
+        p.Tick(1f);
         Assert.Equal(2, binder.EnterCalls);
     }
 
     // ---------------------------------------------------------------------
-    // Internal helpers covered directly for fired-set semantics
+    // Markers without forward motion
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void ProcessMarkerCrossings_NoForwardMotion_FiresNothing()
+    public void Marker_NoForwardMotion_FiresNothing()
     {
         var p = MakePlayer(MakeAsset(markers: new[] { Marker("Hit", 1f) }));
         int count = 0;
         p.Marker += _ => count++;
+        p.InitialTime = 2f;
+        p.Play();
 
-        p.ProcessMarkerCrossings(prev: 2f, curr: 2f);  // same time
+        p.Tick(0f);  // same time
         Assert.Equal(0, count);
 
-        p.ProcessMarkerCrossings(prev: 2f, curr: 1.5f);  // backward
+        p.Speed = -1f;
+        p.Tick(1.5f);  // backward across the marker
         Assert.Equal(0, count);
     }
 }

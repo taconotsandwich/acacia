@@ -13,7 +13,7 @@ use acacia_render3d::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D,
 };
 use acacia_render3d::gpu_mesh::GpuMesh;
-use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere};
+use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere, render_bounding_sphere};
 use acacia_render3d::{
     Camera3D, CameraOverlayStack, ExclusiveCamera3D, IndirectDrawBuffer, InstanceBuffer,
     LodCrossfade, LodIndex, MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore,

@@ -43,6 +43,11 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
             "animation",
             "New Animation Clip",
         ),
+        (
+            capabilities.can_create_sprite_clip,
+            "sprite-clip",
+            "New Sprite Clip",
+        ),
         (capabilities.can_create_timeline, "timeline", "New Timeline"),
         (
             capabilities.can_create_ui_document,

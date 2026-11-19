@@ -1,6 +1,6 @@
 #[test]
 #[cfg(feature = "editor-package-acacia-animation3d")]
-fn selected_animation_view_opens_animation_clip2d_frames() {
+fn selected_animation_view_opens_sprite_animation_clip_frames() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -11,8 +11,8 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"acacia.sprite_animation_clip\"\n\
          name = \"idle\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\n\
@@ -27,22 +27,22 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
     state.set_assets(vec![AssetEntry::new(
         "idle-clip",
         "idle.acaciadata",
-        "acacia.animation2d.animationclip2d",
+        "acacia.animation2d.spriteanimationclip",
         "assets/sprites/idle.acaciadata",
     )
-    .with_data_type_name("acacia.animation2d.animationclip2d")]);
+    .with_data_type_name("acacia.animation2d.spriteanimationclip")]);
     state.select_asset("idle-clip");
 
     let view = selected_animation_view(&state).expect("animation clip view");
     assert_eq!(view.asset_name, "idle.acaciadata");
-    assert_eq!(view.context_label, "Animation Clip2D");
+    assert_eq!(view.context_label, "Sprite Animation Clip");
     assert!(view.editable);
     assert_eq!(view.duration, 0.375);
     assert_eq!(view.frame_duration, 0.0);
     assert_eq!(view.repeat_count, "0");
     assert!(view.loop_mode.is_empty());
     assert_eq!(view.direction, "forward");
-    assert_eq!(view.clip_kind, "acacia.animation2d.animationclip2d");
+    assert_eq!(view.clip_kind, "acacia.animation2d.spriteanimationclip");
     assert_eq!(view.lanes.len(), 1);
     assert_eq!(view.lanes[0].group, "SpriteRenderer");
     assert_eq!(view.lanes[0].name, "Sprite");
@@ -59,7 +59,7 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
 
 #[test]
 #[cfg(feature = "editor-package-acacia-animation3d")]
-fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
+fn sprite_animation_clip_sample_rate_edit_rewrites_all_frame_durations() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -70,8 +70,8 @@ fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"acacia.sprite_animation_clip\"\n\
          name = \"idle\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\n\
@@ -85,14 +85,18 @@ fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
     .unwrap();
     let mut registry = AssetRegistry::new();
     let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
-        .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
+        .register_imported_source(
+            &mut registry,
+            relative_path,
+            SPRITE_ANIMATION_CLIP_DATA_TYPE,
+        )
         .unwrap()
         .to_string();
     write_test_registry(&project_dir, &registry);
     state.set_assets(load_asset_registry(&service, &project_dir).unwrap());
     state.select_asset(&asset_id);
 
-    let operation = animation_clip2d_set_sample_rate(&service, &mut state, &asset_id, "10")
+    let operation = sprite_animation_clip_set_sample_rate(&service, &mut state, &asset_id, "10")
         .expect("edit clip fps");
 
     assert!(operation.has_effect());
@@ -196,7 +200,7 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
 
 #[test]
 #[cfg(feature = "editor-package-acacia-animation3d")]
-fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
+fn sprite_animation_clip_key_duration_edit_rewrites_frame_table() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -207,8 +211,8 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"acacia.sprite_animation_clip\"\n\
          name = \"idle\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\n\
@@ -222,15 +226,20 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
     .unwrap();
     let mut registry = AssetRegistry::new();
     let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
-        .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
+        .register_imported_source(
+            &mut registry,
+            relative_path,
+            SPRITE_ANIMATION_CLIP_DATA_TYPE,
+        )
         .unwrap()
         .to_string();
     write_test_registry(&project_dir, &registry);
     state.set_assets(load_asset_registry(&service, &project_dir).unwrap());
     state.select_asset(&asset_id);
 
-    let operation = animation_clip2d_set_key_duration(&service, &mut state, &asset_id, 1, "0.25")
-        .expect("edit key duration");
+    let operation =
+        sprite_animation_clip_set_key_duration(&service, &mut state, &asset_id, 1, "0.25")
+            .expect("edit key duration");
 
     assert!(operation.has_effect());
     let text = std::fs::read_to_string(&source).unwrap();
@@ -242,7 +251,7 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
 
 #[test]
 #[cfg(feature = "editor-package-acacia-animation3d")]
-fn animation_clip2d_timing_edits_reject_invalid_values() {
+fn sprite_animation_clip_timing_edits_reject_invalid_values() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -253,8 +262,8 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"acacia.sprite_animation_clip\"\n\
          name = \"idle\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\n\
@@ -265,26 +274,31 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
     .unwrap();
     let mut registry = AssetRegistry::new();
     let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
-        .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
+        .register_imported_source(
+            &mut registry,
+            relative_path,
+            SPRITE_ANIMATION_CLIP_DATA_TYPE,
+        )
         .unwrap()
         .to_string();
     write_test_registry(&project_dir, &registry);
     state.set_assets(load_asset_registry(&service, &project_dir).unwrap());
 
     let fps_err =
-        animation_clip2d_set_sample_rate(&service, &mut state, &asset_id, "0").unwrap_err();
+        sprite_animation_clip_set_sample_rate(&service, &mut state, &asset_id, "0").unwrap_err();
     assert!(matches!(
         fps_err,
         EditorProjectError::InvalidAnimationClipEdit(_)
     ));
-    let key_err =
-        animation_clip2d_set_key_duration(&service, &mut state, &asset_id, 4, "0.1").unwrap_err();
+    let key_err = sprite_animation_clip_set_key_duration(&service, &mut state, &asset_id, 4, "0.1")
+        .unwrap_err();
     assert!(matches!(
         key_err,
         EditorProjectError::InvalidAnimationClipEdit(_)
     ));
     let duration_err =
-        animation_clip2d_set_key_duration(&service, &mut state, &asset_id, 0, "-1").unwrap_err();
+        sprite_animation_clip_set_key_duration(&service, &mut state, &asset_id, 0, "-1")
+            .unwrap_err();
     assert!(matches!(
         duration_err,
         EditorProjectError::InvalidAnimationClipEdit(_)
@@ -304,8 +318,8 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"acacia.sprite_animation_clip\"\n\
          name = \"goblin_idle_down\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\n\
@@ -320,10 +334,10 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
     state.set_assets(vec![AssetEntry::new(
         "idle-clip",
         "goblin__idle_down.acaciadata",
-        "acacia.animation2d.animationclip2d",
+        "acacia.animation2d.spriteanimationclip",
         "assets/sprites/goblin__idle_down.acaciadata",
     )
-    .with_data_type_name("acacia.animation2d.animationclip2d")]);
+    .with_data_type_name("acacia.animation2d.spriteanimationclip")]);
 
     let mut animator = acacia_binary::Table::new();
     animator.insert(
@@ -424,7 +438,7 @@ fn timeline_inspector_duration_preserves_authored_precision() {
     let relative_path = "assets/timelines/Precise.acaciadata";
     let source = project_dir.join(relative_path);
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
-    std::fs::write(&source, "type = \"Timeline\"\nduration = 1234.5678\n").unwrap();
+    std::fs::write(&source, "type = \"TimelineAsset\"\nduration = 1234.5678\n").unwrap();
     import_project_asset(&service, &mut state, relative_path, false).unwrap();
 
     let asset = state
@@ -481,7 +495,7 @@ fn read_timeline_tracks(source_file: &Path) -> (Vec<TimelineTrackView>, Vec<Time
 #[test]
 fn sample_timeline_table_evaluates_transform_position_curve() {
     let document = r#"
-type = "Timeline"
+type = "TimelineAsset"
 schema = "acacia.timeline.v1"
 duration = 4.0
 bindings = [{ id = "Cube", kind = "Entity", required = true }]
@@ -536,7 +550,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
 #[test]
 fn sample_timeline_table_skips_muted_and_unbound_tracks() {
     let document = r#"
-type = "Timeline"
+type = "TimelineAsset"
 schema = "acacia.timeline.v1"
 duration = 2.0
 
@@ -575,7 +589,7 @@ keyframes = [{ time = 0.0, value = [1.0, 1.0, 1.0] }, { time = 2.0, value = [2.0
 #[test]
 fn sample_timeline_table_evaluates_rotation_quaternion() {
     let document = r#"
-type = "Timeline"
+type = "TimelineAsset"
 schema = "acacia.timeline.v1"
 duration = 2.0
 

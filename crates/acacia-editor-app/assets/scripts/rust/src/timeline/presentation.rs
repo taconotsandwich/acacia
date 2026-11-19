@@ -1,5 +1,8 @@
 use super::{GUTTER, Timeline, clip_key};
-use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor::{
+    presentation::timeline::{TimelinePoint, TimelinePointPreview},
+    state::EditorPanelSnapshot,
+};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{
     UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData,
@@ -37,6 +40,12 @@ impl Timeline {
         let selection = &snapshot.timeline_selection;
         self.context = selection.context.clone();
         let editable = view.is_some_and(|view| view.editable);
+        let selected_clip = view.and_then(|view| {
+            view.clips
+                .iter()
+                .find(|clip| clip.track_id == selection.track && clip.id == selection.clip)
+        });
+        let previewing = snapshot.timeline_preview.as_ref();
         let playback = view.is_some_and(|view| view.playback_enabled)
             && !snapshot.play_session_state.is_active();
         for (name, value) in [
@@ -46,6 +55,16 @@ impl Timeline {
             ("timeline-playback", playback),
             ("timeline-can-add-clip", selection.can_add_clip),
             ("timeline-can-remove-clip", selection.can_remove_clip),
+            ("timeline-can-remove-track", selection.can_remove_track),
+            (
+                "timeline-can-add-key",
+                selection.can_remove_clip && selected_clip.is_some_and(|clip| clip.curve),
+            ),
+            (
+                "timeline-can-remove-marker",
+                editable && !selection.marker.is_empty(),
+            ),
+            ("timeline-previewing", previewing.is_some()),
             (
                 "timeline-no-tracks",
                 view.is_some_and(|view| view.tracks.is_empty()),
@@ -92,6 +111,16 @@ impl Timeline {
         text(
             commands,
             document,
+            "timeline-preview-status",
+            if previewing.is_some() {
+                "Previewing: the source is unchanged"
+            } else {
+                ""
+            },
+        );
+        text(
+            commands,
+            document,
             "timeline-duration",
             &format!("/ {} s", view.map_or(0.0, |view| view.duration)),
         );
@@ -126,6 +155,7 @@ impl Timeline {
                         vec![("top", index as f32 * lane_height)],
                     );
                     UiCollectionRow::new(&track.id)
+                        .flag("selected", track.id == selection.track)
                         .text(
                             "name",
                             if track.name.is_empty() {
@@ -232,6 +262,114 @@ impl Timeline {
                 );
             }
         }
+        let point = selection.point.as_ref();
+        let keys = selected_clip
+            .map(|clip| clip.keys.as_slice())
+            .unwrap_or_default();
+        let key_lane = tracks.iter().position(|track| track.id == selection.track);
+        let key_origin = selected_clip.map_or(0.0, |clip| {
+            selection
+                .drag
+                .as_ref()
+                .filter(|drag| drag.clip == clip.id && drag.track == clip.track_id)
+                .map_or(clip.start, |drag| drag.range.start)
+        });
+        let key_rate = selected_clip.map_or(1.0, |clip| clip.speed);
+        let changed = collections.publish(
+            commands,
+            document,
+            "timeline-key-marks",
+            keys.iter()
+                .enumerate()
+                .map(|(index, key)| {
+                    let at = match point {
+                        Some(TimelinePointPreview {
+                            point: TimelinePoint::Key { index: dragged, .. },
+                            time,
+                        }) if *dragged == index => *time,
+                        _ => key.time,
+                    };
+                    let row = index.to_string();
+                    geometry.insert(
+                        format!("key:{row}"),
+                        vec![
+                            (
+                                "left",
+                                GUTTER + (key_origin + at / key_rate) as f32 * scale - 4.5,
+                            ),
+                            // Along the clip's lower edge: a key at either end
+                            // of the clip leaves the upper part of its trim grip.
+                            ("top", key_lane.unwrap_or(0) as f32 * lane_height + 17.0),
+                        ],
+                    );
+                    UiCollectionRow::new(row).text(
+                        "class",
+                        if selection.key == Some(index) {
+                            "selected"
+                        } else {
+                            ""
+                        },
+                    )
+                })
+                .collect(),
+        );
+        if let Some(element) = elements.get("timeline-key-marks") {
+            for index in 0..keys.len() {
+                let row = index.to_string();
+                self.items.request(
+                    commands,
+                    element,
+                    format!("key:{row}"),
+                    &row,
+                    "timeline-key-mark",
+                    changed,
+                );
+            }
+        }
+        let markers = view.map(|view| view.markers.as_slice()).unwrap_or_default();
+        let changed = collections.publish(
+            commands,
+            document,
+            "timeline-marker-marks",
+            markers
+                .iter()
+                .map(|marker| {
+                    let at = match point {
+                        Some(TimelinePointPreview {
+                            point: TimelinePoint::Marker { id },
+                            time,
+                        }) if *id == marker.id => *time,
+                        _ => marker.time,
+                    };
+                    geometry.insert(
+                        format!("marker:{}", marker.id),
+                        vec![("left", GUTTER + at as f32 * scale - 4.5)],
+                    );
+                    UiCollectionRow::new(&marker.id).text(
+                        "class",
+                        if selection.marker == marker.id {
+                            "selected"
+                        } else {
+                            ""
+                        },
+                    )
+                })
+                .collect(),
+        );
+        if let Some(element) = elements.get("timeline-marker-marks") {
+            for marker in markers {
+                self.items.request(
+                    commands,
+                    element,
+                    format!("marker:{}", marker.id),
+                    &marker.id,
+                    "timeline-marker-mark",
+                    changed,
+                );
+            }
+        }
+        self.details
+            .publish(commands, document, snapshot, collections);
         self.items.retain(commands, |slot, element, commands| {
             let Some(properties) = geometry.get(slot) else {
                 return false;

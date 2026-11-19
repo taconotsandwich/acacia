@@ -109,8 +109,26 @@ impl ImportManifest {
         let record = canonicalize_record(record)?;
         self.validate_record(&record)?;
         let key = record.action.primary().source_key().clone();
-        self.validate_output_ownership(&record, Some(&key))?;
-        Ok(self.records.insert(key, record))
+        // A move rekeys the registry entry and leaves the source's last import
+        // under the old path, where it still answers for what the asset last
+        // produced. The next import of that primary asset supersedes it.
+        let primary = record.action.primary().asset_id();
+        let moved: Vec<AssetKey> = self
+            .records
+            .iter()
+            .filter(|(other, existing)| {
+                **other != key && existing.action.primary().asset_id() == primary
+            })
+            .map(|(other, _)| other.clone())
+            .collect();
+        let mut replacing = moved.clone();
+        replacing.push(key.clone());
+        self.validate_output_ownership(&record, &replacing)?;
+        let superseded = moved
+            .iter()
+            .filter_map(|other| self.records.remove(other))
+            .last();
+        Ok(self.records.insert(key, record).or(superseded))
     }
 
     pub fn remove_source(&mut self, source_key: &AssetKey) -> Option<ImportRecord> {
@@ -201,7 +219,7 @@ impl ImportManifest {
                 "import record for {key}"
             )));
         }
-        self.validate_output_ownership(&record, None)?;
+        self.validate_output_ownership(&record, &[])?;
         self.records.insert(key, record);
         Ok(())
     }
@@ -250,10 +268,10 @@ impl ImportManifest {
     fn validate_output_ownership(
         &self,
         candidate: &ImportRecord,
-        replacing: Option<&AssetKey>,
+        replacing: &[AssetKey],
     ) -> Result<(), AssetRegistryError> {
         for (key, record) in &self.records {
-            if replacing == Some(key) {
+            if replacing.contains(key) {
                 continue;
             }
             for output in &candidate.outputs {

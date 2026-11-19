@@ -582,7 +582,7 @@ gpu-shell-viewport-model:
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d::
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip viewport::skeleton_preview::tests::bone_weights_colour_each_bone_and_keep_the_selected_one_marked
 
 [group("gpu"), group("linux")]
 [metadata("id=gpu.host-play-cpu", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

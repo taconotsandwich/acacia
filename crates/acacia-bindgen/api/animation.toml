@@ -1,4 +1,138 @@
 [[types]]
+name = "ClipStreamingBudget"
+namespace = "Acacia.Engine.Animation3D"
+csharp_name = "FfiClipStreamingBudget"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "lookahead_seconds", type = "f32" },
+    { name = "max_prefetch_segments", type = "u32" },
+]
+
+[[types]]
+name = "ClipStreamingStats"
+namespace = "Acacia.Engine.Animation3D"
+csharp_name = "FfiClipStreamingStats"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "referenced_bytes", type = "u64" },
+    { name = "evicted_segments", type = "u64" },
+    { name = "referenced_segments", type = "u32" },
+    { name = "prefetch_segments", type = "u32" },
+    { name = "refused_prefetches", type = "u32" },
+    { name = "loading_segments", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_animation_get_streaming_budget"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut ClipStreamingBudget" }]
+
+[[functions]]
+name = "acacia_animation_set_streaming_budget"
+returns = "StatusCode"
+params = [{ name = "seconds", type = "f32" }, { name = "segments", type = "u32" }]
+
+[[functions]]
+name = "acacia_animation_streaming_stats"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut ClipStreamingStats" }]
+
+[[functions]]
+name = "acacia_animation_get_cadence"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }, { name = "count", type = "*mut i32" }]
+
+[[functions]]
+name = "acacia_animation_set_cadence"
+returns = "StatusCode"
+params = [{ name = "values", type = "*const u8" }, { name = "count", type = "i32" }]
+
+[[functions]]
+name = "acacia_animator3d_configure_diagnostics"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }, { name = "candidates", type = "i32" }]
+
+[[functions]]
+name = "acacia_animator3d_diagnostics"
+returns = "i32"
+params = [{ name = "entity", type = "Entity" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[types]]
+name = "AnimationUpdateMode"
+namespace = "Acacia.Engine"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Frame", "Fixed"]
+
+[[types]]
+name = "AnimationLodMode"
+namespace = "Acacia.Engine"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["View", "Manual"]
+
+[[types]]
+name = "RagdollPhase"
+namespace = "Acacia.Engine.Animation3D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Animated", "Entering", "Simulated", "Recovering"]
+
+[[types]]
+name = "RagdollBone"
+namespace = "Acacia.Engine.Animation3D"
+csharp_name = "FfiRagdollBone"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "body", type = "Entity" },
+    { name = "bone_index", type = "u32" },
+    { name = "offset_position", type = "Vec3" },
+    { name = "offset_rotation", type = "Quat" },
+    { name = "physics_weight", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_animator3d_configure_ragdoll"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "root_bone", type = "u32" },
+    { name = "bones", type = "*const RagdollBone" },
+    { name = "count", type = "i32" },
+]
+doc = "Configure rigid-body bindings and the recovery root on a fixed animator."
+
+[[functions]]
+name = "acacia_animator3d_ragdoll_transition"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "simulate", type = "u8" },
+    { name = "seconds", type = "f32" },
+]
+doc = "Request ragdoll entry (1) or recovery (0) on the next fixed tick."
+
+[[functions]]
+name = "acacia_animator3d_ragdoll_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "phase", type = "*mut u8" },
+    { name = "weight", type = "*mut f32" },
+    { name = "owns_root_motion", type = "*mut u8" },
+]
+doc = "Read the current ragdoll phase, blend weight and root-motion ownership."
+
+[[types]]
 name = "RootMotionMode"
 namespace = "Acacia.Engine.Animation3D"
 kind = "enum"
@@ -19,13 +153,24 @@ fields = [
 ]
 
 [[types]]
-name = "MontageHandle"
-namespace = "Acacia.Engine.Animation3D"
+name = "PlaybackHandle"
+namespace = "Acacia.Engine"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiMontageHandle"
+csharp_name = "FfiPlaybackHandle"
 fields = [
     { name = "id", type = "u64" },
+]
+
+[[types]]
+name = "PlaybackStatus"
+namespace = "Acacia.Engine"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiPlaybackStatus"
+fields = [
+    { name = "result", type = "u8" },
+    { name = "contribution", type = "u8" },
 ]
 
 # ---------------------------------------------------------------------------
@@ -74,6 +219,17 @@ params = [
     { name = "name_len", type = "i32" },
 ]
 doc = "Fire a trigger animation parameter by name."
+
+[[functions]]
+name = "acacia_animator3d_parameter_kind"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read how the animator's graph declares a parameter: Float 0, Bool 1, Int 2, Trigger 3, Vec3 4. NotReady while the graph can still arrive; InvalidArgument once it has none of that name."
 
 [[functions]]
 name = "acacia_animator3d_get_float"
@@ -180,6 +336,60 @@ params = [
 doc = "Get the root motion mode as a RootMotionMode enum value."
 
 [[functions]]
+name = "acacia_animator3d_get_update_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read the simulation clock that advances this animator (0 = frame, 1 = fixed)."
+
+[[functions]]
+name = "acacia_animator3d_set_update_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "mode", type = "u8" },
+]
+doc = "Select the simulation clock that advances this animator (0 = frame, 1 = fixed)."
+
+[[functions]]
+name = "acacia_animator3d_get_lod_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read who sets the animator's bone LOD level (0 = view, 1 = manual)."
+
+[[functions]]
+name = "acacia_animator3d_set_lod_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "mode", type = "u8" },
+]
+doc = "Select who sets the animator's bone LOD level (0 = view, 1 = manual)."
+
+[[functions]]
+name = "acacia_animator3d_get_lod_level"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read the animator's bone LOD level (0 = full detail)."
+
+[[functions]]
+name = "acacia_animator3d_set_lod_level"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "level", type = "u8" },
+]
+doc = "Set the animator's bone LOD level and switch it to manual LOD mode."
+
+[[functions]]
 name = "acacia_animator3d_set_root_motion_mode"
 returns = "StatusCode"
 params = [
@@ -223,18 +433,154 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "montage_handle", type = "u64" },
     { name = "speed", type = "f32" },
-    { name = "out", type = "*mut MontageHandle" },
+    { name = "owner", type = "u64" },
+    { name = "replacement", type = "u8" },
+    { name = "on_owner_exit", type = "u8" },
+    { name = "out", type = "*mut PlaybackHandle" },
 ]
-doc = "Play a montage on the entity's Animator3D. Returns a MontageHandle."
+doc = "Play a montage on the entity's Animator3D. Writes a handle that is valid at once, for a deferred call too."
 
 [[functions]]
-name = "acacia_animator3d_stop_montage"
+name = "acacia_animator3d_play_montage_authored"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "handle", type = "MontageHandle" },
+    { name = "montage_handle", type = "u64" },
+    { name = "speed", type = "f32" },
+    { name = "owner", type = "u64" },
+    { name = "out", type = "*mut PlaybackHandle" },
 ]
-doc = "Stop a playing montage, initiating its blend-out phase."
+doc = "Play a montage on the entity's Animator3D under the interruption policy authored on it. Writes a handle that is valid at once, for a deferred call too."
+
+[[functions]]
+name = "acacia_animator3d_play_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "channel", type = "u32" },
+    { name = "state", type = "u16" },
+    { name = "fade", type = "f32" },
+    { name = "curve", type = "u8" },
+    { name = "restart", type = "u8" },
+    { name = "sync", type = "u8" },
+    { name = "owner", type = "u64" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Ask a playback channel node to show one of its states, when it next evaluates. Writes a handle that is valid at once."
+
+[[functions]]
+name = "acacia_animator3d_then_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "predecessor", type = "PlaybackHandle" },
+    { name = "channel", type = "u32" },
+    { name = "state", type = "u16" },
+    { name = "fade", type = "f32" },
+    { name = "curve", type = "u8" },
+    { name = "early_fade", type = "f32" },
+    { name = "sync", type = "u8" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Ask a state to follow a playback on the update its clip ends, starting early_fade seconds sooner."
+
+[[functions]]
+name = "acacia_animator3d_seek_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "channel", type = "u32" },
+    { name = "state", type = "u16" },
+    { name = "normalized", type = "f32" },
+    { name = "events", type = "u8" },
+]
+doc = "Move the shown state's clips to a normalized time, when the channel next evaluates."
+
+[[functions]]
+name = "acacia_animator3d_stop_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+    { name = "stop", type = "u8" },
+]
+doc = "End a playback: its result reads Cancelled. Stop 0 fades it out, 1 removes its pose at once."
+
+[[functions]]
+name = "acacia_animator3d_query_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+    { name = "out", type = "*mut PlaybackStatus" },
+]
+doc = "Read a playback's result and remaining pose contribution. A target that is gone reads TargetLost."
+
+[[functions]]
+name = "acacia_animator3d_release_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+]
+doc = "Give up a handle and reclaim its result. A playback still running keeps playing."
+
+[[functions]]
+name = "acacia_animator3d_release_playback_owner"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+]
+doc = "An owner has exited: stop its playbacks the way each was started, reclaim its results and withdraw its overrides."
+
+[[functions]]
+name = "acacia_animator3d_set_owned_float"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "f32" },
+]
+doc = "Override a float parameter until the owner is released."
+
+[[functions]]
+name = "acacia_animator3d_set_owned_bool"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "u8" },
+]
+doc = "Override a bool parameter until the owner is released."
+
+[[functions]]
+name = "acacia_animator3d_set_owned_int"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "i32" },
+]
+doc = "Override an int parameter until the owner is released."
+
+[[functions]]
+name = "acacia_animator3d_set_owned_vec3"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "*const Vec3" },
+]
+doc = "Override a vec3 parameter until the owner is released."
 
 [[functions]]
 name = "acacia_animator3d_is_montage_active"
@@ -245,18 +591,18 @@ params = [
     { name = "slot_len", type = "i32" },
     { name = "out", type = "*mut u8" },
 ]
-doc = "Check if a montage is active on the given slot (writes 0 or 1)."
+doc = "Check if a montage holds the given slot (writes 0 or 1). One that is only fading does not."
 
 [[functions]]
 name = "acacia_animator3d_montage_jump"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "handle", type = "MontageHandle" },
+    { name = "handle", type = "PlaybackHandle" },
     { name = "section_ptr", type = "*const u8" },
     { name = "section_len", type = "i32" },
 ]
-doc = "Jump to a named section within an active montage."
+doc = "Jump to a named section within an active montage. It stays active and completes when the sections it now follows end."
 
 # ---------------------------------------------------------------------------
 # Skeleton queries
@@ -281,3 +627,27 @@ params = [
     { name = "out", type = "*mut i32" },
 ]
 doc = "Get the index of a bone by name. Writes -1 if not found."
+
+[[functions]]
+name = "acacia_animator3d_capture_checkpoint"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }, { name = "out", type = "*mut u64" }]
+doc = "Queue completed-update capture; returns an owned checkpoint token to release."
+
+[[functions]]
+name = "acacia_animation_checkpoint_status"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Poll capture or restore completion; NotReady means pending."
+
+[[functions]]
+name = "acacia_animation_checkpoint_restore"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Queue validated restore before the next simulation update."
+
+[[functions]]
+name = "acacia_animation_checkpoint_release"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Release checkpoint pins without requiring a scripting world context."

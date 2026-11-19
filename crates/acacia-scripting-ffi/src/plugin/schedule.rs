@@ -19,6 +19,8 @@ pub(super) fn install_script_schedule(app: &mut App) {
     // by the managed one, so a game that runs only Rust scripts still gets a live
     // `TimeResource` -- and a game that runs both still gets exactly one driver.
     install_script_time(app);
+    #[cfg(feature = "acacia-animation3d")]
+    crate::ffi::animation::checkpoints::install(app);
 
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, "script_network_pump", |world| {
         script_swap_events(world);

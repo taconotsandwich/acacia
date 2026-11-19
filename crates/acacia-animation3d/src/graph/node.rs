@@ -3,13 +3,18 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+use crate::clip_source::ClipSource;
 use crate::graph::parameter::ParameterLayout;
 use crate::pose::BoneMask;
 use crate::sync::SyncGroupConfig;
 
-pub const STATE_MACHINE_STATE_BYTES: u32 = 16;
-pub const STATE_MACHINE_NO_TARGET: u16 = u16::MAX;
+pub const PLAYBACK_CHANNEL_STATE_BYTES: u32 = 14;
+pub const PLAYBACK_CHANNEL_NO_TARGET: u16 = u16::MAX;
+pub const MOTION_MATCH_STATE_BYTES: u32 = 16;
+pub const INERTIALIZE_STATE_BYTES: u32 = 64;
 pub const LOOK_AT_BONE_STATE_BYTES: u32 = 16;
+/// One `f32`: the smoothed vertical hip offset, in model space.
+pub const FOOT_PLACEMENT_STATE_BYTES: u32 = 4;
 
 // ---------------------------------------------------------------------------
 // GraphNode – the core compiled graph node
@@ -18,12 +23,14 @@ pub const LOOK_AT_BONE_STATE_BYTES: u32 = 16;
 /// A single node in the compiled animation graph.
 ///
 /// Each node reads from upstream nodes via `u8` slot indices and writes its
-/// output pose to the slot indicated by `out`. The graph is evaluated
-/// bottom-up so that every node's inputs are ready before it runs.
-#[derive(Debug, Clone)]
+/// output pose to the slot indicated by `out`. Nodes run in array order, so
+/// every node's inputs are ready before it runs, except the nodes a playback
+/// channel's states own: they follow the channel and run when it runs their
+/// state (see [`State::nodes`]).
+#[derive(Debug, Clone, Serialize)]
 pub enum GraphNode {
     SampleClip {
-        clip_id: AssetId,
+        clip: ClipSource,
         cursor_offset: u32,
         speed_param: Option<u16>,
         out: u8,
@@ -63,9 +70,10 @@ pub enum GraphNode {
         alpha_param: u16,
         out: u8,
     },
-    StateMachine {
+    PlaybackChannel {
+        /// The authored node id, which names this channel to play requests.
+        id: u32,
         states: Vec<State>,
-        transitions: Vec<Transition>,
         state_offset: u32,
         out: u8,
     },
@@ -136,9 +144,10 @@ pub enum GraphNode {
 /// A fully compiled animation graph ready for evaluation.
 ///
 /// Produced by the graph compiler from the editor-authored asset. Contains a
-/// flat array of [`GraphNode`]s in evaluation order, a shared
+/// flat array of [`GraphNode`]s in evaluation order (a playback channel's
+/// states' nodes follow the channel), a shared
 /// [`ParameterLayout`], and bookkeeping metadata.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct AnimationGraph {
     /// The skeleton this graph was authored against, or [`AssetId::NIL`] if none is declared.
     pub skeleton_id: AssetId,
@@ -165,73 +174,29 @@ pub struct StateDebugInfo {
     pub node_name: String,
     pub editor_position: [f32; 2],
     pub node_type: String,
+    /// The authored node this graph node was compiled from, when its
+    /// descriptor kept the mapping.
+    pub source_node: Option<uuid::Uuid>,
+    /// The descriptor node this came from; zero for one that has none.
+    pub source_id: u32,
 }
 
 // ---------------------------------------------------------------------------
-// State Machine types
+// Playback Channel types
 // ---------------------------------------------------------------------------
 
-/// A state within a state machine node.
+/// A state within a playback channel node.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct State {
     pub name: String,
-    pub sub_graph_range: std::ops::Range<u16>,
+    /// The node whose pose the state shows; `None` shows the rest pose.
+    pub pose: Option<u16>,
+    /// The nodes only this state feeds, nested channels' states included.
+    /// They follow the channel node, run only while the channel shows the
+    /// state and return to their spawn state when the channel enters it.
+    /// Empty when the state shares its pose with the rest of the graph.
+    pub nodes: std::ops::Range<u16>,
     pub tags: Vec<String>,
-}
-
-/// A transition between states (or from `Any` state).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Transition {
-    pub source: TransitionSource,
-    pub target: u16,
-    pub condition: TransitionCondition,
-    pub duration: f32,
-    pub priority: i16,
-    pub interruptible: bool,
-}
-
-/// Identifies where a transition originates.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum TransitionSource {
-    State(u16),
-    Any,
-}
-
-/// A boolean expression tree evaluated to decide whether a transition fires.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum TransitionCondition {
-    BoolParam {
-        index: u16,
-        expected: bool,
-    },
-    FloatCompare {
-        index: u16,
-        op: CompareOp,
-        threshold: f32,
-    },
-    IntCompare {
-        index: u16,
-        op: CompareOp,
-        threshold: i32,
-    },
-    Trigger {
-        index: u16,
-    },
-    And(Vec<TransitionCondition>),
-    Or(Vec<TransitionCondition>),
-    Not(Box<TransitionCondition>),
-    ClipEnded,
-}
-
-/// Comparison operator used by [`TransitionCondition`] numeric comparisons.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CompareOp {
-    Greater,
-    Less,
-    GreaterEqual,
-    LessEqual,
-    Equal,
-    NotEqual,
 }
 
 // ---------------------------------------------------------------------------
@@ -242,7 +207,7 @@ pub enum CompareOp {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlendEntry1D {
     pub position: f32,
-    pub clip_id: AssetId,
+    pub clip: ClipSource,
     pub cursor_offset: u32,
 }
 
@@ -250,7 +215,7 @@ pub struct BlendEntry1D {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlendEntry2D {
     pub position: [f32; 2],
-    pub clip_id: AssetId,
+    pub clip: ClipSource,
     pub cursor_offset: u32,
 }
 
@@ -317,6 +282,9 @@ pub struct ChainIKConfig {
     pub blend_weight: u16,
     pub max_iterations: u8,
     pub convergence_threshold: f32,
+    /// Fraction of chain length used to ease toward full extension, in 0..=1.
+    /// Zero disables soft reach.
+    pub soft_reach: f32,
     pub solver: ChainIKSolver,
 }
 
@@ -421,6 +389,10 @@ pub enum FBIKRootBehavior {
 // Motion Match Config
 // ---------------------------------------------------------------------------
 
+/// Seconds for the query trajectory to close half of the gap to the requested
+/// velocity and facing, when a graph does not set its own.
+pub const DEFAULT_STEERING_HALF_LIFE: f32 = 0.35;
+
 /// Runtime parameters for the motion-matching node.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MotionMatchConfig {
@@ -430,6 +402,12 @@ pub struct MotionMatchConfig {
     pub inertialize_duration: f32,
     pub change_threshold: f32,
     pub async_queries: bool,
+    /// Vec3 parameter: the world-space velocity gameplay asks for (Y ignored).
+    pub desired_velocity_param: Option<u16>,
+    /// Vec3 parameter: the world-space direction gameplay asks the entity to face (Y ignored).
+    pub desired_facing_param: Option<u16>,
+    /// Seconds, finite and positive.
+    pub steering_half_life: f32,
 }
 
 // ---------------------------------------------------------------------------

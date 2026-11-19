@@ -2,7 +2,7 @@ use acacia_graph::{DescriptorRef, descriptor};
 
 pub const ANIMATION_GRAPH_DOMAIN_KEY: &str = "acacia.animation3d";
 pub const ANIMATION_GRAPH_DOMAIN_VERSION: u32 = 1;
-pub const ANIMATION_GRAPH_COMPILER_VERSION: &str = "animation-graph-rest-pose";
+pub const ANIMATION_GRAPH_COMPILER_VERSION: &str = "animation-graph-source-nodes";
 
 pub fn animation_graph_domain() -> DescriptorRef {
     descriptor(ANIMATION_GRAPH_DOMAIN_KEY).expect("static Animation Graph domain key is valid")
@@ -19,6 +19,40 @@ impl AnimationGraphDescriptorKeys {
     pub const TYPE_INT: &'static str = "acacia.animation3d.type.int";
     pub const TYPE_TRIGGER: &'static str = "acacia.animation3d.type.trigger";
     pub const TYPE_VEC3: &'static str = "acacia.animation3d.type.vec3";
+    pub const TYPE_STRING: &'static str = "acacia.animation3d.type.string";
+    pub const TYPE_BONE: &'static str = "acacia.animation3d.type.bone";
+    /// Exactly three bones, root to tip, as a list of [`Self::TYPE_BONE`].
+    pub const TYPE_TWO_BONE_CHAIN: &'static str = "acacia.animation3d.type.two_bone_chain";
+    pub const TYPE_FLOAT_PARAMETER: &'static str = "acacia.animation3d.type.float_parameter";
+    pub const TYPE_INT_PARAMETER: &'static str = "acacia.animation3d.type.int_parameter";
+    pub const TYPE_VEC3_PARAMETER: &'static str = "acacia.animation3d.type.vec3_parameter";
+    pub const TYPE_BLEND_ENTRY_1D: &'static str = "acacia.animation3d.type.blend_entry_1d";
+    pub const TYPE_BLEND_ENTRY_2D: &'static str = "acacia.animation3d.type.blend_entry_2d";
+    pub const TYPE_STATE: &'static str = "acacia.animation3d.type.state";
+    pub const TYPE_EFFECTOR: &'static str = "acacia.animation3d.type.effector";
+    pub const TYPE_BONE_SETTING: &'static str = "acacia.animation3d.type.bone_setting";
+    pub const TYPE_AXIS_LIMIT: &'static str = "acacia.animation3d.type.axis_limit";
+    /// A `[min, max]` pair spanning one blend space axis.
+    pub const TYPE_RANGE: &'static str = "acacia.animation3d.type.range";
+    pub const TYPE_FLOAT_LIST: &'static str = "acacia.animation3d.type.float_list";
+    pub const TYPE_BONE_LIST: &'static str = "acacia.animation3d.type.bone_list";
+    pub const TYPE_BLEND_ENTRY_1D_LIST: &'static str =
+        "acacia.animation3d.type.blend_entry_1d_list";
+    pub const TYPE_BLEND_ENTRY_2D_LIST: &'static str =
+        "acacia.animation3d.type.blend_entry_2d_list";
+    pub const TYPE_STATE_LIST: &'static str = "acacia.animation3d.type.state_list";
+    pub const TYPE_EFFECTOR_LIST: &'static str = "acacia.animation3d.type.effector_list";
+    pub const TYPE_BONE_SETTING_LIST: &'static str = "acacia.animation3d.type.bone_setting_list";
+    pub const TYPE_SKELETON: &'static str =
+        <crate::skeleton::Skeleton as acacia_core::Asset>::TYPE_NAME;
+    pub const TYPE_CLIP: &'static str =
+        <crate::clip::AnimationClip3D as acacia_core::Asset>::TYPE_NAME;
+    pub const TYPE_RETARGET_MAP: &'static str =
+        <crate::retarget::RetargetMap as acacia_core::Asset>::TYPE_NAME;
+    pub const TYPE_MIRROR_MAP: &'static str =
+        <crate::graph::node::MirrorMapping as acacia_core::Asset>::TYPE_NAME;
+    pub const TYPE_MOTION_DATABASE: &'static str =
+        <crate::motion_matching::database::MotionDatabase as acacia_core::Asset>::TYPE_NAME;
 
     pub const NODE_PLAY_CLIP: &'static str = "acacia.animation3d.node.play_clip";
     pub const NODE_REST_POSE: &'static str = "acacia.animation3d.node.rest_pose";
@@ -27,7 +61,7 @@ impl AnimationGraphDescriptorKeys {
     pub const NODE_BLEND_SPACE_2D: &'static str = "acacia.animation3d.node.blend_space_2d";
     pub const NODE_ADDITIVE_BLEND: &'static str = "acacia.animation3d.node.additive_blend";
     pub const NODE_LAYER_BLEND: &'static str = "acacia.animation3d.node.layer_blend";
-    pub const NODE_STATE_MACHINE: &'static str = "acacia.animation3d.node.state_machine";
+    pub const NODE_PLAYBACK_CHANNEL: &'static str = "acacia.animation3d.node.playback_channel";
     pub const NODE_SELECT: &'static str = "acacia.animation3d.node.select";
     pub const NODE_MIRROR: &'static str = "acacia.animation3d.node.mirror";
     pub const NODE_INERTIALIZE: &'static str = "acacia.animation3d.node.inertialize";
@@ -59,9 +93,10 @@ impl AnimationGraphDescriptorKeys {
     pub const PORT_LAYER_BLEND_OVERLAY: &'static str =
         "acacia.animation3d.port.layer_blend.overlay";
     pub const PORT_LAYER_BLEND_POSE: &'static str = "acacia.animation3d.port.layer_blend.pose";
-    pub const PORT_STATE_MACHINE_STATES_POSE: &'static str =
-        "acacia.animation3d.port.state_machine.states.pose";
-    pub const PORT_STATE_MACHINE_POSE: &'static str = "acacia.animation3d.port.state_machine.pose";
+    pub const PORT_PLAYBACK_CHANNEL_STATES_POSE: &'static str =
+        "acacia.animation3d.port.playback_channel.states.pose";
+    pub const PORT_PLAYBACK_CHANNEL_POSE: &'static str =
+        "acacia.animation3d.port.playback_channel.pose";
     pub const PORT_SELECT_BRANCHES: &'static str = "acacia.animation3d.port.select.branches";
     pub const PORT_SELECT_POSE: &'static str = "acacia.animation3d.port.select.pose";
     pub const PORT_MIRROR_INPUT: &'static str = "acacia.animation3d.port.mirror.input";
@@ -86,8 +121,15 @@ impl AnimationGraphDescriptorKeys {
     pub const PORT_MONTAGE_SLOT_POSE: &'static str = "acacia.animation3d.port.montage_slot.pose";
     pub const PORT_OUTPUT_INPUT: &'static str = "acacia.animation3d.port.output.input";
 
+    pub const TEMPLATE_REST_POSE: &'static str = "acacia.animation3d.template.rest_pose";
+
     pub const PROPERTY_SKELETON: &'static str = "acacia.animation3d.property.skeleton";
+    pub const PROPERTY_RANGE_X: &'static str = "acacia.animation3d.property.range_x";
+    pub const PROPERTY_RANGE_Y: &'static str = "acacia.animation3d.property.range_y";
+    /// The span of an axis that does not author its own.
+    pub const RANGE_DEFAULT: [f64; 2] = [0.0, 1.0];
     pub const PROPERTY_CLIP: &'static str = "acacia.animation3d.property.clip";
+    pub const PROPERTY_RETARGET_MAP: &'static str = "acacia.animation3d.property.retarget_map";
     pub const PROPERTY_SPEED_PARAM: &'static str = "acacia.animation3d.property.speed_param";
     pub const PROPERTY_ALPHA_PARAM: &'static str = "acacia.animation3d.property.alpha_param";
     pub const PROPERTY_PARAM: &'static str = "acacia.animation3d.property.param";
@@ -96,7 +138,6 @@ impl AnimationGraphDescriptorKeys {
     pub const PROPERTY_ENTRIES: &'static str = "acacia.animation3d.property.entries";
     pub const PROPERTY_MASK_WEIGHTS: &'static str = "acacia.animation3d.property.mask_weights";
     pub const PROPERTY_STATES: &'static str = "acacia.animation3d.property.states";
-    pub const PROPERTY_TRANSITIONS: &'static str = "acacia.animation3d.property.transitions";
     pub const PROPERTY_CONDITION_PARAM: &'static str =
         "acacia.animation3d.property.condition_param";
     pub const PROPERTY_MIRROR_MAP: &'static str = "acacia.animation3d.property.mirror_map";
@@ -112,6 +153,7 @@ impl AnimationGraphDescriptorKeys {
     pub const PROPERTY_CONVERGENCE_THRESHOLD: &'static str =
         "acacia.animation3d.property.convergence_threshold";
     pub const PROPERTY_SOLVER: &'static str = "acacia.animation3d.property.solver";
+    pub const PROPERTY_SOFT_REACH: &'static str = "acacia.animation3d.property.soft_reach";
     pub const PROPERTY_CHAIN_WEIGHTS: &'static str = "acacia.animation3d.property.chain_weights";
     pub const PROPERTY_CLAMP_HORIZONTAL: &'static str =
         "acacia.animation3d.property.clamp_horizontal";
@@ -149,5 +191,12 @@ impl AnimationGraphDescriptorKeys {
         "acacia.animation3d.property.inertialize_duration";
     pub const PROPERTY_CHANGE_THRESHOLD: &'static str =
         "acacia.animation3d.property.change_threshold";
+    pub const PROPERTY_ASYNC_QUERIES: &'static str = "acacia.animation3d.property.async_queries";
+    pub const PROPERTY_DESIRED_VELOCITY_PARAM: &'static str =
+        "acacia.animation3d.property.desired_velocity_param";
+    pub const PROPERTY_DESIRED_FACING_PARAM: &'static str =
+        "acacia.animation3d.property.desired_facing_param";
+    pub const PROPERTY_STEERING_HALF_LIFE: &'static str =
+        "acacia.animation3d.property.steering_half_life";
     pub const PROPERTY_SLOT_NAME: &'static str = "acacia.animation3d.property.slot_name";
 }

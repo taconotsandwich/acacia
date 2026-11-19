@@ -208,16 +208,15 @@ public class TimelineBlendCoordinatorTests
         TimelineBlendCoordinator.ResetForTests();
         TimelineRegistry.Reset();
         var id = new TrackTypeId(123);
-        var binder = new RecordingVec3Binder();
-        TimelineRegistry.Register(id, () => binder);
+        TimelineRegistry.Register<RecordingVec3Binder>(id);
 
         // Two timelines, each with a constant-value Vec3 curve. Constant curves let us assert
         // purely on the blend formula without the per-clip lerp folding into the result.
         var assetA = MakeVec3Asset(id, constantValue: new Vector3(0f, 0f, 0f));
         var assetB = MakeVec3Asset(id, constantValue: new Vector3(10f, 10f, 10f));
 
-        var playerA = new TimelinePlayer { Weight = 0.7f };
-        var playerB = new TimelinePlayer { Weight = 0.3f };
+        var playerA = TimelineTestPlayers.Create(weight: 0.7f);
+        var playerB = TimelineTestPlayers.Create(weight: 0.3f);
         playerA.SetTimeline(assetA, RootBindings());
         playerB.SetTimeline(assetB, RootBindings());
 
@@ -227,11 +226,15 @@ public class TimelineBlendCoordinatorTests
         playerB.Tick(1f);   // posts (10,10,10) with weight 0.3
         playerA.LateUpdate(); // flushes; subsequent flushes are no-ops
 
-        // Expected: ((0,0,0)*0.7 + (10,10,10)*0.3) / 1.0 = (3,3,3)
-        Assert.Equal(3f, binder.LastApplied.X, Tol);
-        Assert.Equal(3f, binder.LastApplied.Y, Tol);
-        Assert.Equal(3f, binder.LastApplied.Z, Tol);
-        Assert.Equal(1, binder.ApplyCount);
+        // Expected: ((0,0,0)*0.7 + (10,10,10)*0.3) / 1.0 = (3,3,3), applied once through the
+        // binder of playerA, which posted first; playerB's own binder receives nothing.
+        var binderA = (RecordingVec3Binder)playerA.Binders[0]!;
+        var binderB = (RecordingVec3Binder)playerB.Binders[0]!;
+        Assert.Equal(3f, binderA.LastApplied.X, Tol);
+        Assert.Equal(3f, binderA.LastApplied.Y, Tol);
+        Assert.Equal(3f, binderA.LastApplied.Z, Tol);
+        Assert.Equal(1, binderA.ApplyCount);
+        Assert.Equal(0, binderB.ApplyCount);
     }
 
     [Fact]
@@ -240,14 +243,13 @@ public class TimelineBlendCoordinatorTests
         TimelineBlendCoordinator.ResetForTests();
         TimelineRegistry.Reset();
         var id = new TrackTypeId(124);
-        var binder = new RecordingVec3Binder();
-        TimelineRegistry.Register(id, () => binder);
+        TimelineRegistry.Register<RecordingVec3Binder>(id);
 
         var assetA = MakeVec3Asset(id, constantValue: new Vector3(5f, 0f, 0f));
         var assetB = MakeVec3Asset(id, constantValue: new Vector3(99f, 0f, 0f));
 
-        var playerA = new TimelinePlayer { Weight = 1f };
-        var playerB = new TimelinePlayer { Weight = 0f };
+        var playerA = TimelineTestPlayers.Create(weight: 1f);
+        var playerB = TimelineTestPlayers.Create(weight: 0f);
         playerA.SetTimeline(assetA, RootBindings());
         playerB.SetTimeline(assetB, RootBindings());
 
@@ -258,7 +260,8 @@ public class TimelineBlendCoordinatorTests
         playerA.LateUpdate();
 
         // Zero-weight player contributes nothing; final value is purely playerA's.
-        Assert.Equal(5f, binder.LastApplied.X, Tol);
+        Assert.Equal(5f, ((RecordingVec3Binder)playerA.Binders[0]!).LastApplied.X, Tol);
+        Assert.Equal(0, ((RecordingVec3Binder)playerB.Binders[0]!).ApplyCount);
     }
 
     // ---------------------------------------------------------------------
@@ -270,7 +273,7 @@ public class TimelineBlendCoordinatorTests
     /// at every time during the clip range. Using a constant curve sidesteps the lerp math so
     /// the test asserts purely on the blend formula.
     /// </summary>
-    private static TimelineAsset MakeVec3Asset(TrackTypeId id, Vector3 constantValue)
+    private static TimelineDefinition MakeVec3Asset(TrackTypeId id, Vector3 constantValue)
     {
         var curve = new AnimationCurve<Vector3>(
             new[]

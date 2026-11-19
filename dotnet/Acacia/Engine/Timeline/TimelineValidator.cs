@@ -25,7 +25,7 @@ public readonly record struct TimelineValidationDiagnostic(
     TimelineGroupId? GroupId = null);
 
 /// <summary>
-/// Runtime-expressible checks for a <see cref="TimelineAsset"/>. The generated
+/// Runtime-expressible checks for a <see cref="TimelineDefinition"/>. The generated
 /// <c>GeneratedTimelineValidator</c> delegates here for checks that don't need the
 /// component-API model; binding-validity and method-existence checks require build-pipeline
 /// integration with the component registry.
@@ -40,6 +40,11 @@ public readonly record struct TimelineValidationDiagnostic(
 /// two-clip crossfade contract and is rejected.</description></item>
 /// <item><description><strong>Zero-duration clip on a value track</strong> (Warning) --
 /// spec section 5.4 calls these out because they produce no visible effect.</description></item>
+/// <item><description><strong>Extrapolation</strong> (Error) -- only curve clips with a positive
+/// local length extrapolate, each gap between clip ranges is filled by at most one clip, and
+/// that clip must not ramp its weight on the side facing the gap.</description></item>
+/// <item><description><strong>Interpolated discrete value</strong> (Error) -- a curve clip keying
+/// <c>bool</c>, <c>int</c>, an enum or an asset reference must use Step interpolation.</description></item>
 /// <item><description><strong>Unbound track</strong> (Error) -- a track whose
 /// <see cref="TrackTypeId"/> has no registered factory cannot dispatch at runtime.</description></item>
 /// <item><description><strong>Marker outside timeline duration</strong> (Warning) -- a
@@ -55,35 +60,67 @@ public readonly record struct TimelineValidationDiagnostic(
 /// <item><description>Method-call target validity: the named method exists and returns <c>void</c>.</description></item>
 /// </list>
 /// </remarks>
-public static class TimelineValidator
+public static partial class TimelineValidator
 {
-    /// <summary>Run every check against <paramref name="asset"/>, in stable order.</summary>
-    public static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineAsset asset)
+    /// <summary>
+    /// Run every check against <paramref name="asset"/>, in stable order. Clip checks use
+    /// fresh binders from <see cref="TimelineRegistry"/>; a <see cref="TimelinePlayer"/>
+    /// validates with the binders it owns instead.
+    /// </summary>
+    public static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineDefinition asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
+        return Validate(asset, TimelineRegistry.CreateBinders(asset));
+    }
+
+    /// <summary>Run asset validation plus binding-set completeness checks.</summary>
+    public static IReadOnlyList<TimelineValidationDiagnostic> Validate(
+        TimelineDefinition asset,
+        TimelineBindingSet bindings)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(bindings);
+        return Validate(asset, bindings, TimelineRegistry.CreateBinders(asset));
+    }
+
+    /// <summary>
+    /// Run every check against <paramref name="asset"/>, validating clips with the caller's
+    /// <paramref name="binders"/>, indexed like <see cref="TimelineDefinition.Tracks"/>. A null
+    /// entry skips that track's binder clip checks.
+    /// </summary>
+    internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(
+        TimelineDefinition asset,
+        IReadOnlyList<ITrackBinder?> binders)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(binders);
+        if (binders.Count != asset.Tracks.Count)
+            throw new ArgumentException(
+                $"expected {asset.Tracks.Count} track binders, got {binders.Count}", nameof(binders));
         var diagnostics = new List<TimelineValidationDiagnostic>();
 
         ValidateBindingSlots(asset, diagnostics);
-        ValidateTracks(asset, diagnostics);
+        ValidateTracks(asset, binders, diagnostics);
         ValidateGroups(asset, diagnostics);
         ValidateMarkers(asset, diagnostics);
 
         return diagnostics;
     }
 
-    /// <summary>Run asset validation plus binding-set completeness checks.</summary>
-    public static IReadOnlyList<TimelineValidationDiagnostic> Validate(
-        TimelineAsset asset,
-        TimelineBindingSet bindings)
+    /// <summary>Run binder-aware asset validation plus binding-set completeness checks.</summary>
+    internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(
+        TimelineDefinition asset,
+        TimelineBindingSet bindings,
+        IReadOnlyList<ITrackBinder?> binders)
     {
         ArgumentNullException.ThrowIfNull(bindings);
-        var diagnostics = new List<TimelineValidationDiagnostic>(Validate(asset));
+        var diagnostics = new List<TimelineValidationDiagnostic>(Validate(asset, binders));
         ValidateBindings(asset, bindings, diagnostics);
         return diagnostics;
     }
 
     private static void ValidateBindingSlots(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         List<TimelineValidationDiagnostic> diagnostics)
     {
         var bindingIds = new HashSet<TimelineBindingId>();
@@ -98,7 +135,10 @@ public static class TimelineValidator
         }
     }
 
-    private static void ValidateTracks(TimelineAsset asset, List<TimelineValidationDiagnostic> diagnostics)
+    private static void ValidateTracks(
+        TimelineDefinition asset,
+        IReadOnlyList<ITrackBinder?> binders,
+        List<TimelineValidationDiagnostic> diagnostics)
     {
         var bindingKinds = asset.Bindings.ToDictionary(static b => b.Id, static b => b.Kind);
         var trackIds = new HashSet<TimelineTrackId>();
@@ -147,6 +187,20 @@ public static class TimelineValidator
             ValidateClipBindingReferences(track, bindingKinds, diagnostics);
             ValidateClipOverlap(track, diagnostics);
             ValidateZeroDurationClips(track, diagnostics);
+            ValidateExtrapolation(track, diagnostics);
+            ValidateDiscreteInterpolation(track, diagnostics);
+            if (binders[i] is { } binder)
+            {
+                foreach (var clip in track.Clips)
+                {
+                    if (binder.ValidateClip(clip) is not { } message) continue;
+                    diagnostics.Add(new(
+                        TimelineDiagnosticSeverity.Error,
+                        "InvalidPropertyClip",
+                        $"track '{track.Name}' targeting '{binder.PropertyPath}': {message}",
+                        TrackId: track.Id, ClipId: clip.Id, BindingId: track.BindingId));
+                }
+            }
         }
     }
 
@@ -280,89 +334,7 @@ public static class TimelineValidator
             BindingId: bindingId));
     }
 
-    /// <summary>
-    /// Detect any time point at which three or more clips on a track overlap. Algorithm:
-    /// sort clip boundary events (start = +1, end = -1) and sweep; if the active count ever
-    /// exceeds 2 the configuration is rejected.
-    /// </summary>
-    private static void ValidateClipOverlap(
-        TimelineTrack track, List<TimelineValidationDiagnostic> diagnostics)
-    {
-        if (track.Clips.Count < 3) return;
-
-        var events = new List<(float Time, int Delta, int ClipIndex)>(track.Clips.Count * 2);
-        for (int c = 0; c < track.Clips.Count; c++)
-        {
-            var clip = track.Clips[c];
-            if (clip.Duration <= 0f) continue;          // instant events do not occupy a range
-            events.Add((clip.StartTime, +1, c));
-            events.Add((clip.EndTime, -1, c));
-        }
-        if (events.Count < 6) return;                    // need at least 3 starts to overlap
-
-        // Sort by time; on ties, ends (-1) come first so the active count never spuriously
-        // peaks when one clip ends at the same instant another begins.
-        events.Sort((a, b) =>
-        {
-            int t = a.Time.CompareTo(b.Time);
-            return t != 0 ? t : a.Delta.CompareTo(b.Delta);
-        });
-
-        int active = 0;
-        foreach (var (time, delta, _) in events)
-        {
-            active += delta;
-            if (active >= 3)
-            {
-                diagnostics.Add(new(
-                    TimelineDiagnosticSeverity.Error,
-                    "ClipOverlapLimit",
-                    $"track '{track.Id}' has {active} simultaneously overlapping clips at t={time}; the sampler caps overlap at two",
-                    TrackId: track.Id));
-                return; // one error per track is enough; further events are redundant noise
-            }
-        }
-    }
-
-    /// <summary>
-    /// Spec section 5.4: zero-duration clips on value tracks produce no visible effect and
-    /// are a build-time warning. Activation tracks are not considered value tracks here.
-    /// </summary>
-    private static void ValidateZeroDurationClips(
-        TimelineTrack track, List<TimelineValidationDiagnostic> diagnostics)
-    {
-        bool isValueTrack = TrackHasCurveClip(track);
-        if (!isValueTrack) return;
-
-        for (int c = 0; c < track.Clips.Count; c++)
-        {
-            var clip = track.Clips[c];
-            if (clip.Duration > 0f) continue;
-            // Method-call clips are intentionally zero-duration; only flag genuinely useless cases.
-            if (clip is TimelineMethodCallClip) continue;
-
-            diagnostics.Add(new(
-                TimelineDiagnosticSeverity.Warning,
-                "ZeroDurationValueClip",
-                $"track '{track.Id}' clip '{clip.Id}' has zero duration on a value track; it will produce no visible effect",
-                TrackId: track.Id,
-                ClipId: clip.Id));
-        }
-    }
-
-    private static bool TrackHasCurveClip(TimelineTrack track)
-    {
-        foreach (var clip in track.Clips)
-        {
-            if (clip is TimelineCurveClip<float>
-                or TimelineCurveClip<System.Numerics.Vector3>
-                or TimelineCurveClip<System.Numerics.Quaternion>)
-                return true;
-        }
-        return false;
-    }
-
-    private static void ValidateMarkers(TimelineAsset asset, List<TimelineValidationDiagnostic> diagnostics)
+    private static void ValidateMarkers(TimelineDefinition asset, List<TimelineValidationDiagnostic> diagnostics)
     {
         var bindingIds = new HashSet<TimelineBindingId>(asset.Bindings.Select(static b => b.Id));
         var markerIds = new HashSet<TimelineMarkerId>();
@@ -405,7 +377,7 @@ public static class TimelineValidator
         }
     }
 
-    private static void ValidateGroups(TimelineAsset asset, List<TimelineValidationDiagnostic> diagnostics)
+    private static void ValidateGroups(TimelineDefinition asset, List<TimelineValidationDiagnostic> diagnostics)
     {
         var trackIds = new HashSet<TimelineTrackId>(asset.Tracks.Select(static t => t.Id));
         var groupIds = new HashSet<TimelineGroupId>();
@@ -434,7 +406,7 @@ public static class TimelineValidator
     }
 
     private static void ValidateBindings(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         TimelineBindingSet bindings,
         List<TimelineValidationDiagnostic> diagnostics)
     {

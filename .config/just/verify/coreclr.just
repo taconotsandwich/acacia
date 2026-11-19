@@ -41,6 +41,15 @@ coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration managed_and_native_scripts_run_in_one_session -- --ignored --exact
 
+# An imported character's blend, behavior and interrupted montage, inspected in CoreCLR Play
+[group("coreclr"), group("dev-only-host")]
+[metadata("id=coreclr.skeletal-milestone", "timeout=1200", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+coreclr-skeletal-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::skeletal_milestone_tests::an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_montage -- --ignored --exact --test-threads=1
+
 # Behavior inspection in a running CoreCLR Play session
 [group("behavior"), group("coreclr"), group("dev-only-host")]
 [metadata("id=coreclr.behavior-inspection", "timeout=1200", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
@@ -48,6 +57,14 @@ coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::behavior_inspection_tests::a_running_session_answers_for_the_authored_parallel_graph -- --ignored --exact --test-threads=1
+
+# Sprite behavior workflow in a running CoreCLR Play session
+[group("coreclr"), group("dev-only-host")]
+[metadata("id=coreclr.sprite-milestone", "timeout=1200", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+coreclr-sprite-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::sprite_milestone_tests::play::an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reopen -- --ignored --exact --test-threads=1
 
 # CoreCLR input injection
 [group("coreclr"), group("dev-only-host")]

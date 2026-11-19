@@ -1,4 +1,4 @@
-use glam::{Quat, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 
 include!("../../../bindings/output/ffi_types.rs");
 

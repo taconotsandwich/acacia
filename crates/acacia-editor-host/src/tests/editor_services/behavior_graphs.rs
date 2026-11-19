@@ -31,7 +31,7 @@ const MANIFEST: &str = r#"{
     "category": "Combat", "tooltip": "Swings",
     "fields": [
       {"name": "Graph", "kind": "assetRef",
-       "assetType": "Acacia.Engine.Behavior.BehaviorGraphAsset", "required": true},
+       "assetType": "BehaviorGraphAsset", "required": true},
       {"name": "Label", "kind": "string", "required": true},
       {"name": "Mode", "kind": "enum", "enumType": "Game.Mode",
        "values": ["Fast", "Slow"], "required": false, "default": "Slow"},
@@ -52,13 +52,13 @@ fn manifest_path(project: &Path) -> PathBuf {
         .join(BEHAVIOR_TASK_MANIFEST_FILE)
 }
 
-fn write_manifest(project: &Path, text: &str) {
+pub(super) fn write_manifest(project: &Path, text: &str) {
     let path = manifest_path(project);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, text).unwrap();
 }
 
-fn field(name: &str) -> String {
+pub(super) fn field(name: &str) -> String {
     format!("{}{name}", Keys::TASK_FIELD_PREFIX)
 }
 
@@ -160,7 +160,7 @@ fn missing_rows(session: &EditorSession, node: NodeId) -> Vec<String> {
 }
 
 /// The bytes the runtime loads, from the output the import committed.
-fn imported_runtime_bytes(project: &Path, asset: AssetId) -> Vec<u8> {
+pub(super) fn imported_runtime_bytes(project: &Path, asset: AssetId) -> Vec<u8> {
     let output = ProjectImportStore::open(project)
         .unwrap()
         .read_output(&ImportTarget::editor(), asset)

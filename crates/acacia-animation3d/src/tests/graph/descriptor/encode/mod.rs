@@ -4,13 +4,14 @@ use glam::Vec3;
 use super::*;
 use crate::graph::descriptor::{
     AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationChainIKDescriptor,
-    AnimationFBIKEffectorDescriptor, AnimationLookAtDescriptor, AnimationSlotDescriptor,
-    AnimationSlotId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
-    decode_animation_graph_descriptor,
+    AnimationFBIKEffectorDescriptor, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
+    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
+    AnimationTwoBoneIKDescriptor, decode_animation_graph_descriptor,
 };
-use crate::graph::node::{
-    AxisLimit, FBIKBoneSetting, FBIKSolverSettings, FootPlacementConfig, MotionMatchConfig,
-};
+use crate::graph::node::{AxisLimit, FBIKBoneSetting, FBIKSolverSettings, FootPlacementConfig};
+
+mod ik;
+mod motion_match;
 
 fn asset(name: &str) -> AssetId {
     AssetId::from_stable_name(name)
@@ -61,6 +62,7 @@ fn descriptor(nodes: Vec<AnimationNodeDescriptor>) -> AnimationGraphDescriptor {
         .map(AnimationNodeDescriptor::id)
         .unwrap_or(AnimationNodeId(99));
     AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:test"),
         parameters: parameters(),
         slots: slots(),
@@ -79,7 +81,7 @@ fn assert_round_trip(nodes: Vec<AnimationNodeDescriptor>) {
 fn clip_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::Clip {
         id: AnimationNodeId(1),
-        clip_id: asset("clip:run"),
+        clip: (asset("clip:run")).into(),
         speed_parameter: Some(AnimationParameterId(1)),
     }
 }
@@ -106,15 +108,15 @@ fn blend_space_1d_node() -> AnimationNodeDescriptor {
         entries: vec![
             AnimationBlendSpace1DEntry {
                 position: -1.0,
-                clip_id: asset("clip:left"),
+                clip: (asset("clip:left")).into(),
             },
             AnimationBlendSpace1DEntry {
                 position: 0.25,
-                clip_id: asset("clip:center"),
+                clip: (asset("clip:center")).into(),
             },
             AnimationBlendSpace1DEntry {
                 position: 2.0,
-                clip_id: asset("clip:right"),
+                clip: (asset("clip:right")).into(),
             },
         ],
     }
@@ -128,15 +130,15 @@ fn blend_space_2d_node() -> AnimationNodeDescriptor {
         entries: vec![
             AnimationBlendSpace2DEntry {
                 position: [-1.0, 0.5],
-                clip_id: asset("clip:back-left"),
+                clip: (asset("clip:back-left")).into(),
             },
             AnimationBlendSpace2DEntry {
                 position: [0.0, 0.0],
-                clip_id: asset("clip:idle"),
+                clip: (asset("clip:idle")).into(),
             },
             AnimationBlendSpace2DEntry {
                 position: [1.5, -0.75],
-                clip_id: asset("clip:forward-right"),
+                clip: (asset("clip:forward-right")).into(),
             },
         ],
     }
@@ -161,30 +163,8 @@ fn layer_blend_node(id: u32, mask: Option<BoneMask>) -> AnimationNodeDescriptor 
     }
 }
 
-fn state_machine_node() -> AnimationNodeDescriptor {
-    let condition = AnimationConditionDescriptor::And(vec![
-        AnimationConditionDescriptor::Bool {
-            parameter: AnimationParameterId(2),
-            expected: true,
-        },
-        AnimationConditionDescriptor::Float {
-            parameter: AnimationParameterId(1),
-            op: AnimationCompareOp::GreaterOrEqual,
-            threshold: 0.75,
-        },
-        AnimationConditionDescriptor::Or(vec![
-            AnimationConditionDescriptor::Int {
-                parameter: AnimationParameterId(3),
-                op: AnimationCompareOp::NotEqual,
-                threshold: 4,
-            },
-            AnimationConditionDescriptor::Trigger {
-                parameter: AnimationParameterId(4),
-            },
-            AnimationConditionDescriptor::Not(Box::new(AnimationConditionDescriptor::ClipEnded)),
-        ]),
-    ]);
-    AnimationNodeDescriptor::StateMachine {
+fn playback_channel_node() -> AnimationNodeDescriptor {
+    AnimationNodeDescriptor::PlaybackChannel {
         id: AnimationNodeId(7),
         states: vec![
             AnimationStateDescriptor {
@@ -196,24 +176,6 @@ fn state_machine_node() -> AnimationNodeDescriptor {
                 name: "Airborne".to_string(),
                 pose: AnimationNodeId(27),
                 tags: vec!["Air".to_string()],
-            },
-        ],
-        transitions: vec![
-            AnimationTransitionDescriptor {
-                source: AnimationTransitionSourceDescriptor::State("Grounded".to_string()),
-                target: "Airborne".to_string(),
-                condition,
-                duration: 0.15,
-                priority: -3,
-                interruptible: true,
-            },
-            AnimationTransitionDescriptor {
-                source: AnimationTransitionSourceDescriptor::Any,
-                target: "Grounded".to_string(),
-                condition: AnimationConditionDescriptor::ClipEnded,
-                duration: 0.3,
-                priority: 9,
-                interruptible: false,
             },
         ],
     }
@@ -273,6 +235,7 @@ fn chain_ik_node() -> AnimationNodeDescriptor {
             weight_parameter: AnimationParameterId(1),
             max_iterations: 23,
             convergence_threshold: 0.0025,
+            soft_reach: 0.25,
             solver: ChainIKSolver::FABRIK,
         },
     }
@@ -373,13 +336,16 @@ fn motion_match_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::MotionMatch {
         id: AnimationNodeId(16),
         database_id: asset("motion-db:hero"),
-        config: MotionMatchConfig {
+        config: AnimationMotionMatchDescriptor {
             pose_weight: 0.8,
             trajectory_weight: 1.3,
             query_rate: 4,
             inertialize_duration: 0.18,
             change_threshold: 0.27,
-            async_queries: false,
+            async_queries: true,
+            desired_velocity_parameter: Some(AnimationParameterId(5)),
+            desired_facing_parameter: None,
+            steering_half_life: 0.42,
         },
     }
 }
@@ -408,7 +374,7 @@ round_trip_node_test!(blend_round_trips, blend_node());
 round_trip_node_test!(blend_space_1d_round_trips, blend_space_1d_node());
 round_trip_node_test!(blend_space_2d_round_trips, blend_space_2d_node());
 round_trip_node_test!(additive_blend_round_trips, additive_blend_node());
-round_trip_node_test!(state_machine_round_trips, state_machine_node());
+round_trip_node_test!(playback_channel_round_trips, playback_channel_node());
 round_trip_node_test!(select_round_trips, select_node());
 round_trip_node_test!(mirror_round_trips, mirror_node());
 round_trip_node_test!(inertialize_round_trips, inertialize_node());
@@ -450,6 +416,7 @@ macro_rules! parameter_round_trip_test {
         #[test]
         fn $name() {
             let graph = AnimationGraphDescriptor {
+                source_nodes: Vec::new(),
                 skeleton_id: asset("skeleton:parameters"),
                 parameters: vec![parameter(42, "authored_parameter", $default)],
                 slots: slots(),
@@ -499,7 +466,7 @@ fn all_eighteen_node_kinds_round_trip_together() {
                 weights: vec![0.2, 0.6, 1.0],
             }),
         ),
-        state_machine_node(),
+        playback_channel_node(),
         select_node(),
         mirror_node(),
         inertialize_node(),
@@ -515,33 +482,73 @@ fn all_eighteen_node_kinds_round_trip_together() {
 }
 
 #[test]
-fn encoded_descriptor_starts_with_acag_magic_and_version_one() {
+fn encoded_descriptor_starts_with_acag_magic_and_version() {
     let bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
-    assert_eq!(&bytes[..6], b"ACAG\x01\x00");
+    assert_eq!(&bytes[..6], b"ACAG\x03\x00");
 }
 
 #[test]
-fn ik_chain_pole_parameter_does_not_survive_v1_round_trip() {
+fn a_binary_of_an_earlier_version_is_rejected() {
+    for version in [1, 2] {
+        let mut bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
+        bytes[4] = version;
+        let error = decode_animation_graph_descriptor(&bytes).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains(&format!("unsupported version {version}; expected 3")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn retargeted_clip_reference_round_trips_and_declares_map_dependencies() {
+    let source =
+        crate::ClipSource::retargeted(asset("clip:source"), asset("retarget:source-target"));
+    let graph = descriptor(vec![AnimationNodeDescriptor::Clip {
+        id: AnimationNodeId(1),
+        clip: source,
+        speed_parameter: None,
+    }]);
+    let bytes = encode_animation_graph_descriptor(&graph);
+    assert_eq!(decode_animation_graph_descriptor(&bytes).unwrap(), graph);
+    let dependencies = crate::graph::descriptor::asset::referenced_assets(&graph);
+    assert!(dependencies.contains(&source.clip_id));
+    assert!(dependencies.contains(&source.retarget_map.unwrap()));
+    let compiled = crate::graph::descriptor::compile_descriptor(&graph).unwrap();
+    assert!(
+        matches!(compiled.nodes[0], crate::graph::node::GraphNode::SampleClip { clip, .. } if clip == source)
+    );
+}
+
+#[test]
+fn assigned_empty_retarget_maps_fail_graph_compilation() {
+    let graph = descriptor(vec![AnimationNodeDescriptor::Clip {
+        id: AnimationNodeId(1),
+        clip: crate::ClipSource::retargeted(asset("clip:source"), AssetId::NIL),
+        speed_parameter: None,
+    }]);
+    let error = crate::graph::descriptor::compile_descriptor(&graph).unwrap_err();
+    assert!(error.to_string().contains("empty"));
+}
+
+#[test]
+fn ik_chain_pole_parameter_survives_round_trip() {
     let mut graph = descriptor(vec![chain_ik_node()]);
-    let mut expected = graph.clone();
     let AnimationNodeDescriptor::IKChain { config, .. } = &mut graph.nodes[0] else {
         unreachable!();
     };
     config.pole_parameter = Some(AnimationParameterId(5));
-    let AnimationNodeDescriptor::IKChain { config, .. } = &mut expected.nodes[0] else {
-        unreachable!();
-    };
-    config.pole_parameter = None;
 
     let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
         .expect("decode encoded IK chain");
-    assert_eq!(decoded, expected);
+    assert_eq!(decoded, graph);
 }
 
 #[test]
-fn full_body_ik_axis_limits_do_not_survive_v1_round_trip() {
+fn full_body_ik_axis_limits_survive_round_trip() {
     let mut graph = descriptor(vec![full_body_ik_node()]);
-    let mut expected = graph.clone();
     let AnimationNodeDescriptor::FullBodyIK { bone_settings, .. } = &mut graph.nodes[0] else {
         unreachable!();
     };
@@ -554,32 +561,23 @@ fn full_body_ik_axis_limits_do_not_survive_v1_round_trip() {
         min: -10.0,
         max: 15.0,
     };
-    let AnimationNodeDescriptor::FullBodyIK { bone_settings, .. } = &mut expected.nodes[0] else {
-        unreachable!();
-    };
-    bone_settings[0].x_limit = AxisLimit::Free;
-    bone_settings[0].y_limit = AxisLimit::Free;
-    bone_settings[0].z_limit = AxisLimit::Free;
 
     let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
         .expect("decode encoded full-body IK");
-    assert_eq!(decoded, expected);
+    assert_eq!(decoded, graph);
 }
 
 #[test]
-fn motion_match_async_queries_does_not_survive_v1_round_trip() {
-    let mut graph = descriptor(vec![motion_match_node()]);
-    let mut expected = graph.clone();
-    let AnimationNodeDescriptor::MotionMatch { config, .. } = &mut graph.nodes[0] else {
-        unreachable!();
-    };
-    config.async_queries = true;
-    let AnimationNodeDescriptor::MotionMatch { config, .. } = &mut expected.nodes[0] else {
-        unreachable!();
-    };
-    config.async_queries = false;
+fn motion_match_async_queries_survive_round_trip() {
+    for async_queries in [true, false] {
+        let mut graph = descriptor(vec![motion_match_node()]);
+        let AnimationNodeDescriptor::MotionMatch { config, .. } = &mut graph.nodes[0] else {
+            unreachable!();
+        };
+        config.async_queries = async_queries;
 
-    let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
-        .expect("decode encoded motion match");
-    assert_eq!(decoded, expected);
+        let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
+            .expect("decode encoded motion match");
+        assert_eq!(decoded, graph);
+    }
 }

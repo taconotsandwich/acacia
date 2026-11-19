@@ -1,10 +1,15 @@
 use std::collections::{BTreeMap, HashMap};
 
 use acacia_core::AssetId;
-use acacia_graph::{GraphDiagnostic, GraphElementId, GraphNode, GraphValue, VariableId};
+use acacia_graph::{
+    DescriptorKey, DescriptorRef, GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphElementId,
+    GraphNode, GraphValue, VariableId,
+};
 
 use crate::graph::descriptor::AnimationParameterId;
 use crate::pose::BoneMask;
+
+use super::keys::AnimationGraphDescriptorKeys as Keys;
 
 pub(super) type ValueResult<T> = Result<T, Box<GraphDiagnostic>>;
 
@@ -16,6 +21,13 @@ pub(super) fn property<'a>(node: &'a GraphNode, key: &str) -> Option<&'a GraphVa
 
 pub(super) fn required_asset(node: &GraphNode, key: &str) -> ValueResult<AssetId> {
     value_asset(required_property(node, key)?, node, key)
+}
+
+pub(super) fn optional_asset(node: &GraphNode, key: &str) -> ValueResult<Option<AssetId>> {
+    property(node, key)
+        .filter(|value| !value.is_nil_reference())
+        .map(|value| value_asset(value, node, key))
+        .transpose()
 }
 
 pub(super) fn required_parameter(
@@ -32,6 +44,7 @@ pub(super) fn optional_parameter(
     parameters: &HashMap<VariableId, AnimationParameterId>,
 ) -> ValueResult<Option<AnimationParameterId>> {
     property(node, key)
+        .filter(|value| !value.is_nil_reference())
         .map(|value| value_parameter(value, node, key, parameters))
         .transpose()
 }
@@ -43,13 +56,6 @@ pub(super) fn required_string(node: &GraphNode, key: &str) -> ValueResult<String
 pub(super) fn f32_or(node: &GraphNode, key: &str, default: f32) -> ValueResult<f32> {
     property(node, key)
         .map(|value| value_f32(value, node, key))
-        .transpose()
-        .map(|value| value.unwrap_or(default))
-}
-
-pub(super) fn u16_or(node: &GraphNode, key: &str, default: u16) -> ValueResult<u16> {
-    property(node, key)
-        .map(|value| value_u16(value, node, key))
         .transpose()
         .map(|value| value.unwrap_or(default))
 }
@@ -79,6 +85,20 @@ pub(super) fn string_or(node: &GraphNode, key: &str, default: &str) -> ValueResu
         .map(|value| value.unwrap_or_else(|| default.to_string()))
 }
 
+/// The `[min, max]` span a blend space axis authors, or the default span.
+pub(super) fn axis_range(node: &GraphNode, key: &str) -> ValueResult<[f32; 2]> {
+    let [min, max] = match property(node, key) {
+        None => Keys::RANGE_DEFAULT,
+        Some(GraphValue::Vec2(range)) => *range,
+        Some(_) => return Err(property_error(node, key, "expected a [min, max] pair")),
+    };
+    let (min, max) = (min as f32, max as f32);
+    if !(min.is_finite() && max.is_finite() && min < max) {
+        return Err(property_error(node, key, "minimum must be below maximum"));
+    }
+    Ok([min, max])
+}
+
 pub(super) fn f32_list(node: &GraphNode, key: &str) -> ValueResult<Vec<f32>> {
     optional_list(node, key)?
         .unwrap_or_default()
@@ -89,30 +109,21 @@ pub(super) fn f32_list(node: &GraphNode, key: &str) -> ValueResult<Vec<f32>> {
 }
 
 pub(super) fn u16_list(node: &GraphNode, key: &str) -> ValueResult<Vec<u16>> {
-    optional_list(node, key)?
-        .unwrap_or_default()
+    u16_values(optional_list(node, key)?.unwrap_or_default(), node, key)
+}
+
+pub(super) fn required_u16_3(node: &GraphNode, key: &str) -> ValueResult<[u16; 3]> {
+    u16_values(required_list(node, key)?, node, key)?
+        .try_into()
+        .map_err(|_| property_error(node, key, "expected exactly three bone indices"))
+}
+
+fn u16_values(values: &[GraphValue], node: &GraphNode, key: &str) -> ValueResult<Vec<u16>> {
+    values
         .iter()
         .enumerate()
         .map(|(index, value)| value_u16(value, node, &format!("{key}[{index}]")))
         .collect()
-}
-
-pub(super) fn fixed_u16_3_or(
-    node: &GraphNode,
-    key: &str,
-    default: [u16; 3],
-) -> ValueResult<[u16; 3]> {
-    if property(node, key).is_none() {
-        return Ok(default);
-    }
-    let values = u16_list(node, key)?;
-    values.try_into().map_err(|_| {
-        property_error(
-            node,
-            key,
-            "expected a list containing exactly three bone indices",
-        )
-    })
 }
 
 pub(super) fn bone_mask(node: &GraphNode, key: &str) -> ValueResult<Option<BoneMask>> {
@@ -124,11 +135,13 @@ pub(super) fn optional_list<'a>(
     node: &'a GraphNode,
     key: &str,
 ) -> ValueResult<Option<&'a [GraphValue]>> {
-    match property(node, key) {
-        None => Ok(None),
-        Some(GraphValue::List(list)) => Ok(Some(&list.values)),
-        Some(_) => Err(property_error(node, key, "expected a list")),
-    }
+    property(node, key)
+        .map(|value| value_list(value, node, key))
+        .transpose()
+}
+
+pub(super) fn required_list<'a>(node: &'a GraphNode, key: &str) -> ValueResult<&'a [GraphValue]> {
+    value_list(required_property(node, key)?, node, key)
 }
 
 pub(super) fn value_map<'a>(
@@ -168,16 +181,6 @@ pub(super) fn map_f32(
     path: &str,
 ) -> ValueResult<f32> {
     value_f32(map_required(map, field, node, path)?, node, path)
-}
-
-pub(super) fn map_i16(
-    map: &BTreeMap<String, GraphValue>,
-    field: &str,
-    node: &GraphNode,
-    path: &str,
-) -> ValueResult<i16> {
-    let value = value_i64(map_required(map, field, node, path)?, node, path)?;
-    i16::try_from(value).map_err(|_| property_error(node, path, "integer is outside i16 range"))
 }
 
 pub(super) fn map_u16(
@@ -329,13 +332,12 @@ pub(super) fn value_parameter(
         return Err(property_error(node, path, "expected a variable reference"));
     };
     parameters.get(variable).copied().ok_or_else(|| {
-        Box::new(
-            GraphDiagnostic::error(
-                "animation3d.parameter_missing",
-                format!("property '{path}' references unknown variable {variable}"),
-            )
-            .with_element(GraphElementId::Node(node.id)),
-        )
+        let problem = if variable.is_nil() {
+            format!("property '{path}' names no variable")
+        } else {
+            format!("property '{path}' references unknown variable {variable}")
+        };
+        node_diagnostic(node, path, "animation3d.parameter_missing", problem)
     })
 }
 
@@ -344,15 +346,42 @@ pub(super) fn property_error(
     path: &str,
     reason: impl Into<String>,
 ) -> Box<GraphDiagnostic> {
-    Box::new(
-        GraphDiagnostic::error(
-            "animation3d.property_invalid",
-            format!("property '{path}' is invalid: {}", reason.into()),
-        )
-        .with_element(GraphElementId::Node(node.id)),
+    node_diagnostic(
+        node,
+        path,
+        "animation3d.property_invalid",
+        format!("property '{path}' is invalid: {}", reason.into()),
     )
 }
 
+/// An error on `node` that names the property at the root of `path`, so
+/// `entries[2].clip` reports the `entries` property.
+fn node_diagnostic(
+    node: &GraphNode,
+    path: &str,
+    code: &str,
+    message: String,
+) -> Box<GraphDiagnostic> {
+    let diagnostic =
+        GraphDiagnostic::error(code, message).with_element(GraphElementId::Node(node.id));
+    let key = path.split_once('[').map_or(path, |(key, _)| key);
+    Box::new(match DescriptorKey::new(key) {
+        Ok(key) => diagnostic.with_property(DescriptorRef::new(key)),
+        Err(_) => diagnostic,
+    })
+}
+
+/// The value of a required property. A nil reference names nothing, so it
+/// counts as unset, and the error carries the code an editor reports it under.
 fn required_property<'a>(node: &'a GraphNode, key: &str) -> ValueResult<&'a GraphValue> {
-    property(node, key).ok_or_else(|| property_error(node, key, "property is required"))
+    property(node, key)
+        .filter(|value| !value.is_nil_reference())
+        .ok_or_else(|| {
+            node_diagnostic(
+                node,
+                key,
+                GRAPH_REQUIRED_PROPERTY,
+                format!("property '{key}' is required"),
+            )
+        })
 }

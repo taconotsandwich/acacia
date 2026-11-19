@@ -1,0 +1,76 @@
+<html><head><style>
+.motion-database-panel { display: flex; flex-direction: column; flex-shrink: 0; max-height: 100%; overflow-y: auto; gap: 4px; padding: 6px; }
+.motion-database-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
+.motion-database-new { flex-basis: 0; flex-grow: 1; min-width: 0; }
+.motion-database-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
+.motion-database-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
+.motion-database-asset { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.motion-database-status { flex-shrink: 0; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
+.motion-database-issue { flex-shrink: 0; white-space: pre-wrap; color: #e0a040; font-size: 11px; }
+.motion-database-item { display: flex; flex-direction: column; flex-shrink: 0; border-bottom-width: 1px; border-color: #343434; padding: 4px 0; }
+.motion-database-heading { flex-shrink: 0; color: #9a9a9a; font-size: 11px; padding-top: 4px; }
+</style></head><body>
+<ui-template name="motion-database-bone">
+  <div class="motion-database-item" data-item-key="$key">
+    <div class="motion-database-row"><label>Bone</label><button id="motion-database-bone" class="flat-button motion-database-asset" data-action="motion-database-bone" data-bind-text="$item.name" focusable="false"></button><button id="motion-database-bone-remove" class="flat-button destructive" data-action="motion-database-bone-remove" focusable="false">Remove</button></div>
+    <label id="motion-database-bone-issue" class="motion-database-issue" data-bind-visible="$item.has-issue" data-bind-text="$item.issue"></label>
+  </div>
+</ui-template>
+<ui-template name="motion-database-trajectory-time">
+  <div class="motion-database-row" data-item-key="$key"><label>Seconds ahead</label><input id="motion-database-trajectory-time" accessibility-label="Trajectory time" data-bind-value="$item.time"><button id="motion-database-trajectory-remove" class="flat-button destructive" data-action="motion-database-trajectory-remove" focusable="false">Remove</button></div>
+</ui-template>
+<ui-template name="motion-database-clip">
+  <div class="motion-database-item" data-item-key="$key">
+    <div class="motion-database-row"><button id="motion-database-clip" class="flat-button motion-database-asset" data-action="motion-database-clip" data-bind-text="$item.clip" focusable="false"></button><button id="motion-database-map" class="flat-button motion-database-asset" data-action="motion-database-map" data-bind-text="$item.map" focusable="false"></button><button id="motion-database-clip-remove" class="flat-button destructive" data-action="motion-database-clip-remove" focusable="false">Remove</button></div>
+    <label id="motion-database-clip-issue" class="motion-database-issue" data-bind-visible="$item.has-issue" data-bind-text="$item.issue"></label>
+  </div>
+</ui-template>
+<ui-template name="motion-database-candidate">
+  <div data-item-key="$key"><label id="motion-database-candidate" class="motion-database-status" data-bind-text="$item.label"></label></div>
+</ui-template>
+<ui-component name="motion-database-new">
+  <div class="motion-database-row motion-database-new" data-bind-visible="motion-database-closed"><input id="motion-database-create-name" placeholder="Database name" data-bind-value="motion-database-create-name"><button id="motion-database-create" class="flat-button" data-action="motion-database-create" focusable="false">Create database</button><button id="motion-database-load" class="flat-button" data-action="motion-database-load" data-bind-visible="motion-database-selected" focusable="false">Open selected database</button></div>
+</ui-component>
+<ui-component name="motion-database-panel">
+  <div id="motion-database-panel" class="motion-database-panel" data-bind-visible="motion-database-open">
+    <div>
+      <label id="motion-database-name" data-bind-text="motion-database-name"></label>
+      <div class="motion-database-row">
+        <button id="motion-database-apply" class="flat-button" data-action="motion-database-apply" data-bind-enabled="motion-database-apply" focusable="false">Apply</button>
+        <button id="motion-database-discard" class="flat-button" data-action="motion-database-discard" focusable="false">Discard</button>
+        <button id="motion-database-close" class="flat-button" data-action="motion-database-close" focusable="false">Close</button>
+        <button id="motion-database-undo" class="flat-button" data-action="motion-database-undo" data-bind-enabled="motion-database-undo" focusable="false">Undo draft</button>
+        <button id="motion-database-redo" class="flat-button" data-action="motion-database-redo" data-bind-enabled="motion-database-redo" focusable="false">Redo draft</button>
+      </div>
+      <label id="motion-database-status" class="motion-database-status" data-bind-text="motion-database-status"></label>
+      <div class="motion-database-row"><label>Skeleton</label><button id="motion-database-skeleton" class="flat-button motion-database-asset" data-action="motion-database-skeleton" data-bind-text="motion-database-skeleton" focusable="false"></button></div>
+      <label id="motion-database-skeleton-issue" class="motion-database-issue" data-bind-visible="motion-database-has-skeleton-issue" data-bind-text="motion-database-skeleton-issue"></label>
+      <div class="motion-database-row"><label>Sample rate (Hz)</label><input id="motion-database-sample-rate" accessibility-label="Sample rate" data-bind-value="motion-database-sample-rate"></div>
+      <label class="motion-database-heading">Feature weights</label>
+      <div class="motion-database-row"><label>Pose positions</label><input id="motion-database-weight-pose-positions" accessibility-label="Pose position weight" data-bind-value="motion-database-weight-pose-positions"><label>Pose velocities</label><input id="motion-database-weight-pose-velocities" accessibility-label="Pose velocity weight" data-bind-value="motion-database-weight-pose-velocities"></div>
+      <div class="motion-database-row"><label>Trajectory positions</label><input id="motion-database-weight-trajectory-positions" accessibility-label="Trajectory position weight" data-bind-value="motion-database-weight-trajectory-positions"><label>Trajectory facings</label><input id="motion-database-weight-trajectory-facings" accessibility-label="Trajectory facing weight" data-bind-value="motion-database-weight-trajectory-facings"></div>
+      <label class="motion-database-heading">Pose bones</label>
+      <div id="motion-database-bones" data-items="motion-database-bones" data-item-template="motion-database-bone"></div>
+      <div class="motion-database-row"><button id="motion-database-add-bone" class="flat-button" data-action="motion-database-add-bone" focusable="false">Add bone</button></div>
+      <label class="motion-database-heading">Trajectory</label>
+      <div id="motion-database-trajectory" data-items="motion-database-trajectory" data-item-template="motion-database-trajectory-time"></div>
+      <div class="motion-database-row"><button id="motion-database-add-time" class="flat-button" data-action="motion-database-add-time" focusable="false">Add time</button></div>
+      <label id="motion-database-config-issue" class="motion-database-issue" data-bind-visible="motion-database-has-config-issue" data-bind-text="motion-database-config-issue"></label>
+      <label class="motion-database-heading">Clips</label>
+      <div id="motion-database-clips" data-items="motion-database-clips" data-item-template="motion-database-clip"></div>
+      <div class="motion-database-row"><button id="motion-database-add-clip" class="flat-button" data-action="motion-database-add-clip" focusable="false">Add clip</button></div>
+      <label class="motion-database-heading">Try a search. These settings belong to the graph node that plays a database, so they are not saved here.</label>
+      <div class="motion-database-row"><label>Pose weight</label><input id="motion-database-search-pose-weight" accessibility-label="Pose weight" data-bind-value="motion-database-search-pose-weight"><label>Trajectory weight</label><input id="motion-database-search-trajectory-weight" accessibility-label="Trajectory weight" data-bind-value="motion-database-search-trajectory-weight"></div>
+      <div class="motion-database-row"><label>Query rate (frames)</label><input id="motion-database-search-query-rate" accessibility-label="Query rate" data-bind-value="motion-database-search-query-rate"><label>Change threshold</label><input id="motion-database-search-threshold" accessibility-label="Change threshold" data-bind-value="motion-database-search-threshold"></div>
+      <div class="motion-database-row"><label>Inertialize (seconds)</label><input id="motion-database-search-inertialize" accessibility-label="Inertialize duration" data-bind-value="motion-database-search-inertialize"><label>Steering half-life</label><input id="motion-database-search-half-life" accessibility-label="Steering half-life" data-bind-value="motion-database-search-half-life"></div>
+      <div class="motion-database-row"><label>Desired velocity X</label><input id="motion-database-search-velocity-x" accessibility-label="Desired velocity X" data-bind-value="motion-database-search-velocity-x"><label>Z</label><input id="motion-database-search-velocity-z" accessibility-label="Desired velocity Z" data-bind-value="motion-database-search-velocity-z"></div>
+      <div class="motion-database-row"><label>Desired facing X</label><input id="motion-database-search-facing-x" accessibility-label="Desired facing X" data-bind-value="motion-database-search-facing-x"><label>Z</label><input id="motion-database-search-facing-z" accessibility-label="Desired facing Z" data-bind-value="motion-database-search-facing-z"></div>
+      <div class="motion-database-row"><label>Time (seconds)</label><input id="motion-database-time" accessibility-label="Preview time" data-bind-value="motion-database-time"></div>
+      <label id="motion-database-preview-status" class="motion-database-status" data-bind-text="motion-database-preview-status"></label>
+      <label id="motion-database-playback" class="motion-database-status" data-bind-text="motion-database-playback"></label>
+      <label id="motion-database-query" class="motion-database-status" data-bind-text="motion-database-query"></label>
+      <div id="motion-database-candidates" data-items="motion-database-candidates" data-item-template="motion-database-candidate"></div>
+    </div>
+  </div>
+</ui-component>
+</body></html>

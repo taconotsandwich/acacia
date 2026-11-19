@@ -150,7 +150,7 @@ fn unchanged_controller_outputs_reuse_snapshot_allocations() {
         let snapshot = cache.controllers.get(&controller).unwrap();
         (
             snapshot.pose.as_ptr(),
-            snapshot.morph_weights.as_ref().unwrap().as_ptr(),
+            snapshot.morph_weights.as_ref().unwrap().weights.as_ptr(),
             snapshot.skinning_matrices.as_ref().unwrap().as_ptr(),
         )
     };
@@ -161,7 +161,7 @@ fn unchanged_controller_outputs_reuse_snapshot_allocations() {
         let snapshot = cache.controllers.get(&controller).unwrap();
         (
             snapshot.pose.as_ptr(),
-            snapshot.morph_weights.as_ref().unwrap().as_ptr(),
+            snapshot.morph_weights.as_ref().unwrap().weights.as_ptr(),
             snapshot.skinning_matrices.as_ref().unwrap().as_ptr(),
         )
     };
@@ -432,9 +432,9 @@ fn test_evaluate_single_entity_blend_space_1d_samples_and_blends() {
     let skeleton = make_test_skeleton(1);
     let slow_id = AssetId::new();
     let fast_id = AssetId::new();
-    let slow = make_translation_clip(slow_id, 0.0);
-    let fast = make_translation_clip(fast_id, 10.0);
-    let server = server_with_clips(&[slow, fast]);
+    let slow = make_translation_clip(AssetId::NIL, 0.0);
+    let fast = make_translation_clip(AssetId::NIL, 10.0);
+    let server = server_with_clips(&[(slow_id, slow), (fast_id, fast)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
@@ -445,12 +445,12 @@ fn test_evaluate_single_entity_blend_space_1d_samples_and_blends() {
                 entries: vec![
                     crate::graph::node::BlendEntry1D {
                         position: 0.0,
-                        clip_id: slow_id,
+                        clip: (slow_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry1D {
                         position: 1.0,
-                        clip_id: fast_id,
+                        clip: (fast_id).into(),
                         cursor_offset: 4,
                     },
                 ],

@@ -183,16 +183,17 @@ impl EditorSession {
     /// complete before any current state is mutated.
     pub fn preflight_project_replacement(&self) -> Result<(), ProjectReplacementError> {
         if self.play_session_state().is_active() || self.play_backend_active() {
-            Err(ProjectReplacementError::ActivePlay)
-        } else if self.package_refresh_recovery_pending() {
-            Err(ProjectReplacementError::PackageRefreshRecoveryPending)
-        } else if let Some(unsaved) = self.unsaved_preview() {
-            Err(ProjectReplacementError::UnsavedPreview {
-                title: unsaved.prompt.title,
-            })
-        } else {
-            Ok(())
+            return Err(ProjectReplacementError::ActivePlay);
         }
+        if self.package_refresh_recovery_pending() {
+            return Err(ProjectReplacementError::PackageRefreshRecoveryPending);
+        }
+        if let Some(unsaved) = self.unsaved_preview() {
+            return Err(ProjectReplacementError::UnsavedPreview {
+                title: unsaved.prompt.title,
+            });
+        }
+        Ok(())
     }
 
     pub fn replace_project(
@@ -565,10 +566,11 @@ impl EditorSession {
         // What it shows from files the session does not own comes as read,
         // so a build from facts it already has touches no disk.
         files.fill(&mut snapshot);
+        // Before the views: a preview can supply the panel one of them reads.
+        self.project_previews(&mut snapshot);
         snapshot.log_panel = self.log_view.project(&snapshot);
         snapshot.animation_selection = self.animation_view.project(&snapshot);
         snapshot.timeline_selection = self.timeline_view.project(&snapshot);
-        self.project_previews(&mut snapshot);
         snapshot
     }
 

@@ -1,13 +1,16 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::{ExecutionPlacement, Phase, ScheduleNodeKey};
 use acacia_loader::AssetServer;
 use acacia_reflect::RemovalPolicy;
 
 use crate::clip::AnimationClipLoader3D;
+use crate::clip_source::{ClipStreamingBudget, ClipStreamingStats};
 use crate::components::{
     Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment,
     TransformAnimationTarget3D,
 };
+use crate::debug::AnimatorDebug3D;
 use crate::graph::descriptor::AnimationGraphLoader;
 use crate::graph::node::MirrorMappingLoader;
 use crate::montage::MontageLoader;
@@ -17,12 +20,35 @@ use crate::motion_matching::database::MotionDatabaseLoader;
 use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::node_descriptors::register_animation_node_descriptors;
 use crate::pose::BoneMaskLoader;
+use crate::retarget::RetargetMapLoader;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::SkeletonLoader;
 use crate::skinning::{SkinLoader, SkinningData};
+use crate::socket::SocketAttachmentCache;
+use crate::systems::{
+    AnimationControllerOutputCache, AnimationEvaluationCache, AnimationEvaluationCadence,
+    AnimationFrameDemandCache, AnimationGraphSkeletonMismatchReports, animation_evaluate,
+    animation_transform_propagate, count_clip_segment_evictions, request_animation_frames,
+    root_motion_apply,
+};
 use crate::tags::AnimationTagEvent;
 
 pub struct AnimationRuntimePlugin;
+
+/// Teach `server` to load every asset kind the animation runtime reads.
+pub fn register_animation_loaders(server: &mut AssetServer) {
+    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(crate::clip::streaming::ClipSegmentLoader);
+    server.register_loader(AnimationGraphLoader);
+    server.register_loader(SkeletonLoader);
+    server.register_loader(SkinLoader);
+    server.register_loader(MontageLoader);
+    server.register_loader(MirrorMappingLoader);
+    server.register_loader(MotionDatabaseLoader);
+    server.register_loader(BoneMaskLoader);
+    server.register_loader(RetargetMapLoader);
+    server.register_loader(MorphTargetLoader);
+}
 
 impl Plugin for AnimationRuntimePlugin {
     fn build(&self, app: &mut App) {
@@ -66,6 +92,10 @@ impl Plugin for AnimationRuntimePlugin {
             .register_component::<MorphTargetRef>("MorphTargetRef");
         app.world
             .register_component::<RagdollMapping>("RagdollMapping");
+        app.world
+            .register_component::<crate::ragdoll::RagdollControl>("RagdollControl");
+        app.world
+            .register_component::<AnimatorDebug3D>("AnimatorDebug3D");
 
         if let Some(registry) = app
             .world
@@ -77,18 +107,7 @@ impl Plugin for AnimationRuntimePlugin {
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
-        {
-            let server = app.world.resource_mut::<AssetServer>();
-            server.register_loader(AnimationClipLoader3D);
-            server.register_loader(AnimationGraphLoader);
-            server.register_loader(SkeletonLoader);
-            server.register_loader(SkinLoader);
-            server.register_loader(MontageLoader);
-            server.register_loader(MirrorMappingLoader);
-            server.register_loader(MotionDatabaseLoader);
-            server.register_loader(BoneMaskLoader);
-            server.register_loader(MorphTargetLoader);
-        }
+        register_animation_loaders(app.world.resource_mut::<AssetServer>());
 
         app.add_event::<AnimationTagEvent>();
         if app.world.get_resource::<MotionMatchLodConfig>().is_none() {
@@ -101,5 +120,137 @@ impl Plugin for AnimationRuntimePlugin {
         {
             app.add_resource(MotionMatchAsyncQueries::default());
         }
+        add_default_resource::<SocketAttachmentCache>(app);
+        add_default_resource::<acacia_app::Time>(app);
+        add_default_resource::<acacia_app::FrameDemand>(app);
+        add_default_resource::<AnimationControllerOutputCache>(app);
+        add_default_resource::<AnimationEvaluationCache>(app);
+        add_default_resource::<AnimationEvaluationCadence>(app);
+        add_default_resource::<AnimationFrameDemandCache>(app);
+        add_default_resource::<AnimationGraphSkeletonMismatchReports>(app);
+        add_default_resource::<ClipStreamingBudget>(app);
+        add_default_resource::<ClipStreamingStats>(app);
+
+        #[cfg(feature = "runtime-render")]
+        install_view_lod(app);
+        install_simulation::<false>(app, Phase::LateUpdate);
+        install_simulation::<true>(app, Phase::FixedUpdate);
+        #[cfg(feature = "physics")]
+        install_physics_coupling(app);
+        app.schedule.upsert_system(
+            Phase::LateUpdate,
+            animation_key(4),
+            "AnimationFrameDemand",
+            ExecutionPlacement::AnyWorker,
+            request_animation_frames,
+        );
+        app.schedule.configure_set_order(
+            Phase::LateUpdate,
+            "AnimationTransformPropagate",
+            "AnimationFrameDemand",
+        );
+        app.schedule.upsert_system(
+            Phase::EarlyUpdate,
+            animation_key(9),
+            "AnimationClipEvictions",
+            ExecutionPlacement::AnyWorker,
+            count_clip_segment_evictions,
+        );
+        app.schedule.configure_set_order(
+            Phase::FixedUpdate,
+            "AnimationTransformPropagate",
+            "PhysicsSync3D",
+        );
     }
+}
+
+fn add_default_resource<R: acacia_core::Resource + Default>(app: &mut App) {
+    if app.world.get_resource::<R>().is_none() {
+        app.add_resource(R::default());
+    }
+}
+
+pub(crate) fn animation_key(value: u64) -> ScheduleNodeKey {
+    ScheduleNodeKey::new(0x4143_414e_494d_3344, value)
+}
+
+/// Early update runs once per frame, before the fixed ticks and the frame
+/// clock's evaluation, so both clocks see one level per frame.
+#[cfg(feature = "runtime-render")]
+fn install_view_lod(app: &mut App) {
+    add_default_resource::<crate::systems::AnimationViewLodVotes>(app);
+    app.schedule.upsert_system(
+        Phase::EarlyUpdate,
+        animation_key(8),
+        "AnimationViewLod",
+        ExecutionPlacement::AnyWorker,
+        crate::systems::select_animation_view_lod,
+    );
+}
+
+#[cfg(feature = "physics")]
+fn install_physics_coupling(app: &mut App) {
+    add_default_resource::<crate::systems::AnimationPhysicsCache>(app);
+    app.schedule.upsert_exclusive_system(
+        Phase::FixedUpdate,
+        animation_key(7),
+        "AnimationRagdollPrepare",
+        crate::systems::animation_prepare_ragdolls,
+    );
+    app.schedule.upsert_system(
+        Phase::FixedUpdate,
+        animation_key(5),
+        "AnimationPhysicsDrive",
+        ExecutionPlacement::AnyWorker,
+        crate::systems::animation_drive_physics,
+    );
+    app.schedule.upsert_system(
+        Phase::FixedUpdate,
+        animation_key(6),
+        "AnimationPhysicsBlend",
+        ExecutionPlacement::AnyWorker,
+        crate::systems::animation_blend_physics,
+    );
+    for (before, after) in [
+        ("AnimationRagdollPrepare", "AnimEvaluate"),
+        ("AnimationRagdollPrepare", "PhysicsSync3D"),
+        ("AnimationTransformPropagate", "AnimationPhysicsDrive"),
+        ("PhysicsSync3D", "AnimationPhysicsDrive"),
+        ("AnimationPhysicsDrive", "PhysicsStep3D"),
+        ("PhysicsWriteback3D", "AnimationPhysicsBlend"),
+        ("AnimationPhysicsDrive", "AnimationPhysicsBlend"),
+        ("AnimationPhysicsBlend", "ScriptCollisionEvents3D"),
+        ("AnimationPhysicsBlend", "PhysicsPublishEvents3D"),
+    ] {
+        app.schedule
+            .configure_set_order(Phase::FixedUpdate, before, after);
+    }
+}
+
+fn install_simulation<const FIXED: bool>(app: &mut App, phase: Phase) {
+    app.schedule.upsert_system(
+        phase,
+        animation_key(1),
+        "AnimEvaluate",
+        ExecutionPlacement::AnyWorker,
+        animation_evaluate::<FIXED>,
+    );
+    app.schedule.upsert_system(
+        phase,
+        animation_key(2),
+        "RootMotionApply",
+        ExecutionPlacement::AnyWorker,
+        root_motion_apply::<FIXED>,
+    );
+    app.schedule.upsert_system(
+        phase,
+        animation_key(3),
+        "AnimationTransformPropagate",
+        ExecutionPlacement::AnyWorker,
+        animation_transform_propagate,
+    );
+    app.schedule
+        .configure_set_order(phase, "AnimEvaluate", "RootMotionApply");
+    app.schedule
+        .configure_set_order(phase, "RootMotionApply", "AnimationTransformPropagate");
 }

@@ -15,6 +15,7 @@ pub struct AnimationEvalTargets<'a> {
 }
 
 struct AnimationRuntimeInputs<'a, 'w> {
+    skeleton_id: AssetId,
     physics_world: Option<&'a PhysicsWorld3D>,
     entity_global: Option<Mat4>,
     tag_events: Option<&'a mut EventWriter<'w, AnimationTagEvent>>,
@@ -22,6 +23,12 @@ struct AnimationRuntimeInputs<'a, 'w> {
     motion_match_lod_config: Option<&'a MotionMatchLodConfig>,
     motion_match_async_queries: Option<&'a MotionMatchAsyncQueries>,
     scratch: &'a mut AnimationEntityEvaluationScratch,
+    /// The evaluation pass's prefetches and the shared graph being evaluated.
+    prefetch: Option<(
+        &'a mut crate::clip_source::ClipPrefetch,
+        &'a Arc<AnimationGraph>,
+    )>,
+    debug: Option<&'a mut AnimatorDebug3D>,
 }
 
 type AnimationEvaluateItem<'a> = (
@@ -33,6 +40,8 @@ type AnimationEvaluateItem<'a> = (
     Option<&'a mut MorphWeights>,
     Option<&'a GlobalTransform3D>,
     Option<&'a mut RootMotionDelta>,
+    Option<&'a crate::ragdoll::RagdollMapping>,
+    Option<&'a mut AnimatorDebug3D>,
 );
 
 type AnimationControllerItem<'a> = (
@@ -68,14 +77,17 @@ pub struct AnimationControllerOutputCache {
 
 impl acacia_core::Resource for AnimationControllerOutputCache {}
 
+#[cfg(feature = "runtime-render")]
 #[derive(Default)]
 pub struct SkinnedMorphSyncCache {
     entries: HashMap<Entity, SkinnedMorphSyncState>,
     seen: HashSet<Entity>,
 }
 
+#[cfg(feature = "runtime-render")]
 impl acacia_core::Resource for SkinnedMorphSyncCache {}
 
+#[cfg(feature = "runtime-render")]
 struct SkinnedMorphSyncState {
     morph_identity: usize,
     weights: Vec<(String, f32)>,
@@ -96,159 +108,24 @@ impl AnimationGraphSkeletonMismatchReports {
 
 impl acacia_core::Resource for AnimationGraphSkeletonMismatchReports {}
 
-struct AnimationEntityEvaluationScratch {
-    arena: PoseArena,
-    model_space: Vec<Mat4>,
-    active_montages: HashMap<String, ActiveMontageSample>,
-    finished_montage_slots: Vec<String>,
-    sampled_assets: Vec<(Arc<AnimationClip3D>, f32, f32)>,
-    combined_morph_weights: HashMap<String, f32>,
-    last_seen_frame: u64,
-    graph_identity: usize,
-    skeleton_identity: usize,
-    parameter_revision: u64,
-    speed_bits: u32,
-    lod_level: u8,
-    has_evaluated: bool,
-    settled: bool,
-    graph_is_continuous: bool,
-}
-
-impl Default for AnimationEntityEvaluationScratch {
-    fn default() -> Self {
-        Self {
-            arena: PoseArena::new(0, 0),
-            model_space: Vec::new(),
-            active_montages: HashMap::new(),
-            finished_montage_slots: Vec::new(),
-            sampled_assets: Vec::new(),
-            combined_morph_weights: HashMap::new(),
-            last_seen_frame: 0,
-            graph_identity: 0,
-            skeleton_identity: 0,
-            parameter_revision: 0,
-            speed_bits: 0,
-            lod_level: 0,
-            has_evaluated: false,
-            settled: false,
-            graph_is_continuous: false,
-        }
-    }
-}
-
-impl AnimationEntityEvaluationScratch {
-    fn needs_evaluation(
-        &self,
-        skeleton: &Skeleton,
-        graph: &AnimationGraph,
-        animator: &Animator3D,
-    ) -> bool {
-        let graph_identity = std::ptr::from_ref(graph).addr();
-        let graph_is_continuous = if graph_identity == self.graph_identity {
-            self.graph_is_continuous
-        } else {
-            graph_requires_continuous_evaluation(graph)
-        };
-        !self.has_evaluated
-            || !self.settled
-            || graph_is_continuous
-            || !animator.montage_instances().is_empty()
-            || graph_identity != self.graph_identity
-            || std::ptr::from_ref(skeleton).addr() != self.skeleton_identity
-            || animator.parameters.revision() != self.parameter_revision
-            || animator.speed.to_bits() != self.speed_bits
-            || animator.lod_level != self.lod_level
-    }
-
-    fn finish_evaluation(
-        &mut self,
-        skeleton: &Skeleton,
-        graph: &AnimationGraph,
-        animator: &Animator3D,
-        pose_changed: bool,
-    ) {
-        self.graph_identity = std::ptr::from_ref(graph).addr();
-        self.skeleton_identity = std::ptr::from_ref(skeleton).addr();
-        self.graph_is_continuous = graph_requires_continuous_evaluation(graph);
-        self.parameter_revision = animator.parameters.revision();
-        self.speed_bits = animator.speed.to_bits();
-        self.lod_level = animator.lod_level;
-        self.has_evaluated = true;
-        self.settled = !pose_changed;
-    }
-
-    fn finish_without_evaluation(
-        &mut self,
-        skeleton: &Skeleton,
-        graph: Option<&AnimationGraph>,
-        animator: &Animator3D,
-        pose_changed: bool,
-    ) {
-        self.graph_identity = graph.map_or(0, |graph| std::ptr::from_ref(graph).addr());
-        self.skeleton_identity = std::ptr::from_ref(skeleton).addr();
-        self.graph_is_continuous = false;
-        self.parameter_revision = animator.parameters.revision();
-        self.speed_bits = animator.speed.to_bits();
-        self.lod_level = animator.lod_level;
-        self.has_evaluated = true;
-        self.settled = !pose_changed;
-    }
-}
-
-fn graph_requires_continuous_evaluation(graph: &AnimationGraph) -> bool {
-    graph.nodes.iter().any(|node| {
-        matches!(
-            node,
-            crate::graph::node::GraphNode::SampleClip { .. }
-                | crate::graph::node::GraphNode::BlendSpace1D { .. }
-                | crate::graph::node::GraphNode::BlendSpace2D { .. }
-                | crate::graph::node::GraphNode::StateMachine { .. }
-                | crate::graph::node::GraphNode::MotionMatch { .. }
-                | crate::graph::node::GraphNode::FootPlacement { .. }
-        )
-    })
-}
-
-#[derive(Default)]
-pub struct AnimationEvaluationCache {
-    entries: HashMap<Entity, AnimationEntityEvaluationScratch>,
-    frame: u64,
-}
-
-impl AnimationEvaluationCache {
-    fn begin_frame(&mut self) -> u64 {
-        self.frame = self.frame.wrapping_add(1).max(1);
-        self.frame
-    }
-
-    fn get(&mut self, entity: Entity, frame: u64) -> &mut AnimationEntityEvaluationScratch {
-        let scratch = self.entries.entry(entity).or_default();
-        scratch.last_seen_frame = frame;
-        scratch
-    }
-
-    fn finish_frame(&mut self, frame: u64) {
-        self.entries
-            .retain(|_, scratch| scratch.last_seen_frame == frame);
-    }
-}
-
-impl acacia_core::Resource for AnimationEvaluationCache {}
-
 type RootMotionApplyItem<'a> = (
     Entity,
     &'a Animator3D,
-    &'a RootMotionDelta,
+    &'a mut RootMotionDelta,
     Option<&'a mut LocalTransform3D>,
     Option<&'a mut GlobalTransform3D>,
+    Option<&'a crate::ragdoll::RagdollControl>,
 );
 
 type SocketSourceItem<'a> = (Entity, &'a SkeletonRef, &'a PoseOutput);
+#[cfg(feature = "runtime-render")]
 type SkinnedMeshSyncItem<'a> = (
+    Entity,
     &'a mut SkinRef,
     &'a SkinningData,
     &'a mut SkinnedMeshRenderer3D,
 );
+#[cfg(feature = "runtime-render")]
 type MorphTargetSyncItem<'a> = (
     Entity,
     &'a mut MorphTargetRef,
@@ -298,9 +175,10 @@ struct SocketSourceTransformSnapshot {
 #[derive(Clone)]
 struct AnimationControllerSnapshot {
     pose: Vec<BoneTransform>,
-    morph_weights: Option<Vec<(String, f32)>>,
+    morph_weights: Option<MorphWeights>,
     skinning_matrices: Option<Vec<Mat4>>,
     import_scale: f32,
+    model_space: Vec<Mat4>,
 }
 
 // ---------------------------------------------------------------------------
@@ -353,13 +231,14 @@ pub fn evaluate_single_entity_with_outputs(
 ) {
     let mut scratch = AnimationEntityEvaluationScratch::default();
     evaluate_single_entity_with_runtime(
-        skeleton,
+        &Arc::new(skeleton.clone()),
         graph,
         animator,
         targets,
         options,
         entity,
         AnimationRuntimeInputs {
+            skeleton_id: graph.skeleton_id,
             physics_world: None,
             entity_global: None,
             tag_events: None,
@@ -367,12 +246,48 @@ pub fn evaluate_single_entity_with_outputs(
             motion_match_lod_config: None,
             motion_match_async_queries: None,
             scratch: &mut scratch,
+            prefetch: None,
+            debug: None,
+        },
+    );
+}
+
+/// [`evaluate_single_entity_with_outputs`] for an inspector: `debug` records
+/// what the evaluation read, ran and sampled.
+pub fn evaluate_single_entity_recorded(
+    skeleton: &Arc<Skeleton>,
+    graph: &AnimationGraph,
+    animator: &mut Animator3D,
+    targets: AnimationEvalTargets<'_>,
+    options: AnimationEvalOptions<'_>,
+    entity: Entity,
+    debug: &mut AnimatorDebug3D,
+) {
+    let mut scratch = AnimationEntityEvaluationScratch::default();
+    evaluate_single_entity_with_runtime(
+        skeleton,
+        graph,
+        animator,
+        targets,
+        options,
+        entity,
+        AnimationRuntimeInputs {
+            skeleton_id: graph.skeleton_id,
+            physics_world: None,
+            entity_global: None,
+            tag_events: None,
+            motion_match_lod_level: 0,
+            motion_match_lod_config: None,
+            motion_match_async_queries: None,
+            scratch: &mut scratch,
+            prefetch: None,
+            debug: Some(debug),
         },
     );
 }
 
 fn evaluate_single_entity_with_runtime(
-    skeleton: &Skeleton,
+    shared_skeleton: &Arc<Skeleton>,
     graph: &AnimationGraph,
     animator: &mut Animator3D,
     targets: AnimationEvalTargets<'_>,
@@ -380,7 +295,9 @@ fn evaluate_single_entity_with_runtime(
     entity: Entity,
     runtime: AnimationRuntimeInputs<'_, '_>,
 ) {
+    let skeleton: &Skeleton = shared_skeleton;
     let AnimationRuntimeInputs {
+        skeleton_id,
         physics_world,
         entity_global,
         tag_events,
@@ -388,8 +305,29 @@ fn evaluate_single_entity_with_runtime(
         motion_match_lod_config,
         motion_match_async_queries,
         scratch,
+        mut prefetch,
+        mut debug,
     } = runtime;
-    let bone_count = skeleton.bone_count;
+    scratch.bind_unshared(options.asset_server, skeleton_id, skeleton, graph, animator);
+    let lod = match scratch.prepare_lod(skeleton, graph, animator) {
+        Ok(lod) => lod,
+        Err(error) => {
+            let message = error.to_string();
+            if scratch.reported_sampling_errors.insert(message.clone()) {
+                tracing::error!(?entity, "animation bone LOD failed: {message}");
+            }
+            write_rest_pose(skeleton, targets.pose_output, targets.skinning, scratch);
+            if let Some(weights) = targets.morph_weights {
+                weights.weights.clear();
+            }
+            if let Some(delta) = targets.root_motion {
+                *delta = RootMotionDelta::default();
+            }
+            return;
+        }
+    };
+    let evaluation_skeleton = lod.as_ref().map_or(skeleton, |lod| lod.skeleton());
+    let bone_count = evaluation_skeleton.bone_count;
     let max_slots = if graph.max_concurrent_poses > 0 {
         graph.max_concurrent_poses
     } else {
@@ -401,17 +339,41 @@ fn evaluate_single_entity_with_runtime(
         .ensure_capacity_and_reset(max_slots, bone_count);
 
     let effective_dt = options.dt * animator.speed;
-    collect_active_montage_samples(
-        animator,
-        options.asset_server,
-        effective_dt,
-        &mut scratch.active_montages,
-        &mut scratch.finished_montage_slots,
-    );
+    for samples in scratch.active_montages.values_mut() {
+        samples.clear();
+    }
+    if let Some(server) = options.asset_server {
+        animator.advance_montages(
+            effective_dt,
+            |montage_id| montage_asset_state(server, montage_id),
+            &mut scratch.active_montages,
+            &mut scratch.ended_montages,
+        );
+    }
+    let mut travel_scale = 0.0;
+    if let (Some((prefetch, shared_graph)), Some(server)) = (&mut prefetch, options.asset_server) {
+        prefetch.enter(shared_graph, animator.montage_instances(), server);
+        if options.dt > 0.0 {
+            travel_scale = prefetch.lookahead() / options.dt;
+        }
+    }
+    if let Some(debug) = debug.as_deref_mut()
+        && (animator.restore_revision != scratch.restore_revision
+            || scratch.graph_identity != std::ptr::from_ref(graph).addr())
+    {
+        debug.forget_motion_matches();
+    }
 
     let ctx = EvalContext {
+        sampling: crate::clip_source::ClipSamplingContext::new(
+            skeleton_id,
+            std::mem::take(&mut scratch.clip_sampling),
+        )
+        .with_skeleton(Arc::clone(shared_skeleton))
+        .with_lod(lod.clone())
+        .with_travel(travel_scale),
         delta_time: effective_dt,
-        skeleton,
+        skeleton: evaluation_skeleton,
         asset_server: options.asset_server,
         physics_world,
         entity_global,
@@ -420,31 +382,67 @@ fn evaluate_single_entity_with_runtime(
         motion_match_lod_level,
         motion_match_async_queries,
         entity,
+        frames_elapsed: scratch.cadence.frames_elapsed(),
     };
 
     // Evaluate the graph. The output slot index tells us where the final pose
     // landed in the arena.
-    let eval_result = evaluate_detailed_with_instance(
+    let eval_result = evaluate_recorded_with_instance(
         &graph.nodes,
         &mut animator.graph_instance,
         &animator.parameters,
         &mut scratch.arena,
         &ctx,
+        debug.as_deref_mut(),
     );
+    animator.settle_play_channels(&graph.nodes);
 
+    if let (Some((prefetch, _)), Some(server)) = (prefetch, options.asset_server) {
+        ctx.sampling.prefetch(prefetch, server);
+    }
+    scratch.clip_sampling = ctx.sampling.into_scratch();
+    let mut current_errors = HashSet::new();
+    for diagnostic in &eval_result.diagnostics {
+        if matches!(diagnostic.error, crate::ClipSampleError::Unavailable { .. }) {
+            continue;
+        }
+        let message = diagnostic.to_string();
+        if !scratch.reported_sampling_errors.contains(&message) {
+            let graph = animator.graph_instance.graph_id();
+            if matches!(
+                diagnostic.error,
+                crate::ClipSampleError::SegmentPending { .. }
+            ) {
+                tracing::debug!(?entity, %graph, "animation pose waits for streaming: {message}");
+            } else {
+                tracing::error!(?entity, %graph, "animation sampling failed: {message}");
+            }
+        }
+        current_errors.insert(message);
+    }
+    scratch.reported_sampling_errors = current_errors;
+
+    let tag_events = if std::mem::take(&mut animator.graph_instance.runtime.silence_tags) {
+        None
+    } else {
+        tag_events
+    };
     emit_sampled_clip_tag_events(
         animator,
         entity,
         &eval_result.sampled_clips,
+        &scratch.active_montages,
         options.asset_server,
         tag_events,
         &mut scratch.sampled_assets,
+        &mut scratch.sampled_sections,
     );
     apply_sampled_clip_morph_tracks(
         targets.morph_weights,
         &eval_result.sampled_clips,
         options.asset_server,
         &mut scratch.combined_morph_weights,
+        &mut scratch.clip_sampling.streams,
     );
 
     if let Some(root_motion) = targets.root_motion {
@@ -454,13 +452,14 @@ fn evaluate_single_entity_with_runtime(
     // Copy the output pose to PoseOutput.
     let pose_changed = if let Some(slot_idx) = eval_result.output_slot {
         let result = scratch.arena.slot(slot_idx);
-        let len = targets
-            .pose_output
-            .local_transforms
-            .len()
-            .min(result.transforms.len());
-        let changed = targets.pose_output.local_transforms[..len] != result.transforms[..len];
-        targets.pose_output.local_transforms[..len].copy_from_slice(&result.transforms[..len]);
+        let result = if let Some(lod) = &lod {
+            lod.expand(&result.transforms, &mut scratch.expanded_pose);
+            &scratch.expanded_pose
+        } else {
+            &result.transforms
+        };
+        let changed = targets.pose_output.local_transforms != *result;
+        targets.pose_output.local_transforms.clone_from(result);
         changed
     } else {
         // No output node in the graph -- fall back to the skeleton rest pose.
@@ -479,14 +478,29 @@ fn evaluate_single_entity_with_runtime(
         || !scratch.has_evaluated
         || targets.skinning.matrices.len() != skeleton.bone_count as usize
     {
-        compute_skinning_matrices_into(
-            skeleton,
-            &targets.pose_output.local_transforms,
-            &mut scratch.model_space,
-            &mut targets.skinning.matrices,
-        );
+        if let (Some(lod), Some(slot)) = (&lod, eval_result.output_slot) {
+            lod.skinning_matrices_into(
+                &scratch.arena.slot(slot).transforms,
+                &mut scratch.model_space,
+                &mut targets.skinning.matrices,
+            );
+        } else {
+            compute_skinning_matrices_into(
+                skeleton,
+                &targets.pose_output.local_transforms,
+                &mut scratch.model_space,
+                &mut targets.skinning.matrices,
+            );
+        }
     }
 
+    if let Some(debug) = debug {
+        debug.record_evaluation(
+            animator.graph_instance.graph_id(),
+            &animator.parameters,
+            &eval_result.sampled_clips,
+        );
+    }
     // Reset triggers so they only fire for one evaluation frame.
     animator.parameters.reset_triggers();
     scratch.finish_evaluation(skeleton, graph, animator, pose_changed);

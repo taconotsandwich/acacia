@@ -1,11 +1,60 @@
 use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession, project};
 
+#[path = "animation/clip_preview.rs"]
+mod clip_preview;
+#[cfg(feature = "editor-package-acacia-graph")]
+#[path = "animation/ik.rs"]
+mod ik;
+#[cfg(feature = "editor-package-acacia-graph")]
+#[path = "animation/inspection.rs"]
+mod inspection;
+#[path = "animation/keys.rs"]
+mod keys;
+#[path = "animation/montage.rs"]
+mod montage;
+#[path = "animation/motion_database.rs"]
+mod motion_database;
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-graph"
+))]
+#[path = "animation/pose_layers.rs"]
+mod pose_layers;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "animation/pose_preview.rs"]
+mod pose_preview;
+#[cfg(feature = "editor-package-acacia-graph")]
+#[path = "animation/preview.rs"]
+mod preview;
+#[path = "animation/retarget.rs"]
+mod retarget;
+#[path = "animation/sprite_frames.rs"]
+mod sprite_frames;
+#[cfg(all(
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-graph"
+))]
+#[path = "animation/sprite_inspection.rs"]
+mod sprite_inspection;
+#[cfg(feature = "editor-package-acacia-animation2d")]
+#[path = "animation/sprite_preview.rs"]
+mod sprite_preview;
+
+#[cfg(feature = "editor-package-acacia-graph")]
+pub use inspection::{
+    AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,
+    InspectedSprite,
+};
+
 impl EditorSession {
     pub fn select_animation_key(
         &mut self,
         index: usize,
     ) -> crate::presentation::animation::AnimationSelection {
         let selection = self.animation_view.select(&self.snapshot(), index);
+        self.seek_clip_preview(selection.playhead);
+        #[cfg(feature = "editor-package-acacia-animation2d")]
+        self.hold_animation_preview_at(selection.playhead);
         self.publish_snapshot();
         selection
     }
@@ -15,6 +64,9 @@ impl EditorSession {
         time: f32,
     ) -> crate::presentation::animation::AnimationSelection {
         let selection = self.animation_view.scrub(&self.snapshot(), time);
+        self.seek_clip_preview(selection.playhead);
+        #[cfg(feature = "editor-package-acacia-animation2d")]
+        self.hold_animation_preview_at(selection.playhead);
         self.publish_snapshot();
         selection
     }
@@ -30,8 +82,8 @@ impl EditorSession {
             return animation_edit_rejected();
         };
         match view.clip_kind.as_str() {
-            "acacia.animation2d.animationclip2d" => {
-                self.animation_clip2d_set_sample_rate(&view.asset_id, value)
+            "acacia.animation2d.spriteanimationclip" => {
+                self.sprite_animation_clip_set_sample_rate(&view.asset_id, value)
             }
             "acacia.animation3d.animationclip3d" => {
                 self.animation_clip3d_set_sample_rate(&view.asset_id, value)
@@ -53,7 +105,7 @@ impl EditorSession {
         ) else {
             return animation_edit_rejected();
         };
-        self.animation_clip2d_set_key_duration(&view.asset_id, key.index, value)
+        self.sprite_animation_clip_set_key_duration(&view.asset_id, key.index, value)
     }
 
     /// Create an empty animation-clip asset for inspection in the Animation window.
@@ -127,13 +179,13 @@ impl EditorSession {
         }
     }
 
-    pub fn animation_clip2d_set_sample_rate(
+    pub fn sprite_animation_clip_set_sample_rate(
         &mut self,
         asset_id: &str,
         sample_rate: &str,
     ) -> EditorCommandResult {
         let outcome = self.project_import_service().and_then(|service| {
-            project::animation_clip2d_set_sample_rate(
+            project::sprite_animation_clip_set_sample_rate(
                 &service,
                 &mut self.workspace.state,
                 asset_id,
@@ -159,14 +211,14 @@ impl EditorSession {
         self.commit_animation_edit(outcome, "Set animation sample rate failed")
     }
 
-    pub fn animation_clip2d_set_key_duration(
+    pub fn sprite_animation_clip_set_key_duration(
         &mut self,
         asset_id: &str,
         key_index: usize,
         duration: &str,
     ) -> EditorCommandResult {
         let outcome = self.project_import_service().and_then(|service| {
-            project::animation_clip2d_set_key_duration(
+            project::sprite_animation_clip_set_key_duration(
                 &service,
                 &mut self.workspace.state,
                 asset_id,

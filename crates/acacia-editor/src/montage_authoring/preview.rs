@@ -1,0 +1,327 @@
+use std::sync::Arc;
+
+use acacia_animation3d::clip::AnimationClipLoader3D;
+use acacia_animation3d::clip::streaming::ClipSegmentLoader;
+use acacia_animation3d::components::{Animator3D, PoseOutput};
+use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
+use acacia_animation3d::montage::{Montage, MontageInstance, MontageLoader, MontagePlayOptions};
+use acacia_animation3d::retarget::RetargetMapLoader;
+use acacia_animation3d::skeleton::SkeletonLoader;
+use acacia_animation3d::systems::{AnimationEvalOptions, evaluate_single_entity};
+use acacia_animation3d::{ParameterLayout, Skeleton, SkinningData};
+use acacia_core::AssetId;
+use acacia_core::playback::{PlaybackHandle, PlaybackStop};
+use acacia_ecs::Entity;
+use acacia_loader::AssetServer;
+
+use super::{MontageAuthoringError, MontagePhase, PlaybackContribution, PlaybackResult};
+use crate::retarget_authoring::{RetargetPoseFrame, RetargetPosePreview, pose_frame};
+
+/// The preview's fixed update, so the same requests always land on the same pose.
+const STEP: f32 = 1.0 / 60.0;
+
+/// What a preview asks the playback to do at the time it is asked.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MontagePreviewAction {
+    /// Play the montage again, under its authored interruption policy.
+    Interrupt,
+    Stop(PlaybackStop),
+    JumpTo(String),
+    QueueNext {
+        from: String,
+        to: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MontagePreviewRequest {
+    pub time: f32,
+    pub action: MontagePreviewAction,
+}
+
+/// One playback as the runtime has it at the preview's time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MontagePreviewPlayback {
+    pub section: String,
+    /// The section the runtime's links play after this one.
+    pub queued: Option<String>,
+    pub cursor: f32,
+    pub weight: f32,
+    pub phase: MontagePhase,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MontagePreviewSnapshot {
+    pub time: f32,
+    pub duration: f32,
+    /// Changes with every replay, unlike the revision of the draft.
+    pub revision: u64,
+    pub active: Option<MontagePreviewPlayback>,
+    pub outgoing: Vec<MontagePreviewPlayback>,
+    pub result: PlaybackResult,
+    pub contribution: PlaybackContribution,
+    /// How many interruptions the authored policy has refused by this time.
+    pub refused: usize,
+    pub requests: Vec<MontagePreviewRequest>,
+    pub pose: Result<RetargetPosePreview, String>,
+}
+
+/// A loader set for one preview: its assets come from the import store by id,
+/// never from the running game's server.
+pub(crate) fn preview_server() -> AssetServer {
+    let mut server = AssetServer::new();
+    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(ClipSegmentLoader);
+    server.register_loader(MontageLoader);
+    server.register_loader(RetargetMapLoader);
+    server.register_loader(SkeletonLoader);
+    server
+}
+
+/// Runs a compiled draft through the runtime's own evaluation on a private
+/// animator, so no world, no tag event and no running playback is touched.
+pub struct MontagePlayer {
+    server: AssetServer,
+    montage: Arc<Montage>,
+    montage_id: AssetId,
+    skeleton: Skeleton,
+    rest: RetargetPoseFrame,
+    graph: AnimationGraph,
+    natural_duration: f32,
+    animator: Animator3D,
+    handle: PlaybackHandle,
+    refused: usize,
+    pose_output: PoseOutput,
+    skinning: SkinningData,
+}
+
+impl std::fmt::Debug for MontagePlayer {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MontagePlayer")
+            .field("montage_id", &self.montage_id)
+            .field("slot", &self.montage.slot)
+            .finish_non_exhaustive()
+    }
+}
+
+impl MontagePlayer {
+    /// `server` already holds the clips, retarget maps and source skeletons the
+    /// montage names.
+    pub fn new(
+        server: AssetServer,
+        montage: Montage,
+        skeleton_id: AssetId,
+        skeleton: Skeleton,
+    ) -> Result<Self, MontageAuthoringError> {
+        let source_error = |error: String| MontageAuthoringError::Source(error);
+        let montage_id = AssetId::new();
+        let bytes = acacia_animation3d::asset_codec::encode(&montage)
+            .map_err(|error| source_error(error.to_string()))?;
+        server.load_from_bytes::<Montage>(montage_id, &bytes);
+        server.process_dependencies();
+        for section in &montage.sections {
+            section
+                .clip
+                .resolve(&server, skeleton_id)
+                .map_err(|error| source_error(format!("section {:?}: {error}", section.name)))?;
+        }
+        let graph = AnimationGraph {
+            skeleton_id,
+            nodes: vec![
+                GraphNode::RestPose { out: 0 },
+                GraphNode::MontageSlot {
+                    slot_name: montage.slot.clone(),
+                    source: 0,
+                    out: 1,
+                    mask: None,
+                },
+                GraphNode::Output { input: 1 },
+            ],
+            parameter_layout: ParameterLayout::default(),
+            clip_references: Vec::new(),
+            max_concurrent_poses: 2,
+            state_size: 0,
+            state_metadata: Vec::new(),
+        };
+        let rest = pose_frame(&skeleton, &skeleton.rest_pose)
+            .map_err(|error| source_error(error.to_string()))?;
+        let animator = Animator3D::new(AssetId::NIL, 0, &graph.parameter_layout);
+        let pose_output = PoseOutput::new(skeleton.bone_count);
+        Ok(Self {
+            natural_duration: natural_duration(&montage),
+            server,
+            montage: Arc::new(montage),
+            montage_id,
+            skeleton,
+            rest,
+            graph,
+            animator,
+            handle: PlaybackHandle::default(),
+            refused: 0,
+            pose_output,
+            skinning: SkinningData {
+                matrices: Vec::new(),
+            },
+        })
+    }
+
+    /// How far a preview with these requests can usefully scrub.
+    pub fn duration(&self, requests: &[MontagePreviewRequest]) -> f32 {
+        requests.last().map_or(0.0, |request| request.time) + self.natural_duration
+    }
+
+    /// Replay from the start, whatever was last shown: scrubbing back, or
+    /// reaching a time by another path, shows the same pose.
+    pub fn show(
+        &mut self,
+        time: f32,
+        requests: &[MontagePreviewRequest],
+        revision: u64,
+    ) -> MontagePreviewSnapshot {
+        let duration = self.duration(requests);
+        let time = if time.is_finite() {
+            time.clamp(0.0, duration)
+        } else {
+            0.0
+        };
+        self.animator = Animator3D::new(AssetId::NIL, 0, &self.graph.parameter_layout);
+        self.handle = self.play();
+        self.refused = 0;
+        let mut pending = requests.iter().peekable();
+        let mut now = 0.0;
+        loop {
+            while let Some(request) = pending.next_if(|request| request.time <= now) {
+                self.apply(&request.action);
+            }
+            let stop = pending
+                .peek()
+                .map_or(time, |request| request.time.min(time));
+            let left = stop - now;
+            let dt = left.min(STEP);
+            self.evaluate(dt);
+            now = if dt == left { stop } else { now + dt };
+            // A request made at this very moment still has to be heard.
+            if now >= time && pending.peek().is_none_or(|request| request.time > time) {
+                break;
+            }
+        }
+        let status = self.animator.playback_status(self.handle);
+        let describe = |instance: &MontageInstance| self.playback(instance);
+        MontagePreviewSnapshot {
+            time,
+            duration,
+            revision,
+            active: self
+                .animator
+                .montage_instances()
+                .get(&self.montage.slot)
+                .map(describe),
+            outgoing: self
+                .animator
+                .outgoing_montages()
+                .iter()
+                .map(|outgoing| describe(&outgoing.instance))
+                .collect(),
+            result: status.result,
+            contribution: status.contribution,
+            refused: self.refused,
+            requests: requests.to_vec(),
+            pose: pose_frame(&self.skeleton, &self.pose_output.local_transforms)
+                .map(|pose| RetargetPosePreview::from_frames(self.rest.clone(), pose))
+                .map_err(|error| error.to_string()),
+        }
+    }
+
+    fn play(&mut self) -> PlaybackHandle {
+        let montage = Arc::clone(&self.montage);
+        self.animator.play_montage(
+            &montage,
+            self.montage_id,
+            MontagePlayOptions::authored(&montage),
+        )
+    }
+
+    fn apply(&mut self, action: &MontagePreviewAction) {
+        let montage = Arc::clone(&self.montage);
+        match action {
+            MontagePreviewAction::Interrupt => {
+                let handle = self.play();
+                // A refused interruption leaves the running playback in charge.
+                if self.animator.playback_status(handle).result == PlaybackResult::Rejected {
+                    self.refused += 1;
+                } else {
+                    self.handle = handle;
+                }
+            }
+            MontagePreviewAction::Stop(stop) => self.animator.stop_playback(self.handle, *stop),
+            // A request a playback no longer answers does nothing, as in a game.
+            MontagePreviewAction::JumpTo(section) => {
+                let _ = self
+                    .animator
+                    .montage_jump_to_section(self.handle, &montage, section);
+            }
+            MontagePreviewAction::QueueNext { from, to } => {
+                let _ = self
+                    .animator
+                    .montage_set_next_section(self.handle, &montage, from, to);
+            }
+        }
+    }
+
+    fn evaluate(&mut self, dt: f32) {
+        evaluate_single_entity(
+            &self.skeleton,
+            &self.graph,
+            &mut self.animator,
+            &mut self.pose_output,
+            &mut self.skinning,
+            AnimationEvalOptions {
+                dt,
+                asset_server: Some(&self.server),
+            },
+            Entity::new(0, 1),
+        );
+    }
+
+    fn playback(&self, instance: &MontageInstance) -> MontagePreviewPlayback {
+        let name = |index: u16| {
+            self.montage
+                .sections
+                .get(usize::from(index))
+                .map_or_else(String::new, |section| section.name.clone())
+        };
+        MontagePreviewPlayback {
+            section: name(instance.current_section),
+            queued: instance
+                .section_links
+                .get(usize::from(instance.current_section))
+                .copied()
+                .flatten()
+                .map(name),
+            cursor: instance.cursor,
+            weight: instance.blend_weight,
+            phase: instance.phase,
+        }
+    }
+}
+
+/// From the entry along the authored links, once around if they repeat, then the
+/// fade out.
+fn natural_duration(montage: &Montage) -> f32 {
+    let mut visited = vec![false; montage.sections.len()];
+    let mut next = (!montage.sections.is_empty()).then_some(0);
+    let mut duration = montage.blend_out.duration;
+    while let Some(index) = next.filter(|index: &usize| !visited[*index]) {
+        visited[index] = true;
+        let section = &montage.sections[index];
+        duration += (section.clip_end - section.clip_start) / section.speed.abs();
+        next = section.next_section.as_ref().and_then(|name| {
+            montage
+                .sections
+                .iter()
+                .position(|section| section.name == *name)
+        });
+    }
+    duration
+}

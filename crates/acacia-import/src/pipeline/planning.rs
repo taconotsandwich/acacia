@@ -11,7 +11,7 @@ use super::failure::{FailingSource, action_failure, project_failure, source_fail
 use super::selection::expanded_source_paths;
 use super::{
     ImportBatchAction, ImportBatchProgress, ImportBatchProgressReporter, ImportPipeline,
-    PublishedImportGraph,
+    PublishedImportGraph, current_source_key,
 };
 
 mod batch_graph;
@@ -271,7 +271,7 @@ impl ImportPipeline {
     }
 
     fn current_prerequisite_sources(&self, candidates: &[Candidate]) -> BTreeSet<AssetKey> {
-        let published_graph = PublishedImportGraph::from_manifest(&self.manifest);
+        let published_graph = PublishedImportGraph::from_manifest(&self.manifest, &self.registry);
         let candidate_sources_by_id = candidates
             .iter()
             .map(|candidate| {
@@ -322,7 +322,7 @@ impl ImportPipeline {
                 }
                 if let Some(record) = self.manifest.record_for_output(dependency.asset_id()) {
                     retain_prerequisite_source(
-                        record.action.primary().source_key().clone(),
+                        current_source_key(record, &self.registry),
                         &candidate_sources,
                         &current_claim_owners,
                         &published_graph,

@@ -101,11 +101,12 @@ impl EditorSession {
                 return self.report_project_error("Asset delete failed", "assets", error);
             }
         };
+        let rows = self.previewed_asset_rows();
         match project::delete_project_asset_journaled(&service, &mut self.workspace.state, asset_id)
         {
             Ok(operation) => {
                 if operation.has_effect() {
-                    self.record_asset_operation(operation);
+                    self.record_asset_removal(operation, rows);
                 }
                 #[cfg(feature = "editor-package-acacia-graph")]
                 self.sync_graph_session_after_assets_changed();

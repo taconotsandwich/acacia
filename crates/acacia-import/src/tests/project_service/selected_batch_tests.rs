@@ -432,7 +432,7 @@ fn single_file_import_publishes_dependency_expansion_and_returns_requested_prima
                 .expect("root output"),
         )
         .unwrap(),
-        b"root:changed leaf"
+        b"root:middle:changed leaf"
     );
     assert_eq!(
         std::fs::read(

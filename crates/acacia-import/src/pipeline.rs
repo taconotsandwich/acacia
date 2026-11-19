@@ -50,7 +50,7 @@ pub use progress::{
     ImportBatchProgress,
 };
 pub(crate) use progress::{ImportBatchProgressReporter, ImportBatchRun};
-pub(crate) use published_graph::PublishedImportGraph;
+pub(crate) use published_graph::{PublishedImportGraph, current_source_key};
 
 pub(crate) struct ImportPipeline {
     registry: AssetRegistry,

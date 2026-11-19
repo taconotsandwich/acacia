@@ -138,6 +138,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-acl"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "proptest",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-animation-inspection"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-animation3d",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "linkme",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-animation2d"
 version = "0.1.0"
 dependencies = [
@@ -151,12 +177,14 @@ dependencies = [
  "glam 0.34.2",
  "serde",
  "toml",
+ "uuid",
 ]
 
 [[package]]
 name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
+ "acacia-acl",
  "acacia-api-desc",
  "acacia-app",
  "acacia-binary",
@@ -825,6 +853,7 @@ dependencies = [
 name = "acacia-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-api-manifest",
@@ -1237,6 +1266,7 @@ version = "0.1.0"
 name = "acacia-editor-ui"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation3d",
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
@@ -1467,6 +1497,7 @@ dependencies = [
 name = "acacia-graph-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation3d",
  "acacia-behavior",
  "acacia-core",
  "acacia-editor-build",
@@ -1474,8 +1505,11 @@ dependencies = [
  "acacia-graph",
  "acacia-script-rs",
  "acacia-shader",
+ "acacia-ui-core",
  "base64 0.23.1",
  "serde_json",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -2252,9 +2286,11 @@ dependencies = [
 name = "acacia-physics3d-rapier"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation3d",
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-loader",
  "acacia-node",
  "acacia-physics3d",
  "acacia-scripting-core",
@@ -2294,7 +2330,14 @@ dependencies = [
 name = "acacia-play-child"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-inspection",
+ "acacia-animation2d",
+ "acacia-animation3d",
+ "acacia-api-desc",
+ "acacia-asset",
  "acacia-behavior-inspection",
+ "acacia-binary",
+ "acacia-core",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-play",
@@ -2304,6 +2347,8 @@ dependencies = [
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-test-host",
+ "glam 0.34.2",
+ "serde",
  "serde_json",
  "tempfile",
  "uuid",

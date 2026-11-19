@@ -4,6 +4,14 @@ pub mod asset_inspector;
 pub mod asset_structure;
 pub mod assets;
 pub mod build;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod clip_preview;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod montage;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod motion_database;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod retarget;
 mod views;
 pub use views::AssetBrowserView;
 pub mod hierarchy;
@@ -12,6 +20,11 @@ pub mod options;
 pub mod preview;
 pub mod rename;
 pub mod selection;
+#[cfg(all(
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-animation3d"
+))]
+pub(crate) mod sprite_preview;
 pub mod timeline;
 pub mod tree_drag;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -30,6 +43,8 @@ pub struct EditorPresentation {
     pub asset_structure: TreeView,
     pub assets: AssetBrowserView,
     pub structure_selection: AssetElementSelection,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    pub skeleton_preview_mode: crate::state::SkeletonPreviewMode,
     pub profiler: ProfilerView,
     pub game_view: GameViewSettings,
     pub build: build::BuildView,

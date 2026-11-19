@@ -10,7 +10,7 @@ use super::{
 };
 
 /// The timeline document schema id the C# `TimelineTomlLoader` requires
-/// (`schema = "acacia.timeline.v1"`); mirrors `TimelineAsset.V1Schema`. Written
+/// (`schema = "acacia.timeline.v1"`); mirrors `TimelineDefinition.V1Schema`. Written
 /// on creation so an editor-authored timeline loads through the strict runtime
 /// loader without a separate migration step.
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -23,15 +23,24 @@ mod defaults;
 #[path = "timeline/document.rs"]
 mod document;
 #[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline/fields.rs"]
+mod fields;
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline/keys.rs"]
+mod keys;
+#[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "timeline/sampling.rs"]
 mod sampling;
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline/schema.rs"]
+mod schema;
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "timeline/view.rs"]
 mod view;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use defaults::{
-    timeline_apply_default_keyframes, timeline_default_binding_target,
-    timeline_ensure_binding_slot, timeline_scene_transforms,
+    timeline_apply_default_payload, timeline_default_binding_target, timeline_ensure_slot,
+    timeline_release_slot, timeline_scene_transforms, timeline_slot_keys,
 };
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) use document::set_project_timeline_field_journaled;
@@ -40,10 +49,16 @@ use document::{
     edit_timeline_document_journaled, timeline_array_of_tables, timeline_duration_value,
     timeline_find_track, timeline_generate_id, timeline_time_value, timeline_with_clip,
 };
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use fields::{TimelineFieldTarget, timeline_set_field};
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use keys::timeline_edit_key;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 pub(super) use sampling::sample_timeline_table;
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) use sampling::{apply_timeline_sample, sample_selected_timeline};
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use schema::BUILTIN_TRACK_TYPES;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 pub(super) use view::parse_timeline_tracks;
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -53,7 +68,7 @@ pub(super) use view::timeline_inspector_fields;
 
 /// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`.
 ///
-/// The document is a typed data asset: a `type = "Timeline"` header followed by
+/// The document is a typed data asset: a `type = "TimelineAsset"` header followed by
 /// the timeline document fields (`schema` + `duration` plus explicit empty
 /// `bindings` / `tracks` / `markers` / `groups` arrays) at the top level, the
 /// shape consumed by `TimelineTomlText.LoadAsset`. The `schema` key is required
@@ -90,8 +105,9 @@ pub fn create_timeline_asset(
     );
     std::fs::write(&timeline_path, content)?;
     // Import through the copy pipeline (not a bare registry reconcile) so the
-    // `type = "Timeline"` header is stamped onto the registry `type_name`; that is
-    // what gives a built timeline kind `Timeline` rather than the generic `Data`.
+    // `type = "TimelineAsset"` header is stamped onto the registry `type_name`;
+    // that is what gives a built timeline kind `TimelineAsset` rather than the
+    // generic `Data`.
     if let Err(err) = import_project_asset(service, state, &relative_path, false) {
         let _ = std::fs::remove_file(&timeline_path);
         return Err(err);
@@ -117,14 +133,16 @@ pub fn timeline_add_track(
     // The binding slot id is the target scene node's name; fall back to the
     // track name when the scene has no 3D node to drive (still a valid slot id,
     // just not previewable until a matching node exists).
-    let slot_id = timeline_default_binding_target(state).unwrap_or_else(|| name.clone());
+    let schema = schema::track_schema(&type_name);
+    let slot_id =
+        timeline_default_binding_target(state, schema.target).unwrap_or_else(|| name.clone());
     let op = edit_timeline_document_journaled(
         service,
         state,
         asset_id,
         format!("Add timeline track {track_id}"),
         move |document| {
-            timeline_ensure_binding_slot(document, &slot_id)?;
+            timeline_ensure_slot(document, &slot_id, Some("Entity"))?;
             let tracks = timeline_array_of_tables(document.as_table_mut(), "tracks")?;
             let mut track = toml_edit::Table::new();
             track["id"] = toml_edit::value(inserted);
@@ -133,6 +151,10 @@ pub fn timeline_add_track(
             track["binding"] = toml_edit::value(slot_id);
             track["muted"] = toml_edit::value(false);
             track["locked"] = toml_edit::value(false);
+            // The loader requires these, and the panel shows them to fill in.
+            for rule in schema.track {
+                track[rule.key] = toml_edit::value(rule.label);
+            }
             tracks.push(track);
             Ok(())
         },
@@ -163,7 +185,22 @@ pub fn timeline_remove_track(
                     track: track_key,
                 },
             )?;
-            tracks.remove(index);
+            let removed = tracks.remove(index);
+            let mut slots: Vec<String> = removed
+                .get("binding")
+                .and_then(toml_edit::Item::as_str)
+                .map(str::to_string)
+                .into_iter()
+                .collect();
+            if let Some(clips) = removed
+                .get("clips")
+                .and_then(toml_edit::Item::as_array_of_tables)
+            {
+                slots.extend(clips.iter().flat_map(timeline_slot_keys));
+            }
+            for slot in slots {
+                timeline_release_slot(document, &slot)?;
+            }
             Ok(())
         },
     )
@@ -216,26 +253,20 @@ pub fn timeline_add_clip(
             let mut clip = toml_edit::Table::new();
             clip["id"] = toml_edit::value(inserted);
             clip["start"] = toml_edit::value(start);
-            clip["duration"] = toml_edit::value(duration);
-            if !timeline_apply_default_keyframes(
+            if schema::track_schema(&track_type).timed {
+                clip["duration"] = toml_edit::value(duration);
+            }
+            let slots = timeline_apply_default_payload(
                 &mut clip,
                 &track_type,
                 binding.as_deref(),
                 &transforms,
                 duration,
-            ) {
-                // Refuse to write a payload-less clip the strict runtime loader
-                // would reject. The mutated document is discarded on `Err`
-                // (`edit_timeline_document_journaled` only writes on `Ok`), so the
-                // asset is untouched. Non-transform clip authoring is out of M4's
-                // scope.
-                return Err(EditorProjectError::InvalidTimelineEdit(format!(
-                    "cannot author a clip on track type '{track_type}': \
-                     only TransformPosition, TransformScale, and TransformRotation \
-                     clips are editor-authorable"
-                )));
-            }
+            );
             clips.push(clip);
+            for (slot, kind) in slots {
+                timeline_ensure_slot(document, &slot, Some(kind))?;
+            }
             Ok(())
         },
     )?;
@@ -279,7 +310,10 @@ pub fn timeline_remove_clip(
                     track: track_key,
                     clip: clip_key,
                 })?;
-            clips.remove(clip_index);
+            let slots = timeline_slot_keys(&clips.remove(clip_index));
+            for slot in slots {
+                timeline_release_slot(document, &slot)?;
+            }
             Ok(())
         },
     )

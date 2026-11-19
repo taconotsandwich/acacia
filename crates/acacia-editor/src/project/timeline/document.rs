@@ -129,6 +129,18 @@ pub(super) fn timeline_with_clip(
     clip_id: &str,
     edit: impl FnOnce(&mut toml_edit::Table),
 ) -> Result<(), EditorProjectError> {
+    let (_, clip) = timeline_find_clip_mut(document, asset, track_id, clip_id)?;
+    edit(clip);
+    Ok(())
+}
+
+/// The clip table `clip_id` on track `track_id`, and that track's type.
+pub(super) fn timeline_find_clip_mut<'a>(
+    document: &'a mut toml_edit::DocumentMut,
+    asset: &str,
+    track_id: &str,
+    clip_id: &str,
+) -> Result<(String, &'a mut toml_edit::Table), EditorProjectError> {
     let tracks = timeline_array_of_tables(document.as_table_mut(), "tracks")?;
     let track_index = timeline_find_track(tracks, track_id).ok_or_else(|| {
         EditorProjectError::TimelineTrackNotFound {
@@ -137,6 +149,11 @@ pub(super) fn timeline_with_clip(
         }
     })?;
     let track = tracks.get_mut(track_index).expect("track index in range");
+    let track_type = track
+        .get("type")
+        .and_then(toml_edit::Item::as_str)
+        .unwrap_or_default()
+        .to_string();
     let clips = timeline_array_of_tables(track, "clips")?;
     let clip_index = clips
         .iter()
@@ -146,12 +163,14 @@ pub(super) fn timeline_with_clip(
             track: track_id.to_string(),
             clip: clip_id.to_string(),
         })?;
-    edit(clips.get_mut(clip_index).expect("clip index in range"));
-    Ok(())
+    Ok((
+        track_type,
+        clips.get_mut(clip_index).expect("clip index in range"),
+    ))
 }
 
 /// Shared engine for the timeline structural-edit commands: open the
-/// `type = "Timeline"` asset `asset_id` and journal what `mutate` does to it.
+/// `type = "TimelineAsset"` asset `asset_id` and journal what `mutate` does to it.
 pub(super) fn edit_timeline_document_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,

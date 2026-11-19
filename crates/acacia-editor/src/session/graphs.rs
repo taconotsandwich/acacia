@@ -20,6 +20,8 @@ use crate::state::AssetLifecycleState;
 
 #[path = "graphs/connections.rs"]
 mod connections;
+#[path = "graphs/document.rs"]
+mod document;
 #[path = "graphs/edges.rs"]
 mod edges;
 #[path = "graphs/editing.rs"]
@@ -30,6 +32,8 @@ mod lifecycle;
 mod lists;
 #[path = "graphs/nodes.rs"]
 mod nodes;
+#[path = "graphs/references.rs"]
+mod references;
 #[path = "graphs/regions.rs"]
 mod regions;
 #[path = "graphs/schemas.rs"]
@@ -44,13 +48,25 @@ const GRAPH_REFRESH_HINTS: &[EditorRefreshHint] = &[
     EditorRefreshHint::History,
 ];
 
-pub use schemas::{GraphConnectionProposal, GraphSchemaHooks};
+pub use schemas::{GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHooks};
 
 #[derive(Debug, Default)]
 pub(super) struct GraphDomain {
     session: Option<GraphEditorSession>,
     clipboard: Option<acacia_graph::GraphFragment>,
     schemas: schemas::GraphSchemas,
+}
+
+impl EditorSession {
+    /// The document of `asset` as it stands, when that is the Graph open now.
+    pub(super) fn open_graph_document(
+        &self,
+        asset: acacia_core::AssetId,
+    ) -> Option<&acacia_graph::GraphDocument> {
+        let open = self.graph.session.as_ref();
+        open.filter(|session| session.asset_id() == asset)
+            .map(|session| session.source().graph())
+    }
 }
 
 #[cfg(test)]

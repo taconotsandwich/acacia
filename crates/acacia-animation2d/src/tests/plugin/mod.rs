@@ -15,15 +15,15 @@ fn installing_twice_keeps_one_effective_sprite_override() {
 /// An entity whose animator sits on the second of two frames, and that
 /// frame's asset id.
 fn spawn_animator_on_second_frame(app: &mut App) -> (Entity, AssetId) {
-    use crate::clip::{AnimationClip2D, PlaybackDirection};
+    use crate::clip::{PlaybackDirection, SpriteAnimationClip};
 
     let frames: Vec<Handle<Sprite>> = (0..2)
         .map(|_| Handle::<Sprite>::new(AssetId::new()))
         .collect();
     let second = frames[1].id();
-    let clip = Handle::<AnimationClip2D>::new(AssetId::new());
+    let clip = Handle::<SpriteAnimationClip>::new(AssetId::new());
     assert!(clip.set_loading());
-    assert!(clip.set_loaded(AnimationClip2D {
+    assert!(clip.set_loaded(SpriteAnimationClip {
         frames,
         frame_offsets: vec![0.0, 0.25, 0.5],
         repeat_count: 0,

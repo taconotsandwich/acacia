@@ -205,6 +205,8 @@ acacia-tilemap3d = [
     "dep:acacia-tilemap",
     "acacia-tilemap/tilemap3d",
 ]
+# Fixture exports the managed engine test suite calls. Off in shipped builds.
+test-fixtures = ["acacia-binary/authoring", "acacia-loader/authoring"]
 
 [dependencies]
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }

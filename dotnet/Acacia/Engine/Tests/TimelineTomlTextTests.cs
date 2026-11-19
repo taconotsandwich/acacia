@@ -6,7 +6,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Tests the minimal TOML parser for the inline timeline schema. Round-trip tests verify that
 /// parsing the canonical spec section 10 example produces a dict that
-/// <see cref="TimelineTomlLoader.Load"/> turns into the expected <see cref="TimelineAsset"/>.
+/// <see cref="TimelineTomlLoader.Load"/> turns into the expected <see cref="TimelineDefinition"/>.
 /// </summary>
 public class TimelineTomlTextTests
 {
@@ -193,7 +193,7 @@ public class TimelineTomlTextTests
     }
 
     // ---------------------------------------------------------------------
-    // End-to-end: parse spec section 10 example and build a TimelineAsset
+    // End-to-end: parse spec section 10 example and build a TimelineDefinition
     // ---------------------------------------------------------------------
 
     [Fact]
@@ -274,7 +274,7 @@ public class TimelineTomlTextTests
 
     /// <summary>
     /// Round-trips the exact flat <c>.acaciadata</c> shape the editor's timeline writer
-    /// emits (acacia-editor, M1-M4): a root-level <c>type = "Timeline"</c> envelope header
+    /// emits (acacia-editor, M1-M4): a root-level <c>type = "TimelineAsset"</c> envelope header
     /// followed by the timeline payload, with each track stamped a <c>binding</c> slot and
     /// each clip given a default keyframe ramp + <c>interpolation</c>. The asset layer
     /// splits the envelope <c>type</c> from the payload (see
@@ -287,7 +287,7 @@ public class TimelineTomlTextTests
     {
         // Verbatim shape of the acacia-editor writer output (ids made deterministic).
         const string toml = """
-            type = "Timeline"
+            type = "TimelineAsset"
             schema = "acacia.timeline.v1"
             duration = 10
             markers = []
@@ -316,13 +316,13 @@ public class TimelineTomlTextTests
 
         var root = TimelineTomlText.Parse(toml);
         // Envelope header is present and identifies the asset kind.
-        Assert.Equal("Timeline", root["type"]);
+        Assert.Equal("TimelineAsset", root["type"]);
         // The asset layer hands the loader the payload without the envelope discriminator.
         root.Remove("type");
 
         var asset = TimelineTomlLoader.Load(root);
 
-        Assert.Equal(TimelineAsset.V1Schema, asset.Schema);
+        Assert.Equal(TimelineDefinition.V1Schema, asset.Schema);
         Assert.Equal(10f, asset.Duration);
         Assert.Equal(new TimelineBindingId("Root"), asset.Bindings[0].Id);
         Assert.Single(asset.Tracks);

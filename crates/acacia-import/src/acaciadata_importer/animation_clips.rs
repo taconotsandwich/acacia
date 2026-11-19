@@ -1,11 +1,11 @@
-//! The 2D and 3D animation clip types of `.acaciadata`, which bake to the
+//! The sprite and 3D animation clip types of `.acaciadata`, which bake to the
 //! narrower stored clip formats of their engine packages.
 
 use std::sync::Arc;
 
 #[cfg(feature = "acacia-animation2d")]
 use acacia_animation2d::{
-    PlaybackDirection, StoredAnimationClip2D, playback_cycle_duration, playback_repeat_duration,
+    PlaybackDirection, StoredSpriteAnimationClip, playback_cycle_duration, playback_repeat_duration,
 };
 #[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
@@ -34,24 +34,24 @@ use super::source::AcaciaDataSource;
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use super::typed::write_single_output;
 
-const ANIMATION_CLIP_2D_TYPE_NAME: &str = "acacia.animation2d.animationclip2d";
+const SPRITE_ANIMATION_CLIP_TYPE_NAME: &str = "acacia.animation2d.spriteanimationclip";
 const ANIMATION_CLIP_3D_TYPE_NAME: &str = "acacia.animation3d.animationclip3d";
 #[cfg(feature = "acacia-animation2d")]
-const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d";
+const SPRITE_ANIMATION_CLIP_SCHEMA: &str = "acacia.sprite_animation_clip";
 #[cfg(feature = "acacia-animation3d")]
 const ANIMATION_CLIP_3D_SCHEMA_V1: &str = "acacia.animation_clip_3d.v1";
 
-/// The importer of 2D animation clips, when the project enables their
+/// The importer of sprite animation clips, when the project enables their
 /// package.
-pub(super) fn animation_clip_2d(enabled: bool) -> Arc<dyn TypedDataImporter> {
+pub(super) fn sprite_animation_clip(enabled: bool) -> Arc<dyn TypedDataImporter> {
     #[cfg(feature = "acacia-animation2d")]
     if enabled {
-        return Arc::new(AnimationClip2DImporter);
+        return Arc::new(SpriteAnimationClipImporter);
     }
     #[cfg(not(feature = "acacia-animation2d"))]
     let _ = enabled;
     Arc::new(UnavailableTypedData {
-        type_name: ANIMATION_CLIP_2D_TYPE_NAME,
+        type_name: SPRITE_ANIMATION_CLIP_TYPE_NAME,
         package: "acacia-animation2d",
     })
 }
@@ -72,19 +72,19 @@ pub(super) fn animation_clip_3d(enabled: bool) -> Arc<dyn TypedDataImporter> {
 }
 
 #[cfg(feature = "acacia-animation2d")]
-struct AnimationClip2DImporter;
+struct SpriteAnimationClipImporter;
 
 #[cfg(feature = "acacia-animation2d")]
-impl TypedDataImporter for AnimationClip2DImporter {
+impl TypedDataImporter for SpriteAnimationClipImporter {
     fn type_name(&self) -> &'static str {
-        ANIMATION_CLIP_2D_TYPE_NAME
+        SPRITE_ANIMATION_CLIP_TYPE_NAME
     }
 
     fn references(
         &self,
         source: AcaciaDataSource<'_>,
     ) -> Result<Vec<FieldReference>, AssetRegistryError> {
-        let document: AnimationClip2DDocument = source.deserialize()?;
+        let document: SpriteAnimationClipDocument = source.deserialize()?;
         Ok(document
             .frames
             .into_iter()
@@ -100,7 +100,7 @@ impl TypedDataImporter for AnimationClip2DImporter {
         request: &ImportExecuteRequest,
         source: AcaciaDataSource<'_>,
     ) -> Result<ImportResult, AssetRegistryError> {
-        import_animation_clip_2d(request, source)
+        import_sprite_animation_clip(request, source)
     }
 }
 
@@ -138,7 +138,7 @@ impl TypedDataImporter for AnimationClip3DImporter {
 #[cfg(feature = "acacia-animation2d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AnimationClip2DDocument {
+pub(super) struct SpriteAnimationClipDocument {
     #[serde(rename = "type")]
     type_name: String,
     schema: String,
@@ -147,13 +147,13 @@ pub(super) struct AnimationClip2DDocument {
     repeat_count: u32,
     #[serde(deserialize_with = "authored_enum::playback_direction")]
     direction: PlaybackDirection,
-    frames: Vec<AnimationClip2DFrame>,
+    frames: Vec<SpriteAnimationClipFrame>,
 }
 
 #[cfg(feature = "acacia-animation2d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct AnimationClip2DFrame {
+struct SpriteAnimationClipFrame {
     sprite: String,
     duration: f32,
 }
@@ -182,6 +182,29 @@ struct AnimationClip3DDocument {
     morph_tracks: Vec<AnimationClip3DMorphTrackDocument>,
     #[serde(default)]
     root_motion: Option<AnimationClip3DRootMotionDocument>,
+    #[serde(default)]
+    tags: Vec<AnimationClip3DTagDocument>,
+    #[serde(default)]
+    sync_markers: Vec<AnimationClip3DSyncMarkerDocument>,
+    #[serde(default)]
+    compression: acacia_animation3d::ClipCompressionSettings,
+    #[serde(default)]
+    streaming: acacia_animation3d::clip::streaming::ClipStreamingSettings,
+    /// Which clip this document was copied from, for the editor. It is no
+    /// dependency: the copy owns its keys, and imports the same whatever became
+    /// of the source.
+    #[serde(default, rename = "source")]
+    _source: Option<AnimationClip3DSourceDocument>,
+}
+
+#[cfg(feature = "acacia-animation3d")]
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationClip3DSourceDocument {
+    #[serde(rename = "asset")]
+    _asset: String,
+    #[serde(rename = "output_sha256")]
+    _output_sha256: String,
 }
 
 #[cfg(feature = "acacia-animation3d")]
@@ -208,6 +231,25 @@ struct AnimationClip3DMorphTrackDocument {
 struct AnimationClip3DRootMotionDocument {
     translations: AnimationCurveDocument<[f32; 3]>,
     rotations: AnimationCurveDocument<[f32; 4]>,
+}
+
+#[cfg(feature = "acacia-animation3d")]
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationClip3DTagDocument {
+    name: String,
+    start_time: f32,
+    end_time: f32,
+    #[serde(default)]
+    payload: Option<acacia_animation3d::TagPayload>,
+}
+
+#[cfg(feature = "acacia-animation3d")]
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationClip3DSyncMarkerDocument {
+    name: String,
+    time: f32,
 }
 
 #[cfg(feature = "acacia-animation3d")]
@@ -325,18 +367,19 @@ fn animation_curve_f32_from_document(
 }
 
 #[cfg(feature = "acacia-animation2d")]
-fn import_animation_clip_2d(
+fn import_sprite_animation_clip(
     ctx: &ImportExecuteRequest,
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let file: AnimationClip2DDocument = source.deserialize()?;
-    if file.type_name != <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME {
-        return Err(field_error("type", "must be AnimationClip2D"));
+    let file: SpriteAnimationClipDocument = source.deserialize()?;
+    if file.type_name != <acacia_animation2d::SpriteAnimationClip as acacia_core::Asset>::TYPE_NAME
+    {
+        return Err(field_error("type", "must be SpriteAnimationClip"));
     }
-    if file.schema != ANIMATION_CLIP_2D_SCHEMA {
+    if file.schema != SPRITE_ANIMATION_CLIP_SCHEMA {
         return Err(field_error(
             "schema",
-            format!("must be {ANIMATION_CLIP_2D_SCHEMA}"),
+            format!("must be {SPRITE_ANIMATION_CLIP_SCHEMA}"),
         ));
     }
     if file.frames.is_empty() {
@@ -376,7 +419,7 @@ fn import_animation_clip_2d(
         ));
     }
 
-    let stored = StoredAnimationClip2D {
+    let stored = StoredSpriteAnimationClip {
         frames: frame_ids,
         frame_durations,
         repeat_count: file.repeat_count,
@@ -384,7 +427,7 @@ fn import_animation_clip_2d(
     };
 
     let bytes = encode_stored(&stored).map_err(|err| {
-        AssetRegistryError::Import(format!("failed to serialize AnimationClip2D: {err}"))
+        AssetRegistryError::Import(format!("failed to serialize SpriteAnimationClip: {err}"))
     })?;
     let dependencies = ctx
         .asset_dependencies()
@@ -393,7 +436,7 @@ fn import_animation_clip_2d(
         .collect();
     write_single_output(
         ctx,
-        <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME,
+        <acacia_animation2d::SpriteAnimationClip as acacia_core::Asset>::TYPE_NAME,
         &bytes,
         dependencies,
     )
@@ -429,18 +472,25 @@ fn import_animation_clip_3d(
     clip.loop_mode = file.loop_mode;
     for (index, track) in file.tracks.into_iter().enumerate() {
         let prefix = format!("tracks[{index}]");
-        clip.tracks.push(BoneTrack {
-            bone_index: track.bone_index,
-            translations: animation_curve_vec3_from_document(
-                track.translations,
-                &format!("{prefix}.translations"),
-            )?,
-            rotations: animation_curve_quat_from_document(
-                track.rotations,
-                &format!("{prefix}.rotations"),
-            )?,
-            scales: animation_curve_vec3_from_document(track.scales, &format!("{prefix}.scales"))?,
-        });
+        clip.tracks
+            .resident_mut()
+            .expect("new authored clip is resident")
+            .bones
+            .push(BoneTrack {
+                bone_index: track.bone_index,
+                translations: animation_curve_vec3_from_document(
+                    track.translations,
+                    &format!("{prefix}.translations"),
+                )?,
+                rotations: animation_curve_quat_from_document(
+                    track.rotations,
+                    &format!("{prefix}.rotations"),
+                )?,
+                scales: animation_curve_vec3_from_document(
+                    track.scales,
+                    &format!("{prefix}.scales"),
+                )?,
+            });
     }
     for (index, track) in file.morph_tracks.into_iter().enumerate() {
         let prefix = format!("morph_tracks[{index}]");
@@ -450,13 +500,17 @@ fn import_animation_clip_3d(
                 "must not be empty",
             ));
         }
-        clip.morph_tracks.push(MorphTrack {
-            target_name: track.target_name,
-            weights: animation_curve_f32_from_document(
-                track.weights,
-                &format!("{prefix}.weights"),
-            )?,
-        });
+        clip.tracks
+            .resident_mut()
+            .expect("new authored clip is resident")
+            .morphs
+            .push(MorphTrack {
+                target_name: track.target_name,
+                weights: animation_curve_f32_from_document(
+                    track.weights,
+                    &format!("{prefix}.weights"),
+                )?,
+            });
     }
     if let Some(root_motion) = file.root_motion {
         clip.root_motion = Some(RootMotionTrack {
@@ -470,6 +524,52 @@ fn import_animation_clip_3d(
             )?,
         });
     }
+    for (index, tag) in file.tags.into_iter().enumerate() {
+        let prefix = format!("tags[{index}]");
+        if tag.name.trim().is_empty() {
+            return Err(field_error(format!("{prefix}.name"), "must not be empty"));
+        }
+        let start_time = ensure_finite(tag.start_time, &format!("{prefix}.start_time"))?;
+        let end_time = ensure_finite(tag.end_time, &format!("{prefix}.end_time"))?;
+        if end_time < start_time {
+            return Err(field_error(
+                format!("{prefix}.end_time"),
+                "must not precede start_time",
+            ));
+        }
+        clip.tags.push(acacia_animation3d::AnimationTag {
+            name: tag.name,
+            start_time,
+            end_time,
+            payload: tag.payload.unwrap_or(acacia_animation3d::TagPayload::None),
+        });
+    }
+    for (index, marker) in file.sync_markers.into_iter().enumerate() {
+        let prefix = format!("sync_markers[{index}]");
+        if marker.name.trim().is_empty() {
+            return Err(field_error(format!("{prefix}.name"), "must not be empty"));
+        }
+        clip.sync_markers
+            .push(acacia_animation3d::sync::SyncMarker {
+                name: marker.name,
+                time: ensure_finite(marker.time, &format!("{prefix}.time"))?,
+            });
+    }
+    let compression = resolve_compression(ctx, file.skeleton, &file.compression)?;
+    let clip = clip
+        .compressed(&compression)
+        .map_err(|error| field_error("compression", error.to_string()))?;
+    file.streaming
+        .validate()
+        .map_err(|error| field_error("streaming", error.to_string()))?;
+    let (clip, segments) = if file.streaming.enabled {
+        let baked = clip
+            .segmented(ctx.asset_id(), "", file.streaming.segment_seconds)
+            .map_err(|error| field_error("streaming", error.to_string()))?;
+        (baked.clip, baked.segments)
+    } else {
+        (clip, Vec::new())
+    };
     let bytes = acacia_animation3d::asset_codec::encode(&clip).map_err(|err| {
         AssetRegistryError::Import(format!("failed to encode AnimationClip3D: {err}"))
     })?;
@@ -478,10 +578,55 @@ fn import_animation_clip_3d(
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect();
-    write_single_output(
+    let mut result = write_single_output(
         ctx,
         <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME,
         &bytes,
         dependencies,
-    )
+    )?;
+    for segment in segments {
+        let output_path = ctx.output_path(segment.id);
+        std::fs::write(&output_path, &segment.bytes)?;
+        result.outputs.push(acacia_asset::ImportOutput {
+            asset_id: segment.id,
+            subasset: Some(segment.fragment),
+            type_name:
+                <acacia_animation3d::clip::streaming::ClipSegment as acacia_core::Asset>::TYPE_NAME
+                    .into(),
+            output_path,
+            dependencies: Vec::new(),
+        });
+    }
+    Ok(result)
+}
+
+/// Bind compression overrides to the clip skeleton's bone names. The skeleton
+/// is read only when an override names a bone.
+#[cfg(feature = "acacia-animation3d")]
+fn resolve_compression(
+    ctx: &ImportExecuteRequest,
+    skeleton: Option<AssetId>,
+    settings: &acacia_animation3d::ClipCompressionSettings,
+) -> Result<acacia_animation3d::clip::ResolvedClipCompression, AssetRegistryError> {
+    let bone_names = if !settings.names_bones() {
+        Vec::new()
+    } else if let Some(skeleton) = skeleton.filter(|id| *id != AssetId::NIL) {
+        let bytes = ctx.read_asset_dependency(skeleton)?;
+        let decoded: acacia_animation3d::Skeleton = acacia_animation3d::asset_codec::decode(&bytes)
+            .map_err(|error| {
+                AssetRegistryError::Import(format!(
+                    "{} skeleton {skeleton}: {error}",
+                    ctx.source_path()
+                ))
+            })?;
+        decoded.bone_names
+    } else {
+        return Err(field_error(
+            "compression",
+            "overrides name skeleton bones; set `skeleton` so they can be resolved",
+        ));
+    };
+    settings
+        .resolve(&bone_names)
+        .map_err(|error| field_error("compression", error.to_string()))
 }

@@ -3,11 +3,30 @@
 use crate::types::*;
 
 const _: () = {
+    assert!(std::mem::size_of::<FfiClipStreamingBudget>() == 8);
+    assert!(std::mem::offset_of!(FfiClipStreamingBudget, lookahead_seconds) == 0);
+    assert!(std::mem::offset_of!(FfiClipStreamingBudget, max_prefetch_segments) == 4);
+    assert!(std::mem::size_of::<FfiClipStreamingStats>() == 32);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, referenced_bytes) == 0);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, evicted_segments) == 8);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, referenced_segments) == 16);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, prefetch_segments) == 20);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, refused_prefetches) == 24);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, loading_segments) == 28);
+    assert!(std::mem::size_of::<FfiRagdollBone>() == 48);
+    assert!(std::mem::offset_of!(FfiRagdollBone, body) == 0);
+    assert!(std::mem::offset_of!(FfiRagdollBone, bone_index) == 8);
+    assert!(std::mem::offset_of!(FfiRagdollBone, offset_position) == 12);
+    assert!(std::mem::offset_of!(FfiRagdollBone, offset_rotation) == 24);
+    assert!(std::mem::offset_of!(FfiRagdollBone, physics_weight) == 40);
     assert!(std::mem::size_of::<FfiRootMotionDelta>() == 28);
     assert!(std::mem::offset_of!(FfiRootMotionDelta, translation) == 0);
     assert!(std::mem::offset_of!(FfiRootMotionDelta, rotation) == 12);
-    assert!(std::mem::size_of::<FfiMontageHandle>() == 8);
-    assert!(std::mem::offset_of!(FfiMontageHandle, id) == 0);
+    assert!(std::mem::size_of::<FfiPlaybackHandle>() == 8);
+    assert!(std::mem::offset_of!(FfiPlaybackHandle, id) == 0);
+    assert!(std::mem::size_of::<FfiPlaybackStatus>() == 2);
+    assert!(std::mem::offset_of!(FfiPlaybackStatus, result) == 0);
+    assert!(std::mem::offset_of!(FfiPlaybackStatus, contribution) == 1);
     assert!(std::mem::size_of::<FfiAudioDiagnostics>() == 72);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, voices_rejected) == 0);
     assert!(std::mem::offset_of!(FfiAudioDiagnostics, scheduled_rejected) == 8);

@@ -23,6 +23,7 @@ fn rect(x: f32, y: f32, width: f32, height: f32) -> GraphRect {
     }
 }
 
+mod document;
 mod hit_testing;
 mod minimap_and_snap;
 mod projection;

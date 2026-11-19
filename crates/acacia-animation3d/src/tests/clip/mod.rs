@@ -2,6 +2,8 @@ use super::*;
 use crate::curve::{InterpolationMode, Keyframe};
 use glam::Mat4;
 
+mod compression;
+
 fn kf<T: Serialize>(time: f32, value: T) -> Keyframe<T> {
     Keyframe { time, value }
 }
@@ -92,7 +94,7 @@ fn test_sample_writes_animated_bones_only() {
 
     // Create a clip with a single track for bone 0.
     let mut clip = make_clip(1.0, LoopMode::Once);
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(5.0, 0.0, 0.0))],
@@ -108,7 +110,7 @@ fn test_sample_writes_animated_bones_only() {
         ),
     });
 
-    clip.sample(0.5, &skel, &mut output);
+    clip.sample(0.5, &skel, &mut output).unwrap();
 
     // Bone 0 should be animated (translation interpolated to (2.5, 0, 0)).
     assert!((output.transforms[0].translation.x - 2.5).abs() < 1e-5);
@@ -140,7 +142,7 @@ fn sample_partial_trs_track_preserves_rest_pose_components() {
     };
 
     let mut clip = make_clip(1.0, LoopMode::Once);
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![
@@ -153,7 +155,7 @@ fn sample_partial_trs_track_preserves_rest_pose_components() {
         scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
     });
 
-    clip.sample(0.5, &skel, &mut output);
+    clip.sample(0.5, &skel, &mut output).unwrap();
 
     assert_eq!(output.transforms[0].translation, Vec3::new(3.0, 2.0, 3.0));
     assert_eq!(output.transforms[0].rotation, rest_rotation);
@@ -161,9 +163,43 @@ fn sample_partial_trs_track_preserves_rest_pose_components() {
 }
 
 #[test]
+fn stepped_clip_holds_each_key_from_its_time_through_the_end() {
+    let skel = make_skeleton(1);
+    let mut output = PoseBuffer::from_rest_pose(&skel);
+    let turned = Quat::from_rotation_y(0.5);
+    let mut clip = make_clip(1.0, LoopMode::Once);
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
+        bone_index: 0,
+        translations: AnimationCurve::new(
+            vec![kf(0.0, Vec3::ZERO), kf(0.5, Vec3::X), kf(1.0, Vec3::Y)],
+            InterpolationMode::Step,
+        ),
+        rotations: AnimationCurve::new(
+            vec![kf(0.0, Quat::IDENTITY), kf(1.0, turned)],
+            InterpolationMode::Step,
+        ),
+        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Step),
+    });
+
+    for (loop_mode, time, translation, rotation) in [
+        (LoopMode::Once, 0.25, Vec3::ZERO, Quat::IDENTITY),
+        (LoopMode::Once, 0.5, Vec3::X, Quat::IDENTITY),
+        (LoopMode::Once, 1.0, Vec3::Y, turned),
+        (LoopMode::Once, 3.0, Vec3::Y, turned),
+        (LoopMode::PingPong, 1.0, Vec3::Y, turned),
+    ] {
+        clip.loop_mode = loop_mode;
+        clip.sample(time, &skel, &mut output).unwrap();
+        let sampled = output.transforms[0];
+        assert_eq!(sampled.translation, translation, "{loop_mode:?} at {time}");
+        assert_eq!(sampled.rotation, rotation, "{loop_mode:?} at {time}");
+    }
+}
+
+#[test]
 fn test_animation_clip_loader_round_trip() {
     let mut clip = make_clip(1.0, LoopMode::Once);
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(2.0, 0.0, 0.0))],
@@ -187,8 +223,28 @@ fn test_animation_clip_loader_round_trip() {
     assert_eq!(loaded.skeleton_id, clip.skeleton_id);
     assert_eq!(loaded.duration, clip.duration);
     assert_eq!(loaded.sample_rate, clip.sample_rate);
-    assert_eq!(loaded.tracks.len(), 1);
-    assert_eq!(loaded.tracks[0].bone_index, 0);
+    assert_eq!(loaded.tracks.resident().unwrap().bones.len(), 1);
+    assert_eq!(loaded.tracks.resident().unwrap().bones[0].bone_index, 0);
+}
+
+#[test]
+fn test_animation_clip_loads_from_bytes_without_its_skeleton() {
+    // World hydration and the editor viewport seed clips with no catalog entry
+    // for the skeleton, so a clip must not wait for it.
+    let mut server = acacia_loader::AssetServer::new();
+    server.register_loader(AnimationClipLoader3D);
+    let clip = AnimationClip3D::new(AssetId::new(), 1.0, 30.0);
+    let handle = server.load_from_bytes::<AnimationClip3D>(
+        AssetId::new(),
+        &crate::asset_codec::encode(&clip).unwrap(),
+    );
+    server.process_dependencies();
+    assert_eq!(
+        handle.state(),
+        acacia_loader::HandleState::Loaded,
+        "{:?}",
+        handle.error()
+    );
 }
 
 // -----------------------------------------------------------------------

@@ -16,6 +16,8 @@ fn animation_key(
         source: format!("sprites/goblin.png#sprite/{value}"),
         time,
         duration: 0.125,
+        problem: String::new(),
+        sprite_asset: String::new(),
     }
 }
 
@@ -34,6 +36,7 @@ fn animation_lane(
         name: name.to_string(),
         value_kind: value_kind.to_string(),
         summary: format!("{} keys", keys.len()),
+        interpolation: "Linear".to_string(),
         keys,
     }
 }
@@ -44,7 +47,7 @@ fn animation_panel(lanes: Vec<AnimationLaneView>) -> AnimationPanelView {
         asset_name: "goblin__idle_down.acaciadata".to_string(),
         context_label: "Animator2D: goblin_24153".to_string(),
         status_label: "2 keys | 8 Hz".to_string(),
-        clip_kind: "acacia.animation2d.animationclip2d".to_string(),
+        clip_kind: "acacia.animation2d.spriteanimationclip".to_string(),
         editable: true,
         duration: 0.25,
         frame_duration: 0.125,
@@ -53,6 +56,7 @@ fn animation_panel(lanes: Vec<AnimationLaneView>) -> AnimationPanelView {
         loop_mode: String::new(),
         direction: "Forward".to_string(),
         lanes,
+        problems: Vec::new(),
     }
 }
 

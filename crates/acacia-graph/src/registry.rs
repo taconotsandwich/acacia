@@ -27,6 +27,11 @@ pub enum GraphRegistryError {
         template: DescriptorKey,
         message: String,
     },
+    #[error("point surface of node kind '{node_kind}' is invalid: {message}")]
+    PointSurface {
+        node_kind: DescriptorKey,
+        message: String,
+    },
 }
 
 trait RegisteredDescriptor: Clone + PartialEq {

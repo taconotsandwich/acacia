@@ -168,9 +168,15 @@ impl FrameDemand {
 
     /// Whether an update is continuously enabled or explicitly pending.
     pub fn has_update_work(&self) -> bool {
+        self.has_untimed_update_work() || self.timed_frame_due()
+    }
+
+    /// [`Self::has_update_work`] without a timed frame that has come due. That
+    /// deadline is on the wall clock, so a host running the app on a clock of its
+    /// own asks this instead.
+    pub fn has_untimed_update_work(&self) -> bool {
         self.update_mode() == FrameUpdateMode::Continuous
             || self.state.update_requested.load(Ordering::Acquire)
-            || self.timed_frame_due()
     }
 
     /// Whether rendering is continuously enabled or explicitly pending.

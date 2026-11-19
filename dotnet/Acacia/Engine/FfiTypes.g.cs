@@ -4,6 +4,67 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiClipStreamingBudget
+{
+    public float LookaheadSeconds;
+    public uint MaxPrefetchSegments;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiClipStreamingStats
+{
+    public ulong ReferencedBytes;
+    public ulong EvictedSegments;
+    public uint ReferencedSegments;
+    public uint PrefetchSegments;
+    public uint RefusedPrefetches;
+    public uint LoadingSegments;
+}
+
+public enum AnimationUpdateMode : byte
+{
+    Frame = 0,
+    Fixed = 1,
+}
+
+public enum AnimationLodMode : byte
+{
+    View = 0,
+    Manual = 1,
+}
+
+public enum RagdollPhase : byte
+{
+    Animated = 0,
+    Entering = 1,
+    Simulated = 2,
+    Recovering = 3,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRagdollBone
+{
+    public Entity Body;
+    public uint BoneIndex;
+    public Vec3 OffsetPosition;
+    public Quat OffsetRotation;
+    public float PhysicsWeight;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiPlaybackHandle
+{
+    public ulong Id;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiPlaybackStatus
+{
+    public byte Result;
+    public byte Contribution;
+}
+
 public enum HandleState : byte
 {
     NotLoaded = 0,

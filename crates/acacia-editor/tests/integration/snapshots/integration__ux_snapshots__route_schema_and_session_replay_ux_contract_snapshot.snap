@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 196,
-  "registeredRouteCount": 196,
+  "describedRouteCount": 203,
+  "registeredRouteCount": 203,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -3691,6 +3691,163 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<ConsoleCommand>",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Animation.Inspect",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-animation2d",
+            "acacia-animation3d"
+          ]
+        }
+      ],
+      "result": "object: { status: \"ok\", source, previewing, frame, animators, sprites, history } | { status: \"none\" } | { status: \"refused\", reason, detail }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Animation.RevealEntry",
+      "arguments": [
+        {
+          "name": "source",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "target",
+          "required": true,
+          "type": "object"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "graph"
+      ],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-animation2d",
+            "acacia-animation3d"
+          ]
+        }
+      ],
+      "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Animation.OpenPreview",
+      "arguments": [
+        {
+          "name": "graph",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-animation3d"
+      ],
+      "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Animation.StepPreview",
+      "arguments": [
+        {
+          "name": "delta",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-animation2d",
+            "acacia-animation3d"
+          ]
+        }
+      ],
+      "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Animation.PlayPreviewState",
+      "arguments": [
+        {
+          "name": "channel",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "state",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "fade",
+          "required": false,
+          "type": "number"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-animation3d"
+      ],
+      "result": "object: { status: \"ok\", handle } | { status: \"refused\", reason, detail }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Animation.InterruptPreview",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-animation2d",
+            "acacia-animation3d"
+          ]
+        }
+      ],
+      "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Animation.ClosePreview",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-animation2d",
+            "acacia-animation3d"
+          ]
+        }
+      ],
+      "result": "object: { status: \"ok\" }",
       "surfaces": [
         "host"
       ]

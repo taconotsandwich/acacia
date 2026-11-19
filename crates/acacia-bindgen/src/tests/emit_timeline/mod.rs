@@ -110,7 +110,85 @@ fn binder_class_uses_typed_curve_clip_for_value_tracks() {
 }
 
 #[test]
+fn transform_binder_reads_the_property_it_writes() {
+    let binders = files_by_name(&emit(&sample_api()), "TrackBinders.g.cs");
+    assert!(binders.contains("public bool TryRead(EntityRef entity, out Vector3 value)"));
+    assert!(binders.contains("value = transform.LocalPosition;"));
+    // A dead entity or a missing component reads as absent instead of throwing.
+    assert!(binders.contains("value = default;\n        return false;"));
+    assert!(binders.contains("ITimelineCheckpointBinder"));
+    assert!(binders.contains(
+        "CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless"
+    ));
+}
+
+#[test]
+fn transform2d_binders_drive_the_2d_component_through_its_own_value_types() {
+    let api = parse(
+        r#"
+        [timeline]
+        namespace = "Acacia.Engine.Timeline"
+
+        [[track_types]]
+        name = "Transform2DPosition"
+        target_component = "Transform2D"
+        target_property = "translation"
+        value_type = "Vec2"
+        binder = "Transform2DPositionBinder"
+
+        [[track_types]]
+        name = "Transform2DRotation"
+        target_component = "Transform2D"
+        target_property = "rotation"
+        value_type = "f32"
+        binder = "Transform2DRotationBinder"
+        "#,
+        "test".into(),
+    )
+    .unwrap();
+    let binders = files_by_name(&emit(&api), "TrackBinders.g.cs");
+
+    assert!(binders.contains(
+        "public sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder"
+    ));
+    assert!(binders.contains("public string PropertyPath => \"Transform2D.LocalPosition\";"));
+    assert!(binders.contains("TimelineCurveClip<Vector2>"));
+    assert!(binders.contains("ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>"));
+    assert!(binders.contains("transform.LocalPosition = value"));
+    assert!(binders.contains("public bool TryRead(EntityRef entity, out Vector2 value)"));
+
+    assert!(binders.contains(
+        "public sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCheckpointBinder"
+    ));
+    assert!(binders.contains("public string PropertyPath => \"Transform2D.LocalRotation\";"));
+    assert!(binders.contains("TimelineCurveClip<float>"));
+    assert!(binders.contains("transform.LocalRotation = value"));
+    assert!(binders.contains("public bool TryRead(EntityRef entity, out float value)"));
+}
+
+#[test]
 fn activation_binder_uses_node_enabled_with_respect_to_active_when_in_clip() {
+    let binders = activation_binders();
+    assert!(binders.contains("TimelineActivationClip"));
+    assert!(binders.contains("new Node(entity.Inner).Enabled"));
+    assert!(binders.contains("_setEnabled(entity, activationClip.ActiveWhenInClip);"));
+}
+
+#[test]
+fn activation_binder_restores_the_state_its_first_clip_captured() {
+    let binders = activation_binders();
+    assert!(binders.contains(
+        "internal ActivationBinder(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)"
+    ));
+    assert!(
+        binders.contains("capture = (_getEnabled(entity), new List<TimelineActivationClip>());")
+    );
+    assert!(binders.contains("_setEnabled(entity, capture.Enabled);"));
+    // An exit restores what the first enter found instead of inverting the clip's own state.
+    assert!(!binders.contains("= !activate"));
+}
+
+fn activation_binders() -> String {
     let api = parse(
         r#"
         [[track_types]]
@@ -121,9 +199,7 @@ fn activation_binder_uses_node_enabled_with_respect_to_active_when_in_clip() {
         "test".into(),
     )
     .unwrap();
-    let binders = files_by_name(&emit(&api), "TrackBinders.g.cs");
-    assert!(binders.contains("TimelineActivationClip"));
-    assert!(binders.contains("new Node(entity.Inner).Enabled"));
+    files_by_name(&emit(&api), "TrackBinders.g.cs")
 }
 
 #[test]

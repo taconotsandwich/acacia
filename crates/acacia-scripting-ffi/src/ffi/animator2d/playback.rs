@@ -1,4 +1,4 @@
-use acacia_animation2d::{AnimationClip2D, Animator2D};
+use acacia_animation2d::{Animator2D, SpriteAnimationClip};
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::abi::{IdIn, required};
@@ -6,11 +6,18 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
+pub(super) fn clip_handle(
+    world: &acacia_ecs::World,
+    id: AssetId,
+) -> acacia_loader::Handle<SpriteAnimationClip> {
+    match world.get_resource::<AssetServer>() {
+        Some(server) => server.load::<SpriteAnimationClip>(id),
+        None => acacia_loader::Handle::<SpriteAnimationClip>::new(id),
+    }
+}
+
 pub(crate) fn write_play(world: &mut acacia_ecs::World, entity: acacia_core::Entity, id: AssetId) {
-    let handle = match world.get_resource::<AssetServer>() {
-        Some(server) => server.load::<AnimationClip2D>(id),
-        None => acacia_loader::Handle::<AnimationClip2D>::new(id),
-    };
+    let handle = clip_handle(world, id);
     if world.get_component::<Animator2D>(entity).is_none() {
         world.add_component(entity, Animator2D::new(handle.clone()));
     }
@@ -58,7 +65,7 @@ fn defer_player_command(
     }
 }
 
-/// Bind an `AnimationClip2D` clip to an entity's `Animator2D` and
+/// Bind a `SpriteAnimationClip` to an entity's `Animator2D` and
 /// start playback from time 0. The component is inserted on the entity when
 /// it is not already present.
 ///

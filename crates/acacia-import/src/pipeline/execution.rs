@@ -78,6 +78,19 @@ impl ImportPipeline {
             savepoint_output_dir,
             execution.analyze_request.asset_root(),
         )
+        .and_then(|request| {
+            request.with_dependency_objects(
+                action
+                    .asset_dependencies()
+                    .iter()
+                    .filter_map(|dependency| {
+                        dependency
+                            .object_sha256()
+                            .map(|digest| (dependency.asset_id(), write.object_path(digest)))
+                    })
+                    .collect(),
+            )
+        })
         .map_err(AssetRegistryError::from)
         .map_err(|error| {
             action_failure(

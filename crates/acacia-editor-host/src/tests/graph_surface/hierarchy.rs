@@ -77,8 +77,12 @@ fn schema() -> GraphSchema {
         choices,
         blank: None,
         element: None,
+        choice_source: None,
     };
     GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),

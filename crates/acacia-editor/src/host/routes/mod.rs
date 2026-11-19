@@ -5,6 +5,11 @@ use crate::session::EditorSession;
 
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-graph"
+))]
+mod animation;
 pub(super) mod application;
 pub(super) mod assets;
 pub(super) mod authoring;
@@ -42,6 +47,19 @@ pub(super) fn dispatch(
         HostRoute::World(route) => world::dispatch(session, route, request),
         HostRoute::Inspection(route) => inspection::dispatch(session, route, request),
         HostRoute::Diagnostics(route) => diagnostics::dispatch(session, route, request),
+        #[cfg(all(
+            feature = "editor-package-acacia-animation3d",
+            feature = "editor-package-acacia-graph"
+        ))]
+        HostRoute::Animation(route) => animation::dispatch(session, route, request),
+        #[cfg(not(all(
+            feature = "editor-package-acacia-animation3d",
+            feature = "editor-package-acacia-graph"
+        )))]
+        HostRoute::Animation(_) => EditorHostResponse::error(
+            acacia_editor_protocol::EditorHostErrorKind::MissingRoute,
+            "This editor build does not include engine packages 'acacia-animation3d' and 'acacia-graph'.",
+        ),
         #[cfg(feature = "editor-package-acacia-graph")]
         HostRoute::Graph(route) => graph::dispatch(session, route, request),
         #[cfg(not(feature = "editor-package-acacia-graph"))]

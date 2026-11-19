@@ -17,7 +17,7 @@ fn duplicate_inputs_preserve_size_tier_and_fifo_for_every_tier_pair() {
             let mut pool = LruPool::new();
             pool.insert(id(1), 10, original);
             pool.insert(id(2), 20, original);
-            pool.insert(id(1), u32::MAX, attempted);
+            pool.insert(id(1), u64::from(u32::MAX), attempted);
             pool.insert(id(1), 0, attempted);
             pool.insert(id(3), 30, original);
             assert_eq!(pool.len(), 3);
@@ -126,7 +126,7 @@ fn interleaved_tiers_keep_fifo_across_partial_eviction_calls() {
 fn accounting_exceeds_u32_and_insertion_never_evicts_automatically() {
     let mut pool = LruPool::new();
     for (index, tier) in TIERS.into_iter().enumerate() {
-        pool.insert(id(index as u128), u32::MAX, tier);
+        pool.insert(id(index as u128), u64::from(u32::MAX), tier);
     }
     let size = u64::from(u32::MAX);
     assert_eq!(pool.len(), 4);

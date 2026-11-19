@@ -125,7 +125,7 @@ public interface ITimelineTimeControl
 /// <summary>Evaluation context supplied to binders that need access to runtime bindings.</summary>
 public readonly record struct TimelineEvaluationContext(
     TimelinePlayer Player,
-    TimelineAsset Asset,
+    TimelineDefinition Asset,
     TimelineBindingSet Bindings,
     TimelineTrack Track,
     float TimelineTime);

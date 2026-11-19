@@ -59,7 +59,7 @@ impl Workload {
         for asset in &self.assets {
             pool.insert(
                 black_box(asset.id),
-                black_box(asset.size),
+                black_box(u64::from(asset.size)),
                 black_box(asset.tier),
             );
         }
@@ -86,7 +86,7 @@ impl Workload {
             let tier = TIERS[(asset.tier as usize + 1) % TIERS.len()];
             pool.insert(
                 black_box(asset.id),
-                black_box(asset.size + 17),
+                black_box(u64::from(asset.size) + 17),
                 black_box(tier),
             );
         }
@@ -98,13 +98,13 @@ impl Workload {
             let tier = TIERS[(asset.tier as usize + 1) % TIERS.len()];
             pool.insert(
                 black_box(asset.id),
-                black_box(asset.size + 17),
+                black_box(u64::from(asset.size) + 17),
                 black_box(tier),
             );
             black_box(pool.remove(black_box(asset.id)));
             pool.insert(
                 black_box(asset.id),
-                black_box(asset.size),
+                black_box(u64::from(asset.size)),
                 black_box(asset.tier),
             );
         }

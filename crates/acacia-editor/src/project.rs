@@ -52,6 +52,41 @@ use crate::state::{TimelineClipView, TimelineSampleEdit, TimelineSampleValue, Ti
 mod animation;
 #[path = "project/asset_bytes.rs"]
 mod asset_bytes;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "project/skeleton.rs"]
+mod skeleton;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub(crate) use skeleton::{
+    inspect_skeleton, read_imported_skeleton, selected_skeleton_view, skeleton_view_for_asset,
+};
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "project/clip_preview.rs"]
+mod clip_preview;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub(crate) use clip_preview::{focused_clip_view, imported_clip_view, read_clip_preview};
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "project/retarget.rs"]
+mod retarget;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub(crate) use retarget::{
+    commit_retarget_map_edit, create_retarget_map, open_retarget_map_source, read_retarget_preview,
+    read_retarget_skeletons,
+};
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "project/montage.rs"]
+mod montage;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub(crate) use montage::{
+    commit_montage_edit, create_montage_asset, open_montage_source, read_montage_player,
+};
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "project/motion_database.rs"]
+mod motion_database;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub(crate) use motion_database::{
+    check_motion_database, commit_motion_database_edit, create_motion_database_asset,
+    open_motion_database_source, read_motion_database_retarget,
+};
 #[path = "project/asset_create.rs"]
 mod asset_create;
 #[path = "project/asset_document.rs"]
@@ -98,6 +133,12 @@ mod lifecycle;
 #[path = "project/managed_importers.rs"]
 mod managed_importers;
 pub use managed_importers::{EnvOverrides, editor_dotnet_dir, resolve_editor_dotnet_dir};
+#[cfg(any(
+    feature = "editor-package-acacia-timeline",
+    feature = "editor-package-acacia-animation3d"
+))]
+#[path = "project/curve_keys.rs"]
+mod curve_keys;
 #[path = "project/material_inspector.rs"]
 mod material_inspector;
 #[path = "project/native_plugin_freshness.rs"]
@@ -129,8 +170,12 @@ use animation::animation_clip_inspector_fields;
 pub use animation::create_animation_clip_asset;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub(crate) use animation::{
-    animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
-    animation_clip3d_set_sample_rate, selected_animation_view,
+    animation_clip3d_edit_key, animation_clip3d_set_sample_rate, create_sprite_clip_asset,
+    make_editable_clip_copy, refresh_clip_from_source, selected_animation_view,
+    selected_clip_source, sprite_animation_clip_add_frame, sprite_animation_clip_move_frame,
+    sprite_animation_clip_remove_frame, sprite_animation_clip_set_direction,
+    sprite_animation_clip_set_frame_sprite, sprite_animation_clip_set_key_duration,
+    sprite_animation_clip_set_repeat_count, sprite_animation_clip_set_sample_rate,
 };
 pub use asset_bytes::{
     project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled,
@@ -174,24 +219,27 @@ use build::{resolve_engine_paths, write_directory_build_props_if_available};
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use css_authoring::edit_css_stylesheet_field_journaled;
 #[cfg(any(
+    feature = "editor-package-acacia-timeline",
+    feature = "editor-package-acacia-animation3d"
+))]
+pub use curve_keys::CurveKeyEdit;
+#[cfg(any(
     feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-timeline"
 ))]
 use data_inspector::read_data_document;
 #[cfg(test)]
 use data_inspector::{DATA_HINT_GROUP, data_inspector_fields, data_kind_label};
-#[cfg(any(
-    test,
-    feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-timeline"
-))]
-use data_types::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, TIMELINE_DATA_TYPE};
+#[cfg(any(test, feature = "editor-package-acacia-timeline"))]
+use data_types::TIMELINE_DATA_TYPE;
+#[cfg(any(test, feature = "editor-package-acacia-animation3d"))]
+use data_types::{ANIMATION_CLIP_3D_DATA_TYPE, SPRITE_ANIMATION_CLIP_DATA_TYPE};
 use data_types::{is_animation_clip_data_type, is_timeline_type};
 pub use error::EditorProjectError;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub use graph::create_graph_asset;
 #[cfg(feature = "editor-package-acacia-graph")]
-pub(crate) use graph::{commit_graph_edit_journaled, open_graph_asset_source};
+pub(crate) use graph::{asset_source_file, commit_graph_edit_journaled, open_graph_asset_source};
 pub use input_assets::{InputRenameTarget, rename_input_journaled};
 pub(crate) use input_settings::declared_control_schemes;
 use journal::{AssetFileMove, AssetFileRewrite};
@@ -247,6 +295,10 @@ pub use timeline::create_timeline_asset;
 use timeline::parse_timeline_tracks;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use timeline::sample_timeline_table;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use timeline::{
+    BUILTIN_TRACK_TYPES, TimelineFieldTarget, timeline_edit_key, timeline_set_field,
+};
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) use timeline::{
     apply_timeline_sample, sample_selected_timeline, selected_timeline_view,

@@ -72,6 +72,8 @@ namespace Acacia.SourceGenerator
             sb.Append(",\"kind\":").Append(GeneratorStrings.JsonString(field.Kind));
             if (field.ManifestDetail != null)
                 sb.Append(',').Append(field.ManifestDetail);
+            foreach (string annotation in field.ManifestAnnotations)
+                sb.Append(',').Append(annotation);
             sb.Append(",\"required\":").Append(field.Required ? "true" : "false");
             if (!field.Required)
                 sb.Append(",\"default\":").Append(field.ManifestDefault);

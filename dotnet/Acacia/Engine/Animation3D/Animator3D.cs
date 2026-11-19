@@ -4,13 +4,6 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine.Animation3D;
 
-/// <summary>FFI-safe montage handle matching Rust FfiMontageHandle layout.</summary>
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiMontageHandle
-{
-    public ulong Id;
-}
-
 /// <summary>FFI-safe root motion delta matching Rust FfiRootMotionDelta layout.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiRootMotionDelta
@@ -112,7 +105,7 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    private void SetBoolByName(string name, bool value)
+    internal void SetBoolByName(string name, bool value)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
@@ -126,7 +119,7 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    private void SetIntByName(string name, int value)
+    internal void SetIntByName(string name, int value)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
@@ -140,7 +133,7 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    private void SetTriggerByName(string name)
+    internal void SetTriggerByName(string name)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
@@ -154,7 +147,7 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    private void SetVector3ByName(string name, Vector3 value)
+    internal void SetVector3ByName(string name, Vector3 value)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
@@ -355,83 +348,6 @@ public sealed partial class Animator3D : Component3D
     }
 
     // -----------------------------------------------------------------------
-    // Montage control
-    // -----------------------------------------------------------------------
-
-    /// <summary>
-    /// Play a montage on this animator. The montage asset must already be loaded.
-    /// </summary>
-    /// <param name="montage">Loaded montage asset.</param>
-    /// <param name="speed">Playback speed multiplier.</param>
-    /// <returns>A handle to the active montage playback.</returns>
-    public MontageHandle PlayMontage(AssetHandle<MontageAsset> montage, float speed = 1f)
-    {
-        ArgumentNullException.ThrowIfNull(montage);
-        AnimationGraph.RequireFinite(speed, nameof(speed));
-        var handle = montage.Handle;
-        if (handle == 0)
-            throw new InvalidOperationException($"Montage asset '{montage.Ref}' is not loaded.");
-
-        unsafe
-        {
-            FfiMontageHandle result;
-            ThrowIfFailed(
-                NativeMethods.acacia_animator3d_play_montage(Entity.Inner, handle, speed, (nint)(&result)),
-                "Montage play failed");
-            var montageHandle = new MontageHandle(result.Id);
-            if (!montageHandle.IsValid)
-                throw new InvalidOperationException("Montage play returned an invalid handle.");
-            return montageHandle;
-        }
-    }
-
-    /// <summary>Stop a playing montage, initiating its blend-out phase.</summary>
-    public void StopMontage(MontageHandle handle)
-    {
-        RequireHandle(handle, nameof(handle));
-        var ffi = new FfiMontageHandle { Id = handle._id };
-        ThrowIfFailed(
-            NativeMethods.acacia_animator3d_stop_montage(Entity.Inner, ffi),
-            "Montage stop failed");
-    }
-
-    /// <summary>Check if a montage is active on the given slot.</summary>
-    public bool IsMontageActive(AnimationSlot slot)
-    {
-        RequireSlot(slot, nameof(slot));
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(slot.Name);
-        unsafe
-        {
-            byte result;
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_is_montage_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
-                    "Montage active query failed");
-            }
-            return ReadBoolByte(result, nameof(IsMontageActive));
-        }
-    }
-
-    /// <summary>Jump to a named section within an active montage.</summary>
-    public void JumpToMontageSection(MontageHandle handle, MontageSection section)
-    {
-        RequireHandle(handle, nameof(handle));
-        RequireName(section.Name, nameof(section));
-        var ffi = new FfiMontageHandle { Id = handle._id };
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(section.Name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_montage_jump(Entity.Inner, ffi, (nint)ptr, bytes.Length),
-                    "Montage section jump failed");
-            }
-        }
-    }
-
-    // -----------------------------------------------------------------------
     // Skeleton queries
     // -----------------------------------------------------------------------
 
@@ -453,8 +369,8 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    /// <summary>Get the index of a bone by name. Returns -1 if not found.</summary>
-    public int GetBoneIndex(string name)
+    /// <summary>Resolve a bone by name. Returns false only when the loaded skeleton has no such bone.</summary>
+    public bool TryGetBoneIndex(string name, out BoneIndex bone)
     {
         RequireName(name, nameof(name));
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
@@ -467,9 +383,7 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_skeleton_get_bone_index(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Skeleton bone index read failed");
             }
-            if (result < -1)
-                throw new InvalidOperationException($"Skeleton bone index returned invalid value {result}.");
-            return result;
+            return BoneIndex.TryFromNative(result, out bone);
         }
     }
 
@@ -489,12 +403,6 @@ public sealed partial class Animator3D : Component3D
     {
         if (slot.Id.IsEmpty || string.IsNullOrWhiteSpace(slot.Name))
             throw new ArgumentException("Animation slot handle is empty.", argumentName);
-    }
-
-    private static void RequireHandle(MontageHandle handle, string argumentName)
-    {
-        if (!handle.IsValid)
-            throw new ArgumentException("Montage handle is invalid.", argumentName);
     }
 
     private static bool ReadBoolByte(byte value, string name)

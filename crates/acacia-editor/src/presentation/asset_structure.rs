@@ -4,6 +4,8 @@ use crate::authoring_source::is_node_asset;
 use crate::state::{EditorPanelSnapshot, Node};
 
 mod project;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod skeleton;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 pub mod css_stylesheet;
@@ -39,6 +41,10 @@ impl AssetStructurePanel {
         let Some(asset) = selected_asset(snapshot) else {
             return Self::empty("Select an asset to inspect its structure.");
         };
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(panel) = skeleton::panel(snapshot) {
+            return panel;
+        }
         if is_node_asset(asset) {
             return project::node_asset(snapshot, asset);
         }
@@ -69,6 +75,8 @@ pub enum AssetStructureKind {
     #[default]
     None,
     NodeAsset,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    Skeleton,
     #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument,
     #[cfg(feature = "editor-package-acacia-ui")]
@@ -80,6 +88,8 @@ impl AssetStructureKind {
         match self {
             Self::None => "",
             Self::NodeAsset => "Node Asset",
+            #[cfg(feature = "editor-package-acacia-animation3d")]
+            Self::Skeleton => "Skeleton",
             #[cfg(feature = "editor-package-acacia-ui")]
             Self::UiDocument => "UI Document",
             #[cfg(feature = "editor-package-acacia-ui")]

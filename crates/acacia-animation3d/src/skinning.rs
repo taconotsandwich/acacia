@@ -100,6 +100,22 @@ pub fn compute_skinning_matrices_into(
     model_space: &mut Vec<Mat4>,
     output: &mut Vec<Mat4>,
 ) {
+    compute_model_space_into(skeleton, local_transforms, model_space);
+
+    output.clear();
+    output.extend(
+        model_space
+            .iter()
+            .zip(skeleton.inverse_bind_matrices.iter())
+            .map(|(model, inverse_bind)| *model * *inverse_bind),
+    );
+}
+
+pub(crate) fn compute_model_space_into(
+    skeleton: &Skeleton,
+    local_transforms: &[BoneTransform],
+    model_space: &mut Vec<Mat4>,
+) {
     let bone_count = skeleton.bone_count as usize;
     model_space.clear();
     model_space.resize(bone_count, Mat4::IDENTITY);
@@ -115,14 +131,6 @@ pub fn compute_skinning_matrices_into(
             model_space[i] = model_space[parent as usize] * local_mat;
         }
     }
-
-    output.clear();
-    output.extend(
-        model_space
-            .iter()
-            .zip(skeleton.inverse_bind_matrices.iter())
-            .map(|(model, inverse_bind)| *model * *inverse_bind),
-    );
 }
 
 /// Compute model-space transform for a single bone (for socket attachments).
@@ -134,10 +142,14 @@ pub fn compute_model_space_bone(
 ) -> Mat4 {
     // Collect the chain from bone to root.
     let mut chain = Vec::new();
-    let mut current = bone_index as i16;
-    while current >= 0 {
-        chain.push(current as usize);
-        current = skeleton.parent_indices[current as usize];
+    let mut current = bone_index as usize;
+    loop {
+        chain.push(current);
+        let parent = skeleton.parent_indices[current];
+        if parent < 0 {
+            break;
+        }
+        current = parent as usize;
     }
 
     // Multiply root-to-bone (reverse order).

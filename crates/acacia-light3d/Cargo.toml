@@ -27,7 +27,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
 crunch = "=0.5.3"

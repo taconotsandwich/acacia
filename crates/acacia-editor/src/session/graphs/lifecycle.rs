@@ -58,7 +58,8 @@ impl EditorSession {
     /// Pure read-only query: the choices the domain's schema declares for the
     /// property, else the distinct `GraphValue::Enum` values authored for it
     /// across the document. A value the target node holds is always included
-    /// and flagged `selected`; while it holds none, nothing is. Returns an
+    /// and flagged `selected`; while it holds none, nothing is. A field that
+    /// names a variable offers the document's variables instead. Returns an
     /// empty vec when no graph is open, the node or property id is invalid or
     /// unknown, or the property is not an enum, so a bad id simply never opens
     /// the popover. Never commits, transacts, or reprojects.
@@ -76,11 +77,23 @@ impl EditorSession {
         let Some(target) = graph.node(node_id) else {
             return Vec::new();
         };
+        let declared = self
+            .graph
+            .schemas
+            .declared_property(graph, target, &property_key);
+        if let Some((declared, source)) =
+            declared.and_then(|declared| Some((declared, declared.choice_source.as_ref()?)))
+        {
+            return self.sourced_options(target, declared, source);
+        }
+        if let Some(GraphValue::Variable(held)) =
+            self.graph.schemas.field_value(graph, target, &property_key)
+        {
+            return self.variable_options(graph, held, declared.map(|field| &field.value_type));
+        }
         enum_options(
             target.properties.get(&property_key),
-            self.graph
-                .schemas
-                .declared_property(graph, target, &property_key),
+            declared,
             graph
                 .nodes
                 .iter()

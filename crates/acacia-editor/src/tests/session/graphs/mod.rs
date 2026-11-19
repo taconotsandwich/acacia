@@ -15,6 +15,8 @@ mod blanks;
 mod clipboard;
 #[path = "connections.rs"]
 mod connections;
+#[path = "document.rs"]
+mod document;
 #[path = "empty_domain.rs"]
 mod empty_domain;
 #[path = "hierarchy.rs"]

@@ -3,19 +3,30 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_core::playback::PlaybackTable;
 use acacia_core::{AssetId, Entity};
 use acacia_derive::Component;
-use acacia_loader::Handle;
+use acacia_loader::{AssetServer, Handle, HandleState};
 
 use crate::graph::eval::GraphInstance;
 use crate::graph::hot_reload::transfer_state;
 use crate::graph::node::AnimationGraph;
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
-use crate::montage::{Montage, MontageHandle, MontageInstance};
+use crate::lod_mode::AnimationLodMode;
+use crate::montage::MontageInstance;
 use crate::root_motion::RootMotionMode;
 use crate::skeleton::{BoneTransform, Skeleton};
 use crate::skinning::Skin;
 use crate::tags::ActiveTagTracker;
+use crate::update_mode::AnimationUpdateMode;
+
+mod parameter_overrides;
+mod playback;
+mod state;
+mod state_playback;
+pub use parameter_overrides::{MAX_PARAMETER_OVERRIDES, OverriddenParameter, ParameterValue};
+pub use playback::{MAX_OUTGOING_MONTAGES_PER_SLOT, MontageAssetState, OutgoingMontage};
+pub use state::{AnimationStateError, AnimatorState};
 
 // ---------------------------------------------------------------------------
 // SkeletonRef
@@ -143,16 +154,28 @@ pub struct Animator3D {
         group = crate::node_descriptors::FiniteF32Key
     )]
     pub speed: f32,
+    #[node_component(rename = "UpdateMode")]
+    pub update_mode: AnimationUpdateMode,
+    #[node_component(rename = "LodMode", display = "LOD Mode")]
+    pub lod_mode: AnimationLodMode,
     #[node_component(rename = "LodLevel", display = "LOD Level")]
     pub lod_level: u8,
     #[node_component(skip, default = HashMap::new())]
     montage_instances: HashMap<String, MontageInstance>,
     #[node_component(skip, default = ActiveTagTracker::new())]
     tag_tracker: ActiveTagTracker,
-    #[node_component(skip, default = 1)]
-    next_montage_id: u64,
+    #[node_component(skip, default = Vec::new())]
+    outgoing_montages: Vec<OutgoingMontage>,
+    #[node_component(skip, default = PlaybackTable::new())]
+    playbacks: PlaybackTable,
+    #[node_component(skip, default = Vec::new())]
+    parameter_overrides: Vec<OverriddenParameter>,
     #[node_component(skip, default = None)]
     last_synced_graph: Option<Arc<AnimationGraph>>,
+    #[node_component(skip, default = 0)]
+    pub(crate) restore_revision: u64,
+    #[node_component(skip, default = 0)]
+    pub(crate) playback_revision: u64,
 }
 
 impl Animator3D {
@@ -163,11 +186,17 @@ impl Animator3D {
             parameter_layout: layout.clone(),
             root_motion_mode: RootMotionMode::default(),
             speed: 1.0,
+            update_mode: AnimationUpdateMode::Frame,
+            lod_mode: AnimationLodMode::View,
             lod_level: 0,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
-            next_montage_id: 1,
+            outgoing_montages: Vec::new(),
+            playbacks: PlaybackTable::new(),
+            parameter_overrides: Vec::new(),
             last_synced_graph: None,
+            restore_revision: 0,
+            playback_revision: 0,
         }
     }
 
@@ -179,11 +208,17 @@ impl Animator3D {
                 parameter_layout: ParameterLayout::default(),
                 root_motion_mode: RootMotionMode::default(),
                 speed: 1.0,
+                update_mode: AnimationUpdateMode::Frame,
+                lod_mode: AnimationLodMode::View,
                 lod_level: 0,
                 montage_instances: HashMap::new(),
                 tag_tracker: ActiveTagTracker::new(),
-                next_montage_id: 1,
+                outgoing_montages: Vec::new(),
+                playbacks: PlaybackTable::new(),
+                parameter_overrides: Vec::new(),
                 last_synced_graph: None,
+                restore_revision: 0,
+                playback_revision: 0,
             };
         };
 
@@ -193,16 +228,41 @@ impl Animator3D {
             parameter_layout: compiled.parameter_layout.clone(),
             root_motion_mode: RootMotionMode::default(),
             speed: 1.0,
+            update_mode: AnimationUpdateMode::Frame,
+            lod_mode: AnimationLodMode::View,
             lod_level: 0,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
-            next_montage_id: 1,
+            outgoing_montages: Vec::new(),
+            playbacks: PlaybackTable::new(),
+            parameter_overrides: Vec::new(),
             last_synced_graph: None,
+            restore_revision: 0,
+            playback_revision: 0,
+        }
+    }
+
+    /// Whether the named graph can still arrive, so `parameter_layout` may not
+    /// be the graph's yet. A graph that failed, or that nothing can load, is
+    /// not pending: it never will arrive.
+    pub fn is_graph_pending(&self, server: &AssetServer) -> bool {
+        let graph_id = self.graph_instance.graph_id();
+        if self.last_synced_graph.is_some() || graph_id == AssetId::NIL {
+            return false;
+        }
+        match self.graph_instance.graph.state() {
+            HandleState::Missing | HandleState::Failed => false,
+            HandleState::NotLoaded => {
+                server.has_catalog_entry(graph_id)
+                    || server.get_handle::<AnimationGraph>(graph_id).is_some()
+            }
+            _ => true,
         }
     }
 
     pub fn set_graph_handle(&mut self, graph: Handle<AnimationGraph>) {
         if self.graph_instance.graph_id() != graph.id() {
+            self.lose_play_channels();
             self.last_synced_graph = None;
         }
         self.graph_instance.set_graph(graph);
@@ -214,7 +274,9 @@ impl Animator3D {
         if let Some(previous) = self.last_synced_graph.take()
             && !Arc::ptr_eq(&previous, graph)
         {
-            self.graph_instance = transfer_state(&self.graph_instance, &previous, graph);
+            let transferred = transfer_state(&self.graph_instance, &previous, graph);
+            let old = std::mem::replace(&mut self.graph_instance, transferred);
+            self.lose_dropped_playbacks(&old.runtime.playback_channels);
         }
         self.last_synced_graph = Some(Arc::clone(graph));
         self.graph_instance.ensure_state_size(graph.state_size);
@@ -231,6 +293,7 @@ impl Animator3D {
     /// Drop all runtime graph state so the next `sync_to_graph` starts from defaults
     /// instead of carrying state across.
     pub fn reset_graph_state(&mut self) {
+        self.lose_play_channels();
         self.graph_instance.state.clear();
         self.graph_instance.runtime.clear();
         self.last_synced_graph = None;
@@ -258,70 +321,6 @@ impl Animator3D {
         self.parameters.set_trigger(layout, name)
     }
 
-    // --- Montage API --------------------------------------------------------
-
-    /// Start playing a montage on its declared slot. If a montage is already
-    /// playing on that slot, it is replaced immediately.
-    ///
-    /// Returns a [`MontageHandle`] that can be used to control this specific
-    /// montage playback instance.
-    pub fn play_montage(
-        &mut self,
-        montage: &Montage,
-        montage_id: AssetId,
-        speed: f32,
-    ) -> MontageHandle {
-        let handle = MontageHandle(self.next_montage_id);
-        self.next_montage_id += 1;
-
-        let instance = MontageInstance::new(montage, handle, montage_id, speed);
-        self.montage_instances
-            .insert(montage.slot.clone(), instance);
-
-        handle
-    }
-
-    /// Jump to a named section within an active montage.
-    pub fn montage_jump_to_section(
-        &mut self,
-        handle: MontageHandle,
-        montage: &Montage,
-        section: &str,
-    ) {
-        if let Some(instance) = self.find_instance_mut(handle) {
-            instance.jump_to_section(montage, section);
-        }
-    }
-
-    /// Relink the section graph so that when `from` finishes, `to` plays next.
-    pub fn montage_set_next_section(
-        &mut self,
-        handle: MontageHandle,
-        montage: &Montage,
-        from: &str,
-        to: &str,
-    ) {
-        if let Some(instance) = self.find_instance_mut(handle) {
-            instance.set_next_section(montage, from, to);
-        }
-    }
-
-    /// Stop a montage, initiating its blend-out phase.
-    pub fn montage_stop(&mut self, handle: MontageHandle) {
-        if let Some(instance) = self.find_instance_mut(handle) {
-            instance.stop();
-        }
-    }
-
-    /// Returns `true` if a montage is currently active (not finished) on the
-    /// given slot.
-    pub fn is_montage_active(&self, slot: &str) -> bool {
-        self.montage_instances
-            .get(slot)
-            .map(|inst| !inst.is_finished())
-            .unwrap_or(false)
-    }
-
     // --- Tag query -----------------------------------------------------------
 
     /// Returns `true` if the named animation tag is currently active.
@@ -339,19 +338,6 @@ impl Animator3D {
     /// Read-only access to all active montage instances, keyed by slot name.
     pub fn montage_instances(&self) -> &HashMap<String, MontageInstance> {
         &self.montage_instances
-    }
-
-    /// Mutable access to all active montage instances, keyed by slot name.
-    pub fn montage_instances_mut(&mut self) -> &mut HashMap<String, MontageInstance> {
-        &mut self.montage_instances
-    }
-
-    // --- Private helpers ----------------------------------------------------
-
-    fn find_instance_mut(&mut self, handle: MontageHandle) -> Option<&mut MontageInstance> {
-        self.montage_instances
-            .values_mut()
-            .find(|inst| inst.handle == handle)
     }
 }
 
@@ -422,16 +408,7 @@ pub struct SocketAttachment {
 // RagdollMapping
 // ---------------------------------------------------------------------------
 
-/// Maps skeleton bones to physics joint entities for ragdoll simulation.
-///
-/// Each entry in `bone_to_joint` maps a bone index to the rigid body entity
-/// that represents it in the physics world.
-#[derive(Debug, Clone, Component)]
-pub struct RagdollMapping {
-    pub bone_to_joint: Vec<(u16, Entity)>,
-    pub stiffness: f32,
-    pub damping: f32,
-}
+pub use crate::ragdoll::RagdollMapping;
 
 // ---------------------------------------------------------------------------
 // Tests

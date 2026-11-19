@@ -11,6 +11,6 @@ namespace Acacia.Engine.Timeline;
 internal static class GeneratedTimelineValidator
 {
     /// <summary>Run timeline validation checks and return concrete diagnostics.</summary>
-    internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineAsset asset) =>
+    internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineDefinition asset) =>
         TimelineValidator.Validate(asset);
 }

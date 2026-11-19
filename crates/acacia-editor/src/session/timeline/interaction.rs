@@ -11,12 +11,6 @@ impl EditorSession {
         selection
     }
 
-    pub fn scrub_timeline(&mut self, time: f32) -> TimelineSelection {
-        let selection = self.timeline_view.scrub(&self.snapshot(), time);
-        self.publish_snapshot();
-        selection
-    }
-
     pub fn begin_timeline_drag(
         &mut self,
         track: &str,
@@ -118,7 +112,7 @@ impl EditorSession {
     }
 }
 
-fn timeline_edit_rejected(message: &str) -> EditorCommandResult {
+pub(super) fn timeline_edit_rejected(message: &str) -> EditorCommandResult {
     EditorCommandResult::failed(
         message,
         "timeline",

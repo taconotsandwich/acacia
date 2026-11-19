@@ -23,7 +23,7 @@ pub fn asset_kind_icon(kind: &str) -> &'static str {
     match kind {
         // Harvested AcaciaData / ScriptableObject-style data assets (the registry
         // id, or a never-built game file inferred from its extension).
-        "acacia.asset.data" | "acaciadata" => "circle-stack",
+        "acacia.asset.data" | "acaciadata" | "acacia.animation3d.motiondatabase" => "circle-stack",
         // 2D image-family assets: textures, sprites, atlases, raw images.
         "acacia.image.texture"
         | "acacia.render2d.sprite"
@@ -33,11 +33,12 @@ pub fn asset_kind_icon(kind: &str) -> &'static str {
         "acacia.mesh.mesh" | "acacia.asset.model" => "cube",
         // Audio clips.
         "acacia.audio.audioclip" | "Audio" => "musical-note",
-        // Animation clips (2D/3D) and timelines read as film; the graph asset
+        // Sprite and 3D animation clips and timelines read as film; the graph asset
         // stays generic (no clean glyph).
-        "acacia.animation2d.animationclip2d"
+        "acacia.animation2d.spriteanimationclip"
         | "acacia.animation3d.animationclip3d"
-        | "Timeline" => "film",
+        | "acacia.animation3d.montage"
+        | "TimelineAsset" => "film",
         // Video clips.
         "acacia.video.videoclip" => "video-camera",
         // Material assets identified by the authoring kind an asset-ref field asks for.
@@ -58,8 +59,8 @@ pub fn asset_kind_icon(kind: &str) -> &'static str {
 
 /// Icon token for an asset row or inspector header. A concrete kind glyph wins
 /// over the generic data bucket: animation clips and timelines carry a harvested
-/// data type name equal to their kind (e.g. a 2D clip whose `data_type_name` is
-/// also "acacia.animation2d.animationclip2d"), but must still read as `film`,
+/// data type name equal to their kind (e.g. a sprite clip whose `data_type_name` is
+/// also "acacia.animation2d.spriteanimationclip"), but must still read as `film`,
 /// not the database glyph. Only when the kind has NO glyph of its own — a game
 /// data asset registered under its concrete type name, which `asset_kind_icon`
 /// cannot enumerate and so falls back to `document` — does the presence of a

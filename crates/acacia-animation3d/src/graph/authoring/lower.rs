@@ -2,26 +2,33 @@ use std::collections::HashMap;
 
 use acacia_graph::{
     GraphCompileFailure, GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphNode,
-    NodeId, VariableId,
+    GraphValue, NodeId, VariableId,
 };
 
 use crate::graph::descriptor::{
     AnimationChainIKDescriptor, AnimationGraphDescriptor, AnimationLookAtDescriptor,
-    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId, AnimationSlotId,
-    AnimationTwoBoneIKDescriptor,
+    AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource,
+    AnimationParameterId, AnimationSlotId, AnimationTwoBoneIKDescriptor,
 };
 use crate::graph::node::{
-    ChainIKSolver, FBIKRootBehavior, FBIKSolverSettings, FootPlacementConfig, MotionMatchConfig,
+    ChainIKSolver, DEFAULT_STEERING_HALF_LIFE, FBIKRootBehavior, FBIKSolverSettings,
+    FootPlacementConfig,
 };
 
 use super::complex;
-use super::document::{lower_parameters, lower_slots, node_version_error, skeleton_id};
+use super::document::{lower_parameters, lower_slots, skeleton_id};
 use super::keys::AnimationGraphDescriptorKeys as Keys;
+use super::schema::{conform, node_unsupported};
 use super::values::*;
 
+/// A lowered descriptor plus the authored element behind each descriptor id,
+/// so runtime compile errors can name what the author has to fix.
 pub(super) struct LoweredAnimationGraph {
     pub(super) descriptor: AnimationGraphDescriptor,
     pub(super) source_node_by_id: HashMap<AnimationNodeId, NodeId>,
+    pub(super) variable_by_parameter: HashMap<AnimationParameterId, VariableId>,
+    /// The first montage node, in document order, that names each slot.
+    pub(super) source_node_by_slot: HashMap<AnimationSlotId, NodeId>,
 }
 
 pub(super) fn lower(graph: &GraphDocument) -> Result<LoweredAnimationGraph, GraphCompileFailure> {
@@ -36,9 +43,20 @@ pub(super) fn lower(graph: &GraphDocument) -> Result<LoweredAnimationGraph, Grap
 }
 
 fn lower_inner(graph: &GraphDocument) -> ValueResult<LoweredAnimationGraph> {
+    conform(graph)?;
     let skeleton_id = skeleton_id(graph)?;
     let (parameters, parameter_ids) = lower_parameters(graph)?;
     let (slots, slot_by_node) = lower_slots(graph)?;
+    let variable_by_parameter = parameter_ids
+        .iter()
+        .map(|(variable, parameter)| (*parameter, *variable))
+        .collect();
+    let mut source_node_by_slot = HashMap::new();
+    for node in &graph.nodes {
+        if let Some(slot) = slot_by_node.get(&node.id) {
+            source_node_by_slot.entry(*slot).or_insert(node.id);
+        }
+    }
 
     let output_nodes = graph
         .nodes
@@ -91,17 +109,22 @@ fn lower_inner(graph: &GraphDocument) -> ValueResult<LoweredAnimationGraph> {
     };
     let mut nodes = Vec::with_capacity(node_ids.len());
     for node in &graph.nodes {
-        if node.kind.key.as_str() == Keys::NODE_OUTPUT {
-            if node.kind_version != 1 {
-                return Err(node_version_error(node));
-            }
-            continue;
+        if let Some(id) = node_ids.get(&node.id) {
+            nodes.push(lower_node(node, *id, &context)?);
         }
-        let id = node_ids[&node.id];
-        nodes.push(lower_node(node, id, &context)?);
     }
 
     let output = context.single_input(output_node, Keys::PORT_OUTPUT_INPUT)?;
+    let mut source_nodes = source_node_by_id
+        .iter()
+        .map(
+            |(node, source): (&AnimationNodeId, &NodeId)| AnimationNodeSource {
+                node: *node,
+                source: source.uuid(),
+            },
+        )
+        .collect::<Vec<_>>();
+    source_nodes.sort_by_key(|source| source.node.0);
     Ok(LoweredAnimationGraph {
         descriptor: AnimationGraphDescriptor {
             skeleton_id,
@@ -109,8 +132,11 @@ fn lower_inner(graph: &GraphDocument) -> ValueResult<LoweredAnimationGraph> {
             slots,
             nodes,
             output,
+            source_nodes,
         },
         source_node_by_id,
+        variable_by_parameter,
+        source_node_by_slot,
     })
 }
 
@@ -119,13 +145,13 @@ fn lower_node(
     id: AnimationNodeId,
     context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
-    if node.kind_version != 1 {
-        return Err(node_version_error(node));
-    }
     Ok(match node.kind.key.as_str() {
         Keys::NODE_PLAY_CLIP => AnimationNodeDescriptor::Clip {
             id,
-            clip_id: required_asset(node, Keys::PROPERTY_CLIP)?,
+            clip: crate::ClipSource {
+                clip_id: required_asset(node, Keys::PROPERTY_CLIP)?,
+                retarget_map: optional_asset(node, Keys::PROPERTY_RETARGET_MAP)?,
+            },
             speed_parameter: optional_parameter(
                 node,
                 Keys::PROPERTY_SPEED_PARAM,
@@ -175,7 +201,7 @@ fn lower_node(
                 context.parameter_ids,
             )?,
         },
-        Keys::NODE_STATE_MACHINE => lower_state_machine(node, id, context)?,
+        Keys::NODE_PLAYBACK_CHANNEL => lower_playback_channel(node, id, context)?,
         Keys::NODE_SELECT => AnimationNodeDescriptor::Select {
             id,
             condition_parameter: required_parameter(
@@ -223,38 +249,30 @@ fn lower_node(
         Keys::NODE_LOOK_AT => lower_look_at(node, id, context)?,
         Keys::NODE_FOOT_PLACEMENT => lower_foot_placement(node, id, context)?,
         Keys::NODE_FULL_BODY_IK => lower_full_body_ik(node, id, context)?,
-        Keys::NODE_MOTION_MATCH => lower_motion_match(node, id)?,
+        Keys::NODE_MOTION_MATCH => lower_motion_match(node, id, context)?,
         Keys::NODE_MONTAGE_SLOT => AnimationNodeDescriptor::MontageSlot {
             id,
             slot: context.slot_by_node[&node.id],
             source: context.single_input(node, Keys::PORT_MONTAGE_SLOT_SOURCE)?,
             mask: bone_mask(node, Keys::PROPERTY_MASK_WEIGHTS)?,
         },
-        _ => {
-            return Err(Box::new(
-                GraphDiagnostic::error(
-                    "animation3d.node_unsupported",
-                    format!("unsupported Animation Graph node kind '{}'", node.kind.key),
-                )
-                .with_element(GraphElementId::Node(node.id)),
-            ));
-        }
+        _ => return Err(node_unsupported(node)),
     })
 }
 
-fn lower_state_machine(
+fn lower_playback_channel(
     node: &GraphNode,
     id: AnimationNodeId,
     context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
     let mut states = complex::states(node)?;
-    let poses = context.inputs(node, Keys::PORT_STATE_MACHINE_STATES_POSE)?;
+    let poses = context.inputs(node, Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE)?;
     if states.len() != poses.len() {
         return Err(Box::new(
             GraphDiagnostic::error(
                 "animation3d.state_pose_count",
                 format!(
-                    "state machine has {} states but {} state pose inputs",
+                    "playback channel has {} states but {} state pose inputs",
                     states.len(),
                     poses.len()
                 ),
@@ -265,11 +283,7 @@ fn lower_state_machine(
     for (state, pose) in states.iter_mut().zip(poses) {
         state.pose = pose;
     }
-    Ok(AnimationNodeDescriptor::StateMachine {
-        id,
-        states,
-        transitions: complex::transitions(node, context.parameter_ids)?,
-    })
+    Ok(AnimationNodeDescriptor::PlaybackChannel { id, states })
 }
 
 fn lower_ik_chain(
@@ -277,13 +291,6 @@ fn lower_ik_chain(
     id: AnimationNodeId,
     context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
-    if property(node, Keys::PROPERTY_POLE_PARAM).is_some() {
-        return Err(property_error(
-            node,
-            Keys::PROPERTY_POLE_PARAM,
-            "ACAG v1 does not encode IK-chain pole parameters",
-        ));
-    }
     let solver = match string_or(node, Keys::PROPERTY_SOLVER, "FABRIK")?.as_str() {
         "CCD" => ChainIKSolver::CCD,
         "FABRIK" => ChainIKSolver::FABRIK,
@@ -305,7 +312,7 @@ fn lower_ik_chain(
                 Keys::PROPERTY_TARGET_PARAM,
                 context.parameter_ids,
             )?,
-            pole_parameter: None,
+            pole_parameter: context.optional_vec3_parameter(node, Keys::PROPERTY_POLE_PARAM)?,
             weight_parameter: required_parameter(
                 node,
                 Keys::PROPERTY_BLEND_WEIGHT,
@@ -313,6 +320,7 @@ fn lower_ik_chain(
             )?,
             max_iterations: u8_or(node, Keys::PROPERTY_MAX_ITERATIONS, 10)?,
             convergence_threshold: f32_or(node, Keys::PROPERTY_CONVERGENCE_THRESHOLD, 0.001)?,
+            soft_reach: f32_or(node, Keys::PROPERTY_SOFT_REACH, 0.0)?,
             solver,
         },
     })
@@ -355,11 +363,11 @@ fn lower_foot_placement(
         id,
         input: context.single_input(node, Keys::PORT_FOOT_PLACEMENT_INPUT)?,
         config: FootPlacementConfig {
-            left_foot_bone: u16_or(node, Keys::PROPERTY_LEFT_FOOT_BONE, 0)?,
-            right_foot_bone: u16_or(node, Keys::PROPERTY_RIGHT_FOOT_BONE, 0)?,
-            left_ik_chain: fixed_u16_3_or(node, Keys::PROPERTY_LEFT_IK_CHAIN, [0; 3])?,
-            right_ik_chain: fixed_u16_3_or(node, Keys::PROPERTY_RIGHT_IK_CHAIN, [0; 3])?,
-            hip_bone: u16_or(node, Keys::PROPERTY_HIP_BONE, 0)?,
+            left_foot_bone: required_u16(node, Keys::PROPERTY_LEFT_FOOT_BONE)?,
+            right_foot_bone: required_u16(node, Keys::PROPERTY_RIGHT_FOOT_BONE)?,
+            left_ik_chain: required_u16_3(node, Keys::PROPERTY_LEFT_IK_CHAIN)?,
+            right_ik_chain: required_u16_3(node, Keys::PROPERTY_RIGHT_IK_CHAIN)?,
+            hip_bone: required_u16(node, Keys::PROPERTY_HIP_BONE)?,
             raycast_height: f32_or(node, Keys::PROPERTY_RAYCAST_HEIGHT, 1.5)?,
             raycast_distance: f32_or(node, Keys::PROPERTY_RAYCAST_DISTANCE, 2.0)?,
             foot_offset: f32_or(node, Keys::PROPERTY_FOOT_OFFSET, 0.05)?,
@@ -405,17 +413,35 @@ fn lower_full_body_ik(
 fn lower_motion_match(
     node: &GraphNode,
     id: AnimationNodeId,
+    context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
+    let steering_half_life = f32_or(
+        node,
+        Keys::PROPERTY_STEERING_HALF_LIFE,
+        DEFAULT_STEERING_HALF_LIFE,
+    )?;
+    if steering_half_life <= 0.0 {
+        return Err(property_error(
+            node,
+            Keys::PROPERTY_STEERING_HALF_LIFE,
+            "half-life must be positive",
+        ));
+    }
     Ok(AnimationNodeDescriptor::MotionMatch {
         id,
         database_id: required_asset(node, Keys::PROPERTY_DATABASE)?,
-        config: MotionMatchConfig {
+        config: AnimationMotionMatchDescriptor {
             pose_weight: f32_or(node, Keys::PROPERTY_POSE_WEIGHT, 1.0)?,
             trajectory_weight: f32_or(node, Keys::PROPERTY_TRAJECTORY_WEIGHT, 1.0)?,
             query_rate: u8_or(node, Keys::PROPERTY_QUERY_RATE, 1)?,
             inertialize_duration: f32_or(node, Keys::PROPERTY_INERTIALIZE_DURATION, 0.15)?,
             change_threshold: f32_or(node, Keys::PROPERTY_CHANGE_THRESHOLD, 0.1)?,
-            async_queries: false,
+            async_queries: bool_or(node, Keys::PROPERTY_ASYNC_QUERIES, false)?,
+            desired_velocity_parameter: context
+                .optional_vec3_parameter(node, Keys::PROPERTY_DESIRED_VELOCITY_PARAM)?,
+            desired_facing_parameter: context
+                .optional_vec3_parameter(node, Keys::PROPERTY_DESIRED_FACING_PARAM)?,
+            steering_half_life,
         },
     })
 }
@@ -428,6 +454,25 @@ struct LoweringContext<'a> {
 }
 
 impl LoweringContext<'_> {
+    /// An optional reference to a Vec3 variable. The kind is checked here, not
+    /// only by the descriptor compiler, so the error names the property.
+    fn optional_vec3_parameter(
+        &self,
+        node: &GraphNode,
+        key: &str,
+    ) -> ValueResult<Option<AnimationParameterId>> {
+        let parameter = optional_parameter(node, key, self.parameter_ids)?;
+        if let Some(GraphValue::Variable(variable)) = property(node, key) {
+            let is_vec3 = self.graph.variables.iter().any(|candidate| {
+                candidate.id == *variable && candidate.data_type.key.as_str() == Keys::TYPE_VEC3
+            });
+            if !is_vec3 {
+                return Err(property_error(node, key, "expected a Vec3 variable"));
+            }
+        }
+        Ok(parameter)
+    }
+
     fn single_input(&self, node: &GraphNode, port: &str) -> ValueResult<AnimationNodeId> {
         let inputs = self.input_edges(node, port)?;
         match inputs.as_slice() {
@@ -487,15 +532,6 @@ impl LoweringContext<'_> {
         edges
             .into_iter()
             .map(|(_, edge)| {
-                if edge.kind.key.as_str() != Keys::EDGE_POSE {
-                    return Err(Box::new(
-                        GraphDiagnostic::error(
-                            "animation3d.edge_kind",
-                            format!("unsupported Animation Graph edge kind '{}'", edge.kind.key),
-                        )
-                        .with_element(GraphElementId::Edge(edge.id)),
-                    ));
-                }
                 let source = self.node_ids.get(&edge.from.node).copied().ok_or_else(|| {
                     Box::new(
                         GraphDiagnostic::error(

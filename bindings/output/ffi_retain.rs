@@ -8,11 +8,27 @@ pub fn retain_generated_ffi_exports() {
     use std::hint::black_box;
     unsafe extern "C" {
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_checkpoint_release();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_checkpoint_restore();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_checkpoint_status();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_clip_duration();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_clip_sample_rate();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_clip_track_count();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_get_cadence();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_get_streaming_budget();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_set_cadence();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_set_streaming_budget();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_streaming_stats();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_current_frame();
         #[cfg(feature = "acacia-animation2d")]
@@ -22,9 +38,27 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_play();
         #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_play_owned();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_query_playback();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_release_playback();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_release_playback_owner();
+        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_resume();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_speed();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_stop_playback();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_capture_checkpoint();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_configure_diagnostics();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_configure_ragdoll();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_diagnostics();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_bool();
         #[cfg(feature = "acacia-animation3d")]
@@ -32,11 +66,17 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_int();
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_get_lod_level();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_get_lod_mode();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_root_motion_delta();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_root_motion_mode();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_speed();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_get_update_mode();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_vec3();
         #[cfg(feature = "acacia-animation3d")]
@@ -48,7 +88,25 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_montage_jump();
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_parameter_kind();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_play_montage();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_play_montage_authored();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_play_state();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_query_playback();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_ragdoll_state();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_ragdoll_transition();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_release_playback();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_release_playback_owner();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_seek_state();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_bool();
         #[cfg(feature = "acacia-animation3d")]
@@ -58,15 +116,31 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_int();
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_lod_level();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_lod_mode();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_owned_bool();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_owned_float();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_owned_int();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_owned_vec3();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_root_motion_mode();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_speed();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_trigger();
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_update_mode();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_vec3();
         #[cfg(feature = "acacia-animation3d")]
-        fn acacia_animator3d_stop_montage();
+        fn acacia_animator3d_stop_playback();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_then_state();
         fn acacia_application_get_frame_render_mode();
         fn acacia_application_get_frame_update_mode();
         fn acacia_application_quit();
@@ -2290,11 +2364,27 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_zone3d_set();
     }
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_checkpoint_release as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_checkpoint_restore as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_checkpoint_status as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_clip_duration as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_clip_sample_rate as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_clip_track_count as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_get_cadence as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_get_streaming_budget as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_set_cadence as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_set_streaming_budget as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_streaming_stats as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_current_frame as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
@@ -2304,9 +2394,27 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_play as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_play_owned as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_query_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_release_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_release_playback_owner as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_resume as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_speed as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_stop_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_capture_checkpoint as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_configure_diagnostics as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_configure_ragdoll as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_diagnostics as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_bool as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -2314,11 +2422,17 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_int as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_get_lod_level as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_get_lod_mode as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_root_motion_delta as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_root_motion_mode as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_speed as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_get_update_mode as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_vec3 as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -2330,7 +2444,25 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_montage_jump as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_parameter_kind as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_play_montage as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_play_montage_authored as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_play_state as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_query_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_ragdoll_state as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_ragdoll_transition as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_release_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_release_playback_owner as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_seek_state as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_bool as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -2340,15 +2472,31 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_int as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_lod_level as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_lod_mode as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_owned_bool as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_owned_float as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_owned_int as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_owned_vec3 as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_root_motion_mode as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_speed as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_trigger as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_update_mode as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_vec3 as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
-    black_box(acacia_animator3d_stop_montage as *const () as usize);
+    black_box(acacia_animator3d_stop_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_then_state as *const () as usize);
     black_box(acacia_application_get_frame_render_mode as *const () as usize);
     black_box(acacia_application_get_frame_update_mode as *const () as usize);
     black_box(acacia_application_quit as *const () as usize);

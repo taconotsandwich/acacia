@@ -187,7 +187,7 @@ fn enter_paused(session: &mut EditorSession) {
     session.step_play_mode(2).unwrap();
 }
 
-fn row<'a>(rows: &'a [InspectorRow], start: &str) -> &'a InspectorRow {
+pub(super) fn row<'a>(rows: &'a [InspectorRow], start: &str) -> &'a InspectorRow {
     rows.iter()
         .find(|row| row.text.contains(start))
         .unwrap_or_else(|| {
@@ -198,7 +198,7 @@ fn row<'a>(rows: &'a [InspectorRow], start: &str) -> &'a InspectorRow {
         })
 }
 
-fn console(session: &EditorSession) -> Vec<String> {
+pub(super) fn console(session: &EditorSession) -> Vec<String> {
     session
         .snapshot()
         .console_entries

@@ -19,7 +19,7 @@
 .graph-toolbar .flat-button.graph-crumb.current { color: #ffffff; }
 .graph-toolbar .graph-domain { min-width: 0; max-width: 260px; text-align: right; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-item.dim .graph-port-dot, .graph-item.dim .graph-port-label { opacity: 0.4; }
-#graph-canvas { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #050505; }
+#graph-canvas { position: relative; flex-grow: 1; min-width: 0; min-height: 0; overflow: hidden; background-color: #050505; }
 #graph-canvas > .empty-state { position: absolute; left: 8px; right: 8px; top: 0; height: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
 #graph-surface { transform-origin: 0 0; }
@@ -96,6 +96,18 @@
 .graph-footer .graph-stretch { flex-grow: 1; }
 .graph-footer .graph-status { min-width: 0; max-width: 420px; text-align: right; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-footer .graph-status.warn { color: #e8b339; }
+.graph-body { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
+.graph-side { display: flex; flex-direction: column; flex-shrink: 0; width: 280px; padding: 4px 8px; gap: 4px; overflow-y: auto; background-color: #0a0a0a; border-left-width: 1px; border-color: #343434; }
+.graph-side-title { flex-shrink: 0; height: 18px; line-height: 18px; color: #9a9a9a; font-size: 10px; }
+.graph-side-rows { display: flex; flex-direction: column; flex-shrink: 0; }
+.graph-side .graph-item { position: relative; flex-shrink: 0; width: 100%; height: 30px; }
+.graph-variable-types { display: flex; flex-direction: row; flex-shrink: 0; gap: 4px; }
+.graph-variable-types .flat-button { flex-shrink: 0; height: 22px; padding: 0 6px; }
+.graph-plane { position: relative; flex-shrink: 0; width: 100%; height: 200px; padding: 0; background-color: #050505; border-radius: 2px; }
+.graph-plane.line { height: 44px; }
+.graph-plane-points { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
+.graph-plane-point { position: absolute; padding: 0; background-color: #eeeeee; border-width: 1px; border-color: #050505; border-radius: 6px; pointer-events: box-only; }
+.graph-plane-label { position: absolute; left: 14px; top: -4px; width: 110px; height: 18px; line-height: 18px; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 </style></head><body>
 <ui-template name="graph-wire-row">
   <vector-path id="graph-wire" class="graph-wire" data-item-key="$key" data-bind-path="$item.path" data-bind-stroke-width="$item.stroke"></vector-path>
@@ -124,6 +136,7 @@
         <toggle id="graph-property-toggle" focusable="false" data-bind-visible="$item.toggle" data-bind-checked="$item.checked"></toggle>
         <button id="graph-property-enum" class="graph-enum" data-action="graph-property-enum" data-bind-visible="$item.enum" focusable="false"><label data-bind-text="$item.value"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
         <button id="graph-property-asset" class="graph-enum" data-action="graph-property-asset" data-bind-visible="$item.asset" focusable="false"><label id="graph-property-reference" data-bind-text="$item.reference"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
+        <button id="graph-property-open" class="graph-list-button" data-action="graph-property-open" data-bind-visible="$item.has-open" focusable="false"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="tooltip" text="Show in Assets"></ui-use></button>
         <input id="graph-property-0" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.x">
         <input id="graph-property-1" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.y">
         <input id="graph-property-2" class="graph-channel" data-bind-visible="$item.z-visible" data-bind-value="$item.z">
@@ -133,9 +146,16 @@
         <button id="graph-list-up" class="graph-list-button" data-action="graph-list-up" data-bind-visible="$item.array-element" data-bind-enabled="$item.array-up" focusable="false"><img src="project://assets/ui/icons/chevron-up.png"><ui-use component="tooltip" text="Move up"></ui-use></button>
         <button id="graph-list-down" class="graph-list-button" data-action="graph-list-down" data-bind-visible="$item.array-element" focusable="false"><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Move down"></ui-use></button>
         <button id="graph-list-remove" class="graph-list-button" data-action="graph-list-remove" data-bind-visible="$item.array-element" focusable="false"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove"></ui-use></button>
+        <button id="graph-variable-remove" class="graph-list-button" data-action="graph-variable-remove" data-bind-visible="$item.removable" focusable="false"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove variable"></ui-use></button>
       </div>
     </div>
   </div>
+</ui-template>
+<ui-template name="graph-variable-type-row">
+  <button id="graph-variable-add" class="flat-button" data-action="graph-variable-add" data-item-key="$key" focusable="false"><img src="project://assets/ui/icons/plus.png"><label data-bind-text="$item.label"></label><ui-use component="tooltip" text="Add a variable of this type"></ui-use></button>
+</ui-template>
+<ui-template name="graph-plane-point-row">
+  <button id="graph-plane-point" class="graph-plane-point" data-item-key="$key" focusable="false"><label class="graph-plane-label" data-bind-text="$item.label"></label></button>
 </ui-template>
 <ui-template name="graph-crumb-row">
   <div id="graph-crumb-item" class="graph-crumb-item" data-item-key="$key"><label class="graph-crumb-rule" data-bind-visible="$item.inner">/</label><button id="graph-crumb" class="flat-button graph-crumb" data-action="graph-crumb" data-bind-class="$item.class" focusable="false"><label data-bind-text="$item.label"></label></button></div>
@@ -178,6 +198,7 @@
       <label class="graph-domain" data-bind-text="graph-domain"></label>
       <div id="graph-toolbar-rule"></div>
     </div>
+    <div class="graph-body">
     <div id="graph-canvas" tab-index="0" accessibility-label="Graph canvas">
       <label class="empty-state" data-bind-visible="graph-empty">Select a type = "Graph" .acaciadata asset to begin authoring.</label>
       <div id="graph-grid" class="graph-layer" data-items="graph-grid" data-item-template="graph-wire-row"></div>
@@ -204,7 +225,20 @@
       <context-menu id="graph-enum-popup" class="graph-popover" popup-placement="bottom" modal="true" data-items="graph-enum-options" data-item-template="graph-enum-option-row"></context-menu>
       <context-menu id="graph-context" class="editor-menu" popup-placement="bottom" modal="true" data-items="graph-context" data-item-template="graph-context-row"></context-menu>
     </div>
-    <div class="graph-footer"><label class="graph-name" data-bind-text="graph-name"></label><div class="graph-stretch"></div><label class="graph-status" data-bind-class="graph-status-class" data-bind-text="graph-status"></label></div>
+    <div id="graph-side" class="graph-side" data-bind-visible="graph-side">
+      <label class="graph-side-title" data-bind-visible="graph-side-settings">Settings</label>
+      <div id="graph-settings" class="graph-side-rows" data-items="graph-settings" data-item-template="graph-item-row"></div>
+      <label class="graph-side-title" data-bind-visible="graph-side-variables">Variables</label>
+      <div id="graph-variable-types" class="graph-variable-types" data-items="graph-variable-types" data-item-template="graph-variable-type-row"></div>
+      <div id="graph-variables" class="graph-side-rows" data-items="graph-variables" data-item-template="graph-item-row"></div>
+      <label class="graph-side-title" data-bind-visible="graph-side-plane">Points</label>
+      <div id="graph-plane-ranges" class="graph-side-rows" data-items="graph-plane-ranges" data-item-template="graph-item-row"></div>
+      <button id="graph-point-plane" class="graph-plane" data-bind-class="graph-plane-class" data-bind-visible="graph-side-plane" focusable="false" accessibility-label="Point placement">
+        <div id="graph-plane-points" class="graph-plane-points" data-items="graph-plane-points" data-item-template="graph-plane-point-row"></div>
+      </button>
+    </div>
+    </div>
+    <div class="graph-footer"><label class="graph-name" data-bind-text="graph-name"></label><div class="graph-stretch"></div><label id="graph-status" class="graph-status" data-bind-class="graph-status-class" data-bind-text="graph-status"></label></div>
   </div>
 </ui-component>
 </body></html>

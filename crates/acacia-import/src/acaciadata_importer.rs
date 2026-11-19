@@ -22,7 +22,7 @@ pub(crate) use source::AcaciaDataSource;
 #[cfg(not(feature = "acacia-graph"))]
 use source::AcaciaDataSource;
 
-const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting";
+const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting-streamable-clips";
 
 pub struct AcaciaDataImporter {
     typed: TypedDataImporters,
@@ -48,8 +48,12 @@ impl AcaciaDataImporter {
         for importer in lighting::lighting_data(rendering3d_enabled) {
             typed.insert(importer);
         }
-        typed.insert(animation_clips::animation_clip_2d(animation2d_enabled));
+        typed.insert(animation_clips::sprite_animation_clip(animation2d_enabled));
         typed.insert(animation_clips::animation_clip_3d(animation3d_enabled));
+        typed.insert(retarget::retarget_map(animation3d_enabled));
+        typed.insert(montage::montage(animation3d_enabled));
+        typed.insert(motion_database::motion_database(animation3d_enabled));
+        typed.insert(Arc::new(timeline::TimelineImporter));
         #[cfg(feature = "acacia-graph")]
         typed.insert(Arc::new(crate::acaciadata_graph::GraphImporter::new(
             GraphCompilerRegistry::new(),
@@ -138,9 +142,13 @@ mod animation_clips;
 mod authored_enum;
 mod lighting;
 mod materials;
+mod montage;
+mod motion_database;
 mod registry;
+mod retarget;
 mod shape_profile;
 mod source;
 mod tiledata3d;
 mod tilesets3d;
+mod timeline;
 mod typed;

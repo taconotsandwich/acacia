@@ -87,10 +87,9 @@ public class TimelineDataModelTests
     }
 
     [Fact]
-    public void TimelineTrack_BinderIsNullUntilRegistryResolves()
+    public void TimelineTrack_DefaultsToUnmutedWithAuthoredBinding()
     {
         var track = Track("Activation", new TrackTypeId(42), bindingId: new TimelineBindingId("Boss"));
-        Assert.Null(track.Binder);
         Assert.False(track.Muted);
         Assert.Equal(new TimelineBindingId("Boss"), track.BindingId);
     }
@@ -99,7 +98,7 @@ public class TimelineDataModelTests
     public void TimelineBindingSet_TimeControlBinding_RoundTrips()
     {
         var id = new TimelineBindingId("Clock");
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         var bindings = new TimelineBindingSet().BindTimeControl(id, player);
 
         Assert.True(bindings.HasTimeControl(id));
@@ -120,7 +119,7 @@ public class TimelineDataModelTests
     }
 
     // ---------------------------------------------------------------------
-    // TimelineAsset
+    // TimelineDefinition
     // ---------------------------------------------------------------------
 
     [Fact]
@@ -139,7 +138,7 @@ public class TimelineDataModelTests
             },
             groups: new[] { Group("CameraGroup", "Camera", new[] { new TimelineTrackId("Pos") }) });
 
-        Assert.Equal(TimelineAsset.V1Schema, asset.Schema);
+        Assert.Equal(TimelineDefinition.V1Schema, asset.Schema);
         Assert.Equal(new TimelineBindingId("Root"), asset.Bindings[0].Id);
         Assert.Equal(10f, asset.Duration);
         Assert.Single(asset.Tracks);

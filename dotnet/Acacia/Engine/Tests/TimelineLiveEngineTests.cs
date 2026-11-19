@@ -10,7 +10,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 /// <list type="number">
 /// <item><description>
-/// <strong>Deepest-without-FFI</strong> tests. Compose TOML text -&gt; <see cref="TimelineAsset"/>
+/// <strong>Deepest-without-FFI</strong> tests. Compose TOML text -&gt; <see cref="TimelineDefinition"/>
 /// -&gt; <see cref="TimelinePlayer"/> -&gt; <see cref="TimelineBlendCoordinator"/> -&gt; mock binder,
 /// asserting the value the binder receives. These run unconditionally and catch any
 /// regression in the C# layers that does not depend on live FFI.
@@ -49,7 +49,7 @@ public class TimelineLiveEngineTests
     {
         // Verifies the full chain that any production timeline traverses:
         //   1. TOML text is parsed by Tomlyn (TimelineTomlText).
-        //   2. The deserialized dict is folded into a TimelineAsset by TimelineTomlLoader.
+        //   2. The deserialized dict is folded into a TimelineDefinition by TimelineTomlLoader.
         //   3. The asset is assigned to a TimelinePlayer; the player resolves the binder
         //      via TimelineRegistry.
         //   4. Tick runs the sampler, posts to the blend coordinator.
@@ -100,11 +100,10 @@ public class TimelineLiveEngineTests
             """;
 
         var asset = TimelineTomlText.LoadAsset(toml);
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(asset, RootBindings());
 
-        Assert.NotNull(asset.Tracks[0].Binder);
-        Assert.IsType<IntegrationVec3Binder>(asset.Tracks[0].Binder);
+        Assert.Same(binder, Assert.Single(player.Binders));
 
         // Drive 4 ticks at dt = 0.5 (exact in float, no drift). Total time advanced = 2 sec,
         // matching the asset duration. The clip is [0, 2) so the last tick (t = 2 = end)
@@ -131,14 +130,13 @@ public class TimelineLiveEngineTests
 
         TimelineBlendCoordinator.ResetForTests();
         TimelineRegistry.Reset();
-        var binder = new IntegrationVec3Binder();
-        TimelineRegistry.Register(IntegrationTypeId, () => binder);
+        TimelineRegistry.Register<IntegrationVec3Binder>(IntegrationTypeId);
 
         var assetA = MakeSingleClipAsset(new Vector3(0f, 0f, 0f));
         var assetB = MakeSingleClipAsset(new Vector3(10f, 0f, 0f));
 
-        var pA = new TimelinePlayer { Weight = 0.7f };
-        var pB = new TimelinePlayer { Weight = 0.3f };
+        var pA = TimelineTestPlayers.Create(weight: 0.7f);
+        var pB = TimelineTestPlayers.Create(weight: 0.3f);
         pA.SetTimeline(assetA, RootBindings());
         pB.SetTimeline(assetB, RootBindings());
         pA.Play();
@@ -147,9 +145,11 @@ public class TimelineLiveEngineTests
         pB.Tick(0.5f);
         pA.LateUpdate();  // first LateUpdate of the frame flushes; later ones are no-ops
 
-        // Expected: (0 * 0.7 + 10 * 0.3) / 1.0 = 3.0
-        var single = Assert.Single(binder.Applies);
+        // Expected: (0 * 0.7 + 10 * 0.3) / 1.0 = 3.0, applied once through the binder of the
+        // first player that posted to the shared (entity, property) slot.
+        var single = Assert.Single(((IntegrationVec3Binder)pA.Binders[0]!).Applies);
         Assert.Equal(3f, single.X, Tol);
+        Assert.Empty(((IntegrationVec3Binder)pB.Binders[0]!).Applies);
     }
 
     // ---------------------------------------------------------------------
@@ -226,7 +226,7 @@ public class TimelineLiveEngineTests
     // Helpers
     // ---------------------------------------------------------------------
 
-    private static TimelineAsset MakeSingleClipAsset(Vector3 constant)
+    private static TimelineDefinition MakeSingleClipAsset(Vector3 constant)
     {
         var curve = new AnimationCurve<Vector3>(
             new[]

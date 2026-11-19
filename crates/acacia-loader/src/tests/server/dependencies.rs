@@ -420,6 +420,20 @@ fn dep_diamond() {
     }
 
     assert_eq!(ha.get().unwrap().content, "A");
+    let snapshot = server.resident_memory();
+    assert_eq!(
+        snapshot.referenced.allocations + snapshot.unreferenced.allocations,
+        4
+    );
+    let expected = [a, b, c, d]
+        .into_iter()
+        .map(|id| server.resident_footprint(id).unwrap().bytes())
+        .sum::<u64>();
+    assert_eq!(
+        snapshot.total_bytes(),
+        expected,
+        "shared dependency is counted once"
+    );
     assert_eq!(
         server
             .get_handle::<TextAsset>(d)

@@ -80,7 +80,7 @@ labels = ["test_label"]
 }
 
 #[test]
-fn unload_label_adds_loaded_to_eviction_pool() {
+fn unload_label_keeps_external_readers_without_phantom_cache_entries() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
@@ -134,8 +134,11 @@ labels = ["test_label"]
 
     server.unload_label("test_label");
 
-    // Asset should now be in the eviction pool with its uncompressed_size.
-    assert_eq!(server.eviction_pool_bytes(), 256);
+    assert_eq!(server.eviction_pool_bytes(), 0);
+    assert_eq!(
+        server.resident_memory().retained_revisions.estimated_bytes,
+        5
+    );
 }
 
 #[test]
@@ -359,8 +362,8 @@ labels = ["other"]
     assert!(server.get_handle::<TextAsset>(id2).is_none());
     assert!(server.get_handle::<TextAsset>(id3).is_some());
 
-    // Eviction pool should contain both batch assets.
-    assert_eq!(server.eviction_pool_bytes(), 50 + 75);
+    assert_eq!(server.eviction_pool_bytes(), 0);
+    assert_eq!(server.resident_memory().total_bytes(), 5);
 }
 
 #[test]

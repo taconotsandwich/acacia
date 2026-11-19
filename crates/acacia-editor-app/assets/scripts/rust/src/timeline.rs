@@ -1,4 +1,7 @@
-use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor::{
+    presentation::timeline::TimelinePoint,
+    state::{EditorPanelSnapshot, TimelinePanelView},
+};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
@@ -7,16 +10,24 @@ use acacia_window::{WindowId, WindowInputFrames};
 
 use crate::{collection_elements::CollectionElements, elements::Elements};
 
+mod details;
 mod presentation;
 
 const GUTTER: f32 = 186.0;
+
+#[derive(Clone, Copy, PartialEq)]
+enum CaptureKind {
+    Scrub,
+    Span,
+    Point,
+}
 
 #[derive(Clone)]
 struct Capture {
     source: UiElementId,
     window: u64,
     context: String,
-    scrub: bool,
+    kind: CaptureKind,
 }
 
 #[derive(Clone, Default)]
@@ -27,6 +38,9 @@ pub struct Timeline {
     context: String,
     capture: Option<Capture>,
     access: Vec<(UiElementId, bool)>,
+    details: details::Details,
+    /// What the viewport last showed of an open preview.
+    shown: Option<(f32, TimelinePanelView)>,
 }
 
 impl Timeline {
@@ -35,16 +49,25 @@ impl Timeline {
     }
 
     pub fn cancel(&mut self, session: &SessionHandle) -> Result<(), String> {
+        self.details.cancel();
         let Some(capture) = self.capture.take() else {
             return Ok(());
         };
         self.access.push((capture.source, false));
-        if capture.scrub {
-            finish_scrub(session)
-        } else {
-            session.with_session(|session| session.cancel_timeline_drag());
-            Ok(())
+        match capture.kind {
+            CaptureKind::Scrub => {
+                session.with_session(|session| session.stop_timeline_preview());
+                self.shown = None;
+                return finish_scrub(session);
+            }
+            CaptureKind::Span => {
+                session.with_session(|session| session.cancel_timeline_drag());
+            }
+            CaptureKind::Point => {
+                session.with_session(|session| session.cancel_timeline_point_drag());
+            }
         }
+        Ok(())
     }
 
     pub fn observe(
@@ -79,11 +102,52 @@ impl Timeline {
                         .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
                 })
         });
-        if cancelled {
+        let result = if cancelled {
             Some(self.cancel(session))
         } else {
             changed.then_some(Ok(()))
+        };
+        match self.follow_preview(visible, session) {
+            Ok(()) => result,
+            Err(error) => Some(Err(error)),
         }
+    }
+
+    /// Keep the viewport on the open preview, whose subject may have changed
+    /// under it, and end a preview the panel has left. The viewport goes back to
+    /// the authored scene when the preview is gone, however it ended.
+    fn follow_preview(&mut self, visible: bool, session: &SessionHandle) -> Result<(), String> {
+        let published = session.read();
+        let snapshot = &published.snapshot;
+        let followed = snapshot.timeline_preview.as_ref().and_then(|preview| {
+            let view = snapshot.timeline_panel.as_ref();
+            match view.filter(|view| visible && view.asset_id == preview.asset_id) {
+                Some(view) => Some((preview.time, view)),
+                None => {
+                    session.with_session(|session| session.stop_timeline_preview());
+                    None
+                }
+            }
+        });
+        let Some((time, view)) = followed else {
+            return match self.shown.take() {
+                Some(_) => finish_scrub(session),
+                None => Ok(()),
+            };
+        };
+        let current = self
+            .shown
+            .as_ref()
+            .is_some_and(|shown| shown.0 == time && shown.1 == *view);
+        if !current {
+            self.shown = Some((time, view.clone()));
+            session.with_services(move |services| {
+                services
+                    .render()
+                    .preview_timeline_at(&services.session().borrow(), time);
+            });
+        }
+        Ok(())
     }
 
     pub fn handle(
@@ -91,27 +155,63 @@ impl Timeline {
         event: &UiActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
-        if !event.authored_id().starts_with("timeline-") {
+        let id = event.authored_id();
+        if !id.starts_with("timeline-") {
             return None;
         }
         if matches!(
             event.what(),
             (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
         ) {
-            return Some(self.cancel(session));
+            // Rows come and go with the selection. Only losing what holds the
+            // pointer ends a gesture.
+            let held = self
+                .capture
+                .as_ref()
+                .is_some_and(|capture| capture.source == event.source());
+            if held {
+                return Some(self.cancel(session));
+            }
+            self.details.forget(event);
+            return Some(Ok(()));
         }
         let snapshot = session.read().snapshot;
         if self.bounds[2] <= 0.0 || self.context != snapshot.timeline_selection.context {
             return Some(self.cancel(session));
         }
+        if let Some(result) = self.details.handle(event, session) {
+            return Some(result);
+        }
         if event.what() == (UiEventId::Command, UiEventPhase::End) {
-            let result = match event.authored_id() {
+            let result = match id {
                 "timeline-add-track" => {
-                    session.command(|session| session.timeline_add_default_track())
+                    let type_name = self.details.track_type().to_owned();
+                    session.command(move |session| session.timeline_add_track_of_type(&type_name))
+                }
+                "timeline-remove-track" => {
+                    session.command(|session| session.timeline_remove_selected_track())
                 }
                 "timeline-add-clip" => session.command(|session| session.timeline_append_clip()),
                 "timeline-remove-clip" => {
                     session.command(|session| session.timeline_remove_selected_clip())
+                }
+                "timeline-add-key" => {
+                    session.command(|session| session.timeline_add_key_at_playhead(""))
+                }
+                "timeline-add-marker" => {
+                    session.command(|session| session.timeline_add_marker_at_playhead())
+                }
+                "timeline-remove-marker" => {
+                    session.command(|session| session.timeline_remove_selected_marker())
+                }
+                "timeline-preview-stop" => {
+                    session.with_session(|session| session.stop_timeline_preview());
+                    return Some(Ok(()));
+                }
+                "timeline-track-select" => {
+                    let track = event.item_text_key()?.to_owned();
+                    session.with_session(move |session| session.select_timeline_track(&track));
+                    return Some(Ok(()));
                 }
                 _ => return None,
             }?;
@@ -126,41 +226,66 @@ impl Timeline {
             let Some(view) = snapshot.timeline_panel.as_ref() else {
                 return Some(Ok(()));
             };
-            let scrub = event.authored_id() == "timeline-scrub";
-            if scrub {
-                if !view.playback_enabled || snapshot.play_session_state.is_active() {
-                    return Some(Ok(()));
+            let anchor = pointer.window_x;
+            let scale = self.scale(&snapshot);
+            let kind = match id {
+                "timeline-scrub" => {
+                    if !view.playback_enabled || snapshot.play_session_state.is_active() {
+                        return Some(Ok(()));
+                    }
+                    CaptureKind::Scrub
                 }
-            } else {
-                let mode = match event.authored_id() {
-                    "timeline-clip-body" => TimeSpanDrag::Move,
-                    "timeline-clip-start" => TimeSpanDrag::TrimStart,
-                    "timeline-clip-end" => TimeSpanDrag::TrimEnd,
-                    _ => return None,
-                };
-                let key = event.item_text_key()?;
-                let clip = view
-                    .clips
-                    .iter()
-                    .find(|clip| clip_key(&clip.track_id, &clip.id) == key)?;
-                // As Slint's clip TouchArea does, a press on a clip that cannot
-                // move still selects it; the session starts no drag for it.
-                let track = clip.track_id.clone();
-                let clip = clip.id.clone();
-                let anchor = pointer.window_x;
-                let scale = self.scale(&snapshot);
-                session.with_session(move |session| {
-                    session.begin_timeline_drag(&track, &clip, mode, anchor, scale)
-                })?;
-            }
+                "timeline-key-mark" => {
+                    let selection = &snapshot.timeline_selection;
+                    let point = TimelinePoint::Key {
+                        track: selection.track.clone(),
+                        clip: selection.clip.clone(),
+                        index: event.item_text_key()?.parse().ok()?,
+                    };
+                    session.with_session(move |session| {
+                        session.begin_timeline_point_drag(point, anchor, scale)
+                    })?;
+                    CaptureKind::Point
+                }
+                "timeline-marker-mark" => {
+                    let point = TimelinePoint::Marker {
+                        id: event.item_text_key()?.to_owned(),
+                    };
+                    session.with_session(move |session| {
+                        session.begin_timeline_point_drag(point, anchor, scale)
+                    })?;
+                    CaptureKind::Point
+                }
+                _ => {
+                    let mode = match id {
+                        "timeline-clip-body" => TimeSpanDrag::Move,
+                        "timeline-clip-start" => TimeSpanDrag::TrimStart,
+                        "timeline-clip-end" => TimeSpanDrag::TrimEnd,
+                        _ => return None,
+                    };
+                    let key = event.item_text_key()?;
+                    let clip = view
+                        .clips
+                        .iter()
+                        .find(|clip| clip_key(&clip.track_id, &clip.id) == key)?;
+                    // As Slint's clip TouchArea does, a press on a clip that cannot
+                    // move still selects it; the session starts no drag for it.
+                    let track = clip.track_id.clone();
+                    let clip = clip.id.clone();
+                    session.with_session(move |session| {
+                        session.begin_timeline_drag(&track, &clip, mode, anchor, scale)
+                    })?;
+                    CaptureKind::Span
+                }
+            };
             self.capture = Some(Capture {
                 source: event.source(),
                 window: event.window(),
                 context: snapshot.timeline_selection.context.clone(),
-                scrub,
+                kind,
             });
             self.access.push((event.source(), true));
-            if scrub {
+            if kind == CaptureKind::Scrub {
                 self.scrub(session, &snapshot, pointer.window_x);
             }
             return Some(Ok(()));
@@ -171,24 +296,33 @@ impl Timeline {
         }
         match event.what() {
             (UiEventId::Hover, UiEventPhase::Update) => {
-                if capture.scrub {
-                    self.scrub(session, &snapshot, pointer.window_x);
-                } else {
-                    let x = pointer.window_x;
-                    session.with_session(move |session| session.update_timeline_drag(x))?;
+                let x = pointer.window_x;
+                match capture.kind {
+                    CaptureKind::Scrub => self.scrub(session, &snapshot, x),
+                    CaptureKind::Span => {
+                        session.with_session(move |session| session.update_timeline_drag(x))?;
+                    }
+                    CaptureKind::Point => {
+                        session
+                            .with_session(move |session| session.update_timeline_point_drag(x))?;
+                    }
                 }
                 Some(Ok(()))
             }
             (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
                 let capture = self.capture.take().unwrap();
                 self.access.push((capture.source, false));
-                Some(if capture.scrub {
-                    finish_scrub(session)
-                } else {
-                    crate::actions::result(
-                        session.command(|session| session.commit_timeline_drag())?,
-                    )
-                })
+                let result = match capture.kind {
+                    // The pose holds until the preview is stopped.
+                    CaptureKind::Scrub => return Some(Ok(())),
+                    CaptureKind::Span => {
+                        session.command(|session| session.commit_timeline_drag())?
+                    }
+                    CaptureKind::Point => {
+                        session.command(|session| session.commit_timeline_point_drag())?
+                    }
+                };
+                Some(crate::actions::result(result))
             }
             _ => None,
         }
@@ -204,15 +338,7 @@ impl Timeline {
 
     fn scrub(&self, session: &SessionHandle, snapshot: &EditorPanelSnapshot, x: f32) {
         let time = (x - self.bounds[0] - GUTTER) / self.scale(snapshot);
-        let Some(selection) = session.with_session(move |session| session.scrub_timeline(time))
-        else {
-            return;
-        };
-        session.with_services(move |services| {
-            services
-                .render()
-                .preview_timeline_at(&services.session().borrow(), selection.playhead);
-        });
+        session.with_session(move |session| session.scrub_timeline(time));
     }
 }
 

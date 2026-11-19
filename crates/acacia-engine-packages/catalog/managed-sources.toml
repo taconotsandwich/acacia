@@ -264,23 +264,71 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-animation2d"]]
 files = [
-  "Animation2D/AnimationClip2D.cs",
+  "Animation2D/Animator2D.Playback.cs",
   "Animation2D/Animator2D.cs",
+  "Animation2D/SpriteAnimationClip.cs",
+  "Animation2D/SpritePlayback.cs",
   "Enablement/Animator2D.g.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation3d", "acacia-cameras", "acacia-timeline"]]
+files = [
+  "Animation/AnimationCurve.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d", "acacia-animation3d"]]
+files = [
+  "Animation/Playback.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d", "acacia-animation3d"], ["acacia-behavior"]]
+files = [
+  "Animation/Tasks/AnimationTaskBlackboard.cs",
+  "Animation/Tasks/AnimationTaskTypes.cs",
+  "Animation/Tasks/PlaybackTasks.cs",
+  "Animation/Tasks/TaskPlayback.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d"], ["acacia-behavior"]]
+files = [
+  "Animation2D/Tasks/SpriteTasks.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation3d"], ["acacia-behavior"]]
+files = [
+  "Animation3D/Tasks/PoseObserveTasks.cs",
+  "Animation3D/Tasks/PoseParameterTasks.cs",
+  "Animation3D/Tasks/PosePlaybackTasks.cs",
+  "Animation3D/Tasks/PoseTaskChoices.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-animation3d"]]
 files = [
-  "Animation/AnimationCurve.cs",
+  "Animation3D/AnimationClip3D.cs",
+  "Animation3D/AnimationClipSource.cs",
   "Animation3D/AnimationGraph.Binary.cs",
   "Animation3D/AnimationGraph.BuildersAndAssets.cs",
   "Animation3D/AnimationGraph.Runtime.cs",
   "Animation3D/AnimationGraph.cs",
   "Animation3D/Animator3D.Graph.cs",
+  "Animation3D/AnimationRuntime.cs",
+    "Animation3D/AnimationCheckpoint.cs",
+  "Animation3D/Animator3D.Diagnostics.cs",
+  "Animation3D/AnimatorDiagnosticsSnapshot.cs",
+  "Animation3D/Animator3D.Lod.cs",
+  "Animation3D/Animator3D.Ragdoll.cs",
+  "Animation3D/Animator3D.Timing.cs",
   "Animation3D/Animator3D.cs",
   "Enablement/Animator3D.g.cs",
-  "Animation3D/MontageHandle.cs",
+  "Animation3D/AnimationPlayback.cs",
+  "Animation3D/Animator3D.Playback.cs",
+  "Animation3D/MontageAsset.cs",
   "Animation3D/RootMotionMode.cs",
 ]
 
@@ -368,7 +416,6 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-cameras"]]
 files = [
-  "Cameras/AnimationCurve.cs",
   "Cameras/CameraChannel.cs",
   "Cameras/CinemachineGuards.cs",
 ]
@@ -841,7 +888,9 @@ files = [
 requirements = [["acacia-timeline"]]
 files = [
   "Timeline/AnimationOverrideBinder.cs",
+  "Timeline/AnimationPropertyAttribute.cs",
   "Timeline/AudioTrackBinder.cs",
+  "Timeline/CallbackFailures.cs",
   "Timeline/ClipExtrapolation.cs",
   "Timeline/Generated/TimelineValidator.g.cs",
   "Timeline/Generated/TrackBinders.g.cs",
@@ -854,17 +903,31 @@ files = [
   "Timeline/TimelineAdvancedBinders.cs",
   "Timeline/TimelineAdvancedClips.cs",
   "Timeline/TimelineAnimationOverrideClip.cs",
-  "Timeline/TimelineAsset.cs",
+  "Timeline/TimelineDefinition.cs",
   "Timeline/TimelineAudioClip.cs",
   "Timeline/TimelineBindingSet.cs",
+  "Timeline/TimelineCheckpoint.cs",
+  "Timeline/TimelineCheckpoint.Replay.cs",
+  "Timeline/ActivationBinder.Checkpoints.cs",
+  "Timeline/ControlTrackBinder.Checkpoints.cs",
+  "Timeline/AudioTrackBinder.Checkpoints.cs",
+  "Timeline/AnimationOverrideBinder.Checkpoints.cs",
+  "Timeline/TimelinePlayer.Checkpoints.cs",
+  "Timeline/TimelineBlendCoordinator.Checkpoints.cs",
+  "Timeline/TimelineBlendCoordinator.Ownership.cs",
   "Timeline/TimelineBlendCoordinator.cs",
   "Timeline/TimelineClip.cs",
   "Timeline/TimelineClipBuilderRegistry.cs",
   "Timeline/TimelineCurveClip.cs",
+  "Timeline/TimelineAsset.cs",
   "Timeline/TimelineIds.cs",
+  "Timeline/TimelineKeyReader.cs",
   "Timeline/TimelineMarker.cs",
   "Timeline/TimelineMethodCallClip.cs",
+  "Timeline/TimelinePlayer.Authoring.cs",
+  "Timeline/TimelinePlayer.ClipLifecycle.cs",
   "Timeline/TimelinePlayer.Controls.cs",
+  "Timeline/TimelinePlayer.PropertyOwnership.cs",
   "Timeline/TimelinePlayer.cs",
   "Timeline/TimelineRegistry.cs",
   "Timeline/TimelineSampler.cs",
@@ -873,6 +936,7 @@ files = [
   "Timeline/TimelineTomlReaders.cs",
   "Timeline/TimelineTomlText.cs",
   "Timeline/TimelineTrack.cs",
+  "Timeline/TimelineValidator.Clips.cs",
   "Timeline/TimelineValidator.cs",
   "Timeline/TrackGroup.cs",
   "Timeline/TrackTypeId.cs",

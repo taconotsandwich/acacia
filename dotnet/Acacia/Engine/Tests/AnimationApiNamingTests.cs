@@ -30,31 +30,38 @@ public class AnimationApiNamingTests
     }
 
     [Fact]
-    public void AnimationClips_Are_Dimensioned()
+    public void AnimationClips_Name_Their_Domains()
     {
         var id = AssetId.FromStableName("clip:test");
 
-        var clip2D = new AnimationClip2D(id, handle: 1);
-        var clip3D = new AnimationClip3DAsset(id, handle: 2);
+        var spriteClip = new SpriteAnimationClip(id, handle: 1);
+        var clip3D = new AnimationClip3D(id, handle: 2);
 
-        Assert.Equal(id, clip2D.Id);
+        Assert.Equal(id, spriteClip.Id);
         Assert.Equal(id, clip3D.Id);
 
         (Type Type, string Namespace)[] movedTypes =
         {
-            (typeof(AnimationClip2D), "Acacia.Engine.Animation2D"),
+            (typeof(SpriteAnimationClip), "Acacia.Engine.Animation2D"),
             (typeof(Animator2D), "Acacia.Engine.Animation2D"),
             (typeof(Animator3D), "Acacia.Engine.Animation3D"),
             (typeof(AnimationGraph), "Acacia.Engine.Animation3D"),
             (typeof(AnimationGraphAsset), "Acacia.Engine.Animation3D"),
-            (typeof(MontageHandle), "Acacia.Engine.Animation3D"),
+            (typeof(AnimationPlayback), "Acacia.Engine.Animation3D"),
+            (typeof(SlotReplacement), "Acacia.Engine.Animation3D"),
+            (typeof(PlaybackHandle), "Acacia.Engine.Animation"),
+            (typeof(PlaybackOwner), "Acacia.Engine.Animation"),
+            (typeof(PlaybackResult), "Acacia.Engine.Animation"),
+            (typeof(PlaybackContribution), "Acacia.Engine.Animation"),
+            (typeof(PlaybackStop), "Acacia.Engine.Animation"),
+            (typeof(PlaybackStatus), "Acacia.Engine.Animation"),
             (typeof(RootMotionMode), "Acacia.Engine.Animation3D"),
             (typeof(AnimationCurve<float>), "Acacia.Engine.Animation"),
             (typeof(Keyframe<float>), "Acacia.Engine.Animation"),
             (typeof(InterpolationMode), "Acacia.Engine.Animation"),
             (typeof(AnimationCurveExtensions), "Acacia.Engine.Animation"),
         };
-        var engineAssembly = typeof(AnimationClip3DAsset).Assembly;
+        var engineAssembly = typeof(AnimationClip3D).Assembly;
 
         foreach ((Type type, string expectedNamespace) in movedTypes)
         {
@@ -62,7 +69,6 @@ public class AnimationApiNamingTests
             Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
         }
 
-        Assert.Equal("Acacia.Engine", typeof(AnimationClip3DAsset).Namespace);
-        Assert.Equal("Acacia.Engine.Cameras", typeof(global::Acacia.Engine.Cameras.AnimationCurve).Namespace);
+        Assert.Equal("Acacia.Engine.Animation3D", typeof(AnimationClip3D).Namespace);
     }
 }

@@ -49,6 +49,9 @@ fn node_kind(key: &str, ports: Vec<PortDescriptor>) -> NodeKindDescriptor {
 
 fn wire_schema(domain: &str) -> GraphSchema {
     GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor(domain).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
@@ -299,4 +302,33 @@ fn the_provider_validates_a_document() {
 #[test]
 fn a_graph_schema_without_its_domain_is_a_compile_error() {
     trybuild::TestCases::new().compile_fail("tests/fixtures/graph_schema_without_domain.rs");
+}
+
+#[test]
+fn a_property_choice_reaches_the_provider_of_its_domain_or_says_why_not() {
+    let session = session();
+
+    let refused = session
+        .call(
+            "graphPropertyChoices",
+            &json!({"domain": "test.editor.rs.graph", "source": "names", "files": []}),
+        )
+        .unwrap_err();
+    assert!(refused.contains("names"), "{refused}");
+
+    let unknown = session
+        .call(
+            "graphPropertyChoices",
+            &json!({"domain": "absent", "source": "names", "files": []}),
+        )
+        .unwrap_err();
+    assert!(unknown.contains("absent"), "{unknown}");
+
+    let unnamed = session
+        .call(
+            "graphPropertyChoices",
+            &json!({"domain": "test.editor.rs.graph", "files": []}),
+        )
+        .unwrap_err();
+    assert!(unnamed.contains("source"), "{unnamed}");
 }

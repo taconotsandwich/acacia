@@ -17,6 +17,8 @@ pub struct LoadContext {
     pub extension: Option<String>,
     /// Dependencies discovered during loading (populated by the loader).
     pub dependencies: Vec<AssetId>,
+    #[cfg(feature = "std")]
+    pub(crate) resident_footprint: crate::ResidentFootprint,
 }
 
 impl LoadContext {
@@ -25,6 +27,8 @@ impl LoadContext {
             asset_id,
             extension: None,
             dependencies: Vec::new(),
+            #[cfg(feature = "std")]
+            resident_footprint: crate::ResidentFootprint::Unknown,
         }
     }
 
@@ -47,6 +51,12 @@ pub trait AssetLoader: Send + Sync + 'static {
 
     /// File extensions this loader handles (e.g., &["png", "jpg"]).
     fn extensions(&self) -> &[&str];
+
+    /// Size of this decoded payload, excluding separately loaded dependencies.
+    /// Unknown loaders are reported separately as serialized-size estimates.
+    fn resident_footprint(&self, _asset: &Self::Asset) -> crate::ResidentFootprint {
+        crate::ResidentFootprint::Unknown
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -68,6 +78,12 @@ pub struct BytesLoader;
 
 impl AssetLoader for BytesLoader {
     type Asset = Bytes;
+
+    fn resident_footprint(&self, asset: &Bytes) -> crate::ResidentFootprint {
+        crate::ResidentFootprint::Measured(
+            (core::mem::size_of::<Bytes>() + asset.bytes.capacity()) as u64,
+        )
+    }
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Bytes, AssetError> {
         Ok(Bytes {
@@ -95,6 +111,12 @@ pub struct TextLoader;
 
 impl AssetLoader for TextLoader {
     type Asset = Text;
+
+    fn resident_footprint(&self, asset: &Text) -> crate::ResidentFootprint {
+        crate::ResidentFootprint::Measured(
+            (core::mem::size_of::<Text>() + asset.text.capacity()) as u64,
+        )
+    }
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Text, AssetError> {
         let text = String::from_utf8(bytes.to_vec())

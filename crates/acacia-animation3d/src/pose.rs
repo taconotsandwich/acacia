@@ -9,7 +9,7 @@ use crate::skeleton::{BoneTransform, Skeleton};
 // ---------------------------------------------------------------------------
 
 /// One complete skeletal pose in local bone space.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PoseBuffer {
     pub transforms: Vec<BoneTransform>,
 }

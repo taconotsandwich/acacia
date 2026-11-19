@@ -38,6 +38,9 @@ pub struct ShaderGraphSchema;
 impl GraphSchemaProvider for ShaderGraphSchema {
     fn schema(&self) -> GraphSchema {
         GraphSchema {
+            settings: Vec::new(),
+            variable_types: Vec::new(),
+            point_surfaces: Vec::new(),
             domain: shader_graph_domain(),
             version: SHADER_GRAPH_DOMAIN_VERSION,
             capabilities: GraphCapabilities::VARIABLES
@@ -53,6 +56,7 @@ impl GraphSchemaProvider for ShaderGraphSchema {
             ]
             .into_iter()
             .map(|(key, name)| GraphTypeDescriptor {
+                variable_type: None,
                 reference: key_ref(key),
                 display_name: name.to_string(),
                 color: None,
@@ -208,6 +212,7 @@ fn constant(
             choices: Vec::new(),
             blank: None,
             element: None,
+            choice_source: None,
         }],
     )
 }

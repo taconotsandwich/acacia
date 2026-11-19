@@ -37,6 +37,76 @@ public sealed class BehaviorTaskTypeAttribute : Attribute
 }
 
 /// <summary>
+/// Declares on a task configuration field that its values come from the assets other fields of the
+/// configuration reference. The editor of <see cref="Domain"/> reads those assets and offers what they
+/// hold; a value they no longer hold reports a diagnostic. With no asset referenced, the field stays
+/// free text. Nothing reads this at run time.
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter, AllowMultiple = false, Inherited = false)]
+public sealed class BehaviorTaskChoicesAttribute : Attribute
+{
+    /// <summary>Initializes a new instance of the <see cref="BehaviorTaskChoicesAttribute"/> class.</summary>
+    /// <param name="domain">The graph domain whose editor reads the assets.</param>
+    /// <param name="source">What that editor is asked to offer.</param>
+    /// <param name="from">The asset fields of this configuration to read.</param>
+    public BehaviorTaskChoicesAttribute(string domain, string source, params string[] from)
+    {
+        Domain = domain;
+        Source = source;
+        From = from;
+    }
+
+    /// <summary>Gets the graph domain whose editor reads the assets.</summary>
+    public string Domain { get; }
+
+    /// <summary>Gets what that editor is asked to offer.</summary>
+    public string Source { get; }
+
+    /// <summary>Gets the asset fields of this configuration to read.</summary>
+    public string[] From { get; }
+
+    /// <summary>Gets or sets what narrows the choices, in terms the domain's editor defines.</summary>
+    public string? Filter { get; set; }
+
+    /// <summary>Gets or sets the field of this configuration whose value narrows the choices.</summary>
+    public string? FilterFrom { get; set; }
+}
+
+/// <summary>
+/// Declares on a task configuration field that a running task owns what the field's value names, so
+/// that a second task claiming the same thing at the same time fails or takes it away. The editor
+/// warns when two direct children of one <c>Parallel</c> do that. Nothing reads this at run time.
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter, AllowMultiple = false, Inherited = false)]
+public sealed class BehaviorTaskClaimAttribute : Attribute
+{
+    /// <summary>Initializes a new instance of the <see cref="BehaviorTaskClaimAttribute"/> class.</summary>
+    /// <param name="group">What is claimed; claims conflict only within one group.</param>
+    public BehaviorTaskClaimAttribute(string group)
+    {
+        Group = group;
+    }
+
+    /// <summary>Gets what is claimed; claims conflict only within one group.</summary>
+    public string Group { get; }
+
+    /// <summary>Gets or sets the other fields that, with this one, say what is claimed.</summary>
+    public string[]? With { get; set; }
+
+    /// <summary>
+    /// Gets or sets the enum field saying whether the task keeps its claim while it runs. Without one,
+    /// it always does.
+    /// </summary>
+    public string? HeldWhile { get; set; }
+
+    /// <summary>Gets or sets the member of <see cref="HeldWhile"/> under which the task keeps its claim.</summary>
+    public string? HeldValue { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether an identifier of zero claims nothing.</summary>
+    public bool ZeroIsFree { get; set; }
+}
+
+/// <summary>
 /// Marks a method as a behavior-graph <b>condition</b> leaf. The method must have the signature
 /// <c>bool Method()</c>. The <c>LeafBindingGenerator</c> binds it into a <see cref="LeafTable"/>
 /// under <see cref="Name"/> (or the method name when <see cref="Name"/> is <see langword="null"/>).

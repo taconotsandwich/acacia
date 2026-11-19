@@ -1,4 +1,5 @@
 use glam::{Quat, Vec3};
+use serde::{Deserialize, Serialize};
 
 use crate::pose::PoseBuffer;
 
@@ -13,7 +14,7 @@ use crate::pose::PoseBuffer;
 /// operates on a geometrically meaningful representation — the angle and axis
 /// decay together, avoiding the artefacts of decaying quaternion xyzw
 /// independently.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoneInertializationState {
     pub translation_offset: Vec3,
     pub translation_velocity: Vec3,
@@ -47,7 +48,7 @@ impl Default for BoneInertializationState {
 /// previous and new target poses, call [`apply`](Self::apply) each frame to
 /// layer a critically-damped decay correction onto the current animation target,
 /// then [`tick`](Self::tick) to advance the timer.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InertializationState {
     pub remaining_time: f32,
     pub duration: f32,

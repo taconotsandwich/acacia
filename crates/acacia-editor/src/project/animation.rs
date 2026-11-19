@@ -8,16 +8,37 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
-    ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    ANIMATION_CLIP_3D_DATA_TYPE, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError, ProjectImportOptions, SPRITE_ANIMATION_CLIP_DATA_TYPE,
     asset_entries_from_store, begin_journaled_asset_write, committed_generation,
     import_project_file, load_asset_registry, normalize_asset_stem, resolve_asset_source_file,
 };
 
+#[path = "animation/events.rs"]
+mod events;
+#[path = "animation/imported.rs"]
+mod imported;
+#[path = "animation/keys.rs"]
+mod keys;
+#[path = "animation/sprite_frames.rs"]
+mod sprite_frames;
 #[path = "animation/view.rs"]
 mod view;
+pub(super) use events::push_event_lanes;
+pub(crate) use imported::{
+    make_editable_clip_copy, refresh_clip_from_source, selected_clip_source,
+};
+pub(crate) use keys::animation_clip3d_edit_key;
+pub(crate) use sprite_frames::{
+    create_sprite_clip_asset, sprite_animation_clip_add_frame, sprite_animation_clip_move_frame,
+    sprite_animation_clip_remove_frame, sprite_animation_clip_set_direction,
+    sprite_animation_clip_set_frame_sprite, sprite_animation_clip_set_repeat_count,
+};
 pub(super) use view::animation_clip_inspector_fields;
 pub(crate) use view::selected_animation_view;
+
+/// The directions `PlaybackDirection` reads from a clip document.
+const SPRITE_CLIP_DIRECTIONS: [&str; 4] = ["forward", "ping_pong", "reverse", "ping_pong_reverse"];
 
 /// Create an empty animation-clip asset at `assets/animations/<name>.acaciadata`
 /// and reconcile it into the registry. Returns the project-relative path. The
@@ -31,6 +52,26 @@ pub fn create_animation_clip_asset(
     duration: f32,
     sample_rate: f32,
 ) -> Result<String, EditorProjectError> {
+    let source = format!(
+        "type = \"acacia.animation3d.animationclip3d\"\n\
+         schema = \"acacia.animation_clip_3d.v1\"\n\
+         duration = {}\n\
+         sample_rate = {}\n\
+         loop_mode = \"Once\"\n",
+        duration.max(0.0),
+        sample_rate.max(1.0)
+    );
+    create_clip_source(service, state, name, &source)
+}
+
+/// Write a new clip's source at `assets/animations/<name>.acaciadata` and reconcile
+/// it into the registry. Returns the project-relative path.
+fn create_clip_source(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    name: &str,
+    source: &str,
+) -> Result<String, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/animations/{stem}.acaciadata");
@@ -43,15 +84,6 @@ pub fn create_animation_clip_asset(
     if let Some(parent) = clip_path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let source = format!(
-        "type = \"acacia.animation3d.animationclip3d\"\n\
-         schema = \"acacia.animation_clip_3d.v1\"\n\
-         duration = {}\n\
-         sample_rate = {}\n\
-         loop_mode = \"Once\"\n",
-        duration.max(0.0),
-        sample_rate.max(1.0)
-    );
     std::fs::write(&clip_path, source)?;
     state.set_assets(load_asset_registry(service, &project_dir)?);
     state.report_info(format!("Created animation clip {stem}."), "assets");
@@ -72,7 +104,7 @@ fn animation_positive_value(value: &str, field: &str) -> Result<f64, EditorProje
     Ok(parsed)
 }
 
-fn animation_clip2d_frames_mut(
+fn sprite_animation_clip_frames_mut(
     document: &mut toml_edit::DocumentMut,
 ) -> Result<&mut toml_edit::ArrayOfTables, EditorProjectError> {
     document
@@ -81,7 +113,7 @@ fn animation_clip2d_frames_mut(
         .and_then(toml_edit::Item::as_array_of_tables_mut)
         .ok_or_else(|| {
             EditorProjectError::InvalidAnimationClipEdit(
-                "AnimationClip2D.frames must be an array of frame tables".to_string(),
+                "SpriteAnimationClip.frames must be an array of frame tables".to_string(),
             )
         })
 }
@@ -182,7 +214,7 @@ fn edit_animation_clip_document_journaled(
     })
 }
 
-pub(crate) fn animation_clip2d_set_sample_rate(
+pub(crate) fn sprite_animation_clip_set_sample_rate(
     service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
@@ -194,11 +226,11 @@ pub(crate) fn animation_clip2d_set_sample_rate(
         service,
         state,
         asset_id,
-        ANIMATION_CLIP_2D_DATA_TYPE,
+        SPRITE_ANIMATION_CLIP_DATA_TYPE,
         format!("Edit animation clip {asset_id}.sample_rate"),
         false,
         move |document| {
-            for frame in animation_clip2d_frames_mut(document)?.iter_mut() {
+            for frame in sprite_animation_clip_frames_mut(document)?.iter_mut() {
                 frame["duration"] = toml_edit::value(frame_duration);
             }
             Ok(())
@@ -227,7 +259,7 @@ pub(crate) fn animation_clip3d_set_sample_rate(
     )
 }
 
-pub(crate) fn animation_clip2d_set_key_duration(
+pub(crate) fn sprite_animation_clip_set_key_duration(
     service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
@@ -239,14 +271,14 @@ pub(crate) fn animation_clip2d_set_key_duration(
         service,
         state,
         asset_id,
-        ANIMATION_CLIP_2D_DATA_TYPE,
+        SPRITE_ANIMATION_CLIP_DATA_TYPE,
         format!("Edit animation clip {asset_id}.frames[{key_index}].duration"),
         false,
         move |document| {
-            let frames = animation_clip2d_frames_mut(document)?;
+            let frames = sprite_animation_clip_frames_mut(document)?;
             let frame = frames.get_mut(key_index).ok_or_else(|| {
                 EditorProjectError::InvalidAnimationClipEdit(format!(
-                    "frame index {key_index} is outside the AnimationClip2D frame range"
+                    "frame index {key_index} is outside the SpriteAnimationClip frame range"
                 ))
             })?;
             frame["duration"] = toml_edit::value(duration);

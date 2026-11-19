@@ -45,3 +45,4 @@ ACACIA702 | Acacia.Editor | Error | Unsupported editor window state
 ACACIA801 | Acacia.Input | Info | Input map has no FixedStep event
 ACACIA802 | Acacia.Input | Error | Invalid input asset
 ACACIA803 | Acacia.Input | Error | Input provider cannot be constructed
+ACACIA901 | Acacia.Animation | Error | Invalid animation property binding

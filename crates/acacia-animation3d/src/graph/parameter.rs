@@ -3,16 +3,23 @@ use std::collections::HashMap;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+use super::descriptor::ParameterKind;
+
 /// Maps parameter names to compact indices for each parameter type.
 ///
 /// Shared across all instances of an animation graph so that
 /// [`AnimationParameters`] can store values in flat `Vec`s indexed by `u16`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ParameterLayout {
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub float_names: HashMap<String, u16>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub bool_names: HashMap<String, u16>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub int_names: HashMap<String, u16>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub trigger_names: HashMap<String, u16>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub vec3_names: HashMap<String, u16>,
     pub float_defaults: Vec<f32>,
     pub bool_defaults: Vec<bool>,
@@ -26,6 +33,23 @@ impl acacia_core::Asset for ParameterLayout {
 }
 
 impl ParameterLayout {
+    /// How the graph declares a parameter of this name, if it does.
+    pub fn kind_of(&self, name: &str) -> Option<ParameterKind> {
+        if self.float_names.contains_key(name) {
+            Some(ParameterKind::Float)
+        } else if self.bool_names.contains_key(name) {
+            Some(ParameterKind::Bool)
+        } else if self.int_names.contains_key(name) {
+            Some(ParameterKind::Int)
+        } else if self.trigger_names.contains_key(name) {
+            Some(ParameterKind::Trigger)
+        } else if self.vec3_names.contains_key(name) {
+            Some(ParameterKind::Vec3)
+        } else {
+            None
+        }
+    }
+
     pub fn float_index(&self, name: &str) -> Option<u16> {
         self.float_names.get(name).copied()
     }
@@ -73,7 +97,7 @@ impl ParameterLayout {
 /// assigned by [`ParameterLayout`]. Graph evaluation uses the fast index-based
 /// accessors; game code uses the name-based setters which perform a layout
 /// lookup.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnimationParameters {
     pub(crate) floats: Vec<f32>,
     pub(crate) bools: Vec<bool>,

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Animation;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -13,6 +14,9 @@ public class TimelineValidatorTests
 {
     private static AnimationCurve<Vector3> ZeroCurveVec3 =>
         new(new[] { new Keyframe<Vector3>(0f, Vector3.Zero) }, InterpolationMode.Linear);
+
+    private static AnimationCurve<T> OneKey<T>(T value) =>
+        new(new[] { new Keyframe<T>(0f, value) }, InterpolationMode.Linear);
 
     private static TrackTypeId BoundId => new(99);
     private static TrackTypeId UnboundId => TrackTypeId.Unbound;
@@ -78,6 +82,31 @@ public class TimelineValidatorTests
         Assert.Contains(diagnostics, d =>
             d.Severity == TimelineDiagnosticSeverity.Warning
             && d.Message.Contains("zero duration on a value track"));
+    }
+
+    [Fact]
+    public void Validate_ZeroDurationCurveClipOfAnyValueType_Warns()
+    {
+        // Curve clips are recognized without a list of closed types, so every value type
+        // (including ones without a sampler) counts as a value track.
+        TimelineClip[] clips =
+        {
+            CurveClip("vec2", 1f, 0f, OneKey(Vector2.One)),
+            CurveClip("vec4", 1f, 0f, OneKey(Vector4.One)),
+            CurveClip("color", 1f, 0f, OneKey(Color.White)),
+            CurveClip("double", 1f, 0f, OneKey(1d)),
+        };
+
+        foreach (var clip in clips)
+        {
+            var track = Track("X", BoundId);
+            track.AddClip(clip);
+            var diagnostics = TimelineValidator.Validate(Asset(5f, new[] { track }));
+            Assert.Contains(diagnostics, d =>
+                d.Severity == TimelineDiagnosticSeverity.Warning
+                && d.Code == "ZeroDurationValueClip"
+                && d.ClipId == clip.Id);
+        }
     }
 
     [Fact]
@@ -269,5 +298,161 @@ public class TimelineValidatorTests
         Assert.Contains(diagnostics, d =>
             d.Code == "UnknownGroupTrack"
             && d.TrackId == new TimelineTrackId("Missing"));
+    }
+
+    // ---------------------------------------------------------------------
+    // Discrete values
+    // ---------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(InterpolationMode.Linear)]
+    [InlineData(InterpolationMode.CubicSpline)]
+    public void Validate_DiscreteClipThatDoesNotStep_EmitsErrorNamingTrackAndClip(InterpolationMode mode)
+    {
+        // Only code builds these; a document's discrete clips always load as Step.
+        TimelineClip[] clips =
+        {
+            CurveClip("lit", 0f, 1f, Keys(mode, false, true)),
+            CurveClip("level", 1f, 1f, Keys(mode, 1, 2)),
+            CurveClip("mode", 2f, 1f, Keys(mode, PropertyTrackLampMode.Off, PropertyTrackLampMode.On)),
+            CurveClip("glow", 3f, 1f, Keys(mode, AssetRef<PropertyTrackGlow>.Empty,
+                AssetRef<PropertyTrackGlow>.Parse("5f0c6a52-3d1e-4b8a-9c47-2e61d0f3a9b1"))),
+        };
+        var track = Track("lane-1", BoundId, name: "Lamp keys");
+        foreach (var clip in clips)
+            track.AddClip(clip);
+
+        var errors = TimelineValidator.Validate(Asset(5f, new[] { track }))
+            .Where(d => d.Code == "DiscreteClipNotStepped")
+            .ToList();
+
+        Assert.Equal(clips.Length, errors.Count);
+        foreach (var (clip, error) in clips.Zip(errors))
+        {
+            Assert.Equal(TimelineDiagnosticSeverity.Error, error.Severity);
+            Assert.Equal(track.Id, error.TrackId);
+            Assert.Equal(clip.Id, error.ClipId);
+            Assert.Contains($"track 'Lamp keys' clip '{clip.Id}'", error.Message);
+            Assert.Contains($"'{mode}' interpolation", error.Message);
+        }
+    }
+
+    [Fact]
+    public void Validate_SteppedDiscreteClipsAndInterpolatedContinuousClip_NoDiscreteError()
+    {
+        var track = Track("lane-1", BoundId, name: "Lamp keys");
+        track.AddClip(CurveClip("lit", 0f, 1f, Keys(InterpolationMode.Step, false, true)));
+        track.AddClip(CurveClip("mode", 1f, 1f,
+            Keys(InterpolationMode.Step, PropertyTrackLampMode.Off, PropertyTrackLampMode.Blinking)));
+        track.AddClip(CurveClip("fade", 2f, 1f, Keys(InterpolationMode.Linear, 0f, 1f)));
+
+        var diagnostics = TimelineValidator.Validate(Asset(5f, new[] { track }));
+        Assert.DoesNotContain(diagnostics, d => d.Code == "DiscreteClipNotStepped");
+    }
+
+    private static AnimationCurve<T> Keys<T>(InterpolationMode mode, T first, T second) =>
+        new(new[] { new Keyframe<T>(0f, first), new Keyframe<T>(0.5f, second) }, mode);
+
+    // ---------------------------------------------------------------------
+    // Extrapolation (gap conflicts: TimelineExtrapolationTests)
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void Validate_PostExtrapolationWithBlendOut_EmitsErrorNamingTrackAndClip()
+    {
+        var clip = CurveClip("rise", 1f, 2f, ZeroCurveVec3);
+        clip.PostExtrapolation = ClipExtrapolation.Hold;
+        clip.BlendOutDuration = 0.5f;
+
+        var error = SingleExtrapolationError(clip, "ExtrapolationWithBlendRamp");
+        Assert.Contains("track 'Lane' clip 'rise'", error.Message);
+        Assert.Contains("post-extrapolation 'Hold' and a blend-out ramp", error.Message);
+    }
+
+    [Fact]
+    public void Validate_PreExtrapolationWithBlendIn_EmitsErrorNamingTrackAndClip()
+    {
+        var clip = CurveClip("rise", 1f, 2f, ZeroCurveVec3);
+        clip.PreExtrapolation = ClipExtrapolation.Loop;
+        clip.BlendInDuration = 0.5f;
+
+        var error = SingleExtrapolationError(clip, "ExtrapolationWithBlendRamp");
+        Assert.Contains("track 'Lane' clip 'rise'", error.Message);
+        Assert.Contains("pre-extrapolation 'Loop' and a blend-in ramp", error.Message);
+    }
+
+    [Fact]
+    public void Validate_RampsOnSidesNoClipFillsFrom_NoError()
+    {
+        // Nothing precedes time 0, so 'lead' never fills a gap before it and its blend-in
+        // stands; 'next' ramps on both sides but leaves the gap before it to 'lead'.
+        var lead = CurveClip("lead", 0f, 2f, ZeroCurveVec3);
+        lead.PreExtrapolation = ClipExtrapolation.Hold;
+        lead.PostExtrapolation = ClipExtrapolation.Loop;
+        lead.BlendInDuration = 0.5f;
+        var next = CurveClip("next", 4f, 2f, ZeroCurveVec3);
+        next.BlendInDuration = 0.5f;
+        next.BlendOutDuration = 0.5f;
+        var track = Track("Lane", BoundId);
+        track.AddClip(lead);
+        track.AddClip(next);
+
+        var diagnostics = TimelineValidator.Validate(Asset(10f, new[] { track }));
+        Assert.DoesNotContain(diagnostics, d => d.Severity == TimelineDiagnosticSeverity.Error);
+    }
+
+    [Theory]
+    [InlineData("activation")]
+    [InlineData("override")]
+    [InlineData("method call")]
+    public void Validate_ExtrapolationOnNonCurveClip_EmitsErrorNamingTrackAndClip(string kind)
+    {
+        TimelineClip clip = kind switch
+        {
+            "activation" => ActivationClip("show", 1f, 2f),
+            "override" => AnimationOverrideClip("show", 1f, 2f, OneKey(1f), "Speed"),
+            _ => MethodCallClip("show", 1f, "Door", "Open"),
+        };
+        clip.PostExtrapolation = ClipExtrapolation.Hold;
+
+        var error = SingleExtrapolationError(clip, "ExtrapolationOnNonCurveClip");
+        Assert.Contains("track 'Lane' clip 'show'", error.Message);
+        Assert.Contains("not a curve clip", error.Message);
+    }
+
+    [Theory]
+    [InlineData(0f, 1f)]
+    [InlineData(2f, 0f)]
+    [InlineData(2f, -1f)]
+    public void Validate_ExtrapolationOnZeroLengthCurveClip_EmitsErrorNamingTrackAndClip(
+        float duration, float speed)
+    {
+        var clip = CurveClip("blink", 1f, duration, ZeroCurveVec3);
+        clip.SpeedMultiplier = speed;
+        clip.PreExtrapolation = ClipExtrapolation.PingPong;
+
+        var error = SingleExtrapolationError(clip, "ExtrapolationOnZeroLengthClip");
+        Assert.Contains("track 'Lane' clip 'blink'", error.Message);
+        Assert.Contains($"duration {duration} x speed {speed}", error.Message);
+    }
+
+    /// <summary>
+    /// Validate a track 'Lane' holding only <paramref name="clip"/> and return its one
+    /// extrapolation diagnostic, checked to be an error with <paramref name="code"/> that names
+    /// the track and the clip.
+    /// </summary>
+    private static TimelineValidationDiagnostic SingleExtrapolationError(TimelineClip clip, string code)
+    {
+        var track = Track("Lane", BoundId);
+        track.AddClip(clip);
+
+        var diagnostics = TimelineValidator.Validate(Asset(10f, new[] { track }));
+
+        var error = Assert.Single(diagnostics, d => d.Code.StartsWith("Extrapolation", StringComparison.Ordinal));
+        Assert.Equal(code, error.Code);
+        Assert.Equal(TimelineDiagnosticSeverity.Error, error.Severity);
+        Assert.Equal(track.Id, error.TrackId);
+        Assert.Equal(clip.Id, error.ClipId);
+        return error;
     }
 }

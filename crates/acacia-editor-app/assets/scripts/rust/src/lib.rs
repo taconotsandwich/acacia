@@ -239,6 +239,7 @@ impl Update for EditorShell {
             changed |=
                 self.animation
                     .observe(&snapshot, &frames, &self.elements, visible, &session);
+            changed |= self.animation.update(visible, cx.elapsed(), &session);
         }
         if cancel_dock && let Some(mut dock) = cx.resource_mut::<EditorDock>() {
             changed |= self.dock.cancel(&mut dock);
@@ -360,7 +361,11 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some((field, anchor)) = self.graph.reference_field(event) {
+            if let Some((field, anchor)) = self
+                .graph
+                .reference_field(event)
+                .or_else(|| self.animation.reference_field(event, &session))
+            {
                 self.inspector.open_reference(field, anchor);
                 changed = true;
                 continue;
@@ -475,6 +480,10 @@ impl Update for EditorShell {
                         .handle(event, &session, &self.elements, cx.elapsed())
                 })
                 .or_else(|| asset_structure::handle(event, &session))
+                .or_else(|| {
+                    self.animation
+                        .preview_pointer(event, self.asset_preview.bounds(), &session)
+                })
                 .or_else(|| self.asset_preview.handle(event, &session))
             {
                 self.notifications.report(cx.elapsed(), result);
@@ -576,6 +585,7 @@ impl Update for EditorShell {
             self.notifications.next_expiry(now),
             self.graph.next_expiry(now),
             self.menus.next_expiry(now),
+            self.animation.next_expiry(now, &session),
         ]
         .into_iter()
         .flatten()

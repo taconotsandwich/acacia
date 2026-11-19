@@ -117,6 +117,10 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
         .configure_set_order(Phase::FixedUpdate, FINISH_FIXED, "ScriptCollisionEvents2D");
     app.schedule
         .configure_set_order(Phase::LateUpdate, FINISH_LATE, NET_REPLICATION_EMIT);
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, FINISH_FIXED, "AnimEvaluate");
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, FINISH_LATE, "AnimEvaluate");
     // Managed scripts finish before native Rust scripts run, in every phase and
     // over both native arms (the world-exclusive stage runner and the group of
     // declared-access parallel nodes). Without these the cross-language order is

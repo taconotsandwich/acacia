@@ -1,4 +1,5 @@
 use super::*;
+pub(super) use crate::clip_source::ClipSampler;
 
 pub(super) struct ClipSample {
     pub(super) delta: RootMotionDelta,
@@ -93,7 +94,7 @@ pub(super) fn graph_node_output_slot(node: &GraphNode) -> Option<u8> {
         | GraphNode::BlendSpace2D { out, .. }
         | GraphNode::AdditiveBlend { out, .. }
         | GraphNode::LayerBlend { out, .. }
-        | GraphNode::StateMachine { out, .. }
+        | GraphNode::PlaybackChannel { out, .. }
         | GraphNode::MotionMatch { out, .. }
         | GraphNode::Select { out, .. }
         | GraphNode::Mirror { out, .. }
@@ -109,15 +110,8 @@ pub(super) fn graph_node_output_slot(node: &GraphNode) -> Option<u8> {
 }
 
 pub(super) fn state_output_slot(nodes: &[GraphNode], state: &State) -> Option<u8> {
-    let start = state.sub_graph_range.start as usize;
-    let end = state.sub_graph_range.end as usize;
-    if start >= end || end > nodes.len() {
-        return None;
-    }
-    nodes[start..end]
-        .iter()
-        .rev()
-        .find_map(graph_node_output_slot)
+    let pose = nodes.get(usize::from(state.pose?))?;
+    graph_node_output_slot(pose)
 }
 
 pub(super) fn state_clip_ended(
@@ -126,102 +120,162 @@ pub(super) fn state_clip_ended(
     ctx: &EvalContext<'_>,
     state: &State,
 ) -> bool {
-    let start = state.sub_graph_range.start as usize;
-    let end = state.sub_graph_range.end as usize;
-    if start >= end || end > nodes.len() {
+    let Some(GraphNode::SampleClip {
+        clip,
+        cursor_offset,
+        speed_param: _,
+        out: _,
+    }) = state.pose.and_then(|pose| nodes.get(usize::from(pose)))
+    else {
+        return false;
+    };
+    if *cursor_offset as usize + 4 > state_blob.len() {
         return false;
     }
-
-    nodes[start..end].iter().any(|node| {
-        let GraphNode::SampleClip {
-            clip_id,
-            cursor_offset,
-            speed_param: _,
-            out: _,
-        } = node
-        else {
-            return false;
-        };
-        if *cursor_offset as usize + 4 > state_blob.len() {
-            return false;
-        }
-        let Some(clip) = resolve_clip_asset(ctx.asset_server, *clip_id) else {
-            return false;
-        };
-        clip.loop_mode == crate::clip::LoopMode::Once
-            && clip.duration > 0.0
-            && read_f32(state_blob, *cursor_offset) >= clip.duration
-    })
+    let Some(clip) = resolve_clip_asset(ctx.asset_server, clip.clip_id) else {
+        return false;
+    };
+    clip.loop_mode == crate::clip::LoopMode::Once
+        && clip.duration > 0.0
+        && read_f32(state_blob, *cursor_offset) >= clip.duration
 }
 
-pub(super) fn transition_blend_pose_and_delta(
+/// Seconds until `state`'s own clip ends at its current speed, for a state that
+/// plays one clip once, forwards.
+pub(super) fn state_clip_remaining(
     nodes: &[GraphNode],
-    previous_state: &State,
-    target_state: &State,
-    alpha: f32,
-    skeleton: &Skeleton,
-    arena: &PoseArena,
-    slot_root_motion: &[RootMotionDelta],
-) -> Option<(PoseBuffer, RootMotionDelta)> {
-    let previous = state_output_slot(nodes, previous_state);
-    let target = state_output_slot(nodes, target_state);
-    match (previous, target) {
-        (Some(previous_slot), Some(target_slot)) => {
-            let previous_pose = arena.slot(previous_slot).clone();
-            let target_pose = arena.slot(target_slot).clone();
-            let mut out = PoseBuffer::from_rest_pose(skeleton);
-            blend::lerp_blend(&previous_pose, &target_pose, alpha, &mut out);
-            Some((
-                out,
-                blend_root_motion(
-                    get_slot_root_motion(slot_root_motion, previous_slot),
-                    get_slot_root_motion(slot_root_motion, target_slot),
-                    alpha,
-                ),
-            ))
+    state_blob: &[u8],
+    params: &AnimationParameters,
+    ctx: &EvalContext<'_>,
+    state: &State,
+) -> Option<f32> {
+    let GraphNode::SampleClip {
+        clip,
+        cursor_offset,
+        speed_param,
+        out: _,
+    } = nodes.get(usize::from(state.pose?))?
+    else {
+        return None;
+    };
+    if *cursor_offset as usize + 4 > state_blob.len() {
+        return None;
+    }
+    let clip = resolve_clip_asset(ctx.asset_server, clip.clip_id)?;
+    let speed = speed_param.map_or(1.0, |index| params.float(index));
+    (clip.loop_mode == crate::clip::LoopMode::Once && clip.duration > 0.0 && speed > 0.0)
+        .then(|| (clip.duration - read_f32(state_blob, *cursor_offset)) / speed)
+}
+
+/// The nodes `state` owns, when they follow its channel's node at `first`.
+pub(super) fn state_nodes(
+    nodes: &[GraphNode],
+    state: &State,
+    first: usize,
+) -> Option<std::ops::Range<usize>> {
+    let range = usize::from(state.nodes.start)..usize::from(state.nodes.end);
+    (first <= range.start && range.start < range.end && range.end <= nodes.len()).then_some(range)
+}
+
+/// Where the nodes a channel's states own end; they start at `first`.
+pub(super) fn states_end(nodes: &[GraphNode], states: &[State], first: usize) -> usize {
+    states
+        .iter()
+        .filter_map(|state| state_nodes(nodes, state, first))
+        .map(|range| range.end)
+        .max()
+        .unwrap_or(first)
+}
+
+/// Zeroes the blob bytes `node` keeps, which is its spawn state.
+pub(super) fn reset_node_state(
+    node: &GraphNode,
+    state: &mut [u8],
+    sampling: &crate::clip_source::ClipSamplingContext,
+) {
+    let mut zero = |offset: u32, size: usize| {
+        if let Some(bytes) = state
+            .get_mut(offset as usize..)
+            .and_then(|rest| rest.get_mut(..size))
+        {
+            bytes.fill(0);
         }
-        (Some(previous_slot), None) => Some((
-            arena.slot(previous_slot).clone(),
-            get_slot_root_motion(slot_root_motion, previous_slot),
-        )),
-        (None, Some(target_slot)) => Some((
-            arena.slot(target_slot).clone(),
-            get_slot_root_motion(slot_root_motion, target_slot),
-        )),
+    };
+    match node {
+        GraphNode::SampleClip { cursor_offset, .. } => {
+            zero(*cursor_offset, 4);
+            sampling.reset_cursor(*cursor_offset);
+        }
+        GraphNode::BlendSpace1D { entries, .. } => {
+            for entry in entries {
+                zero(entry.cursor_offset, 4);
+                sampling.reset_cursor(entry.cursor_offset);
+            }
+        }
+        GraphNode::BlendSpace2D { entries, .. } => {
+            for entry in entries {
+                zero(entry.cursor_offset, 4);
+                sampling.reset_cursor(entry.cursor_offset);
+            }
+        }
+        GraphNode::PlaybackChannel { state_offset, .. } => {
+            zero(*state_offset, PLAYBACK_CHANNEL_STATE_BYTES as usize)
+        }
+        GraphNode::MotionMatch { state_offset, .. } => {
+            zero(*state_offset, MOTION_MATCH_STATE_BYTES as usize);
+            sampling.reset_cursor(*state_offset + MOTION_MATCH_CURSOR_OFFSET);
+        }
+        GraphNode::Inertialize { state_offset, .. } => {
+            zero(*state_offset, INERTIALIZE_STATE_BYTES as usize)
+        }
+        GraphNode::LookAt {
+            state_offset,
+            config,
+            ..
+        } => zero(
+            *state_offset,
+            config.bone_chain.len() * LOOK_AT_BONE_STATE_BYTES as usize,
+        ),
+        GraphNode::FootPlacement { state_offset, .. } => {
+            zero(*state_offset, FOOT_PLACEMENT_STATE_BYTES as usize)
+        }
+        _ => {}
+    }
+}
+
+/// A pose and the root motion it moved by.
+pub(super) type Side<'a> = (&'a PoseBuffer, RootMotionDelta);
+
+/// Writes the pose a transition shows into `out`: `previous` fading out as
+/// `alpha` goes from 0 to 1 and `target` fading in. Returns the blended root
+/// motion and the weight `target` got; a missing side leaves the other whole.
+/// With neither side, returns `None` and leaves `out` as it is.
+pub(super) fn blend_sides(
+    previous: Option<Side<'_>>,
+    target: Option<Side<'_>>,
+    alpha: f32,
+    out: &mut PoseBuffer,
+) -> Option<(RootMotionDelta, f32)> {
+    match (previous, target) {
+        (Some((previous, from)), Some((target, to))) => {
+            blend::lerp_blend(previous, target, alpha, out);
+            Some((blend_root_motion(from, to, alpha), alpha))
+        }
+        (Some((pose, delta)), None) => {
+            out.transforms.clone_from(&pose.transforms);
+            Some((delta, 0.0))
+        }
+        (None, Some((pose, delta))) => {
+            out.transforms.clone_from(&pose.transforms);
+            Some((delta, 1.0))
+        }
         (None, None) => None,
     }
 }
 
-pub(super) fn clip_root_motion_delta(
-    clip: &AnimationClip3D,
-    cursor: f32,
-    new_cursor: f32,
-) -> RootMotionDelta {
-    let Some(root_motion) = &clip.root_motion else {
-        return RootMotionDelta::default();
-    };
-
-    if clip.loop_mode == crate::clip::LoopMode::Loop && clip.duration > 0.0 {
-        let (translation, rotation) =
-            root_motion.compute_delta_raw_loop(cursor, new_cursor, clip.duration);
-        return RootMotionDelta {
-            translation,
-            rotation,
-        };
-    }
-
-    let prev_time = clip.wrap_time(cursor);
-    let curr_time = clip.wrap_time(new_cursor);
-    let (translation, rotation) =
-        root_motion.compute_delta(prev_time, curr_time, clip.duration, clip.loop_mode);
-    RootMotionDelta {
-        translation,
-        rotation,
-    }
-}
-
 pub(super) fn sample_clip_at_cursor(
-    clip_id: AssetId,
+    source: ClipSource,
+    sampler: ClipSampler,
     previous_cursor: f32,
     cursor: f32,
     ctx: &EvalContext<'_>,
@@ -229,18 +283,25 @@ pub(super) fn sample_clip_at_cursor(
 ) -> ClipSample {
     copy_rest_pose_to_buffer(ctx.skeleton, out);
 
-    let Some(clip) = resolve_clip_asset(ctx.asset_server, clip_id) else {
+    let Some(delta) = ctx.sampling.sample(
+        sampler,
+        source,
+        ctx.asset_server,
+        ctx.skeleton,
+        previous_cursor,
+        cursor,
+        out,
+    ) else {
         return ClipSample {
             delta: RootMotionDelta::default(),
             range: None,
         };
     };
 
-    clip.sample(clip.wrap_time(cursor), ctx.skeleton, out);
     ClipSample {
-        delta: clip_root_motion_delta(&clip, previous_cursor, cursor),
+        delta,
         range: Some(SampledClipRange {
-            clip_id,
+            clip_id: source.clip_id,
             previous_cursor,
             cursor,
             weight: 1.0,
@@ -249,7 +310,7 @@ pub(super) fn sample_clip_at_cursor(
 }
 
 pub(super) fn sample_clip_pose(
-    clip_id: AssetId,
+    source: ClipSource,
     cursor_offset: u32,
     state: &mut [u8],
     ctx: &EvalContext<'_>,
@@ -257,12 +318,16 @@ pub(super) fn sample_clip_pose(
 ) -> ClipSample {
     let cursor = read_f32(state, cursor_offset);
     let new_cursor = cursor + ctx.delta_time;
-    write_f32(state, cursor_offset, new_cursor);
-    sample_clip_at_cursor(clip_id, cursor, new_cursor, ctx, out)
+    let sampler = ClipSampler::Cursor(cursor_offset);
+    let sample = sample_clip_at_cursor(source, sampler, cursor, new_cursor, ctx, out);
+    if sample.range.is_some() {
+        write_f32(state, cursor_offset, new_cursor);
+    }
+    sample
 }
 
 pub(super) fn sample_clip_pose_with_speed(
-    clip_id: AssetId,
+    source: ClipSource,
     cursor_offset: u32,
     speed: f32,
     state: &mut [u8],
@@ -271,6 +336,10 @@ pub(super) fn sample_clip_pose_with_speed(
 ) -> ClipSample {
     let cursor = read_f32(state, cursor_offset);
     let new_cursor = cursor + ctx.delta_time * speed;
-    write_f32(state, cursor_offset, new_cursor);
-    sample_clip_at_cursor(clip_id, cursor, new_cursor, ctx, out)
+    let sampler = ClipSampler::Cursor(cursor_offset);
+    let sample = sample_clip_at_cursor(source, sampler, cursor, new_cursor, ctx, out);
+    if sample.range.is_some() {
+        write_f32(state, cursor_offset, new_cursor);
+    }
+    sample
 }

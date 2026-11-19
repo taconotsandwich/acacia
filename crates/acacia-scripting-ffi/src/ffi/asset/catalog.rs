@@ -49,7 +49,7 @@ const REQUESTED_TYPE_NAMES: &[&str] = &[
     "acacia.animation3d.montage",
     "acacia.render2d.textureatlas",
     "acacia.render2d.sprite",
-    "acacia.animation2d.animationclip2d",
+    "acacia.animation2d.spriteanimationclip",
     "acacia.material.diffusionprofile",
 ];
 

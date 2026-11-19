@@ -22,6 +22,17 @@ public readonly record struct AnimationSlotId(uint Value)
 public readonly record struct BoneIndex(ushort Value)
 {
     public static implicit operator BoneIndex(ushort value) => new(value);
+
+    internal static bool TryFromNative(int value, out BoneIndex bone)
+    {
+        bone = default;
+        if (value == -1)
+            return false;
+        if (value < 0 || value > ushort.MaxValue)
+            throw new InvalidOperationException($"Skeleton bone index returned invalid value {value}.");
+        bone = new BoneIndex((ushort)value);
+        return true;
+    }
 }
 
 public enum AnimationParameterKind : byte
@@ -33,16 +44,6 @@ public enum AnimationParameterKind : byte
     Vector3 = 4,
 }
 
-public enum AnimationCompareOp : byte
-{
-    Greater = 0,
-    Less = 1,
-    GreaterOrEqual = 2,
-    LessOrEqual = 3,
-    Equal = 4,
-    NotEqual = 5,
-}
-
 public enum AnimationNodeKind : byte
 {
     Clip = 0,
@@ -51,7 +52,7 @@ public enum AnimationNodeKind : byte
     BlendSpace2D = 3,
     AdditiveBlend = 4,
     LayerBlend = 5,
-    StateMachine = 6,
+    PlaybackChannel = 6,
     Select = 7,
     Mirror = 8,
     Inertialize = 9,
@@ -77,33 +78,27 @@ public enum FullBodyIKRootBehavior : byte
     Free = 2,
 }
 
-public readonly record struct AnimationFloat(AnimationParameterId Id, string Name)
+public enum AnimationAxisLimitKind : byte
 {
-    public AnimationCondition GreaterThan(float value) => AnimationCondition.Float(this, AnimationCompareOp.Greater, value);
-    public AnimationCondition LessThan(float value) => AnimationCondition.Float(this, AnimationCompareOp.Less, value);
-    public AnimationCondition GreaterOrEqual(float value) => AnimationCondition.Float(this, AnimationCompareOp.GreaterOrEqual, value);
-    public AnimationCondition LessOrEqual(float value) => AnimationCondition.Float(this, AnimationCompareOp.LessOrEqual, value);
-    public AnimationCondition EqualTo(float value) => AnimationCondition.Float(this, AnimationCompareOp.Equal, value);
-    public AnimationCondition NotEqualTo(float value) => AnimationCondition.Float(this, AnimationCompareOp.NotEqual, value);
+    Free = 0,
+    Limited = 1,
+    Locked = 2,
 }
 
-public readonly record struct AnimationBool(AnimationParameterId Id, string Name)
+public readonly record struct AnimationAxisLimit(AnimationAxisLimitKind Kind, float MinDegrees = 0f, float MaxDegrees = 0f)
 {
-    public AnimationCondition Is(bool expected = true) => AnimationCondition.Bool(this, expected);
+    public static AnimationAxisLimit Free => default;
+    public static AnimationAxisLimit Locked => new(AnimationAxisLimitKind.Locked);
+    public static AnimationAxisLimit Limited(float minDegrees, float maxDegrees) => new(AnimationAxisLimitKind.Limited, minDegrees, maxDegrees);
 }
 
-public readonly record struct AnimationInt(AnimationParameterId Id, string Name)
-{
-    public AnimationCondition GreaterThan(int value) => AnimationCondition.Int(this, AnimationCompareOp.Greater, value);
-    public AnimationCondition LessThan(int value) => AnimationCondition.Int(this, AnimationCompareOp.Less, value);
-    public AnimationCondition EqualTo(int value) => AnimationCondition.Int(this, AnimationCompareOp.Equal, value);
-    public AnimationCondition NotEqualTo(int value) => AnimationCondition.Int(this, AnimationCompareOp.NotEqual, value);
-}
+public readonly record struct AnimationFloat(AnimationParameterId Id, string Name);
 
-public readonly record struct AnimationTrigger(AnimationParameterId Id, string Name)
-{
-    public AnimationCondition Fired() => AnimationCondition.Trigger(this);
-}
+public readonly record struct AnimationBool(AnimationParameterId Id, string Name);
+
+public readonly record struct AnimationInt(AnimationParameterId Id, string Name);
+
+public readonly record struct AnimationTrigger(AnimationParameterId Id, string Name);
 
 public readonly record struct AnimationVector3(AnimationParameterId Id, string Name);
 
@@ -150,9 +145,9 @@ public sealed record AnimationParameterDescriptor(
 
 public abstract record AnimationNodeDescriptor(AnimationNodeId Id, AnimationNodeKind Kind);
 
-public sealed record AnimationClipNodeDescriptor3D(
+public sealed record AnimationClipNodeDescriptor(
     AnimationNodeId Id,
-    AssetRef<AnimationClip3DAsset> Clip,
+    AnimationClipSource Clip,
     AnimationParameterId? SpeedParameter) : AnimationNodeDescriptor(Id, AnimationNodeKind.Clip);
 
 public sealed record AnimationBlendNodeDescriptor(
@@ -174,14 +169,14 @@ public sealed record AnimationLayerBlendNodeDescriptor(
     AnimationParameterId AlphaParameter,
     AnimationBoneMask? Mask) : AnimationNodeDescriptor(Id, AnimationNodeKind.LayerBlend);
 
-public sealed record AnimationBlendSpace1DEntry(float Position, AssetRef<AnimationClip3DAsset> Clip);
+public sealed record AnimationBlendSpace1DEntry(float Position, AnimationClipSource Clip);
 
 public sealed record AnimationBlendSpace1DNodeDescriptor(
     AnimationNodeId Id,
     AnimationParameterId Parameter,
     IReadOnlyList<AnimationBlendSpace1DEntry> Entries) : AnimationNodeDescriptor(Id, AnimationNodeKind.BlendSpace1D);
 
-public sealed record AnimationBlendSpace2DEntry(Vector2 Position, AssetRef<AnimationClip3DAsset> Clip);
+public sealed record AnimationBlendSpace2DEntry(Vector2 Position, AnimationClipSource Clip);
 
 public sealed record AnimationBlendSpace2DNodeDescriptor(
     AnimationNodeId Id,
@@ -191,18 +186,9 @@ public sealed record AnimationBlendSpace2DNodeDescriptor(
 
 public sealed record AnimationStateDescriptor(string Name, AnimationNodeId Pose, IReadOnlyList<string> Tags);
 
-public sealed record AnimationTransitionDescriptor(
-    string Source,
-    string Target,
-    AnimationConditionDescriptor Condition,
-    float Duration,
-    short Priority,
-    bool Interruptible);
-
-public sealed record AnimationStateMachineNodeDescriptor(
+public sealed record AnimationPlaybackChannelNodeDescriptor(
     AnimationNodeId Id,
-    IReadOnlyList<AnimationStateDescriptor> States,
-    IReadOnlyList<AnimationTransitionDescriptor> Transitions) : AnimationNodeDescriptor(Id, AnimationNodeKind.StateMachine);
+    IReadOnlyList<AnimationStateDescriptor> States) : AnimationNodeDescriptor(Id, AnimationNodeKind.PlaybackChannel);
 
 public sealed record AnimationSelectNodeDescriptor(
     AnimationNodeId Id,
@@ -234,10 +220,12 @@ public sealed record AnimationIKChainNodeDescriptor(
     AnimationNodeId Input,
     IReadOnlyList<BoneIndex> Chain,
     AnimationParameterId Target,
+    AnimationParameterId? Pole,
     AnimationParameterId Weight,
     ChainIKSolver Solver,
     byte MaxIterations,
-    float ConvergenceThreshold) : AnimationNodeDescriptor(Id, AnimationNodeKind.IKChain);
+    float ConvergenceThreshold,
+    float SoftReach) : AnimationNodeDescriptor(Id, AnimationNodeKind.IKChain);
 
 public sealed record AnimationLookAtNodeDescriptor(
     AnimationNodeId Id,
@@ -280,7 +268,10 @@ public sealed record AnimationFullBodyIKBoneSetting(
     float RotationStiffness = 0f,
     float PositionStiffness = 0f,
     Vector3 PreferredAngles = default,
-    bool UsePreferredAngles = false);
+    bool UsePreferredAngles = false,
+    AnimationAxisLimit XLimit = default,
+    AnimationAxisLimit YLimit = default,
+    AnimationAxisLimit ZLimit = default);
 
 public sealed record AnimationFullBodyIKSolverSettings(
     byte Iterations = 8,
@@ -304,159 +295,17 @@ public sealed record AnimationMotionMatchNodeDescriptor(
     float TrajectoryWeight,
     byte QueryRate,
     float InertializeDuration,
-    float ChangeThreshold) : AnimationNodeDescriptor(Id, AnimationNodeKind.MotionMatch);
+    float ChangeThreshold,
+    bool AsyncQueries,
+    AnimationParameterId? DesiredVelocity,
+    AnimationParameterId? DesiredFacing,
+    float SteeringHalfLife) : AnimationNodeDescriptor(Id, AnimationNodeKind.MotionMatch);
 
 public sealed record AnimationMontageSlotNodeDescriptor(
     AnimationNodeId Id,
     AnimationSlot Slot,
     AnimationNodeId Source,
     AnimationBoneMask? Mask) : AnimationNodeDescriptor(Id, AnimationNodeKind.MontageSlot);
-
-public enum AnimationConditionKind : byte
-{
-    Bool = 0,
-    Float = 1,
-    Int = 2,
-    Trigger = 3,
-    ClipEnded = 4,
-    And = 5,
-    Or = 6,
-    Not = 7,
-}
-
-public sealed record AnimationConditionDescriptor(
-    AnimationConditionKind Kind,
-    AnimationParameterId Parameter,
-    AnimationCompareOp Compare,
-    float FloatValue,
-    int IntValue,
-    bool BoolValue,
-    IReadOnlyList<AnimationConditionDescriptor> Children);
-
-public readonly struct AnimationCondition
-{
-    internal AnimationCondition(AnimationConditionDescriptor descriptor) => Descriptor = descriptor;
-
-    public AnimationConditionDescriptor Descriptor { get; }
-    public bool IsEmpty => Descriptor == null;
-
-    public AnimationCondition And(AnimationCondition other)
-    {
-        RequireCondition(this, nameof(And));
-        RequireCondition(other, nameof(other));
-        return new(new AnimationConditionDescriptor(
-            AnimationConditionKind.And,
-            default,
-            default,
-            0f,
-            0,
-            false,
-            new[] { Descriptor, other.Descriptor }));
-    }
-
-    public AnimationCondition Or(AnimationCondition other)
-    {
-        RequireCondition(this, nameof(Or));
-        RequireCondition(other, nameof(other));
-        return new(new AnimationConditionDescriptor(
-            AnimationConditionKind.Or,
-            default,
-            default,
-            0f,
-            0,
-            false,
-            new[] { Descriptor, other.Descriptor }));
-    }
-
-    public AnimationCondition Not()
-    {
-        RequireCondition(this, nameof(Not));
-        return new(new AnimationConditionDescriptor(
-            AnimationConditionKind.Not,
-            default,
-            default,
-            0f,
-            0,
-            false,
-            new[] { Descriptor }));
-    }
-
-    public static AnimationCondition ClipEnded() => new(new AnimationConditionDescriptor(
-        AnimationConditionKind.ClipEnded,
-        default,
-        default,
-        0f,
-        0,
-        false,
-        Array.Empty<AnimationConditionDescriptor>()));
-
-    internal static AnimationCondition Bool(AnimationBool parameter, bool expected)
-    {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
-        return new(new AnimationConditionDescriptor(
-            AnimationConditionKind.Bool,
-            parameter.Id,
-            default,
-            0f,
-            0,
-            expected,
-            Array.Empty<AnimationConditionDescriptor>()));
-    }
-
-    internal static AnimationCondition Float(AnimationFloat parameter, AnimationCompareOp op, float value)
-    {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
-        EnumGuards.ThrowIfUndefined(op, nameof(op));
-        AnimationGraph.RequireFinite(value, nameof(value));
-        return new(new AnimationConditionDescriptor(
-            AnimationConditionKind.Float,
-            parameter.Id,
-            op,
-            value,
-            0,
-            false,
-            Array.Empty<AnimationConditionDescriptor>()));
-    }
-
-    internal static AnimationCondition Int(AnimationInt parameter, AnimationCompareOp op, int value)
-    {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
-        EnumGuards.ThrowIfUndefined(op, nameof(op));
-        return new(new AnimationConditionDescriptor(
-            AnimationConditionKind.Int,
-            parameter.Id,
-            op,
-            0f,
-            value,
-            false,
-            Array.Empty<AnimationConditionDescriptor>()));
-    }
-
-    internal static AnimationCondition Trigger(AnimationTrigger parameter)
-    {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
-        return new(new AnimationConditionDescriptor(
-            AnimationConditionKind.Trigger,
-            parameter.Id,
-            default,
-            0f,
-            0,
-            false,
-            Array.Empty<AnimationConditionDescriptor>()));
-    }
-
-    private static void RequireCondition(AnimationCondition condition, string name)
-    {
-        if (condition.IsEmpty)
-            throw new ArgumentException("Animation condition is empty.", name);
-    }
-
-    private static void RequireParameter(AnimationParameterId id, string parameterName, string argumentName)
-    {
-        if (id.IsEmpty || string.IsNullOrWhiteSpace(parameterName))
-            throw new ArgumentException("Animation parameter handle is empty.", argumentName);
-    }
-}
 
 public sealed class AnimationGraphDescriptor
 {

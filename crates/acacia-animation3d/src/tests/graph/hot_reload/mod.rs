@@ -44,7 +44,7 @@ fn test_transfer_state_matches_node_identity_not_offsets() {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
@@ -65,26 +65,32 @@ fn test_transfer_state_matches_node_identity_not_offsets() {
     };
     old_graph.state_metadata = vec![
         StateDebugInfo {
+            source_node: None,
             node_name: "clip".to_string(),
             editor_position: [0.0, 0.0],
             node_type: "PlayClip".to_string(),
+            source_id: 0,
         },
         StateDebugInfo {
+            source_node: None,
             node_name: "inertialize".to_string(),
             editor_position: [0.0, 0.0],
             node_type: "Inertialize".to_string(),
+            source_id: 0,
         },
         StateDebugInfo {
+            source_node: None,
             node_name: "output".to_string(),
             editor_position: [0.0, 0.0],
             node_type: "Output".to_string(),
+            source_id: 0,
         },
     ];
 
     let mut new_graph = old_graph.clone();
     new_graph.nodes = vec![
         GraphNode::SampleClip {
-            clip_id,
+            clip: clip_id.into(),
             cursor_offset: 64,
             speed_param: None,
             out: 0,

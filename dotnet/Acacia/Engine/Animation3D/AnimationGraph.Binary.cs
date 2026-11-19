@@ -8,7 +8,7 @@ namespace Acacia.Engine.Animation3D;
 internal static class AnimationGraphBinary
 {
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ACAG");
-    private const ushort BinaryV1 = 1;
+    private const ushort BinaryVersion = 3;
 
     internal static byte[] Write(AnimationGraphDescriptor descriptor)
     {
@@ -17,7 +17,7 @@ internal static class AnimationGraphBinary
         using var writer = new BinaryWriter(stream, RuntimeReferenceGuards.StrictUtf8, leaveOpen: true);
 
         writer.Write(Magic);
-        writer.Write(BinaryV1);
+        writer.Write(BinaryVersion);
         writer.Write((ushort)0);
         WriteAsset(writer, descriptor.Skeleton.Id);
 
@@ -41,8 +41,19 @@ internal static class AnimationGraphBinary
         if (descriptor.Output.IsEmpty)
             throw new InvalidOperationException("Animation graph has no output pose.");
         writer.Write(descriptor.Output.Value);
+        // Source node mappings: a graph built from code has no authored nodes.
+        writer.Write(0u);
         writer.Flush();
         return stream.ToArray();
+    }
+
+    private static void WriteClipSource(BinaryWriter writer, AnimationClipSource source)
+    {
+        source.Validate(nameof(source));
+        WriteAsset(writer, source.Clip.Id);
+        writer.Write(source.RetargetMap.HasValue);
+        if (source.RetargetMap is { } map)
+            WriteAsset(writer, map.Id);
     }
 
     private static void WriteParameter(BinaryWriter writer, AnimationParameterDescriptor parameter)
@@ -90,9 +101,8 @@ internal static class AnimationGraphBinary
 
         switch (node)
         {
-            case AnimationClipNodeDescriptor3D clip:
-                RequireAsset(clip.Clip, nameof(clip));
-                WriteAsset(writer, clip.Clip.Id);
+            case AnimationClipNodeDescriptor clip:
+                WriteClipSource(writer, clip.Clip);
                 WriteOptionalParameter(writer, clip.SpeedParameter);
                 break;
             case AnimationBlendNodeDescriptor blend:
@@ -111,10 +121,8 @@ internal static class AnimationGraphBinary
                 foreach (var entry in blendSpace.Entries)
                 {
                     AnimationGraph.RequireFinite(entry.Position, nameof(blendSpace));
-                    if (entry.Clip.IsEmpty)
-                        throw new InvalidOperationException("BlendSpace1D entry clip reference must not be empty.");
                     writer.Write(entry.Position);
-                    WriteAsset(writer, entry.Clip.Id);
+                    WriteClipSource(writer, entry.Clip);
                 }
                 break;
             case AnimationBlendSpace2DNodeDescriptor blendSpace:
@@ -127,11 +135,9 @@ internal static class AnimationGraphBinary
                 foreach (var entry in blendSpace.Entries)
                 {
                     AnimationGraph.RequireFinite(entry.Position, nameof(blendSpace));
-                    if (entry.Clip.IsEmpty)
-                        throw new InvalidOperationException("BlendSpace2D entry clip reference must not be empty.");
                     writer.Write(entry.Position.X);
                     writer.Write(entry.Position.Y);
-                    WriteAsset(writer, entry.Clip.Id);
+                    WriteClipSource(writer, entry.Clip);
                 }
                 break;
             case AnimationAdditiveBlendNodeDescriptor additive:
@@ -151,8 +157,8 @@ internal static class AnimationGraphBinary
                 writer.Write(layer.AlphaParameter.Value);
                 WriteMask(writer, layer.Mask);
                 break;
-            case AnimationStateMachineNodeDescriptor stateMachine:
-                WriteStateMachine(writer, stateMachine);
+            case AnimationPlaybackChannelNodeDescriptor channel:
+                WritePlaybackChannel(writer, channel);
                 break;
             case AnimationSelectNodeDescriptor select:
                 ArgumentNullException.ThrowIfNull(select.Branches);
@@ -204,14 +210,17 @@ internal static class AnimationGraphBinary
                 foreach (var bone in ik.Chain)
                     writer.Write(bone.Value);
                 writer.Write(ik.Target.Value);
+                WriteOptionalParameter(writer, ik.Pole);
                 writer.Write(ik.Weight.Value);
                 EnumGuards.ThrowIfUndefined(ik.Solver, nameof(ik));
                 if (ik.MaxIterations == 0)
                     throw new InvalidOperationException("IKChain max iterations must be greater than zero.");
                 AnimationGraph.RequireNonNegative(ik.ConvergenceThreshold, nameof(ik));
+                AnimationGraph.RequireWeight(ik.SoftReach, nameof(ik));
                 writer.Write((byte)ik.Solver);
                 writer.Write(ik.MaxIterations);
                 writer.Write(ik.ConvergenceThreshold);
+                writer.Write(ik.SoftReach);
                 break;
             case AnimationLookAtNodeDescriptor lookAt:
                 ArgumentNullException.ThrowIfNull(lookAt.Chain);
@@ -292,11 +301,17 @@ internal static class AnimationGraphBinary
                     AnimationGraph.RequireNonNegative(setting.RotationStiffness, nameof(fbik));
                     AnimationGraph.RequireNonNegative(setting.PositionStiffness, nameof(fbik));
                     AnimationGraph.RequireFinite(setting.PreferredAngles, nameof(fbik));
+                    AnimationGraph.RequireAxisLimit(setting.XLimit, nameof(fbik));
+                    AnimationGraph.RequireAxisLimit(setting.YLimit, nameof(fbik));
+                    AnimationGraph.RequireAxisLimit(setting.ZLimit, nameof(fbik));
                     writer.Write(setting.Bone.Value);
                     writer.Write(setting.RotationStiffness);
                     writer.Write(setting.PositionStiffness);
                     WriteVector3(writer, setting.PreferredAngles);
                     writer.Write((byte)(setting.UsePreferredAngles ? 1 : 0));
+                    WriteAxisLimit(writer, setting.XLimit);
+                    WriteAxisLimit(writer, setting.YLimit);
+                    WriteAxisLimit(writer, setting.ZLimit);
                 }
                 if (fbik.Solver.Iterations == 0)
                     throw new InvalidOperationException("FullBodyIK iterations must be greater than zero.");
@@ -320,12 +335,17 @@ internal static class AnimationGraphBinary
                     throw new InvalidOperationException("MotionMatch query rate must be greater than zero.");
                 AnimationGraph.RequireNonNegative(motionMatch.InertializeDuration, nameof(motionMatch));
                 AnimationGraph.RequireNonNegative(motionMatch.ChangeThreshold, nameof(motionMatch));
+                AnimationGraph.RequirePositive(motionMatch.SteeringHalfLife, nameof(motionMatch));
                 WriteAsset(writer, motionMatch.Database.Id);
                 writer.Write(motionMatch.PoseWeight);
                 writer.Write(motionMatch.TrajectoryWeight);
                 writer.Write(motionMatch.QueryRate);
                 writer.Write(motionMatch.InertializeDuration);
                 writer.Write(motionMatch.ChangeThreshold);
+                writer.Write((byte)(motionMatch.AsyncQueries ? 1 : 0));
+                WriteOptionalParameter(writer, motionMatch.DesiredVelocity);
+                WriteOptionalParameter(writer, motionMatch.DesiredFacing);
+                writer.Write(motionMatch.SteeringHalfLife);
                 break;
             case AnimationMontageSlotNodeDescriptor montage:
                 RequireSlot(montage.Slot, nameof(montage));
@@ -339,37 +359,24 @@ internal static class AnimationGraphBinary
         }
     }
 
-    private static void WriteStateMachine(BinaryWriter writer, AnimationStateMachineNodeDescriptor stateMachine)
+    private static void WritePlaybackChannel(BinaryWriter writer, AnimationPlaybackChannelNodeDescriptor channel)
     {
-        ArgumentNullException.ThrowIfNull(stateMachine.States);
-        ArgumentNullException.ThrowIfNull(stateMachine.Transitions);
-        if (stateMachine.States.Count == 0)
-            throw new InvalidOperationException("StateMachine requires at least one state.");
+        ArgumentNullException.ThrowIfNull(channel.States);
+        if (channel.States.Count == 0)
+            throw new InvalidOperationException("PlaybackChannel requires at least one state.");
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var state in stateMachine.States)
+        foreach (var state in channel.States)
         {
             ArgumentNullException.ThrowIfNull(state);
-            if (string.Equals(state.Name, AnimationStateMachineBuilder.AnyState, StringComparison.Ordinal))
-                throw new InvalidOperationException($"'{AnimationStateMachineBuilder.AnyState}' is reserved for any-state transitions.");
             ArgumentException.ThrowIfNullOrWhiteSpace(state.Name);
-            RequireNodeId(state.Pose, nameof(stateMachine));
+            RequireNodeId(state.Pose, nameof(channel));
             if (!names.Add(state.Name))
                 throw new InvalidOperationException($"Animation state '{state.Name}' already exists.");
             ArgumentNullException.ThrowIfNull(state.Tags);
         }
 
-        foreach (var transition in stateMachine.Transitions)
-        {
-            ArgumentNullException.ThrowIfNull(transition);
-            if (!string.Equals(transition.Source, AnimationStateMachineBuilder.AnyState, StringComparison.Ordinal)
-                && !names.Contains(transition.Source))
-                throw new InvalidOperationException($"Animation transition source state '{transition.Source}' does not exist.");
-            if (!names.Contains(transition.Target))
-                throw new InvalidOperationException($"Animation transition target state '{transition.Target}' does not exist.");
-        }
-
-        writer.Write((uint)stateMachine.States.Count);
-        foreach (var state in stateMachine.States)
+        writer.Write((uint)channel.States.Count);
+        foreach (var state in channel.States)
         {
             WriteString(writer, state.Name);
             writer.Write(state.Pose.Value);
@@ -377,9 +384,6 @@ internal static class AnimationGraphBinary
             foreach (var tag in state.Tags)
                 WriteString(writer, tag);
         }
-        writer.Write((uint)stateMachine.Transitions.Count);
-        foreach (var transition in stateMachine.Transitions)
-            WriteTransition(writer, transition);
     }
 
     private static void RequireNodeId(AnimationNodeId id, string name)
@@ -404,82 +408,6 @@ internal static class AnimationGraphBinary
     {
         if (asset.IsEmpty)
             throw new InvalidOperationException($"{name} asset reference must not be empty.");
-    }
-
-    private static void WriteTransition(BinaryWriter writer, AnimationTransitionDescriptor transition)
-    {
-        ArgumentNullException.ThrowIfNull(transition);
-        AnimationGraph.RequireNonNegative(transition.Duration, nameof(transition));
-        if (string.Equals(transition.Source, AnimationStateMachineBuilder.AnyState, StringComparison.Ordinal))
-        {
-            writer.Write((byte)1);
-        }
-        else
-        {
-            writer.Write((byte)0);
-            WriteString(writer, transition.Source);
-        }
-
-        WriteString(writer, transition.Target);
-        WriteCondition(writer, transition.Condition);
-        writer.Write(transition.Duration);
-        writer.Write(transition.Priority);
-        writer.Write((byte)(transition.Interruptible ? 1 : 0));
-    }
-
-    private static void WriteCondition(BinaryWriter writer, AnimationConditionDescriptor condition)
-    {
-        ArgumentNullException.ThrowIfNull(condition);
-        EnumGuards.ThrowIfUndefined(condition.Kind, nameof(condition));
-        writer.Write((byte)condition.Kind);
-        switch (condition.Kind)
-        {
-            case AnimationConditionKind.Bool:
-                if (condition.Parameter.IsEmpty)
-                    throw new InvalidOperationException("Animation bool condition parameter is empty.");
-                writer.Write(condition.Parameter.Value);
-                writer.Write((byte)(condition.BoolValue ? 1 : 0));
-                break;
-            case AnimationConditionKind.Float:
-                if (condition.Parameter.IsEmpty)
-                    throw new InvalidOperationException("Animation float condition parameter is empty.");
-                EnumGuards.ThrowIfUndefined(condition.Compare, nameof(condition));
-                AnimationGraph.RequireFinite(condition.FloatValue, nameof(condition));
-                writer.Write(condition.Parameter.Value);
-                writer.Write((byte)condition.Compare);
-                writer.Write(condition.FloatValue);
-                break;
-            case AnimationConditionKind.Int:
-                if (condition.Parameter.IsEmpty)
-                    throw new InvalidOperationException("Animation int condition parameter is empty.");
-                EnumGuards.ThrowIfUndefined(condition.Compare, nameof(condition));
-                writer.Write(condition.Parameter.Value);
-                writer.Write((byte)condition.Compare);
-                writer.Write(condition.IntValue);
-                break;
-            case AnimationConditionKind.Trigger:
-                if (condition.Parameter.IsEmpty)
-                    throw new InvalidOperationException("Animation trigger condition parameter is empty.");
-                writer.Write(condition.Parameter.Value);
-                break;
-            case AnimationConditionKind.ClipEnded:
-                break;
-            case AnimationConditionKind.And:
-            case AnimationConditionKind.Or:
-                ArgumentNullException.ThrowIfNull(condition.Children);
-                writer.Write((uint)condition.Children.Count);
-                foreach (var child in condition.Children)
-                    WriteCondition(writer, child);
-                break;
-            case AnimationConditionKind.Not:
-                ArgumentNullException.ThrowIfNull(condition.Children);
-                if (condition.Children.Count != 1)
-                    throw new InvalidOperationException("Animation Not condition must contain exactly one child.");
-                WriteCondition(writer, condition.Children[0]);
-                break;
-            default:
-                throw new InvalidOperationException($"Unknown animation condition kind '{condition.Kind}'.");
-        }
     }
 
     private static void WriteOptionalParameter(BinaryWriter writer, AnimationParameterId? parameter)
@@ -514,6 +442,15 @@ internal static class AnimationGraphBinary
         writer.Write(value.X);
         writer.Write(value.Y);
         writer.Write(value.Z);
+    }
+
+    private static void WriteAxisLimit(BinaryWriter writer, AnimationAxisLimit limit)
+    {
+        writer.Write((byte)limit.Kind);
+        if (limit.Kind != AnimationAxisLimitKind.Limited)
+            return;
+        writer.Write(limit.MinDegrees);
+        writer.Write(limit.MaxDegrees);
     }
 
     private static void WriteAsset(BinaryWriter writer, AssetId id)

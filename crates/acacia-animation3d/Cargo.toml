@@ -8,6 +8,7 @@ publish = false
 default = []
 authoring = [
     "runtime",
+    "acacia-acl/authoring",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
     "acacia-loader/authoring",
@@ -16,6 +17,7 @@ authoring = [
 graph-authoring = ["authoring", "dep:acacia-graph"]
 editor = []
 runtime = [
+    "acacia-binary/typed-payload-encoding",
     "dep:acacia-api-desc",
     "dep:acacia-app",
     "dep:acacia-derive",
@@ -25,17 +27,18 @@ runtime = [
     "dep:acacia-node",
     "acacia-node/dimension-3d",
     "dep:acacia-reflect",
+    "dep:tracing",
 ]
 runtime-render = [
     "runtime",
     "dep:acacia-gpu",
     "dep:acacia-mesh",
     "dep:acacia-render3d",
-    "dep:tracing",
 ]
 physics = ["dep:acacia-physics3d"]
 
 [dependencies]
+acacia-acl = { path = "../acacia-acl" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-core = { path = "../acacia-core" }
@@ -58,7 +61,9 @@ uuid = { workspace = true }
 xxhash-rust = { workspace = true }
 
 [dev-dependencies]
+acacia-acl = { path = "../acacia-acl", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 proptest = { workspace = true }

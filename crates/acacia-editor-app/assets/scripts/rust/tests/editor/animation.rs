@@ -31,8 +31,8 @@ fn project_fixture() -> (
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(
             path,
-            r#"type = "acacia.animation2d.animationclip2d"
-schema = "acacia.animation_clip_2d"
+            r#"type = "acacia.animation2d.spriteanimationclip"
+schema = "acacia.sprite_animation_clip"
 name = "idle"
 repeat_count = 0
 direction = "forward"
@@ -64,13 +64,13 @@ duration = 0.125
     (temp, app, thread, entity, source)
 }
 
-fn text_value(app: &App, entity: acacia_core::Entity, id: &str) -> String {
+pub(super) fn text_value(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
 }
 
-fn type_value(app: &mut App, entity: acacia_core::Entity, id: &str, text: &str) {
+pub(super) fn type_value(app: &mut App, entity: acacia_core::Entity, id: &str, text: &str) {
     let point = menus::point(app, entity, id, None);
     click_at(app, point);
     viewport::keys(app, &[("End", true), ("End", false)]);

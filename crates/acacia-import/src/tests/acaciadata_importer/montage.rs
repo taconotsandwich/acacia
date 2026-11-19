@@ -1,0 +1,178 @@
+use super::*;
+use crate::acaciadata_importer::montage::MONTAGE_TYPE_NAME;
+use acacia_animation3d::AnimationClip3D;
+use acacia_animation3d::clip_source::ClipSource;
+use acacia_animation3d::montage::{
+    BlendCurve, BlendParams, Montage, MontageDescriptor, MontageEventDescriptor,
+    MontageInterruption, MontageSectionDescriptor, MontageSource, SlotReplacement,
+};
+use acacia_asset::{
+    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
+};
+use acacia_core::playback::PlaybackStop;
+use std::collections::{BTreeMap, HashMap};
+
+/// Two sections over one clip, the first leading to the second.
+fn descriptor(clip: AssetId, second_end: f32) -> MontageDescriptor {
+    let section = |name: &str, start, end, next: Option<&str>, events| MontageSectionDescriptor {
+        name: name.into(),
+        clip: ClipSource {
+            clip_id: clip,
+            retarget_map: None,
+        },
+        clip_start: start,
+        clip_end: end,
+        next_section: next.map(str::to_owned),
+        speed: 1.0,
+        events,
+    };
+    let blend = |duration| BlendParams {
+        duration,
+        curve: BlendCurve::EaseIn,
+    };
+    MontageDescriptor {
+        slot: "upper".into(),
+        root_motion: true,
+        blend_in: blend(0.25),
+        blend_out: blend(0.5),
+        blend_out_trigger: 0.125,
+        interruption: MontageInterruption {
+            replacement: SlotReplacement::Reject,
+            on_owner_exit: PlaybackStop::Immediate,
+        },
+        sections: vec![
+            section(
+                "A",
+                0.0,
+                0.5,
+                Some("B"),
+                vec![MontageEventDescriptor {
+                    name: "Hit".into(),
+                    start: 0.125,
+                    end: 0.25,
+                }],
+            ),
+            section("B", 0.5, second_end, None, Vec::new()),
+        ],
+    }
+}
+
+struct Fixture {
+    _dir: tempfile::TempDir,
+    request: ImportExecuteRequest,
+}
+
+/// Imports the montage against a pinned object of a one-second clip.
+fn fixture(second_end: f32) -> Fixture {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let path = root.join("attack.acaciadata");
+    let montage_id = AssetId::new();
+    let clip_id = AssetId::new();
+    let authored = MontageSource::new(descriptor(clip_id, second_end));
+    fs::write(&path, toml::to_string(&authored).unwrap()).unwrap();
+    let clip_path = root.join("clip-object");
+    fs::write(
+        &clip_path,
+        acacia_animation3d::asset_codec::encode(&AnimationClip3D::new(AssetId::new(), 1.0, 30.0))
+            .unwrap(),
+    )
+    .unwrap();
+    let key = AssetKey::project("assets/attack.acaciadata").unwrap();
+    let analyze = ImportAnalyzeRequest::new(
+        montage_id,
+        key.clone(),
+        path.to_string_lossy().into_owned(),
+        root.to_string_lossy().into_owned(),
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        BTreeMap::from([
+            (key.clone(), montage_id),
+            (
+                AssetKey::project("assets/rig.gltf#clip.acaciadata").unwrap(),
+                clip_id,
+            ),
+        ]),
+    )
+    .unwrap();
+    let analysis = AcaciaDataImporter::default().analyze(&analyze).unwrap();
+    // Both sections cut the one clip, and it counts once.
+    assert_eq!(
+        analysis.asset_dependencies().iter().collect::<Vec<_>>(),
+        vec![&clip_id]
+    );
+    let identity = ImportActionIdentity::new(
+        ImportPrimaryInput::new(montage_id, key, hash_file(&path).unwrap()).unwrap(),
+        Vec::new(),
+        vec![
+            ImportAssetDependency::new(
+                clip_id,
+                Some(hash_file(&clip_path).unwrap()),
+                vec![clip_id.to_string()],
+            )
+            .unwrap(),
+        ],
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        ImporterActionIdentity::new(
+            "acaciadata",
+            ACACIADATA_IMPORTER_ALGORITHM,
+            analysis.action_variant(),
+            "acacia-import",
+            "test",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let request = ImportExecuteRequest::new(
+        identity,
+        path.to_string_lossy().into_owned(),
+        root.join("output").to_string_lossy().into_owned(),
+        root.to_string_lossy().into_owned(),
+    )
+    .unwrap()
+    .with_dependency_objects(HashMap::from([(clip_id, clip_path)]))
+    .unwrap();
+    Fixture { _dir: dir, request }
+}
+
+#[test]
+fn an_authored_montage_imports_with_everything_it_authored() {
+    let fixture = fixture(1.0);
+    let result = AcaciaDataImporter::default()
+        .execute(&fixture.request, &mut ())
+        .unwrap();
+    fixture.request.validate_result(&result).unwrap();
+    assert_eq!(result.outputs.len(), 1);
+    let output = &result.outputs[0];
+    assert_eq!(output.type_name, MONTAGE_TYPE_NAME);
+    assert_eq!(output.dependencies.len(), 1);
+    let montage: Montage =
+        acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap();
+    assert_eq!(montage.slot, "upper");
+    assert!(montage.root_motion);
+    assert_eq!(montage.blend_in.duration, 0.25);
+    assert_eq!(montage.blend_out.curve, BlendCurve::EaseIn);
+    assert_eq!(montage.blend_out_trigger, 0.125);
+    assert_eq!(montage.interruption.replacement, SlotReplacement::Reject);
+    assert_eq!(montage.interruption.on_owner_exit, PlaybackStop::Immediate);
+    assert_eq!(montage.duration, 1.0);
+    assert_eq!(montage.sections[0].next_section.as_deref(), Some("B"));
+    assert_eq!(montage.sections[1].clip_start, 0.5);
+    let hit = &montage.sections[0].tags[0];
+    assert_eq!(
+        (hit.name.as_str(), hit.start_time, hit.end_time),
+        ("Hit", 0.125, 0.25)
+    );
+}
+
+#[test]
+fn a_section_cut_past_the_end_of_its_clip_fails_the_import() {
+    let fixture = fixture(1.5);
+    let error = AcaciaDataImporter::default()
+        .execute(&fixture.request, &mut ())
+        .unwrap_err();
+    assert!(error.to_string().contains("attack.acaciadata"), "{error}");
+}

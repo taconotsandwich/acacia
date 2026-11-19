@@ -104,7 +104,7 @@ impl EditorSession {
         );
         match result {
             Ok(outcome) => {
-                self.previews_assets_replaced(&[outcome.asset_id], &[]);
+                self.previews_imports_replaced(&[outcome.asset_id]);
                 EditorCommandResult::succeeded(
                     format!(
                         "Imported asset {path} with importer {}.",
@@ -132,7 +132,7 @@ impl EditorSession {
         let result = project::reimport_project_asset(&service, &mut self.workspace.state, asset_id);
         match result {
             Ok(reimported) => {
-                self.previews_assets_replaced(&[reimported], &[]);
+                self.previews_imports_replaced(&[reimported]);
                 EditorCommandResult::succeeded(
                     format!("Reimported asset {asset_id}."),
                     "assets",
@@ -157,7 +157,7 @@ impl EditorSession {
         let result = project::reimport_stale_project_assets(&service, &mut self.workspace.state);
         match result {
             Ok(imported) => {
-                self.previews_assets_replaced(&imported, &[]);
+                self.previews_imports_replaced(&imported);
                 let status = if imported.is_empty() {
                     EditorCommandStatus::NoOp
                 } else {
@@ -210,7 +210,7 @@ impl EditorSession {
         ) {
             Ok(()) => {
                 let replaced: Vec<_> = outcomes.iter().map(|outcome| outcome.asset_id).collect();
-                self.previews_assets_replaced(&replaced, &[]);
+                self.previews_imports_replaced(&replaced);
                 EditorCommandResult::succeeded(
                     "Applied background auto-import.",
                     "assets",

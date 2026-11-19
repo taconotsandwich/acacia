@@ -13,8 +13,9 @@ namespace Acacia.Engine.Timeline;
 /// Drives <c>Transform3D.LocalPosition</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class TransformPositionBinder : ITrackBinder<Vector3>
+public sealed class TransformPositionBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
 {
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalPosition</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalPosition";
@@ -34,14 +35,28 @@ public sealed class TransformPositionBinder : ITrackBinder<Vector3>
             throw new InvalidOperationException("Timeline transform target requires Transform3D.");
         transform.LocalPosition = value;
     }
+
+    public bool TryRead(EntityRef entity, out Vector3 value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalPosition;
+            return true;
+        }
+        value = default;
+        return false;
+    }
 }
 
 /// <summary>
 /// Drives <c>Transform3D.LocalRotation</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Quaternion&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
+public sealed class TransformRotationBinder : ITrackBinder<Quaternion>, ITimelineCheckpointBinder
 {
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalRotation</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalRotation";
@@ -61,14 +76,28 @@ public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
             throw new InvalidOperationException("Timeline transform target requires Transform3D.");
         transform.LocalRotation = value;
     }
+
+    public bool TryRead(EntityRef entity, out Quaternion value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalRotation;
+            return true;
+        }
+        value = default;
+        return false;
+    }
 }
 
 /// <summary>
 /// Drives <c>Transform3D.LocalScale</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class TransformScaleBinder : ITrackBinder<Vector3>
+public sealed class TransformScaleBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
 {
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalScale</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalScale";
@@ -88,15 +117,42 @@ public sealed class TransformScaleBinder : ITrackBinder<Vector3>
             throw new InvalidOperationException("Timeline transform target requires Transform3D.");
         transform.LocalScale = value;
     }
+
+    public bool TryRead(EntityRef entity, out Vector3 value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalScale;
+            return true;
+        }
+        value = default;
+        return false;
+    }
 }
 
 /// <summary>
-/// Toggles <c>Node.Enabled</c> at clip boundaries. Respects
-/// <see cref="TimelineActivationClip.ActiveWhenInClip"/> so a clip can represent
-/// either an "enabled window" (default) or a "disabled window".
+/// Sets <c>Node.Enabled</c> to <see cref="TimelineActivationClip.ActiveWhenInClip"/> while a
+/// clip is entered, so a clip can represent either an "enabled window" (default) or a
+/// "disabled window". The first clip entered on a target captures its enabled state and
+/// the last exit restores it.
 /// </summary>
-public sealed class ActivationBinder : ITrackBinder
+public sealed partial class ActivationBinder : ITrackBinder, ITimelineCheckpointBinder
 {
+    private readonly Dictionary<EntityRef, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();
+    private readonly Func<EntityRef, bool> _getEnabled;
+    private readonly Action<EntityRef, bool> _setEnabled;
+
+    public ActivationBinder() : this(GetEnabled, SetEnabled) { }
+
+    // Engine tests have no live world, so they replace the two Node.Enabled calls.
+    internal ActivationBinder(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)
+    {
+        _getEnabled = getEnabled;
+        _setEnabled = setEnabled;
+    }
+
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         // Activation state is applied via OnClipEnter / OnClipExit; per-frame Evaluate is a no-op.
@@ -108,18 +164,156 @@ public sealed class ActivationBinder : ITrackBinder
             throw new ArgumentException("ActivationBinder requires a TimelineActivationClip.", nameof(clip));
         if (entity.Inner.Bits == 0)
             throw new InvalidOperationException("Timeline activation target is empty.");
-        bool activate = activationClip.ActiveWhenInClip;
-        new Node(entity.Inner).Enabled = activate;
+        if (!_captures.TryGetValue(entity, out var capture))
+        {
+            capture = (_getEnabled(entity), new List<TimelineActivationClip>());
+            _captures.Add(entity, capture);
+        }
+        capture.Clips.Add(activationClip);
+        _setEnabled(entity, activationClip.ActiveWhenInClip);
     }
 
     public void OnClipExit(EntityRef entity, TimelineClip clip)
     {
         if (clip is not TimelineActivationClip activationClip)
             throw new ArgumentException("ActivationBinder requires a TimelineActivationClip.", nameof(clip));
+        if (!_captures.TryGetValue(entity, out var capture) || !capture.Clips.Remove(activationClip))
+            return;
+        if (capture.Clips.Count > 0)
+        {
+            // Another clip on this target is still entered: the latest one decides.
+            _setEnabled(entity, capture.Clips[^1].ActiveWhenInClip);
+            return;
+        }
+        _captures.Remove(entity);
+        _setEnabled(entity, capture.Enabled);
+    }
+
+    private static bool GetEnabled(EntityRef entity) => new Node(entity.Inner).Enabled;
+
+    private static void SetEnabled(EntityRef entity, bool enabled) => new Node(entity.Inner).Enabled = enabled;
+}
+
+/// <summary>
+/// Drives <c>Transform2D.LocalPosition</c> on the resolved target. Sampled from the
+/// active clip's <c>TimelineCurveClip&lt;Vector2&gt;</c> in <c>Evaluate</c>.
+/// </summary>
+public sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder
+{
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalPosition</c>
+    /// participates in the same weighted blend.</summary>
+    public string PropertyPath => "Transform2D.LocalPosition";
+
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        if (clip is not TimelineCurveClip<Vector2> typed)
+            throw new ArgumentException("Transform2DPositionBinder requires a TimelineCurveClip<Vector2>.", nameof(clip));
+        Apply(entity, typed.Curve.Sample(localTime));
+    }
+
+    public void Apply(EntityRef entity, Vector2 value)
+    {
         if (entity.Inner.Bits == 0)
-            throw new InvalidOperationException("Timeline activation target is empty.");
-        bool activate = activationClip.ActiveWhenInClip;
-        new Node(entity.Inner).Enabled = !activate;
+            throw new InvalidOperationException("Timeline transform target is empty.");
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform) || transform is null)
+            throw new InvalidOperationException("Timeline transform target requires Transform2D.");
+        transform.LocalPosition = value;
+    }
+
+    public bool TryRead(EntityRef entity, out Vector2 value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalPosition;
+            return true;
+        }
+        value = default;
+        return false;
+    }
+}
+
+/// <summary>
+/// Drives <c>Transform2D.LocalRotation</c> on the resolved target. Sampled from the
+/// active clip's <c>TimelineCurveClip&lt;float&gt;</c> in <c>Evaluate</c>.
+/// </summary>
+public sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCheckpointBinder
+{
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalRotation</c>
+    /// participates in the same weighted blend.</summary>
+    public string PropertyPath => "Transform2D.LocalRotation";
+
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        if (clip is not TimelineCurveClip<float> typed)
+            throw new ArgumentException("Transform2DRotationBinder requires a TimelineCurveClip<float>.", nameof(clip));
+        Apply(entity, typed.Curve.Sample(localTime));
+    }
+
+    public void Apply(EntityRef entity, float value)
+    {
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline transform target is empty.");
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform) || transform is null)
+            throw new InvalidOperationException("Timeline transform target requires Transform2D.");
+        transform.LocalRotation = value;
+    }
+
+    public bool TryRead(EntityRef entity, out float value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalRotation;
+            return true;
+        }
+        value = default;
+        return false;
+    }
+}
+
+/// <summary>
+/// Drives <c>Transform2D.LocalScale</c> on the resolved target. Sampled from the
+/// active clip's <c>TimelineCurveClip&lt;Vector2&gt;</c> in <c>Evaluate</c>.
+/// </summary>
+public sealed class Transform2DScaleBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder
+{
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalScale</c>
+    /// participates in the same weighted blend.</summary>
+    public string PropertyPath => "Transform2D.LocalScale";
+
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        if (clip is not TimelineCurveClip<Vector2> typed)
+            throw new ArgumentException("Transform2DScaleBinder requires a TimelineCurveClip<Vector2>.", nameof(clip));
+        Apply(entity, typed.Curve.Sample(localTime));
+    }
+
+    public void Apply(EntityRef entity, Vector2 value)
+    {
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline transform target is empty.");
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform) || transform is null)
+            throw new InvalidOperationException("Timeline transform target requires Transform2D.");
+        transform.LocalScale = value;
+    }
+
+    public bool TryRead(EntityRef entity, out Vector2 value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalScale;
+            return true;
+        }
+        value = default;
+        return false;
     }
 }
 
@@ -147,5 +341,8 @@ internal static class GeneratedTrackBinders
         TimelineRegistry.Register<MethodCallBinder>(BuiltinTrackTypeId.MethodCall.AsHandle());
         TimelineRegistry.Register<AnimationOverrideBinder>(BuiltinTrackTypeId.AnimationOverride.AsHandle());
         TimelineRegistry.Register<AudioTrackBinder>(BuiltinTrackTypeId.Audio.AsHandle());
+        TimelineRegistry.Register<Transform2DPositionBinder>(BuiltinTrackTypeId.Transform2DPosition.AsHandle());
+        TimelineRegistry.Register<Transform2DRotationBinder>(BuiltinTrackTypeId.Transform2DRotation.AsHandle());
+        TimelineRegistry.Register<Transform2DScaleBinder>(BuiltinTrackTypeId.Transform2DScale.AsHandle());
     }
 }

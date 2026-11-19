@@ -433,9 +433,10 @@ pub(super) fn parse_graph_value_text(
         GraphValue::Node(_) => {
             GraphValue::Node(text.trim().parse().map_err(|_| invalid("node UUID"))?)
         }
-        GraphValue::Variable(_) => {
-            GraphValue::Variable(text.trim().parse().map_err(|_| invalid("variable UUID"))?)
-        }
+        GraphValue::Variable(_) => GraphValue::Variable(match text.trim() {
+            "" => acacia_graph::VariableId::NIL,
+            id => id.parse().map_err(|_| invalid("variable UUID"))?,
+        }),
         GraphValue::Opaque(_) => {
             let table = toml::from_str::<toml::Table>(&format!("value = {text}"))
                 .map_err(|_| invalid("TOML value"))?;

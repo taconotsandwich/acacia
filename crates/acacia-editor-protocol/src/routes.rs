@@ -10,8 +10,8 @@ pub use live::{
     LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments,
 };
 pub use registry::{
-    ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, GraphRoute,
-    HeadlessRoute, HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute,
+    AnimationRoute, ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute,
+    GraphRoute, HeadlessRoute, HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute,
     ROUTE_GROUPS, UndoRoute, WorldDocumentRoute, WorldRoute, api,
 };
 pub use similar::{closest_routes_hint, similar_routes};

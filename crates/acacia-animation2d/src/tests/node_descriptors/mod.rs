@@ -6,7 +6,7 @@ use acacia_loader::Handle;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 
-use crate::clip::AnimationClip2D;
+use crate::clip::SpriteAnimationClip;
 
 /// The registry name for the animator now lives on the derive.
 const SCHEMA_NAME: &str = Animator2D::COMPONENT_NAME;
@@ -79,7 +79,7 @@ fn descriptor_round_trips() {
 
     let anim_id = AssetId::new();
     let e = world.spawn();
-    let mut p = Animator2D::new(Handle::<AnimationClip2D>::new(anim_id));
+    let mut p = Animator2D::new(Handle::<SpriteAnimationClip>::new(anim_id));
     p.set_speed(2.0);
     world.add_component(e, p);
 

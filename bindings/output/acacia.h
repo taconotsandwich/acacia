@@ -15,8 +15,12 @@ typedef struct acacia_asset_ref {
 extern "C" {
 #endif
 
+typedef struct acacia_clip_streaming_budget acacia_clip_streaming_budget;
+typedef struct acacia_clip_streaming_stats acacia_clip_streaming_stats;
+typedef struct acacia_ragdoll_bone acacia_ragdoll_bone;
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
-typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_playback_handle acacia_playback_handle;
+typedef struct acacia_playback_status acacia_playback_status;
 typedef struct acacia_audio_diagnostics acacia_audio_diagnostics;
 typedef struct acacia_audio_notice acacia_audio_notice;
 typedef struct acacia_audio_source acacia_audio_source;
@@ -130,6 +134,20 @@ typedef struct acacia_ffi_buoyancy acacia_ffi_buoyancy;
 typedef struct acacia_window_descriptor acacia_window_descriptor;
 typedef struct acacia_zone2_d acacia_zone2_d;
 typedef struct acacia_zone3_d acacia_zone3_d;
+
+typedef uint8_t acacia_animation_update_mode;
+#define ACACIA_ANIMATION_UPDATE_MODE_FRAME 0
+#define ACACIA_ANIMATION_UPDATE_MODE_FIXED 1
+
+typedef uint8_t acacia_animation_lod_mode;
+#define ACACIA_ANIMATION_LOD_MODE_VIEW 0
+#define ACACIA_ANIMATION_LOD_MODE_MANUAL 1
+
+typedef uint8_t acacia_ragdoll_phase;
+#define ACACIA_RAGDOLL_PHASE_ANIMATED 0
+#define ACACIA_RAGDOLL_PHASE_ENTERING 1
+#define ACACIA_RAGDOLL_PHASE_SIMULATED 2
+#define ACACIA_RAGDOLL_PHASE_RECOVERING 3
 
 typedef uint8_t acacia_root_motion_mode;
 #define ACACIA_ROOT_MOTION_MODE_NONE 0
@@ -323,6 +341,11 @@ struct acacia_ffi_volumetric_fog {
     float anisotropy;
 };
 
+struct acacia_playback_status {
+    uint8_t result;
+    uint8_t contribution;
+};
+
 struct acacia_b_vec3 {
     uint8_t x;
     uint8_t y;
@@ -372,6 +395,11 @@ struct acacia_billboard_renderer {
     float size_y;
     uint16_t sort_order;
     uint8_t sort_layer;
+};
+
+struct acacia_clip_streaming_budget {
+    float lookahead_seconds;
+    uint32_t max_prefetch_segments;
 };
 
 struct acacia_audio_source {
@@ -518,7 +546,16 @@ struct acacia_terrain_settings {
     uint8_t mip_streaming;
 };
 
-struct acacia_montage_handle {
+struct acacia_clip_streaming_stats {
+    uint64_t referenced_bytes;
+    uint64_t evicted_segments;
+    uint32_t referenced_segments;
+    uint32_t prefetch_segments;
+    uint32_t refused_prefetches;
+    uint32_t loading_segments;
+};
+
+struct acacia_playback_handle {
     uint64_t id;
 };
 
@@ -1199,6 +1236,14 @@ struct acacia_quat {
     float w;
 };
 
+struct acacia_ragdoll_bone {
+    acacia_entity body;
+    uint32_t bone_index;
+    acacia_vec3 offset_position;
+    acacia_quat offset_rotation;
+    float physics_weight;
+};
+
 struct acacia_root_motion_delta {
     acacia_vec3 translation;
     acacia_quat rotation;
@@ -1519,10 +1564,21 @@ acacia_status_code acacia_entity_set_active(acacia_entity entity, uint8_t active
 acacia_status_code acacia_entity_set_active_batch(const acacia_entity* entities, const uint8_t* active_values, acacia_status_code* statuses, size_t count);
 uint8_t acacia_entity_get_active_in_hierarchy(acacia_entity entity);
 acacia_status_code acacia_entity_get_active_in_hierarchy_batch(const acacia_entity* entities, uint8_t* out_values, size_t count);
+acacia_status_code acacia_animation_get_streaming_budget(acacia_clip_streaming_budget* out);
+acacia_status_code acacia_animation_set_streaming_budget(float seconds, uint32_t segments);
+acacia_status_code acacia_animation_streaming_stats(acacia_clip_streaming_stats* out);
+acacia_status_code acacia_animation_get_cadence(uint8_t* out, int32_t capacity, int32_t* count);
+acacia_status_code acacia_animation_set_cadence(const uint8_t* values, int32_t count);
+acacia_status_code acacia_animator3d_configure_diagnostics(acacia_entity entity, int32_t candidates);
+int32_t acacia_animator3d_diagnostics(acacia_entity entity, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_animator3d_configure_ragdoll(acacia_entity entity, uint32_t root_bone, const acacia_ragdoll_bone* bones, int32_t count);
+acacia_status_code acacia_animator3d_ragdoll_transition(acacia_entity entity, uint8_t simulate, float seconds);
+acacia_status_code acacia_animator3d_ragdoll_state(acacia_entity entity, uint8_t* phase, float* weight, uint8_t* owns_root_motion);
 acacia_status_code acacia_animator3d_set_float(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float value);
 acacia_status_code acacia_animator3d_set_bool(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t value);
 acacia_status_code acacia_animator3d_set_int(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t value);
 acacia_status_code acacia_animator3d_set_trigger(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len);
+acacia_status_code acacia_animator3d_parameter_kind(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
 acacia_status_code acacia_animator3d_get_float(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float* out);
 acacia_status_code acacia_animator3d_get_bool(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
 acacia_status_code acacia_animator3d_get_int(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t* out);
@@ -1533,21 +1589,47 @@ acacia_status_code acacia_animator3d_graph(acacia_entity entity, uint8_t* out_as
 acacia_status_code acacia_animator3d_get_speed(acacia_entity entity, float* out);
 acacia_status_code acacia_animator3d_set_speed(acacia_entity entity, float speed);
 acacia_status_code acacia_animator3d_get_root_motion_mode(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_animator3d_get_update_mode(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_animator3d_set_update_mode(acacia_entity entity, uint8_t mode);
+acacia_status_code acacia_animator3d_get_lod_mode(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_animator3d_set_lod_mode(acacia_entity entity, uint8_t mode);
+acacia_status_code acacia_animator3d_get_lod_level(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_animator3d_set_lod_level(acacia_entity entity, uint8_t level);
 acacia_status_code acacia_animator3d_set_root_motion_mode(acacia_entity entity, uint8_t mode);
 acacia_status_code acacia_animator3d_get_root_motion_delta(acacia_entity entity, acacia_root_motion_delta* out);
 acacia_status_code acacia_animator3d_is_tag_active(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
-acacia_status_code acacia_animator3d_play_montage(acacia_entity entity, uint64_t montage_handle, float speed, acacia_montage_handle* out);
-acacia_status_code acacia_animator3d_stop_montage(acacia_entity entity, acacia_montage_handle handle);
+acacia_status_code acacia_animator3d_play_montage(acacia_entity entity, uint64_t montage_handle, float speed, uint64_t owner, uint8_t replacement, uint8_t on_owner_exit, acacia_playback_handle* out);
+acacia_status_code acacia_animator3d_play_montage_authored(acacia_entity entity, uint64_t montage_handle, float speed, uint64_t owner, acacia_playback_handle* out);
+acacia_status_code acacia_animator3d_play_state(acacia_entity entity, uint32_t channel, uint16_t state, float fade, uint8_t curve, uint8_t restart, uint8_t sync, uint64_t owner, acacia_playback_handle* out);
+acacia_status_code acacia_animator3d_then_state(acacia_entity entity, acacia_playback_handle predecessor, uint32_t channel, uint16_t state, float fade, uint8_t curve, float early_fade, uint8_t sync, acacia_playback_handle* out);
+acacia_status_code acacia_animator3d_seek_state(acacia_entity entity, uint32_t channel, uint16_t state, float normalized, uint8_t events);
+acacia_status_code acacia_animator3d_stop_playback(acacia_entity entity, acacia_playback_handle handle, uint8_t stop);
+acacia_status_code acacia_animator3d_query_playback(acacia_entity entity, acacia_playback_handle handle, acacia_playback_status* out);
+acacia_status_code acacia_animator3d_release_playback(acacia_entity entity, acacia_playback_handle handle);
+acacia_status_code acacia_animator3d_release_playback_owner(acacia_entity entity, uint64_t owner);
+acacia_status_code acacia_animator3d_set_owned_float(acacia_entity entity, uint64_t owner, const uint8_t* name_ptr, int32_t name_len, float value);
+acacia_status_code acacia_animator3d_set_owned_bool(acacia_entity entity, uint64_t owner, const uint8_t* name_ptr, int32_t name_len, uint8_t value);
+acacia_status_code acacia_animator3d_set_owned_int(acacia_entity entity, uint64_t owner, const uint8_t* name_ptr, int32_t name_len, int32_t value);
+acacia_status_code acacia_animator3d_set_owned_vec3(acacia_entity entity, uint64_t owner, const uint8_t* name_ptr, int32_t name_len, const acacia_vec3* value);
 acacia_status_code acacia_animator3d_is_montage_active(acacia_entity entity, const uint8_t* slot_ptr, int32_t slot_len, uint8_t* out);
-acacia_status_code acacia_animator3d_montage_jump(acacia_entity entity, acacia_montage_handle handle, const uint8_t* section_ptr, int32_t section_len);
+acacia_status_code acacia_animator3d_montage_jump(acacia_entity entity, acacia_playback_handle handle, const uint8_t* section_ptr, int32_t section_len);
 acacia_status_code acacia_skeleton_bone_count(acacia_entity entity, uint32_t* out);
 acacia_status_code acacia_skeleton_get_bone_index(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t* out);
+acacia_status_code acacia_animator3d_capture_checkpoint(acacia_entity entity, uint64_t* out);
+acacia_status_code acacia_animation_checkpoint_status(uint64_t id);
+acacia_status_code acacia_animation_checkpoint_restore(uint64_t id);
+acacia_status_code acacia_animation_checkpoint_release(uint64_t id);
 acacia_status_code acacia_animator2d_play(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_animator2d_pause(acacia_entity entity);
 acacia_status_code acacia_animator2d_resume(acacia_entity entity);
 acacia_status_code acacia_animator2d_set_speed(acacia_entity entity, float speed);
 acacia_status_code acacia_animator2d_just_finished(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator2d_current_frame(acacia_entity entity, int32_t* out);
+acacia_status_code acacia_animator2d_play_owned(acacia_entity entity, const uint8_t* asset_id_ptr, float speed, uint64_t owner, uint8_t replacement, acacia_playback_handle* out);
+acacia_status_code acacia_animator2d_stop_playback(acacia_entity entity, acacia_playback_handle handle);
+acacia_status_code acacia_animator2d_query_playback(acacia_entity entity, acacia_playback_handle handle, acacia_playback_status* out);
+acacia_status_code acacia_animator2d_release_playback(acacia_entity entity, acacia_playback_handle handle);
+acacia_status_code acacia_animator2d_release_playback_owner(acacia_entity entity, uint64_t owner);
 acacia_status_code acacia_application_quit(int32_t exit_code);
 uint8_t acacia_application_get_frame_update_mode(void);
 acacia_status_code acacia_application_set_frame_update_mode(uint8_t mode);

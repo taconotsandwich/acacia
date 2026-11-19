@@ -171,3 +171,45 @@ fn integration_plugin_load_and_tick() {
     assert_eq!(events.len(), 1);
     assert!(matches!(&events[0], AssetEvent::Loaded { id: eid, .. } if *eid == id));
 }
+
+#[test]
+fn repeated_pressure_is_coalesced_and_recovery_rearms_reporting() {
+    fn count(app: &mut App) -> usize {
+        (0..4)
+            .map(|_| {
+                app.update();
+                app.world
+                    .read_events::<MemoryPressureEvent>()
+                    .unwrap()
+                    .len()
+            })
+            .sum()
+    }
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.world.resource_mut::<RefCountCleanupTick>().cadence = 1;
+    *app.world.resource_mut::<AssetMemoryConfig>() = AssetMemoryConfig {
+        budget_mb: 1,
+        unreferenced_pool_mb: 0,
+    };
+    let handle = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<crate::Bytes>(AssetId::new(), &vec![0; 2 * 1024 * 1024]);
+    assert_eq!(count(&mut app), 1);
+    assert_eq!(count(&mut app), 0);
+    drop(handle);
+    assert_eq!(count(&mut app), 0);
+    assert_eq!(
+        app.world
+            .resource::<AssetServer>()
+            .resident_memory()
+            .total_bytes(),
+        0
+    );
+    let _handle = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<crate::Bytes>(AssetId::new(), &vec![0; 2 * 1024 * 1024]);
+    assert_eq!(count(&mut app), 1);
+}

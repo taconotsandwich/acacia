@@ -27,6 +27,14 @@ impl ViewportRenderer {
         (origin.to_array(), direction.to_array())
     }
 
+    /// The render-buffer pixel a world point draws at, while it is in front of
+    /// the camera.
+    pub fn screen_point(&self, world: [f32; 3]) -> Option<[i32; 2]> {
+        let view_proj = self.editor_view_projection_3d();
+        self.project_to_screen(Vec3::from_array(world), view_proj)
+            .map(|(x, y)| [x, y])
+    }
+
     /// Replace the shapes the active editor tool draws in the view.
     pub fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>) {
         self.tool_shapes = shapes;
