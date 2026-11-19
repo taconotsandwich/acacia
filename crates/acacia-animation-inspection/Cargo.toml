@@ -19,3 +19,6 @@ acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 linkme.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }

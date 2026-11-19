@@ -159,6 +159,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-editor-play",
  "acacia-editor-runtime",
+ "acacia-loader",
  "linkme",
  "uuid",
 ]

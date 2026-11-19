@@ -117,3 +117,6 @@ impl InspectionProvider for SpriteInspectionProvider {
         Ok(records)
     }
 }
+
+#[cfg(test)]
+mod tests;
