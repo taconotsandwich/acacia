@@ -403,6 +403,52 @@ fn vulkan_av1_decoder_preflight_fails_when_the_probe_asks_wrongly_or_the_adapter
 }
 
 #[test]
+fn a_host_that_requires_av1_decode_fails_where_the_decoder_is_unavailable() {
+    let unavailable = || {
+        CapabilityPreflight::Unavailable(
+            "required vulkan-av1-decoder capability is unavailable: injected decline".to_owned(),
+        )
+    };
+    for optional in [None, Some(OsStr::new("0"))] {
+        assert_eq!(require_av1_decode(optional, unavailable()), unavailable());
+    }
+    assert_eq!(
+        require_av1_decode(Some(OsStr::new("1")), unavailable()),
+        CapabilityPreflight::Failed(
+            "ACACIA_REQUIRE_AV1_DECODE=1 but required vulkan-av1-decoder capability is \
+             unavailable: injected decline"
+                .to_owned()
+        )
+    );
+    for requirement in [None, Some(OsStr::new("0")), Some(OsStr::new("1"))] {
+        assert_eq!(
+            require_av1_decode(requirement, CapabilityPreflight::Ready),
+            CapabilityPreflight::Ready
+        );
+        let broken = || CapabilityPreflight::Failed("injected probe defect".to_owned());
+        assert_eq!(require_av1_decode(requirement, broken()), broken());
+    }
+}
+
+#[test]
+fn an_unreadable_av1_decode_requirement_fails_whatever_the_probe_found() {
+    for preflight in [
+        CapabilityPreflight::Ready,
+        CapabilityPreflight::Unavailable("injected decline".to_owned()),
+    ] {
+        let CapabilityPreflight::Failed(reason) =
+            require_av1_decode(Some(OsStr::new("yes")), preflight)
+        else {
+            panic!("a requirement that is not unset, 0 or 1 must fail");
+        };
+        assert_eq!(
+            reason,
+            "ACACIA_REQUIRE_AV1_DECODE must be unset, '0', or '1', but was \"yes\""
+        );
+    }
+}
+
+#[test]
 fn apple_hardware_av1_decoder_capability_is_ready_when_videotoolbox_reports_it() {
     assert_eq!(
         classify_apple_av1_hardware_decoder(Some(true)),

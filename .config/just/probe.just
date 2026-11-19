@@ -2,7 +2,9 @@
 # exits 0 when the capability is ready here and 77 when it is unavailable.
 # Cargo is not quiet: the runner reads its status lines in the step's log to
 # leave a wait for cargo's file lock out of the step's timeout, and skips them
-# when it takes what the probe printed last.
+# when it takes what the probe printed last. A host meant to decode AV1 in
+# hardware sets ACACIA_REQUIRE_AV1_DECODE=1, and there the AV1 decoder probes
+# fail rather than leave their optional steps unavailable.
 
 set working-directory := "../.."
 

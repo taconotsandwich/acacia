@@ -1,5 +1,5 @@
 use std::{
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     io::ErrorKind,
     path::PathBuf,
     process::{Command, ExitCode, Output},
@@ -16,6 +16,7 @@ use acacia_dev_support::cargo_target::current_host_triple;
 use crate::ui_session::{linux_kde_session_unavailable, macos_gui_session_unavailable};
 
 const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
+const REQUIRE_AV1_DECODE_ENV: &str = "ACACIA_REQUIRE_AV1_DECODE";
 const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
 const WINDOWS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID";
 const QEMU: Tool = Tool {
@@ -126,14 +127,19 @@ impl ProbeKind {
     fn preflight(self) -> CapabilityPreflight {
         let adapter = std::env::var(GPU_ADAPTER_ENV).ok();
         let adapter = adapter.as_deref();
+        let av1_requirement = std::env::var_os(REQUIRE_AV1_DECODE_ENV);
         match self {
             Self::GpuAdapter => classify_gpu_adapter(
                 cached_gpu_device(adapter).map(|device| report_adapter(&device)),
             ),
-            Self::VulkanAv1Decoder => vulkan_av1_decoder_preflight(adapter),
-            Self::AppleHardwareAv1Decoder => {
-                classify_apple_av1_hardware_decoder(probe_apple_av1_hardware_decoder())
-            }
+            Self::VulkanAv1Decoder => require_av1_decode(
+                av1_requirement.as_deref(),
+                vulkan_av1_decoder_preflight(adapter),
+            ),
+            Self::AppleHardwareAv1Decoder => require_av1_decode(
+                av1_requirement.as_deref(),
+                classify_apple_av1_hardware_decoder(probe_apple_av1_hardware_decoder()),
+            ),
             Self::AudioOutputDevice => {
                 classify_audio_output_device(acacia_audio::probe_default_audio_output_device())
             }
@@ -189,6 +195,27 @@ fn probe_with(
         CapabilityPreflight::Ready => (READY_STATUS, None),
         CapabilityPreflight::Unavailable(reason) => (UNAVAILABLE_STATUS, Some(reason)),
         CapabilityPreflight::Failed(reason) => (FAILED_STATUS, Some(reason)),
+    }
+}
+
+/// A host that sets `ACACIA_REQUIRE_AV1_DECODE=1` is meant to decode AV1 in
+/// hardware, so there an AV1 decoder probe that finds none fails instead of
+/// leaving its optional steps unavailable.
+fn require_av1_decode(
+    requirement: Option<&OsStr>,
+    preflight: CapabilityPreflight,
+) -> CapabilityPreflight {
+    match (requirement, preflight) {
+        (None, preflight) => preflight,
+        (Some(value), preflight) if value == "0" => preflight,
+        (Some(value), CapabilityPreflight::Unavailable(reason)) if value == "1" => {
+            CapabilityPreflight::Failed(format!("{REQUIRE_AV1_DECODE_ENV}=1 but {reason}"))
+        }
+        (Some(value), preflight) if value == "1" => preflight,
+        (Some(value), _) => CapabilityPreflight::Failed(format!(
+            "{REQUIRE_AV1_DECODE_ENV} must be unset, '0', or '1', but was {:?}",
+            value.to_string_lossy()
+        )),
     }
 }
 
