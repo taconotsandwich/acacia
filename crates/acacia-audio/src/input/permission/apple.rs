@@ -21,8 +21,8 @@ use crate::AudioError;
 const REREAD: Duration = Duration::from_secs(1);
 
 /// The permission is the process's, so one watcher serves every engine in it.
-fn watched() -> &'static Watched {
-    static WATCHED: OnceLock<Watched> = OnceLock::new();
+fn watched() -> &'static Watched<AudioInputPermission> {
+    static WATCHED: OnceLock<Watched<AudioInputPermission>> = OnceLock::new();
     WATCHED.get_or_init(|| {
         // The watcher's thread has no run loop to drain what the frameworks
         // autorelease.

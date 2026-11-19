@@ -2,8 +2,9 @@ use std::sync::mpsc;
 use std::time::Instant;
 
 use super::*;
+use crate::input::AudioInputPermission;
 
-fn heard(watched: &Watched, answer: &Answer) {
+fn heard(watched: &Watched<AudioInputPermission>, answer: &Answer<AudioInputPermission>) {
     let deadline = Instant::now() + Duration::from_secs(30);
     while watched.latest() != *answer {
         assert!(Instant::now() < deadline, "{answer:?} never arrived");

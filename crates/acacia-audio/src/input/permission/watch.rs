@@ -2,25 +2,25 @@
 //!
 //! On macOS, reading the microphone permission is a blocking round trip to the
 //! privacy daemon: ten milliseconds on an idle machine, over a second on a busy
-//! one. The engine reads the permission every frame, so a thread of its own does
-//! the asking and a frame reads what that thread last heard.
+//! one. On Android it is two calls through JNI into the activity, and the
+//! permission check may cross to the system server. The engine reads the
+//! permission every frame, so a thread of its own does the asking and a frame
+//! reads what that thread last heard.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use super::AudioInputPermission;
-
-type Answer = Result<AudioInputPermission, String>;
+type Answer<T> = Result<T, String>;
 
 /// What the system last said.
 #[derive(Debug)]
-pub(super) struct Watched(Arc<Mutex<Answer>>);
+pub(super) struct Watched<T>(Arc<Mutex<Answer<T>>>);
 
-impl Watched {
+impl<T: Clone + Send + 'static> Watched<T> {
     /// Ask once here, so the first read has a real answer, and then again every
     /// `period` for as long as this lives.
     pub(super) fn start(
-        mut ask: impl FnMut() -> Answer + Send + 'static,
+        mut ask: impl FnMut() -> Answer<T> + Send + 'static,
         period: Duration,
     ) -> Self {
         let answer = Arc::new(Mutex::new(ask()));
@@ -45,7 +45,7 @@ impl Watched {
     }
 
     /// What the system last said, at once.
-    pub(super) fn latest(&self) -> Answer {
+    pub(super) fn latest(&self) -> Answer<T> {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

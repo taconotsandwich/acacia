@@ -9,6 +9,10 @@
 //! resolves on the next request instead: the system then shows no rationale
 //! although one request already went out from this process.
 //!
+//! Both reads are calls through JNI, and the permission check may cross to the
+//! system server, so a thread of its own makes them and a frame folds in what
+//! that thread last saw.
+//!
 //! [`Rules`] holds that reasoning and compiles everywhere so the host tests
 //! it; the JNI calls below it are the Android-only part.
 
@@ -113,9 +117,13 @@ pub(in crate::input) use jni_calls::Permission;
 
 #[cfg(all(not(test), target_os = "android"))]
 mod jni_calls {
+    use std::sync::OnceLock;
+    use std::time::Duration;
+
     use jni::Env;
     use jni::objects::{JObject, JValue};
 
+    use super::super::watch::Watched;
     use super::{Observation, RequestAction, Rules};
     use crate::AudioError;
     use crate::android::with_activity;
@@ -127,6 +135,18 @@ mod jni_calls {
     /// Handed back through `onRequestPermissionsResult`, which nobody
     /// receives; any value the app does not use elsewhere does.
     const REQUEST_CODE: i32 = 0x4143_4155;
+    /// How long the watcher waits between looks. A refusal shows only as the
+    /// dialog holding the window focus, so a look has to fall while the dialog
+    /// is up, and a once-a-second look would miss a quick tap and leave the
+    /// permission pending. The dialog's own animations keep it up for longer
+    /// than this, and a look costs the frame nothing.
+    const REREAD: Duration = Duration::from_millis(100);
+
+    /// The permission is the process's, so one watcher serves every engine in it.
+    fn watched() -> &'static Watched<Observation> {
+        static WATCHED: OnceLock<Watched<Observation>> = OnceLock::new();
+        WATCHED.get_or_init(|| Watched::start(|| with_activity(observe), REREAD))
+    }
 
     /// The rules, fed from the activity through JNI.
     #[derive(Debug, Default)]
@@ -136,13 +156,7 @@ mod jni_calls {
 
     impl Permission {
         pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, String> {
-            let seen = with_activity(|env, activity| {
-                Ok(Observation {
-                    granted: check_self_permission(env, activity)?,
-                    focused: has_window_focus(env, activity)?,
-                })
-            })?;
-            Ok(self.rules.observe(seen))
+            Ok(self.rules.observe(watched().latest()?))
         }
 
         pub(in crate::input) fn request(&mut self) -> Result<(), AudioError> {
@@ -160,6 +174,13 @@ mod jni_calls {
                 RequestAction::Nothing => Ok(()),
             }
         }
+    }
+
+    fn observe(env: &mut Env<'_>, activity: &JObject<'_>) -> jni::errors::Result<Observation> {
+        Ok(Observation {
+            granted: check_self_permission(env, activity)?,
+            focused: has_window_focus(env, activity)?,
+        })
     }
 
     fn check_self_permission(
