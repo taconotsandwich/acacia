@@ -71,7 +71,7 @@ _job run:
           command:["bash","/input/bootstrap","just","--tempdir","/tmp","--justfile","/input/recipes/mod.just","_worker"],
           resources:{requests:$resources,limits:$resources},securityContext:$security,
           env:({ACACIA_CONTRACT:$contract,ACACIA_OUTPUT:"/output",RUSTC_WRAPPER:"sccache",SCCACHE_IDLE_TIMEOUT:"0",SCCACHE_REDIS_ENDPOINT:$c.cache_endpoint,
-            SCCACHE_REDIS_KEY_PREFIX:$s.cache_prefix,CARGO_INCREMENTAL:"0",CARGO_BUILD_JOBS:($s.cpus|tostring),
+            SCCACHE_REDIS_KEY_PREFIX:$s.cache_prefix,CARGO_INCREMENTAL:"0",CARGO_PROFILE_DEV_DEBUG:"0",CARGO_BUILD_JOBS:($s.cpus|tostring),
             RUST_TEST_THREADS:($s.cpus|tostring),NEXTEST_TEST_THREADS:($s.cpus|tostring)} | to_entries | map({name:.key,value:.value})) +
             [{name:"ACACIA_ATTEMPT",valueFrom:{fieldRef:{fieldPath:"metadata.uid"}}}]}],
         volumes:(["input","results"]|map({name:.,hostPath:{path:"/acacia-ci/runs/\($s.id)/\(.)",type:"Directory"}})) +
@@ -93,7 +93,7 @@ _container run:
         --tmpfs "/output:size=$(jq -r '.output_mib // 64' <<<"$CI_SPEC")m" --env ACACIA_OUTPUT=/output \
         --volume "$CI_RUN/input:/input:ro" --volume "$CI_RUN/results:/results" --env "ACACIA_ATTEMPT=$(jq -r .execution_attempt "$CI_RUN/launch.json")" --env "ACACIA_CONTRACT=$(jq -r .input_sha256 "$CI_RUN/contract.json")" \
         --env RUSTC_WRAPPER=sccache --env SCCACHE_IDLE_TIMEOUT=0 --env "SCCACHE_REDIS_ENDPOINT=$(jq -r .container_cache_endpoint <<<"$CI_CONFIG")" \
-        --env "SCCACHE_REDIS_KEY_PREFIX=$(jq -r .cache_prefix <<<"$CI_SPEC")" --env CARGO_INCREMENTAL=0 \
+        --env "SCCACHE_REDIS_KEY_PREFIX=$(jq -r .cache_prefix <<<"$CI_SPEC")" --env CARGO_INCREMENTAL=0 --env CARGO_PROFILE_DEV_DEBUG=0 \
         --env "CARGO_BUILD_JOBS=$cpus" --env "RUST_TEST_THREADS=$cpus" --env "NEXTEST_TEST_THREADS=$cpus" --workdir /input "$(jq -r .image <<<"$CI_SPEC")" \
         timeout --signal=KILL "$(jq '.deadline+60' <<<"$CI_SPEC")" bash /input/bootstrap just --tempdir /tmp --justfile /input/recipes/mod.just _worker
 
