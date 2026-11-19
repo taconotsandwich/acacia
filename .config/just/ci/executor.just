@@ -90,8 +90,9 @@ _container run:
     while IFS=$'\t' read -r name path; do caches+=(--volume "$CI_STATE/caches/$name:$path"); done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' <<<"$CI_DOWNLOAD_CACHES")
     # timeout kills the worker a minute past the deadline, and the container
     # ends with it. just runs shebang recipes from XDG_RUNTIME_DIR under /run,
-    # which docker would mount noexec.
-    engine run -d --init --name "$1" --label "acacia.ci.owner=$CI_OWNER" --network kind \
+    # which docker would mount noexec. Podman's default 2048 pids count threads,
+    # which an 8-CPU build exceeds, so the pids limit is off as in containers/fedora/run.
+    engine run -d --init --name "$1" --label "acacia.ci.owner=$CI_OWNER" --network kind --pids-limit=-1 \
         --cpus "$cpus" --memory "$(jq -r .memory_mib <<<"$CI_SPEC")m" \
         --read-only --security-opt label=disable --volume /root --volume /tmp --volume /var/tmp --volume /workspace --tmpfs /run:rw,nosuid,nodev,exec \
         --tmpfs "/output:size=$(jq -r '.output_mib // 64' <<<"$CI_SPEC")m" --env ACACIA_OUTPUT=/output \

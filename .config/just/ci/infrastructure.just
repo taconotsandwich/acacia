@@ -31,7 +31,10 @@ up *args:
     memory=$((CI_MEMORY_MIB+2048))
     # The engines refuse a CPU limit above the host's count, which workers filling the host would ask for.
     cpus=$((CI_CPUS+2)); (( cpus <= $(nproc) )) || cpus=$(nproc)
-    engine update --cpus "$cpus" --memory "${memory}m" --memory-swap "$((2*memory))m" "$CI_CLUSTER-control-plane" >&2
+    # Podman gives the node 2048 pids, which count threads, and every worker shares them: two 8-CPU
+    # builds exhaust them and rustc and git fail to start threads. CPUs, memory and the deadline
+    # bound each worker instead, as containers/fedora/run bounds the dev container.
+    engine update --cpus "$cpus" --memory "${memory}m" --memory-swap "$((2*memory))m" --pids-limit -1 "$CI_CLUSTER-control-plane" >&2
     port=$(jq -r .registry_port <<<"$CI_CONFIG")
     ci _service registry docker.io/library/registry@sha256:21078ecfcba8a0cd7e1a384f75b3509899661dd21823bf1da21b5a4674aaceb9 "$CI_STATE/registry:/var/lib/registry" --publish "127.0.0.1:$port:5000" -- >/dev/null
     # Kvrocks keeps the compiled crates on disk, so the cache outgrows memory. The block cache fits the
