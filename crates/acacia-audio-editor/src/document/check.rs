@@ -216,3 +216,7 @@ pub fn project_bus_names() -> Result<Vec<String>, String> {
     };
     Ok(config.buses.into_iter().map(|bus| bus.name).collect())
 }
+
+#[cfg(test)]
+#[path = "../tests/document/check.rs"]
+mod tests;

@@ -1,0 +1,6 @@
+type = "acacia.audio.audiostategroup"
+name = "combat"
+default_state = "fleeing"
+
+[[states]]
+name = "calm"

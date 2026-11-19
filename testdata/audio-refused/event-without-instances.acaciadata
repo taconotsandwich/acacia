@@ -1,0 +1,10 @@
+type = "acacia.audio.audioevent"
+name = "footstep"
+bus = "Master"
+priority = 128
+max_instances = 0
+stealing = "none"
+
+[instrument]
+type = "single"
+clip = "project://assets/step.wav"

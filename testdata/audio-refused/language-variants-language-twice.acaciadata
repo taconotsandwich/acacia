@@ -1,0 +1,10 @@
+type = "acacia.audio.audiolanguagevariants"
+reference = "project://assets/line_en.wav"
+
+[[variants]]
+language = "de"
+reference = "project://assets/line_de.wav"
+
+[[variants]]
+language = "de"
+reference = "project://assets/line_de_alt.wav"
