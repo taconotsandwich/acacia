@@ -2,6 +2,8 @@
 //! as inspection records, and the commands the panel sends back. Linking this crate registers the
 //! provider with the slice a play child serves its sessions from.
 
+#![forbid(unsafe_code)]
+
 use acacia_behavior::inspection::{
     BEHAVIOR_INSPECTION_DOMAIN, BehaviorCommand, identified_records,
 };

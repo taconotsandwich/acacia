@@ -3,6 +3,8 @@
 //! under the nil entity, for the history. Linking this crate registers both with the slice a play
 //! child serves its sessions from.
 
+#![forbid(unsafe_code)]
+
 use acacia_animation2d::inspection::{
     SpriteAnimationInspectionRecorder, install_sprite_animation_inspection,
 };

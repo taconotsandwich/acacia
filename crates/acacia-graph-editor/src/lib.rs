@@ -2,6 +2,8 @@
 //! domains the package compiles, so the editor builds their palettes, nodes,
 //! edges and new assets from the package rather than knowing any domain.
 
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "animation3d")]
 mod animation;
 #[cfg(feature = "animation3d")]
