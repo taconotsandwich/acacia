@@ -247,3 +247,55 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
     assert_eq!(clicks, 1);
     thread.stop().unwrap();
 }
+
+#[test]
+fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() {
+    use std::sync::atomic::AtomicBool;
+
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, _logs) = live_session(&temp);
+    let handle = thread.handle();
+    let (mut shell, canvas) = shell(&handle);
+    forward_presentation(&mut shell);
+    let go = element(&shell, canvas, "go");
+    shell
+        .resource_mut::<acacia_ui::script::UiPresentationForwarder>()
+        .withdraw(canvas);
+
+    // A long submitted command, such as an import, holds the session thread.
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let (entered, busy) = std::sync::mpsc::channel();
+    handle.submit(move |_| {
+        entered.send(()).unwrap();
+        let _ = held.recv();
+        acacia_editor::session::EditorCommandResult::no_op("Held.", "editor", Vec::new())
+    });
+    busy.recv_timeout(HANDOFF_TIMEOUT).unwrap();
+    // A forward that waited for the session would wait for this release.
+    let released = Arc::new(AtomicBool::new(false));
+    let (stop, stopped) = std::sync::mpsc::channel::<()>();
+    let watchdog = {
+        let released = released.clone();
+        std::thread::spawn(move || {
+            if stopped.recv_timeout(HANDOFF_TIMEOUT).is_err() {
+                released.store(true, Ordering::SeqCst);
+            }
+            let _ = release.send(());
+        })
+    };
+    click(&mut shell, canvas, go);
+    forward_presentation(&mut shell);
+    let waited = released.load(Ordering::SeqCst);
+    let _ = stop.send(());
+    watchdog.join().unwrap();
+    assert!(!waited, "the frame waited for the busy session");
+
+    let presents = handle
+        .with_services(move |_| UiPresentationProxy::bound().map(|proxy| proxy.presents(canvas)));
+    assert_eq!(
+        presents,
+        Some(Some(false)),
+        "once free, the session takes in the delivery the frame did not wait for"
+    );
+    thread.stop().unwrap();
+}
