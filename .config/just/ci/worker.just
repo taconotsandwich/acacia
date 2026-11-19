@@ -175,6 +175,12 @@ _worker-attempt:
             [[ $command_outcome != failed ]] || outcome=failed
         fi
     }
+    # One sccache server serves every command, started before them as containers/fedora/session
+    # starts it. Otherwise the first compile of a step starts it inside that step, where the step
+    # runner kills it, and a project build refuses to finish while it is still running.
+    if command -v sccache >/dev/null && ! timeout --foreground --kill-after=1 30 sccache --start-server >/dev/null 2>&1; then
+        outcome=infrastructure-failed; die "the sccache server did not start"
+    fi
     mapfile -d '' -t command < <(jq -j '(.command // [])[] | ., "\u0000"' <<<"$spec")
     selection=()
     mapfile -d '' -t selection < <(jq -j '.tiers[], (.skip_tiers[] | "--skip-tier", .), (.only[] | "--only", .) | ., "\u0000"' <<<"$spec")
