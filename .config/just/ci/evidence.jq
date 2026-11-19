@@ -7,9 +7,9 @@ def valid_attempt($spec; $contract; $attempt):
     (.metrics | length) == ($spec.iterations + (if $spec.command == null then 1 else 0 end)) and
     all(.metrics[]; .command_outcome == "passed" and .exit_code == 0 and .cleanup_forced == false) and
     (if $spec.command != null then all(.metrics[]; .command == $spec.command) else
-      ($spec.tiers + [$spec.only[] | "--only", .]) as $selection |
+      ($spec.tiers + [$spec.skip_tiers[] | "--skip-tier", .] + [$spec.only[] | "--only", .]) as $selection |
       .metrics[0].command == (["just","plan"] + $selection + ["--json"]) and
-      all(.metrics[1:][]; .command[:-1] == (["just","check"] + $selection + ["--jobs",($spec.jobs|tostring),"--log-dir"])) end) and
+      all(.metrics[1:][]; .command[:-1] == (["just","check"] + $selection + ["--log-dir"])) end) and
     .supervision.timed_out == false and .supervision.exit_code == 0 and
     .supervision.deadline_seconds == $spec.deadline and .supervision.elapsed_seconds < $spec.deadline and
     (if ($spec.artifacts | length) > 0 then .artifacts != null and .artifacts.missing == [] else true end)

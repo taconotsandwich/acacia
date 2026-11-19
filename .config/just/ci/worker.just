@@ -177,17 +177,20 @@ _worker-attempt:
     }
     mapfile -d '' -t command < <(jq -j '(.command // [])[] | ., "\u0000"' <<<"$spec")
     selection=()
-    mapfile -d '' -t selection < <(jq -j '.tiers[], (.only[] | "--only", .) | ., "\u0000"' <<<"$spec")
+    mapfile -d '' -t selection < <(jq -j '.tiers[], (.skip_tiers[] | "--skip-tier", .), (.only[] | "--only", .) | ., "\u0000"' <<<"$spec")
     if ((${#command[@]} == 0)); then
         execute "$directory/plan.json" "$directory/plan.log" just plan "${selection[@]}" --json
         if [[ $outcome != passed ]]; then
             [[ $outcome == cancelled || $outcome == timed-out ]] || outcome=infrastructure-failed
             exit 1
         fi
-        if ! jq -e '.steps | length > 0' "$directory/plan.json" >/dev/null; then outcome=infrastructure-failed; die "verification plan contains no steps"; fi
+        # A tier whose steps the skipped tiers' runs all cover has none left.
+        if ! jq -e --argjson spec "$spec" '(.steps | length > 0) or $spec.skip_tiers != []' "$directory/plan.json" >/dev/null; then
+            outcome=infrastructure-failed; die "verification plan contains no steps"
+        fi
     fi
     for ((index=0; index<$(jq -r .iterations <<<"$spec"); index++)); do
-        if ((${#command[@]})); then workload=("${command[@]}"); else workload=(just check "${selection[@]}" --jobs "$(jq -r .jobs <<<"$spec")" --log-dir "$scratch/steps-$index"); fi
+        if ((${#command[@]})); then workload=("${command[@]}"); else workload=(just check "${selection[@]}" --log-dir "$scratch/steps-$index"); fi
         execute "$directory/workload-$index.log" - "${workload[@]}"
         timeout --foreground --kill-after=1 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache-$index.json" || true
         [[ $outcome == passed ]] || exit 1

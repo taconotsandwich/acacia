@@ -1,5 +1,7 @@
 # Options: --cluster NAME, --registry-port PORT, --cpus N, --memory-mib N,
 # --max-runs N, --node-image DIGEST. ACACIA_KIND selects the Kind executable.
+# The default budget holds two default workers side by side; raise --cpus,
+# --memory-mib and --max-runs together for more.
 # Start the dedicated Kind cluster, registry and Redis cache. Saved settings win.
 # Docker without user-namespace mapping, such as rootful docker or Docker Desktop's
 # WSL integration, leaves the results workers write owned by root and readable
@@ -11,7 +13,7 @@ up *args:
     exec 9>"$CI_STATE/.infrastructure.lock"
     flock 9
     if [[ ! -f $CI_STATE/config.json ]]; then
-        settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"cpus":8,"memory_mib":8192,"max_runs":2,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6"}'
+        settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"cpus":16,"memory_mib":8192,"max_runs":2,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6"}'
         while (($#)); do
             case $1 in
                 --cluster|--node-image) key=${1#--}; key=${key//-/_}; settings=$(jq -c --arg key "$key" --arg value "${2:?}" '.[$key]=$value' <<<"$settings"); shift 2 ;;

@@ -6,6 +6,9 @@ CI_RECIPES=${ACACIA_CI_RECIPES:?}
 export ACACIA_CI_STATE
 ACACIA_CI_STATE=$(realpath -m "${ACACIA_CI_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/acacia-ci}")
 CI_STATE=$ACACIA_CI_STATE
+# Every tier a Linux x86_64 worker can run, in the order a submission
+# without --tier gives them their own workers.
+CI_DEFAULT_TIERS='["any","host","dev-only-host","linux","web","no-std"]'
 
 die() { printf 'acacia-ci: %s\n' "$*" >&2; exit 1; }
 ci() { just --quiet --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-; }

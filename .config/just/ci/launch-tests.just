@@ -84,7 +84,7 @@ _test-launch:
     check() { "$@" >/dev/null || die "launch assertion failed: $*"; }
     fixture() {
         mkdir -p "$CI_STATE/runs/$1/input" "$CI_STATE/runs/$1/results" "$CI_LAUNCH_FIXTURE/$1"
-        jq -n --arg id "$1" '{id:$id,backend:"kubernetes",cpus:1,memory_mib:1024,disk_mib:1024,output_mib:1,jobs:1,deadline:30,image:("worker@sha256:"+("a"*64)),cache_prefix:"fixture"}' >"$CI_STATE/runs/$1/input/spec.json"
+        jq -n --arg id "$1" '{id:$id,backend:"kubernetes",cpus:1,memory_mib:1024,disk_mib:1024,output_mib:1,deadline:30,image:("worker@sha256:"+("a"*64)),cache_prefix:"fixture"}' >"$CI_STATE/runs/$1/input/spec.json"
         fixture_input "$1" kubernetes
         printf '{}\n' >"$CI_STATE/runs/$1/queued.json"
         printf '%s\n' "$2" >"$CI_LAUNCH_FIXTURE/$1/mode"

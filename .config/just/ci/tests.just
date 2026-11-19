@@ -92,15 +92,15 @@ test:
     jq '.images[0].reference="localhost/test:mutable"' "$temporary/published.json" >"$temporary/mutable.json"
     reject ci _approved "$temporary/mutable.json" rust
     record 'staging selects exactly one tested immutable image'
-    jq -n --arg state "$CI_STATE" '{state:$state,owner:"test",cluster:"test",namespace:"acacia-ci",cpus:4,memory_mib:8192,max_runs:2,cache_endpoint:"redis://cache:6379",kubeconfig:($state+"/kubeconfig")}' >"$CI_STATE/config.json"
+    jq -n --arg state "$CI_STATE" '{state:$state,owner:"test",cluster:"test",namespace:"acacia-ci",cpus:16,memory_mib:8192,max_runs:2,cache_endpoint:"redis://cache:6379",kubeconfig:($state+"/kubeconfig")}' >"$CI_STATE/config.json"
     jq -n --arg reference "localhost/worker@sha256:$hash" '{reference:$reference}' >"$CI_STATE/worker-image.json"
     spec=$(ci _capture --root "$root" --cpus 2 --memory-mib 512 --command bash -c 'printf "stdout evidence\n"; printf "stderr evidence\n" >&2; exit 7')
     name=$(jq -r .id <<<"$spec")
     manifest=$(ci _job "$name")
     check jq -e '.spec.backoffLimit == 0 and .spec.template.spec.automountServiceAccountToken == false and .spec.template.spec.containers[0].resources.limits.cpu == "2" and .spec.template.spec.containers[0].resources.requests.memory == "512Mi"' <<<"$manifest"
-    reject ci _capture --root "$root" --cpus 5
-    reject ci _capture --root "$root" --jobs 3 --cpus 2
-    record 'submission enforces budgets and produces bounded Jobs'
+    reject ci _capture --root "$root" --cpus 17
+    reject ci _capture --root "$root" --jobs 1
+    record 'submission enforces budgets, has no step jobs, and produces bounded Jobs'
     mkdir "$temporary/bin"
     printf '#!/usr/bin/env bash\nprintf "{}\\n"\n' >"$temporary/bin/sccache"
     chmod +x "$temporary/bin/sccache"
@@ -129,10 +129,14 @@ test:
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "failed" and .metrics[0].exit_code == 124' "${result[0]}"
     record 'ordinary exit 124 is not confused with the worker deadline'
-    check jq -e '.tiers == ["host"]' <<<"$spec"
-    record 'a submission without a tier selects host'
-    check jq -e '.cpus == 4 and .memory_mib == 4096' <<<"$spec"
-    record 'a submission without a budget asks for 4 CPUs and 4 GiB'
+    check jq -e '.tiers == ["any","host","dev-only-host","linux","web","no-std"] and .skip_tiers == []' <<<"$spec"
+    record 'a capture without a tier selects every tier a Linux worker runs'
+    check jq -e '.cpus == 8 and .memory_mib == 4096' <<<"$spec"
+    record 'a submission without a budget asks for 8 CPUs and 4 GiB'
+    shared=$(ci _capture --root "$root" --tier host --skip-tier any --snapshot-of "$name" --command true)
+    check jq -e --argjson first "$spec" '.tiers == ["host"] and .skip_tiers == ["any"] and .source == $first.source' <<<"$shared"
+    check test "$CI_STATE/runs/$name/input/source.tar" -ef "$CI_STATE/runs/$(jq -r .id <<<"$shared")/input/source.tar"
+    record 'a later tier skips the earlier ones and shares their snapshot'
     settings=$(jq -r '.recipes.up.body[] | map(strings) | join("")' "$temporary/recipes.json" | sed -n "s/^ *settings='\(.*\)'$/\1/p")
     check jq -e --argjson spec "$spec" '.cpus >= .max_runs * $spec.cpus and .memory_mib >= .max_runs * $spec.memory_mib' <<<"$settings"
     record 'the default cluster holds max_runs default submissions side by side'

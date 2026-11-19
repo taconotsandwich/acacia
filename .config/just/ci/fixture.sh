@@ -8,10 +8,10 @@ fixture_input() {
     printf fixture >"$directory/input/bootstrap"
     printf fixture >"$directory/input/recipes/mod.just"
     if [[ ! -f $directory/input/spec.json ]]; then
-        jq -n --arg id "$name" --arg backend "$backend" '{id:$id,backend:$backend,cpus:1,memory_mib:1024,disk_mib:1024,output_mib:1,jobs:1,deadline:30,cache_prefix:"fixture"}' >"$directory/input/spec.json"
+        jq -n --arg id "$name" --arg backend "$backend" '{id:$id,backend:$backend,cpus:1,memory_mib:1024,disk_mib:1024,output_mib:1,deadline:30,cache_prefix:"fixture"}' >"$directory/input/spec.json"
     fi
     atomic "$directory/input/spec.json" jq --arg hash "$(digest "$directory/input/source.tar")" '
-      . + {schema:1,source:{mode:"commit",revision:("b"*40),sha256:$hash},image:("worker@sha256:"+("a"*64)),iterations:1,command:["true"],tiers:[],only:[],artifacts:[]}' "$directory/input/spec.json"
+      . + {schema:1,source:{mode:"commit",revision:("b"*40),sha256:$hash},image:("worker@sha256:"+("a"*64)),iterations:1,command:["true"],tiers:[],skip_tiers:[],only:[],artifacts:[]}' "$directory/input/spec.json"
     seal_input "$directory/input"
 }
 

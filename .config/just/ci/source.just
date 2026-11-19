@@ -1,23 +1,47 @@
 # Options: --source commit|worktree, --revision REF, --root PATH, --image DIGEST,
 # --backend kubernetes|container, --tier NAME, --only FILTER, --artifact PATH,
-# --cpus N, --memory-mib N, --disk-mib N, --output-mib N, --jobs N, --deadline SECONDS,
+# --cpus N, --memory-mib N, --disk-mib N, --output-mib N, --deadline SECONDS,
 # --submission-deadline SECONDS, --iterations N, --cache-prefix PREFIX, --command ARGV...
-# Capture an immutable source snapshot and enqueue one verification workload.
+# Without --command, each tier runs in its own worker, every tier a Linux worker runs when
+# none is given. The workers share one snapshot, and a step in several tiers runs only in
+# the first one given. Prints each run's spec.
+# Capture an immutable source snapshot and enqueue one verification workload per tier.
 submit *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config
-    spec=$(ci _capture "$@")
-    ci resume "$(jq -r .id <<<"$spec")" >/dev/null
-    printf '%s\n' "$spec"
+    options=(); tiers=(); command=()
+    while (($#)); do
+        case $1 in
+            --tier) tiers+=("${2:?}"); shift 2 ;;
+            --command) command=("$@"); break ;;
+            *) options+=("$1"); shift ;;
+        esac
+    done
+    if ((${#command[@]} || ${#tiers[@]} == 1)); then
+        for tier in "${tiers[@]}"; do options+=(--tier "$tier"); done
+        spec=$(ci _capture "${options[@]}" "${command[@]}")
+        ci resume "$(jq -r .id <<<"$spec")" >/dev/null
+        printf '%s\n' "$spec"
+        exit 0
+    fi
+    ((${#tiers[@]})) || mapfile -t tiers < <(jq -r '.[]' <<<"$CI_DEFAULT_TIERS")
+    name=$(identity); snapshot=; skipped=()
+    for tier in "${tiers[@]}"; do
+        spec=$(ci _capture "${options[@]}" --name "$name-$tier" --tier "$tier" "${skipped[@]}" ${snapshot:+--snapshot-of "$snapshot"})
+        snapshot=${snapshot:-$(jq -r .id <<<"$spec")}
+        ci resume "$(jq -r .id <<<"$spec")" >/dev/null
+        printf '%s\n' "$spec"
+        skipped+=(--skip-tier "$tier")
+    done
 
 [private]
 _capture *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config
-    root=$PWD; mode=commit; revision=HEAD
-    spec='{"schema":1,"backend":"kubernetes","cpus":4,"memory_mib":4096,"disk_mib":16384,"output_mib":64,"jobs":1,"deadline":1800,"iterations":1,"cache_prefix":"acacia-ci","tiers":[],"only":[],"artifacts":[],"command":null}'
+    root=$PWD; mode=commit; revision=HEAD; snapshot_of=
+    spec='{"schema":1,"backend":"kubernetes","cpus":8,"memory_mib":4096,"disk_mib":16384,"output_mib":64,"deadline":1800,"iterations":1,"cache_prefix":"acacia-ci","tiers":[],"skip_tiers":[],"only":[],"artifacts":[],"command":null}'
     image=
     [[ ! -f $CI_STATE/worker-image.json ]] || image=$(jq -r .reference "$CI_STATE/worker-image.json")
     name=$(identity)
@@ -28,12 +52,14 @@ _capture *args:
             --revision) revision=${2:?}; shift 2 ;;
             --image) image=${2:?}; shift 2 ;;
             --name) name=${2:?}; shift 2 ;;
+            # Another run of the same submission, whose snapshot this one shares.
+            --snapshot-of) snapshot_of=${2:?}; shift 2 ;;
             --backend|--cache-prefix) key=${1#--}; key=${key//-/_}; spec=$(jq -c --arg key "$key" --arg value "${2:?}" '.[$key]=$value' <<<"$spec"); shift 2 ;;
-            --cpus|--memory-mib|--disk-mib|--output-mib|--jobs|--deadline|--submission-deadline|--iterations)
+            --cpus|--memory-mib|--disk-mib|--output-mib|--deadline|--submission-deadline|--iterations)
                 positive "$1" "${2:?}"; key=${1#--}; key=${key//-/_}
                 spec=$(jq -c --arg key "$key" --argjson value "$2" '.[$key]=$value' <<<"$spec"); shift 2 ;;
-            --tier|--only|--artifact)
-                key=${1#--}; [[ $key != tier ]] || key=tiers; [[ $key != artifact ]] || key=artifacts
+            --tier|--skip-tier|--only|--artifact)
+                key=${1#--}; key=${key//-/_}; [[ $key != tier && $key != skip_tier ]] || key=${key}s; [[ $key != artifact ]] || key=artifacts
                 [[ $key != artifacts ]] || relative_check "${2:?}"
                 spec=$(jq -c --arg key "$key" --arg value "${2:?}" '.[$key] += [$value]' <<<"$spec"); shift 2 ;;
             --command) shift; (($#)) || die "--command requires an executable"; spec=$(jq -c --argjson command "$(jq -cn --args '$ARGS.positional' -- "$@")" '.command=$command' <<<"$spec"); break ;;
@@ -43,15 +69,25 @@ _capture *args:
     image_check "$image"; name_check "$name"
     [[ $mode == commit || $mode == worktree ]] || die "source must be commit or worktree"
     jq -e --argjson config "$CI_CONFIG" '.backend == "kubernetes" or .backend == "container"' <<<"$spec" >/dev/null || die "unknown backend"
-    jq -e --argjson config "$CI_CONFIG" '.cpus <= $config.cpus and .memory_mib <= $config.memory_mib and .jobs <= .cpus' <<<"$spec" >/dev/null || die "worker or verifier exceeds configured resources"
+    jq -e --argjson config "$CI_CONFIG" '.cpus <= $config.cpus and .memory_mib <= $config.memory_mib' <<<"$spec" >/dev/null || die "worker exceeds configured resources"
     jq -e '.output_mib <= .disk_mib' <<<"$spec" >/dev/null || die "output reservation exceeds the disk budget"
     mkdir -p "$CI_STATE/runs"
     directory=$CI_STATE/runs/$name
     mkdir "$directory"
     trap 'rm -rf -- "$directory"' EXIT
     mkdir "$directory/input" "$directory/results"
-    source=$(ci _snapshot "$root" "$directory/input/source.tar" "$mode" "$revision")
-    spec=$(jq --arg id "$name" --arg image "$image" --argjson source "$source" '. + {id:$id, image:$image, source:$source} | if .tiers == [] then .tiers=["host"] else . end' <<<"$spec")
+    if [[ -n $snapshot_of ]]; then
+        name_check "$snapshot_of"
+        shared=$CI_STATE/runs/$snapshot_of/input
+        [[ -f $shared/source.tar && -f $shared/spec.json ]] || die "run $snapshot_of has no snapshot to share"
+        # Workers mount their input read-only, so one copy serves every run.
+        ln "$shared/source.tar" "$directory/input/source.tar"
+        source=$(jq -c .source "$shared/spec.json")
+    else
+        source=$(ci _snapshot "$root" "$directory/input/source.tar" "$mode" "$revision")
+    fi
+    spec=$(jq --arg id "$name" --arg image "$image" --argjson source "$source" --argjson defaults "$CI_DEFAULT_TIERS" \
+        '. + {id:$id, image:$image, source:$source} | if .tiers == [] then .tiers=$defaults else . end' <<<"$spec")
     cp -a "$CI_RECIPES" "$directory/input/recipes"
     cp "$CI_RECIPES/../../../containers/fedora/worker" "$directory/input/bootstrap"
     printf '%s\n' "$spec" | atomic "$directory/input/spec.json"
