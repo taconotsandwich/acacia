@@ -15,9 +15,9 @@ fn file(level_db: f32) -> String {
     )
 }
 
-/// Put the file on disk and publish what its import writes, as Play will find
-/// it. The bytes are the ones the importer bakes for a document with no importer
-/// of its own.
+/// Put the file on disk and publish it as Play will find it. The bytes are the
+/// document as written and unchecked, as an older import baked them, so Play's
+/// own refusal shows.
 fn publish(project: &Path, id: AssetId, text: &str) {
     let path = AudioReflectSettings::DOCUMENT_PATH;
     let source = project.join(path);

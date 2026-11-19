@@ -12,9 +12,10 @@ use acacia_audio::config::MasterConfig;
 use acacia_audio::event::{AudioEventLoader, AudioSnapshotLoader};
 use acacia_audio::{
     AudioClip, AudioCommand, AudioConfig, AudioConversionProfile, AudioConversionProfileLoader,
-    AudioEventDefinition, AudioEvents, AudioMixer, AudioState, AudioStateGroup,
-    AudioStateGroupLoader, AudioSurfaceMaterial, AudioSurfaceMaterialLoader, BeatClock,
-    DspEffectConfig, Instrument, Quantization, SnapshotData,
+    AudioEventDefinition, AudioEvents, AudioMixer, AudioReflectSettings,
+    AudioReflectSettingsLoader, AudioState, AudioStateGroup, AudioStateGroupLoader,
+    AudioSurfaceMaterial, AudioSurfaceMaterialLoader, BeatClock, DspEffectConfig, Instrument,
+    Quantization, SnapshotData,
 };
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
@@ -77,6 +78,13 @@ name = "speech"
 [settings]
 codec = "Opus"
 quality = 0.75
+"#;
+
+const REFLECTIONS: &str = r#"
+type = "acacia.audio.audioreflectsettings"
+enabled = true
+max_order = 2
+level_db = -6.0
 "#;
 
 struct Baked {
@@ -200,6 +208,7 @@ fn document_types_match_their_runtime_assets() {
         AudioSurfaceMaterial::TYPE_NAME,
         AudioConversionProfile::TYPE_NAME,
         acacia_audio::AudioLanguageVariants::TYPE_NAME,
+        AudioReflectSettings::TYPE_NAME,
     ];
     expected.sort_unstable();
     assert_eq!(type_names, expected);
@@ -257,6 +266,18 @@ fn every_document_bakes_for_its_runtime_loader() {
     let profile = import(dir.path(), "profile.acaciadata", PROFILE, &[]).unwrap();
     let profile = load(AudioConversionProfileLoader, &profile);
     assert_eq!(profile.settings.quality, 0.75);
+
+    let reflections = import(dir.path(), "reflections.acaciadata", REFLECTIONS, &[]).unwrap();
+    let reflections = load(AudioReflectSettingsLoader, &reflections);
+    assert_eq!(
+        reflections,
+        AudioReflectSettings {
+            enabled: true,
+            max_order: 2,
+            level_db: -6.0,
+            ..Default::default()
+        }
+    );
 }
 
 #[test]
@@ -462,6 +483,36 @@ fn malformed_documents_name_their_fields() {
             "settings.codec",
             "",
         ),
+        (
+            "reflections_order.acaciadata",
+            "type = \"acacia.audio.audioreflectsettings\"\nmax_order = 9\n",
+            "max_order",
+            "between 1 and 4",
+        ),
+        (
+            "reflections_count.acaciadata",
+            "type = \"acacia.audio.audioreflectsettings\"\nmax_reflections = 0\n",
+            "max_reflections",
+            "at least 1",
+        ),
+        (
+            "reflections_distance.acaciadata",
+            "type = \"acacia.audio.audioreflectsettings\"\nmax_distance = -1.0\n",
+            "max_distance",
+            "finite and positive",
+        ),
+        (
+            "reflections_level.acaciadata",
+            "type = \"acacia.audio.audioreflectsettings\"\nlevel_db = inf\n",
+            "level_db",
+            "finite",
+        ),
+        (
+            "reflections_type.acaciadata",
+            "type = \"acacia.audio.audioreflectsettings\"\nenabled = \"yes\"\n",
+            "enabled",
+            "invalid type",
+        ),
     ] {
         let (found, message) = rejection(name, text);
         assert_eq!(found, field, "{name}: {message}");
@@ -498,6 +549,7 @@ fn audio_documents_need_the_audio_package() {
         ("group.acaciadata", STATE_GROUP),
         ("material.acaciadata", MATERIAL),
         ("profile.acaciadata", PROFILE),
+        ("reflections.acaciadata", REFLECTIONS),
     ] {
         let source = dir.path().join(name);
         fs::write(&source, text).unwrap();

@@ -1,5 +1,6 @@
 //! The audio document types of `.acaciadata`: events, snapshots, state groups,
-//! surface materials, conversion profiles, and language variants.
+//! surface materials, conversion profiles, language variants, and the project's
+//! reflection settings.
 
 use std::sync::Arc;
 
@@ -8,13 +9,14 @@ use super::registry::{TypedDataImporter, UnavailableTypedData};
 #[cfg(feature = "acacia-audio")]
 mod document;
 
-const AUDIO_DOCUMENT_TYPE_NAMES: [&str; 6] = [
+const AUDIO_DOCUMENT_TYPE_NAMES: [&str; 7] = [
     "acacia.audio.audioevent",
     "acacia.audio.audiosnapshot",
     "acacia.audio.audiostategroup",
     "acacia.audio.audiosurfacematerial",
     "acacia.audio.audioconversionprofile",
     "acacia.audio.audiolanguagevariants",
+    "acacia.audio.audioreflectsettings",
 ];
 
 /// One importer per audio document type: the real ones when the project
