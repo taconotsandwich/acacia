@@ -12,14 +12,17 @@ pub struct FieldFeedback {
 }
 
 impl FieldFeedback {
+    /// Show `result` against the row `stamp`: only a failure is an error. An
+    /// edit that changed nothing, such as the value the field already held,
+    /// did not fail, and clears what an earlier failure showed.
     pub fn record(&mut self, stamp: &str, result: &crate::session::EditorCommandResult) {
-        *self = if result.is_success() {
-            Self::default()
-        } else {
-            Self {
+        use crate::session::EditorCommandStatus;
+        *self = match result.status {
+            EditorCommandStatus::Failed => Self {
                 stamp: stamp.to_owned(),
                 message: result.message.clone(),
-            }
+            },
+            EditorCommandStatus::Succeeded | EditorCommandStatus::NoOp => Self::default(),
         };
     }
 }
