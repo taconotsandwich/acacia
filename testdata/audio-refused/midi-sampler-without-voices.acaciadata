@@ -1,0 +1,13 @@
+type = "acacia.audio.midisampler"
+name = "piano"
+
+[sampler]
+max_voices = 0
+drum_channels = 512
+device_id = 0
+looping = false
+max_message_bytes = 1024
+
+[sampler.queue]
+capacity = 128
+max_bytes = 65536

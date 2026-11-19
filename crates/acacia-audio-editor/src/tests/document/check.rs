@@ -7,11 +7,6 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{DOCUMENT_CHECKS, diagnose};
-use crate::media::midi::MIDI_SAMPLER_DATA_TYPE;
-
-/// Data types no importer and no runtime loader reads, so only the editor can
-/// refuse them.
-const EDITOR_ONLY: &[&str] = &[MIDI_SAMPLER_DATA_TYPE];
 
 /// Each fixture's file name, data type and text.
 fn refused_fixtures() -> Vec<(String, String, String)> {
@@ -57,7 +52,7 @@ fn every_checked_data_type_has_a_refused_fixture() {
     let missing = DOCUMENT_CHECKS
         .iter()
         .map(|check| check.data_type)
-        .filter(|data_type| !EDITOR_ONLY.contains(data_type) && !covered.contains(*data_type))
+        .filter(|data_type| !covered.contains(*data_type))
         .collect::<BTreeSet<_>>();
     assert!(
         missing.is_empty(),

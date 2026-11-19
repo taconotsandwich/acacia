@@ -187,6 +187,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         server.register_loader(crate::schema::AudioConversionProfileLoader);
         server.register_loader(crate::schema::AudioLanguageVariantsLoader);
         server.register_loader(crate::schema::AudioReflectSettingsLoader);
+        server.register_loader(crate::schema::MidiSamplerDocumentLoader);
         #[cfg(feature = "wav")]
         server.register_loader(WavLoader);
         #[cfg(feature = "vorbis")]

@@ -6,6 +6,7 @@ mod hdr;
 mod loaders;
 mod localization;
 mod material;
+mod midi_sampler;
 mod output;
 mod reflect;
 mod room;
@@ -23,10 +24,11 @@ pub use conversion::{
 pub use hdr::{HdrConfig, HdrReleaseMode};
 pub use loaders::{
     AudioConversionProfileLoader, AudioLanguageVariantsLoader, AudioReflectSettingsLoader,
-    AudioStateGroupLoader, AudioSurfaceMaterialLoader,
+    AudioStateGroupLoader, AudioSurfaceMaterialLoader, MidiSamplerDocumentLoader,
 };
 pub use localization::{AudioLanguageVariant, AudioLanguageVariants};
 pub use material::{AudioSurface, AudioSurfaceMaterial};
+pub use midi_sampler::MidiSamplerDocument;
 pub use output::{AmbisonicOrder, AudioObjectConfig, SecondaryOutputConfig};
 pub use reflect::{AudioReflectSettings, MultiPositionEmitter, MultiPositionMode};
 pub use room::{AudioDiffractionSettings, AudioPortal, AudioRoom};

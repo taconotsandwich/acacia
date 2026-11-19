@@ -37,7 +37,7 @@ fn the_check_holds_a_document_to_the_runtimes_rules() {
     refused(|document| document.sampler.max_voices = 0, "voices");
     refused(
         |document| document.sampler.looping = true,
-        "Only a MIDI file",
+        "only a MIDI file can loop",
     );
     refused(|document| document.instruments.clear(), "instruments");
     refused(

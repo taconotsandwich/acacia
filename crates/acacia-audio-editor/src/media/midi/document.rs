@@ -1,11 +1,11 @@
-//! The sampler document: a standard typed asset that holds the runtime's own
-//! bank and sampler types, with its samples and MIDI file as asset references.
+//! The sampler document, acacia-audio's `MidiSamplerDocument`: a standard
+//! typed asset that holds the runtime's own bank and sampler types, with its
+//! samples and MIDI file as asset references.
 
+pub use acacia_audio::MidiSamplerDocument;
 use acacia_audio::{
-    AudioClip, AudioMemory, MidiArticulation, MidiBankOptions, MidiInstrument, MidiKeyRange,
-    MidiRegion, MidiSampleBank, MidiSampleLoop, MidiSamplerOptions,
+    MidiArticulation, MidiInstrument, MidiKeyRange, MidiRegion, MidiSampleLoop, MidiSamplerOptions,
 };
-use serde::{Deserialize, Serialize};
 
 use crate::document::{
     Diagnostic, asset_reference_diagnostics, bus_reference_diagnostics, document_check,
@@ -19,36 +19,12 @@ const CHANNELS: u16 = 16;
 
 document_check!(MIDI_SAMPLER_DATA_TYPE, check_sampler);
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MidiSamplerDocument {
-    pub name: String,
-    #[serde(default = "master")]
-    pub bus: String,
-    /// What a region's `sample` counts into, as asset references.
-    #[serde(default)]
-    pub samples: Vec<String>,
-    /// A file to play instead of waiting for messages, as an asset reference.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub midi_file: Option<String>,
-    /// Which sequence of the file.
-    #[serde(default)]
-    pub sequence: u16,
-    #[serde(default)]
-    pub sampler: MidiSamplerOptions,
-    #[serde(default)]
-    pub instruments: Vec<MidiInstrument>,
-}
-
-fn master() -> String {
-    MASTER_BUS.to_owned()
-}
-
 /// The text of a new sampler named `name`: one instrument over every key,
 /// waiting for its first sample.
 pub fn sampler_template(name: &str) -> String {
     let document = MidiSamplerDocument {
         name: name.to_owned(),
-        bus: master(),
+        bus: MASTER_BUS.to_owned(),
         samples: Vec::new(),
         midi_file: None,
         sequence: 0,
@@ -99,41 +75,19 @@ fn check_sampler(text: &str) -> Vec<Diagnostic> {
     found
 }
 
-/// What the runtime would refuse about the document, short of its PCM: every
-/// bank and sampler rule holds to one silent frame per sample, with the loops
-/// left for the load that has the real length to hold them to.
+/// What the runtime would refuse about the document, by the document's own
+/// validate, which import and the runtime loader hold it to as well, and a
+/// warning for a sampler that cannot play yet.
 pub(super) fn definition_diagnostics(document: &MidiSamplerDocument) -> Vec<Diagnostic> {
     let mut found = Vec::new();
-    if let Err(error) = document.sampler.validate() {
-        found.push(Diagnostic::error(Some("sampler"), error.to_string()));
-    }
-    if document.sampler.looping && document.midi_file.is_none() {
-        found.push(Diagnostic::error(
-            Some("sampler.looping"),
-            "Only a MIDI file can loop. Give the sampler one, or turn looping off.",
-        ));
+    if let Err(error) = document.validate() {
+        found.push(Diagnostic::error(None, error.to_string()));
     }
     if document.samples.is_empty() {
         found.push(Diagnostic::warning(
             Some("samples"),
             "The sampler has no samples, so it cannot play yet.",
         ));
-    }
-    let stand_ins = vec![
-        AudioClip::buffered(vec![0.0].into(), 48_000, 1, 1, 1.0 / 48_000.0);
-        document.samples.len().max(1)
-    ];
-    let mut instruments = document.instruments.clone();
-    for region in instruments.iter_mut().flat_map(|one| &mut one.regions) {
-        region.sample_options.loop_region = None;
-    }
-    if let Err(error) = MidiSampleBank::new(
-        &AudioMemory::default(),
-        stand_ins,
-        instruments,
-        MidiBankOptions::default(),
-    ) {
-        found.push(Diagnostic::error(Some("instruments"), error.to_string()));
     }
     found
 }

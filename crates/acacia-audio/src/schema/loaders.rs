@@ -5,7 +5,7 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
 use super::{
     AudioConversionProfile, AudioLanguageVariants, AudioReflectSettings, AudioStateGroup,
-    AudioSurfaceMaterial,
+    AudioSurfaceMaterial, MidiSamplerDocument,
 };
 
 macro_rules! document_loader {
@@ -32,6 +32,7 @@ document_loader!(AudioSurfaceMaterialLoader, AudioSurfaceMaterial);
 document_loader!(AudioConversionProfileLoader, AudioConversionProfile);
 document_loader!(AudioLanguageVariantsLoader, AudioLanguageVariants);
 document_loader!(AudioReflectSettingsLoader, AudioReflectSettings);
+document_loader!(MidiSamplerDocumentLoader, MidiSamplerDocument);
 
 #[cfg(test)]
 #[path = "../tests/event/schema/loaders.rs"]

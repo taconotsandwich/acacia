@@ -209,6 +209,7 @@ fn document_types_match_their_runtime_assets() {
         AudioConversionProfile::TYPE_NAME,
         acacia_audio::AudioLanguageVariants::TYPE_NAME,
         AudioReflectSettings::TYPE_NAME,
+        acacia_audio::MidiSamplerDocument::TYPE_NAME,
     ];
     expected.sort_unstable();
     assert_eq!(type_names, expected);

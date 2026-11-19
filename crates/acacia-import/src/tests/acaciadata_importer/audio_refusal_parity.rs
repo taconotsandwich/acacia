@@ -8,7 +8,7 @@
 use acacia_asset::ImporterSettings;
 use acacia_audio::{
     AudioConversionProfile, AudioError, AudioEventDefinition, AudioLanguageVariants,
-    AudioReflectSettings, AudioStateGroup, AudioSurfaceMaterial, SnapshotData,
+    AudioReflectSettings, AudioStateGroup, AudioSurfaceMaterial, MidiSamplerDocument, SnapshotData,
 };
 use acacia_core::{Asset, AssetId};
 use serde::Serialize;
@@ -80,6 +80,7 @@ fn runtime_load(type_name: &str, text: &str) -> Option<Result<(), AudioError>> {
         AudioConversionProfile::TYPE_NAME => load(text, AudioConversionProfile::from_value),
         AudioLanguageVariants::TYPE_NAME => load(text, AudioLanguageVariants::from_value),
         AudioReflectSettings::TYPE_NAME => load(text, AudioReflectSettings::from_value),
+        MidiSamplerDocument::TYPE_NAME => load(text, MidiSamplerDocument::from_value),
         _ => return None,
     })
 }
