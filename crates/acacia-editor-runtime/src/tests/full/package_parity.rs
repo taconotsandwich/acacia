@@ -22,6 +22,71 @@ fn descriptor_set(app: &App) -> std::collections::BTreeSet<String> {
         .collect()
 }
 
+/// The packages a project that asks for `requested` runs with.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-audio"
+))]
+fn resolved_packages(
+    project: &Path,
+    requested: &[&str],
+) -> acacia_engine_packages::ResolvedEnginePackages {
+    write_test_manifest(project, requested, "");
+    acacia_project::manifest::ProjectManifest::load(project)
+        .unwrap()
+        .resolve_engine_packages()
+        .unwrap()
+}
+
+/// The node components the editor authors for `packages`.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-audio"
+))]
+fn authored_descriptors(
+    packages: &acacia_engine_packages::ResolvedEnginePackages,
+) -> std::collections::BTreeSet<String> {
+    acacia_editor_manifest::build_builtin_manifest_for_packages(packages)
+        .unwrap()
+        .components
+        .into_iter()
+        .map(|component| component.key.to_string())
+        .collect()
+}
+
+/// A player of `packages`, composed as a packaged build composes it.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-audio"
+))]
+fn player(
+    packages: &acacia_engine_packages::ResolvedEnginePackages,
+    gpu: &acacia_gpu::GpuDevice,
+    shaders: &std::sync::Arc<acacia_shader::ShaderLibrary>,
+) -> App {
+    let mut player = App::new();
+    player.add_plugins(acacia_app::DefaultPlugins);
+    acacia_runtime::PlayerComposition::new(
+        packages.enabled().to_vec(),
+        Default::default(),
+        acacia_runtime::PlayerOutput::Offscreen(acacia_runtime::OffscreenScreen {
+            width: 64,
+            height: 64,
+            scale_factor: 1.0,
+            focused: true,
+        }),
+    )
+    .add_plugins(
+        &mut player,
+        acacia_runtime::PlayerGraphics::Device {
+            device: gpu.clone(),
+            shaders: shaders.clone(),
+        },
+    )
+    .unwrap();
+    player
+}
+
 #[cfg(all(
     feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-audio",
@@ -38,38 +103,10 @@ fn every_engine_package_installs_the_players_descriptors_in_play() {
             acacia_engine_packages::EnginePackageKind::Required => Vec::new(),
             acacia_engine_packages::EnginePackageKind::Optional => vec![package.id],
         };
-        write_test_manifest(project.path(), &requested, "");
-        let packages = acacia_project::manifest::ProjectManifest::load(project.path())
-            .unwrap()
-            .resolve_engine_packages()
-            .unwrap();
+        let packages = resolved_packages(project.path(), &requested);
         let rendering = packages.contains("acacia-rendering");
-        let authored = acacia_editor_manifest::build_builtin_manifest_for_packages(&packages)
-            .unwrap()
-            .components
-            .into_iter()
-            .map(|component| component.key.to_string())
-            .collect::<std::collections::BTreeSet<_>>();
-        let mut player = App::new();
-        player.add_plugins(acacia_app::DefaultPlugins);
-        acacia_runtime::PlayerComposition::new(
-            packages.enabled().to_vec(),
-            Default::default(),
-            acacia_runtime::PlayerOutput::Offscreen(acacia_runtime::OffscreenScreen {
-                width: 64,
-                height: 64,
-                scale_factor: 1.0,
-                focused: true,
-            }),
-        )
-        .add_plugins(
-            &mut player,
-            acacia_runtime::PlayerGraphics::Device {
-                device: gpu.clone(),
-                shaders: shaders.clone(),
-            },
-        )
-        .unwrap();
+        let authored = authored_descriptors(&packages);
+        let mut player = player(&packages, &gpu, &shaders);
         let mut play = RuntimePlayBackend::new().with_user_paths(
             acacia_paths::AcaciaPaths::from_root(project.path().join("user")),
         );
@@ -102,6 +139,58 @@ fn every_engine_package_installs_the_players_descriptors_in_play() {
             package.id,
             authored.difference(&expected).collect::<Vec<_>>(),
         );
+    }
+}
+
+/// Each dimension combination a project can ask for, 2D only, 3D only or
+/// both, installs none of the plugins of the dimension it leaves out. A plugin
+/// shows in the components it registers, so the player of a combination
+/// carries no component the editor authors only for a package it left out,
+/// beyond those a player with no optional package carries, which follow the
+/// dimensions this build compiles rather than any package. The
+/// single-package parity above cannot see this, since Play composes the same
+/// plugins.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-audio",
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d",
+    feature = "editor-package-acacia-physics2d",
+    feature = "editor-package-acacia-physics3d"
+))]
+#[test]
+fn each_dimension_combination_installs_only_its_own_packages() {
+    let gpu = acacia_gpu::test_helpers::try_init_gpu().expect("an adapter for package parity");
+    let shaders = super::super::app_stack::shader_library();
+    let project = tempfile::tempdir().unwrap();
+    let mut core = player(&resolved_packages(project.path(), &[]), &gpu, &shaders);
+    let unpackaged = descriptor_set(&core);
+    core.shutdown().unwrap();
+    for (two, three) in [
+        ("acacia-physics2d", "acacia-physics3d"),
+        ("acacia-rendering2d", "acacia-rendering3d"),
+    ] {
+        for requested in [vec![two], vec![three], vec![two, three]] {
+            let packages = resolved_packages(project.path(), &requested);
+            let own = authored_descriptors(&packages);
+            let mut player = player(&packages, &gpu, &shaders);
+            let installed = descriptor_set(&player);
+            player.shutdown().unwrap();
+            for left_out in [two, three] {
+                if packages.contains(left_out) {
+                    continue;
+                }
+                let theirs = authored_descriptors(&resolved_packages(project.path(), &[left_out]));
+                let stray = installed
+                    .intersection(&theirs)
+                    .filter(|key| !own.contains(*key) && !unpackaged.contains(*key))
+                    .collect::<Vec<_>>();
+                assert!(
+                    stray.is_empty(),
+                    "{requested:?} installed components of {left_out}: {stray:?}",
+                );
+            }
+        }
     }
 }
 
