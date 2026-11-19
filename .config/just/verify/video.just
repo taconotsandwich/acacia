@@ -43,7 +43,7 @@ video-packed-lifecycle:
 
 # packaged video Player rendering and native audio (this host)
 [group("packed-player"), group("host"), group("release"), group("video-release")]
-[metadata("id=video.packaged-player", "timeout=3600", "host=per-host", "probe=packed-player-host", "kind=libtest", "exclusive=true")]
+[metadata("id=video.packaged-player", "timeout=3600", "host=per-host", "probe=packed-player-host,gpu-adapter-hardware", "resource=gpu", "kind=libtest", "exclusive=true")]
 video-packaged-player:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration video_project::packaged_video_renders_streams_and_releases_its_output -- --ignored --exact --nocapture
 

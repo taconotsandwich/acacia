@@ -21,14 +21,14 @@ player-project-tests-nativeaot:
 
 # packed CoreCLR Player audio parity
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=player.project-tests-audio-coreclr", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=player.project-tests-audio-coreclr", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-hardware", "resource=dotnet-output,gpu,project-play-build,acacia-play-child-bin", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 player-project-tests-audio-coreclr:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::packaged_coreclr_audio_preserves_native_and_managed_behavior -- --ignored --exact
 
 # packed NativeAOT Player audio parity
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=player.project-tests-audio-nativeaot", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=player.project-tests-audio-nativeaot", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-hardware", "resource=dotnet-output,gpu,project-play-build,acacia-play-child-bin", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 player-project-tests-audio-nativeaot:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::packaged_nativeaot_audio_preserves_native_and_managed_behavior -- --ignored --exact
