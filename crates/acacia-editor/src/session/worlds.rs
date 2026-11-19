@@ -193,6 +193,13 @@ impl EditorSession {
             }
             replay
         });
+        if history_replay.is_none() {
+            return EditorCommandResult::no_op(
+                "Nothing to undo.",
+                "history",
+                vec![EditorRefreshHint::Console],
+            );
+        }
         #[cfg(feature = "editor-package-acacia-graph")]
         self.reload_graph_after_history_replay(history_replay.as_ref());
         self.previews_history_replayed(history_replay.as_ref());
@@ -225,6 +232,13 @@ impl EditorSession {
             }
             replay
         });
+        if history_replay.is_none() {
+            return EditorCommandResult::no_op(
+                "Nothing to redo.",
+                "history",
+                vec![EditorRefreshHint::Console],
+            );
+        }
         #[cfg(feature = "editor-package-acacia-graph")]
         self.reload_graph_after_history_replay(history_replay.as_ref());
         self.previews_history_replayed(history_replay.as_ref());

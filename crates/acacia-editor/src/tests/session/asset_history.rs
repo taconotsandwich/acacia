@@ -344,3 +344,36 @@ fn session_asset_undo_and_redo_leave_an_externally_edited_source_alone() {
         "# edited outside the editor\n"
     );
 }
+
+fn assert_nothing_replayed(result: crate::session::EditorCommandResult, message: &str) {
+    assert_eq!(result.status, EditorCommandStatus::NoOp, "{result:?}");
+    assert_eq!(result.message, message);
+    assert!(result.history_replay.is_none(), "{result:?}");
+}
+
+#[test]
+fn undo_and_redo_with_nothing_to_replay_do_not_report_success() {
+    let mut session = super::play::lamp_session();
+    assert!(session.clear_undo_history().is_success());
+    assert_nothing_replayed(session.undo(), "Nothing to undo.");
+    assert_nothing_replayed(session.redo(), "Nothing to redo.");
+
+    let id = session.snapshot().nodes[0].id.clone();
+    assert!(session.rename_node(&id, "Renamed").is_success());
+    let undone = session.undo();
+    assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+    assert!(undone.history_replay.is_some());
+    assert_nothing_replayed(session.undo(), "Nothing to undo.");
+    let redone = session.redo();
+    assert_eq!(redone.status, EditorCommandStatus::Succeeded);
+    assert!(redone.history_replay.is_some());
+    assert_nothing_replayed(session.redo(), "Nothing to redo.");
+
+    // Nothing went wrong, so the menu and script routes see no error.
+    let request = acacia_editor_protocol::EditorHostRequest::new(
+        acacia_editor_protocol::routes::api::UNDO_EDITOR_UNDO_REDO,
+    );
+    let response = crate::host::EditorHost::new().dispatch(&mut session, request);
+    assert!(response.is_success(), "{response:?}");
+    assert_eq!(response.message, "Nothing to redo.");
+}

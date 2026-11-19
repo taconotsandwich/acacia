@@ -236,8 +236,8 @@ fn replacement_discards_the_previous_workspace_history() {
     let replacement = session.snapshot();
     assert!(!replacement.can_undo);
     assert!(!replacement.can_redo);
-    assert_eq!(session.undo().status, EditorCommandStatus::Succeeded);
-    assert_eq!(session.redo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(session.undo().status, EditorCommandStatus::NoOp);
+    assert_eq!(session.redo().status, EditorCommandStatus::NoOp);
     assert!(!original_path.exists());
     assert_eq!(std::fs::read_to_string(renamed_path).unwrap(), "player");
 }
