@@ -45,6 +45,8 @@ const REQUESTED_TYPE_NAMES: &[&str] = &[
     "acacia.audio.audioevent",
     "acacia.audio.audiosnapshot",
     "acacia.audio.audiosurfacematerial",
+    "acacia.audio.sourcegraph",
+    "acacia.audio.audiolanguagevariants",
     "acacia.video.videoclip",
     "acacia.animation3d.animationclip3d",
     "acacia.animation3d.montage",

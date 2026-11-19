@@ -23,6 +23,17 @@ fn resolve_key(key: &str, out: IdOut<'_>) -> StatusCode {
     unsafe { acacia_asset_resolve_key(key.as_ptr(), key.len() as i32, out) }
 }
 
+fn type_compatible(id: AssetId, requested_type: &str) -> i32 {
+    // SAFETY: `requested_type` is a live UTF-8 string of `requested_type.len()` bytes.
+    unsafe {
+        acacia_asset_type_compatible_ref(
+            Some(id.uuid().as_bytes()),
+            requested_type.as_ptr(),
+            requested_type.len() as i32,
+        )
+    }
+}
+
 #[test]
 fn asset_type_name_ref_null_id_returns_negative() {
     let mut buffer = [0u8; 16];
@@ -186,5 +197,56 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(resolve_key(key, Out::null()), StatusCode::InvalidArgument);
         assert_eq!(untouched, [0xA5; 16]);
+    });
+}
+
+/// A packaged build answers a managed load from its baked catalog, and the
+/// managed wrappers for audio source graphs and language variants ask by these
+/// ids. Each entry must satisfy a request for its own type and no other.
+#[test]
+fn packaged_catalog_answers_audio_graph_and_language_requests() {
+    use acacia_loader::binary_catalog::BinaryCatalog;
+    use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+    let requested = [
+        "acacia.audio.sourcegraph",
+        "acacia.audio.audiolanguagevariants",
+    ];
+    let entries: Vec<CatalogEntry> = requested
+        .iter()
+        .map(|type_name| CatalogEntry {
+            asset_id: AssetId::new(),
+            type_name: (*type_name).to_owned(),
+            content_group: GroupId(1),
+            offset: 0,
+            compressed_size: 0,
+            uncompressed_size: 0,
+            dependencies: Vec::new(),
+            keys: vec![format!("project://assets/audio/{type_name}.acaciadata")],
+            labels: Vec::new(),
+        })
+        .collect();
+    let group = GroupDescriptor {
+        id: GroupId(1),
+        file: "audio.bin".to_owned(),
+        compression: Compression::None,
+        always_loaded: false,
+    };
+    let catalog =
+        BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &[group]).unwrap()).unwrap();
+    let mut world = World::new();
+    let mut server = AssetServer::new();
+    server.add_catalog(catalog);
+    world.insert_resource(server);
+    with_bound_world(&mut world, || {
+        for entry in &entries {
+            for request in requested {
+                assert_eq!(
+                    type_compatible(entry.asset_id, request),
+                    i32::from(request == entry.type_name),
+                    "{} answering a request for {request}",
+                    entry.type_name
+                );
+            }
+        }
     });
 }
