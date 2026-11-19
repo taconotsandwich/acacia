@@ -75,6 +75,39 @@ fn browser_targets_scope_entry_only_app_properties_to_the_entry() {
 }
 
 #[test]
+fn browser_targets_export_the_managed_memory_with_the_bridge() {
+    // The managed bridge installs its audio processor host at every managed
+    // boot, and the host needs the managed WebAssembly.Memory. A build without
+    // the audio worklet is not threaded, so Emscripten keeps the memory off the
+    // module unless the bridge's items export it.
+    let dir = tempfile::tempdir().unwrap();
+    let scripts_dir = dir.path().join("assets/scripts/csharp");
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    let csproj = scripts_dir.join("GameAssembly.csproj");
+    std::fs::write(&csproj, "<Project />").unwrap();
+
+    let injected = inject_source_generator_targets_with_extra_compile(&csproj, None, None).unwrap();
+    let targets_path = injected.path.clone().unwrap();
+    let targets = std::fs::read_to_string(&targets_path).unwrap();
+    let bridge = targets
+        .split("<ItemGroup ")
+        .find(|group| group.contains("<NativeFileReference Include=\"$(AcaciaWebBridgeC)\" />"))
+        .unwrap_or_else(|| panic!("no bridge item group:\n{targets}"));
+    assert!(
+        bridge.starts_with(
+            "Condition=\"'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeC)' != ''\">"
+        ),
+        "{bridge}"
+    );
+    assert!(
+        bridge.contains("<EmccExportedRuntimeMethod Include=\"wasmMemory\" />"),
+        "{bridge}"
+    );
+
+    injected.cleanup().unwrap();
+}
+
+#[test]
 fn coreclr_source_generator_project_reference_removes_game_global_properties() {
     let dir = tempfile::tempdir().unwrap();
     let scripts_dir = dir.path().join("assets/scripts/csharp");

@@ -265,6 +265,11 @@ pub(super) fn inject_source_generator_targets_with_extra_compile(
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeC)' != ''">
     <NativeFileReference Include="$(AcaciaWebBridgeC)" />
+    <!-- The bridge's audio processor host copies between the Rust and the
+         managed Wasm memories, so it needs the managed WebAssembly.Memory.
+         Emscripten puts it on the module only for threaded builds unless it
+         is exported, and a build without the audio worklet is not threaded. -->
+    <EmccExportedRuntimeMethod Include="wasmMemory" />
   </ItemGroup>
 {browser_engine_reference_item}
 {extra_compile_item}
