@@ -112,8 +112,7 @@ impl AudioMixer {
                     if entry.is_none() && previous.is_none() {
                         continue;
                     }
-                    let value =
-                        entry.map_or(base, |(value, weight)| base + (value - base) * weight);
+                    let value = entry.map_or(base, |cover| cover.over(base));
                     let value = effect
                         .clamp_value(index, value.into())?
                         .float()
@@ -146,7 +145,7 @@ impl AudioMixer {
                 self.snapshots
                     .effect_value(&bus.path, slot, index, self.clock.current_samples())
             })
-            .map_or(base, |(value, weight)| base + (value - base) * weight)
+            .map_or(base, |cover| cover.over(base))
     }
 
     pub(super) fn clamp_effect_value(

@@ -1,4 +1,4 @@
-use super::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
+use super::snapshot_ramp::{SnapshotCover, SnapshotLayer, SnapshotMix, SnapshotRamp};
 use crate::event::SnapshotData;
 use crate::memory::vector::DspVec;
 use crate::{AudioError, AudioMemory, Fade};
@@ -147,19 +147,19 @@ impl Snapshots {
         Ok(())
     }
 
-    /// The blended value of one effect parameter and how much of the base it
-    /// replaces. Layers blend as in `SnapshotMix::gain_at`, and a layer that does
-    /// not set the parameter takes nothing.
+    /// How the layers that set one effect parameter cover its base, laid as in
+    /// `SnapshotMix::gain_at`. A layer that does not set the parameter takes
+    /// nothing, and `None` means no layer sets it.
     pub fn effect_value(
         &self,
         bus: &str,
         slot: usize,
         index: usize,
         sample: u64,
-    ) -> Option<(f32, f32)> {
+    ) -> Option<SnapshotCover> {
         let mut above = None;
-        let mut blended: Option<(f32, f32)> = None;
-        while blended.is_none_or(|(_, covered)| covered < 1.0) {
+        let mut cover: Option<SnapshotCover> = None;
+        loop {
             let layer = self
                 .active
                 .iter()
@@ -186,16 +186,11 @@ impl Snapshots {
                 break;
             };
             above = Some(key);
-            blended = Some(match blended {
-                None => (value, weight),
-                Some((current, covered)) => {
-                    let share = weight.min(1.0 - covered);
-                    let total = covered + share;
-                    ((current * covered + value * share) / total, total)
-                }
-            });
+            if !cover.get_or_insert_default().lay(value, weight) {
+                break;
+            }
         }
-        blended
+        cover
     }
 
     pub fn bus_mix(

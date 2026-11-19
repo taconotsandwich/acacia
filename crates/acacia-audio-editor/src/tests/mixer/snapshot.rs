@@ -176,8 +176,8 @@ fn an_audition_is_the_runtime_blend_of_bus_volumes() {
         format!("Music: {heard:+.2} dB")
     );
 
-    // The runtime's mix shares what the top layer leaves over. The event crate's
-    // blend lets the highest win, so it says -0.75: this reading is not that one.
+    // The runtime's mix shares what the top layer leaves over, and so does the
+    // event crate's blend.
     let mix = blend(
         &[
             ActiveSnapshot {
@@ -193,9 +193,7 @@ fn an_audition_is_the_runtime_blend_of_bus_volumes() {
         ],
         &[low, top],
     );
-    let helper = mix.bus_volumes[0].volume_db;
-    assert!((helper + 0.75).abs() < 1.0e-3, "{helper}");
-    assert!((heard - helper).abs() > 8.0);
+    close(heard, mix.bus_volumes[0].volume_db);
 }
 
 #[test]

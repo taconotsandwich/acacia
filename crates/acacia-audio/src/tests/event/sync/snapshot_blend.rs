@@ -210,6 +210,52 @@ fn a_partial_effect_layer_alone_still_blends_against_the_base() {
     assert!((value + 6.0).abs() < 1e-3, "{value}");
 }
 
+/// Two partial snapshots that leave part of the base uncovered: the top at a
+/// quarter, the one below at half, both setting the volume and the first gain.
+#[test]
+fn the_blend_helper_mixes_partly_overlapping_snapshots_as_the_mixer_does() {
+    let mut h = Harness::new();
+    with_gain_effects(&mut h);
+    let mut low = snapshot("low", 1, -12.0);
+    low.effect_params.push(("Master".into(), 0, 0, -12.0));
+    let mut top = snapshot("top", 2, -3.0);
+    top.effect_params.push(("Master".into(), 0, 0, -3.0));
+    activate(&mut h, &low, Fade::linear(FADE_SECONDS / 2.0));
+    activate(&mut h, &top, Fade::linear(FADE_SECONDS));
+    let quarter = FADE_FRAMES / 4;
+    h.render(quarter as usize);
+    let heard_db = sampled_db(&mut h, quarter);
+    let heard_gain = first_gain(&mut h);
+
+    let mix = blend(
+        &[
+            ActiveSnapshot {
+                name: "low".into(),
+                weight: 0.5,
+                activated_at: 0,
+            },
+            ActiveSnapshot {
+                name: "top".into(),
+                weight: 0.25,
+                activated_at: 1,
+            },
+        ],
+        &[low, top],
+    );
+    // A quarter of -3 dB over half of -12 dB, the last quarter at the base.
+    assert!((heard_db + 6.75).abs() < 1e-3, "{heard_db}");
+    assert!((mix.bus_volumes[0].volume_db - heard_db).abs() < 1e-3);
+    let effect = &mix.effect_params[0];
+    assert!((effect.weight - 0.75).abs() < 1e-6, "{effect:?}");
+    let base = 0.0;
+    let blended = base + (effect.value - base) * effect.weight;
+    assert!(
+        (blended - heard_gain).abs() < 1e-3,
+        "{blended} {heard_gain}"
+    );
+    assert!((heard_gain + 6.75).abs() < 1e-3, "{heard_gain}");
+}
+
 #[test]
 fn blending_overlapping_layers_costs_the_callback_no_allocation() {
     let mut h = Harness::new();

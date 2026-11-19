@@ -50,13 +50,14 @@ fn higher_priority_wins_regardless_of_activation_order() {
     assert_eq!(cutoff(&mix).value, 400.0);
     assert_eq!(cutoff(&mix).weight, 1.0);
 
+    // Half of Pause leaves the other half to Combat, as the mixer lays them.
     let mix = blend(
         &[active("Pause", 0.5, 1), active("Combat", 1.0, 2)],
         &snapshots,
     );
-    assert_eq!(music_db(&mix), -6.0);
-    assert_eq!(cutoff(&mix).value, 400.0);
-    assert_eq!(cutoff(&mix).weight, 0.5);
+    assert_eq!(music_db(&mix), -7.5);
+    assert_eq!(cutoff(&mix).value, 2200.0);
+    assert_eq!(cutoff(&mix).weight, 1.0);
 }
 
 #[test]
@@ -74,7 +75,7 @@ fn equal_priority_blends_in_activation_order() {
 }
 
 #[test]
-fn partial_weight_of_the_winner_blends_only_against_the_base() {
+fn a_partial_winner_leaves_the_rest_to_the_snapshots_below() {
     let snapshots = [
         snapshot("Cave", 5, -6.0, 800.0),
         snapshot("Rain", 5, -2.0, 2000.0),
@@ -83,11 +84,12 @@ fn partial_weight_of_the_winner_blends_only_against_the_base() {
         &[active("Cave", 1.0, 1), active("Rain", 0.5, 2)],
         &snapshots,
     );
-    assert!((music_db(&mix) - -1.0).abs() < 1e-6);
+    assert!((music_db(&mix) - -4.0).abs() < 1e-6);
     let cutoff = cutoff(&mix);
-    assert_eq!(cutoff.weight, 0.5);
-    assert_eq!(cutoff.value, 2000.0);
+    assert_eq!(cutoff.weight, 1.0);
+    assert_eq!(cutoff.value, 1400.0);
 
+    // Alone, a partial snapshot blends against the base.
     let mix = blend(&[active("Rain", 0.5, 2)], &snapshots);
     assert!((music_db(&mix) - -1.0).abs() < 1e-6);
     let cutoff = self::cutoff(&mix);

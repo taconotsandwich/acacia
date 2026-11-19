@@ -4,6 +4,7 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};
 
 use crate::error::AudioError;
+use crate::mixer::snapshot_ramp::SnapshotCover;
 
 /// Mixer overrides applied while the snapshot is active. Bus volumes are dB
 /// offsets keyed by bus path; effect parameters are absolute values keyed by
@@ -116,45 +117,14 @@ pub struct BlendedMix {
     pub effect_params: Vec<EffectParamMix>,
 }
 
-impl BlendedMix {
-    fn set_volume(&mut self, bus: &str, volume_db: f32, weight: f32) {
-        match self.bus_volumes.iter_mut().find(|entry| entry.bus == bus) {
-            Some(entry) => entry.volume_db = volume_db * weight,
-            None => self.bus_volumes.push(BusVolumeMix {
-                bus: bus.to_string(),
-                volume_db: volume_db * weight,
-            }),
-        }
-    }
-
-    fn set_effect_param(&mut self, bus: &str, slot: u8, index: u8, value: f32, weight: f32) {
-        match self
-            .effect_params
-            .iter_mut()
-            .find(|entry| entry.bus == bus && entry.slot == slot && entry.index == index)
-        {
-            Some(entry) => {
-                entry.value = value;
-                entry.weight = weight;
-            }
-            None => self.effect_params.push(EffectParamMix {
-                bus: bus.to_string(),
-                slot,
-                index,
-                value,
-                weight,
-            }),
-        }
-    }
-}
-
-/// Blend every active snapshot into one set of mixer overrides. Snapshots
-/// apply in ascending priority, ties in activation order, so the highest
-/// priority (or latest) snapshot replaces every lower-ranked value it
-/// touches. Bus volumes blend from the 0 dB identity; effect parameters carry
-/// the winning snapshot's weight for the mixer to blend against its base.
+/// Blend every active snapshot into one set of mixer overrides, as the mixer
+/// does. Snapshots rank by priority, ties by activation order, and lay from the
+/// highest down: each takes its weight out of what the ones above it left, so a
+/// partial snapshot leaves the rest to those below it. Bus volumes blend from
+/// the 0 dB identity; an effect parameter carries how much of its base the
+/// snapshots cover, for the mixer to blend against that base.
 pub fn blend(active: &[ActiveSnapshot], snapshots: &[SnapshotData]) -> BlendedMix {
-    let mut ordered: Vec<(&ActiveSnapshot, &SnapshotData)> = active
+    let mut ranked: Vec<(&ActiveSnapshot, &SnapshotData)> = active
         .iter()
         .filter(|active| active.weight > 0.0)
         .filter_map(|active| {
@@ -164,19 +134,75 @@ pub fn blend(active: &[ActiveSnapshot], snapshots: &[SnapshotData]) -> BlendedMi
                 .map(|snapshot| (active, snapshot))
         })
         .collect();
-    ordered.sort_by_key(|(active, snapshot)| (snapshot.priority, active.activated_at));
+    ranked.sort_by_key(|(active, snapshot)| (snapshot.priority, active.activated_at));
+    // The highest first, each with the weight it lays.
+    let ordered: Vec<(f32, &SnapshotData)> = ranked
+        .iter()
+        .rev()
+        .map(|(active, snapshot)| (active.weight.min(1.0), *snapshot))
+        .collect();
 
     let mut mix = BlendedMix::default();
-    for (active, snapshot) in ordered {
-        let weight = active.weight.min(1.0);
-        for (bus, volume_db) in &snapshot.bus_volumes {
-            mix.set_volume(bus, *volume_db, weight);
+    for (_, snapshot) in &ranked {
+        for (bus, _) in &snapshot.bus_volumes {
+            if mix.bus_volumes.iter().any(|entry| entry.bus == *bus) {
+                continue;
+            }
+            // A snapshot naming one bus twice lays each entry, the last on top.
+            let layers = ordered.iter().flat_map(|(weight, snapshot)| {
+                snapshot
+                    .bus_volumes
+                    .iter()
+                    .rev()
+                    .filter(|(path, _)| path == bus)
+                    .map(|(_, volume_db)| (*volume_db, *weight))
+            });
+            mix.bus_volumes.push(BusVolumeMix {
+                bus: bus.clone(),
+                volume_db: laid(layers).over(0.0),
+            });
         }
-        for (bus, slot, index, value) in &snapshot.effect_params {
-            mix.set_effect_param(bus, *slot, *index, *value, weight);
+        for (bus, slot, index, _) in &snapshot.effect_params {
+            if mix
+                .effect_params
+                .iter()
+                .any(|entry| entry.bus == *bus && entry.slot == *slot && entry.index == *index)
+            {
+                continue;
+            }
+            // A snapshot naming one parameter twice sets it once, by the last.
+            let layers = ordered.iter().filter_map(|(weight, snapshot)| {
+                snapshot
+                    .effect_params
+                    .iter()
+                    .rev()
+                    .find(|(path, effect, parameter, _)| {
+                        path == bus && effect == slot && parameter == index
+                    })
+                    .map(|(_, _, _, value)| (*value, *weight))
+            });
+            let cover = laid(layers);
+            mix.effect_params.push(EffectParamMix {
+                bus: bus.clone(),
+                slot: *slot,
+                index: *index,
+                value: cover.over(0.0) / cover.covered(),
+                weight: cover.covered(),
+            });
         }
     }
     mix
+}
+
+/// `layers` of values and weights, the highest first, laid by the mixer's rule.
+fn laid(layers: impl Iterator<Item = (f32, f32)>) -> SnapshotCover {
+    let mut cover = SnapshotCover::default();
+    for (value, weight) in layers {
+        if !cover.lay(value, weight) {
+            break;
+        }
+    }
+    cover
 }
 
 pub struct AudioSnapshotLoader;

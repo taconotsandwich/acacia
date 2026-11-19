@@ -39,6 +39,47 @@ impl SnapshotRamp {
     }
 }
 
+/// How snapshot layers mix one value, laid from the highest down. Each layer
+/// takes its weight out of what the layers above it left, so a falling layer
+/// under a rising one sums to a straight crossfade, and what no layer covers
+/// keeps the base. The mixer and [`crate::blend`] both mix by this one rule.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SnapshotCover {
+    /// Each layer's value times its share.
+    sum: f32,
+    /// What the layers so far leave to the base.
+    remaining: f32,
+}
+
+impl Default for SnapshotCover {
+    fn default() -> Self {
+        Self {
+            sum: 0.0,
+            remaining: 1.0,
+        }
+    }
+}
+
+impl SnapshotCover {
+    /// Lay the next layer down. False once nothing below it shows through.
+    pub(crate) fn lay(&mut self, value: f32, weight: f32) -> bool {
+        let share = weight.min(self.remaining);
+        self.sum += value * share;
+        self.remaining -= share;
+        self.remaining > 0.0
+    }
+
+    /// The mixed value, `base` showing through what the layers leave.
+    pub(crate) fn over(&self, base: f32) -> f32 {
+        self.sum + base * self.remaining
+    }
+
+    /// How much of the base the layers replace.
+    pub(crate) fn covered(&self) -> f32 {
+        1.0 - self.remaining
+    }
+}
+
 #[derive(Debug, PartialEq, serde::Serialize)]
 pub struct SnapshotLayer {
     pub volume_db: f32,
@@ -152,24 +193,19 @@ impl SnapshotMix {
                 ramp.start_at.trigger();
             }
         }
-        // Each layer takes its weight out of what the layers above left, so a
-        // falling layer under a rising one sums to a straight crossfade, and the
-        // uncovered rest stays at the 0 dB identity.
-        let mut db = 0.0;
-        let mut remaining = 1.0_f32;
+        // The uncovered rest stays at the 0 dB identity.
+        let mut cover = SnapshotCover::default();
         for layer in self.layers().iter().rev() {
             let weight = layer
                 .ramps
                 .iter()
                 .map(|ramp| ramp.weight_at(sample))
                 .fold(0.0, f32::max);
-            let share = weight.min(remaining);
-            db += layer.volume_db * share;
-            remaining -= share;
-            if remaining <= 0.0 {
+            if !cover.lay(layer.volume_db, weight) {
                 break;
             }
         }
+        let db = cover.over(0.0);
         if db == 0.0 {
             1.0
         } else {
