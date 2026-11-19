@@ -9,6 +9,8 @@ CI_STATE=$ACACIA_CI_STATE
 # Every tier a Linux x86_64 worker can run, in the order a submission
 # without --tier gives them their own workers.
 CI_DEFAULT_TIERS='["any","host","dev-only-host","linux","web","no-std"]'
+# Seconds a compiled crate stays in the shared cache after sccache writes it.
+CI_CACHE_TTL=86400
 
 die() { printf 'acacia-ci: %s\n' "$*" >&2; exit 1; }
 ci() { just --quiet --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-; }
