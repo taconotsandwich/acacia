@@ -142,12 +142,17 @@ async function installManagedScriptsIfPresent(rust) {{
     import(`./scripts/acacia_managed_config.js?v=${{cacheToken}}`),
   ]);
   bridgeModule.installAcaciaWebBridge(rust);
-  const dotnetApi = await dotnetModule.dotnet
+  const dotnetBuilder = dotnetModule.dotnet
     .withConfigSrc(dotnetBootConfigUrl)
-    .withMainAssembly(managedConfig.mainAssemblyName)
-    .create();
+    .withMainAssembly(managedConfig.mainAssemblyName);
+  if (false) {{
+    // Traces compiled on an audio pthread can leave shared interpreter state
+    // referring to functions absent from another worker's Wasm table.
+    dotnetBuilder.withRuntimeOptions(["--no-jiterpreter-traces-enabled"]);
+  }}
+  const dotnetApi = await dotnetBuilder.create();
   const exportsRoot = await dotnetApi.getAssemblyExports(managedConfig.mainAssemblyName);
-  bridgeModule.installAcaciaManagedBridge(dotnetApi, exportsRoot, rust);
+  const managedBridge = await bridgeModule.installAcaciaManagedBridge(dotnetApi, exportsRoot, rust);
 }}
 "#
     )
