@@ -319,6 +319,7 @@ impl EditorShell {
             &mut commands,
             document,
             generation,
+            &snapshot.snapshot.assets,
             &self.elements,
             &mut self.collections,
         );

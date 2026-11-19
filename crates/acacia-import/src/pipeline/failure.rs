@@ -54,7 +54,7 @@ pub(super) fn source_failure(
     kind: ImportFailureKind,
     error: AssetRegistryError,
 ) -> ImportFailure {
-    ImportFailure::new(
+    let failure = ImportFailure::new(
         phase,
         kind,
         target.clone(),
@@ -66,7 +66,8 @@ pub(super) fn source_failure(
         },
         error.to_string(),
     )
-    .expect("source import failures have valid structured context")
+    .expect("source import failures have valid structured context");
+    with_import_field(failure, &error)
 }
 
 pub(crate) fn action_failure(
@@ -77,7 +78,7 @@ pub(crate) fn action_failure(
     kind: ImportFailureKind,
     error: AssetRegistryError,
 ) -> ImportFailure {
-    ImportFailure::new(
+    let failure = ImportFailure::new(
         phase,
         kind,
         target.clone(),
@@ -87,7 +88,19 @@ pub(crate) fn action_failure(
         },
         error.to_string(),
     )
-    .expect("action import failures have valid structured context")
+    .expect("action import failures have valid structured context");
+    with_import_field(failure, &error)
+}
+
+/// `failure`, about the source field `error` names, when it names one.
+pub(crate) fn with_import_field(
+    failure: ImportFailure,
+    error: &AssetRegistryError,
+) -> ImportFailure {
+    match error.import_field() {
+        Some(field) => failure.with_field(field),
+        None => failure,
+    }
 }
 
 pub(super) fn inputs_changed_failure(

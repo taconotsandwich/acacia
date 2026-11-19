@@ -69,7 +69,7 @@ fn unavailable_asset_packages_leave_the_browser_and_assets_unchanged() {
     let requests = [
         (
             cfg!(feature = "editor-package-acacia-graph"),
-            AssetCreation::ShaderGraph,
+            AssetCreation::Graph("acacia.shader.template.unlit"),
         ),
         (
             cfg!(feature = "editor-package-acacia-ui"),

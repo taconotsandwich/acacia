@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use acacia_api_desc::DescriptorRef;
 use serde::{Deserialize, Serialize};
 
@@ -62,6 +64,32 @@ impl GraphDocument {
                 .map(|port| (node, port))
         })
     }
+
+    /// The nodes directly inside `parent`, or at the top level for `None`, in
+    /// authored order: by `order`, those without one last, then by id.
+    pub fn children(&self, parent: Option<NodeId>) -> Vec<&GraphNode> {
+        let mut children = self
+            .nodes
+            .iter()
+            .filter(|node| node.parent == parent)
+            .collect::<Vec<_>>();
+        children.sort_by_key(|node| (node.order.unwrap_or(i32::MAX), node.id));
+        children
+    }
+
+    /// `node` and every node inside it, at any depth.
+    pub fn subtree(&self, node: NodeId) -> HashSet<NodeId> {
+        let mut subtree = HashSet::from([node]);
+        let mut pending = vec![node];
+        while let Some(parent) = pending.pop() {
+            for child in &self.nodes {
+                if child.parent == Some(parent) && subtree.insert(child.id) {
+                    pending.push(child.id);
+                }
+            }
+        }
+        subtree
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -75,6 +103,10 @@ pub struct GraphNode {
     pub authored_size: Option<[f32; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<NodeId>,
+    /// Where the node stands among its parent's children, when the parent's
+    /// kind declares them ordered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<i32>,
     #[serde(default)]
     pub properties: PropertyMap,
     #[serde(default)]

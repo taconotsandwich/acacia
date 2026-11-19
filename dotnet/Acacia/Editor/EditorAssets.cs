@@ -55,6 +55,45 @@ public sealed record AssetRefreshResult(
     int StaleCount,
     int ImportedCount);
 
+/// <summary>
+/// One edit of a typed data asset's fields, at a path such as <c>waves[2].delay</c>:
+/// a value set from its Inspector text, or an element added to, removed from or
+/// moved within an array.
+/// </summary>
+public sealed record AssetFieldEdit
+{
+    private AssetFieldEdit(string path, string? value, string? op, int? index, int? to)
+    {
+        Path = path;
+        Value = value;
+        Op = op;
+        Index = index;
+        To = to;
+    }
+
+    public string Path { get; }
+
+    public string? Value { get; }
+
+    public string? Op { get; }
+
+    public int? Index { get; }
+
+    public int? To { get; }
+
+    /// <summary>Set the field at <paramref name="path"/> from its Inspector text.</summary>
+    public static AssetFieldEdit Set(string path, string value) => new(path, value, null, null, null);
+
+    /// <summary>Add an element holding its type's defaults at the end of the array at <paramref name="path"/>.</summary>
+    public static AssetFieldEdit Add(string path) => new(path, null, "add", null, null);
+
+    /// <summary>Remove the element at <paramref name="index"/> from the array at <paramref name="path"/>.</summary>
+    public static AssetFieldEdit Remove(string path, int index) => new(path, null, "remove", index, null);
+
+    /// <summary>Move an element of the array at <paramref name="path"/> to a new index.</summary>
+    public static AssetFieldEdit Move(string path, int from, int to) => new(path, null, "move", from, to);
+}
+
 public enum AssetImportStage
 {
     Source,
@@ -156,6 +195,26 @@ public static class EditorAssets
             EditorApi.Arg("path", projectPath),
             EditorApi.Arg("bytes", Convert.ToBase64String(bytes.Span)),
             EditorApi.Arg("undoLabel", undoLabel));
+
+    /// <summary>The revision of the asset's source file, to pass to <see cref="EditFields"/>.</summary>
+    public static string GetSourceRevision(AssetId id) =>
+        EditorApi.Invoke<string>(EditorRoutes.ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION, EditorApi.Arg("id", id));
+
+    /// <summary>
+    /// Apply <paramref name="edits"/> to the fields of a typed data asset as one undo step.
+    /// With a <paramref name="revision"/>, they are refused once the source no longer holds it.
+    /// </summary>
+    public static void EditFields(
+        AssetId id,
+        string? revision,
+        string undoLabel,
+        IReadOnlyList<AssetFieldEdit> edits) =>
+        EditorApi.Invoke(
+            EditorRoutes.ASSETS_EDITOR_ASSETS_EDIT_FIELDS,
+            EditorApi.Arg("id", id),
+            EditorApi.Arg("revision", revision),
+            EditorApi.Arg("undoLabel", undoLabel),
+            EditorApi.Arg("edits", edits));
 
     public static void StartAssetEditing() =>
         EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_START_ASSET_EDITING);

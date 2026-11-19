@@ -378,6 +378,7 @@ pub(super) fn mixed() -> (App, SessionThread, acacia_core::Entity) {
                 "mode",
                 FieldType::Enum {
                     variants: vec!["One".into(), "Two".into()],
+                    values: Vec::new(),
                 },
             ),
             ("after", FieldType::I64),

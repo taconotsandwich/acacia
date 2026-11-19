@@ -19,6 +19,7 @@ fn editor_context_reports_game_view_key_validation_errors() {
             Err("game view key input failed: unknown keyboard control 'KeyA'".into())
         }),
         Default::default(),
+        None,
     );
     context.with(|| {
         let error = EditorContext::current()

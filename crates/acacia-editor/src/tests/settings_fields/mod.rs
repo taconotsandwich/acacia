@@ -19,12 +19,16 @@ fn indexed_csv_len_known_and_unknown() {
 }
 
 #[test]
-fn indexed_key_round_trip() {
+fn an_indexed_key_is_a_field_path() {
     let key = indexed_field_key("layer_names", 7);
     assert_eq!(key, "layer_names[7]");
-    assert_eq!(parse_indexed_field_key(&key), Some(("layer_names", 7)));
-    assert_eq!(parse_indexed_field_key("plain"), None);
-    assert_eq!(parse_indexed_field_key("bad[x]"), None);
+    assert_eq!(
+        crate::state::parse_field_path(&key),
+        Some(vec![
+            crate::state::FieldPathSeg::Key("layer_names".to_string()),
+            crate::state::FieldPathSeg::Index(7),
+        ])
+    );
 }
 
 #[test]
@@ -58,7 +62,7 @@ fn normalize_float_clamps_to_range() {
     let field = float_field(Some(SettingsRange { min: 0.0, max: 1.0 }));
     assert_eq!(
         normalize_scalar_value(&field, "5").unwrap(),
-        NormalizedValue::Float(1.0)
+        acacia_binary::Value::Float(1.0)
     );
 }
 

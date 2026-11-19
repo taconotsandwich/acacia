@@ -103,28 +103,28 @@ impl SessionState {
             })
             .collect();
         for tool in published.tools.entries() {
-            let acacia_editor::state::ToolIcon::Asset(path) = &tool.icon else {
-                continue;
+            let (path, image) = match &tool.icon {
+                acacia_editor::state::ToolIcon::Asset(path) if ids.contains(path) => {
+                    let Ok(modified) = std::fs::metadata(std::path::Path::new(project).join(path))
+                        .and_then(|metadata| metadata.modified())
+                    else {
+                        continue;
+                    };
+                    let asset = acacia_editor::state::AssetEntry::new(
+                        format!("{project}/{path}"),
+                        path,
+                        "Image",
+                        path,
+                    )
+                    .with_import_action_sha256(format!("{modified:?}"));
+                    (path, thumbnails.thumbnail_for(&asset, project))
+                }
+                acacia_editor::state::ToolIcon::Embedded { path, bytes } if ids.contains(path) => {
+                    (path, thumbnails.embedded_thumbnail(path, bytes))
+                }
+                _ => continue,
             };
-            if !ids.contains(path) {
-                continue;
-            }
-            let Ok(modified) = std::fs::metadata(std::path::Path::new(project).join(path))
-                .and_then(|metadata| metadata.modified())
-            else {
-                continue;
-            };
-            let asset = acacia_editor::state::AssetEntry::new(
-                format!("{project}/{path}"),
-                path,
-                "Image",
-                path,
-            )
-            .with_import_action_sha256(format!("{modified:?}"));
-            images.insert(
-                (project.clone(), path.clone()),
-                thumbnails.thumbnail_for(&asset, project),
-            );
+            images.insert((project.clone(), path.clone()), image);
         }
         images
     }

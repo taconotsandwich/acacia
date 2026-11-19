@@ -1,4 +1,5 @@
 use super::editing::parse_element_id;
+use super::regions::fragment_top_nodes;
 use super::*;
 
 impl EditorSession {
@@ -35,7 +36,7 @@ impl EditorSession {
                 .report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
         };
         if let Some(element) = element
-            && !session.contains_element(element)
+            && !session.view_holds(element)
         {
             return self.report_graph_error(
                 "Graph selection failed",
@@ -85,7 +86,7 @@ impl EditorSession {
         };
         if let Some(invalid) = elements
             .iter()
-            .find(|element| !session.contains_element(**element))
+            .find(|element| !session.view_holds(**element))
         {
             let invalid = invalid.uuid().to_string();
             return self.report_graph_error(
@@ -271,16 +272,26 @@ impl EditorSession {
                 );
             }
         };
+        let (fragment, parent) = match self.fragment_for_region(fragment) {
+            Ok(placed) => placed,
+            Err(error) => return (self.report_graph_error("Graph paste failed", error), None),
+        };
         let (result, outcome) = self.apply_graph_commands(
             label,
-            vec![GraphCommand::PasteFragment { fragment, offset }],
+            vec![GraphCommand::PasteFragment {
+                fragment,
+                offset,
+                parent,
+            }],
         );
         if let Some(outcome) = &outcome {
+            let session = self.graph.session.as_ref();
             let pasted: Vec<GraphElementId> = outcome
                 .created
                 .iter()
                 .copied()
                 .filter(|element| !matches!(element, GraphElementId::Port(_)))
+                .filter(|element| session.is_some_and(|session| session.view_holds(*element)))
                 .collect();
             if !pasted.is_empty() {
                 let _ = self.select_graph_elements(pasted, false);
@@ -321,7 +332,7 @@ impl EditorSession {
             );
         };
         let snapshot = session.snapshot();
-        let bounds = graph_selection_bounds(&snapshot.document, &snapshot.view.selection);
+        let bounds = graph_selection_bounds(&snapshot.region_document(), &snapshot.view.selection);
         let Some([min_x, min_y, max_x, max_y]) = bounds else {
             return EditorCommandResult::no_op(
                 "The Graph has no frameable elements.",
@@ -365,7 +376,7 @@ fn fragment_is_empty(fragment: &acacia_graph::GraphFragment) -> bool {
 }
 
 /// Authored bounding box `[min_x, min_y, max_x, max_y]` of a clipboard fragment,
-/// spanning its nodes, groups, and notes (variables carry no canvas geometry).
+/// spanning its top nodes, groups, and notes (variables carry no canvas geometry).
 /// Mirrors [`graph_selection_bounds`]'s rect maths so paste placement matches
 /// selection framing. `None` when the fragment has no positioned geometry.
 fn graph_fragment_bounds(fragment: &acacia_graph::GraphFragment) -> Option<[f32; 4]> {
@@ -383,7 +394,7 @@ fn graph_fragment_bounds(fragment: &acacia_graph::GraphFragment) -> Option<[f32;
             None => candidate,
         });
     };
-    for node in &fragment.nodes {
+    for node in fragment_top_nodes(fragment) {
         let size = node.authored_size.unwrap_or([220.0, 128.0]);
         include(
             &mut bounds,

@@ -19,6 +19,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(document.asset_postprocessors.len(), 1);
     assert_eq!(document.hooks.len(), 1);
     assert_eq!(document.settings_pages.len(), 1);
+    assert_eq!(document.graph_schemas.len(), 1);
     assert_eq!(
         document.loaded_plugin_assemblies,
         vec!["acacia_editor_host_fixture".to_string()]
@@ -120,6 +121,7 @@ fn the_emitted_document_carries_the_managed_field_names() {
         "assetPostprocessors",
         "hooks",
         "settingsPages",
+        "graphSchemas",
         "loadedPluginAssemblies",
     ] {
         let field = format!("\"{key}\":");

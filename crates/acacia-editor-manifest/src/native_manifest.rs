@@ -366,6 +366,7 @@ fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<Fie
         },
         FieldKind::Enum => FieldType::Enum {
             variants: field.variants.clone(),
+            values: Vec::new(),
         },
         FieldKind::Bool => FieldType::Bool,
         FieldKind::I8 | FieldKind::I16 | FieldKind::I32 => FieldType::I32,

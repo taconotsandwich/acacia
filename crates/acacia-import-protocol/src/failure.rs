@@ -120,6 +120,9 @@ pub struct ImportFailure {
     // context stays behind a pointer to keep those results small.
     context: Box<ImportFailureContext>,
     message: String,
+    /// The source field the importer refused, by its path in the source
+    /// document.
+    field: Option<Box<str>>,
     process: Option<Box<ProcessRunError>>,
 }
 
@@ -131,6 +134,8 @@ struct ImportFailureFields {
     target: ImportTarget,
     context: ImportFailureContext,
     message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    field: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     process: Option<Box<ProcessRunError>>,
 }
@@ -159,6 +164,7 @@ impl ImportFailure {
             target,
             context: Box::new(context),
             message,
+            field: None,
             process: None,
         })
     }
@@ -181,6 +187,17 @@ impl ImportFailure {
 
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    /// The failure, about the source field at `field`.
+    pub fn with_field(mut self, field: impl Into<String>) -> Self {
+        self.field = Some(field.into().into_boxed_str());
+        self
+    }
+
+    /// The source field the importer refused, when it named one.
+    pub fn field(&self) -> Option<&str> {
+        self.field.as_deref()
     }
 
     pub fn with_process(mut self, error: ProcessRunError) -> Self {
@@ -213,13 +230,16 @@ impl TryFrom<ImportFailureFields> for ImportFailure {
     type Error = ImportFailureContractError;
 
     fn try_from(fields: ImportFailureFields) -> Result<Self, Self::Error> {
-        let failure = Self::new(
+        let mut failure = Self::new(
             fields.phase,
             fields.kind,
             fields.target,
             fields.context,
             fields.message,
         )?;
+        if let Some(field) = fields.field {
+            failure = failure.with_field(field);
+        }
         match fields.process {
             Some(error) if failure.kind == process_failure_kind(error.kind) => {
                 Ok(failure.with_process(*error))
@@ -238,6 +258,7 @@ impl From<ImportFailure> for ImportFailureFields {
             target: failure.target,
             context: *failure.context,
             message: failure.message,
+            field: failure.field.map(String::from),
             process: failure.process,
         }
     }
@@ -250,6 +271,7 @@ impl PartialEq for ImportFailure {
             && self.target == other.target
             && self.context == other.context
             && self.message == other.message
+            && self.field == other.field
             && self.process == other.process
     }
 }

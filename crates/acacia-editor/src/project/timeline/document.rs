@@ -1,66 +1,25 @@
-use std::path::PathBuf;
-
-use acacia_asset::{ProjectImportStore, ProjectImportWrite};
-use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 
 use crate::state::EditorState;
 
-use super::super::asset_field_edit::read_data_type_header;
+use super::super::asset_document::AssetDocument;
 use super::super::is_timeline_type;
-use super::super::paths::{
-    open_project_dir_from_state, parse_asset_id, source_path_from_registry_path,
-    write_project_file_atomically,
-};
-use super::super::{
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
-    committed_generation, import_project_file, resolve_asset_source_file,
-};
+use super::super::{AssetFilesystemOperation, EditorProjectError};
 
-pub(in crate::project) struct TimelineFieldEdit<'a> {
-    pub(in crate::project) service: &'a ProjectImportService,
-    pub(in crate::project) state: &'a mut EditorState,
-    pub(in crate::project) project_dir: PathBuf,
-    pub(in crate::project) write: ProjectImportWrite,
-    pub(in crate::project) before_generation_sha256: acacia_asset::Sha256Digest,
-    pub(in crate::project) id: AssetId,
-    pub(in crate::project) asset_id: &'a str,
-    pub(in crate::project) source_file: PathBuf,
-    pub(in crate::project) field_key: &'a str,
-    pub(in crate::project) value: &'a str,
-}
-
+/// Set the timeline field `field_key` of the opened timeline `document`.
 pub(in crate::project) fn set_project_timeline_field_journaled(
-    edit: TimelineFieldEdit<'_>,
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    document: AssetDocument,
+    asset_id: &str,
+    field_key: &str,
+    value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    let TimelineFieldEdit {
-        service,
-        state,
-        project_dir,
-        write,
-        before_generation_sha256,
-        id,
-        asset_id,
-        source_file,
-        field_key,
-        value,
-    } = edit;
     if field_key != "duration" {
         return Err(EditorProjectError::UnknownTimelineField(
             field_key.to_string(),
         ));
     }
-
-    let before_bytes = std::fs::read(&source_file)?;
-    let text = String::from_utf8(before_bytes.clone())
-        .map_err(|_| EditorProjectError::NotEditableAsset(asset_id.to_string()))?;
-    let mut document = text.parse::<toml_edit::DocumentMut>().map_err(|err| {
-        EditorProjectError::InvalidTimelineFieldValue {
-            field: field_key.to_string(),
-            message: format!("existing timeline is not valid TOML: {err}"),
-        }
-    })?;
     let duration = value.trim().parse::<f64>().map_err(|err| {
         EditorProjectError::InvalidTimelineFieldValue {
             field: field_key.to_string(),
@@ -73,56 +32,18 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
             message: "duration must be a finite non-negative number".to_string(),
         });
     }
-
     // `duration` is a top-level key of the `.acaciadata` timeline envelope
-    // beside the `type` header. `toml_edit` preserves comments, ordering, and
-    // untouched keys.
-    document["duration"] = toml_edit::value(duration);
-
-    let after_bytes = document.to_string().into_bytes();
-    if after_bytes == before_bytes {
-        return Ok(AssetFilesystemOperation {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit timeline {asset_id}.{field_key}"),
-            project_dir,
-            before_generation_sha256: before_generation_sha256.clone(),
-            after_generation_sha256: before_generation_sha256,
-            moves: Vec::new(),
-            rewrites: Vec::new(),
-        });
-    }
-
-    write_project_file_atomically(&source_file, &after_bytes)?;
-    drop(write);
-    // Capture the generation for these bytes before a watcher can replay the write.
-    // Keep failed source edits undoable, as with other authored data assets.
-    if let Err(error) = import_project_file(service, &source_file, ProjectImportOptions::new(true))
-    {
-        state.report_warn(format!("Timeline import failed: {error}"), "assets");
-    }
-    let store = ProjectImportStore::open(&project_dir)?;
-    let after_generation_sha256 = committed_generation(&store)?;
-    let transaction_id = state.record_asset_filesystem_edit(
+    // beside the `type` header.
+    document.edit(
+        service,
+        state,
         format!("Edit timeline {asset_id}.{field_key}"),
-        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-    );
-    state.report_info(format!("Edited timeline {asset_id}.{field_key}."), "assets");
-
-    Ok(AssetFilesystemOperation {
-        transaction_id,
-        label: format!("Edit timeline {asset_id}.{field_key}"),
-        project_dir,
-        before_generation_sha256,
-        after_generation_sha256,
-        moves: Vec::new(),
-        rewrites: vec![AssetFileRewrite {
-            file: source_file.clone(),
-            reimport_file: source_file,
-            asset_id: id,
-            before_bytes,
-            after_bytes,
-        }],
-    })
+        None,
+        |document| {
+            document["duration"] = toml_edit::value(duration);
+            Ok(())
+        },
+    )
 }
 
 /// Generate a stable, unique id for a freshly authored timeline track, clip, or
@@ -229,11 +150,8 @@ pub(super) fn timeline_with_clip(
     Ok(())
 }
 
-/// Shared engine for the timeline structural-edit commands. Opens the selected
-/// asset, verifies it is a `type = "Timeline"` `.acaciadata`, parses it with
-/// `toml_edit`, runs `mutate`, then writes it atomically and journals the rewrite
-/// for undo/redo exactly like the duration edit. A `mutate` that leaves the
-/// bytes unchanged yields a no-effect operation.
+/// Shared engine for the timeline structural-edit commands: open the
+/// `type = "Timeline"` asset `asset_id` and journal what `mutate` does to it.
 pub(super) fn edit_timeline_document_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -241,82 +159,14 @@ pub(super) fn edit_timeline_document_journaled(
     label: String,
     mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
-    let id = parse_asset_id(asset_id)?;
-    let entry = write
-        .registry()
-        .lookup(id)
-        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
-
-    let source_path = source_path_from_registry_path(entry.path());
-    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
-        .ok_or_else(|| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
-    let extension = source_file
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .map(|ext| ext.to_ascii_lowercase())
-        .unwrap_or_default();
-    let is_timeline = read_data_type_header(&source_file)
-        .map(|header| is_timeline_type(&header))
-        .unwrap_or(false);
-    if extension != "acaciadata" || !is_timeline {
+    let document = AssetDocument::open(state, asset_id)?;
+    if !document
+        .type_header()
+        .is_some_and(|header| is_timeline_type(&header))
+    {
         return Err(EditorProjectError::NotEditableDataAsset(
             asset_id.to_string(),
         ));
     }
-
-    let before_bytes = std::fs::read(&source_file)?;
-    let text = String::from_utf8(before_bytes.clone())
-        .map_err(|_| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
-    let mut document = text.parse::<toml_edit::DocumentMut>().map_err(|err| {
-        EditorProjectError::InvalidTimelineEdit(format!(
-            "existing timeline is not valid TOML: {err}"
-        ))
-    })?;
-
-    mutate(&mut document)?;
-
-    let after_bytes = document.to_string().into_bytes();
-    if after_bytes == before_bytes {
-        return Ok(AssetFilesystemOperation {
-            transaction_id: crate::EditorTransactionId::new(),
-            label,
-            project_dir,
-            before_generation_sha256: before_generation_sha256.clone(),
-            after_generation_sha256: before_generation_sha256,
-            moves: Vec::new(),
-            rewrites: Vec::new(),
-        });
-    }
-
-    write_project_file_atomically(&source_file, &after_bytes)?;
-    drop(write);
-    if let Err(error) = import_project_file(service, &source_file, ProjectImportOptions::new(true))
-    {
-        state.report_warn(format!("Timeline import failed: {error}"), "assets");
-    }
-    let store = ProjectImportStore::open(&project_dir)?;
-    let after_generation_sha256 = committed_generation(&store)?;
-    let transaction_id = state.record_asset_filesystem_edit(
-        label.clone(),
-        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-    );
-    state.report_info(format!("{label}."), "timeline");
-
-    Ok(AssetFilesystemOperation {
-        transaction_id,
-        label,
-        project_dir,
-        before_generation_sha256,
-        after_generation_sha256,
-        moves: Vec::new(),
-        rewrites: vec![AssetFileRewrite {
-            file: source_file.clone(),
-            reimport_file: source_file,
-            asset_id: id,
-            before_bytes,
-            after_bytes,
-        }],
-    })
+    document.edit(service, state, label, None, mutate)
 }

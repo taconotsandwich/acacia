@@ -1,4 +1,4 @@
-use crate::PACKAGE_SCHEME;
+use acacia_script_manifest::editor::package_asset_path;
 
 /// One asset an engine package editor crate embeds, prepared by its build
 /// script and named `package://<package>/<path>`.
@@ -42,32 +42,12 @@ macro_rules! package_asset {
     };
 }
 
-/// A path relative to a project or a package: '/'-separated, with no empty,
-/// `.` or `..` segment.
-pub(crate) fn is_relative_path(path: &str) -> bool {
-    !path.trim().is_empty()
-        && !path.starts_with('/')
-        && !path.contains('\\')
-        && !path.split('/').any(|part| matches!(part, "" | "." | ".."))
-}
-
-/// The package and the path within it that `uri` names, when it is a
-/// `package://<package>/<path>` asset.
-pub(crate) fn package_path(uri: &str) -> Option<(&str, &str)> {
-    let (package, path) = uri.strip_prefix(PACKAGE_SCHEME)?.split_once('/')?;
-    let package_id = !package.is_empty()
-        && package
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
-    (package_id && is_relative_path(path)).then_some((package, path))
-}
-
 /// The embedded asset `uri` names among the assets of the admitted plugins.
 pub(crate) fn find(
     plugins: &crate::plugins::PluginScope,
     uri: &str,
 ) -> Result<&'static [u8], String> {
-    let (package, path) = package_path(uri)
+    let (package, path) = package_asset_path(uri)
         .ok_or_else(|| format!("'{uri}' does not name a package://<package>/<path> asset"))?;
     EDITOR_PACKAGE_ASSETS
         .iter()

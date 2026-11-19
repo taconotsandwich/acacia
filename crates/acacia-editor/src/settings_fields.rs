@@ -148,6 +148,9 @@ pub fn editor_kind_for_settings_field(
         SettingsFieldType::Vec2 => ("vec2", Vec::new(), true),
         SettingsFieldType::Vec3 => ("vec3", Vec::new(), true),
         SettingsFieldType::AssetRef { .. } => ("asset", Vec::new(), true),
+        SettingsFieldType::List { .. } | SettingsFieldType::Record { .. } => {
+            ("none", Vec::new(), false)
+        }
     }
 }
 
@@ -178,7 +181,7 @@ pub fn qualified_field_key(category_key: &str, field_key: &str) -> String {
 /// Split a qualified settings `field_key` (`<category>/<field>`) into its
 /// category key and the remaining field key. Returns `None` when the separator
 /// is absent or either side is empty. The field side may still carry an `[i]`
-/// index suffix, which [`parse_indexed_field_key`] strips.
+/// index suffix, the field path's index.
 pub fn parse_qualified_field_key(qualified: &str) -> Option<(&str, &str)> {
     let (category, field) = qualified.split_once('/')?;
     if category.is_empty() || field.is_empty() {
@@ -193,19 +196,6 @@ pub fn indexed_field_key(base_key: &str, index: usize) -> String {
     format!("{base_key}[{index}]")
 }
 
-/// Parse an indexed `field_key` of the form `name[i]` into its base key and
-/// slot index. Returns `None` for a plain (non-indexed) key.
-pub fn parse_indexed_field_key(field_key: &str) -> Option<(&str, usize)> {
-    let open = field_key.find('[')?;
-    let close = field_key.strip_suffix(']')?.len();
-    if close <= open {
-        return None;
-    }
-    let base = &field_key[..open];
-    let index: usize = field_key[open + 1..close].parse().ok()?;
-    Some((base, index))
-}
-
 /// Clamp a parsed numeric `value` into `range` (inclusive). Non-finite inputs are
 /// left untouched; the caller validates those separately.
 pub fn clamp_to_range(value: f64, range: &SettingsRange) -> f64 {
@@ -216,22 +206,22 @@ pub fn clamp_to_range(value: f64, range: &SettingsRange) -> f64 {
 }
 
 /// Validate and normalize a scalar `value` for `field`, applying the field type's
-/// parse rules and the optional [`SettingsRange`] clamp. Returns the normalized
-/// string to write into the TOML document, or an error message on a parse
-/// failure. Bool/enum/string fields pass through (enum membership is *not*
-/// enforced here so an empty value can clear the row); only numeric fields parse
-/// and clamp.
+/// parse rules and the optional [`SettingsRange`] clamp. Returns the value to
+/// write into the TOML document, or an error message on a parse failure.
+/// Bool/enum/string fields pass through (enum membership is *not* enforced here
+/// so an empty value can clear the row); only numeric fields parse and clamp.
+/// Lists and records change through their elements and fields.
 pub fn normalize_scalar_value(
     field: &SettingsFieldDef,
     value: &str,
-) -> Result<NormalizedValue, String> {
+) -> Result<acacia_binary::Value, String> {
     let trimmed = value.trim();
     match field.field_type {
         SettingsFieldType::Bool => {
             let parsed: bool = trimmed
                 .parse()
                 .map_err(|_| format!("expected 'true' or 'false', got '{trimmed}'"))?;
-            Ok(NormalizedValue::Bool(parsed))
+            Ok(acacia_binary::Value::Boolean(parsed))
         }
         SettingsFieldType::Int => {
             let parsed: i64 = trimmed
@@ -241,7 +231,7 @@ pub fn normalize_scalar_value(
                 Some(range) => clamp_to_range(parsed as f64, range).round() as i64,
                 None => parsed,
             };
-            Ok(NormalizedValue::Int(clamped))
+            Ok(acacia_binary::Value::Integer(clamped))
         }
         SettingsFieldType::Float => {
             let parsed: f64 = trimmed
@@ -254,25 +244,83 @@ pub fn normalize_scalar_value(
                 Some(range) => clamp_to_range(parsed, range),
                 None => parsed,
             };
-            Ok(NormalizedValue::Float(clamped))
+            Ok(acacia_binary::Value::Float(clamped))
         }
         SettingsFieldType::Enum
         | SettingsFieldType::String
-        | SettingsFieldType::AssetRef { .. } => Ok(NormalizedValue::Str(trimmed.to_string())),
-        SettingsFieldType::Vec2 => Ok(NormalizedValue::FloatArray(parse_float_list(trimmed, 2)?)),
-        SettingsFieldType::Vec3 => Ok(NormalizedValue::FloatArray(parse_float_list(trimmed, 3)?)),
+        | SettingsFieldType::AssetRef { .. } => {
+            Ok(acacia_binary::Value::String(trimmed.to_string()))
+        }
+        SettingsFieldType::Vec2 => Ok(float_array(parse_float_list(trimmed, 2)?)),
+        SettingsFieldType::Vec3 => Ok(float_array(parse_float_list(trimmed, 3)?)),
+        SettingsFieldType::List { .. } => Err("a list changes through its elements".to_string()),
+        SettingsFieldType::Record { .. } => Err("a record changes through its fields".to_string()),
     }
 }
 
-/// A normalized, validated settings value ready to be written into a TOML
-/// document.
-#[derive(Clone, Debug, PartialEq)]
-pub enum NormalizedValue {
-    Bool(bool),
-    Int(i64),
-    Float(f64),
-    Str(String),
-    FloatArray(Vec<f64>),
+/// The field a settings `path` below `field`, such as `[2].volume_db` below a
+/// list of records, names: a list's element or a record's field.
+pub(crate) fn settings_field_at<'a>(
+    mut field: &'a SettingsFieldDef,
+    segments: &[crate::state::FieldPathSeg],
+) -> Option<&'a SettingsFieldDef> {
+    for segment in segments {
+        field = match (&field.field_type, segment) {
+            (SettingsFieldType::List { element }, crate::state::FieldPathSeg::Index(_)) => element,
+            (SettingsFieldType::Record { fields }, crate::state::FieldPathSeg::Key(key)) => {
+                fields.iter().find(|field| &field.key == key)?
+            }
+            _ => return None,
+        };
+    }
+    Some(field)
+}
+
+/// The value a new element of the settings `field` starts with.
+pub(crate) fn default_settings_value(field: &SettingsFieldDef) -> acacia_binary::Value {
+    match &field.field_type {
+        SettingsFieldType::Bool => acacia_binary::Value::Boolean(false),
+        SettingsFieldType::Int => acacia_binary::Value::Integer(
+            field
+                .range
+                .as_ref()
+                .map_or(0, |range| clamp_to_range(0.0, range).round() as i64),
+        ),
+        SettingsFieldType::Float => acacia_binary::Value::Float(
+            field
+                .range
+                .as_ref()
+                .map_or(0.0, |range| clamp_to_range(0.0, range)),
+        ),
+        SettingsFieldType::String | SettingsFieldType::AssetRef { .. } => {
+            acacia_binary::Value::String(String::new())
+        }
+        SettingsFieldType::Enum => acacia_binary::Value::String(
+            field
+                .variants
+                .as_ref()
+                .and_then(|variants| variants.first().cloned())
+                .unwrap_or_default(),
+        ),
+        SettingsFieldType::Vec2 => float_array(vec![0.0; 2]),
+        SettingsFieldType::Vec3 => float_array(vec![0.0; 3]),
+        SettingsFieldType::List { .. } => acacia_binary::Value::Array(Vec::new()),
+        SettingsFieldType::Record { fields } => acacia_binary::Value::Table(
+            fields
+                .iter()
+                .map(|field| (field.key.clone(), default_settings_value(field)))
+                .collect(),
+        ),
+    }
+}
+
+fn float_array(values: Vec<f64>) -> acacia_binary::Value {
+    acacia_binary::Value::Array(
+        values
+            .into_iter()
+            .map(acacia_binary::Value::Float)
+            .collect(),
+    )
 }
 
 fn parse_float_list(value: &str, expected: usize) -> Result<Vec<f64>, String> {

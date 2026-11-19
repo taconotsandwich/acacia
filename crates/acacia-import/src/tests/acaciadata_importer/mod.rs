@@ -1,4 +1,18 @@
+#[cfg(feature = "acacia-animation2d")]
+use super::animation_clips::AnimationClip2DDocument;
+#[cfg(feature = "acacia-animation3d")]
+use super::animation_clips::quat_from_array;
+use super::materials::{
+    MATERIAL_INSTANCE_ACTION, MATERIAL_INSTANCE_TYPE_NAME, MATERIAL_SHADER_ACTION,
+    MATERIAL_SHADER_TYPE_NAME,
+};
+#[cfg(feature = "acacia-tilemap3d")]
+use super::tiledata3d::TILE_DATA_3D_TYPE_NAME;
+use super::tilesets3d::{TILESET_3D_ACTION, TILESET_3D_TYPE_NAME};
 use super::*;
+use acacia_core::AssetId;
+use std::fs;
+use std::path::Path;
 
 mod authored_values;
 mod shape_profile;
@@ -406,10 +420,11 @@ fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
         .execute(&context, &mut ())
         .expect_err("noncanonical schema identity must be rejected");
 
+    assert_eq!(error.import_field(), Some("schema"), "{error}");
     assert!(
         error
             .to_string()
-            .contains("schema must be acacia.animation_clip_2d"),
+            .contains("must be acacia.animation_clip_2d"),
         "{error}"
     );
 }
@@ -439,3 +454,98 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
 }
 
 mod tileset3d;
+
+/// An analysis request for the source `name` holding `contents`, in a project
+/// whose registry holds only that source.
+fn analyze_source(dir: &Path, name: &str, contents: &str) -> ImportAnalyzeRequest {
+    let root = dir.canonicalize().unwrap();
+    let source = root.join(name);
+    fs::write(&source, contents).unwrap();
+    let id = AssetId::new();
+    let key = acacia_asset::AssetKey::project(format!("assets/{name}")).unwrap();
+    ImportAnalyzeRequest::new(
+        id,
+        key.clone(),
+        source.to_string_lossy().into_owned(),
+        root.to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
+        acacia_asset::ImportTarget::default(),
+        std::collections::BTreeMap::from([(key, id)]),
+    )
+    .unwrap()
+}
+
+#[test]
+fn typed_importers_name_the_field_of_a_reference_to_no_asset() {
+    let dir = tempfile::tempdir().unwrap();
+    let request = analyze_source(
+        dir.path(),
+        "material.acaciadata",
+        &format!(
+            "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 1\n\
+             shader = \"project://assets/missing.wgsl\"\n"
+        ),
+    );
+
+    let error = AcaciaDataImporter::default().analyze(&request).unwrap_err();
+
+    assert_eq!(error.import_field(), Some("shader"), "{error}");
+    assert!(error.to_string().contains("names no asset"), "{error}");
+}
+
+#[test]
+fn typed_importers_name_the_field_they_refuse() {
+    let dir = tempfile::tempdir().unwrap();
+    let importer = AcaciaDataImporter::default();
+    for (contents, field) in [
+        (
+            format!("type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 1\n"),
+            "shader",
+        ),
+        (
+            format!(
+                "type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 1\n\
+                 shader = \"project://assets/stylized.acaciadata\"\n\
+                 [properties]\nalbedo_texture = \"\"\n"
+            ),
+            "properties.albedo_texture",
+        ),
+        (
+            format!(
+                "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 1\n\
+                 shader = \"project://assets/stylized.wgsl\"\n\
+                 [[properties]]\nkind = \"texture2d\"\nname = \"albedo\"\ndefault = 3\n"
+            ),
+            "properties[0].default",
+        ),
+    ] {
+        let request = analyze_source(dir.path(), "material.acaciadata", &contents);
+
+        let error = importer.analyze(&request).unwrap_err();
+
+        assert_eq!(error.import_field(), Some(field), "{error}");
+    }
+}
+
+#[cfg(feature = "acacia-animation2d")]
+#[test]
+fn animation_clip2d_names_the_frame_whose_sprite_is_no_asset() {
+    let dir = tempfile::tempdir().unwrap();
+    let request = analyze_source(
+        dir.path(),
+        "clip.acaciadata",
+        "type = \"acacia.animation2d.animationclip2d\"\n\
+         schema = \"acacia.animation_clip_2d\"\n\
+         repeat_count = 0\n\
+         direction = \"forward\"\n\
+         [[frames]]\n\
+         sprite = \"project://assets/hero.png\"\n\
+         duration = 0.1\n",
+    );
+
+    let error = AcaciaDataImporter::for_packages(true, false, false, false)
+        .analyze(&request)
+        .unwrap_err();
+
+    assert_eq!(error.import_field(), Some("frames[0].sprite"), "{error}");
+}

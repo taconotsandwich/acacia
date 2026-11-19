@@ -1,4 +1,7 @@
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
+use std::thread::ThreadId;
 
 use acacia_editor_rs::{LinkedEditors, LoadedEditorImage};
 use serde_json::Value;
@@ -47,6 +50,61 @@ impl WeakRustEditor {
         match self {
             Self::Image(image) => image.upgrade().map(RustEditor::Image),
             Self::Linked(linked) => linked.upgrade().map(RustEditor::Linked),
+        }
+    }
+}
+
+thread_local! {
+    static BOUND: RefCell<BTreeMap<u64, WeakRustEditor>> = const { RefCell::new(BTreeMap::new()) };
+}
+
+/// A Rust editor as a session hook holds it. The session is `Send`, so the
+/// hook keeps a token rather than the editor: it calls the editor only on
+/// the session thread that bound it, and fails once the editor's code has
+/// unloaded.
+pub(crate) struct BoundRustEditor {
+    token: u64,
+    owner: ThreadId,
+}
+
+impl std::fmt::Debug for BoundRustEditor {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Rust editor hook")
+    }
+}
+
+impl BoundRustEditor {
+    pub(crate) fn bind(editor: &RustEditor) -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let token = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        BOUND.with(|bound| bound.borrow_mut().insert(token, editor.downgrade()));
+        Self {
+            token,
+            owner: std::thread::current().id(),
+        }
+    }
+
+    pub(crate) fn call(&self, operation: &str, arguments: Value) -> Result<Value, String> {
+        if self.owner != std::thread::current().id() {
+            return Err("Rust editor hooks must run on their session thread".into());
+        }
+        let editor = BOUND
+            .with(|bound| {
+                bound
+                    .borrow()
+                    .get(&self.token)
+                    .and_then(WeakRustEditor::upgrade)
+            })
+            .ok_or("The Rust editor code has unloaded")?;
+        let _detached = super::live_host::DetachedHostScope::enter();
+        editor.call(operation, arguments)
+    }
+}
+
+impl Drop for BoundRustEditor {
+    fn drop(&mut self) {
+        if self.owner == std::thread::current().id() {
+            BOUND.with(|bound| bound.borrow_mut().remove(&self.token));
         }
     }
 }

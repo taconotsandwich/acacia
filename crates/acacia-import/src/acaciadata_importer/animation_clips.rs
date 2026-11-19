@@ -1,4 +1,7 @@
-//! Animation clip documents (2D and 3D) and their import.
+//! The 2D and 3D animation clip types of `.acaciadata`, which bake to the
+//! narrower stored clip formats of their engine packages.
+
+use std::sync::Arc;
 
 #[cfg(feature = "acacia-animation2d")]
 use acacia_animation2d::{
@@ -8,18 +11,129 @@ use acacia_animation2d::{
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use acacia_core::AssetId;
 #[cfg(feature = "acacia-animation2d")]
 use acacia_import_support::sprite_emit::encode_stored;
 #[cfg(feature = "acacia-animation3d")]
 use glam::{Quat, Vec3};
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use serde::Deserialize;
 
-use super::*;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use super::authored_enum;
+#[cfg(feature = "acacia-animation2d")]
+use super::registry::resolved_reference;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use super::registry::{FieldReference, field_error};
+use super::registry::{TypedDataImporter, UnavailableTypedData};
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use super::source::AcaciaDataSource;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use super::typed::write_single_output;
 
+const ANIMATION_CLIP_2D_TYPE_NAME: &str = "acacia.animation2d.animationclip2d";
+const ANIMATION_CLIP_3D_TYPE_NAME: &str = "acacia.animation3d.animationclip3d";
 #[cfg(feature = "acacia-animation2d")]
 const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d";
 #[cfg(feature = "acacia-animation3d")]
 const ANIMATION_CLIP_3D_SCHEMA_V1: &str = "acacia.animation_clip_3d.v1";
+
+/// The importer of 2D animation clips, when the project enables their
+/// package.
+pub(super) fn animation_clip_2d(enabled: bool) -> Arc<dyn TypedDataImporter> {
+    #[cfg(feature = "acacia-animation2d")]
+    if enabled {
+        return Arc::new(AnimationClip2DImporter);
+    }
+    #[cfg(not(feature = "acacia-animation2d"))]
+    let _ = enabled;
+    Arc::new(UnavailableTypedData {
+        type_name: ANIMATION_CLIP_2D_TYPE_NAME,
+        package: "acacia-animation2d",
+    })
+}
+
+/// The importer of 3D animation clips, when the project enables their
+/// package.
+pub(super) fn animation_clip_3d(enabled: bool) -> Arc<dyn TypedDataImporter> {
+    #[cfg(feature = "acacia-animation3d")]
+    if enabled {
+        return Arc::new(AnimationClip3DImporter);
+    }
+    #[cfg(not(feature = "acacia-animation3d"))]
+    let _ = enabled;
+    Arc::new(UnavailableTypedData {
+        type_name: ANIMATION_CLIP_3D_TYPE_NAME,
+        package: "acacia-animation3d",
+    })
+}
+
+#[cfg(feature = "acacia-animation2d")]
+struct AnimationClip2DImporter;
+
+#[cfg(feature = "acacia-animation2d")]
+impl TypedDataImporter for AnimationClip2DImporter {
+    fn type_name(&self) -> &'static str {
+        ANIMATION_CLIP_2D_TYPE_NAME
+    }
+
+    fn references(
+        &self,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+        let document: AnimationClip2DDocument = source.deserialize()?;
+        Ok(document
+            .frames
+            .into_iter()
+            .enumerate()
+            .map(|(index, frame)| {
+                FieldReference::new(format!("frames[{index}].sprite"), frame.sprite)
+            })
+            .collect())
+    }
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        import_animation_clip_2d(request, source)
+    }
+}
+
+#[cfg(feature = "acacia-animation3d")]
+struct AnimationClip3DImporter;
+
+#[cfg(feature = "acacia-animation3d")]
+impl TypedDataImporter for AnimationClip3DImporter {
+    fn type_name(&self) -> &'static str {
+        ANIMATION_CLIP_3D_TYPE_NAME
+    }
+
+    fn references(
+        &self,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+        let document: AnimationClip3DDocument = source.deserialize()?;
+        Ok(document
+            .skeleton
+            .filter(|id| *id != AssetId::NIL)
+            .map(|skeleton| FieldReference::new("skeleton", skeleton.to_string()))
+            .into_iter()
+            .collect())
+    }
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        import_animation_clip_3d(request, source)
+    }
+}
 
 #[cfg(feature = "acacia-animation2d")]
 #[derive(Debug, Deserialize)]
@@ -33,21 +147,21 @@ pub(super) struct AnimationClip2DDocument {
     repeat_count: u32,
     #[serde(deserialize_with = "authored_enum::playback_direction")]
     direction: PlaybackDirection,
-    pub(super) frames: Vec<AnimationClip2DFrame>,
+    frames: Vec<AnimationClip2DFrame>,
 }
 
 #[cfg(feature = "acacia-animation2d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AnimationClip2DFrame {
-    pub(super) sprite: String,
+struct AnimationClip2DFrame {
+    sprite: String,
     duration: f32,
 }
 
 #[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AnimationClip3DDocument {
+struct AnimationClip3DDocument {
     #[serde(rename = "type")]
     type_name: String,
     schema: String,
@@ -61,7 +175,7 @@ pub(super) struct AnimationClip3DDocument {
     )]
     loop_mode: LoopMode3D,
     #[serde(default)]
-    pub(super) skeleton: Option<AssetId>,
+    skeleton: Option<AssetId>,
     #[serde(default)]
     tracks: Vec<AnimationClip3DBoneTrackDocument>,
     #[serde(default)]
@@ -127,43 +241,34 @@ fn default_interpolation_linear() -> InterpolationMode {
 }
 
 #[cfg(feature = "acacia-animation3d")]
-fn ensure_finite(value: f32, field: &str, source_path: &str) -> Result<f32, AssetRegistryError> {
+fn ensure_finite(value: f32, field: &str) -> Result<f32, AssetRegistryError> {
     if value.is_finite() {
         Ok(value)
     } else {
-        Err(AssetRegistryError::Import(format!(
-            "{source_path} {field} must be finite"
-        )))
+        Err(field_error(field, "must be finite"))
     }
 }
 
 #[cfg(feature = "acacia-animation3d")]
-fn vec3_from_array(
-    value: [f32; 3],
-    field: &str,
-    source_path: &str,
-) -> Result<Vec3, AssetRegistryError> {
+fn vec3_from_array(value: [f32; 3], field: &str) -> Result<Vec3, AssetRegistryError> {
     for (index, item) in value.iter().enumerate() {
-        ensure_finite(*item, &format!("{field}[{index}]"), source_path)?;
+        ensure_finite(*item, &format!("{field}[{index}]"))?;
     }
     Ok(Vec3::new(value[0], value[1], value[2]))
 }
 
 #[cfg(feature = "acacia-animation3d")]
-pub(super) fn quat_from_array(
-    value: [f32; 4],
-    field: &str,
-    source_path: &str,
-) -> Result<Quat, AssetRegistryError> {
+pub(super) fn quat_from_array(value: [f32; 4], field: &str) -> Result<Quat, AssetRegistryError> {
     for (index, item) in value.iter().enumerate() {
-        ensure_finite(*item, &format!("{field}[{index}]"), source_path)?;
+        ensure_finite(*item, &format!("{field}[{index}]"))?;
     }
     let quat = Quat::from_xyzw(value[0], value[1], value[2], value[3]);
     let length_squared = quat.length_squared();
     if !length_squared.is_finite() || length_squared <= f32::EPSILON {
-        return Err(AssetRegistryError::Import(format!(
-            "{source_path} {field} must be a non-zero quaternion with a finite length"
-        )));
+        return Err(field_error(
+            field,
+            "must be a non-zero quaternion with a finite length",
+        ));
     }
     Ok(quat.normalize())
 }
@@ -172,24 +277,24 @@ pub(super) fn quat_from_array(
 fn animation_curve_from_document<T, U>(
     curve: AnimationCurveDocument<T>,
     field: &str,
-    source_path: &str,
-    mut convert: impl FnMut(T, &str, &str) -> Result<U, AssetRegistryError>,
+    mut convert: impl FnMut(T, &str) -> Result<U, AssetRegistryError>,
 ) -> Result<AnimationCurve<U>, AssetRegistryError>
 where
     U: serde::Serialize,
 {
     if curve.keyframes.is_empty() {
-        return Err(AssetRegistryError::Import(format!(
-            "{source_path} {field}.keyframes must contain at least one key"
-        )));
+        return Err(field_error(
+            format!("{field}.keyframes"),
+            "must contain at least one key",
+        ));
     }
 
     let mut keyframes = Vec::with_capacity(curve.keyframes.len());
     for (index, keyframe) in curve.keyframes.into_iter().enumerate() {
         let key_field = format!("{field}.keyframes[{index}]");
         keyframes.push(Keyframe {
-            time: ensure_finite(keyframe.time, &format!("{key_field}.time"), source_path)?,
-            value: convert(keyframe.value, &format!("{key_field}.value"), source_path)?,
+            time: ensure_finite(keyframe.time, &format!("{key_field}.time"))?,
+            value: convert(keyframe.value, &format!("{key_field}.value"))?,
         });
     }
     Ok(AnimationCurve::new(keyframes, curve.interpolation))
@@ -199,71 +304,57 @@ where
 fn animation_curve_vec3_from_document(
     curve: AnimationCurveDocument<[f32; 3]>,
     field: &str,
-    source_path: &str,
 ) -> Result<AnimationCurve<Vec3>, AssetRegistryError> {
-    animation_curve_from_document(curve, field, source_path, vec3_from_array)
+    animation_curve_from_document(curve, field, vec3_from_array)
 }
 
 #[cfg(feature = "acacia-animation3d")]
 fn animation_curve_quat_from_document(
     curve: AnimationCurveDocument<[f32; 4]>,
     field: &str,
-    source_path: &str,
 ) -> Result<AnimationCurve<Quat>, AssetRegistryError> {
-    animation_curve_from_document(curve, field, source_path, quat_from_array)
+    animation_curve_from_document(curve, field, quat_from_array)
 }
 
 #[cfg(feature = "acacia-animation3d")]
 fn animation_curve_f32_from_document(
     curve: AnimationCurveDocument<f32>,
     field: &str,
-    source_path: &str,
 ) -> Result<AnimationCurve<f32>, AssetRegistryError> {
-    animation_curve_from_document(curve, field, source_path, |value, field, source_path| {
-        ensure_finite(value, field, source_path)
-    })
+    animation_curve_from_document(curve, field, ensure_finite)
 }
 
 #[cfg(feature = "acacia-animation2d")]
-pub(super) fn import_animation_clip_2d(
+fn import_animation_clip_2d(
     ctx: &ImportExecuteRequest,
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
     let file: AnimationClip2DDocument = source.deserialize()?;
     if file.type_name != <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME {
-        return Err(AssetRegistryError::Import(format!(
-            "{} type must be AnimationClip2D",
-            ctx.source_path()
-        )));
+        return Err(field_error("type", "must be AnimationClip2D"));
     }
     if file.schema != ANIMATION_CLIP_2D_SCHEMA {
-        return Err(AssetRegistryError::Import(format!(
-            "{} schema must be {ANIMATION_CLIP_2D_SCHEMA}",
-            ctx.source_path()
-        )));
+        return Err(field_error(
+            "schema",
+            format!("must be {ANIMATION_CLIP_2D_SCHEMA}"),
+        ));
     }
     if file.frames.is_empty() {
-        return Err(AssetRegistryError::Import(format!(
-            "{} contains no [[frames]] entries",
-            ctx.source_path()
-        )));
+        return Err(field_error("frames", "must contain at least one frame"));
     }
     let mut frame_ids = Vec::with_capacity(file.frames.len());
     let mut frame_durations = Vec::with_capacity(file.frames.len());
-    for frame in &file.frames {
-        let id = ctx.resolve_asset_reference(&frame.sprite).ok_or_else(|| {
-            AssetRegistryError::Import(format!(
-                "{} could not resolve frame reference '{}'",
-                ctx.source_path(),
-                frame.sprite
-            ))
-        })?;
-        frame_ids.push(id);
+    for (index, frame) in file.frames.iter().enumerate() {
+        frame_ids.push(resolved_reference(
+            ctx,
+            &format!("frames[{index}].sprite"),
+            &frame.sprite,
+        )?);
         if !(frame.duration.is_finite() && frame.duration > 0.0) {
-            return Err(AssetRegistryError::Import(format!(
-                "{} frame duration must be finite and > 0",
-                ctx.source_path()
-            )));
+            return Err(field_error(
+                format!("frames[{index}].duration"),
+                "must be finite and > 0",
+            ));
         }
         frame_durations.push(frame.duration);
     }
@@ -274,16 +365,15 @@ pub(super) fn import_animation_clip_2d(
         elapsed += *duration;
         frame_offsets.push(elapsed);
     }
-    playback_cycle_duration(&frame_offsets, file.direction).ok_or_else(|| {
-        AssetRegistryError::Import(format!("{} direction period is invalid", ctx.source_path()))
-    })?;
+    playback_cycle_duration(&frame_offsets, file.direction)
+        .ok_or_else(|| field_error("direction", "has no valid playback period"))?;
     if file.repeat_count != 0
         && playback_repeat_duration(&frame_offsets, file.repeat_count, file.direction).is_none()
     {
-        return Err(AssetRegistryError::Import(format!(
-            "{} playback duration must be finite",
-            ctx.source_path()
-        )));
+        return Err(field_error(
+            "repeat_count",
+            "makes the playback duration infinite",
+        ));
     }
 
     let stored = StoredAnimationClip2D {
@@ -310,34 +400,25 @@ pub(super) fn import_animation_clip_2d(
 }
 
 #[cfg(feature = "acacia-animation3d")]
-pub(super) fn import_animation_clip_3d(
+fn import_animation_clip_3d(
     ctx: &ImportExecuteRequest,
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
     let file: AnimationClip3DDocument = source.deserialize()?;
     if file.type_name != <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME {
-        return Err(AssetRegistryError::Import(format!(
-            "{} type must be AnimationClip3D",
-            ctx.source_path()
-        )));
+        return Err(field_error("type", "must be AnimationClip3D"));
     }
     if file.schema != ANIMATION_CLIP_3D_SCHEMA_V1 {
-        return Err(AssetRegistryError::Import(format!(
-            "{} schema must be {ANIMATION_CLIP_3D_SCHEMA_V1}",
-            ctx.source_path()
-        )));
+        return Err(field_error(
+            "schema",
+            format!("must be {ANIMATION_CLIP_3D_SCHEMA_V1}"),
+        ));
     }
     if !(file.duration.is_finite() && file.duration >= 0.0) {
-        return Err(AssetRegistryError::Import(format!(
-            "{} duration must be finite and >= 0",
-            ctx.source_path()
-        )));
+        return Err(field_error("duration", "must be finite and >= 0"));
     }
     if !(file.sample_rate.is_finite() && file.sample_rate > 0.0) {
-        return Err(AssetRegistryError::Import(format!(
-            "{} sample_rate must be finite and > 0",
-            ctx.source_path()
-        )));
+        return Err(field_error("sample_rate", "must be finite and > 0"));
     }
 
     let mut clip = acacia_animation3d::AnimationClip3D::new(
@@ -353,34 +434,27 @@ pub(super) fn import_animation_clip_3d(
             translations: animation_curve_vec3_from_document(
                 track.translations,
                 &format!("{prefix}.translations"),
-                ctx.source_path(),
             )?,
             rotations: animation_curve_quat_from_document(
                 track.rotations,
                 &format!("{prefix}.rotations"),
-                ctx.source_path(),
             )?,
-            scales: animation_curve_vec3_from_document(
-                track.scales,
-                &format!("{prefix}.scales"),
-                ctx.source_path(),
-            )?,
+            scales: animation_curve_vec3_from_document(track.scales, &format!("{prefix}.scales"))?,
         });
     }
     for (index, track) in file.morph_tracks.into_iter().enumerate() {
         let prefix = format!("morph_tracks[{index}]");
         if track.target_name.trim().is_empty() {
-            return Err(AssetRegistryError::Import(format!(
-                "{} {prefix}.target_name must not be empty",
-                ctx.source_path()
-            )));
+            return Err(field_error(
+                format!("{prefix}.target_name"),
+                "must not be empty",
+            ));
         }
         clip.morph_tracks.push(MorphTrack {
             target_name: track.target_name,
             weights: animation_curve_f32_from_document(
                 track.weights,
                 &format!("{prefix}.weights"),
-                ctx.source_path(),
             )?,
         });
     }
@@ -389,12 +463,10 @@ pub(super) fn import_animation_clip_3d(
             translations: animation_curve_vec3_from_document(
                 root_motion.translations,
                 "root_motion.translations",
-                ctx.source_path(),
             )?,
             rotations: animation_curve_quat_from_document(
                 root_motion.rotations,
                 "root_motion.rotations",
-                ctx.source_path(),
             )?,
         });
     }

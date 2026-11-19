@@ -379,6 +379,35 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Assets],
         notes: ["Journaled: undo restores the old bytes, or moves a file the write created into the editor trash. Writing the bytes an imported file already holds records no undo step. Errors when no importer accepts the file; the file is then left as it was."],
     }
+    ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION => AssetsEditorAssetsGetSourceRevision {
+        api: "Acacia.Editor.Assets.EditorAssets.GetSourceRevision",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsGetSourceRevision)),
+        description: "The revision of the source file an asset was imported from: the SHA-256 of its bytes.",
+        arguments: [
+            ("id", "string AssetId", true, "Asset id."),
+        ],
+        result: "string sha256",
+        requirements: [crate::routes::RouteRequirement::OpenProject],
+        refresh: [],
+        notes: ["Pass it to EditFields so the edits are refused once the source changed."],
+    }
+    ASSETS_EDITOR_ASSETS_EDIT_FIELDS => AssetsEditorAssetsEditFields {
+        api: "Acacia.Editor.Assets.EditorAssets.EditFields",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsEditFields)),
+        description: "Apply edits to the fields of a typed data asset as one undo step: set values and add, remove or move array elements, addressed by paths such as waves[2].delay.",
+        arguments: [
+            ("id", "string AssetId", true, "Asset id."),
+            ("revision", "string sha256", false, "The source revision the edits were made against, from GetSourceRevision."),
+            ("undoLabel", "string", true, "Label of the undo step."),
+            ("edits", "list<object { path: string, value?: string, op?: \"add\" | \"remove\" | \"move\", index?: number, to?: number }>", true, "The edits, in order: a value sets the field at the path from its Inspector text; an op edits the array at the path, removing or moving the element at index (to its new index)."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::OpenProject],
+        refresh: [crate::routes::RefreshTarget::Assets],
+        notes: ["Every edit is checked against the data type's schema before any is applied. Errors when the asset's source no longer holds the given revision. An added element holds its type's defaults and goes at the end. Journaled for undo/redo and reimports the asset."],
+    }
     ASSETS_NODE_ASSETS_SET_NODE_FIELD => AssetsNodeAssetsSetNodeField {
         api: "Acacia.Editor.Assets.NodeAssets.SetNodeField",
         kind: Command,

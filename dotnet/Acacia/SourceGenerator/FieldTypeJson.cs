@@ -70,6 +70,9 @@ namespace Acacia.SourceGenerator
         internal static string ForEnum(string variantsJson) =>
             "{\"kind\":\"enum\",\"variants\":" + variantsJson + "}";
 
+        internal static string ForEnum(string variantsJson, string valuesJson) =>
+            "{\"kind\":\"enum\",\"variants\":" + variantsJson + ",\"values\":" + valuesJson + "}";
+
         internal static string ForArray(string elementJson) =>
             "{\"kind\":\"array\",\"element\":" + elementJson + "}";
 

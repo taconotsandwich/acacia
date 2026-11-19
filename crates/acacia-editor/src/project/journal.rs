@@ -35,18 +35,32 @@ pub(super) struct AssetFileRewrite {
     pub(super) reimport_file: PathBuf,
     /// The asset id whose source this file is, so undo/redo can reimport it.
     pub(super) asset_id: AssetId,
-    pub(super) before_bytes: Vec<u8>,
+    /// None means the edit created this file; Some(empty) preserves an empty file.
+    pub(super) before_bytes: Option<Vec<u8>>,
     pub(super) after_bytes: Vec<u8>,
 }
 
 impl AssetFilesystemOperation {
+    /// The assets and files this operation changed when it was applied.
+    pub(crate) fn touched(&self) -> (Vec<AssetId>, Vec<PathBuf>) {
+        let asset_ids = self.rewrites.iter().map(|rewrite| rewrite.asset_id);
+        let moved = self
+            .moves
+            .iter()
+            .flat_map(|file_move| [file_move.from.clone(), file_move.to.clone()]);
+        let rewritten = self
+            .rewrites
+            .iter()
+            .flat_map(|rewrite| [rewrite.file.clone(), rewrite.reimport_file.clone()]);
+        (asset_ids.collect(), moved.chain(rewritten).collect())
+    }
+
     pub fn has_effect(&self) -> bool {
         self.before_generation_sha256 != self.after_generation_sha256
             || !self.moves.is_empty()
-            || self
-                .rewrites
-                .iter()
-                .any(|rewrite| rewrite.before_bytes != rewrite.after_bytes)
+            || self.rewrites.iter().any(|rewrite| {
+                rewrite.before_bytes.as_deref() != Some(rewrite.after_bytes.as_slice())
+            })
     }
 
     pub fn undo(
@@ -54,6 +68,7 @@ impl AssetFilesystemOperation {
         import_service: &ProjectImportService,
     ) -> Result<EditorHistoryReplay, EditorProjectError> {
         self.validate_import_service(import_service)?;
+        self.require_rewrite_sources(true)?;
         let activation = import_service.prepare_generation_activation(
             &self.after_generation_sha256,
             &self.before_generation_sha256,
@@ -68,7 +83,11 @@ impl AssetFilesystemOperation {
         )?;
         for rewrite in &self.rewrites {
             let file = self.rewrite_undo_path(&rewrite.file);
-            write_project_file_atomically(&file, &rewrite.before_bytes)?;
+            if let Some(bytes) = &rewrite.before_bytes {
+                write_project_file_atomically(&file, bytes)?;
+            } else {
+                std::fs::remove_file(&file)?;
+            }
         }
         activation.commit()?;
         Ok(self.replay_metadata(true, head_path))
@@ -79,6 +98,7 @@ impl AssetFilesystemOperation {
         import_service: &ProjectImportService,
     ) -> Result<EditorHistoryReplay, EditorProjectError> {
         self.validate_import_service(import_service)?;
+        self.require_rewrite_sources(false)?;
         let activation = import_service.prepare_generation_activation(
             &self.before_generation_sha256,
             &self.after_generation_sha256,
@@ -90,6 +110,22 @@ impl AssetFilesystemOperation {
         }
         activation.commit()?;
         Ok(self.replay_metadata(false, head_path))
+    }
+
+    /// Refuse a replay before it moves or writes anything when a file it
+    /// rewrites no longer holds what the other direction left there.
+    fn require_rewrite_sources(&self, undo: bool) -> Result<(), EditorProjectError> {
+        for rewrite in &self.rewrites {
+            if undo {
+                require_unchanged(&rewrite.file, Some(&rewrite.after_bytes))?;
+            } else {
+                require_unchanged(
+                    &self.rewrite_undo_path(&rewrite.file),
+                    rewrite.before_bytes.as_deref(),
+                )?;
+            }
+        }
+        Ok(())
     }
 
     fn validate_import_service(
@@ -140,6 +176,28 @@ impl AssetFilesystemOperation {
             .find(|file_move| file_move.to == path)
             .map(|file_move| file_move.from.clone())
             .unwrap_or_else(|| path.to_path_buf())
+    }
+}
+
+/// Refuses a replay when `file` no longer holds the bytes this operation left
+/// or found there, or for `None`, when a file this operation created has
+/// appeared again: writing it would overwrite an edit made outside the
+/// editor.
+fn require_unchanged(
+    file: &std::path::Path,
+    expected: Option<&[u8]>,
+) -> Result<(), EditorProjectError> {
+    let current = match std::fs::read(file) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
+    if current.as_deref() == expected {
+        Ok(())
+    } else {
+        Err(EditorProjectError::ExternalAssetChange(
+            file.display().to_string(),
+        ))
     }
 }
 
@@ -216,3 +274,7 @@ impl AssetFileMove {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/project/journal.rs"]
+mod tests;

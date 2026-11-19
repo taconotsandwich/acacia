@@ -22,6 +22,11 @@ pub enum GraphRegistryError {
     IdConflict(DescriptorId),
     #[error("graph schema provider conflict for domain '{0}'")]
     SchemaConflict(DescriptorKey),
+    #[error("graph template '{template}' is invalid: {message}")]
+    Template {
+        template: DescriptorKey,
+        message: String,
+    },
 }
 
 trait RegisteredDescriptor: Clone + PartialEq {
@@ -198,7 +203,7 @@ impl GraphSchemaRegistry {
         &mut self,
         provider: Arc<dyn GraphSchemaProvider>,
     ) -> Result<(), GraphRegistryError> {
-        let domain = provider.domain();
+        let domain = provider.schema().domain;
         validate_descriptor_ref(&domain)?;
         if self.providers.contains_key(&domain.key) {
             return Err(GraphRegistryError::SchemaConflict(domain.key));

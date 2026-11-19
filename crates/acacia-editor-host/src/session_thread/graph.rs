@@ -59,13 +59,13 @@ impl SessionHandle {
                     .as_ref()
                     .and_then(|source| {
                         panel.as_ref().ok().and_then(Option::as_ref).map(|panel| {
-                            panel
+                            let ports: Vec<String> = panel
                                 .projection
                                 .ports
                                 .iter()
                                 .map(|port| port.id.to_string())
-                                .filter(|port| session.graph_ports_can_connect(source, port))
-                                .collect()
+                                .collect();
+                            session.graph_connectable_ports(source, &ports)
                         })
                     })
                     .unwrap_or_default();

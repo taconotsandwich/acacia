@@ -33,7 +33,6 @@ use defaults::{
     timeline_apply_default_keyframes, timeline_default_binding_target,
     timeline_ensure_binding_slot, timeline_scene_transforms,
 };
-pub(super) use document::TimelineFieldEdit;
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) use document::set_project_timeline_field_journaled;
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -344,20 +343,27 @@ pub fn timeline_trim_clip(
     )
 }
 
-/// Append a `[[markers]]` entry to a timeline. Returns the rewrite operation and
-/// the generated marker id.
+/// Append a `[[markers]]` entry of marker type `type_name` (`Signal` or a
+/// registered marker type) to a timeline. The entry carries only the keys the
+/// strict runtime loader reads: the authored `id`, `type` and `time`. Returns the
+/// rewrite operation and the generated marker id.
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_add_marker(
     service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
-    name: &str,
+    type_name: &str,
     time: f64,
 ) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
     let time = timeline_time_value(time, "marker time")?;
+    if type_name.trim().is_empty() {
+        return Err(EditorProjectError::InvalidTimelineEdit(
+            "marker type must not be empty".to_string(),
+        ));
+    }
     let marker_id = timeline_generate_id("marker");
     let inserted = marker_id.clone();
-    let name = name.to_string();
+    let type_name = type_name.to_string();
     let op = edit_timeline_document_journaled(
         service,
         state,
@@ -367,7 +373,7 @@ pub fn timeline_add_marker(
             let markers = timeline_array_of_tables(document.as_table_mut(), "markers")?;
             let mut marker = toml_edit::Table::new();
             marker["id"] = toml_edit::value(inserted);
-            marker["name"] = toml_edit::value(name);
+            marker["type"] = toml_edit::value(type_name);
             marker["time"] = toml_edit::value(time);
             markers.push(marker);
             Ok(())

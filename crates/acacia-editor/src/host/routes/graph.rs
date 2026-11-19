@@ -18,13 +18,7 @@ pub(super) fn dispatch(
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
-        #[cfg(feature = "editor-package-acacia-rendering")]
-        GraphRoute::CreateShaderGraph => session.graph_create_shader_graph_route(request),
-        #[cfg(not(feature = "editor-package-acacia-rendering"))]
-        GraphRoute::CreateShaderGraph => EditorHostResponse::error(
-            EditorHostErrorKind::MissingRoute,
-            "This editor build does not include engine package 'acacia-rendering'.",
-        ),
+        GraphRoute::CreateFromTemplate => session.graph_create_from_template_route(request),
         GraphRoute::Open => session.graph_open_route(request),
         GraphRoute::Reload => session.graph_reload_route(),
         GraphRoute::Close => command_response(session.close_graph_asset(), None),
@@ -48,16 +42,19 @@ pub(super) fn dispatch(
 }
 
 impl EditorSession {
-    #[cfg(feature = "editor-package-acacia-rendering")]
-    fn graph_create_shader_graph_route(
+    fn graph_create_from_template_route(
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
+        let template = match string_arg(request, "template") {
+            Ok(template) => template,
+            Err(response) => return response,
+        };
         let name = match string_arg(request, "name") {
             Ok(name) => name,
             Err(response) => return response,
         };
-        let (result, asset_id) = self.create_shader_graph(&name);
+        let (result, asset_id) = self.create_graph_from_template(&template, &name);
         if result.status == EditorCommandStatus::Failed {
             return command_response(result, None);
         }
@@ -66,7 +63,7 @@ impl EditorSession {
             Ok(None) => {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::HostFailure,
-                    "Shader Graph creation succeeded without opening an editor Graph session.",
+                    "Graph creation succeeded without opening an editor Graph session.",
                 );
             }
             Err(response) => return response,

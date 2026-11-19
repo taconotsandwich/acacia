@@ -121,6 +121,16 @@ pub fn read_project_asset_bytes(
     Ok(std::fs::read(source_file)?)
 }
 
+/// The revision of the source file `asset_id` was imported from, in the
+/// project at `project_dir`: the digest of its bytes. An edit made against a
+/// revision is refused once the file holds another.
+pub fn project_asset_source_revision(
+    project_dir: &Path,
+    asset_id: &str,
+) -> Result<acacia_asset::Sha256Digest, EditorProjectError> {
+    read_project_asset_bytes(project_dir, asset_id).map(|bytes| acacia_asset::hash_bytes(&bytes))
+}
+
 /// Write `bytes` as the whole of the project file at `path` (under `assets/`)
 /// and import it, as one undo step labelled `label`. Returns the journal entry
 /// and the imported asset's id.
@@ -188,7 +198,7 @@ pub fn write_project_asset_bytes_journaled(
                 file: file.clone(),
                 reimport_file: file,
                 asset_id,
-                before_bytes,
+                before_bytes: Some(before_bytes),
                 after_bytes: bytes.to_vec(),
             }],
         ),

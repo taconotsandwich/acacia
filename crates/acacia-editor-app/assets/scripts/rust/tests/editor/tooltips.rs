@@ -235,6 +235,7 @@ fn inspector_chevrons_and_fields_say_what_they_do() {
                 "mode",
                 FieldType::Enum {
                     variants: vec!["One".into(), "Two".into()],
+                    values: Vec::new(),
                 },
             ),
         ] {

@@ -117,8 +117,8 @@ impl<T: 'static> EditorGui<T> {
     /// embeds.
     pub fn load(&self, path: &str) -> Result<(), String> {
         self.owner.check()?;
-        if !crate::package_assets::is_relative_path(path)
-            && crate::package_assets::package_path(path).is_none()
+        if !is_project_relative(path)
+            && acacia_script_manifest::editor::package_asset_path(path).is_none()
         {
             return Err(
                 "Editor UI documents must use a project-relative path or package://<package>/<path>, separated by '/'".into(),
@@ -319,4 +319,13 @@ pub(crate) fn actions(bytes: &[u8]) -> Result<(u64, Vec<UiAction<'_>>), String> 
         .map(|event| UiAction { event, message })
         .collect();
     Ok((batch.next_cursor.get(), events))
+}
+
+/// A project-relative path: '/'-separated, with no empty, `.` or `..`
+/// segment.
+fn is_project_relative(path: &str) -> bool {
+    !path.trim().is_empty()
+        && !path.starts_with('/')
+        && !path.contains('\\')
+        && !path.split('/').any(|part| matches!(part, "" | "." | ".."))
 }

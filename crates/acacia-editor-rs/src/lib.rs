@@ -57,6 +57,10 @@ mod tool;
 mod viewport;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::{asset_postprocessor, build_processor, editor_tool};
+#[cfg(feature = "graph")]
+mod graph_schemas;
+#[cfg(feature = "graph")]
+pub use acacia_script_rs::editor::graph_schema;
 pub use context::{EditorContext, EditorEvent, EditorEventKind, EditorEvents};
 pub use serde_json::{Value, json};
 #[cfg(feature = "plugin")]
@@ -92,7 +96,8 @@ mod linked;
 #[cfg(feature = "plugin")]
 pub use linked::LinkedEditorSession;
 mod linked_editors;
-pub use linked_editors::{LinkedEditors, PACKAGE_SCHEME};
+pub use acacia_script_manifest::editor::PACKAGE_SCHEME;
+pub use linked_editors::LinkedEditors;
 #[cfg(feature = "plugin")]
 mod package_assets;
 #[cfg(feature = "plugin")]
@@ -104,6 +109,8 @@ pub mod __private {
     pub use crate::assets::run_asset_postprocessor;
     #[cfg(feature = "plugin")]
     pub use crate::build::{run_postprocessor, run_preprocessor};
+    #[cfg(feature = "graph")]
+    pub use crate::graph_schemas::{EDITOR_GRAPH_SCHEMAS, GraphSchemaFactory};
     #[cfg(feature = "plugin")]
     pub use crate::gui::Surface;
     #[cfg(feature = "plugin")]

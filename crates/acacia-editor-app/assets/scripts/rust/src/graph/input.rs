@@ -85,6 +85,20 @@ impl Input {
         }
     }
 
+    /// Whether this click lands on the last, near it in time and place. One that
+    /// does not starts the count over.
+    pub(super) fn second_click(&mut self, now: f64, point: [f32; 2]) -> bool {
+        let double = self.last_click.take().is_some_and(|(previous, origin)| {
+            now - previous <= 0.35
+                && (point[0] - origin[0]).abs() <= 4.0
+                && (point[1] - origin[1]).abs() <= 4.0
+        });
+        if !double {
+            self.last_click = Some((now, point));
+        }
+        double
+    }
+
     fn release_focus(&mut self, session: &SessionHandle) -> bool {
         let Some(focus) = self.focus.take() else {
             return false;
@@ -192,7 +206,12 @@ impl Graph {
             }
             return Some(result);
         }
-        if let Some(result) = self.menus.handle(event, session, self.bounds) {
+        if let Some(result) = self
+            .menus
+            .handle(event, session, self.bounds)
+            .or_else(|| self.handle_list(event, session))
+            .or_else(|| self.handle_region(event, session))
+        {
             return Some(result);
         }
         let canvas_control = matches!(
@@ -300,21 +319,8 @@ impl Graph {
             let blank = session.with_services(move |services| {
                 services.graph_surface().hit_at(surface).kind.is_empty()
             })?;
-            if blank {
-                let double = self
-                    .input
-                    .last_click
-                    .take()
-                    .is_some_and(|(previous, origin)| {
-                        now - previous <= 0.35
-                            && (point[0] - origin[0]).abs() <= 4.0
-                            && (point[1] - origin[1]).abs() <= 4.0
-                    });
-                if double {
-                    self.menus.open_create(session, point);
-                } else {
-                    self.input.last_click = Some((now, point));
-                }
+            if blank && self.input.second_click(now, point) {
+                self.menus.open_create(session, point);
             }
             return Some(Ok(()));
         }
@@ -358,9 +364,11 @@ impl Graph {
                     viewport: [self.bounds[2], self.bounds[3]],
                 },
                 UiPointerButton::Primary => match event.item_text_key() {
-                    Some(key) if id == "graph-node" => {
-                        GraphPress::Node(key.strip_prefix("node:")?.into())
-                    }
+                    // An edge's card wears the node's button and presses as the
+                    // canvas does, which finds the edge under it.
+                    Some(key) if id == "graph-node" => key
+                        .strip_prefix("node:")
+                        .map_or(GraphPress::Canvas, |node| GraphPress::Node(node.into())),
                     Some(key) if id == "graph-port" => {
                         GraphPress::Port(key.strip_prefix("port:")?.into())
                     }
@@ -436,7 +444,11 @@ impl Graph {
             if end.context_menu {
                 self.menus.open_context(session, point);
             }
-            Some(end.command.map_or(Ok(()), crate::actions::result))
+            let result = end.command.map_or(Ok(()), crate::actions::result);
+            Some(match end.node_click {
+                Some(node) if result.is_ok() => self.node_clicked(node, point, now, session),
+                _ => result,
+            })
         } else {
             self.input.gesture = gesture;
             None

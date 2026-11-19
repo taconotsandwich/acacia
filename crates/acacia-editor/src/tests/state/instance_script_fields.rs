@@ -59,6 +59,7 @@ pub(crate) fn instance_state_for_script(
             "mode",
             FieldType::Enum {
                 variants: vec!["Idle".to_string(), "Run".to_string()],
+                values: Vec::new(),
             },
             "Idle",
         ),

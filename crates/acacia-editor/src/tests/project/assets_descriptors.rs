@@ -56,7 +56,8 @@ fn parses_script_field_descriptors_keyed_by_full_name() {
     assert_eq!(
         fields[1].ty,
         FieldType::Enum {
-            variants: vec!["Idle".to_string(), "Run".to_string()]
+            variants: vec!["Idle".to_string(), "Run".to_string()],
+            values: Vec::new(),
         }
     );
     let FieldType::Reference { contract } = &fields[2].ty else {

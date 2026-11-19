@@ -172,6 +172,7 @@ fn mapped_structured_failure_has_one_diagnostic_and_no_console_duplicate() {
         EditorDiagnosticScope::Asset {
             asset_id: asset_id.to_string(),
             asset_path: "assets/changed.test".to_string(),
+            field: None,
         }
     );
     assert_eq!(

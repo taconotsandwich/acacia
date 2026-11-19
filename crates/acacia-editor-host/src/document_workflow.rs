@@ -4,7 +4,7 @@ use acacia_editor::project_capabilities::render_authoring_capabilities_for_proje
 use acacia_editor::project_paths::project_relative_path;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-    EditorSession,
+    EditorSession, PreviewOwnerId, UnsavedPreview,
 };
 use acacia_editor::state::{ConsoleEntry, NodeDimension};
 
@@ -30,6 +30,7 @@ pub enum DocumentRequest {
     #[default]
     None,
     SaveChanges(DocumentIntent),
+    ApplyPreview(UnsavedPreview),
     ChooseWorld,
     Quit,
 }
@@ -44,6 +45,7 @@ pub struct DocumentUpdate {
 #[derive(Default)]
 pub struct DocumentWorkflow {
     pending: Option<DocumentIntent>,
+    pending_preview: Option<PreviewOwnerId>,
     choosing_world: bool,
 }
 
@@ -52,6 +54,14 @@ impl DocumentWorkflow {
         // A second window cannot replace an unanswered prompt or file selection.
         if self.pending.is_some() || self.choosing_world {
             return DocumentUpdate::default();
+        }
+        if let Some(unsaved) = session.unsaved_preview() {
+            self.pending = Some(intent);
+            self.pending_preview = Some(unsaved.owner);
+            return DocumentUpdate {
+                request: DocumentRequest::ApplyPreview(unsaved),
+                ..Default::default()
+            };
         }
         if session.snapshot().is_world_dirty {
             self.pending = Some(intent);
@@ -72,6 +82,22 @@ impl DocumentWorkflow {
         let Some(intent) = self.pending.take() else {
             return DocumentUpdate::default();
         };
+        if let Some(owner) = self.pending_preview.take() {
+            let result = match decision {
+                SaveDecision::Cancel => return DocumentUpdate::default(),
+                SaveDecision::Save => session.apply_preview(owner),
+                SaveDecision::Discard => session.close_preview(owner),
+            };
+            // The answer settled this preview only: another, or the world
+            // itself, may still need one before the intent can go ahead.
+            let mut update = if result.status == EditorCommandStatus::Failed {
+                DocumentUpdate::default()
+            } else {
+                self.begin(session, intent)
+            };
+            update.commands.insert(0, result);
+            return update;
+        }
         match decision {
             SaveDecision::Cancel => DocumentUpdate::default(),
             SaveDecision::Discard => self.proceed(session, intent),

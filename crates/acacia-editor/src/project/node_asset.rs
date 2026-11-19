@@ -137,7 +137,7 @@ pub fn edit_node_asset_node_field_journaled(
             file: source_file.clone(),
             reimport_file: source_file,
             asset_id: id,
-            before_bytes,
+            before_bytes: Some(before_bytes),
             after_bytes,
         }],
     })

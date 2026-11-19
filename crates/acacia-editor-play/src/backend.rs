@@ -1,8 +1,9 @@
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputDiff,
-    PlayInputQuery, PlayInputState, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput,
-    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
-    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams,
+    NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputDiff, PlayInputQuery, PlayInputState,
+    PlayProgress, PlayRunMode, PlaySessionId, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot,
+    PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
+    SharedFrameSlots,
 };
 use acacia_node::{NodeData, NodeFile};
 use std::path::Path;
@@ -251,6 +252,19 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// one. A loop that ticks this backend paces itself by it.
     fn target_frame_rate(&self) -> Option<u32> {
         None
+    }
+
+    /// The session running now, which an inspection request must name: a fresh
+    /// id from every `enter`, and `None` while no session runs.
+    fn inspection_session(&self) -> Option<PlaySessionId> {
+        None
+    }
+
+    /// Capture what `request` asks of the session running now. A request that
+    /// cannot be met is answered [`InspectionUnavailable`], never left open.
+    fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
+        let _ = request;
+        Err(InspectionUnavailable::Unsupported)
     }
 
     /// Whether a play session is currently active.

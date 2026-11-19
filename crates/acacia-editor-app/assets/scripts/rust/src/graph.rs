@@ -9,10 +9,12 @@ use crate::{collection_elements::CollectionElements, elements::Elements};
 
 mod commands;
 mod editing;
+mod fields;
 mod geometry;
 mod input;
 mod menus;
 mod presentation;
+mod regions;
 mod rows;
 mod sliders;
 
@@ -38,7 +40,8 @@ impl Graph {
         if self.menus.current != Some(popup) {
             return None;
         }
-        (popup == "graph-context").then(|| self.menus.context_menu(self.clipboard))
+        let nested = self.panel.as_ref().is_some_and(regions::nested);
+        (popup == "graph-context").then(|| self.menus.context_menu(self.clipboard, nested))
     }
 
     pub(crate) fn native_menu_position(&self) -> [f64; 2] {

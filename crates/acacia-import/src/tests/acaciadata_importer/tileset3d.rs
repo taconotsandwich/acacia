@@ -164,12 +164,14 @@ fn tileset3d_source_rejects_a_part_without_a_mesh() {
         BTreeMap::from([(tileset_key, tileset_id)]),
     )
     .unwrap();
-    let error = AcaciaDataImporter::default()
-        .analyze(&analyze)
-        .unwrap_err()
-        .to_string();
+    let error = AcaciaDataImporter::default().analyze(&analyze).unwrap_err();
+    assert_eq!(
+        error.import_field(),
+        Some("tiles[0].parts[0].mesh"),
+        "{error}"
+    );
     assert!(
-        error.contains("tileset tile 0 part 0 requires a nonempty string `mesh`"),
+        error.to_string().contains("nonempty asset reference"),
         "{error}"
     );
 }

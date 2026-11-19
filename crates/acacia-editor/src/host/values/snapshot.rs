@@ -233,6 +233,7 @@ fn diagnostic_value(diagnostic: EditorDiagnostic) -> EditorHostValue {
         EditorDiagnosticScope::Asset {
             asset_id,
             asset_path,
+            ..
         } => (
             String::new(),
             String::new(),

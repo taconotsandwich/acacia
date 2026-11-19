@@ -82,7 +82,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     EditorCommandResult::succeeded(format!("{label}."), "timeline", refresh_hints)
                 } else {
                     EditorCommandResult::no_op(
@@ -209,16 +209,22 @@ impl EditorSession {
         self.commit_timeline_edit(outcome, "Trim timeline clip failed")
     }
 
-    /// Add a marker to the timeline.
+    /// Add a marker of type `type_name` to the timeline.
     pub fn timeline_add_marker(
         &mut self,
         asset_id: &str,
-        name: &str,
+        type_name: &str,
         time: f64,
     ) -> EditorCommandResult {
         let outcome = self.project_import_service().and_then(|service| {
-            project::timeline_add_marker(&service, &mut self.workspace.state, asset_id, name, time)
-                .map(|(op, _)| op)
+            project::timeline_add_marker(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                type_name,
+                time,
+            )
+            .map(|(op, _)| op)
         });
         self.commit_timeline_edit(outcome, "Add timeline marker failed")
     }

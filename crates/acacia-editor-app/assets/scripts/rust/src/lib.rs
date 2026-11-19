@@ -38,6 +38,7 @@ mod graph;
 mod hierarchy;
 mod inspector;
 mod key_claims;
+mod list_field;
 pub mod managed_windows;
 mod menus;
 mod modal;
@@ -47,6 +48,7 @@ pub mod platform;
 mod presentation;
 pub mod profiler;
 mod projects;
+mod reference_field;
 mod rename;
 mod shell_commands;
 mod shell_dock;
@@ -355,6 +357,11 @@ impl Update for EditorShell {
                 viewport_result.or_else(|| viewport::toolbar::handle(event, &session))
             {
                 self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
+            }
+            if let Some((field, anchor)) = self.graph.reference_field(event) {
+                self.inspector.open_reference(field, anchor);
                 changed = true;
                 continue;
             }

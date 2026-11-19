@@ -32,6 +32,8 @@ mod architecture;
 mod asset_history;
 mod camera_asset_fields;
 mod camera_renderers;
+#[path = "data_collections.rs"]
+mod data_collections;
 #[path = "editing.rs"]
 mod editing;
 #[path = "extensions.rs"]
@@ -52,12 +54,16 @@ mod play;
 mod play_frames;
 #[path = "play_history.rs"]
 mod play_history;
+#[path = "play_inspection.rs"]
+mod play_inspection;
 #[path = "play_node_actions.rs"]
 mod play_node_actions;
 #[path = "play_world.rs"]
 mod play_world;
 #[path = "presets.rs"]
 mod presets;
+#[path = "preview_sessions.rs"]
+mod preview_sessions;
 #[path = "project_context.rs"]
 mod project_context;
 #[path = "project_import_service.rs"]

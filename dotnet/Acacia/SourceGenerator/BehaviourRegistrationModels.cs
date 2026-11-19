@@ -4,6 +4,20 @@ using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
 {
+    internal sealed class EnumMemberInfo
+    {
+        public string Name { get; }
+
+        /// <summary>The member's constant as a JSON value, for the descriptor manifest.</summary>
+        public string ValueJson { get; }
+
+        public EnumMemberInfo(string name, string valueJson)
+        {
+            Name = name;
+            ValueJson = valueJson;
+        }
+    }
+
     internal sealed class FixedNativeFieldInfo
     {
         public string Name { get; }
@@ -89,10 +103,10 @@ namespace Acacia.SourceGenerator
         public string? ElementEnumUnderlyingType { get; }
         public string? KeyEnumUnderlyingType { get; }
         public string? ValueEnumUnderlyingType { get; }
-        public IReadOnlyList<string> EnumVariants { get; }
-        public IReadOnlyList<string> ElementEnumVariants { get; }
-        public IReadOnlyList<string> KeyEnumVariants { get; }
-        public IReadOnlyList<string> ValueEnumVariants { get; }
+        public IReadOnlyList<EnumMemberInfo> EnumVariants { get; }
+        public IReadOnlyList<EnumMemberInfo> ElementEnumVariants { get; }
+        public IReadOnlyList<EnumMemberInfo> KeyEnumVariants { get; }
+        public IReadOnlyList<EnumMemberInfo> ValueEnumVariants { get; }
         /// <summary>
         /// For [Serializable] types, the recursively classified sub-fields.
         /// Null for non-serializable categories.
@@ -130,10 +144,10 @@ namespace Acacia.SourceGenerator
             string? elementEnumUnderlyingType = null,
             string? keyEnumUnderlyingType = null,
             string? valueEnumUnderlyingType = null,
-            List<string>? enumVariants = null,
-            List<string>? elementEnumVariants = null,
-            List<string>? keyEnumVariants = null,
-            List<string>? valueEnumVariants = null,
+            List<EnumMemberInfo>? enumVariants = null,
+            List<EnumMemberInfo>? elementEnumVariants = null,
+            List<EnumMemberInfo>? keyEnumVariants = null,
+            List<EnumMemberInfo>? valueEnumVariants = null,
             List<SerializableFieldInfo>? subFields = null,
             List<SerializableFieldInfo>? elementSubFields = null,
             List<SerializableFieldInfo>? keySubFields = null,
@@ -161,10 +175,10 @@ namespace Acacia.SourceGenerator
             ElementEnumUnderlyingType = elementEnumUnderlyingType;
             KeyEnumUnderlyingType = keyEnumUnderlyingType;
             ValueEnumUnderlyingType = valueEnumUnderlyingType;
-            EnumVariants = enumVariants ?? new List<string>();
-            ElementEnumVariants = elementEnumVariants ?? new List<string>();
-            KeyEnumVariants = keyEnumVariants ?? new List<string>();
-            ValueEnumVariants = valueEnumVariants ?? new List<string>();
+            EnumVariants = enumVariants ?? new List<EnumMemberInfo>();
+            ElementEnumVariants = elementEnumVariants ?? new List<EnumMemberInfo>();
+            KeyEnumVariants = keyEnumVariants ?? new List<EnumMemberInfo>();
+            ValueEnumVariants = valueEnumVariants ?? new List<EnumMemberInfo>();
             SubFields = subFields;
             ElementSubFields = elementSubFields;
             KeySubFields = keySubFields;

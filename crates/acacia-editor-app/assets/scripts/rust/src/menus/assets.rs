@@ -6,17 +6,17 @@ use acacia_window::{WindowMenu, WindowMenuEntry as Entry};
 /// data asset hint's.
 pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilities) -> WindowMenu {
     let mut create = vec![item("asset:folder", "New Folder", true, None, true)];
-    for (enabled, key, label) in [
-        (capabilities.can_create_material, "material", "New Material"),
-        (
-            capabilities.can_create_shader_graph,
-            "shader-graph",
-            "New Shader Graph",
-        ),
-    ] {
-        if enabled {
-            create.push(item(&format!("asset:{key}"), label, true, None, true));
-        }
+    if capabilities.can_create_material {
+        create.push(item("asset:material", "New Material", true, None, true));
+    }
+    for template in &snapshot.graph_templates {
+        create.push(item(
+            &format!("asset:graph:{}", template.key),
+            &format!("New {}", template.label),
+            true,
+            None,
+            true,
+        ));
     }
     let mut data: Vec<_> = snapshot
         .data_asset_types

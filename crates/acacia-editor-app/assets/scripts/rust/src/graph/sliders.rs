@@ -82,7 +82,7 @@ impl Sliders {
                     let projection =
                         acacia_editor_host::graph_surface::project_graph_snapshot(graph).ok()?;
                     let row = projection.properties.iter().find(|row| {
-                        row.node.to_string() == active.target.node
+                        row.owner_id() == active.target.owner
                             && row.property == active.target.property
                             && row.control_kind == "slider"
                     })?;
@@ -136,20 +136,18 @@ impl Sliders {
             {
                 return Some(Ok(()));
             }
-            let (node, property) = key.strip_prefix("property:")?.split_once(':')?;
+            let (owner, property) = key.strip_prefix("property:")?.split_once(':')?;
             let projection =
                 acacia_editor_host::graph_surface::project_graph_snapshot(graph).ok()?;
             let row = projection.properties.iter().find(|row| {
-                row.node.to_string() == node
-                    && row.property == property
-                    && row.control_kind == "slider"
+                row.owner_id() == owner && row.property == property && row.control_kind == "slider"
             })?;
             self.active = Some(Active {
                 key: key.into(),
                 target: Target {
                     asset: graph.asset_id,
                     revision: graph.revision,
-                    node: node.into(),
+                    owner: owner.into(),
                     property: property.into(),
                     component: -1,
                 },

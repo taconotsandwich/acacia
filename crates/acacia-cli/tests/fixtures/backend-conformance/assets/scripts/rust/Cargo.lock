@@ -256,6 +256,7 @@ name = "acacia-script-rs-derive"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-script-manifest",
  "proc-macro2",
  "quote",
  "syn 3.0.9",

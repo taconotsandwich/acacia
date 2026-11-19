@@ -1,8 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_api_desc::DescriptorKey;
-#[cfg(feature = "editor-package-acacia-rendering")]
-use acacia_graph::GraphPort;
 use acacia_graph::{
     CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint, GraphNode,
     GraphTransaction, GraphTransactionError, GraphValue, NodeId, PortCapacity, PortDirection,
@@ -10,7 +8,8 @@ use acacia_graph::{
 };
 
 use super::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewSubject,
+    project,
 };
 use crate::EditorHistoryReplay;
 use crate::graph_authoring::{
@@ -21,12 +20,20 @@ use crate::state::AssetLifecycleState;
 
 #[path = "graphs/connections.rs"]
 mod connections;
+#[path = "graphs/edges.rs"]
+mod edges;
 #[path = "graphs/editing.rs"]
 mod editing;
 #[path = "graphs/lifecycle.rs"]
 mod lifecycle;
+#[path = "graphs/lists.rs"]
+mod lists;
 #[path = "graphs/nodes.rs"]
 mod nodes;
+#[path = "graphs/regions.rs"]
+mod regions;
+#[path = "graphs/schemas.rs"]
+mod schemas;
 #[path = "graphs/view.rs"]
 mod view;
 
@@ -37,10 +44,13 @@ const GRAPH_REFRESH_HINTS: &[EditorRefreshHint] = &[
     EditorRefreshHint::History,
 ];
 
+pub use schemas::{GraphConnectionProposal, GraphSchemaHooks};
+
 #[derive(Debug, Default)]
 pub(super) struct GraphDomain {
     session: Option<GraphEditorSession>,
     clipboard: Option<acacia_graph::GraphFragment>,
+    schemas: schemas::GraphSchemas,
 }
 
 #[cfg(test)]

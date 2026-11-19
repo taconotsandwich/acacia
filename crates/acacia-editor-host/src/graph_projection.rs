@@ -9,22 +9,32 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+#[cfg(test)]
+use acacia_graph::GraphValue;
 use acacia_graph::{
-    DescriptorKey, EdgeId, GraphDocument, GraphElementId, GraphNode, GraphValue, GroupId, NodeId,
+    DescriptorKey, EdgeId, GraphDocument, GraphElementId, GraphNode, GraphSchema, GroupId, NodeId,
     NoteId, PortDirection, PortId,
 };
 
 mod bounds;
 mod interaction;
+mod properties;
+mod wires;
 
 pub use bounds::{MinimapTransform, graph_bounds, minimap_fit_region, minimap_transform};
 pub use interaction::{
     GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap,
-    graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_segment,
-    rank_graph_create_options,
+    graph_drag_snap, graph_elements_in_rect, graph_hit_at, rank_graph_create_options,
 };
 #[cfg(test)]
 use interaction::{cubic_point, graph_wire_at};
+pub(crate) use interaction::{graph_edge_panel_at, graph_node_at};
+pub use properties::list_element;
+#[cfg(test)]
+use properties::{classify_property_row, component_values, property_panel_top};
+use properties::{node_property_rows, property_row_count};
+use wires::WireViews;
+pub use wires::graph_wire_segment;
 
 const NODE_WIDTH: f32 = 216.0;
 const NODE_HEADER_HEIGHT: f32 = 28.0;
@@ -91,11 +101,25 @@ pub struct GraphWireProjection {
     pub id: EdgeId,
     pub path: String,
     pub(crate) start: [f32; 2],
+    pub(crate) control_a: [f32; 2],
+    pub(crate) control_b: [f32; 2],
     pub(crate) end: [f32; 2],
     pub selected: bool,
     /// Inherited from the source (output) port so a wire reads as the data type
     /// it carries.
     pub tint: [u8; 3],
+}
+
+/// The card a selected edge's property fields stand on, beside its wire.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GraphEdgePanelProjection {
+    pub id: EdgeId,
+    pub title: String,
+    pub kind: String,
+    pub rect: GraphRect,
+    /// Half-open range of this card's rows in the flat `properties` vector.
+    pub prop_start: usize,
+    pub prop_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -115,14 +139,14 @@ pub struct GraphNoteProjection {
     pub selected: bool,
 }
 
-/// Flat data model for one node property row. Rows do not nest, so -- exactly
-/// like `GraphPortProjection` -- every row carries its own absolute
-/// surface-space geometry instead of hanging off its node. `classify_property_row`
+/// Flat data model for one property row of a node or edge. Rows do not nest, so --
+/// exactly like `GraphPortProjection` -- every row carries its own absolute
+/// surface-space geometry instead of hanging off its owner. `classify_property_row`
 /// derives the control kind and value text so the native field controls render and
 /// the by-text setters parse the value strings back.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphPropertyProjection {
-    pub node: NodeId,
+    pub owner: GraphElementId,
     /// Descriptor key of the property and the commit callback's target.
     pub property: String,
     pub label: String,
@@ -131,11 +155,16 @@ pub struct GraphPropertyProjection {
     pub x: f32,
     pub y: f32,
     pub width: f32,
-    /// "text" | "slider" | "bool" | "enum" | "vector" | "color".
+    /// "text" | "slider" | "bool" | "enum" | "vector" | "color" | "asset" | "list".
     pub control_kind: &'static str,
-    /// Whole-value text for text/slider; the current enum label for enum; empty
+    /// Whole-value text for text/slider; the current enum label for enum; the
+    /// asset id for asset, empty when unset; the element count for list; empty
     /// for bool/vector/color (whose state rides `checked`/the channel texts).
     pub value: String,
+    /// The asset kind an "asset" row offers, empty for any.
+    pub asset_kind: String,
+    /// The element's index on a list element's row, -1 on any other row.
+    pub list_index: i32,
     pub checked: bool,
     /// 0 for scalars; 2/3/4 for a vector; 4 for a color's channels.
     pub component_count: i32,
@@ -147,6 +176,13 @@ pub struct GraphPropertyProjection {
     /// unless the row is a color. Clamped and rounded by `swatch_rgba`.
     pub swatch: [u8; 4],
     pub is_color: bool,
+}
+
+impl GraphPropertyProjection {
+    /// The id the by-text setters and an item's key name the row's owner by.
+    pub fn owner_id(&self) -> String {
+        self.owner.uuid().to_string()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -163,20 +199,30 @@ pub struct GraphProjection {
     pub notes: Vec<GraphNoteProjection>,
     /// Flat property rows across every node, ordered ascending by node id then by
     /// property index (nodes are id-sorted and each node's map iterates in key
-    /// order), matching the ordering the other row vectors use.
+    /// order), matching the ordering the other row vectors use. The rows of
+    /// `edge_panels` follow them.
     pub properties: Vec<GraphPropertyProjection>,
+    pub edge_panels: Vec<GraphEdgePanelProjection>,
 }
 
+/// Projects a Graph, showing the property fields its domain's schema declares
+/// when it has one.
 #[derive(Default)]
-pub struct GraphProjector {}
+pub struct GraphProjector<'a> {
+    schema: Option<&'a GraphSchema>,
+}
 
-impl GraphProjector {
+impl<'a> GraphProjector<'a> {
+    pub fn new(schema: Option<&'a GraphSchema>) -> Self {
+        Self { schema }
+    }
+
     pub fn project(
         &self,
         graph: &GraphDocument,
         selected: &HashSet<GraphElementId>,
     ) -> Result<GraphProjection, String> {
-        let bounds = graph_bounds(graph);
+        let bounds = graph_bounds(graph, self.schema);
         let origin = [GRAPH_MARGIN - bounds.x, GRAPH_MARGIN - bounds.y];
         self.project_at_origin(graph, selected, origin)
     }
@@ -187,7 +233,7 @@ impl GraphProjector {
         selected: &HashSet<GraphElementId>,
         origin: [f32; 2],
     ) -> Result<GraphProjection, String> {
-        let bounds = graph_bounds(graph);
+        let bounds = graph_bounds(graph, self.schema);
         let surface_width = (bounds.width + GRAPH_MARGIN * 2.0)
             .clamp(MIN_SURFACE_WIDTH, MAX_SURFACE_EXTENT)
             .ceil() as u32;
@@ -217,7 +263,7 @@ impl GraphProjector {
         let mut property_views = Vec::new();
 
         for node in nodes {
-            let layout = node_layout(node, origin);
+            let layout = node_layout(node, origin, self.schema);
             let node_selected = selected.contains(&GraphElementId::Node(node.id));
             element_rects.insert(GraphElementId::Node(node.id), layout);
             // Record where this node's rows begin, then collect them, so the node
@@ -234,11 +280,11 @@ impl GraphProjector {
             );
             let port_count = port_views.len() - port_start;
             let prop_start = property_views.len();
-            property_views.extend(node_property_rows(node, layout));
+            property_views.extend(node_property_rows(node, layout, self.schema));
             let prop_count = property_views.len() - prop_start;
             node_views.push(GraphNodeProjection {
                 id: node.id,
-                title: descriptor_label(&node.kind.key).to_string(),
+                title: node_title(graph, node),
                 kind: node.kind.key.to_string(),
                 rect: layout,
                 selected: node_selected,
@@ -300,33 +346,16 @@ impl GraphProjector {
             .iter()
             .map(|port| (port.id, port.tint))
             .collect::<HashMap<PortId, [u8; 3]>>();
-        let mut wire_views = Vec::with_capacity(graph.edges.len());
         let mut edges = graph.edges.iter().collect::<Vec<_>>();
         edges.sort_by_key(|edge| edge.id);
-        for edge in edges {
-            if let (Some(from), Some(to)) = (edge.from.port, edge.to.port)
-                && let (Some(start), Some(end)) = (port_anchors.get(&from), port_anchors.get(&to))
-            {
-                let path = graph_wire_segment(*start, *end);
-                wire_views.push(GraphWireProjection {
-                    id: edge.id,
-                    path,
-                    start: *start,
-                    end: *end,
-                    selected: selected.contains(&GraphElementId::Edge(edge.id)),
-                    tint: port_tints.get(&from).copied().unwrap_or(TINT_PALETTE[0]),
-                });
-                element_rects.insert(
-                    GraphElementId::Edge(edge.id),
-                    GraphRect {
-                        x: start[0].min(end[0]),
-                        y: start[1].min(end[1]),
-                        width: (start[0] - end[0]).abs(),
-                        height: (start[1] - end[1]).abs(),
-                    },
-                );
-            }
+        let (wire_views, edge_panels) = WireViews {
+            edges,
+            selected,
+            port_anchors: &port_anchors,
+            port_tints: &port_tints,
+            schema: self.schema,
         }
+        .project(&mut element_rects, &mut property_views);
 
         Ok(GraphProjection {
             surface_size: [surface_width, surface_height],
@@ -339,161 +368,31 @@ impl GraphProjector {
             groups: group_views,
             notes: note_views,
             properties: property_views,
+            edge_panels,
         })
     }
 }
 
-fn component_layout(value: &GraphValue) -> Option<(&'static [&'static str], bool)> {
-    match value {
-        GraphValue::Vec2(_) => Some((&["x", "y"], false)),
-        GraphValue::Vec3(_) => Some((&["x", "y", "z"], false)),
-        GraphValue::Vec4(_) => Some((&["x", "y", "z", "w"], false)),
-        GraphValue::Rect(_) => Some((&["x", "y", "w", "h"], false)),
-        GraphValue::Color(_) => Some((&["r", "g", "b", "a"], true)),
-        _ => None,
+/// A node reads by its kind and, when it stands among ordered children, its rank.
+fn node_title(graph: &GraphDocument, node: &GraphNode) -> String {
+    let label = descriptor_label(&node.kind.key);
+    let rank = node.order.and_then(|_| {
+        graph
+            .children(node.parent)
+            .iter()
+            .position(|child| child.id == node.id)
+    });
+    match rank {
+        Some(rank) => format!("{}. {label}", rank + 1),
+        None => label.to_string(),
     }
 }
 
-/// The current components of a multi-component value as a slice, or `None` for
-/// value kinds without editable components.
-fn component_values(value: &GraphValue) -> Option<&[f64]> {
-    match value {
-        GraphValue::Vec2(value) => Some(&value[..]),
-        GraphValue::Vec3(value) => Some(&value[..]),
-        GraphValue::Vec4(value) | GraphValue::Color(value) | GraphValue::Rect(value) => {
-            Some(&value[..])
-        }
-        _ => None,
-    }
-}
-
-/// Quantize a `[f64; 4]` color (0..1 per channel) into straight `[r, g, b, a]`
-/// bytes for the property row's display-only swatch. Out-of-range channels clamp.
-fn swatch_rgba(color: &[f64; 4]) -> [u8; 4] {
-    let channel = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
-    [
-        channel(color[0]),
-        channel(color[1]),
-        channel(color[2]),
-        channel(color[3]),
-    ]
-}
-
-/// Vertical offset (from the node's top) at which the property panel begins. It
-/// clears the taller of the input/output port stacks so property rows never
-/// overlap ports.
-fn property_panel_top(node: &GraphNode) -> f32 {
-    let inputs = node
-        .ports
-        .iter()
-        .filter(|port| port.direction == PortDirection::Input)
-        .count();
-    let outputs = node
-        .ports
-        .iter()
-        .filter(|port| port.direction == PortDirection::Output)
-        .count();
-    let port_rows = inputs.max(outputs).max(1) as f32;
-    NODE_HEADER_HEIGHT + 18.0 + port_rows * PORT_ROW_HEIGHT
-}
-
-/// Flat property rows for one node, in stable property-map order (its `BTreeMap`
-/// iterates ascending by descriptor key). Geometry is absolute surface space: the
-/// row insets the node rect by 8px on each side and steps down by
-/// `PROPERTY_ROW_HEIGHT` below `property_panel_top`. Pure and unit-testable; the
-/// push side merely copies fields onto `GraphPropertyRow`.
-fn node_property_rows(node: &GraphNode, layout: GraphRect) -> Vec<GraphPropertyProjection> {
-    let top = property_panel_top(node);
-    let x = layout.x + 8.0;
-    let width = layout.width - 16.0;
-    node.properties
-        .iter()
-        .enumerate()
-        .map(|(index, (key, value))| {
-            let y = layout.y + top + index as f32 * PROPERTY_ROW_HEIGHT;
-            classify_property_row(node.id, key, value, x, y, width)
-        })
-        .collect()
-}
-
-/// Classify one property into its native control row:
-/// `Bool` -> "bool" (state on `checked`); a `0..=1` `F64` -> "slider" and any other
-/// `F64` -> "text" (the `(0.0..=1.0).contains` slider predicate); `Enum` ->
-/// "enum" carrying the current option's short label; the `component_layout` kinds
-/// (Vec2/3/4, Rect, Color) -> "vector" or, for Color, "color" with a swatch and
-/// four channel texts; every other value -> "text". Value/channel texts come from
-/// `graph_value_text`/`f64::to_string` so the by-text setters parse them back.
-fn classify_property_row(
-    node: NodeId,
-    key: &DescriptorKey,
-    value: &GraphValue,
-    x: f32,
-    y: f32,
-    width: f32,
-) -> GraphPropertyProjection {
-    let mut row = GraphPropertyProjection {
-        node,
-        property: key.as_str().to_string(),
-        label: descriptor_label(key).to_string(),
-        x,
-        y,
-        width,
-        control_kind: "text",
-        value: String::new(),
-        checked: false,
-        component_count: 0,
-        value_x: String::new(),
-        value_y: String::new(),
-        value_z: String::new(),
-        value_w: String::new(),
-        swatch: [0, 0, 0, 0],
-        is_color: false,
-    };
-    match value {
-        GraphValue::Bool(checked) => {
-            row.control_kind = "bool";
-            row.checked = *checked;
-        }
-        GraphValue::F64(scalar) if (0.0..=1.0).contains(scalar) => {
-            row.control_kind = "slider";
-            row.value = graph_value_text(value);
-        }
-        GraphValue::Enum(current) => {
-            row.control_kind = "enum";
-            row.value = descriptor_label(current).to_string();
-        }
-        _ if component_layout(value).is_some() => {
-            let (labels, is_color) = component_layout(value).unwrap();
-            row.control_kind = if is_color { "color" } else { "vector" };
-            row.component_count = labels.len() as i32;
-            row.is_color = is_color;
-            // Full-precision f64 text per channel so an untouched channel
-            // round-trips byte-for-byte through the by-text component setter.
-            for (component, item) in component_values(value).unwrap_or(&[]).iter().enumerate() {
-                let text = item.to_string();
-                match component {
-                    0 => row.value_x = text,
-                    1 => row.value_y = text,
-                    2 => row.value_z = text,
-                    3 => row.value_w = text,
-                    _ => {}
-                }
-            }
-            if let GraphValue::Color(color) = value {
-                row.swatch = swatch_rgba(color);
-            }
-        }
-        _ => {
-            row.control_kind = "text";
-            row.value = graph_value_text(value);
-        }
-    }
-    row
-}
-
-fn node_layout(node: &GraphNode, origin: [f32; 2]) -> GraphRect {
+fn node_layout(node: &GraphNode, origin: [f32; 2], schema: Option<&GraphSchema>) -> GraphRect {
     let height = node.authored_size.map(|size| size[1]).unwrap_or_else(|| {
-        property_panel_top(node) + node.properties.len() as f32 * PROPERTY_ROW_HEIGHT + 8.0
+        properties::property_panel_top(node)
+            + property_row_count(node, schema) as f32 * PROPERTY_ROW_HEIGHT
+            + 8.0
     });
     GraphRect {
         x: node.position[0] + origin[0],
@@ -588,34 +487,6 @@ fn descriptor_label(key: &DescriptorKey) -> &str {
         .rsplit(['.', '/', ':'])
         .next()
         .unwrap_or(key.as_str())
-}
-
-fn graph_value_text(value: &GraphValue) -> String {
-    match value {
-        GraphValue::Bool(value) => value.to_string(),
-        GraphValue::I64(value) => value.to_string(),
-        GraphValue::U64(value) => value.to_string(),
-        GraphValue::F64(value) => value.to_string(),
-        GraphValue::String(value) => value.clone(),
-        GraphValue::Enum(value) => value.to_string(),
-        GraphValue::Flags(values) => values
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>()
-            .join(", "),
-        GraphValue::Vec2(value) => format!("{}, {}", value[0], value[1]),
-        GraphValue::Vec3(value) => format!("{}, {}, {}", value[0], value[1], value[2]),
-        GraphValue::Vec4(value) | GraphValue::Color(value) | GraphValue::Rect(value) => {
-            format!("{}, {}, {}, {}", value[0], value[1], value[2], value[3])
-        }
-        GraphValue::Asset(value) => value.asset.to_string(),
-        GraphValue::Graph(value) => value.to_string(),
-        GraphValue::Node(value) => value.to_string(),
-        GraphValue::Variable(value) => value.to_string(),
-        GraphValue::List(value) => format!("{} values", value.values.len()),
-        GraphValue::Map(value) => format!("{} entries", value.values.len()),
-        GraphValue::Opaque(value) => value.to_string(),
-    }
 }
 
 fn css_number(value: f32) -> String {

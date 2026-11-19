@@ -25,3 +25,29 @@ impl GraphCompiler for EditorGraphCompiler {
         ))
     }
 }
+
+/// Compiles every graph of its domain, an empty one included, to an output the
+/// import keeps. `EditorGraphCompiler`'s output is refused, so its graphs always
+/// open with a failed import and none can be created.
+pub(crate) struct AuthoredGraphCompiler;
+
+impl GraphCompiler for AuthoredGraphCompiler {
+    fn domain(&self) -> acacia_graph::DescriptorRef {
+        descriptor("test.editor.authored").unwrap()
+    }
+
+    fn version(&self) -> &'static str {
+        "test-editor-authored-1"
+    }
+
+    fn compile(
+        &self,
+        _graph: &GraphDocument,
+        _context: &mut GraphCompileContext<'_>,
+    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+        Ok(GraphCompileOutput::new(
+            "TestAuthoredGraph",
+            b"test-editor-authored".to_vec(),
+        ))
+    }
+}

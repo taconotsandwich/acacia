@@ -35,10 +35,10 @@ use acacia_process_supervisor::LineChannel;
 use crate::frame_handles::FrameHandleSender;
 use crate::ipc::{Request, Response};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
-    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
-    SharedFrameSlots,
+    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams,
+    NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
+    PlayRunMode, PlaySessionId, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
 use channel::Channel;
@@ -431,6 +431,31 @@ impl PlayModeBackend for IpcPlayBackend {
         None
     }
 
+    /// The child's session, `None` when it cannot be reached -- see
+    /// [`is_active`](Self::is_active).
+    fn inspection_session(&self) -> Option<PlaySessionId> {
+        let failure = match self.call(Request::InspectionSession) {
+            Ok(Response::InspectionSession(session)) => return session,
+            Ok(other) => mismatch("InspectionSession", &other),
+            Err(error) => error,
+        };
+        self.channel.borrow_mut().remember(failure.to_string());
+        None
+    }
+
+    /// A child that exits or passes its deadline with the request open takes
+    /// the session with it, and that is the request's answer.
+    fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
+        let failure = match self.call(Request::Inspect { request }) {
+            Ok(Response::Inspection(reply)) => return reply,
+            Ok(other) => mismatch("Inspection", &other),
+            Err(error) => error,
+        };
+        Err(InspectionUnavailable::SessionEnded {
+            detail: failure.to_string(),
+        })
+    }
+
     /// Whether the child reports an active session.
     ///
     /// A child that cannot be reached reads as inactive, because the trait
@@ -496,6 +521,8 @@ fn variant_name(response: &Response) -> &'static str {
         Response::ReloadScripts(_) => "ReloadScripts",
         Response::Progress(_) => "Progress",
         Response::FrameRate(_) => "FrameRate",
+        Response::InspectionSession(_) => "InspectionSession",
+        Response::Inspection(_) => "Inspection",
         Response::Flag(_) => "Flag",
         Response::ShutdownAck => "ShutdownAck",
         Response::Invalid(_) => "Invalid",

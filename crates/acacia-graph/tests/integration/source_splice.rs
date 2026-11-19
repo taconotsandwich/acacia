@@ -169,6 +169,7 @@ fn document_change_adds_and_deletes_whole_nodes_and_incident_data() {
         position: [640.0, 80.0],
         authored_size: None,
         parent: None,
+        order: None,
         properties: Default::default(),
         ports: Vec::new(),
         extensions: Default::default(),

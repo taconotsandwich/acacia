@@ -79,6 +79,8 @@ pub fn handle(
         Request::SetRunMode { mode } => Response::Ack(backend.set_run_mode(mode)),
         Request::Poll { world } => Response::Progress(backend.poll(world)),
         Request::TargetFrameRate => Response::FrameRate(backend.target_frame_rate()),
+        Request::InspectionSession => Response::InspectionSession(backend.inspection_session()),
+        Request::Inspect { request } => Response::Inspection(backend.inspect(request)),
         Request::IsActive => Response::Flag(backend.is_active()),
         Request::ScriptsLoaded => Response::Flag(backend.scripts_loaded()),
         Request::Shutdown => Response::ShutdownAck,

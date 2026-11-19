@@ -87,7 +87,15 @@ fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
     assert_one_declaration_of_each_kind(&added);
 
     let managed_json = serde_json::to_string(&added).expect("encode the managed fixture subset");
-    let rust_json = rust_fixture::document_json();
+    let mut rust: ManagedEditorDeclarations =
+        serde_json::from_str(&rust_fixture::document_json()).expect("decode the Rust fixture");
+    assert_eq!(
+        rust.graph_schemas.len(),
+        1,
+        "the Rust fixture must declare the graph schema the managed editor cannot"
+    );
+    rust.graph_schemas.clear();
+    let rust_json = serde_json::to_string(&rust).expect("encode the Rust fixture document");
 
     println!("csharp: {managed_json}");
     println!("rust:   {rust_json}");
@@ -210,6 +218,11 @@ fn added_declarations(
             &with_fixture.settings_pages,
             &builtin.settings_pages,
             |entry| entry.path.clone(),
+        ),
+        graph_schemas: added(
+            &with_fixture.graph_schemas,
+            &builtin.graph_schemas,
+            |entry| entry.domain.clone(),
         ),
         loaded_plugin_assemblies: added(
             &with_fixture.loaded_plugin_assemblies,

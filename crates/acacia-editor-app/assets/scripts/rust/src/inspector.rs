@@ -52,6 +52,18 @@ impl Inspector {
         self.picker.is_some()
     }
 
+    /// Opens the field popup for a reference field another panel shows. The
+    /// inspector hosts the one popup, so its modal handling and staleness check
+    /// are the ones every reference gets.
+    pub(crate) fn open_reference(
+        &mut self,
+        field: crate::reference_field::ReferenceField,
+        anchor: UiElementId,
+    ) {
+        self.picker = Some(picker::Picker::reference(field, anchor));
+        self.reset_picker = true;
+    }
+
     pub fn take_picker_build(&mut self, event: &UiActionEvent, session: &SessionHandle) -> bool {
         if event.authored_id() == "component-build"
             && event.what() == (UiEventId::Command, UiEventPhase::End)
@@ -588,14 +600,8 @@ impl Inspector {
                 })?))
             }
             "field-array-add" | "field-array-remove" | "field-array-up" | "field-array-down" => {
-                let operation = match id {
-                    "field-array-add" => "insert",
-                    "field-array-up" => "move-up",
-                    "field-array-down" => "move-down",
-                    _ => "remove",
-                };
-                let operation = acacia_editor::presentation::inspector::component_array_op_from(
-                    operation,
+                let operation = crate::list_field::operation(
+                    id.strip_prefix("field-array-")?,
                     row.array_index,
                 )?;
                 Some(actions::result(session.command(move |session| {

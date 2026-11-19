@@ -9,9 +9,13 @@ mod component_editors;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
 mod gizmos;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_schemas;
 pub use component_editors::ManagedComponentEditors;
 pub(crate) use component_editors::show_component_editor_sections;
 pub(crate) use component_editors::{section_guis, section_request_json};
+#[cfg(feature = "editor-package-acacia-graph")]
+pub(crate) use graph_schemas::install_graph_schemas;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
 mod invocations;

@@ -36,7 +36,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     EditorCommandResult::succeeded(
                         format!("Edited UI element {element_id}.{field}."),
                         "ui",
@@ -84,7 +84,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     EditorCommandResult::succeeded(
                         format!("Edited UI stylesheet {href}.{field}."),
                         "ui",
@@ -132,7 +132,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     EditorCommandResult::succeeded(
                         format!("Set UI style {element_id}.{property}."),
                         "ui",
@@ -186,7 +186,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     self.presentation.select_ui_element(asset_id, &inserted_id);
                     (
                         EditorCommandResult::succeeded(
@@ -247,7 +247,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     EditorCommandResult::succeeded(
                         format!("Moved UI element {element_id}."),
                         "ui",
@@ -288,7 +288,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     EditorCommandResult::succeeded(
                         format!("Deleted UI element {element_id}."),
                         "ui",
@@ -338,7 +338,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     self.presentation.select_ui_element(asset_id, &new_id);
                     (
                         EditorCommandResult::succeeded(
@@ -397,7 +397,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     EditorCommandResult::succeeded(
                         format!("Renamed UI element {element_id} id."),
                         "ui",
@@ -440,7 +440,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     EditorCommandResult::succeeded(
                         format!("Added {inserted_count} UI authoring ids."),
                         "ui",

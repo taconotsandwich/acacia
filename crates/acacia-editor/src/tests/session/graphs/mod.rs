@@ -9,9 +9,19 @@ use acacia_graph::{
 use super::*;
 use crate::session::EditorCommandStatus;
 
+#[path = "blanks.rs"]
+mod blanks;
 #[path = "clipboard.rs"]
 mod clipboard;
 #[path = "connections.rs"]
 mod connections;
+#[path = "empty_domain.rs"]
+mod empty_domain;
+#[path = "hierarchy.rs"]
+mod hierarchy;
+#[path = "lists.rs"]
+mod lists;
 #[path = "properties.rs"]
 mod properties;
+#[path = "schemas.rs"]
+mod schemas;

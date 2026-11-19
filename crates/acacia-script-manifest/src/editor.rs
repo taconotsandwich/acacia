@@ -1,9 +1,11 @@
 use serde::{Deserialize, Serialize};
 
+mod asset_paths;
 mod identities;
 mod levels;
 mod shortcut;
 
+pub use asset_paths::{PACKAGE_SCHEME, package_asset_path, tool_icon_error};
 use identities::validate_declaration_identities;
 pub use levels::DeclarationLevel;
 pub use shortcut::ShortcutChord;
@@ -51,6 +53,10 @@ pub struct ManagedEditorDeclarations {
     pub gizmos: Vec<GizmoDrawerDeclaration>,
     #[serde(default)]
     pub settings_pages: Vec<EditorSettingsPageDeclaration>,
+    /// Graph domains whose schema a Rust plugin provides. The managed
+    /// editor declares none.
+    #[serde(default)]
+    pub graph_schemas: Vec<GraphSchemaDeclaration>,
     #[serde(default)]
     pub loaded_plugin_assemblies: Vec<String>,
 }
@@ -102,6 +108,7 @@ impl ManagedEditorDeclarations {
         self.hooks.extend(other.hooks);
         self.gizmos.extend(other.gizmos);
         self.settings_pages.extend(other.settings_pages);
+        self.graph_schemas.extend(other.graph_schemas);
         self.loaded_plugin_assemblies
             .extend(other.loaded_plugin_assemblies);
         self.loaded_plugin_assemblies.sort();
@@ -307,6 +314,15 @@ pub struct EditorSettingsPageDeclaration {
     pub keywords: Vec<String>,
 }
 
+/// A graph domain whose schema, connection rule and validation a plugin
+/// provides.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphSchemaDeclaration {
+    /// The domain's descriptor key.
+    pub domain: String,
+}
+
 /// The `ComponentEditor<T>` that edits one component type: the one a
 /// project declares, else a package's, else the engine's.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -425,7 +441,7 @@ fn validate_declaration_values(
                             .bytes()
                             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
                 });
-        if let Some(reason) = project_asset_path_error(&declaration.icon).filter(|_| !builtin) {
+        if let Some(reason) = tool_icon_error(&declaration.icon).filter(|_| !builtin) {
             return Err(DeclarationError::UnsupportedToolIcon {
                 id: declaration.id.clone(),
                 icon: declaration.icon.clone(),
@@ -445,33 +461,6 @@ fn validate_declaration_values(
     Ok(())
 }
 
-/// Why `path` is not a project asset path (`assets/` then one or more
-/// segments, forward slashes, no `.` or `..`), or `None` when it is one. A
-/// script icon follows the same rule; whether the asset exists is checked
-/// when the editor loads the declarations.
-fn project_asset_path_error(path: &str) -> Option<&'static str> {
-    if path
-        .chars()
-        .any(|c| (c.is_whitespace() && c != ' ') || c.is_control())
-        || path.trim() != path
-    {
-        return Some("it has padding or control characters");
-    }
-    if path.contains('\\') {
-        return Some("it must use forward slashes");
-    }
-    let Some(rest) = path.strip_prefix("assets/") else {
-        return Some("it must start with assets/");
-    };
-    if rest
-        .split('/')
-        .any(|segment| segment.is_empty() || segment == "." || segment == "..")
-    {
-        return Some("it must name a file without empty, . or .. segments");
-    }
-    None
-}
-
 #[derive(Debug, thiserror::Error)]
 pub enum DeclarationError {
     #[error("editor declaration JSON was invalid: {0}")]
@@ -480,7 +469,9 @@ pub enum DeclarationError {
     UnsupportedDimension { id: String, dimension: String },
     #[error("editor window '{id}' has unsupported dock area '{area}'")]
     UnsupportedDockArea { id: String, area: String },
-    #[error("editor tool '{id}' has icon '{icon}', which is not a project asset path: {reason}")]
+    #[error(
+        "editor tool '{id}' has icon '{icon}', which is not a project or package asset path: {reason}"
+    )]
     UnsupportedToolIcon {
         id: String,
         icon: String,

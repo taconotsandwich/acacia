@@ -98,7 +98,7 @@ impl EditorSession {
 
         let transaction_id = committed.operation.transaction_id;
         let import_state = committed.import_state.clone();
-        self.workspace.record_asset_operation(committed.operation);
+        self.record_asset_operation(committed.operation);
         if let Some(session) = self.graph.session.as_mut() {
             session.replace_source(
                 source_path,
@@ -107,6 +107,7 @@ impl EditorSession {
                 import_state.clone(),
             );
         }
+        self.refresh_graph_diagnostics();
         let outcome = GraphEditOutcome::from_command_outcomes(
             transaction_id,
             commit.revision_after,
@@ -140,10 +141,25 @@ impl EditorSession {
         self.apply_graph_commands(label, vec![GraphCommand::MoveNodes { positions }])
     }
 
+    /// Delete `elements`, and every node inside a node among them, as one edit.
     pub fn delete_graph_elements(
         &mut self,
         elements: Vec<GraphElementId>,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let elements = match self.graph.session.as_ref() {
+            Some(session) => {
+                let graph = session.source().graph();
+                let mut expanded = BTreeSet::new();
+                for element in elements {
+                    expanded.insert(element);
+                    if let GraphElementId::Node(id) = element {
+                        expanded.extend(graph.subtree(id).into_iter().map(GraphElementId::Node));
+                    }
+                }
+                expanded.into_iter().collect()
+            }
+            None => elements,
+        };
         self.apply_graph_commands(
             "Delete Graph elements",
             vec![GraphCommand::DeleteElements { elements }],
@@ -209,7 +225,8 @@ impl EditorSession {
                 None,
             );
         };
-        let Some(node_model) = session.source().graph().node(node) else {
+        let graph = session.source().graph();
+        let Some(node_model) = graph.node(node) else {
             return (
                 self.report_graph_error(
                     "Graph property edit failed",
@@ -218,7 +235,7 @@ impl EditorSession {
                 None,
             );
         };
-        let Some(current) = node_model.properties.get(&property) else {
+        let Some(current) = self.graph.schemas.field_value(graph, node_model, &property) else {
             return (
                 self.report_graph_error(
                     "Graph property edit failed",
@@ -229,7 +246,16 @@ impl EditorSession {
                 None,
             );
         };
-        let parsed = match parse_graph_value_text(current, value) {
+        let unsets = value.trim().is_empty()
+            && self
+                .graph
+                .schemas
+                .declared_property(graph, node_model, &property)
+                .is_some_and(|declared| empty_text_unsets(declared, &current));
+        if unsets {
+            return self.set_graph_node_property(node, property, None);
+        }
+        let parsed = match parse_graph_value_text(&current, value) {
             Ok(value) => value,
             Err(error) => {
                 return (
@@ -289,7 +315,8 @@ impl EditorSession {
                 None,
             );
         };
-        let Some(node_model) = session.source().graph().node(node) else {
+        let graph = session.source().graph();
+        let Some(node_model) = graph.node(node) else {
             return (
                 self.report_graph_error(
                     "Graph property edit failed",
@@ -298,7 +325,7 @@ impl EditorSession {
                 None,
             );
         };
-        let Some(current) = node_model.properties.get(&property) else {
+        let Some(current) = self.graph.schemas.field_value(graph, node_model, &property) else {
             return (
                 self.report_graph_error(
                     "Graph property edit failed",
@@ -309,7 +336,7 @@ impl EditorSession {
                 None,
             );
         };
-        let parsed = match parse_graph_value_component_text(current, component, value) {
+        let parsed = match parse_graph_value_component_text(&current, component, value) {
             Ok(value) => value,
             Err(error) => {
                 return (
@@ -347,7 +374,17 @@ pub(super) fn parse_element_id(
     }
 }
 
-fn parse_graph_value_text(
+/// Whether empty text returns a declared property to unset instead of parsing as
+/// a value: a reference then names nothing, and a field edited from its blank
+/// goes back to it.
+pub(super) fn empty_text_unsets(
+    declared: &acacia_graph::PropertyDescriptor,
+    current: &GraphValue,
+) -> bool {
+    current.is_reference() || (declared.default_value.is_none() && declared.blank.is_some())
+}
+
+pub(super) fn parse_graph_value_text(
     current: &GraphValue,
     text: &str,
 ) -> Result<GraphValue, GraphAuthoringError> {
@@ -381,8 +418,13 @@ fn parse_graph_value_text(
         GraphValue::Vec4(_) => GraphValue::Vec4(parse_number_array::<4>(text)?),
         GraphValue::Color(_) => GraphValue::Color(parse_number_array::<4>(text)?),
         GraphValue::Rect(_) => GraphValue::Rect(parse_number_array::<4>(text)?),
+        // A list element or a property no schema declares cannot go unset, so
+        // empty text, a picker's None entry, leaves the reference naming nothing.
         GraphValue::Asset(asset) => GraphValue::Asset(acacia_graph::GraphAssetValue {
-            asset: text.trim().parse().map_err(|_| invalid("asset UUID"))?,
+            asset: match text.trim() {
+                "" => acacia_core::AssetId::NIL,
+                id => id.parse().map_err(|_| invalid("asset UUID"))?,
+            },
             expected: asset.expected.clone(),
         }),
         GraphValue::Graph(_) => {
@@ -421,7 +463,7 @@ fn parse_graph_value_text(
 /// number is parsed exactly like one token of `parse_number_array` (trimmed,
 /// `f64`). Scalar/string/bool properties (no editable components) and an
 /// out-of-range component index both fail with an `InvalidEdit`.
-fn parse_graph_value_component_text(
+pub(super) fn parse_graph_value_component_text(
     current: &GraphValue,
     component: usize,
     text: &str,

@@ -4,6 +4,13 @@ use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_editor::session::EditorSession;
 use std::collections::HashSet;
 
+/// One step of the path the view stands on, the top level first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GraphCrumb {
+    pub label: String,
+    pub current: bool,
+}
+
 #[derive(Clone)]
 pub struct GraphPanel {
     pub asset: acacia_core::AssetId,
@@ -16,6 +23,9 @@ pub struct GraphPanel {
     pub status: String,
     pub diagnostic: String,
     pub content: GraphRect,
+    /// The path to the region the view stands in. The top level alone at the
+    /// top level.
+    pub breadcrumbs: Vec<GraphCrumb>,
 }
 
 impl GraphSurfaceState {
@@ -29,12 +39,12 @@ impl GraphSurfaceState {
         };
         self.reconcile_menus(session);
         let pending = self.view.borrow().pending_port.clone();
+        let document = snapshot.region_document();
         if self
             .last_origin
             .get()
             .is_some_and(|(id, _)| id != snapshot.asset_id)
-            || !snapshot
-                .document
+            || !document
                 .nodes
                 .iter()
                 .flat_map(|node| &node.ports)
@@ -50,12 +60,16 @@ impl GraphSurfaceState {
                 return Err(error);
             }
         };
+        // Each region's pan answers to its own origin, so a step to another is no shift.
+        let region = snapshot.view.region.last().copied();
+        if self.last_region.replace(region) != region {
+            self.last_origin.set(None);
+        }
         let pan = reconcile_graph_origin_shift(self, session, &snapshot, projection.origin);
-        let has_content = !snapshot.document.nodes.is_empty()
-            || !snapshot.document.groups.is_empty()
-            || !snapshot.document.notes.is_empty();
+        let has_content =
+            !document.nodes.is_empty() || !document.groups.is_empty() || !document.notes.is_empty();
         let content = if has_content {
-            let bounds = graph_bounds(&snapshot.document);
+            let bounds = graph_bounds(&document, snapshot.schema.as_deref());
             GraphRect {
                 x: bounds.x + projection.origin[0],
                 y: bounds.y + projection.origin[1],
@@ -81,6 +95,7 @@ impl GraphSurfaceState {
             status: graph_status(&snapshot),
             diagnostic: graph_diagnostic_summary(&snapshot),
             content,
+            breadcrumbs: breadcrumbs(&snapshot),
         }))
     }
 }
@@ -129,7 +144,7 @@ pub fn project_graph_snapshot(snapshot: &GraphEditorSnapshot) -> Result<GraphPro
         .iter()
         .copied()
         .collect::<HashSet<_>>();
-    GraphProjector::default().project(&snapshot.document, &selected)
+    GraphProjector::new(snapshot.schema.as_deref()).project(&snapshot.region_document(), &selected)
 }
 
 pub fn project_node_preview(
@@ -138,18 +153,52 @@ pub fn project_node_preview(
     node: &str,
     position: [f32; 2],
 ) -> Result<GraphProjection, String> {
-    let mut document = snapshot.document.clone();
+    let mut document = snapshot.region_document().into_owned();
     let node = document
         .nodes
         .iter_mut()
         .find(|candidate| candidate.id.to_string() == node)
         .ok_or("The dragged graph node no longer exists")?;
     node.position = [position[0] - origin[0], position[1] - origin[1]];
-    GraphProjector::default().project_at_origin(
+    GraphProjector::new(snapshot.schema.as_deref()).project_at_origin(
         &document,
         &snapshot.view.selection.iter().copied().collect(),
         origin,
     )
+}
+
+fn breadcrumbs(snapshot: &GraphEditorSnapshot) -> Vec<GraphCrumb> {
+    let path = &snapshot.view.region;
+    let inner = path.iter().enumerate().map(|(index, id)| GraphCrumb {
+        label: snapshot
+            .document
+            .node(*id)
+            .map_or_else(String::new, |node| {
+                let declared = snapshot
+                    .schema
+                    .as_deref()
+                    .and_then(|schema| schema.node_kind(&node.kind.key));
+                declared.map_or_else(
+                    || {
+                        node.kind
+                            .key
+                            .as_str()
+                            .rsplit('.')
+                            .next()
+                            .unwrap_or("")
+                            .to_string()
+                    },
+                    |kind| kind.title.clone(),
+                )
+            }),
+        current: index + 1 == path.len(),
+    });
+    std::iter::once(GraphCrumb {
+        label: graph_asset_name(snapshot),
+        current: path.is_empty(),
+    })
+    .chain(inner)
+    .collect()
 }
 
 fn graph_asset_name(snapshot: &GraphEditorSnapshot) -> String {

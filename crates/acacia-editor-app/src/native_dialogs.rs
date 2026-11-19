@@ -320,6 +320,14 @@ fn transition(
         .unwrap_or_default()
 }
 
+fn save_decision(response: rfd::MessageDialogResult) -> DialogResponse {
+    DialogResponse::SaveChanges(match response {
+        rfd::MessageDialogResult::Yes => SaveDecision::Save,
+        rfd::MessageDialogResult::No => SaveDecision::Discard,
+        _ => SaveDecision::Cancel,
+    })
+}
+
 fn present_document_update(
     world: &mut World,
     session: &SessionHandle,
@@ -349,13 +357,17 @@ fn present_document_update(
                     "Save changes to the current world?"
                 })
                 .set_buttons(rfd::MessageButtons::YesNoCancel),
-            |response| {
-                DialogResponse::SaveChanges(match response {
-                    rfd::MessageDialogResult::Yes => SaveDecision::Save,
-                    rfd::MessageDialogResult::No => SaveDecision::Discard,
-                    _ => SaveDecision::Cancel,
-                })
-            },
+            save_decision,
+        )),
+        DocumentRequest::ApplyPreview(unsaved) => Some(PendingDialog::message(
+            DialogKind::SaveChanges,
+            world,
+            rfd::AsyncMessageDialog::new()
+                .set_level(rfd::MessageLevel::Warning)
+                .set_title(unsaved.prompt.title)
+                .set_description(unsaved.prompt.description)
+                .set_buttons(rfd::MessageButtons::YesNoCancel),
+            save_decision,
         )),
         DocumentRequest::ChooseWorld => {
             let mut dialog = rfd::AsyncFileDialog::new();

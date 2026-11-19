@@ -211,6 +211,12 @@ fn built_in_graph_compilers(package_enabled: impl Fn(&str) -> bool) -> GraphComp
     graph_compilers
         .register(Arc::new(crate::worker::test_importers::EditorGraphCompiler))
         .expect("the editor fixture Graph compiler domain is unique and valid");
+    #[cfg(feature = "import-worker-fixtures")]
+    graph_compilers
+        .register(Arc::new(
+            crate::worker::test_importers::AuthoredGraphCompiler,
+        ))
+        .expect("the authored fixture Graph compiler domain is unique and valid");
     #[cfg(feature = "acacia-rendering")]
     if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_RENDER) {
         graph_compilers

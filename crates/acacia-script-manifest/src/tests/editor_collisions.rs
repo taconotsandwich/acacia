@@ -231,6 +231,7 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
             "settings page",
             json!({"path":"same","scope":"project","keywords":[]}),
         ),
+        ("graphSchemas", "graph schema", json!({"domain":"same"})),
     ];
     for (field, kind, declaration) in cases {
         let document = json!({field: [declaration.clone(), declaration]}).to_string();
@@ -241,6 +242,37 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
         assert!(message.contains(kind), "{field}: {message}");
         assert!(message.contains("same"), "{field}: {message}");
     }
+}
+
+#[test]
+fn a_package_and_a_project_cannot_both_provide_one_graph_domain() {
+    let schema = |domain: &str| ManagedEditorDeclarations {
+        graph_schemas: vec![GraphSchemaDeclaration {
+            domain: domain.to_string(),
+        }],
+        ..ManagedEditorDeclarations::default()
+    };
+    let mut package = schema("acacia.shader");
+    let before = package.clone();
+
+    let error = package
+        .append(schema("acacia.shader"), "package editors", "Rust editor")
+        .unwrap_err();
+
+    let message = error.to_string();
+    for expected in [
+        "graph schema",
+        "acacia.shader",
+        "package editors",
+        "Rust editor",
+    ] {
+        assert!(message.contains(expected), "missing {expected}: {message}");
+    }
+    assert_eq!(package, before);
+    package
+        .append(schema("game.dialogue"), "package editors", "Rust editor")
+        .unwrap();
+    assert_eq!(package.graph_schemas.len(), 2);
 }
 
 #[test]
@@ -406,13 +438,18 @@ fn settings_page_scope_must_be_project_or_user() {
 }
 
 #[test]
-fn tool_icon_must_be_a_project_asset_path() {
+fn tool_icon_must_be_a_project_or_package_asset_path() {
     let tool = |icon: &str| {
         json!({"tools":[{"id":"game.paint","displayName":"Paint","icon":icon,"order":0}]})
             .to_string()
     };
-    let declarations = parse_declarations(&tool("assets/icons/paint.png")).unwrap();
-    assert_eq!(declarations.tools[0].icon, "assets/icons/paint.png");
+    for icon in [
+        "assets/icons/paint.png",
+        "package://acacia-audio/icons/mixer.png",
+    ] {
+        let declarations = parse_declarations(&tool(icon)).unwrap();
+        assert_eq!(declarations.tools[0].icon, icon);
+    }
 
     for icon in [
         "",
@@ -421,13 +458,19 @@ fn tool_icon_must_be_a_project_asset_path() {
         "assets\\icons\\paint.png",
         "assets/../paint.png",
         " assets/paint.png",
+        "package://",
+        "package://acacia-audio",
+        "package://Acacia/mixer.png",
+        "package:///mixer.png",
+        "package://acacia-audio/../mixer.png",
+        "package://acacia-audio/icons//mixer.png",
     ] {
         let error = parse_declarations(&tool(icon)).unwrap_err();
 
         let message = error.to_string();
         assert!(message.contains("game.paint"), "{icon:?}: {message}");
         assert!(
-            message.contains("not a project asset path"),
+            message.contains("not a project or package asset path"),
             "{icon:?}: {message}"
         );
     }

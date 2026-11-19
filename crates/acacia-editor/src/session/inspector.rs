@@ -214,6 +214,12 @@ impl EditorSession {
                 &row.field_key,
                 type_id,
             ),
+            RowWrite::Array { path, op } if panel.target.target_type == "asset" => {
+                self.edit_asset_array(&panel.target.id, path, op)
+            }
+            RowWrite::Array { path, op } if panel.target.target_type == "project-settings" => {
+                self.edit_project_setting_list(path, op)
+            }
             RowWrite::Array { path, op } if row.script => {
                 self.mutate_node_script_array(&panel.target.id, &row.component, path, op)
             }
@@ -451,14 +457,23 @@ impl<'a> RowWrite<'a> {
                 }
             }
             InspectorFieldEdit::Array(op) => {
-                if panel.target.target_type != "node"
-                    || row.fixed_size
-                    || (row.editor_kind != "array-header" && row.array_index < 0)
+                let header = row.editor_kind == "array-header";
+                if !matches!(
+                    panel.target.target_type.as_str(),
+                    "node" | "asset" | "project-settings"
+                ) || row.fixed_size
+                    || (!header && row.array_index < 0)
                 {
                     return Err("This inspector row has no editable array structure.");
                 }
                 Self::Array {
-                    path: crate::presentation::inspector::array_path_from_field_key(&row.field_key),
+                    // A header row names its array; an element row names an
+                    // element or a value inside one.
+                    path: if header {
+                        &row.field_key
+                    } else {
+                        crate::presentation::inspector::array_path_from_field_key(&row.field_key)
+                    },
                     op,
                 }
             }

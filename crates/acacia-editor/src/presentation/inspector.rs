@@ -82,6 +82,9 @@ pub struct InspectorRow {
     pub help_url: String,
     /// What the field's descriptor attributes ask of the row.
     pub hints: FieldHints,
+    /// What a diagnostic says about the field the row edits, such as an
+    /// importer refusing its value; empty without one.
+    pub diagnostic: String,
 }
 
 pub fn is_internal_node_section(section: &InspectorSection) -> bool {
@@ -208,14 +211,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         }
         "asset" => {
             raw_value = String::from(field.value.as_str());
-            value = resolve_reference_label(
-                &field.value,
-                options
-                    .assets
-                    .iter()
-                    .map(|asset| (asset.id.as_str(), asset)),
-                asset_object_label,
-            );
+            value = asset_reference_label(options.assets, &field.value);
         }
         "node" => {
             raw_value = String::from(field.value.as_str());
@@ -325,6 +321,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         icon_path: String::new(),
         help_url: String::new(),
         hints: field.hints.clone(),
+        diagnostic: String::new(),
     }
 }
 
@@ -381,6 +378,7 @@ pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
         icon_path: String::from(section.icon.as_deref().unwrap_or("")),
         help_url: String::from(section.help_url.as_deref().unwrap_or("")),
         hints: FieldHints::default(),
+        diagnostic: String::new(),
     }
 }
 
@@ -449,7 +447,17 @@ pub fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
         icon_path: String::new(),
         help_url: String::new(),
         hints: FieldHints::default(),
+        diagnostic: String::new(),
     }
+}
+
+/// The label a stored asset reference shows, however its field is drawn.
+pub fn asset_reference_label(assets: &[AssetEntry], id: &str) -> String {
+    resolve_reference_label(
+        id,
+        assets.iter().map(|asset| (asset.id.as_str(), asset)),
+        asset_object_label,
+    )
 }
 
 /// Resolve a stored reference UUID to its display label. An empty id is the

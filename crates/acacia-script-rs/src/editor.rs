@@ -62,7 +62,7 @@ pub use acacia_core::AssetId;
 /// [`EDITOR_DECLARATIONS`] like a hand-written declaration.
 pub use acacia_script_rs_derive::{
     asset_postprocessor, build_processor, component_editor, custom_field_drawer, draw_gizmo,
-    editor_tool, editor_window, field_drawer, menu_item, on_code_deinitializing,
+    editor_tool, editor_window, field_drawer, graph_schema, menu_item, on_code_deinitializing,
     on_code_initializing, on_code_loaded, on_code_unloading, on_entering_edit_mode,
     on_exiting_edit_mode, on_exiting_play_mode, overlay, settings_page, shortcut,
 };
@@ -113,6 +113,8 @@ pub enum EditorDeclarationKind {
     GizmoDrawer(EditorGizmoDrawer),
     /// A page of the settings window.
     SettingsPage(EditorSettingsPage),
+    /// The schema of a graph domain.
+    GraphSchema(EditorGraphSchema),
 }
 
 /// A dockable editor window.
@@ -359,6 +361,14 @@ pub struct EditorSettingsPage {
     pub scope: &'static str,
     /// Words the settings search matches besides the path.
     pub keywords: &'static [&'static str],
+}
+
+/// A graph domain whose schema, connection rule and validation a plugin
+/// provides.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorGraphSchema {
+    /// The domain's descriptor key, as in `acacia.shader`.
+    pub domain: &'static str,
 }
 
 /// The distributed slice of editor declarations this binary's Rust plugins

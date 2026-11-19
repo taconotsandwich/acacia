@@ -8,19 +8,17 @@ use acacia_editor::session::EditorCommandResult;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
-#[test]
-fn declared_tool_icons_decode_before_asset_registration() {
-    let temp = tempfile::tempdir().unwrap();
-    let path = "assets/icon.png";
-    std::fs::create_dir_all(temp.path().join("assets")).unwrap();
-    let pixels = image::RgbaImage::from_pixel(64, 64, image::Rgba([19, 37, 83, 255]));
-    pixels.save(temp.path().join(path)).unwrap();
-    let project = temp.path().display().to_string();
+/// What a live session on the project at `root`, with the declared `tool`,
+/// makes of its icon `path` when asked for it twice.
+fn declared_tool_icon(
+    root: &std::path::Path,
+    tool: acacia_editor::state::ToolEntry,
+    path: &str,
+) -> [Arc<image::RgbaImage>; 2] {
+    let project = root.display().to_string();
     let mut editor = acacia_editor::state::EditorState::default();
     editor.set_project("Icons", &project, "Loaded");
-    editor.replace_declared_tools(vec![acacia_editor::state::ToolEntry::declared(
-        "paint", "Paint", path, 0,
-    )]);
+    editor.replace_declared_tools(vec![tool]);
     let session = EditorSession::from_state(editor);
     let snapshot = session.snapshot();
     assert!(snapshot.assets.is_empty());
@@ -29,14 +27,45 @@ fn declared_tool_icons_decode_before_asset_registration() {
         Rc::try_unwrap(services).unwrap_or_else(|_| panic!("services are shared")),
     );
     let wanted = wanted(&[(&project, &[path])]);
-    let first = state.thumbnails(&wanted, &snapshot);
     let key = (project, path.to_owned());
-    let image = first
-        .get(&key)
-        .expect("the declared project icon was decoded");
+    [(); 2].map(|()| {
+        state
+            .thumbnails(&wanted, &snapshot)
+            .get(&key)
+            .expect("the declared icon was decoded")
+            .clone()
+    })
+}
+
+#[test]
+fn declared_tool_icons_decode_before_asset_registration() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = "assets/icon.png";
+    std::fs::create_dir_all(temp.path().join("assets")).unwrap();
+    let pixels = image::RgbaImage::from_pixel(64, 64, image::Rgba([19, 37, 83, 255]));
+    pixels.save(temp.path().join(path)).unwrap();
+    let tool = acacia_editor::state::ToolEntry::declared("paint", "Paint", path, 0);
+    let [image, again] = declared_tool_icon(temp.path(), tool, path);
     assert_eq!(image.as_raw(), pixels.as_raw());
-    let again = state.thumbnails(&wanted, &snapshot);
-    assert!(Arc::ptr_eq(image, &again[&key]));
+    assert!(Arc::ptr_eq(&image, &again));
+}
+
+#[test]
+fn embedded_tool_icons_decode_from_the_editor_binary() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = "package://fixture-package/icons/stamp.png";
+    let pixels = image::RgbaImage::from_pixel(64, 64, image::Rgba([83, 37, 19, 255]));
+    let mut png = std::io::Cursor::new(Vec::new());
+    pixels.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let bytes: &'static [u8] = png.into_inner().leak();
+    let mut tool = acacia_editor::state::ToolEntry::declared("stamp", "Stamp", path, 0);
+    tool.icon = acacia_editor::state::ToolIcon::Embedded {
+        path: path.into(),
+        bytes,
+    };
+    let [image, again] = declared_tool_icon(temp.path(), tool, path);
+    assert_eq!(image.as_raw(), pixels.as_raw());
+    assert!(Arc::ptr_eq(&image, &again));
 }
 
 /// A live session on a project with the image assets `first` (red, 200 by

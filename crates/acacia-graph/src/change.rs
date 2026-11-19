@@ -179,7 +179,7 @@ fn node_hints(before: &GraphNode, after: &GraphNode) -> GraphChangeHints {
     if before.position != after.position || before.authored_size != after.authored_size {
         hints |= GraphChangeHints::GEOMETRY;
     }
-    if before.parent != after.parent {
+    if before.parent != after.parent || before.order != after.order {
         hints |= GraphChangeHints::TOPOLOGY;
     }
     if before.properties != after.properties {

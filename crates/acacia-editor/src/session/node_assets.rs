@@ -85,7 +85,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     EditorCommandResult::succeeded(
                         format!("Edited Node asset node {node_id}.{field}."),
                         "assets",

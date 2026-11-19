@@ -87,6 +87,9 @@ pub enum ToolIcon {
     Builtin(String),
     /// An image in the project, by asset path, as a script icon is given.
     Asset(String),
+    /// An image a package editor linked into the editor embeds, by its
+    /// `package://<package>/<path>` path.
+    Embedded { path: String, bytes: &'static [u8] },
     /// The default tool icon, for a declared icon the project does not have.
     Default,
 }

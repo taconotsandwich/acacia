@@ -249,6 +249,8 @@ internal static partial class NativeEditorHostWire
                     entities?.HostIdFor(entity) ?? entity.ToString())).ToArray()),
             IReadOnlyList<string> typed => EditorHostWireValue.List(
                 typed.Select(EditorHostWireValue.String).ToArray()),
+            IReadOnlyList<AssetFieldEdit> typed => EditorHostWireValue.List(
+                typed.Select(AssetFieldEditValue).ToArray()),
             byte typed => EditorHostWireValue.U64(typed),
             ushort typed => EditorHostWireValue.U64(typed),
             uint typed => EditorHostWireValue.U64(typed),
@@ -272,6 +274,25 @@ internal static partial class NativeEditorHostWire
             _ => throw new NotSupportedException(
                 $"Editor host argument type {value.GetType().FullName} is not supported by the native transport."),
         };
+
+    private static EditorHostWireValue AssetFieldEditValue(AssetFieldEdit edit) =>
+        EditorHostWireValue.Object(
+            new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+            {
+                ["path"] = EditorHostWireValue.String(edit.Path),
+                ["value"] = edit.Value is { } value
+                    ? EditorHostWireValue.String(value)
+                    : EditorHostWireValue.Null(),
+                ["op"] = edit.Op is { } op
+                    ? EditorHostWireValue.String(op)
+                    : EditorHostWireValue.Null(),
+                ["index"] = edit.Index is { } index
+                    ? EditorHostWireValue.I64(index)
+                    : EditorHostWireValue.Null(),
+                ["to"] = edit.To is { } to
+                    ? EditorHostWireValue.I64(to)
+                    : EditorHostWireValue.Null(),
+            });
 
     private static EditorHostWireValue OperationWireValue(
         EditorOperation operation,

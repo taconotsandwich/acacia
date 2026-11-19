@@ -1,5 +1,6 @@
 use acacia_api_desc::{DescriptorValue, FieldType};
 
+use super::component_tables::{descriptor_value_to_toml, enum_member_name};
 use super::value_format::format_f32;
 
 pub fn format_component_field(
@@ -74,6 +75,9 @@ fn is_f32_valued(ty: &FieldType) -> bool {
 }
 
 pub fn format_component_value(ty: &FieldType, value: &acacia_binary::Value) -> String {
+    if let Some(member) = enum_member_name(ty, value) {
+        return member.to_string();
+    }
     if matches!(ty, FieldType::AssetRef { .. })
         && acacia_node::node_component::asset_reference_is_none(value)
     {
@@ -111,7 +115,12 @@ fn f32_value_string(value: &acacia_binary::Value) -> String {
     }
 }
 
-fn format_component_json(ty: &FieldType, value: &serde_json::Value) -> String {
+pub(crate) fn format_component_json(ty: &FieldType, value: &serde_json::Value) -> String {
+    if let Some(member) = descriptor_value_to_toml(value)
+        .and_then(|value| enum_member_name(ty, &value).map(str::to_string))
+    {
+        return member;
+    }
     if matches!(ty, FieldType::AssetRef { .. })
         && (value.as_i64() == Some(0)
             || value

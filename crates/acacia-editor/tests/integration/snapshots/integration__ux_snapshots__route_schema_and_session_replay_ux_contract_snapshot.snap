@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 189,
-  "registeredRouteCount": 189,
+  "describedRouteCount": 191,
+  "registeredRouteCount": 191,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -2031,6 +2031,61 @@ expression: value
       ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.GetSourceRevision",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string AssetId"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string sha256",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Assets.EditorAssets.EditFields",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string AssetId"
+        },
+        {
+          "name": "revision",
+          "required": false,
+          "type": "string sha256"
+        },
+        {
+          "name": "undoLabel",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "edits",
+          "required": true,
+          "type": "list<object { path: string, value?: string, op?: \"add\" | \"remove\" | \"move\", index?: number, to?: number }>"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
       "api": "Acacia.Editor.Assets.NodeAssets.SetNodeField",
       "arguments": [
         {
@@ -3576,8 +3631,13 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Authoring.Graph.CreateShaderGraph",
+      "api": "Acacia.Editor.Authoring.Graph.CreateFromTemplate",
       "arguments": [
+        {
+          "name": "template",
+          "required": true,
+          "type": "string"
+        },
         {
           "name": "name",
           "required": true,
@@ -3592,8 +3652,7 @@ expression: value
         "history"
       ],
       "requirements": [
-        "acacia-graph",
-        "acacia-rendering"
+        "acacia-graph"
       ],
       "result": "object: { assetId, snapshot }",
       "surfaces": [

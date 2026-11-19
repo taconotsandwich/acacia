@@ -130,6 +130,12 @@ fn declaration_identities(
                 .iter()
                 .map(|entry| ("settings page", Cow::Borrowed(entry.path.as_str()))),
         )
+        .chain(
+            declarations
+                .graph_schemas
+                .iter()
+                .map(|entry| ("graph schema", Cow::Borrowed(entry.domain.as_str()))),
+        )
 }
 
 /// Two spellings of one chord are one chord, and the same chord in two

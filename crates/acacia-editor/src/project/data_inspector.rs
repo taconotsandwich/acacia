@@ -1,13 +1,11 @@
 use std::path::Path;
 
-use acacia_api_desc::{ReferenceContract, ReferenceImplementer};
+use acacia_api_desc::{FieldType, ReferenceContract, ReferenceImplementer};
 
-use crate::data_fields::{
-    DataAssetManifest, DataFieldDescriptor, DataTypeSchema, builtin_engine_data_schema,
-};
+use crate::data_fields::{DataAssetManifest, DataTypeSchema, builtin_engine_data_schema};
 use crate::material_fields::is_material_type;
 use crate::state::{
-    FieldHints, InspectorField, asset_type_for_field, editor_kind_for_field,
+    InspectorField, asset_type_for_field, editor_kind_for_field, field_label,
     format_component_value, reference_type_option_values,
 };
 
@@ -118,94 +116,169 @@ pub(super) fn read_data_document(
     Some((type_header, table))
 }
 
-/// One editable row per harvested field, grouped under the data type's name.
-/// Array fields render read-only (their formatted summary) because the asset
-/// edit path has no structural array-mutation callback (see
-/// `set_project_data_field_journaled`); scalars and enums are fully editable.
+/// The rows of every harvested field, grouped under the data type's name.
 fn data_schema_inspector_fields(
     schema: &DataTypeSchema,
     table: &acacia_binary::Table,
 ) -> Vec<InspectorField> {
-    schema
-        .fields
-        .iter()
-        .map(|descriptor| data_inspector_field(&schema.name, descriptor, table))
-        .collect()
+    let mut rows = Vec::new();
+    for descriptor in &schema.fields {
+        data_field_rows(
+            &mut rows,
+            &schema.name,
+            &descriptor.key,
+            &descriptor.key,
+            &descriptor.ty,
+            table.get(&descriptor.key),
+            &[],
+        );
+    }
+    rows
 }
 
-/// Build one inspector row for a harvested data field, reading its current value
-/// (if present) from the parsed `table`. A field absent from the file renders the
-/// type's empty/default value (an empty string for scalars, an empty summary for
-/// arrays) so the row is always present and editable to set it.
-fn data_inspector_field(
-    type_name: &str,
-    descriptor: &DataFieldDescriptor,
-    table: &acacia_binary::Table,
-) -> InspectorField {
-    use acacia_api_desc::FieldType;
+/// The rows of the value `stored` at `path`, of type `ty`, labelled `label`
+/// and sitting in the foldouts `foldout`: one editable row for a scalar, the
+/// rows of each field for a table, and for an array a header row holding its
+/// element count followed by each element's rows. An element that is a table
+/// opens its own foldout, which starts with the element's row so it can move
+/// or be removed. A value absent from the file renders empty, so its row is
+/// always there to set it.
+fn data_field_rows(
+    rows: &mut Vec<InspectorField>,
+    group: &str,
+    label: &str,
+    path: &str,
+    ty: &FieldType,
+    stored: Option<&acacia_binary::Value>,
+    foldout: &[String],
+) {
+    match ty {
+        FieldType::Table { fields } => {
+            for field in fields
+                .iter()
+                .filter(|field| field.visibility.editor_visible)
+            {
+                data_field_rows(
+                    rows,
+                    group,
+                    field_label(field),
+                    &format!("{path}.{}", field.name),
+                    &field.ty,
+                    stored.and_then(|stored| stored.get(&field.name)),
+                    foldout,
+                );
+            }
+        }
+        FieldType::Array { element } => {
+            let elements = stored.and_then(acacia_binary::Value::as_array);
+            let mut header = data_row(group, label, path, foldout);
+            header.value = elements.map_or(0, Vec::len).to_string();
+            header.editor_kind = "array-header".to_string();
+            header.editable = true;
+            rows.push(header);
+            for (index, item) in elements.into_iter().flatten().enumerate() {
+                let element_path = format!("{path}[{index}]");
+                if let FieldType::Table { .. } = element.as_ref() {
+                    let mut element_foldout = foldout.to_vec();
+                    element_foldout.push(format!("{label} [{index}]"));
+                    let mut row = data_row(
+                        group,
+                        &format!("[{index}]"),
+                        &element_path,
+                        &element_foldout,
+                    );
+                    row.array_index = index as i32;
+                    row.editable = true;
+                    rows.push(row);
+                    data_field_rows(
+                        rows,
+                        group,
+                        label,
+                        &element_path,
+                        element,
+                        Some(item),
+                        &element_foldout,
+                    );
+                } else {
+                    let mut row = data_value_row(
+                        group,
+                        &format!("[{index}]"),
+                        &element_path,
+                        element,
+                        Some(item),
+                        foldout,
+                    );
+                    row.array_index = index as i32;
+                    // The element moves and is removed even where its value
+                    // has no widget, such as an array inside an array.
+                    row.editable = true;
+                    rows.push(row);
+                }
+            }
+        }
+        _ => rows.push(data_value_row(group, label, path, ty, stored, foldout)),
+    }
+}
 
-    if let FieldType::Reference { contract } = &descriptor.ty {
-        return data_reference_field(type_name, descriptor, contract, table);
+/// The editable row of the scalar `stored` at `path`, of type `ty`.
+fn data_value_row(
+    group: &str,
+    label: &str,
+    path: &str,
+    ty: &FieldType,
+    stored: Option<&acacia_binary::Value>,
+    foldout: &[String],
+) -> InspectorField {
+    if let FieldType::Reference { contract } = ty {
+        return data_reference_row(group, label, path, ty, contract, stored, foldout);
     }
-    let (editor_kind, enum_variants, editable) = editor_kind_for_field(&descriptor.ty);
-    // Arrays are inline-non-editable here: `editor_kind_for_field` already returns
-    // ("none", _, false) for them, so the row is read-only and shows the formatted
-    // value. Scalars/enums stay editable.
-    let value = match table.get(&descriptor.key) {
-        Some(stored) => format_component_value(&descriptor.ty, stored),
-        None => match &descriptor.ty {
-            FieldType::Array { .. } => "0".to_string(),
-            _ => String::new(),
-        },
-    };
-    InspectorField {
-        group: type_name.to_string(),
-        name: descriptor.key.clone(),
-        value,
-        raw_value: String::new(),
-        editable,
-        field_key: descriptor.key.clone(),
-        component: String::new(),
-        editor_kind: editor_kind.to_string(),
-        enum_variants,
-        option_values: Vec::new(),
-        is_script: false,
-        is_overridden: false,
-        revert_value: None,
-        array_index: -1,
-        fixed_size: false,
-        // `AssetRef<T>` fields now appear in the harvested schema, so
-        // `asset_type_for_field` pulls the descriptor key (the target asset's
-        // catalog key) out for the reference picker to filter by kind. Bare
-        // refs and non-asset fields yield `None`.
-        asset_type: asset_type_for_field(&descriptor.ty),
-        hints: FieldHints::default(),
-    }
+    let (editor_kind, enum_variants, editable) = editor_kind_for_field(ty);
+    let mut row = data_row(group, label, path, foldout);
+    row.value = stored
+        .map(|stored| format_component_value(ty, stored))
+        .unwrap_or_default();
+    row.editable = editable;
+    row.editor_kind = editor_kind.to_string();
+    row.enum_variants = enum_variants;
+    // `AssetRef<T>` fields carry the target asset's catalog key, which the
+    // reference picker filters by. Bare refs and non-asset fields yield `None`.
+    row.asset_type = asset_type_for_field(ty);
+    row
+}
+
+fn data_row(group: &str, label: &str, path: &str, foldout: &[String]) -> InspectorField {
+    let mut row = InspectorField::new(group, label, "");
+    row.field_key = path.to_string();
+    row.hints.foldout = foldout.to_vec();
+    row
 }
 
 /// The type picker row of a `[Reference]` field: its current implementation and
 /// every implementation of its base, `None` first. A pick sends the option at
-/// the same index, the implementation's type id, or `0` for none.
-fn data_reference_field(
-    type_name: &str,
-    descriptor: &DataFieldDescriptor,
+/// the same index, the implementation's type id, or `0` for none. Only a
+/// top-level field picks; a nested one only shows what it holds.
+fn data_reference_row(
+    group: &str,
+    label: &str,
+    path: &str,
+    ty: &FieldType,
     contract: &ReferenceContract,
-    table: &acacia_binary::Table,
+    stored: Option<&acacia_binary::Value>,
+    foldout: &[String],
 ) -> InspectorField {
-    InspectorField {
-        editable: true,
-        field_key: descriptor.key.clone(),
-        editor_kind: "reference-type".to_string(),
-        enum_variants: std::iter::once("None".to_string())
-            .chain(contract.implementers.iter().map(|i| i.full_name.clone()))
-            .collect(),
-        option_values: reference_type_option_values(&descriptor.ty),
-        ..InspectorField::new(
-            type_name,
-            descriptor.key.as_str(),
-            reference_display(contract, table.get(&descriptor.key)),
-        )
+    let mut row = data_row(group, label, path, foldout);
+    row.value = reference_display(contract, stored);
+    if path.contains(['.', '[']) {
+        row.editor_kind = "none".to_string();
+        return row;
     }
+    row.editable = true;
+    row.editor_kind = "reference-type".to_string();
+    row.enum_variants = std::iter::once("None".to_string())
+        .chain(contract.implementers.iter().map(|i| i.full_name.clone()))
+        .collect();
+    row.option_values = reference_type_option_values(ty);
+    row
 }
 
 /// The implementation a stored `[Reference]` table names with its `type` key,

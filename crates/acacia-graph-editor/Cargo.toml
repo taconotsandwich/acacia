@@ -1,0 +1,19 @@
+[package]
+name = "acacia-graph-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-graph package's editor: the schemas of the graph domains the
+# package compiles, linked into the editor and run for projects that enable
+# the package.
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"] }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-graph = { path = "../acacia-graph" }
+acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"] }
+
+[dev-dependencies]
+serde_json.workspace = true

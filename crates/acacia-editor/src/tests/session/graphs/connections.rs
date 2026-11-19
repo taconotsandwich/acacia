@@ -1,113 +1,5 @@
 use super::*;
 
-#[cfg(feature = "editor-package-acacia-rendering")]
-#[test]
-fn shader_graph_creation_seeds_compilable_unlit_nodes() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    let manifest_path = project_dir.join("acacia.toml");
-    let mut manifest = std::fs::read_to_string(&manifest_path)
-        .unwrap()
-        .parse::<toml_edit::DocumentMut>()
-        .unwrap();
-    manifest["engine"]["packages"]["enabled"]
-        .as_array_mut()
-        .unwrap()
-        .push("acacia-graph");
-    std::fs::write(&manifest_path, manifest.to_string()).unwrap();
-    service.reload_package_refresh_state().unwrap();
-
-    let (result, asset_id) = service.create_shader_graph("First Shader");
-
-    assert_eq!(
-        result.status,
-        EditorCommandStatus::Succeeded,
-        "{}",
-        result.message
-    );
-    assert!(asset_id.is_some());
-    let snapshot = service.graph_snapshot().unwrap();
-    assert_eq!(snapshot.document.domain.key.as_str(), "acacia.shader");
-    assert_eq!(snapshot.document.nodes.len(), 2);
-    assert_eq!(snapshot.document.edges.len(), 1);
-    assert_eq!(snapshot.import_state, GraphImportState::Imported);
-    assert!(snapshot.source_path.ends_with("First Shader.acaciadata"));
-    let create_options = service.graph_node_create_options();
-    assert!(create_options.iter().any(|option| {
-        option.kind == "constant-color" && option.label == "Color" && option.category == "Constants"
-    }));
-    assert!(
-        create_options
-            .iter()
-            .any(|option| option.kind == "sample-texture-2d")
-    );
-
-    let (created, outcome) = service.create_graph_node("constant-color", 128.0, 320.0);
-    assert_eq!(
-        created.status,
-        EditorCommandStatus::Succeeded,
-        "{}",
-        created.message
-    );
-    let created_node = outcome
-        .unwrap()
-        .created
-        .into_iter()
-        .find_map(|element| match element {
-            GraphElementId::Node(id) => Some(id),
-            _ => None,
-        })
-        .unwrap();
-    let snapshot = service.graph_snapshot().unwrap();
-    let created_port = snapshot.document.node(created_node).unwrap().ports[0].id;
-    let output_port = snapshot
-        .document
-        .nodes
-        .iter()
-        .find(|node| node.kind.key.as_str() == "acacia.shader.node.output.unlit")
-        .unwrap()
-        .ports
-        .iter()
-        .find(|port| port.definition.key.as_str() == "acacia.shader.port.unlit.color")
-        .unwrap()
-        .id;
-
-    let (connected, _) =
-        service.connect_graph_ports(&created_port.to_string(), &output_port.to_string());
-    assert_eq!(
-        connected.status,
-        EditorCommandStatus::Succeeded,
-        "{}",
-        connected.message
-    );
-    let snapshot = service.graph_snapshot().unwrap();
-    assert_eq!(snapshot.document.edges.len(), 1);
-    assert_eq!(snapshot.document.edges[0].from.node, created_node);
-
-    let edge = snapshot.document.edges[0].id;
-    let (disconnected, _) = service.disconnect_graph_edge(&edge.to_string());
-    assert_eq!(
-        disconnected.status,
-        EditorCommandStatus::Succeeded,
-        "{}",
-        disconnected.message
-    );
-    assert!(service.graph_snapshot().unwrap().document.edges.is_empty());
-
-    // A domain compile failure does not roll authored source back. The
-    // importer keeps the preceding valid Shader artifact as last-good.
-    let (authored, outcome) = service.create_graph_node("output-unlit", 640.0, 320.0);
-    assert_eq!(authored.status, EditorCommandStatus::Succeeded);
-    assert!(matches!(
-        outcome.unwrap().import_state,
-        GraphImportState::Failed(_)
-    ));
-    let snapshot = service.graph_snapshot().unwrap();
-    assert_eq!(snapshot.document.nodes.len(), 4);
-    assert!(matches!(snapshot.import_state, GraphImportState::Failed(_)));
-}
-
 struct GraphEdgeFixture {
     _temp: tempfile::TempDir,
     service: EditorSession,
@@ -150,6 +42,7 @@ fn graph_edges_fixture() -> GraphEdgeFixture {
         position,
         authored_size: None,
         parent: None,
+        order: None,
         properties: Default::default(),
         ports,
         extensions: Default::default(),

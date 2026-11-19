@@ -1,6 +1,7 @@
 use acacia_api_desc::FieldType;
 
 use super::EditorStateError;
+use super::component_tables::enum_member_value;
 
 pub(super) fn invalid_component_input(
     component: &str,
@@ -113,17 +114,16 @@ pub(crate) fn parse_component_field_value(
             }
             Ok(acacia_binary::Value::Array(items))
         }
-        FieldType::Enum { variants } => {
+        FieldType::Enum { variants, values } => {
             let trimmed = value.trim();
-            if variants.iter().any(|variant| variant == trimmed) {
-                Ok(acacia_binary::Value::String(trimmed.to_string()))
-            } else {
-                Err(invalid_component_input(
+            match variants.iter().position(|variant| variant == trimmed) {
+                Some(index) => Ok(enum_member_value(variants, values, index)),
+                None => Err(invalid_component_input(
                     component,
                     field,
                     value,
                     format!("expected one of: {}", variants.join(", ")),
-                ))
+                )),
             }
         }
         FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {

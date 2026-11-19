@@ -109,8 +109,24 @@ fn data_asset_reference_row_picks_among_the_implementations_of_its_base() {
     let effect = reference_row(&rows, "effect");
     assert_eq!(effect.value, "None");
     assert_eq!(effect.enum_variants, ["None", BURN_FIRE]);
-    // A list of references is read-only, like every other array.
-    assert!(!reference_row(&rows, "onHit").editable);
+    // A list of references takes elements like every other array.
+    assert_eq!(reference_row(&rows, "onHit").editor_kind, "array-header");
+}
+
+#[test]
+fn a_reference_in_a_list_shows_its_implementation_but_does_not_pick() {
+    let (_temp, mut state, service, asset_id, _file) =
+        ability_asset("type = \"AbilityData\"\n\n[[onHit]]\ntype = \"Burn\"\n");
+    let rows = inspector_rows_for(&state, &asset_id);
+
+    let element = reference_row(&rows, "onHit[0]");
+    assert_eq!(element.editor_kind, "none");
+    assert_eq!(element.value, BURN_FIRE);
+    let err = pick(&service, &mut state, &asset_id, "onHit[0]", BURN_FIRE).unwrap_err();
+    assert!(
+        matches!(err, EditorProjectError::InvalidDataFieldValue { .. }),
+        "{err}"
+    );
 }
 
 #[test]

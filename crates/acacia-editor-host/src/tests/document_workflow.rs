@@ -1,4 +1,5 @@
 use super::*;
+use acacia_editor::session::{PreviewHooks, PreviewPrompt, PreviewSubject};
 use acacia_editor::state::EditorState;
 use std::path::PathBuf;
 
@@ -144,4 +145,125 @@ fn saving_persists_the_world_before_close_and_clean_quit_needs_no_prompt() {
         workflow.begin(&mut session, DocumentIntent::Quit).request,
         DocumentRequest::Quit
     );
+}
+
+const DRAFT_PROMPT: PreviewPrompt = PreviewPrompt {
+    title: "Unapplied Draft",
+    description: "Apply the draft?",
+};
+
+/// A small domain's preview, holding a draft until it is applied.
+#[derive(Debug)]
+struct DraftPreview {
+    dirty: bool,
+    apply_fails: bool,
+}
+
+impl PreviewHooks for DraftPreview {
+    fn unsaved(&self) -> Option<PreviewPrompt> {
+        self.dirty.then_some(DRAFT_PROMPT)
+    }
+
+    fn apply(&mut self, _session: &mut EditorSession) -> EditorCommandResult {
+        if self.apply_fails {
+            return EditorCommandResult::failed(
+                "Apply failed.",
+                "test",
+                EditorCommandErrorKind::State,
+                Vec::new(),
+            );
+        }
+        self.dirty = false;
+        EditorCommandResult::succeeded("Applied.", "test", Vec::new())
+    }
+}
+
+fn open_draft(session: &mut EditorSession, apply_fails: bool) -> UnsavedPreview {
+    let draft = DraftPreview {
+        dirty: true,
+        apply_fails,
+    };
+    let owner = session.open_preview("test.draft", PreviewSubject::World, Box::new(draft));
+    UnsavedPreview {
+        owner,
+        prompt: DRAFT_PROMPT,
+    }
+}
+
+#[test]
+fn unsaved_preview_is_asked_about_first_and_cancel_changes_nothing() {
+    let mut session = dirty_session();
+    let unsaved = open_draft(&mut session, false);
+    let mut workflow = DocumentWorkflow::default();
+
+    assert_eq!(
+        workflow.begin(&mut session, DocumentIntent::Close).request,
+        DocumentRequest::ApplyPreview(unsaved)
+    );
+    assert_eq!(
+        workflow.begin(&mut session, DocumentIntent::Quit).request,
+        DocumentRequest::None,
+        "a second window cannot replace an unanswered prompt"
+    );
+
+    let cancelled = workflow.decide(&mut session, SaveDecision::Cancel);
+
+    assert_eq!(cancelled.request, DocumentRequest::None);
+    assert!(cancelled.commands.is_empty());
+    assert_eq!(session.unsaved_preview(), Some(unsaved));
+    assert!(session.snapshot().is_world_dirty);
+}
+
+#[test]
+fn failed_preview_apply_stops_the_intent() {
+    let mut session = EditorSession::default();
+    let unsaved = open_draft(&mut session, true);
+    let mut workflow = DocumentWorkflow::default();
+    workflow.begin(&mut session, DocumentIntent::Quit);
+
+    let update = workflow.decide(&mut session, SaveDecision::Save);
+
+    assert_eq!(update.request, DocumentRequest::None);
+    assert_eq!(update.commands.len(), 1);
+    assert_eq!(update.commands[0].status, EditorCommandStatus::Failed);
+    assert_eq!(session.unsaved_preview(), Some(unsaved));
+}
+
+#[test]
+fn applied_preview_stays_open_and_hands_over_to_the_worlds_own_prompt() {
+    let mut session = dirty_session();
+    open_draft(&mut session, false);
+    let mut workflow = DocumentWorkflow::default();
+    workflow.begin(&mut session, DocumentIntent::Close);
+
+    let update = workflow.decide(&mut session, SaveDecision::Save);
+
+    assert_eq!(
+        update.request,
+        DocumentRequest::SaveChanges(DocumentIntent::Close)
+    );
+    assert_eq!(update.commands.len(), 1);
+    assert_eq!(update.commands[0].status, EditorCommandStatus::Succeeded);
+    assert_eq!(session.preview_owners().len(), 1);
+    assert_eq!(session.unsaved_preview(), None);
+}
+
+#[test]
+fn discarded_preview_closes_and_each_unsaved_preview_gets_its_own_answer() {
+    let mut session = EditorSession::default();
+    let first = open_draft(&mut session, false);
+    let second = open_draft(&mut session, false);
+    let mut workflow = DocumentWorkflow::default();
+    assert_eq!(
+        workflow.begin(&mut session, DocumentIntent::Quit).request,
+        DocumentRequest::ApplyPreview(first)
+    );
+
+    let update = workflow.decide(&mut session, SaveDecision::Discard);
+    assert_eq!(update.request, DocumentRequest::ApplyPreview(second));
+    assert_eq!(update.commands[0].status, EditorCommandStatus::Succeeded);
+
+    let update = workflow.decide(&mut session, SaveDecision::Discard);
+    assert_eq!(update.request, DocumentRequest::Quit);
+    assert!(session.preview_owners().is_empty());
 }

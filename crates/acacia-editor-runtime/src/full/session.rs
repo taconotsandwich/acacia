@@ -2,7 +2,7 @@ use std::ops::{Deref, DerefMut};
 
 use acacia_app::{App, ShutdownFailure};
 use acacia_core::Entity;
-use acacia_editor_play::PlayWorldTracker;
+use acacia_editor_play::{PlaySessionId, PlayWorldTracker};
 use acacia_scripting_ffi::ffi::application::EditorPlayNativePayloadGuard;
 use uuid::Uuid;
 
@@ -12,6 +12,8 @@ use super::input;
 /// One active play session: the live world plus the identity needed to read it
 /// back into a node file.
 pub(super) struct PlaySession {
+    /// What an inspection request names to mean this session.
+    pub(super) id: PlaySessionId,
     pub(super) app: OwnedApp,
     pub(super) node_id: Uuid,
     pub(super) node_name: String,

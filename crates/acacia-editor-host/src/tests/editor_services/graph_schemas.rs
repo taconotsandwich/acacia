@@ -1,0 +1,157 @@
+//! The acacia-graph package's editor, linked into the editor like any
+//! package editor: the Shader Graph schema reaches the session through the
+//! extension load, and its connection rule and validation run in its code.
+
+use std::{path::Path, rc::Rc};
+
+use acacia_editor::graph_authoring::GraphImportState;
+use acacia_editor::session::{AssetCreation, EditorSession};
+use acacia_graph::{DiagnosticSeverity, GraphElementId, GraphNode};
+
+use super::EditorServices;
+
+extern crate acacia_graph_editor;
+
+const GRAPH_EDITOR: &str = "acacia_graph_editor";
+const TEMPLATE: &str = "acacia.shader.template.unlit";
+
+/// A project that enables the graph package, opened after the edit so its
+/// importers include the graph compilers.
+fn services(project: &Path) -> Rc<EditorServices> {
+    drop(EditorSession::create_project(project, None).unwrap());
+    let manifest_path = project.join("acacia.toml");
+    let mut manifest: toml::Table =
+        toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
+    manifest["engine"]["packages"]["enabled"]
+        .as_array_mut()
+        .unwrap()
+        .push("acacia-graph".into());
+    std::fs::write(&manifest_path, toml::to_string(&manifest).unwrap()).unwrap();
+    let (session, _) = EditorSession::open_project(project).unwrap();
+    crate::startup::tests::services_for_session(session)
+}
+
+fn install(services: &Rc<EditorServices>, project: &Path, linked: &[&str]) {
+    let linked = crate::managed_editor::LinkedDeclarations::of(
+        services.linked_editor.as_deref().unwrap(),
+        linked.iter().map(|name| (*name).to_owned()).collect(),
+    )
+    .unwrap();
+    let _host = services.extension_scope();
+    let loaded = crate::managed_editor::load_project_startup_declarations(
+        project,
+        None,
+        None,
+        None,
+        &linked,
+        &|| services.retire_rust_editor_for_reload(),
+        &crate::managed_editor::NativeLibraries::new,
+    )
+    .unwrap();
+    services.install_extensions(loaded).unwrap();
+}
+
+fn create(session: &mut EditorSession, kind: &str) -> GraphNode {
+    let (result, outcome) = session.create_graph_node(kind, 0.0, 0.0);
+    assert!(result.is_success(), "{}", result.message);
+    let id = outcome
+        .unwrap()
+        .created
+        .into_iter()
+        .find_map(|element| match element {
+            GraphElementId::Node(id) => Some(id),
+            _ => None,
+        })
+        .unwrap();
+    session
+        .graph_snapshot()
+        .unwrap()
+        .document
+        .node(id)
+        .unwrap()
+        .clone()
+}
+
+fn port(node: &GraphNode, key: &str) -> String {
+    node.ports
+        .iter()
+        .find(|port| port.definition.key.as_str() == key)
+        .unwrap()
+        .id
+        .to_string()
+}
+
+#[test]
+fn the_linked_graph_editor_authors_shader_graphs() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("shader-project");
+    let services = services(&project);
+
+    install(&services, &project, &[GRAPH_EDITOR]);
+    {
+        let mut session = services.session().borrow_mut();
+        let templates = session.graph_templates();
+        assert_eq!(templates.len(), 1);
+        assert_eq!(
+            (templates[0].key.as_str(), templates[0].label.as_str()),
+            (TEMPLATE, "Shader Graph")
+        );
+        let created = session.create_and_select_asset(AssetCreation::Graph(TEMPLATE));
+        assert!(created.is_success(), "{}", created.message);
+        let snapshot = session.graph_snapshot().unwrap();
+        assert_eq!(snapshot.document.domain.key.as_str(), "acacia.shader");
+        assert!(snapshot.source_path.ends_with("ShaderGraph.acaciadata"));
+        assert_eq!(snapshot.import_state, GraphImportState::Imported);
+        assert!(
+            snapshot
+                .diagnostics
+                .iter()
+                .all(|diagnostic| diagnostic.severity != DiagnosticSeverity::Error)
+        );
+        assert!(
+            session
+                .graph_node_create_options()
+                .iter()
+                .any(|option| { option.kind == "acacia.shader.node.add" && option.label == "Add" })
+        );
+
+        let unlit = snapshot
+            .document
+            .nodes
+            .iter()
+            .find(|node| node.kind.key.as_str() == "acacia.shader.node.output.unlit")
+            .unwrap()
+            .clone();
+        let vec3 = create(&mut session, "acacia.shader.node.constant.vec3");
+        let add = create(&mut session, "acacia.shader.node.add");
+        let uv = create(&mut session, "acacia.shader.node.vertex_uv");
+        let vec3_value = port(&vec3, "acacia.shader.port.constant.vec3.value");
+        let candidates = [
+            port(&add, "acacia.shader.port.arithmetic.a"),
+            port(&add, "acacia.shader.port.arithmetic.b"),
+            port(&unlit, "acacia.shader.port.unlit.color"),
+            port(&unlit, "acacia.shader.port.unlit.alpha"),
+        ];
+        assert_eq!(
+            session.graph_connectable_ports(&vec3_value, &candidates),
+            candidates[..2]
+        );
+        let (connected, _) = session.connect_graph_ports(&vec3_value, &candidates[0]);
+        assert!(connected.is_success(), "{}", connected.message);
+        let uv_value = port(&uv, "acacia.shader.port.vertex_uv.value");
+        let (refused, _) = session.connect_graph_ports(&uv_value, &candidates[3]);
+        assert!(!refused.is_success());
+
+        create(&mut session, "acacia.shader.node.output.unlit");
+        let snapshot = session.graph_snapshot().unwrap();
+        assert!(matches!(snapshot.import_state, GraphImportState::Failed(_)));
+        assert!(snapshot.diagnostics.iter().any(|diagnostic| {
+            diagnostic.severity == DiagnosticSeverity::Error
+                && diagnostic.code.starts_with("shader.")
+        }));
+    }
+
+    install(&services, &project, &[]);
+    assert!(services.session().borrow().graph_templates().is_empty());
+    services.shutdown_with_host();
+}

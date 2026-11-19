@@ -34,7 +34,6 @@ pub fn panel_availability_for_project(project_root: &Path) -> Result<PanelAvaila
 pub struct EditorPackageCapabilities {
     pub can_open_build_window: bool,
     pub can_create_material: bool,
-    pub can_create_shader_graph: bool,
     pub can_create_animation_clip: bool,
     pub can_create_timeline: bool,
     pub can_create_ui_document: bool,
@@ -48,7 +47,6 @@ pub fn editor_package_capabilities_for_project(project_root: &Path) -> EditorPac
     EditorPackageCapabilities {
         can_open_build_window: packages.contains(PLATFORM_BUILD_PACKAGE),
         can_create_material: packages.contains("acacia-rendering"),
-        can_create_shader_graph: packages.contains("acacia-graph"),
         can_create_animation_clip: packages.contains("acacia-animation3d"),
         can_create_timeline: packages.contains("acacia-timeline"),
         can_create_ui_document: packages.contains("acacia-ui"),

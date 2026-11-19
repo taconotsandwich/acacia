@@ -13,22 +13,30 @@ fn assets(files: &[(&str, &str)]) -> tempfile::TempDir {
 const PANEL: &str = "<html><head><link rel=\"stylesheet\" href=\"panel.css\"></head><body><div class=\"panel\">Panel</div></body></html>";
 
 #[test]
-fn documents_compile_with_inlined_stylesheets_under_their_package_path() {
+fn documents_compile_and_icons_copy_under_their_package_path() {
     let root = assets(&[
         ("ui/panel.html", PANEL),
         ("ui/panel.css", ".panel { width: 10px; }"),
         ("ui/nested/empty.html", "<html><body></body></html>"),
+        ("icons/tool.png", "png bytes"),
         ("ui/notes.txt", "not a document"),
     ]);
     let out = tempfile::tempdir().unwrap();
 
-    let documents = compile_documents("fixture-package", root.path(), out.path()).unwrap();
+    let prepared = prepare_assets("fixture-package", root.path(), out.path()).unwrap();
 
-    assert_eq!(documents, ["ui/nested/empty.html", "ui/panel.html"]);
-    for path in &documents {
+    assert_eq!(
+        prepared,
+        ["icons/tool.png", "ui/nested/empty.html", "ui/panel.html"]
+    );
+    for path in ["ui/nested/empty.html", "ui/panel.html"] {
         let bytes = std::fs::read(out.path().join(path)).unwrap();
         acacia_ui_compiler::CompiledUiDocument::from_bytes(&bytes).unwrap();
     }
+    assert_eq!(
+        std::fs::read(out.path().join("icons/tool.png")).unwrap(),
+        b"png bytes"
+    );
     assert!(!out.path().join("ui/notes.txt").exists());
     assert!(!out.path().join("ui/panel.css").exists());
 }
@@ -53,18 +61,18 @@ fn stylesheets_outside_the_assets_and_bad_package_ids_are_refused() {
         "/abs.css",
     ] {
         let root = assets(&[("panel.html", &PANEL.replace("panel.css", href))]);
-        let error = compile_documents("fixture-package", root.path(), out.path()).unwrap_err();
+        let error = prepare_assets("fixture-package", root.path(), out.path()).unwrap_err();
         assert!(
             error.contains("inside the package's editor assets"),
             "{href}: {error}"
         );
     }
     let missing = assets(&[("panel.html", PANEL)]);
-    assert!(compile_documents("fixture-package", missing.path(), out.path()).is_err());
+    assert!(prepare_assets("fixture-package", missing.path(), out.path()).is_err());
     let root = assets(&[]);
     for package in ["", "Fixture", "fixture/package"] {
         assert!(
-            compile_documents(package, root.path(), out.path()).is_err(),
+            prepare_assets(package, root.path(), out.path()).is_err(),
             "{package}"
         );
     }

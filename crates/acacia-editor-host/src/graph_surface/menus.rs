@@ -5,6 +5,7 @@ use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphEnumOption, Graph
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
 };
+use acacia_graph::NodeId;
 use std::path::PathBuf;
 
 #[derive(Clone, PartialEq, Eq)]
@@ -12,6 +13,7 @@ struct Identity {
     asset: AssetId,
     revision: u64,
     source: PathBuf,
+    region: Vec<NodeId>,
 }
 impl Identity {
     fn capture(snapshot: &GraphEditorSnapshot) -> Self {
@@ -19,6 +21,7 @@ impl Identity {
             asset: snapshot.asset_id,
             revision: snapshot.revision,
             source: snapshot.source_path.clone(),
+            region: snapshot.view.region.clone(),
         }
     }
     fn matches(&self, session: &EditorSession) -> bool {
@@ -39,6 +42,7 @@ pub enum ContextAction {
     Duplicate,
     Delete,
     Disconnect,
+    MoveOut,
 }
 
 struct CreateCapture {
@@ -48,7 +52,7 @@ struct CreateCapture {
 }
 struct EnumCapture {
     identity: Identity,
-    node: String,
+    owner: String,
     property: String,
     anchor: [f32; 2],
     options: Vec<GraphEnumOption>,
@@ -140,6 +144,9 @@ impl GraphSurfaceState {
             }
             ContextAction::Disconnect if capture.kind == "port" => {
                 session.disconnect_graph_port_edges(&capture.id).0
+            }
+            ContextAction::MoveOut if capture.kind == "node" => {
+                session.move_graph_node_out(&capture.id).0
             }
             _ => stale_menu(),
         }
@@ -258,19 +265,23 @@ impl GraphSurfaceState {
         &self,
         session: &EditorSession,
         window: &DockWindow,
-        node: &str,
+        owner: &str,
         property: &str,
         anchor: [f32; 2],
     ) {
         self.with_menus(window, |menu| {
             menu.enum_highlight = 0;
-            let options = session.graph_node_property_options(node, property);
+            let options = if session.graph_has_edge(owner) {
+                session.graph_edge_property_options(owner, property)
+            } else {
+                session.graph_node_property_options(owner, property)
+            };
             menu.enumeration = session
                 .graph_snapshot()
                 .filter(|_| !options.is_empty())
                 .map(|snapshot| EnumCapture {
                     identity: Identity::capture(&snapshot),
-                    node: node.into(),
+                    owner: owner.into(),
                     property: property.into(),
                     anchor,
                     options,
@@ -312,9 +323,7 @@ impl GraphSurfaceState {
         if !capture.options.iter().any(|option| option.value == value) {
             return stale_menu();
         }
-        session
-            .set_graph_node_property_by_text(&capture.node, &capture.property, value)
-            .0
+        super::commands::commit_property(session, &capture.owner, &capture.property, -1, value)
     }
 }
 

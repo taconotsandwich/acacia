@@ -62,6 +62,7 @@ fn node(kind: &str, ports: Vec<GraphPort>) -> GraphNode {
         position: [0.0, 0.0],
         authored_size: None,
         parent: None,
+        order: None,
         properties: Default::default(),
         ports,
         extensions: Default::default(),

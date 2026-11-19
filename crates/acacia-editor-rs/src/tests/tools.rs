@@ -295,3 +295,8 @@ fn tool_drawing_writes_each_shape_and_measures_pixels() {
         ])
     );
 }
+
+#[test]
+fn a_tool_icon_in_neither_the_project_nor_a_package_is_a_compile_error() {
+    trybuild::TestCases::new().compile_fail("tests/fixtures/tool_bad_icon.rs");
+}

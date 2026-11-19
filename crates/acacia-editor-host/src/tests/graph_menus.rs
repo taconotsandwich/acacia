@@ -29,6 +29,7 @@ fn open_graph_property_fixture(
         position: [40.0, 40.0],
         authored_size: Some([200.0, 120.0]),
         parent: None,
+        order: None,
         properties: Default::default(),
         ports: Vec::new(),
         extensions: Default::default(),

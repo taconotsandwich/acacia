@@ -75,6 +75,7 @@ impl EditorSession {
         let project_root = PathBuf::from(self.project_path());
         let logs = self.play.enter(&world, &project_root)?;
         self.forward_play_logs(logs);
+        self.sync_previews_with_play();
         self.publish_snapshot();
         Ok(project_console_command("Entered play mode."))
     }
@@ -103,6 +104,7 @@ impl EditorSession {
     pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, String> {
         let (logs, outcome) = self.play.step(frames);
         self.forward_play_logs(logs);
+        self.sync_previews_with_play();
         outcome?;
         self.publish_snapshot();
         Ok(project_console_command(&format!(
@@ -113,6 +115,7 @@ impl EditorSession {
     pub fn exit_play_mode(&mut self) -> Result<EditorCommandResult, String> {
         let result = self.play.exit().map(project_command);
         self.workspace.state.forget_running_nodes();
+        self.sync_previews_with_play();
         self.publish_snapshot();
         result
     }
@@ -422,6 +425,7 @@ impl EditorSession {
     pub fn stop_play_for_script_reload(&mut self) -> Result<(), String> {
         let result = self.play.stop_for_script_reload();
         self.workspace.state.forget_running_nodes();
+        self.sync_previews_with_play();
         result
     }
 

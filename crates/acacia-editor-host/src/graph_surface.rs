@@ -3,18 +3,19 @@ use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
 use acacia_editor::graph_authoring::GraphNodeCreateOption;
-use acacia_graph::GraphElementId;
+use acacia_graph::{EdgeId, GraphElementId, NodeId};
 
 use crate::graph_projection::{
     GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphHit, GraphProjection,
-    GraphRect, GraphSnap, GraphWireProjection, graph_drag_snap, graph_elements_in_rect,
-    graph_hit_at, rank_graph_create_options,
+    GraphRect, GraphSnap, GraphWireProjection, graph_drag_snap, graph_edge_panel_at,
+    graph_elements_in_rect, graph_hit_at, graph_node_at, rank_graph_create_options,
 };
 
 struct GraphHitProjection {
     element_rects: BTreeMap<GraphElementId, GraphRect>,
     wires: Vec<GraphWireProjection>,
     ports: Vec<crate::graph_projection::GraphPortProjection>,
+    edge_panels: Vec<(EdgeId, GraphRect)>,
 }
 
 pub struct GraphSurfaceState {
@@ -22,6 +23,7 @@ pub struct GraphSurfaceState {
     view: RefCell<GraphView>,
     create_source: RefCell<Vec<GraphNodeCreateOption>>,
     last_origin: Cell<Option<(AssetId, [f32; 2])>>,
+    last_region: Cell<Option<NodeId>>,
     menus: RefCell<
         Vec<(
             acacia_editor::dock::controller::DockWindow,
@@ -43,6 +45,7 @@ impl GraphSurfaceState {
             view: RefCell::new(GraphView::default()),
             create_source: RefCell::new(Vec::new()),
             last_origin: Cell::new(None),
+            last_region: Cell::new(None),
             menus: RefCell::new(Vec::new()),
         }
     }
@@ -52,6 +55,11 @@ impl GraphSurfaceState {
             element_rects: projection.element_rects.clone(),
             wires: projection.wires.clone(),
             ports: projection.ports.clone(),
+            edge_panels: projection
+                .edge_panels
+                .iter()
+                .map(|panel| (panel.id, panel.rect))
+                .collect(),
         });
     }
 
@@ -64,6 +72,7 @@ impl GraphSurfaceState {
         self.menus.borrow_mut().clear();
         self.create_source.borrow_mut().clear();
         self.last_origin.set(None);
+        self.last_region.set(None);
         self.clear_pending_port();
     }
 
@@ -90,8 +99,25 @@ impl GraphSurfaceState {
         self.hit_projection
             .borrow()
             .as_ref()
-            .map(|projection| graph_hit_at(&projection.element_rects, &projection.wires, point))
+            .map(
+                |projection| match graph_edge_panel_at(&projection.edge_panels, point) {
+                    Some(edge) => GraphHit {
+                        kind: "edge",
+                        id: edge.to_string(),
+                    },
+                    None => graph_hit_at(&projection.element_rects, &projection.wires, point),
+                },
+            )
             .unwrap_or_default()
+    }
+
+    /// The node a dragged node would land on.
+    fn node_at(&self, point: [f32; 2], dragged: &str) -> Option<String> {
+        graph_node_at(
+            &self.hit_projection.borrow().as_ref()?.element_rects,
+            point,
+            dragged,
+        )
     }
 
     fn port_at(&self, point: [f32; 2], zoom: f32) -> Option<String> {
@@ -205,7 +231,8 @@ mod menus;
 pub use menus::{ContextAction, GraphMenuView};
 mod project;
 pub use project::{
-    GraphPanel, project_graph_snapshot, project_node_preview, reconcile_graph_origin_shift,
+    GraphCrumb, GraphPanel, project_graph_snapshot, project_node_preview,
+    reconcile_graph_origin_shift,
 };
 
 #[cfg(test)]

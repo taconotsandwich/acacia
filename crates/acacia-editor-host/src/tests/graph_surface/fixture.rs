@@ -35,6 +35,7 @@ pub(crate) fn open_graph_pan_fixture(
         position,
         authored_size: Some([200.0, 120.0]),
         parent: None,
+        order: None,
         properties: Default::default(),
         ports: [PortDirection::Input, PortDirection::Output]
             .into_iter()

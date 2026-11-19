@@ -15,6 +15,7 @@ mod diagnostics;
 mod document;
 mod ids;
 mod registry;
+mod schema;
 mod source;
 mod transaction;
 mod validation;
@@ -32,9 +33,10 @@ pub use compiler::{
     GraphCompilerRegistryError, GraphTargetProfile,
 };
 pub use descriptor::{
-    ConnectionDecision, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities,
-    GraphSchemaProvider, GraphTypeDescriptor, NodeCapabilities, NodeKindDescriptor, PortDescriptor,
-    PortFlags, PortOrientation, PropertyDescriptor, descriptor,
+    ConnectionDecision, ConnectionEnd, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities,
+    GraphSchemaProvider, GraphTypeDescriptor, NodeCapabilities, NodeInstantiateError,
+    NodeKindDescriptor, PortDescriptor, PortFlags, PortOrientation, PropertyChoice,
+    PropertyDescriptor, descriptor, exact_type_connection, refuse_self_connection,
 };
 pub use diagnostics::{DiagnosticSeverity, GraphDiagnostic, GraphDiagnostics, GraphQuickFix};
 pub use document::{
@@ -49,6 +51,7 @@ pub use registry::{
     EdgeKindRegistry, GraphRegistryError, GraphSchemaRegistry, GraphTypeRegistry, NodeKindRegistry,
     RegisterOutcome,
 };
+pub use schema::{GraphSchema, GraphTemplate};
 pub use source::{
     GraphDocumentApplyError, GraphSourceDocument, GraphSourceEdit, GraphSourceEditError,
     GraphSourceError, GraphSourceIndex, GraphSourceSplice, SourceSpan,

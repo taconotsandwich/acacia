@@ -27,3 +27,4 @@ mod hit_testing;
 mod minimap_and_snap;
 mod projection;
 mod properties;
+mod wires;

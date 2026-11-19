@@ -4,13 +4,15 @@
 //! module keeps source bytes, view state, and import feedback in the editor;
 //! only domain compiler output crosses the runtime asset boundary.
 
-use std::collections::BTreeSet;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphCommandOutcome, GraphDiagnostic, GraphDocument, GraphElementId, GraphSourceDocument,
-    GraphSourceError,
+    GraphCommandOutcome, GraphDiagnostic, GraphDocument, GraphElementId, GraphSchema,
+    GraphSourceDocument, GraphSourceError, NodeId,
 };
 
 use crate::EditorTransactionId;
@@ -22,6 +24,22 @@ pub struct GraphViewState {
     pub zoom: f32,
     pub selection: BTreeSet<GraphElementId>,
     pub primary: Option<GraphElementId>,
+    /// The nodes whose nested regions the view stands in, outermost first.
+    /// Empty at the top level. The fields above describe the innermost one.
+    pub region: Vec<NodeId>,
+    /// How the view stood in each region it has left, by the region's node,
+    /// `None` being the top level. An entry outlives its node, because undo and
+    /// redo can bring the node back.
+    left: BTreeMap<Option<NodeId>, RegionView>,
+}
+
+/// How a view stood in a region when it left.
+#[derive(Clone, Debug, PartialEq)]
+struct RegionView {
+    pan: [f32; 2],
+    zoom: f32,
+    selection: BTreeSet<GraphElementId>,
+    primary: Option<GraphElementId>,
 }
 
 impl Default for GraphViewState {
@@ -31,6 +49,8 @@ impl Default for GraphViewState {
             zoom: 1.0,
             selection: BTreeSet::new(),
             primary: None,
+            region: Vec::new(),
+            left: BTreeMap::new(),
         }
     }
 }
@@ -79,9 +99,17 @@ impl GraphViewState {
         }
     }
 
+    /// Keep only what `document` still holds where the view stands. A region
+    /// the document no longer holds leaves the view in its nearest ancestor that
+    /// it does.
     pub fn retain_existing(&mut self, document: &GraphDocument) {
+        let depth = valid_region_depth(document, &self.region);
+        if depth < self.region.len() {
+            self.switch_region(self.region[..depth].to_vec());
+        }
+        let region = self.region.last().copied();
         self.selection
-            .retain(|element| document_contains_element(document, *element));
+            .retain(|element| region_holds(document, region, *element));
         if self
             .primary
             .is_some_and(|element| !self.selection.contains(&element))
@@ -94,20 +122,70 @@ impl GraphViewState {
         self.pan = pan;
         self.zoom = zoom.clamp(0.2, 4.0);
     }
+
+    /// Stand in `region`, restoring how the view stood there when it left.
+    pub(crate) fn stand_in_region(&mut self, region: Vec<NodeId>, document: &GraphDocument) {
+        self.switch_region(region);
+        self.retain_existing(document);
+    }
+
+    fn switch_region(&mut self, region: Vec<NodeId>) {
+        if region == self.region {
+            return;
+        }
+        let leaving = RegionView {
+            pan: self.pan,
+            zoom: self.zoom,
+            selection: std::mem::take(&mut self.selection),
+            primary: self.primary.take(),
+        };
+        self.left.insert(self.region.last().copied(), leaving);
+        let entering = self.left.get(&region.last().copied()).cloned();
+        let default = Self::default();
+        self.pan = entering.as_ref().map_or(default.pan, |view| view.pan);
+        self.zoom = entering.as_ref().map_or(default.zoom, |view| view.zoom);
+        if let Some(view) = entering {
+            self.selection = view.selection;
+            self.primary = view.primary;
+        }
+        self.region = region;
+    }
 }
 
-fn document_contains_element(document: &GraphDocument, element: GraphElementId) -> bool {
+/// How many steps of `region` the document still holds, each node directly
+/// inside the one before it.
+fn valid_region_depth(document: &GraphDocument, region: &[NodeId]) -> usize {
+    let mut parent = None;
+    region
+        .iter()
+        .take_while(|id| {
+            let holds = document
+                .node(**id)
+                .is_some_and(|node| node.parent == parent);
+            parent = Some(**id);
+            holds
+        })
+        .count()
+}
+
+/// Whether `element` stands in `region`. Variables belong to the whole graph;
+/// groups and notes only to its top level.
+fn region_holds(document: &GraphDocument, region: Option<NodeId>, element: GraphElementId) -> bool {
+    let inside = |id: NodeId| document.node(id).is_some_and(|node| node.parent == region);
     match element {
-        GraphElementId::Node(id) => document.nodes.iter().any(|node| node.id == id),
-        GraphElementId::Port(id) => document
-            .nodes
+        GraphElementId::Node(id) => inside(id),
+        GraphElementId::Port(id) => document.port(id).is_some_and(|(node, _)| inside(node.id)),
+        GraphElementId::Edge(id) => document
+            .edges
             .iter()
-            .flat_map(|node| &node.ports)
-            .any(|port| port.id == id),
-        GraphElementId::Edge(id) => document.edges.iter().any(|edge| edge.id == id),
+            .any(|edge| edge.id == id && inside(edge.from.node) && inside(edge.to.node)),
         GraphElementId::Variable(id) => document.variables.iter().any(|item| item.id == id),
-        GraphElementId::Group(id) => document.groups.iter().any(|item| item.id == id),
-        GraphElementId::Note(id) => document.notes.iter().any(|item| item.id == id),
+        GraphElementId::Group(id) => {
+            region.is_none() && document.groups.iter().any(|item| item.id == id)
+        }
+        GraphElementId::Note(id) => {
+            region.is_none() && document.notes.iter().any(|item| item.id == id)
+        }
     }
 }
 
@@ -125,9 +203,38 @@ pub struct GraphEditorSnapshot {
     pub source_hash: acacia_asset::Sha256Digest,
     pub revision: u64,
     pub document: GraphDocument,
+    /// What the document's domain declares, when a loaded editor declares it.
+    pub schema: Option<Arc<GraphSchema>>,
     pub view: GraphViewState,
     pub diagnostics: Vec<GraphDiagnostic>,
     pub import_state: GraphImportState,
+}
+
+impl GraphEditorSnapshot {
+    /// The part of the document the view stands in: the nodes directly inside
+    /// its region and the edges between them, with groups and notes at the top
+    /// level. Everything else keeps its place in `document`.
+    pub fn region_document(&self) -> Cow<'_, GraphDocument> {
+        let region = self.view.region.last().copied();
+        if region.is_none() && self.document.nodes.iter().all(|node| node.parent.is_none()) {
+            return Cow::Borrowed(&self.document);
+        }
+        let mut document = self.document.clone();
+        document.nodes.retain(|node| node.parent == region);
+        let nodes = document
+            .nodes
+            .iter()
+            .map(|node| node.id)
+            .collect::<HashSet<_>>();
+        document
+            .edges
+            .retain(|edge| nodes.contains(&edge.from.node) && nodes.contains(&edge.to.node));
+        if region.is_some() {
+            document.groups.clear();
+            document.notes.clear();
+        }
+        Cow::Owned(document)
+    }
 }
 
 /// Result metadata for one committed editor Graph gesture.
@@ -164,6 +271,14 @@ impl GraphNodeCreateOption {
             category: category.into(),
         }
     }
+}
+
+/// A document a new Graph asset can start as, from a domain's schema.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GraphTemplateOption {
+    /// The template's descriptor key.
+    pub key: String,
+    pub label: String,
 }
 
 /// One selectable option for an enum-valued node property, returned by the pure
@@ -251,6 +366,9 @@ pub(crate) struct GraphEditorSession {
     revision: u64,
     view: GraphViewState,
     diagnostics: Vec<GraphDiagnostic>,
+    /// What the domain's editor reported for the current source, beyond the
+    /// core rules.
+    domain_diagnostics: Vec<GraphDiagnostic>,
     import_state: GraphImportState,
 }
 
@@ -271,6 +389,7 @@ impl GraphEditorSession {
             revision: 0,
             view: GraphViewState::default(),
             diagnostics,
+            domain_diagnostics: Vec::new(),
             import_state,
         }
     }
@@ -299,12 +418,26 @@ impl GraphEditorSession {
         &self.import_state
     }
 
-    pub(crate) fn contains_element(&self, element: GraphElementId) -> bool {
-        document_contains_element(self.source.graph(), element)
+    /// Whether `element` stands in the region the view stands in.
+    pub(crate) fn view_holds(&self, element: GraphElementId) -> bool {
+        region_holds(self.source.graph(), self.region(), element)
     }
 
     pub(crate) fn view_mut(&mut self) -> &mut GraphViewState {
         &mut self.view
+    }
+
+    /// The node whose region the view stands in, `None` at the top level.
+    pub(crate) fn region(&self) -> Option<NodeId> {
+        self.view.region.last().copied()
+    }
+
+    pub(crate) fn region_path(&self) -> &[NodeId] {
+        &self.view.region
+    }
+
+    pub(crate) fn stand_in_region(&mut self, region: Vec<NodeId>) {
+        self.view.stand_in_region(region, self.source.graph());
     }
 
     pub(crate) fn replace_source(
@@ -318,10 +451,20 @@ impl GraphEditorSession {
         self.diagnostics = acacia_graph::validate_core(source.graph())
             .into_iter()
             .collect();
+        self.domain_diagnostics.clear();
         self.source_path = source_path;
         self.source = source;
         self.revision = revision;
         self.import_state = import_state;
+    }
+
+    /// Replace what the domain's editor reports for the current source. One
+    /// it reports that the core rules already do is shown once.
+    pub(crate) fn set_domain_diagnostics(&mut self, diagnostics: Vec<GraphDiagnostic>) {
+        self.domain_diagnostics = diagnostics
+            .into_iter()
+            .filter(|diagnostic| !self.diagnostics.contains(diagnostic))
+            .collect();
     }
 
     pub(crate) fn snapshot(&self) -> GraphEditorSnapshot {
@@ -331,8 +474,14 @@ impl GraphEditorSession {
             source_hash: self.source_hash(),
             revision: self.revision,
             document: self.source.graph().clone(),
+            schema: None,
             view: self.view.clone(),
-            diagnostics: self.diagnostics.clone(),
+            diagnostics: self
+                .diagnostics
+                .iter()
+                .chain(&self.domain_diagnostics)
+                .cloned()
+                .collect(),
             import_state: self.import_state.clone(),
         }
     }

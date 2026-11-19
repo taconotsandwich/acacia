@@ -1,20 +1,5 @@
 use super::*;
 
-pub fn graph_wire_segment(start: [f32; 2], end: [f32; 2]) -> String {
-    let tangent = ((end[0] - start[0]).abs() * 0.5).clamp(48.0, 180.0);
-    format!(
-        "M {} {} C {} {}, {} {}, {} {}",
-        css_number(start[0]),
-        css_number(start[1]),
-        css_number(start[0] + tangent),
-        css_number(start[1]),
-        css_number(end[0] - tangent),
-        css_number(end[1]),
-        css_number(end[0]),
-        css_number(end[1]),
-    )
-}
-
 /// Pick the nearest projected cubic wire within `tolerance` canvas pixels.
 /// Sampling is deterministic and sufficiently dense for the compact editor
 /// curves; stable edge id breaks an exact-distance tie.
@@ -27,16 +12,13 @@ pub(crate) fn graph_wire_at(
     wires
         .iter()
         .filter_map(|wire| {
-            let tangent = ((wire.end[0] - wire.start[0]).abs() * 0.5).clamp(48.0, 180.0);
-            let control_a = [wire.start[0] + tangent, wire.start[1]];
-            let control_b = [wire.end[0] - tangent, wire.end[1]];
             let mut previous = wire.start;
             let mut best = f32::INFINITY;
             for step in 1..=24 {
                 let current = cubic_point(
                     wire.start,
-                    control_a,
-                    control_b,
+                    wire.control_a,
+                    wire.control_b,
                     wire.end,
                     step as f32 / 24.0,
                 );
@@ -112,6 +94,30 @@ pub fn graph_hit_at(
         return GraphHit { kind: "note", id };
     }
     GraphHit::default()
+}
+
+/// The topmost node covering the point, other than `except`.
+pub(crate) fn graph_node_at(
+    element_rects: &BTreeMap<GraphElementId, GraphRect>,
+    point: [f32; 2],
+    except: &str,
+) -> Option<String> {
+    topmost_rect_hit(element_rects, point, |element| match element {
+        GraphElementId::Node(id) => Some(id.to_string()).filter(|id| id != except),
+        _ => None,
+    })
+}
+
+/// The card covering the point, the one painted last when they overlap.
+pub(crate) fn graph_edge_panel_at(
+    panels: &[(EdgeId, GraphRect)],
+    point: [f32; 2],
+) -> Option<EdgeId> {
+    panels
+        .iter()
+        .rev()
+        .find(|(_, rect)| rect_contains(rect, point))
+        .map(|(id, _)| *id)
 }
 
 /// The first element (in ascending id order) of the selected kind whose rect

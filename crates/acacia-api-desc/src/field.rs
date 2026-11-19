@@ -82,6 +82,11 @@ pub enum FieldType {
     Enum {
         #[cfg(feature = "authoring")]
         variants: Vec<String>,
+        /// What a field holds for each of `variants`, for an enum stored as its
+        /// value. Empty when a field holds the variant's name.
+        #[cfg(feature = "authoring")]
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        values: Vec<DescriptorValue>,
     },
     AssetRef {
         asset_type: Option<DescriptorRef>,
@@ -300,6 +305,7 @@ macro_rules! enum_field_type {
     ($variants:expr $(,)?) => {
         $crate::FieldType::Enum {
             variants: $variants,
+            values: ::std::vec::Vec::new(),
         }
     };
 }

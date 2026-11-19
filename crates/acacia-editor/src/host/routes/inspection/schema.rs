@@ -278,7 +278,7 @@ fn inspector_type_name(ty: &FieldType) -> String {
 
 fn property_options_value(ty: &FieldType) -> EditorHostValue {
     match ty {
-        FieldType::Enum { variants } => EditorHostValue::List(
+        FieldType::Enum { variants, .. } => EditorHostValue::List(
             variants
                 .iter()
                 .map(|variant| {

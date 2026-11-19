@@ -1,4 +1,4 @@
-use acacia_api_desc::{ComponentDescriptor, FieldType};
+use acacia_api_desc::{ComponentDescriptor, DescriptorValue, FieldType};
 
 use super::{DISABLED_COMPONENT_KEY, ScriptBehaviorEntry};
 
@@ -71,8 +71,38 @@ pub(super) fn seed_script_table(behavior: &ScriptBehaviorEntry) -> acacia_binary
     table
 }
 
-fn descriptor_value_to_toml(value: &serde_json::Value) -> Option<acacia_binary::Value> {
+pub(super) fn descriptor_value_to_toml(value: &serde_json::Value) -> Option<acacia_binary::Value> {
     descriptor_value_to_toml_inner(value, false, false)
+}
+
+/// What a field of an enum holds for its member at `index`: the value the enum
+/// declares for it, or else the member's name.
+pub(super) fn enum_member_value(
+    variants: &[String],
+    values: &[DescriptorValue],
+    index: usize,
+) -> acacia_binary::Value {
+    values
+        .get(index)
+        .and_then(|value| descriptor_value_to_toml(&value.0))
+        .unwrap_or_else(|| {
+            acacia_binary::Value::String(variants.get(index).cloned().unwrap_or_default())
+        })
+}
+
+/// The member of the enum `ty` a field holding `value` stands for, when the
+/// enum declares values.
+pub(super) fn enum_member_name<'a>(
+    ty: &'a FieldType,
+    value: &acacia_binary::Value,
+) -> Option<&'a str> {
+    let FieldType::Enum { variants, values } = ty else {
+        return None;
+    };
+    let index = values
+        .iter()
+        .position(|member| descriptor_value_to_toml(&member.0).as_ref() == Some(value))?;
+    variants.get(index).map(String::as_str)
 }
 
 pub(super) fn script_descriptor_value_to_toml(
@@ -161,11 +191,7 @@ fn field_type_default_value(ty: &FieldType) -> Option<acacia_binary::Value> {
             acacia_binary::Value::Float(0.0),
             acacia_binary::Value::Float(1.0),
         ])),
-        FieldType::Enum { variants } => variants
-            .first()
-            .cloned()
-            .map(acacia_binary::Value::String)
-            .or_else(|| Some(acacia_binary::Value::String(String::new()))),
+        FieldType::Enum { variants, values } => Some(enum_member_value(variants, values, 0)),
         FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {
             Some(acacia_binary::Value::String(String::new()))
         }

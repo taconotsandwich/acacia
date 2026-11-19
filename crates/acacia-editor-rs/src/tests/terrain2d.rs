@@ -21,6 +21,7 @@ fn facade_forwards_to_the_same_host_tool_and_rejects_invalid_points() {
             })
         }),
         Default::default(),
+        None,
     );
     let point = ShapePoint {
         height: 2.5,
@@ -57,6 +58,7 @@ fn inactive_tool_and_session_owned_selection_events() {
     let context = EditorContext::scoped(
         Rc::new(|_| Ok(json!({"active": false, "selectedPoints": []}))),
         Default::default(),
+        None,
     );
     context.with(|| assert!(Terrain2DShapeTool::active().unwrap().is_none()));
     let calls = Rc::new(Cell::new(0));

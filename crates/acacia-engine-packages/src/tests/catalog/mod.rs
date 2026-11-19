@@ -172,6 +172,19 @@ fn editor_crates_link_into_the_editor_app_under_their_plugin_names() {
 }
 
 #[test]
+fn the_generated_editor_crate_links_stay_in_the_order_rustfmt_keeps() {
+    let links = crate::editor_crate_links::editor_crate_links_source();
+    let crates: Vec<_> = links
+        .lines()
+        .filter_map(|line| line.strip_prefix("extern crate "))
+        .collect();
+    let mut sorted = crates.clone();
+    sorted.sort_unstable();
+    assert!(!crates.is_empty());
+    assert_eq!(crates, sorted);
+}
+
+#[test]
 fn an_unknown_package_names_no_editor_plugins() {
     assert!(crate::editor_plugins_for_packages(["unknown-package"]).is_empty());
 }

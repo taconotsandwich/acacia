@@ -26,6 +26,7 @@ fn section_enable_wrapper_preserves_all_component_keys_and_scripts() {
                 Ok(json!(null))
             }),
             Default::default(),
+            None,
         );
         context.with(|| {
             context.set_section_enabled("actor", key, false).unwrap();

@@ -1,0 +1,7 @@
+error: #[graph_schema] takes the graph domain's descriptor key, as in #[graph_schema("acacia.shader")]
+ --> tests/fixtures/graph_schema_without_domain.rs:6:1
+  |
+6 | #[graph_schema]
+  | ^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `graph_schema` (in Nightly builds, run with -Z macro-backtrace for more info)

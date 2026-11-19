@@ -9,6 +9,7 @@ proc-macro = true
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
+acacia-script-manifest = { path = "../acacia-script-manifest" }
 syn = { version = "=3.0.9", features = ["derive", "parsing", "full"] }
 quote = "=1.0.47"
 proc-macro2 = "=1.0.107"

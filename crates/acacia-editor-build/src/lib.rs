@@ -1,9 +1,10 @@
 //! Build-script support for engine package editor crates.
 //!
-//! A package's editor embeds its UI documents: its build script compiles them
-//! with [`compile_package_editor_assets`], and the crate embeds each one with
-//! `acacia_editor_rs::package_asset!("<path>")`. Its windows then load it as
-//! `package://<package>/<path>`, in every editor that links the crate.
+//! A package's editor embeds its UI documents and tool icons: its build
+//! script prepares them with [`compile_package_editor_assets`], and the crate
+//! embeds each one with `acacia_editor_rs::package_asset!("<path>")`. The
+//! editor then loads it as `package://<package>/<path>`, in every editor that
+//! links the crate.
 
 #![forbid(unsafe_code)]
 
@@ -13,8 +14,8 @@ use std::path::{Path, PathBuf};
 /// from.
 const ASSETS: &str = "package-editor-assets";
 
-/// Compile the UI documents under `dir`, relative to the calling crate, as the
-/// documents of the engine package `package`, where
+/// Prepare the assets under `dir`, relative to the calling crate, as the
+/// assets of the engine package `package`, where
 /// `acacia_editor_rs::package_asset!` embeds them from. Call it from the build
 /// script of the package's editor crate.
 pub fn compile_package_editor_assets(package: &str, dir: &str) {
@@ -23,15 +24,16 @@ pub fn compile_package_editor_assets(package: &str, dir: &str) {
         PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is set"))
             .join(dir);
     println!("cargo:rerun-if-changed={}", root.display());
-    compile_documents(package, &root, &out.join(ASSETS)).unwrap_or_else(|error| {
+    prepare_assets(package, &root, &out.join(ASSETS)).unwrap_or_else(|error| {
         panic!("package editor assets of {package} do not compile: {error}")
     });
     println!("cargo:rustc-env=ACACIA_EDITOR_PACKAGE={package}");
 }
 
-/// Compile every `.html` document under `root`, each stylesheet it links
-/// inlined, into the same path under `out`, and return their paths.
-pub fn compile_documents(package: &str, root: &Path, out: &Path) -> Result<Vec<String>, String> {
+/// Put every asset under `root` at the same path under `out`, and return
+/// their paths: each `.html` document compiled, each stylesheet it links
+/// inlined, and each `.png` image as it is.
+pub fn prepare_assets(package: &str, root: &Path, out: &Path) -> Result<Vec<String>, String> {
     if package.is_empty()
         || !package
             .bytes()
@@ -41,31 +43,33 @@ pub fn compile_documents(package: &str, root: &Path, out: &Path) -> Result<Vec<S
     }
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
         .map_err(|error| format!("the engine authoring manifest: {error}"))?;
-    let mut documents = Vec::new();
-    collect_documents(root, "", &mut documents)?;
-    documents.sort();
-    for path in &documents {
-        let uri = format!("package://{package}/{path}");
-        let markup = read(&root.join(path))?;
-        let markup = inline_stylesheets(root, path, &markup)?;
-        let document = acacia_ui_compiler::compile_ui_document(&uri, &markup, &manifest)
-            .map_err(|errors| format!("{uri}:\n{errors}"))?;
-        let compiled = out.join(path);
-        std::fs::create_dir_all(compiled.parent().expect("a compiled document has a folder"))
-            .map_err(|error| format!("{}: {error}", compiled.display()))?;
-        std::fs::write(&compiled, document.to_bytes())
-            .map_err(|error| format!("{}: {error}", compiled.display()))?;
+    let mut assets = Vec::new();
+    collect_assets(root, "", &mut assets)?;
+    assets.sort();
+    for path in &assets {
+        let bytes = if path.ends_with(".html") {
+            let uri = format!("package://{package}/{path}");
+            let markup = read(&root.join(path))?;
+            let markup = inline_stylesheets(root, path, &markup)?;
+            acacia_ui_compiler::compile_ui_document(&uri, &markup, &manifest)
+                .map_err(|errors| format!("{uri}:\n{errors}"))?
+                .to_bytes()
+        } else {
+            std::fs::read(root.join(path))
+                .map_err(|error| format!("{}: {error}", root.join(path).display()))?
+        };
+        let prepared = out.join(path);
+        std::fs::create_dir_all(prepared.parent().expect("a prepared asset has a folder"))
+            .map_err(|error| format!("{}: {error}", prepared.display()))?;
+        std::fs::write(&prepared, bytes)
+            .map_err(|error| format!("{}: {error}", prepared.display()))?;
     }
-    Ok(documents)
+    Ok(assets)
 }
 
-/// The `.html` documents under `folder`, by their '/'-separated paths from
-/// the asset root.
-fn collect_documents(
-    folder: &Path,
-    prefix: &str,
-    documents: &mut Vec<String>,
-) -> Result<(), String> {
+/// The `.html` documents and `.png` images under `folder`, by their
+/// '/'-separated paths from the asset root.
+fn collect_assets(folder: &Path, prefix: &str, assets: &mut Vec<String>) -> Result<(), String> {
     let entries =
         std::fs::read_dir(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
     for entry in entries {
@@ -76,9 +80,9 @@ fn collect_documents(
             .ok_or_else(|| format!("{} is not UTF-8", entry.path().display()))?;
         let path = format!("{prefix}{name}");
         if entry.path().is_dir() {
-            collect_documents(&entry.path(), &format!("{path}/"), documents)?;
-        } else if name.ends_with(".html") {
-            documents.push(path);
+            collect_assets(&entry.path(), &format!("{path}/"), assets)?;
+        } else if name.ends_with(".html") || name.ends_with(".png") {
+            assets.push(path);
         }
     }
     Ok(())

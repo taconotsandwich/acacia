@@ -1,20 +1,19 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use acacia_asset::{ProjectImportStore, ProjectImportWrite};
-use acacia_core::AssetId;
+use acacia_api_desc::{FieldType, ReferenceContract};
 use acacia_import::ProjectImportService;
 
-use crate::data_fields::{DataFieldDescriptor, DataTypeSchema};
+use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
 use crate::material_fields::{MaterialFieldDescriptor, material_fields};
-use crate::state::{EditorState, parse_component_field_value};
-
-use super::data_inspector::{implementer_named, short_type_name};
-use super::paths::write_project_file_atomically;
-use super::toml_edit_value::toml_value_to_item;
-use super::{
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions, asset_entries_from_store, committed_generation, import_project_file,
+use crate::state::{
+    ComponentArrayOp, EditorState, default_value_for_type, parse_component_field_value,
+    parse_field_path, resolve_leaf_type,
 };
+
+use super::asset_document::AssetDocument;
+use super::data_inspector::{implementer_named, short_type_name};
+use super::document_edit::{DocumentEditOp, apply_document_edit, array_len, toml_value};
+use super::{AssetFilesystemOperation, EditorProjectError, load_data_asset_manifest};
 
 /// Read just the `type` header from a `.acaciadata` source file, or `None` if it
 /// cannot be read/parsed or carries no header. Used by the asset-edit dispatch to
@@ -28,37 +27,28 @@ pub(super) fn read_data_type_header(source_file: &Path) -> Option<String> {
         .map(ToString::to_string)
 }
 
-/// Material `.acaciadata` source edit: rewrite one TOML key in place via
-/// `toml_edit`, preserving comments, ordering, the `type` header, and untouched
-/// keys. The write is atomic and snapshotted for undo/redo; the asset is
-/// reimported afterwards.
-#[allow(clippy::too_many_arguments)]
+/// The schema of the data type `type_header` in the project at `project_dir`:
+/// harvested from its scripts, or one of the engine's own.
+pub(super) fn data_type_schema(project_dir: &Path, type_header: &str) -> Option<DataTypeSchema> {
+    load_data_asset_manifest(project_dir)
+        .lookup(type_header)
+        .cloned()
+        .or_else(|| builtin_engine_data_schema(type_header))
+}
+
+/// Material `.acaciadata` source edit: rewrite one TOML key in place,
+/// preserving comments, ordering, the `type` header, and untouched keys.
 pub(super) fn set_project_material_field_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,
-    project_dir: PathBuf,
-    write: ProjectImportWrite,
-    before_generation_sha256: acacia_asset::Sha256Digest,
-    id: AssetId,
+    document: AssetDocument,
     asset_id: &str,
-    source_file: PathBuf,
     field_key: &str,
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    let before_bytes = std::fs::read(&source_file)?;
-    let text = String::from_utf8(before_bytes.clone())
-        .map_err(|_| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
-
-    let mut document = text
-        .parse::<toml_edit::DocumentMut>()
-        .map_err(|_| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
-    let material_type = document
-        .get("type")
-        .and_then(toml_edit::Item::as_str)
-        .ok_or_else(|| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?
-        .to_string();
-    let descriptors = material_fields(&material_type)
-        .ok_or_else(|| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
+    let not_material = || EditorProjectError::NotEditableMaterial(asset_id.to_string());
+    let material_type = document.type_header().ok_or_else(not_material)?;
+    let descriptors = material_fields(&material_type).ok_or_else(not_material)?;
     let descriptor = descriptors
         .iter()
         .find(|descriptor| descriptor.key == field_key)
@@ -66,184 +56,240 @@ pub(super) fn set_project_material_field_journaled(
             material_type: material_type.clone(),
             field: field_key.to_string(),
         })?;
-
-    apply_material_field_edit(&mut document, descriptor, value)?;
-
-    let after_text = document.to_string();
-    let after_bytes = after_text.into_bytes();
-    if after_bytes == before_bytes {
-        return Ok(AssetFilesystemOperation {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit material {asset_id}.{field_key}"),
-            project_dir,
-            before_generation_sha256: before_generation_sha256.clone(),
-            after_generation_sha256: before_generation_sha256,
-            moves: Vec::new(),
-            rewrites: Vec::new(),
-        });
-    }
-
-    write_project_file_atomically(&source_file, &after_bytes)?;
-    drop(write);
-    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
-    let store = ProjectImportStore::open(&project_dir)?;
-    let after_generation_sha256 = committed_generation(&store)?;
-
-    let transaction_id = state.record_asset_filesystem_edit(
+    document.edit(
+        service,
+        state,
         format!("Edit material {asset_id}.{field_key}"),
-        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-    );
-    state.report_info(format!("Edited material {asset_id}.{field_key}."), "assets");
+        None,
+        |document| apply_material_field_edit(document, descriptor, value),
+    )
+}
 
-    Ok(AssetFilesystemOperation {
-        transaction_id,
-        label: format!("Edit material {asset_id}.{field_key}"),
-        project_dir,
-        before_generation_sha256,
-        after_generation_sha256,
-        moves: Vec::new(),
-        rewrites: vec![AssetFileRewrite {
-            file: source_file.clone(),
-            reimport_file: source_file,
-            asset_id: id,
-            before_bytes,
-            after_bytes,
-        }],
+/// One edit of a data asset's fields, as an Inspector row or an extension
+/// makes it. Paths use the component path syntax, such as `waves[2].delay`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DataFieldEdit<'a> {
+    /// Set the value at `path` from its inspector text.
+    Set { path: &'a str, value: &'a str },
+    /// Append to, remove from or reorder the array at `path`. An appended
+    /// element holds the default of the array's element type; appending to
+    /// an unset top-level array creates it.
+    Array { path: &'a str, op: ComponentArrayOp },
+}
+
+/// Apply `edits` to the data asset `asset_id`, checked against its type's
+/// harvested schema, as one journaled rewrite labelled `label`, so one undo
+/// step reverts them all. With `expected`, the edits are refused unless the
+/// source still holds that revision (see
+/// [`project_asset_source_revision`](super::project_asset_source_revision)).
+pub fn edit_project_data_fields_journaled(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    asset_id: &str,
+    expected: Option<&acacia_asset::Sha256Digest>,
+    label: &str,
+    edits: &[DataFieldEdit<'_>],
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let document = AssetDocument::open(state, asset_id)?;
+    let schema = document
+        .type_header()
+        .and_then(|type_header| data_type_schema(&document.project_dir, &type_header))
+        .ok_or_else(|| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
+    edit_data_document(
+        service,
+        state,
+        document,
+        &schema,
+        expected,
+        label.to_string(),
+        edits,
+    )
+}
+
+/// Apply `edits` to the opened data asset `document` of type `schema`: every
+/// edit is checked before any is applied.
+pub(super) fn edit_data_document(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    document: AssetDocument,
+    schema: &DataTypeSchema,
+    expected: Option<&acacia_asset::Sha256Digest>,
+    label: String,
+    edits: &[DataFieldEdit<'_>],
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let planned = edits
+        .iter()
+        .map(|edit| PlannedEdit::of(schema, *edit))
+        .collect::<Result<Vec<_>, _>>()?;
+    document.edit(service, state, label, expected, |document| {
+        planned
+            .into_iter()
+            .try_for_each(|edit| edit.apply(document))
     })
 }
 
-/// Data `.acaciadata` source edit: rewrite one TOML key in place via `toml_edit`,
-/// preserving comments, ordering, the `type` header, and untouched keys. The edit
-/// is validated against the harvested `schema`, the write is atomic and
-/// snapshotted for undo/redo, and the asset is reimported afterwards. Mirrors
-/// [`set_project_material_field_journaled`] exactly; only the schema source (the
-/// build-time [`DataTypeSchema`]) and the error variants differ.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn set_project_data_field_journaled(
-    service: &ProjectImportService,
-    state: &mut EditorState,
-    project_dir: PathBuf,
-    write: ProjectImportWrite,
-    before_generation_sha256: acacia_asset::Sha256Digest,
-    id: AssetId,
-    asset_id: &str,
-    source_file: PathBuf,
-    schema: &DataTypeSchema,
-    field_key: &str,
-    value: &str,
-) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    let before_bytes = std::fs::read(&source_file)?;
-    let text = String::from_utf8(before_bytes.clone())
-        .map_err(|_| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
-    let mut document = text
-        .parse::<toml_edit::DocumentMut>()
-        .map_err(|_| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
+/// A data field edit checked against the schema, ready to apply.
+enum PlannedEdit<'a> {
+    /// Set the value at `path`, or remove a top-level key left empty.
+    Set {
+        path: &'a str,
+        edit: Option<DocumentEditOp>,
+    },
+    /// Edit the array at `path`, whose new elements hold `element`.
+    Array {
+        path: &'a str,
+        op: ComponentArrayOp,
+        element: acacia_binary::Value,
+    },
+    /// Pick the implementation of the top-level reference field `path` by
+    /// the type id `value`.
+    Reference {
+        path: &'a str,
+        contract: &'a ReferenceContract,
+        value: &'a str,
+    },
+}
 
+impl<'a> PlannedEdit<'a> {
+    fn of(schema: &'a DataTypeSchema, edit: DataFieldEdit<'a>) -> Result<Self, EditorProjectError> {
+        match edit {
+            DataFieldEdit::Set { path, value } => match data_field_type(schema, path)? {
+                FieldType::Reference { .. } if path.contains(['.', '[']) => {
+                    Err(EditorProjectError::InvalidDataFieldValue {
+                        field: path.to_string(),
+                        message: "only a top-level reference field picks its implementation"
+                            .to_string(),
+                    })
+                }
+                FieldType::Reference { contract } => Ok(Self::Reference {
+                    path,
+                    contract,
+                    value,
+                }),
+                leaf => Ok(Self::Set {
+                    path,
+                    edit: data_field_edit(leaf, path, value)?,
+                }),
+            },
+            DataFieldEdit::Array { path, op } => match data_field_type(schema, path)? {
+                FieldType::Array { element } => Ok(Self::Array {
+                    path,
+                    op,
+                    element: default_value_for_type(element),
+                }),
+                _ => Err(EditorProjectError::InvalidDataFieldValue {
+                    field: path.to_string(),
+                    message: "the field is not an array".to_string(),
+                }),
+            },
+        }
+    }
+
+    fn apply(self, document: &mut toml_edit::DocumentMut) -> Result<(), EditorProjectError> {
+        match self {
+            Self::Set {
+                path,
+                edit: Some(edit),
+            } => apply_data_edit(document, path, &edit),
+            Self::Set { path, edit: None } => {
+                document.as_table_mut().remove(path);
+                Ok(())
+            }
+            Self::Array { path, op, element } => {
+                let top_level = !path.contains(['.', '[']);
+                let edit = match (op, array_len(document, path)) {
+                    (ComponentArrayOp::Insert, Some(len)) => DocumentEditOp::Insert {
+                        index: len,
+                        value: element,
+                    },
+                    (ComponentArrayOp::Insert, None) if top_level => {
+                        DocumentEditOp::Set(acacia_binary::Value::Array(vec![element]))
+                    }
+                    (ComponentArrayOp::Remove(index), Some(_)) => DocumentEditOp::Remove { index },
+                    (ComponentArrayOp::Move { from, to }, Some(_)) => {
+                        DocumentEditOp::Move { from, to }
+                    }
+                    _ => {
+                        return Err(EditorProjectError::InvalidDataFieldValue {
+                            field: path.to_string(),
+                            message: "the asset holds no array there".to_string(),
+                        });
+                    }
+                };
+                apply_data_edit(document, path, &edit)
+            }
+            Self::Reference {
+                path,
+                contract,
+                value,
+            } => apply_data_reference_type(document, path, contract, value),
+        }
+    }
+}
+
+/// The declared type of the value at `field_path` in a `schema` data asset.
+fn data_field_type<'a>(
+    schema: &'a DataTypeSchema,
+    field_path: &str,
+) -> Result<&'a FieldType, EditorProjectError> {
+    let unknown = || EditorProjectError::UnknownDataField {
+        data_type: schema.name.clone(),
+        field: field_path.to_string(),
+    };
+    let segments = parse_field_path(field_path).ok_or_else(unknown)?;
+    let (crate::state::FieldPathSeg::Key(root), rest) =
+        segments.split_first().ok_or_else(unknown)?
+    else {
+        return Err(unknown());
+    };
     let descriptor = schema
         .fields
         .iter()
-        .find(|descriptor| descriptor.key == field_key)
-        .ok_or_else(|| EditorProjectError::UnknownDataField {
-            data_type: schema.name.clone(),
-            field: field_key.to_string(),
-        })?;
-
-    apply_data_field_edit(&mut document, descriptor, value)?;
-
-    let after_text = document.to_string();
-    let after_bytes = after_text.into_bytes();
-    if after_bytes == before_bytes {
-        return Ok(AssetFilesystemOperation {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit data {asset_id}.{field_key}"),
-            project_dir,
-            before_generation_sha256: before_generation_sha256.clone(),
-            after_generation_sha256: before_generation_sha256,
-            moves: Vec::new(),
-            rewrites: Vec::new(),
-        });
-    }
-
-    write_project_file_atomically(&source_file, &after_bytes)?;
-    drop(write);
-    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
-    let store = ProjectImportStore::open(&project_dir)?;
-    let after_generation_sha256 = committed_generation(&store)?;
-
-    let transaction_id = state.record_asset_filesystem_edit(
-        format!("Edit data {asset_id}.{field_key}"),
-        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-    );
-    state.report_info(format!("Edited data {asset_id}.{field_key}."), "assets");
-
-    Ok(AssetFilesystemOperation {
-        transaction_id,
-        label: format!("Edit data {asset_id}.{field_key}"),
-        project_dir,
-        before_generation_sha256,
-        after_generation_sha256,
-        moves: Vec::new(),
-        rewrites: vec![AssetFileRewrite {
-            file: source_file.clone(),
-            reimport_file: source_file,
-            asset_id: id,
-            before_bytes,
-            after_bytes,
-        }],
-    })
+        .find(|descriptor| &descriptor.key == root)
+        .ok_or_else(unknown)?;
+    resolve_leaf_type(&descriptor.ty, rest).ok_or_else(unknown)
 }
 
-/// Validate `value` against a harvested data `descriptor` and apply it onto
-/// `document`. String and `AssetRef` fields clear the key when given an empty
-/// value (so a field can be unset — an unset reference must not persist as an
-/// empty string, mirroring [`apply_material_field_edit`]); every other
-/// scalar/enum is parsed with the shared component value parser and written as
-/// TOML. Array fields are read-only in the inspector and never reach this path;
-/// if one is targeted anyway it is rejected.
-fn apply_data_field_edit(
-    document: &mut toml_edit::DocumentMut,
-    descriptor: &DataFieldDescriptor,
+/// The edit that sets the value at `field_path`, of type `leaf`, to the
+/// inspector text `value`, or `None` to remove a top-level string or asset
+/// reference left empty: an unset reference must not persist as an empty
+/// string.
+fn data_field_edit(
+    leaf: &FieldType,
+    field_path: &str,
     value: &str,
-) -> Result<(), EditorProjectError> {
-    use acacia_api_desc::FieldType;
-
-    let key = descriptor.key.as_str();
-
-    if matches!(descriptor.ty, FieldType::Array { .. }) {
-        return Err(EditorProjectError::InvalidDataFieldValue {
-            field: key.to_string(),
-            message: "array fields are read-only in the data inspector".to_string(),
-        });
-    }
-
-    if let FieldType::Reference { contract } = &descriptor.ty {
-        return apply_data_reference_type(document, key, contract, value);
-    }
-
-    // Asset references (and plain strings) clear the key when empty; a non-empty
-    // value is stored trimmed.
-    if matches!(
-        descriptor.ty,
-        FieldType::AssetRef { .. } | FieldType::String
-    ) {
-        let trimmed = value.trim();
-        if trimmed.is_empty() {
-            document.as_table_mut().remove(key);
-        } else {
-            document[key] = toml_edit::value(trimmed.to_string());
+) -> Result<Option<DocumentEditOp>, EditorProjectError> {
+    let invalid = |message: String| EditorProjectError::InvalidDataFieldValue {
+        field: field_path.to_string(),
+        message,
+    };
+    match leaf {
+        FieldType::Array { .. } => {
+            Err(invalid("an array changes through its elements".to_string()))
         }
-        return Ok(());
+        FieldType::AssetRef { .. } | FieldType::String => {
+            let trimmed = value.trim();
+            let top_level = !field_path.contains(['.', '[']);
+            Ok((!trimmed.is_empty() || !top_level)
+                .then(|| DocumentEditOp::Set(acacia_binary::Value::String(trimmed.to_string()))))
+        }
+        _ => parse_component_field_value(leaf, value, "data", field_path)
+            .map(|parsed| Some(DocumentEditOp::Set(parsed)))
+            .map_err(|error| invalid(error.to_string())),
     }
+}
 
-    let parsed =
-        parse_component_field_value(&descriptor.ty, value, "data", key).map_err(|err| {
-            EditorProjectError::InvalidDataFieldValue {
-                field: key.to_string(),
-                message: err.to_string(),
-            }
-        })?;
-    document[key] = toml_value_to_item(&parsed);
-    Ok(())
+fn apply_data_edit(
+    document: &mut toml_edit::DocumentMut,
+    field_path: &str,
+    edit: &DocumentEditOp,
+) -> Result<(), EditorProjectError> {
+    apply_document_edit(document, field_path, edit).map_err(|message| {
+        EditorProjectError::InvalidDataFieldValue {
+            field: field_path.to_string(),
+            message,
+        }
+    })
 }
 
 /// Set the implementation a `[Reference]` field holds from the type picker's
@@ -253,7 +299,7 @@ fn apply_data_field_edit(
 fn apply_data_reference_type(
     document: &mut toml_edit::DocumentMut,
     key: &str,
-    contract: &acacia_api_desc::ReferenceContract,
+    contract: &ReferenceContract,
     value: &str,
 ) -> Result<(), EditorProjectError> {
     let invalid = |message: String| EditorProjectError::InvalidDataFieldValue {
@@ -304,8 +350,6 @@ fn apply_material_field_edit(
     descriptor: &MaterialFieldDescriptor,
     value: &str,
 ) -> Result<(), EditorProjectError> {
-    use acacia_api_desc::FieldType;
-
     let key = descriptor.key;
 
     // `alpha_mode` is a free-form string with a restricted grammar.
@@ -342,7 +386,7 @@ fn apply_material_field_edit(
                 message: err.to_string(),
             }
         })?;
-    document[key] = toml_value_to_item(&parsed);
+    document[key] = toml_edit::Item::Value(toml_value(&parsed));
     Ok(())
 }
 

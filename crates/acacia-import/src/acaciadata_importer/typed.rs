@@ -1,4 +1,9 @@
-use super::*;
+use std::fs;
+use std::path::Path;
+
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
+
+use super::source::AcaciaDataSource;
 
 pub(super) fn bake_typed_acaciadata(
     ctx: &ImportExecuteRequest,
@@ -71,16 +76,6 @@ pub(super) fn write_payload(
     ))
 }
 
-pub(super) fn unsupported_typed_acaciadata(
-    ctx: &ImportExecuteRequest,
-    type_name: &str,
-    package: &str,
-) -> Result<ImportResult, AssetRegistryError> {
-    Err(AssetRegistryError::Import(format!(
-        "{} requires engine package {package} to import {type_name}",
-        ctx.source_path()
-    )))
-}
 #[cfg(any(
     feature = "acacia-animation2d",
     feature = "acacia-animation3d",
@@ -90,7 +85,7 @@ pub(super) fn write_single_output(
     ctx: &ImportExecuteRequest,
     type_name: &str,
     bytes: &[u8],
-    dependencies: Vec<AssetId>,
+    dependencies: Vec<acacia_core::AssetId>,
 ) -> Result<ImportResult, AssetRegistryError> {
     let output_path = ctx.output_path(ctx.asset_id());
     let output_dir = Path::new(&output_path).parent().ok_or_else(|| {

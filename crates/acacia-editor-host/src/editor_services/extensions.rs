@@ -176,7 +176,11 @@ impl EditorServices {
         }
         let declarations = loaded.document;
         apply_startup_settings_pages(&mut self.session.borrow_mut(), &declarations);
-        apply_declared_tools(&mut self.session.borrow_mut(), &declarations);
+        let package_icon = |icon: &str| {
+            let linked = self.linked_editor.as_ref()?;
+            linked.package_asset(&loaded.linked_plugins, icon).ok()
+        };
+        apply_declared_tools(&mut self.session.borrow_mut(), &declarations, &package_icon);
         {
             let mut dock = self.dock.borrow_mut();
             let mut panels =
@@ -222,6 +226,7 @@ impl EditorServices {
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
         self.replace_rust_editor(rust_image, &loaded.linked_plugins, loaded.window_state);
+        self.install_graph_schemas();
         self.connect_extension_events();
         *self.extension_windows.borrow_mut() = Default::default();
         self.viewport_overlays.borrow_mut().reset_session();
@@ -232,6 +237,25 @@ impl EditorServices {
         self.session.borrow_mut().publish_snapshot();
         Ok(())
     }
+
+    /// Give the session the graph domains the running Rust editors declare.
+    #[cfg(feature = "editor-package-acacia-graph")]
+    fn install_graph_schemas(&self) {
+        let rust: Vec<_> = self
+            .rust_providers()
+            .into_iter()
+            .filter_map(|provider| self.rust_editor(provider))
+            .collect();
+        let failures = crate::managed_editor::install_graph_schemas(
+            &mut self.session.borrow_mut(),
+            &self.extension_invocations.borrow(),
+            &rust,
+        );
+        self.report_rust_result(Ok(serde_json::json!(failures)));
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-graph"))]
+    fn install_graph_schemas(&self) {}
 
     pub fn extension_command_availability(&self, id: &str) -> Result<(), String> {
         if !self
@@ -342,3 +366,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../tests/editor_services/undo_commands.rs"]
 mod undo_commands;
+
+#[cfg(all(test, feature = "editor-package-acacia-graph"))]
+#[path = "../tests/editor_services/graph_schemas.rs"]
+mod graph_schema_tests;

@@ -54,6 +54,8 @@ mod animation;
 mod asset_bytes;
 #[path = "project/asset_create.rs"]
 mod asset_create;
+#[path = "project/asset_document.rs"]
+mod asset_document;
 #[path = "project/asset_field_dispatch.rs"]
 mod asset_field_dispatch;
 #[path = "project/asset_field_edit.rs"]
@@ -74,6 +76,8 @@ mod css_authoring;
 mod data_inspector;
 #[path = "project/data_types.rs"]
 mod data_types;
+#[path = "project/document_edit.rs"]
+mod document_edit;
 #[path = "project/error.rs"]
 mod error;
 #[cfg(feature = "editor-package-acacia-graph")]
@@ -114,8 +118,6 @@ mod tag_settings;
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "project/timeline.rs"]
 mod timeline;
-#[path = "project/toml_edit_value.rs"]
-mod toml_edit_value;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "project/ui_authoring.rs"]
 mod ui_authoring;
@@ -130,10 +132,13 @@ pub(crate) use animation::{
     animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
     animation_clip3d_set_sample_rate, selected_animation_view,
 };
-pub use asset_bytes::{read_project_asset_bytes, write_project_asset_bytes_journaled};
+pub use asset_bytes::{
+    project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled,
+};
 pub(crate) use asset_bytes::{resolve_tilemap3d_data_path, unique_project_asset_path};
 pub use asset_create::{create_data_asset, create_material_asset, create_primitive_mesh_asset};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
+pub use asset_field_edit::{DataFieldEdit, edit_project_data_fields_journaled};
 use asset_import::import_project_asset_sources;
 pub use asset_import::{
     ProjectImportOptions, apply_background_import_outcome, import_project_asset,
@@ -183,11 +188,8 @@ use data_inspector::{DATA_HINT_GROUP, data_inspector_fields, data_kind_label};
 use data_types::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, TIMELINE_DATA_TYPE};
 use data_types::{is_animation_clip_data_type, is_timeline_type};
 pub use error::EditorProjectError;
-#[cfg(all(
-    feature = "editor-package-acacia-graph",
-    feature = "editor-package-acacia-rendering"
-))]
-pub use graph::create_shader_graph_asset;
+#[cfg(feature = "editor-package-acacia-graph")]
+pub use graph::create_graph_asset;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) use graph::{commit_graph_edit_journaled, open_graph_asset_source};
 pub use input_assets::{InputRenameTarget, rename_input_journaled};
@@ -213,8 +215,8 @@ use paths::apply_asset_file_moves;
     feature = "editor-package-acacia-timeline"
 ))]
 use paths::resolve_asset_source_file;
-pub(crate) use paths::write_project_file_atomically;
 use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
+pub(crate) use paths::{registered_asset_source_file, write_project_file_atomically};
 pub use script_freshness::{ScriptBuildState, built_script_assembly, script_build_state};
 pub use scripts::DATA_MANIFEST_FILE;
 pub(crate) use scripts::load_native_script_behaviors;
@@ -235,7 +237,7 @@ use scripts::{
     report_descriptor_manifest_status, script_manifest_console_level,
 };
 pub use scripts::{NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts};
-pub use settings::set_project_setting_journaled;
+pub use settings::{edit_project_setting_list_journaled, set_project_setting_journaled};
 pub(crate) use settings::{player_settings_file, player_window_size};
 #[cfg(test)]
 use std::process::Command;

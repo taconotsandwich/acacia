@@ -1,10 +1,12 @@
 use acacia_api_desc::FieldType;
 
+use super::component_tables::enum_member_value;
+
 /// One segment of a component field path: a named struct field or an array
 /// index. Lets the inspector address values nested inside `Table`/`Array`
 /// fields (e.g. `waypoints[2].speed`).
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum FieldPathSeg {
+pub(crate) enum FieldPathSeg {
     Key(String),
     Index(usize),
 }
@@ -13,7 +15,7 @@ pub(super) enum FieldPathSeg {
 /// bare leading name is the component field (key); `[n]` indexes an array; `.x`
 /// descends into a nested struct field. Returns `None` on malformed syntax or a
 /// path that does not begin with a field name.
-pub(super) fn parse_field_path(path: &str) -> Option<Vec<FieldPathSeg>> {
+pub(crate) fn parse_field_path(path: &str) -> Option<Vec<FieldPathSeg>> {
     let bytes = path.as_bytes();
     let n = bytes.len();
     let mut segs = Vec::new();
@@ -85,7 +87,7 @@ pub(super) fn format_field_path(segments: &[FieldPathSeg]) -> String {
 /// Walk a field's declared [`FieldType`] alongside the trailing path segments to
 /// find the leaf value's type, so nested edits parse against the right type.
 /// `None` if the path does not match the type's shape.
-pub(super) fn resolve_leaf_type<'a>(
+pub(crate) fn resolve_leaf_type<'a>(
     mut ty: &'a FieldType,
     segs: &[FieldPathSeg],
 ) -> Option<&'a FieldType> {
@@ -186,7 +188,7 @@ pub enum ComponentArrayOp {
 
 /// Build a default TOML value for a field type, used when appending a new array
 /// element in the inspector.
-pub(super) fn default_value_for_type(ty: &FieldType) -> acacia_binary::Value {
+pub(crate) fn default_value_for_type(ty: &FieldType) -> acacia_binary::Value {
     match ty {
         FieldType::Bool => acacia_binary::Value::Boolean(false),
         FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
@@ -198,9 +200,7 @@ pub(super) fn default_value_for_type(ty: &FieldType) -> acacia_binary::Value {
         | FieldType::EntityRef
         | FieldType::ComponentRef { .. } => acacia_binary::Value::String(String::new()),
         FieldType::Reference { .. } => acacia_binary::Value::Integer(0),
-        FieldType::Enum { variants } => {
-            acacia_binary::Value::String(variants.first().cloned().unwrap_or_default())
-        }
+        FieldType::Enum { variants, values } => enum_member_value(variants, values, 0),
         FieldType::Vec2 => acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 2]),
         FieldType::Vec3 => acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 3]),
         FieldType::Vec4 | FieldType::Quat | FieldType::Color => {

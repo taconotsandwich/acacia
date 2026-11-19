@@ -128,6 +128,9 @@ impl InspectorPanel {
             super::renderers::resolve_camera_renderer_row(snapshot, row);
             row.editable &=
                 !(panel.target.target_type == "node" && snapshot.inspector_selection_count > 1);
+            if panel.target.target_type == "asset" {
+                row.diagnostic = asset_field_diagnostic(snapshot, &panel.target.id, &row.field_key);
+            }
             // The key leaves out everything an edit changes, the kind too: a
             // value naming an asset turns a text row into an asset row. Rows
             // that edit the same thing count in order, so every key is unique.
@@ -169,6 +172,25 @@ impl InspectorPanel {
         }
         panel
     }
+}
+
+/// What a diagnostic of the asset `asset_id` says about its field
+/// `field_key`, or nothing.
+fn asset_field_diagnostic(
+    snapshot: &EditorPanelSnapshot,
+    asset_id: &str,
+    field_key: &str,
+) -> String {
+    snapshot
+        .diagnostics
+        .iter()
+        .find(|diagnostic| {
+            !field_key.is_empty()
+                && diagnostic.asset_id() == Some(asset_id)
+                && diagnostic.asset_field() == Some(field_key)
+        })
+        .map(|diagnostic| diagnostic.message.clone())
+        .unwrap_or_default()
 }
 
 /// The key of the row that shows the GUI a component editor or a field

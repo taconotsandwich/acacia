@@ -158,6 +158,7 @@ impl EditorServices {
         saved: Option<crate::managed_editor::WindowStateRead>,
     ) {
         self.shutdown_rust_editor();
+        let project = self.project_root();
         let same_project = self.refresh_rust_window_storage();
         let mut reload = std::mem::take(&mut *self.rust_window_reload.borrow_mut());
         if let Some(editors) = self.linked_editor.as_ref().filter(|_| !linked.is_empty()) {
@@ -174,6 +175,7 @@ impl EditorServices {
             self.linked_plugins.borrow_mut().clone_from(linked);
             let result = editors.initialize(
                 linked,
+                project.as_deref(),
                 &state,
                 Box::new(crate::managed_editor::live_host::linked_dispatch),
             );
@@ -197,7 +199,11 @@ impl EditorServices {
                     crate::managed_editor::live_host::rust_dispatch,
                 )
             };
-            let result = image.call("initialize", state, Some(host));
+            let result = image.call(
+                "initialize",
+                serde_json::json!({"project": project, "state": state}),
+                Some(host),
+            );
             self.report_rust_result(result);
         }
     }
@@ -226,6 +232,11 @@ impl EditorServices {
         }
         self.rust_editor.borrow_mut().take();
         self.linked_plugins.borrow_mut().clear();
+        // The schemas' hooks reach editors that no longer run.
+        #[cfg(feature = "editor-package-acacia-graph")]
+        if let Ok(mut session) = self.session.try_borrow_mut() {
+            session.replace_graph_schemas(Vec::new(), None);
+        }
     }
 
     pub(super) fn retire_rust_editor_for_reload(

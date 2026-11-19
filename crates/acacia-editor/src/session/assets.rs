@@ -3,220 +3,10 @@ use std::path::PathBuf;
 use crate::asset_tree::{join_asset_folder, normalize_folder_arg};
 
 use super::{
-    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-    EditorSession, project,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project,
 };
 
 impl EditorSession {
-    pub fn refresh_assets(&mut self) -> EditorCommandResult {
-        self.refresh_assets_with_options(project::ProjectAssetRefreshOptions::scan_only())
-            .0
-    }
-
-    pub fn refresh_assets_with_options(
-        &mut self,
-        options: project::ProjectAssetRefreshOptions,
-    ) -> (
-        EditorCommandResult,
-        Option<project::ProjectAssetRefreshOutcome>,
-    ) {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return (
-                    self.report_project_error("Asset refresh failed", "assets", error),
-                    None,
-                );
-            }
-        };
-        match project::refresh_project_assets_with_options(
-            &service,
-            &mut self.workspace.state,
-            options,
-        ) {
-            Ok(outcome) => {
-                #[cfg(feature = "editor-package-acacia-graph")]
-                self.sync_graph_session_after_assets_changed();
-                let message = match options.mode {
-                    project::ProjectAssetRefreshMode::ScanOnly => {
-                        "Asset registry refreshed.".to_string()
-                    }
-                    project::ProjectAssetRefreshMode::ImportStale
-                        if outcome.imported_count == 0 =>
-                    {
-                        "Asset registry refreshed; no stale assets to reimport.".to_string()
-                    }
-                    project::ProjectAssetRefreshMode::ImportStale => format!(
-                        "Asset registry refreshed and reimported {} stale assets.",
-                        outcome.imported_count
-                    ),
-                };
-                (
-                    EditorCommandResult::succeeded(
-                        message,
-                        "assets",
-                        vec![
-                            EditorRefreshHint::Assets,
-                            EditorRefreshHint::Console,
-                            EditorRefreshHint::Jobs,
-                        ],
-                    ),
-                    Some(outcome),
-                )
-            }
-            Err(err) => (
-                self.report_project_error("Asset refresh failed", "assets", err),
-                None,
-            ),
-        }
-    }
-
-    pub fn register_asset(&mut self, path: &str) -> EditorCommandResult {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Asset register failed", "assets", error);
-            }
-        };
-        let result = project::register_project_asset(&service, &mut self.workspace.state, path);
-        match result {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Registered asset {path}."),
-                "assets",
-                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-            ),
-            Err(err) => self.report_project_error("Asset register failed", "assets", err),
-        }
-    }
-
-    pub fn import_asset(&mut self, path: &str) -> EditorCommandResult {
-        self.import_asset_with_options(path, false)
-    }
-
-    pub fn import_asset_with_options(&mut self, path: &str, force: bool) -> EditorCommandResult {
-        let options = project::ProjectImportOptions::new(force);
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Asset import failed", "assets", error);
-            }
-        };
-        let result = project::import_project_asset_with_options(
-            &service,
-            &mut self.workspace.state,
-            path,
-            options,
-        );
-        match result {
-            Ok(outcome) => EditorCommandResult::succeeded(
-                format!(
-                    "Imported asset {path} with importer {}.",
-                    outcome.importer_id
-                ),
-                "assets",
-                vec![
-                    EditorRefreshHint::Assets,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::Jobs,
-                ],
-            ),
-            Err(err) => self.report_project_error("Asset import failed", "assets", err),
-        }
-    }
-
-    pub fn reimport_asset(&mut self, asset_id: &str) -> EditorCommandResult {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Asset reimport failed", "assets", error);
-            }
-        };
-        let result = project::reimport_project_asset(&service, &mut self.workspace.state, asset_id);
-        match result {
-            Ok(_) => EditorCommandResult::succeeded(
-                format!("Reimported asset {asset_id}."),
-                "assets",
-                vec![
-                    EditorRefreshHint::Assets,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::Jobs,
-                ],
-            ),
-            Err(err) => self.report_project_error("Asset reimport failed", "assets", err),
-        }
-    }
-
-    pub fn reimport_stale_assets(&mut self) -> EditorCommandResult {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Stale asset reimport failed", "assets", error);
-            }
-        };
-        let result = project::reimport_stale_project_assets(&service, &mut self.workspace.state);
-        match result {
-            Ok(imported) => {
-                let status = if imported.is_empty() {
-                    EditorCommandStatus::NoOp
-                } else {
-                    EditorCommandStatus::Succeeded
-                };
-                EditorCommandResult {
-                    status,
-                    message: format!("Reimported {} stale assets.", imported.len()),
-                    source: "assets".to_string(),
-                    error_kind: None,
-                    refresh_hints: vec![
-                        EditorRefreshHint::Assets,
-                        EditorRefreshHint::Console,
-                        EditorRefreshHint::Jobs,
-                    ],
-                    history_replay: None,
-                }
-            }
-            Err(err) => self.report_project_error("Stale asset reimport failed", "assets", err),
-        }
-    }
-
-    /// Fold a completed background auto-import into editor state on the UI
-    /// thread. The shell's worker has already run the import(s) and published a
-    /// project-import generation off-thread; this reloads one immutable store
-    /// snapshot while preserving history and phrases the console line. No
-    /// writer lock is taken because this path only reads the published
-    /// generation. `outcomes` is the debounced batch the worker reimported in
-    /// one cycle.
-    pub fn apply_background_import(
-        &mut self,
-        outcomes: &[acacia_import::ImportOutcome],
-        generation_sha256: &acacia_asset::Sha256Digest,
-    ) -> EditorCommandResult {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error(
-                    "Background auto-import apply failed",
-                    "assets",
-                    error,
-                );
-            }
-        };
-        match project::apply_background_import_outcome(
-            &service,
-            &mut self.workspace.state,
-            outcomes,
-            generation_sha256,
-        ) {
-            Ok(()) => EditorCommandResult::succeeded(
-                "Applied background auto-import.",
-                "assets",
-                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-            ),
-            Err(err) => {
-                self.report_project_error("Background auto-import apply failed", "assets", err)
-            }
-        }
-    }
-
     pub fn delete_selected_asset(&mut self) -> EditorCommandResult {
         let asset_id = self.snapshot().selected_asset_id;
         self.delete_asset(&asset_id)
@@ -243,7 +33,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     #[cfg(feature = "editor-package-acacia-graph")]
                     self.sync_graph_session_after_assets_changed();
                     EditorCommandResult::succeeded(
@@ -284,7 +74,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     #[cfg(feature = "editor-package-acacia-graph")]
                     self.sync_graph_session_after_assets_changed();
                     EditorCommandResult::succeeded(
@@ -315,7 +105,7 @@ impl EditorSession {
         {
             Ok(operation) => {
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                 }
                 #[cfg(feature = "editor-package-acacia-graph")]
                 self.sync_graph_session_after_assets_changed();
@@ -377,37 +167,97 @@ impl EditorSession {
                 return self.report_project_error("Asset field edit failed", "assets", error);
             }
         };
-        match project::set_project_asset_field_journaled(
+        let edit = project::set_project_asset_field_journaled(
             &service,
             &mut self.workspace.state,
             asset_id,
             field_key,
             value,
-        ) {
-            Ok(operation) => {
-                let refresh_hints = vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Assets,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ];
-                if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
-                    EditorCommandResult::succeeded(
-                        format!("Edited {asset_id}.{field_key}."),
-                        "assets",
-                        refresh_hints,
-                    )
-                } else {
-                    EditorCommandResult::no_op(
-                        format!("Asset {asset_id}.{field_key} already has that value."),
-                        "assets",
-                        refresh_hints,
-                    )
-                }
+        );
+        self.record_asset_edit(
+            edit,
+            format!("Edited {asset_id}.{field_key}."),
+            format!("Asset {asset_id}.{field_key} already has that value."),
+            "Asset field edit failed",
+        )
+    }
+
+    /// Insert, remove or move an element of the array at `field_path` in the
+    /// data asset `asset_id`. The edit is journaled for undo/redo and
+    /// reimports the asset.
+    pub fn edit_asset_array(
+        &mut self,
+        asset_id: &str,
+        field_path: &str,
+        op: crate::state::ComponentArrayOp,
+    ) -> EditorCommandResult {
+        self.edit_asset_fields(
+            asset_id,
+            None,
+            &format!("Edit data {asset_id}.{field_path}"),
+            &[project::DataFieldEdit::Array {
+                path: field_path,
+                op,
+            }],
+        )
+    }
+
+    /// Apply `edits` to the fields of the data asset `asset_id` as one undo
+    /// step labelled `label`. With `expected`, they are refused once the
+    /// asset's source no longer holds that revision.
+    pub fn edit_asset_fields(
+        &mut self,
+        asset_id: &str,
+        expected: Option<&acacia_asset::Sha256Digest>,
+        label: &str,
+        edits: &[project::DataFieldEdit<'_>],
+    ) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset field edit failed", "assets", error);
             }
-            Err(err) => self.report_project_error("Asset field edit failed", "assets", err),
+        };
+        let edit = project::edit_project_data_fields_journaled(
+            &service,
+            &mut self.workspace.state,
+            asset_id,
+            expected,
+            label,
+            edits,
+        );
+        self.record_asset_edit(
+            edit,
+            format!("{label}."),
+            format!("{label} changed nothing."),
+            "Asset field edit failed",
+        )
+    }
+
+    /// Journal an asset source edit for undo/redo, or report why it failed.
+    fn record_asset_edit(
+        &mut self,
+        edit: Result<project::AssetFilesystemOperation, project::EditorProjectError>,
+        succeeded: String,
+        unchanged: String,
+        failed: &str,
+    ) -> EditorCommandResult {
+        let operation = match edit {
+            Ok(operation) => operation,
+            Err(err) => return self.report_project_error(failed, "assets", err),
+        };
+        let refresh_hints = vec![
+            EditorRefreshHint::World,
+            EditorRefreshHint::Assets,
+            EditorRefreshHint::Inspector,
+            EditorRefreshHint::Console,
+            EditorRefreshHint::History,
+        ];
+        if operation.has_effect() {
+            self.record_asset_operation(operation);
+            EditorCommandResult::succeeded(succeeded, "assets", refresh_hints)
+        } else {
+            EditorCommandResult::no_op(unchanged, "assets", refresh_hints)
         }
     }
 

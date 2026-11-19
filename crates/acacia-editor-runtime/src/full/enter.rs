@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_editor_play::{PlayError, PlayLog, PlayStepResult};
+use acacia_editor_play::{PlayError, PlayLog, PlaySessionId, PlayStepResult};
 use acacia_node::{NodeComponentRegistry, NodeFile, load_node_file_into_world};
 use acacia_paths::AcaciaPaths;
 use acacia_runtime::PlayerComposition;
@@ -331,6 +331,7 @@ impl RuntimePlayBackend {
         };
 
         self.session = Some(PlaySession {
+            id: PlaySessionId::fresh(),
             app,
             node_id: load.node_id,
             node_name: load.node_name,

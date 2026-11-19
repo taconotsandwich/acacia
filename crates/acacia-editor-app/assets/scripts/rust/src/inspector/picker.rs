@@ -5,7 +5,7 @@ use acacia_editor::{
         inspector::{InspectorPanel, InspectorRow},
         options,
     },
-    session::{InspectorFieldEdit, InspectorNodeAction},
+    session::{EditorCommandResult, EditorSession, InspectorFieldEdit, InspectorNodeAction},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
@@ -23,20 +23,60 @@ use crate::{
     component_icons::{self, IconImages, IconView},
     elements::Elements,
     presentation::{flag, text},
+    reference_field::{OptionRow, ReferenceField, ReferenceTarget},
 };
 use acacia_script_rs::EditorIcons;
+use std::sync::Arc;
 
+/// What the popup edits; the inspector's own targets carry the stamp of the
+/// inspector target they opened on.
 #[derive(Clone)]
 #[allow(clippy::large_enum_variant)]
 enum Target {
-    Field(InspectorRow),
-    Components,
+    Field(InspectorRow, String),
+    Components(String),
+    Reference(ReferenceField),
+}
+
+/// An inspector row's reference: its value goes through the row's stamp.
+struct InspectorReference {
+    target_stamp: String,
+    stamp: String,
+}
+
+impl ReferenceTarget for InspectorReference {
+    fn current(&self, snapshot: &EditorPanelSnapshot) -> bool {
+        let panel =
+            InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
+        self.target_stamp == panel.target.stamp
+            && panel
+                .rows
+                .iter()
+                .any(|row| row.stamp == self.stamp && row.editable)
+    }
+
+    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
+        let stamp = self.stamp.clone();
+        let value = value.to_owned();
+        command(session, move |session| {
+            session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&value))
+        })
+    }
+}
+
+fn command(
+    session: &SessionHandle,
+    edit: impl FnOnce(&mut EditorSession) -> EditorCommandResult + Send + 'static,
+) -> Result<(), String> {
+    session
+        .command(edit)
+        .map(actions::result)
+        .unwrap_or_else(|| Err("Editor session has stopped.".into()))
 }
 
 #[derive(Clone)]
 pub(super) struct Picker {
     target: Target,
-    target_stamp: String,
     view: TreeView,
     pub anchor: Option<UiElementId>,
     /// The width of the field that opened the picker, measured the frame after
@@ -46,28 +86,10 @@ pub(super) struct Picker {
     fitted: Option<[f32; 2]>,
 }
 
-struct OptionRow {
-    key: String,
-    label: String,
-    kind: String,
-    path: String,
-    icon: &'static str,
-    icon_path: String,
-    /// "current" for the field's value, "none" or "none-current" for the
-    /// leading None leaf, "checked" for a set layer bit, "folder" for a
-    /// folder branch; "group" for an Add Component group header and
-    /// "grouped" for a component listed under one.
-    state: &'static str,
-    depth: i32,
-    /// Whether a folder branch is expanded; `None` for a leaf.
-    folder: Option<bool>,
-}
-
 impl Picker {
-    pub fn components(stamp: String, anchor: Option<UiElementId>) -> Self {
+    fn new(target: Target, anchor: Option<UiElementId>) -> Self {
         Self {
-            target: Target::Components,
-            target_stamp: stamp,
+            target,
             view: TreeView::default(),
             anchor,
             width: None,
@@ -75,45 +97,65 @@ impl Picker {
         }
     }
 
+    pub fn components(stamp: String, anchor: Option<UiElementId>) -> Self {
+        Self::new(Target::Components(stamp), anchor)
+    }
+
     pub fn field(row: InspectorRow, target_stamp: String, anchor: UiElementId) -> Self {
-        Self {
-            target: Target::Field(row),
-            target_stamp,
-            view: TreeView::default(),
-            anchor: Some(anchor),
-            width: None,
-            fitted: None,
-        }
+        let target = if matches!(row.editor_kind.as_str(), "asset" | "node") {
+            Target::Reference(ReferenceField {
+                kind: row.editor_kind.clone(),
+                filter: row.asset_type.clone(),
+                value: row.raw_value.clone(),
+                target: Arc::new(InspectorReference {
+                    target_stamp,
+                    stamp: row.stamp.clone(),
+                }),
+            })
+        } else {
+            Target::Field(row, target_stamp)
+        };
+        Self::new(target, Some(anchor))
+    }
+
+    pub fn reference(field: ReferenceField, anchor: UiElementId) -> Self {
+        Self::new(Target::Reference(field), Some(anchor))
     }
 
     pub fn matches(&self, snapshot: &EditorPanelSnapshot) -> bool {
-        let panel =
-            InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
-        self.target_stamp == panel.target.stamp
-            && match &self.target {
-                Target::Components => panel.target.target_type == "node",
-                Target::Field(field) => panel
-                    .rows
-                    .iter()
-                    .any(|row| row.stamp == field.stamp && row.editable),
+        let panel = || {
+            InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot))
+        };
+        match &self.target {
+            Target::Reference(field) => field.target.current(snapshot),
+            Target::Components(stamp) => {
+                let panel = panel();
+                *stamp == panel.target.stamp && panel.target.target_type == "node"
             }
+            Target::Field(field, stamp) => {
+                let panel = panel();
+                *stamp == panel.target.stamp
+                    && panel
+                        .rows
+                        .iter()
+                        .any(|row| row.stamp == field.stamp && row.editable)
+            }
+        }
     }
 
     pub fn components_open(&self) -> bool {
-        matches!(self.target, Target::Components)
+        matches!(self.target, Target::Components(_))
     }
 
     /// What the field popup lists, as Slint picks its popup: a combo's
     /// choices, the layer checklist, or the assets or nodes a reference takes.
     fn class(&self) -> &'static str {
         match &self.target {
-            Target::Components => "components",
-            Target::Field(row) => match row.editor_kind.as_str() {
-                "asset" => "assets",
-                "node" => "nodes",
-                "flags" => "flags",
-                _ => "choices",
-            },
+            Target::Components(_) => "components",
+            Target::Reference(field) if field.kind == "node" => "nodes",
+            Target::Reference(_) => "assets",
+            Target::Field(row, _) if row.editor_kind == "flags" => "flags",
+            Target::Field(..) => "choices",
         }
     }
 
@@ -141,14 +183,17 @@ impl Picker {
     /// a combo list 120 wide, each with rows of 26 and 24 pixels.
     pub fn popup_size(&self) -> Option<[f32; 2]> {
         let width = self.width?;
-        let Target::Field(row) = &self.target else {
-            return None;
-        };
-        let count = row.variants.len() as f32;
-        Some(match self.class() {
-            "assets" | "nodes" => [width.max(320.0), 400.0],
-            "flags" => [width.max(200.0), (count * 26.0 + 12.0).min(360.0)],
-            _ => [width.max(120.0), (count * 24.0 + 2.0).min(260.0)],
+        Some(match &self.target {
+            Target::Components(_) => return None,
+            Target::Reference(_) => [width.max(320.0), 400.0],
+            Target::Field(row, _) => {
+                let count = row.variants.len() as f32;
+                if row.editor_kind == "flags" {
+                    [width.max(200.0), (count * 26.0 + 12.0).min(360.0)]
+                } else {
+                    [width.max(120.0), (count * 24.0 + 2.0).min(260.0)]
+                }
+            }
         })
     }
 
@@ -179,11 +224,11 @@ impl Picker {
     }
 
     pub fn searchable(&self) -> bool {
-        matches!(self.class(), "assets" | "nodes")
+        matches!(self.target, Target::Reference(_))
     }
 
     pub fn can_build(&self, snapshot: &EditorPanelSnapshot) -> bool {
-        matches!(self.target, Target::Components)
+        self.components_open()
             && self.matches(snapshot)
             && options::component_options(snapshot, &self.view.filter).is_empty()
             && options::component_picker_needs_build(snapshot)
@@ -192,12 +237,12 @@ impl Picker {
     fn refresh_field(&mut self, snapshot: &EditorPanelSnapshot) -> bool {
         let panel =
             InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
-        if panel.target.stamp != self.target_stamp {
-            return false;
-        }
-        let Target::Field(previous) = &self.target else {
+        let Target::Field(previous, stamp) = &self.target else {
             return false;
         };
+        if panel.target.stamp != *stamp {
+            return false;
+        }
         let Some(row) = panel.rows.into_iter().find(|row| {
             row.component == previous.component
                 && row.field_key == previous.field_key
@@ -208,13 +253,13 @@ impl Picker {
         }) else {
             return false;
         };
-        self.target = Target::Field(row);
+        self.target = Target::Field(row, stamp.clone());
         true
     }
 
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Vec<OptionRow> {
         match &self.target {
-            Target::Components => {
+            Target::Components(_) => {
                 let rows = options::component_options(snapshot, &self.view.filter);
                 let grouped = rows
                     .first()
@@ -244,51 +289,8 @@ impl Picker {
                     })
                     .collect()
             }
-            Target::Field(row) if matches!(row.editor_kind.as_str(), "asset" | "node") => {
-                options::reference_options(
-                    snapshot,
-                    &row.editor_kind,
-                    &row.asset_type,
-                    &self.view.filter,
-                    &self.view.collapsed,
-                )
-                .into_iter()
-                .map(|option| {
-                    let none = !option.is_folder && option.value.is_empty();
-                    let current = !option.is_folder && option.value == row.raw_value;
-                    OptionRow {
-                        key: if option.is_folder {
-                            format!("folder\n{}", option.value)
-                        } else {
-                            format!("value\n{}", option.value)
-                        },
-                        icon: if option.is_folder {
-                            "folder"
-                        } else if none {
-                            ""
-                        } else if !option.path.is_empty() || !option.kind.is_empty() {
-                            "document"
-                        } else {
-                            "info"
-                        },
-                        icon_path: String::new(),
-                        state: match (none, current) {
-                            _ if option.is_folder => "folder",
-                            (true, true) => "none-current",
-                            (true, false) => "none",
-                            (false, true) => "current",
-                            (false, false) => "",
-                        },
-                        label: option.label,
-                        kind: option.kind,
-                        path: option.path,
-                        depth: option.depth,
-                        folder: option.is_folder.then_some(option.expanded),
-                    }
-                })
-                .collect()
-            }
-            Target::Field(row) => {
+            Target::Reference(field) => field.options(snapshot, &self.view),
+            Target::Field(row, _) => {
                 let flags = row.editor_kind == "flags";
                 row.variants
                     .iter()
@@ -342,7 +344,7 @@ pub(super) fn publish(
         icons.clear(commands);
         return;
     };
-    let component = matches!(picker.target, Target::Components);
+    let component = picker.components_open();
     let searchable = picker.searchable();
     text(commands, document, "picker-class", picker.class());
     flag(commands, document, "picker-searchable", searchable);
@@ -481,38 +483,43 @@ pub(super) fn handle(
     if kind == options::COMPONENT_GROUP_KIND {
         return Some(Ok(()));
     }
-    let kind = kind.to_owned();
-    let value = value.to_owned();
-    let target = current.target.clone();
-    let target_stamp = current.target_stamp.clone();
-    let keep_open = matches!(&target, Target::Field(row) if row.editor_kind == "flags");
-    let result = session
-        .command(move |session| match target {
-            Target::Components => session.act_on_inspector_node(
-                &target_stamp,
-                if kind == "Script" {
-                    InspectorNodeAction::AttachScript(&value)
-                } else {
-                    InspectorNodeAction::AttachComponent(&value)
-                },
-            ),
-            Target::Field(row) if row.editor_kind == "flags" => {
-                let bit = value
-                    .parse::<u8>()
-                    .expect("the option came from the flags list");
-                let checked = !acacia_editor::presentation::inspector::layer_mask_bit_set(
-                    &row.raw_value,
-                    i32::from(bit),
-                );
+    let keep_open = matches!(&current.target, Target::Field(row, _) if row.editor_kind == "flags");
+    let result = match current.target.clone() {
+        Target::Reference(field) => field.target.commit(session, value),
+        Target::Components(stamp) => {
+            let script = kind == "Script";
+            let value = value.to_owned();
+            command(session, move |session| {
+                session.act_on_inspector_node(
+                    &stamp,
+                    if script {
+                        InspectorNodeAction::AttachScript(&value)
+                    } else {
+                        InspectorNodeAction::AttachComponent(&value)
+                    },
+                )
+            })
+        }
+        Target::Field(row, _) if row.editor_kind == "flags" => {
+            let bit = value
+                .parse::<u8>()
+                .expect("the option came from the flags list");
+            let checked = !acacia_editor::presentation::inspector::layer_mask_bit_set(
+                &row.raw_value,
+                i32::from(bit),
+            );
+            command(session, move |session| {
                 session
                     .edit_inspector_field(&row.stamp, InspectorFieldEdit::LayerBit { bit, checked })
-            }
-            Target::Field(row) => {
+            })
+        }
+        Target::Field(row, _) => {
+            let value = value.to_owned();
+            command(session, move |session| {
                 session.edit_inspector_field(&row.stamp, InspectorFieldEdit::Value(&value))
-            }
-        })
-        .map(actions::result)
-        .unwrap_or_else(|| Err("Editor session has stopped.".into()));
+            })
+        }
+    };
     if !keep_open || result.is_err() || !current.refresh_field(&session.read().snapshot) {
         *picker = None;
     }

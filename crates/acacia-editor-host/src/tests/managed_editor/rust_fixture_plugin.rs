@@ -240,3 +240,16 @@ static FIXTURE_SETTINGS_PAGE: EditorDeclaration = EditorDeclaration {
         keywords: &["fixture", "notes"],
     }),
 };
+
+/// The one kind only a Rust plugin declares: the managed editor has no graph
+/// schemas, so the differential compares the documents without it.
+#[::acacia_script_rs::editor::linkme::distributed_slice(
+    ::acacia_script_rs::editor::EDITOR_DECLARATIONS
+)]
+#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+static FIXTURE_GRAPH_SCHEMA: EditorDeclaration = EditorDeclaration {
+    plugin: FIXTURE_PLUGIN,
+    kind: EditorDeclarationKind::GraphSchema(EditorGraphSchema {
+        domain: "acacia.editor_host_fixture.graph",
+    }),
+};

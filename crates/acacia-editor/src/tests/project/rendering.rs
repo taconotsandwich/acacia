@@ -234,7 +234,7 @@ fn data_asset_missing_field_renders_empty_default() {
 }
 
 #[test]
-fn data_asset_array_field_is_read_only() {
+fn a_data_array_shows_its_count_and_editable_elements() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/intro.acaciadata",
@@ -242,9 +242,14 @@ fn data_asset_array_field_is_read_only() {
     );
     let rows = inspector_rows_for(&state, &asset_id);
     let lines = rows.iter().find(|f| f.field_key == "lines").unwrap();
-    // Arrays fall back to a read-only row showing the formatted value.
-    assert!(!lines.editable);
-    assert_eq!(lines.editor_kind, "none");
+    assert!(lines.editable);
+    assert_eq!(lines.editor_kind, "array-header");
+    assert_eq!(lines.value, "2");
+    let bye = rows.iter().find(|f| f.field_key == "lines[1]").unwrap();
+    assert_eq!(bye.value, "bye");
+    assert_eq!(bye.array_index, 1);
+    assert_eq!(bye.editor_kind, "text");
+    assert!(bye.editable);
 }
 
 #[test]
@@ -329,7 +334,7 @@ fn renderer_asset_uses_builtin_engine_schema_without_script_manifest() {
         .iter()
         .any(|field| field.group == "AcaciaRendererAsset3D"
             && field.name == "feature_assets"
-            && !field.editable));
+            && field.editor_kind == "array-header"));
     assert!(!rows
         .iter()
         .any(|field| field.value.contains("Build Scripts")));

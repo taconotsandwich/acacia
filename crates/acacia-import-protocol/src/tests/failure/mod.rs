@@ -79,8 +79,16 @@ fn wire_round_trip_preserves_structured_fields() {
     assert_eq!(encoded["kind"], "importer_rejected");
     assert!(encoded.get("target").is_some());
     assert_eq!(encoded["context"]["scope"], "source");
+    assert!(encoded.get("field").is_none());
 
     let decoded: ImportFailure = serde_json::from_value(encoded).unwrap();
+    assert_eq!(decoded, failure);
+
+    let failure = failure.with_field("frames[2].sprite");
+    let encoded = serde_json::to_value(&failure).unwrap();
+    assert_eq!(encoded["field"], "frames[2].sprite");
+    let decoded: ImportFailure = serde_json::from_value(encoded).unwrap();
+    assert_eq!(decoded.field(), Some("frames[2].sprite"));
     assert_eq!(decoded, failure);
 }
 

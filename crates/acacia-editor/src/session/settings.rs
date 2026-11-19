@@ -43,45 +43,72 @@ impl EditorSession {
     /// and the edit is journaled so undo restores the prior bytes (or deletes a
     /// file the edit created).
     pub fn set_project_setting(&mut self, field_key: &str, value: &str) -> EditorCommandResult {
-        match project::set_project_setting_journaled(&mut self.workspace.state, field_key, value) {
-            Ok(operation) => {
-                let refresh_hints = vec![
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ];
-                if operation.has_effect() {
-                    self.workspace.record_settings_operation(operation);
-                    let user_preference = field_key.split_once('/').is_some_and(|(key, _)| {
-                        self.workspace
-                            .state
-                            .settings_categories()
-                            .iter()
-                            .any(|category| {
-                                category.key == key
-                                    && category.scope == acacia_app::SettingsScope::User
-                            })
-                    });
-                    if self.play_session_state().is_active() && !user_preference {
-                        self.push_console_entry(crate::state::ConsoleEntry::info(
-                            "Settings change applies on next play.",
-                            "settings",
-                        ));
-                    }
-                    EditorCommandResult::succeeded(
-                        format!("Edited setting {field_key}."),
-                        "settings",
-                        refresh_hints,
-                    )
-                } else {
-                    EditorCommandResult::no_op(
-                        format!("Setting {field_key} already has that value."),
-                        "settings",
-                        refresh_hints,
-                    )
-                }
-            }
-            Err(err) => self.report_project_error("Setting edit failed", "settings", err),
+        let edit =
+            project::set_project_setting_journaled(&mut self.workspace.state, field_key, value);
+        self.record_setting_edit(
+            edit,
+            field_key,
+            format!("Setting {field_key} already has that value."),
+        )
+    }
+
+    /// Insert, remove or move an element of the settings list at the
+    /// qualified `field_key` (`<category>/<path>`), journaled like a field
+    /// edit.
+    pub fn edit_project_setting_list(
+        &mut self,
+        field_key: &str,
+        op: crate::state::ComponentArrayOp,
+    ) -> EditorCommandResult {
+        let edit =
+            project::edit_project_setting_list_journaled(&mut self.workspace.state, field_key, op);
+        self.record_setting_edit(
+            edit,
+            field_key,
+            format!("Setting {field_key} did not change."),
+        )
+    }
+
+    /// Journal a settings edit of `field_key` for undo/redo, or report why it
+    /// failed.
+    fn record_setting_edit(
+        &mut self,
+        edit: Result<project::SettingsFileRewrite, project::EditorProjectError>,
+        field_key: &str,
+        unchanged: String,
+    ) -> EditorCommandResult {
+        let operation = match edit {
+            Ok(operation) => operation,
+            Err(err) => return self.report_project_error("Setting edit failed", "settings", err),
+        };
+        let refresh_hints = vec![
+            EditorRefreshHint::Inspector,
+            EditorRefreshHint::Console,
+            EditorRefreshHint::History,
+        ];
+        if !operation.has_effect() {
+            return EditorCommandResult::no_op(unchanged, "settings", refresh_hints);
         }
+        self.workspace.record_settings_operation(operation);
+        let user_preference = field_key.split_once('/').is_some_and(|(key, _)| {
+            self.workspace
+                .state
+                .settings_categories()
+                .iter()
+                .any(|category| {
+                    category.key == key && category.scope == acacia_app::SettingsScope::User
+                })
+        });
+        if self.play_session_state().is_active() && !user_preference {
+            self.push_console_entry(crate::state::ConsoleEntry::info(
+                "Settings change applies on next play.",
+                "settings",
+            ));
+        }
+        EditorCommandResult::succeeded(
+            format!("Edited setting {field_key}."),
+            "settings",
+            refresh_hints,
+        )
     }
 }

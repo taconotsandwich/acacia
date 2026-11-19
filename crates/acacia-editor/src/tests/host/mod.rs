@@ -73,6 +73,8 @@ mod world_space_2d;
 mod active_tool;
 #[path = "asset_bytes.rs"]
 mod asset_bytes;
+#[path = "asset_fields.rs"]
+mod asset_fields;
 #[path = "descriptors.rs"]
 mod descriptors;
 #[path = "import_diagnostics.rs"]

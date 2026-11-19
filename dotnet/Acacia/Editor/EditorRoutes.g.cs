@@ -95,6 +95,8 @@ internal static class EditorRoutes
     internal const string ASSETS_EDITOR_ASSETS_SET_FIELD = "Acacia.Editor.Assets.EditorAssets.SetField";
     internal const string ASSETS_EDITOR_ASSETS_READ_BYTES = "Acacia.Editor.Assets.EditorAssets.ReadBytes";
     internal const string ASSETS_EDITOR_ASSETS_WRITE_BYTES = "Acacia.Editor.Assets.EditorAssets.WriteBytes";
+    internal const string ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION = "Acacia.Editor.Assets.EditorAssets.GetSourceRevision";
+    internal const string ASSETS_EDITOR_ASSETS_EDIT_FIELDS = "Acacia.Editor.Assets.EditorAssets.EditFields";
     internal const string ASSETS_NODE_ASSETS_SET_NODE_FIELD = "Acacia.Editor.Assets.NodeAssets.SetNodeField";
     internal const string ASSETS_CSS_ASSETS_SET_STYLESHEET_FIELD = "Acacia.Editor.Assets.CssAssets.SetStylesheetField";
     internal const string UI_UI_DOCUMENTS_SET_ELEMENT_FIELD = "Acacia.Editor.UI.UIDocuments.SetElementField";
@@ -162,7 +164,7 @@ internal static class EditorRoutes
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_SET_CLEAR_ON_PLAY = "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay";
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_EXECUTE = "Acacia.Editor.Diagnostics.EditorConsole.Execute";
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_GET_COMMANDS = "Acacia.Editor.Diagnostics.EditorConsole.GetCommands";
-    internal const string AUTHORING_GRAPH_CREATE_SHADER_GRAPH = "Acacia.Editor.Authoring.Graph.CreateShaderGraph";
+    internal const string AUTHORING_GRAPH_CREATE_FROM_TEMPLATE = "Acacia.Editor.Authoring.Graph.CreateFromTemplate";
     internal const string AUTHORING_GRAPH_OPEN = "Acacia.Editor.Authoring.Graph.Open";
     internal const string AUTHORING_GRAPH_RELOAD = "Acacia.Editor.Authoring.Graph.Reload";
     internal const string AUTHORING_GRAPH_CLOSE = "Acacia.Editor.Authoring.Graph.Close";

@@ -28,6 +28,7 @@ fn shape_host() -> (EditorFixture, String, EditorHostValue) {
                                 "Continuous".to_string(),
                                 "Broken".to_string(),
                             ],
+                            values: Vec::new(),
                         },
                     ),
                     acacia_api_desc::field_descriptor!("Corner", "Corner", FieldType::Bool),
@@ -351,4 +352,75 @@ fn set_value_on_a_script_field_runs_its_component_editor_in_one_undo_step() {
         !host.session.snapshot().can_undo,
         "one SetValue is one undo step"
     );
+}
+
+/// GetValue and SetValue speak a script enum field's names; the script holds
+/// its member's value.
+#[test]
+fn a_script_enum_field_speaks_names_and_stores_values() {
+    let mode_type: FieldType = serde_json::from_value(serde_json::json!({
+        "kind": "enum",
+        "variants": ["Run", "Back"],
+        "values": [5, -3],
+    }))
+    .unwrap();
+    let mut mover = crate::state::ScriptBehaviorEntry::managed(
+        "Game.Mover",
+        "Mover",
+        1,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap();
+    mover.descriptor.fields =
+        vec![acacia_api_desc::FieldDescriptor::new("Mode", mode_type).with_display_name("Mode")];
+    let mut state = EditorState::default();
+    state.set_script_behavior_manifest(vec![mover], None);
+    let mut node = Node::new("a", "A");
+    node.scripts.insert(
+        "Game.Mover".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+            "Mode".to_string(),
+            acacia_binary::Value::Integer(5),
+        )])),
+    );
+    state.set_nodes(vec![node]);
+    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
+
+    let request = |api: &str| {
+        EditorHostRequest::new(format!("Acacia.Editor.Inspection.Inspector.{api}"))
+            .with_argument("node", "a".into())
+            .with_argument(
+                "componentType",
+                object([
+                    ("stableId", "script://GameAssembly/Game.Mover".into()),
+                    ("displayName", "Mover".into()),
+                ]),
+            )
+            .with_argument("path", "Mode".into())
+    };
+    let enum_value = |name: &str| {
+        object([
+            ("kind", "Enum".into()),
+            ("textValue", name.to_string().into()),
+        ])
+    };
+    let stored = |host: &EditorFixture| {
+        host.session.snapshot().nodes[0].scripts["Game.Mover"]
+            .get("Mode")
+            .cloned()
+    };
+
+    let get = host.dispatch(request("GetValue"));
+    assert_eq!(get.value, Some(enum_value("Run")), "{get:?}");
+
+    let set = host.dispatch(request("SetValue").with_argument("value", enum_value("Back")));
+    assert!(set.is_success(), "{set:?}");
+    assert_eq!(stored(&host), Some(acacia_binary::Value::Integer(-3)));
+    let get = host.dispatch(request("GetValue"));
+    assert_eq!(get.value, Some(enum_value("Back")), "{get:?}");
+
+    let refused = host.dispatch(request("SetValue").with_argument("value", enum_value("Sprint")));
+    assert!(!refused.is_success(), "{refused:?}");
+    assert_eq!(stored(&host), Some(acacia_binary::Value::Integer(-3)));
 }

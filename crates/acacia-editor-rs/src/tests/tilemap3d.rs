@@ -22,6 +22,7 @@ fn brush_facade_uses_the_host_state_and_session_owned_change_notifications() {
             })
         }),
         Default::default(),
+        None,
     );
     let changed = Rc::new(Cell::new(0));
     let heard = Rc::clone(&changed);

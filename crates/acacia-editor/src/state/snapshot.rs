@@ -11,7 +11,7 @@ use super::{
     InspectorSection, Node, ScriptBehaviorEntry, TimelinePanelView,
 };
 #[cfg(feature = "editor-package-acacia-graph")]
-use crate::graph_authoring::{GraphEditorSnapshot, GraphNodeCreateOption};
+use crate::graph_authoring::{GraphEditorSnapshot, GraphNodeCreateOption, GraphTemplateOption};
 use crate::play::{PlayCursor, PlaySessionState, PlayTextInput};
 use crate::recent::RecentProjectEntry;
 
@@ -161,6 +161,10 @@ pub struct EditorPanelSnapshot {
     /// Session-owned.
     #[cfg(feature = "editor-package-acacia-graph")]
     pub graph_node_create_options: Vec<GraphNodeCreateOption>,
+    /// The documents a new Graph asset can start as, from the loaded graph
+    /// editors. Session-owned.
+    #[cfg(feature = "editor-package-acacia-graph")]
+    pub graph_templates: Vec<GraphTemplateOption>,
     /// Serialized-reference field values for every attached component that
     /// declares one, keyed by node and component. State-owned: it is built from
     /// the expanded node graph and the field-map metadata the state holds.

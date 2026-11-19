@@ -16,6 +16,7 @@ fn graph_multi_node_fixture() -> (tempfile::TempDir, EditorSession, Vec<GraphEle
         position,
         authored_size: None,
         parent: None,
+        order: None,
         properties: Default::default(),
         ports: Vec::new(),
         extensions: Default::default(),

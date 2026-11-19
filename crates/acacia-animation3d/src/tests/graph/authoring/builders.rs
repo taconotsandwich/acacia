@@ -102,6 +102,7 @@ impl GraphBuilder {
             position: [0.0, 0.0],
             authored_size: None,
             parent: None,
+            order: None,
             properties,
             ports,
             extensions: OpaqueTable::new(),

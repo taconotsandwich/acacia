@@ -93,6 +93,12 @@ pub enum EditorProjectError {
     #[error("asset '{0}' has no editable fields")]
     NotEditableAsset(String),
 
+    #[error("'{0}' changed outside the editor since the editor read it, so it is left alone")]
+    ExternalAssetChange(String),
+
+    #[error("the source of '{asset}' cannot be edited: {message}")]
+    InvalidAssetSource { asset: String, message: String },
+
     #[error("asset '{0}' is not an editable UI document")]
     NotEditableUiDocument(String),
 

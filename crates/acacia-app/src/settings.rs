@@ -38,7 +38,18 @@ pub enum SettingsFieldType {
     Vec2,
     Vec3,
     Enum,
-    AssetRef { asset_type: Option<String> },
+    AssetRef {
+        asset_type: Option<String>,
+    },
+    /// A list of values, each described by `element`, edited one element at
+    /// a time.
+    List {
+        element: Box<SettingsFieldDef>,
+    },
+    /// A table of named fields, such as one element of a list of records.
+    Record {
+        fields: Vec<SettingsFieldDef>,
+    },
 }
 
 /// Numeric range constraint for a settings field.

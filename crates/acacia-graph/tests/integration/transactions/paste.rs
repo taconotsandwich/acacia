@@ -31,12 +31,14 @@ fn paste_allocates_and_rewrites_every_internal_identity() {
         .apply(GraphCommand::PasteFragment {
             fragment: fragment.clone(),
             offset: [100.0, 50.0],
+            parent: None,
         })
         .unwrap();
     let second = transaction
         .apply(GraphCommand::PasteFragment {
             fragment,
             offset: [200.0, 100.0],
+            parent: None,
         })
         .unwrap();
     let first_ids = first.created.iter().copied().collect::<HashSet<_>>();
@@ -146,12 +148,14 @@ fn from_selection_round_trips_through_paste_with_fresh_ids() {
         .apply(GraphCommand::PasteFragment {
             fragment: fragment.clone(),
             offset: [40.0, 40.0],
+            parent: None,
         })
         .unwrap();
     let second = transaction
         .apply(GraphCommand::PasteFragment {
             fragment,
             offset: [80.0, 80.0],
+            parent: None,
         })
         .unwrap();
     // Re-pasting the SAME fragment allocates a disjoint identity set.
@@ -223,6 +227,7 @@ fn incompatible_paste_does_not_change_preview() {
         transaction.apply(GraphCommand::PasteFragment {
             fragment,
             offset: [0.0, 0.0],
+            parent: None,
         }),
         Err(GraphTransactionError::Command { .. })
     ));

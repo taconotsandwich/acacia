@@ -878,6 +878,7 @@ dependencies = [
  "acacia-editor-runtime",
  "acacia-editor-ui",
  "acacia-gpu",
+ "acacia-graph-editor",
  "acacia-input",
  "acacia-loader",
  "acacia-mesh",
@@ -960,6 +961,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-graph",
+ "acacia-graph-editor",
  "acacia-image",
  "acacia-import",
  "acacia-input",
@@ -1113,6 +1115,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-editor-protocol",
+ "acacia-graph",
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-terrain",
@@ -1427,11 +1430,24 @@ dependencies = [
  "bitflags 2.13.2",
  "proptest",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "toml",
  "toml_edit",
  "uuid",
+]
+
+[[package]]
+name = "acacia-graph-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-editor-rs",
+ "acacia-graph",
+ "acacia-script-rs",
+ "acacia-shader",
+ "serde_json",
 ]
 
 [[package]]
@@ -2249,6 +2265,7 @@ dependencies = [
 name = "acacia-play-child"
 version = "0.1.0"
 dependencies = [
+ "acacia-ecs",
  "acacia-editor",
  "acacia-editor-play",
  "acacia-editor-runtime",
@@ -2671,6 +2688,7 @@ name = "acacia-script-rs-derive"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-script-manifest",
  "proc-macro2",
  "quote",
  "syn 3.0.9",

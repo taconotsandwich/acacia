@@ -32,6 +32,7 @@ mod enter;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod imported_assets;
 mod input;
+mod inspection;
 mod live_world;
 mod logs;
 // In-process plugin loading: the only path that needs the script ABI.
@@ -56,6 +57,7 @@ mod world_node;
 
 pub use acacia_script_cs::hosting::bridge::enable_modifiable_assemblies;
 pub use clock::ControlledClock;
+pub use inspection::InspectionProvider;
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative
@@ -90,6 +92,8 @@ pub struct RuntimePlayBackend {
     /// GPU, taken when the session presents into that ring; `exit` clears
     /// them.
     frame_slots: Option<SharedFrameSlots>,
+    /// The domains a session can be inspected for.
+    inspection_providers: Vec<Box<dyn InspectionProvider>>,
 }
 
 impl std::fmt::Debug for RuntimePlayBackend {

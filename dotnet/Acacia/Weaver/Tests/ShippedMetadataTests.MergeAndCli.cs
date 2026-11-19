@@ -59,6 +59,32 @@ public sealed partial class ShippedMetadataTests
             "DescriptorFieldType.Script",
             component => component["fields"]![0]!["ty"]!["kind"] = "mystery",
             "unknown field type");
+        AssertDescriptorRejected(
+            "DescriptorEnumNoValues.Script",
+            component => component["fields"]![0]!["ty"] = new JsonObject
+            {
+                ["kind"] = "enum",
+                ["variants"] = new JsonArray("First"),
+            },
+            "descriptor enum field type");
+        AssertDescriptorRejected(
+            "DescriptorEnumValueCount.Script",
+            component => component["fields"]![0]!["ty"] = new JsonObject
+            {
+                ["kind"] = "enum",
+                ["variants"] = new JsonArray("First"),
+                ["values"] = new JsonArray(1, 2),
+            },
+            "malformed enum variants");
+        AssertDescriptorRejected(
+            "DescriptorEnumValue.Script",
+            component => component["fields"]![0]!["ty"] = new JsonObject
+            {
+                ["kind"] = "enum",
+                ["variants"] = new JsonArray("First"),
+                ["values"] = new JsonArray(true),
+            },
+            "malformed enum variants");
 
         static void AssertDescriptorRejected(
             string fullName,
@@ -100,6 +126,23 @@ public sealed partial class ShippedMetadataTests
             descriptorManifest: descriptor.ToJsonString()));
 
         ShippedMetadataCompiler.Merge([assembly]);
+    }
+
+    [Fact]
+    public void Merge_accepts_a_script_enum_stating_its_members_values()
+    {
+        const string fullName = "DescriptorEnumValues.Script";
+        JsonObject descriptor = ValidDescriptorManifest(fullName);
+        descriptor["components"]![0]!["fields"]![0]!["ty"] = new JsonObject
+        {
+            ["kind"] = "enum",
+            ["variants"] = new JsonArray("Back", "Top"),
+            ["values"] = new JsonArray(-7, "18446744073709551615"),
+        };
+        ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
+            fullName.Replace('.', '_'),
+            ScriptManifest(fullName, 1),
+            descriptorManifest: descriptor.ToJsonString()))]);
     }
 
     [Fact]

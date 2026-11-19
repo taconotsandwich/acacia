@@ -142,7 +142,7 @@ fn builtin_manifest_carries_uicanvas_enum_fields() {
             .find(|field| field.name == field_name)
             .unwrap_or_else(|| panic!("UICanvas missing `{field_name}` field"));
         match &field.ty {
-            FieldType::Enum { variants } => variants.iter().map(String::as_str).collect(),
+            FieldType::Enum { variants, .. } => variants.iter().map(String::as_str).collect(),
             ty => panic!("UICanvas `{field_name}` should be enum, got {ty:?}"),
         }
     };

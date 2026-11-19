@@ -12,6 +12,8 @@ mod emit;
 #[cfg(feature = "play-backend")]
 mod backends;
 mod entry;
+#[cfg(all(unix, feature = "play-backend"))]
+mod inspection;
 #[cfg(feature = "play-backend")]
 mod play_loop;
 #[cfg(feature = "play-backend")]

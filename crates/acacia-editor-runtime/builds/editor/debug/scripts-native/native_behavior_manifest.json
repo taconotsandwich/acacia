@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "behaviors": [
+    {
+      "fullName": "acacia_test::NativeTestDriver",
+      "name": "NativeTestDriver",
+      "typeId": 18279525280810381749,
+      "callbackMask": 140,
+      "descriptor": {
+        "id": "d5d3c403-34c1-55f8-8389-f3bac2f488e3",
+        "key": "script://Rust/acacia_test::NativeTestDriver",
+        "name": "NativeTestDriver",
+        "displayName": "NativeTestDriver",
+        "category": "scripting",
+        "classification": {
+          "authoring": true,
+          "runtimeOnly": false,
+          "hidden": false,
+          "serializable": true,
+          "scriptVisible": true
+        },
+        "icon": "editor:code-bracket",
+        "dimension": "any"
+      }
+    }
+  ]
+}

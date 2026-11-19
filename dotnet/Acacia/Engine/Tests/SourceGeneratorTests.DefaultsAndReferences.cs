@@ -150,7 +150,20 @@ public partial class SourceGeneratorTests
             .GetProperty("fields").EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
         Assert.Equal(3.5, descriptorFields["Speed"].GetProperty("defaultValue").GetDouble());
-        Assert.Equal("Second", descriptorFields["Mode"].GetProperty("defaultValue").GetString());
+        Assert.Equal(2, descriptorFields["Mode"].GetProperty("defaultValue").GetInt32());
+        Assert.Equal(
+            new[] { "First", "Second" },
+            descriptorFields["Mode"].GetProperty("ty").GetProperty("variants")
+                .EnumerateArray().Select(value => value.GetString()));
+        Assert.Equal(
+            new[] { 1, 2 },
+            descriptorFields["Mode"].GetProperty("ty").GetProperty("values")
+                .EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Equal(-3, descriptorFields["Signed"].GetProperty("defaultValue").GetInt32());
+        Assert.Equal(
+            new[] { -3 },
+            descriptorFields["Signed"].GetProperty("ty").GetProperty("values")
+                .EnumerateArray().Select(value => value.GetInt32()));
         Assert.Equal(
             new[] { 0.0, 0.0, 0.0, 0.0 },
             descriptorFields["ImplicitZeroRotation"].GetProperty("defaultValue")

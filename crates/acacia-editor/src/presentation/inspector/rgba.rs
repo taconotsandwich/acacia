@@ -73,6 +73,7 @@ pub fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<InspectorRow
         icon_path: String::new(),
         help_url: String::new(),
         hints: r.hints.clone(),
+        diagnostic: String::new(),
     })
 }
 

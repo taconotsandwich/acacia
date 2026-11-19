@@ -57,7 +57,7 @@ impl EditorSession {
             EditorRefreshHint::History,
         ];
         let result = if operation.has_effect() {
-            self.workspace.record_asset_operation(operation);
+            self.record_asset_operation(operation);
             EditorCommandResult::succeeded(format!("Wrote {path}."), "assets", refresh_hints)
         } else {
             EditorCommandResult::no_op(
