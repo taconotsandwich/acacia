@@ -73,19 +73,23 @@ impl UnlitPipelineRes {
     /// keep their bind group layouts, so the bind groups made for them stay
     /// valid.
     pub fn retargeted(
-        &self,
+        self,
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         bind_groups: &BindGroupStore,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
+        let camera_layouts = [self.camera_bg_layout, self.media_camera_bg_layout];
+        let (model_bg_layout, material_bg_layout) = (self.model_bg_layout, self.material_bg_layout);
+        // The stale pipelines go before their replacements are built.
+        drop(self);
         Self::build(
             gpu,
             shaders,
             bind_groups,
-            [self.camera_bg_layout, self.media_camera_bg_layout],
-            self.model_bg_layout,
-            self.material_bg_layout,
+            camera_layouts,
+            model_bg_layout,
+            material_bg_layout,
             target_settings,
         )
     }

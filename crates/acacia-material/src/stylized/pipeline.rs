@@ -49,18 +49,21 @@ impl StylizedPipelineRes {
     /// keep their bind group layouts, so the bind groups made for them stay
     /// valid.
     pub fn retargeted(
-        &self,
+        self,
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         bind_groups: &BindGroupStore,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
+        let (layouts, material_bg_layout) = (self.layouts, self.material_bg_layout);
+        // The stale pipelines go before their replacements are built.
+        drop(self);
         Self::build(
             gpu,
             shaders,
             bind_groups,
-            self.layouts,
-            self.material_bg_layout,
+            layouts,
+            material_bg_layout,
             target_settings,
         )
     }

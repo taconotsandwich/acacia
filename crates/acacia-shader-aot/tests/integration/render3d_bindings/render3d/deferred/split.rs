@@ -86,13 +86,12 @@ fn draw_variant(fixture: &Fixture, gbuffer: &api::BindGroup, split: bool) -> Vec
 
 pub fn split_diffuse_preserves_specular_and_emission(fixture: &mut Fixture) {
     for samples in [1, 4] {
-        fixture.init.deferred_lighting_pipeline = fixture
-            .init
-            .deferred_lighting_pipeline
-            .retargeted(
+        fixture.init.deferred_lighting_pipeline =
+            acacia_material::DeferredLightingPipelineRes::new(
                 &fixture.gpu,
                 &fixture.shaders,
                 &fixture.groups,
+                fixture.init.deferred_lighting_pipeline.layouts,
                 &RenderTargetSettings {
                     hdr_format: api::TextureFormat::Rgba8Unorm,
                     sample_count: samples,

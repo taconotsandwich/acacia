@@ -339,23 +339,33 @@ impl SkyboxPipelineRes {
     /// It keeps its bind group layouts, so its bind group and the camera's
     /// stay valid.
     pub fn retargeted(
-        &self,
+        self,
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
+        let Self {
+            pipeline,
+            bind_group,
+            bg_layout,
+            params_buffer,
+            camera_bg_layout,
+            target: _,
+        } = self;
+        // The stale pipeline goes before its replacement is built.
+        drop(pipeline);
         Ok(Self {
             pipeline: skybox_pipeline(
                 gpu,
                 shaders,
-                &self.camera_bg_layout,
-                &self.bg_layout,
+                &camera_bg_layout,
+                &bg_layout,
                 target_settings,
             )?,
-            bind_group: self.bind_group.clone(),
-            bg_layout: self.bg_layout.clone(),
-            params_buffer: self.params_buffer.clone(),
-            camera_bg_layout: self.camera_bg_layout.clone(),
+            bind_group,
+            bg_layout,
+            params_buffer,
+            camera_bg_layout,
             target: PipelineTarget::of(target_settings),
         })
     }

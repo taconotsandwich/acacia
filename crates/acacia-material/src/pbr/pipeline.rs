@@ -104,7 +104,7 @@ impl PbrPipelineRes {
     /// keep their bind group layouts, so the bind groups made for them stay
     /// valid.
     pub fn retargeted(
-        &self,
+        self,
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         bind_groups: &BindGroupStore,
@@ -116,12 +116,15 @@ impl PbrPipelineRes {
             lighting: self.lighting,
             model_bg_layout: self.model_bg_layout,
         };
+        let material_bg_layout = self.material_bg_layout;
+        // The stale pipelines go before their replacements are built.
+        drop(self);
         Self::build(
             gpu,
             shaders,
             bind_groups,
             layouts,
-            self.material_bg_layout,
+            material_bg_layout,
             target_settings,
         )
     }

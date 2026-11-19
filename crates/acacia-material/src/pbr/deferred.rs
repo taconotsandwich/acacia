@@ -156,13 +156,16 @@ impl DeferredLightingPipelineRes {
     /// The pipeline rebuilt for the targets of `target_settings`, binding
     /// the same camera and lighting layouts.
     pub fn retargeted(
-        &self,
+        self,
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         bind_groups: &BindGroupStore,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
-        Self::new(gpu, shaders, bind_groups, self.layouts, target_settings)
+        let layouts = self.layouts;
+        // The stale pipelines go before their replacements are built.
+        drop(self);
+        Self::new(gpu, shaders, bind_groups, layouts, target_settings)
     }
 
     fn create_pipeline(

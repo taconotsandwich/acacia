@@ -74,37 +74,49 @@ pub fn retarget_material_pipelines(world: &mut World) {
         world,
         &settings,
         |res: &SkyboxPipelineRes| res.target,
-        |res, gpu, shaders, _, settings| res.retargeted(gpu, shaders, settings),
+        |res: SkyboxPipelineRes, gpu, shaders, _, settings| res.retargeted(gpu, shaders, settings),
     );
 }
 
 /// Replace the `T` in `world`, built for `built_for`, with `rebuild` of it
-/// when the targets of `settings` differ.
+/// when the targets of `settings` differ. `rebuild` takes the stale `T`, so
+/// it can drop the old pipelines before it builds their replacements.
 fn retarget<T: Resource>(
     world: &mut World,
     settings: &RenderTargetSettings,
     built_for: fn(&T) -> PipelineTarget,
     rebuild: fn(
-        &T,
+        T,
         &GpuDevice,
         &ShaderLibrary,
         &BindGroupStore,
         &RenderTargetSettings,
     ) -> Result<T, ShaderError>,
 ) {
+    let stale = world
+        .get_resource::<T>()
+        .is_some_and(|res| built_for(&res) != PipelineTarget::of(settings));
+    let buildable = world.get_resource::<GpuDevice>().is_some()
+        && world.get_resource::<BindGroupStore>().is_some()
+        && world.get_resource::<ShaderVariantCache>().is_some();
+    if !stale || !buildable {
+        return;
+    }
+    // Out of the world, the stale set can go before its replacement is
+    // built, so the two never hold memory at once: on a software rasterizer
+    // a full material set is about a gigabyte.
+    let Some(res) = world.remove_resource::<T>() else {
+        return;
+    };
     let rebuilt = {
-        let (Some(res), Some(gpu), Some(bind_groups), Some(shaders)) = (
-            world.get_resource::<T>(),
+        let (Some(gpu), Some(bind_groups), Some(shaders)) = (
             world.get_resource::<GpuDevice>(),
             world.get_resource::<BindGroupStore>(),
             world.get_resource::<ShaderVariantCache>(),
         ) else {
-            return;
+            unreachable!("removing the stale pipelines leaves the other resources");
         };
-        if built_for(&res) == PipelineTarget::of(settings) {
-            return;
-        }
-        rebuild(&res, &gpu, shaders.library(), &bind_groups, settings)
+        rebuild(res, &gpu, shaders.library(), &bind_groups, settings)
     };
     let rebuilt = rebuilt.unwrap_or_else(|error| {
         panic!("material pipelines rejected baked shader packages: {error}")
