@@ -56,7 +56,32 @@ fn drive_haptic_buses(
     input: Option<acacia_ecs::ResMut<'_, acacia_input::InputResource>>,
 ) {
     if let (Some(mut state), Some(mixer), Some(mut input)) = (state, mixer, input) {
-        state.drive_haptics(&mixer, &mut input.providers);
+        state.drive_haptics(&mixer, &mut ProviderMotors(&mut input.providers));
+    }
+}
+
+/// The input devices' providers, as the motors a haptic bus moves. Audio names
+/// a device by its input id and leaves reaching it to the host of both packages.
+#[cfg(all(
+    feature = "acacia-audio",
+    feature = "acacia-input",
+    not(feature = "server")
+))]
+struct ProviderMotors<'a>(&'a mut acacia_input::InputProviderRegistry);
+
+#[cfg(all(
+    feature = "acacia-audio",
+    feature = "acacia-input",
+    not(feature = "server")
+))]
+impl acacia_audio::HapticMotors for ProviderMotors<'_> {
+    fn set_haptics(&mut self, device: u32, low: f32, high: f32, lease_seconds: f32) {
+        let device = acacia_input::DeviceId(device);
+        acacia_input::InputProvider::set_haptics(self.0, device, low, high, lease_seconds);
+    }
+
+    fn stop_haptics(&mut self, device: u32) {
+        acacia_input::InputProvider::stop_haptics(self.0, acacia_input::DeviceId(device));
     }
 }
 

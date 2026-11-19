@@ -1,9 +1,7 @@
 //! Motion: a bus's envelope driving a device's rumble. The audio thread's
 //! analyzer publishes the level through atomics, and only the main thread ever
-//! calls a provider. The bus tap is post-fader, so what the mix does to the bus
+//! calls the motors. The bus tap is post-fader, so what the mix does to the bus
 //! it also does to the motion.
-
-use acacia_input_core::{DeviceId, InputProvider};
 
 use crate::{AudioError, AudioMixer, AudioState, BusId, EnvelopeOptions};
 
@@ -11,10 +9,20 @@ use crate::{AudioError, AudioMixer, AudioState, BusId, EnvelopeOptions};
 /// motion is continuous, and a stalled mix (pause, a lost output) stops by itself.
 const LEASE_SECONDS: f32 = 0.1;
 
+/// The motors of the devices a bus moves, by input device id. Audio owns no
+/// devices: the host that runs both audio and input hands over the devices'
+/// providers through this.
+pub trait HapticMotors {
+    /// Run both motors of `device` at `low` and `high`, each 0..=1, for
+    /// `lease_seconds` unless renewed.
+    fn set_haptics(&mut self, device: u32, low: f32, high: f32, lease_seconds: f32);
+    fn stop_haptics(&mut self, device: u32);
+}
+
 struct HapticBus {
     name: String,
     bus: BusId,
-    device: DeviceId,
+    device: u32,
     low_gain: f32,
     high_gain: f32,
     envelope: EnvelopeOptions,
@@ -28,7 +36,7 @@ struct HapticBus {
 pub(crate) struct HapticBuses {
     rows: Vec<HapticBus>,
     /// Devices of removed rows, to stop on the next drive.
-    stopping: Vec<DeviceId>,
+    stopping: Vec<u32>,
 }
 
 fn invalid(name: &'static str, reason: &'static str) -> AudioError {
@@ -62,7 +70,6 @@ impl AudioState {
         let id = mixer
             .find_bus(bus)
             .ok_or_else(|| AudioError::InvalidBus(bus.to_owned()))?;
-        let device = DeviceId(device);
         let rows = &self.lanes.output.haptics.rows;
         if rows.iter().any(|row| row.name == bus) {
             return Err(invalid("bus", "already drives a device"));
@@ -121,7 +128,7 @@ impl AudioState {
     pub fn haptic_bus(&self, bus: &str) -> Option<(u32, f32, f32, f32)> {
         let rows = &self.lanes.output.haptics.rows;
         let row = rows.iter().find(|row| row.name == bus)?;
-        Some((row.device.0, row.level, row.low_gain, row.high_gain))
+        Some((row.device, row.level, row.low_gain, row.high_gain))
     }
 
     /// The envelope settings a row was started with, so the row can be started
@@ -131,13 +138,13 @@ impl AudioState {
         Some(rows.iter().find(|row| row.name == bus)?.envelope)
     }
 
-    /// Pass each bus's newest envelope to `provider`. Call it once a frame on
+    /// Pass each bus's newest envelope to `motors`. Call it once a frame on
     /// the main thread. Only a new analyzer block renews a device's lease, a
     /// device goes quiet with one stop, and removed rows stop here.
-    pub fn drive_haptics(&mut self, mixer: &AudioMixer, provider: &mut dyn InputProvider) {
+    pub fn drive_haptics(&mut self, mixer: &AudioMixer, motors: &mut dyn HapticMotors) {
         let haptics = &mut self.lanes.output.haptics;
         for device in haptics.stopping.drain(..) {
-            provider.stop_haptics(device);
+            motors.stop_haptics(device);
         }
         for row in &mut haptics.rows {
             let Some(snapshot) = mixer.envelope(row.bus) else {
@@ -151,10 +158,10 @@ impl AudioState {
             let low = (snapshot.level * row.low_gain).clamp(0.0, 1.0);
             let high = (snapshot.level * row.high_gain).clamp(0.0, 1.0);
             if low > 0.0 || high > 0.0 {
-                provider.set_haptics(row.device, low, high, LEASE_SECONDS);
+                motors.set_haptics(row.device, low, high, LEASE_SECONDS);
                 row.moving = true;
             } else if row.moving {
-                provider.stop_haptics(row.device);
+                motors.stop_haptics(row.device);
                 row.moving = false;
             }
         }

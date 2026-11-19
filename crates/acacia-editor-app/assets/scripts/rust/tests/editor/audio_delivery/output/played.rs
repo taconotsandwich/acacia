@@ -9,11 +9,8 @@ use std::path::Path;
 use acacia_app::App;
 use acacia_audio_editor::audio::{
     AmbisonicOrder, AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioPlugin, AudioState,
-    HrtfSpatializer, Placement, PlayOptions, SpeakerLayout, VoiceId,
+    HapticMotors, HrtfSpatializer, Placement, PlayOptions, SpeakerLayout, VoiceId,
 };
-use acacia_input::provider::{DeviceInfo, RawInputEvent};
-use acacia_input::raw::TextInputEvent;
-use acacia_input::{ControlPathInterner, DeviceId, InputProvider};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::glam::Vec3;
 
@@ -224,24 +221,12 @@ fn objects_keep_their_budget(project: &Path) {
 #[derive(Default)]
 struct Motors(Vec<(u32, f32, f32)>);
 
-impl InputProvider for Motors {
-    fn poll(
-        &mut self,
-        _events: &mut Vec<RawInputEvent>,
-        _text: &mut Vec<TextInputEvent>,
-        _controls: &mut ControlPathInterner,
-    ) {
+impl HapticMotors for Motors {
+    fn set_haptics(&mut self, device: u32, low: f32, high: f32, _lease: f32) {
+        self.0.push((device, low, high));
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
-        &[]
-    }
-
-    fn set_haptics(&mut self, device: DeviceId, low: f32, high: f32, _lease: f32) {
-        self.0.push((device.0, low, high));
-    }
-
-    fn stop_haptics(&mut self, _device: DeviceId) {}
+    fn stop_haptics(&mut self, _device: u32) {}
 }
 
 /// A haptic bus moves the device its row names, by the gains its row names, with

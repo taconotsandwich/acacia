@@ -7,6 +7,7 @@ use crate::{AudioBackend, AudioError};
 use super::AudioState;
 
 mod haptics;
+pub use haptics::HapticMotors;
 pub(crate) mod objects;
 pub(crate) mod secondary;
 mod soundfield;

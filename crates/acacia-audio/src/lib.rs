@@ -298,6 +298,7 @@ pub use spatial::{
     doppler::doppler_pitch,
     panning::{compute_pan_angle, constant_power_pan},
 };
+pub use state::output::HapticMotors;
 pub use state::{
     AudioClock, AudioSourceDomain, AudioSourceKey, AudioSourceTracking, AudioState, Placement,
     PlayOptions,

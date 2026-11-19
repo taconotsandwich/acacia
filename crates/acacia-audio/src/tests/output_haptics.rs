@@ -2,8 +2,6 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::{Res, ResMut};
-use acacia_input_core::provider::{DeviceInfo, RawInputEvent};
-use acacia_input_core::raw::TextInputEvent;
 use acacia_loader::AssetLoaderPlugin;
 
 use super::*;
@@ -38,30 +36,18 @@ impl FakeProvider {
     }
 }
 
-impl InputProvider for FakeProvider {
-    fn poll(
-        &mut self,
-        _events: &mut Vec<RawInputEvent>,
-        _text: &mut Vec<TextInputEvent>,
-        _controls: &mut acacia_input_core::ControlPathInterner,
-    ) {
-    }
-
-    fn devices(&self) -> &[DeviceInfo] {
-        &[]
-    }
-
-    fn set_haptics(&mut self, device: DeviceId, low: f32, high: f32, lease: f32) {
+impl HapticMotors for FakeProvider {
+    fn set_haptics(&mut self, device: u32, low: f32, high: f32, lease: f32) {
         self.calls.lock().unwrap().push(Call::Set {
-            device: device.0,
+            device,
             low,
             high,
             lease,
         });
     }
 
-    fn stop_haptics(&mut self, device: DeviceId) {
-        self.calls.lock().unwrap().push(Call::Stop(device.0));
+    fn stop_haptics(&mut self, device: u32) {
+        self.calls.lock().unwrap().push(Call::Stop(device));
     }
 }
 
