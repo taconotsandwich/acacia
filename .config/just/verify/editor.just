@@ -75,7 +75,7 @@ editor-audio-qualification: import-fixture-worker
 [metadata("id=editor.audio-live-play", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 editor-audio-live-play: editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-audio-editor --test live_play_child a_live_edit_reaches_the_audio_of_a_real_play_child -- --ignored --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-audio-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child -- --ignored --exact
 
 # editor UX snapshot tests
 [group("editor"), group("dev-only-host")]
