@@ -45,6 +45,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-input-core",
  "acacia-loader",
  "acacia-scripting-core",
  "bitflags",
@@ -171,6 +172,18 @@ dependencies = [
 [[package]]
 name = "acacia-ffi-abi"
 version = "0.1.0"
+
+[[package]]
+name = "acacia-input-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "foldhash",
+ "hashbrown 0.17.1",
+ "serde",
+ "xxhash-rust",
+]
 
 [[package]]
 name = "acacia-loader"
@@ -1101,6 +1114,7 @@ dependencies = [
  "bitflags",
  "block2",
  "objc2",
+ "objc2-core-audio-types",
  "objc2-foundation",
 ]
 
