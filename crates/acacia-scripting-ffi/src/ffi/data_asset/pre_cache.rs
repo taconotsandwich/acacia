@@ -22,70 +22,86 @@ use super::bridge::{load_by_id, load_payload};
 /// `label` filters by `CatalogEntry::labels`; `None` means every
 /// `.acaciadata` entry across all registered catalogs.
 ///
-/// Returns the number of registered managed assets cached, or the first load
-/// failure. Native-only `.acaciadata` entries are excluded by their unregistered
-/// managed type before loading. A project that declares no `[AcaciaData]` types
-/// at all issues no `RegisterDataType` call, so it has no `DataAssetStore`; every
-/// entry is then native-only and nothing is cached.
+/// Native-only `.acaciadata` entries are excluded by their unregistered managed
+/// type before loading. A project that declares no `[AcaciaData]` types at all
+/// issues no `RegisterDataType` call, so it has no `DataAssetStore`; every entry
+/// is then native-only and nothing is cached.
+///
+/// One file that fails to load does not stop the game: it is reported as an
+/// error, skipped, and named in the returned [`DataPreCache`], and the rest are
+/// still cached. Only a pass that cannot run at all returns an error.
 pub fn pre_cache_acaciadata(
     world: &mut acacia_ecs::World,
     label: Option<&str>,
-) -> Result<usize, String> {
+) -> Result<DataPreCache, String> {
     // The store is created lazily by the first `RegisterDataType` call, so its
     // absence means the project registered zero managed data-asset types -- not
     // that registration has yet to run: every caller runs managed initialization
     // as a hard gate ahead of this pass. An absent store therefore filters like
     // an empty one, leaving every catalog entry native-only.
-    let ids: Vec<acacia_core::AssetId> = {
+    let assets: Vec<(acacia_core::AssetId, String)> = {
         let server = world
             .get_resource::<acacia_loader::AssetServer>()
             .ok_or_else(|| "pre_cache_acaciadata requires AssetServer".to_string())?;
         let managed_types =
             world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
-        server.entry_ids_matching(|entry| {
-            is_acaciadata_entry(entry)
-                && managed_types
-                    .as_deref()
-                    .is_some_and(|types| types.registered_type_id(&entry.type_name).is_some())
-                && match label {
-                    Some(selected) => entry.labels.iter().any(|entry| entry == selected),
-                    None => true,
-                }
-        })
+        server
+            .entry_ids_matching(|entry| {
+                is_acaciadata_entry(entry)
+                    && managed_types
+                        .as_deref()
+                        .is_some_and(|types| types.registered_type_id(&entry.type_name).is_some())
+                    && match label {
+                        Some(selected) => entry.labels.iter().any(|entry| entry == selected),
+                        None => true,
+                    }
+            })
+            .into_iter()
+            .map(|id| (id, server.id_to_path(id).unwrap_or_else(|| id.to_string())))
+            .collect()
     };
 
-    if ids.is_empty() {
-        return Ok(0);
+    if assets.is_empty() {
+        return Ok(DataPreCache::default());
     }
 
-    let total = ids.len();
-    let count = world_ptr::enter_world(world, |_| {
-        let mut count = 0;
-        for id in ids {
+    let total = assets.len();
+    let report = world_ptr::enter_world(world, |_| {
+        let mut report = DataPreCache::default();
+        for (id, path) in assets {
             let status = load_by_id(id);
-            if status != StatusCode::Ok {
-                return Err(data_load_failure(
-                    "pre_cache_acaciadata",
-                    &id.to_string(),
-                    status,
-                ));
+            if status == StatusCode::Ok {
+                report.cached += 1;
+                continue;
             }
-            count += 1;
+            let failure = data_load_failure("pre_cache_acaciadata", &path, status);
+            tracing::error!("{failure}; the asset was skipped");
+            report.skipped.push(failure);
         }
-        Ok(count)
+        report
     })
     .ok_or_else(|| {
         "pre_cache_acaciadata must run outside every script dispatch window".to_string()
-    })??;
+    })?;
 
     tracing::info!(
-        "pre_cache_acaciadata: cached {count}/{total} .acaciadata asset(s){}",
+        "pre_cache_acaciadata: cached {}/{total} .acaciadata asset(s){}",
+        report.cached,
         match label {
             Some(l) => format!(" (label='{l}')"),
             None => String::new(),
         }
     );
-    Ok(count)
+    Ok(report)
+}
+
+/// What [`pre_cache_acaciadata`] cached and what it skipped.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct DataPreCache {
+    /// Assets now cached in the managed `DataBridge`.
+    pub cached: usize,
+    /// One message per asset that failed to load, naming its file and why.
+    pub skipped: Vec<String>,
 }
 
 fn is_acaciadata_entry(entry: &acacia_loader::CatalogEntry) -> bool {

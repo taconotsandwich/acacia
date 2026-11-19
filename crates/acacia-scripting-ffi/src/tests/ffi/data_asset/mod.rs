@@ -76,6 +76,33 @@ extern "C" fn failing_load_fn(
     1
 }
 
+/// Refuses a payload that carries `broken`, the way the managed bridge refuses
+/// a file it cannot read, and loads every other one like [`test_load_fn`].
+unsafe extern "C" fn refusing_broken_load_fn(
+    asset_id_ptr: *const u8,
+    asset_id_len: i32,
+    type_id: u64,
+    payload_ptr: *const u8,
+    payload_len: i32,
+) -> i32 {
+    // SAFETY: the data asset loader passes `payload_ptr` readable for
+    // `payload_len` bytes.
+    let payload = unsafe { std::slice::from_raw_parts(payload_ptr, payload_len as usize) };
+    if decode_table(payload).contains_key("broken") {
+        return 1;
+    }
+    // SAFETY: every pointer is forwarded unchanged from the data asset loader.
+    unsafe {
+        test_load_fn(
+            asset_id_ptr,
+            asset_id_len,
+            type_id,
+            payload_ptr,
+            payload_len,
+        )
+    }
+}
+
 fn build_server_with(
     entries: &[(acacia_core::AssetId, &str, Vec<u8>, Vec<&str>)],
 ) -> acacia_loader::AssetServer {
@@ -193,8 +220,15 @@ fn pre_cache_populates_dispatcher_for_acaciadata_entries() {
     world.insert_resource(server);
     install_test_data_bridge(&mut world, &["MobStatsData"]);
 
-    let count = pre_cache_acaciadata(&mut world, None).unwrap();
-    assert_eq!(count, 1, "only the .acaciadata entry should pre-cache");
+    let report = pre_cache_acaciadata(&mut world, None).unwrap();
+    assert_eq!(
+        report,
+        DataPreCache {
+            cached: 1,
+            skipped: Vec::new()
+        },
+        "only the .acaciadata entry should pre-cache"
+    );
 
     let calls = LOAD_CALLS.lock().unwrap();
     assert_eq!(calls.len(), 1);
@@ -233,8 +267,8 @@ fn pre_cache_label_filter_skips_unmatched_entries() {
     world.insert_resource(server);
     install_test_data_bridge(&mut world, &["MobStatsData"]);
 
-    let count = pre_cache_acaciadata(&mut world, Some("startup")).unwrap();
-    assert_eq!(count, 1);
+    let report = pre_cache_acaciadata(&mut world, Some("startup")).unwrap();
+    assert_eq!(report.cached, 1);
 
     let calls = LOAD_CALLS.lock().unwrap();
     assert_eq!(calls.len(), 1);
@@ -259,7 +293,10 @@ fn pre_cache_excludes_unregistered_native_data_types() {
     world.insert_resource(server);
     install_test_data_bridge(&mut world, &[]);
 
-    assert_eq!(pre_cache_acaciadata(&mut world, None).unwrap(), 0);
+    assert_eq!(
+        pre_cache_acaciadata(&mut world, None).unwrap(),
+        DataPreCache::default()
+    );
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 
@@ -287,36 +324,73 @@ fn pre_cache_boots_a_project_with_no_managed_data_types() {
         reload: None,
     });
 
-    assert_eq!(pre_cache_acaciadata(&mut world, None).unwrap(), 0);
+    assert_eq!(
+        pre_cache_acaciadata(&mut world, None).unwrap(),
+        DataPreCache::default()
+    );
     assert!(world.get_resource::<DataAssetStore>().is_none());
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 
+/// One malformed file must not stop the game: it is reported by its path and
+/// skipped, and the files on either side of it are still cached.
 #[test]
-fn pre_cache_propagates_managed_load_failure() {
+fn pre_cache_skips_and_reports_a_file_the_managed_side_refuses() {
     let _guard = PRE_CACHE_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     reset_for_test();
 
-    let id = acacia_core::AssetId::new();
-    let server = build_server_with(&[(
-        id,
-        "project://assets/data/invalid.acaciadata",
-        bake("type = \"MobStatsData\"\nhp = 25\n"),
-        vec![],
-    )]);
+    let first = acacia_core::AssetId::new();
+    let broken = acacia_core::AssetId::new();
+    let last = acacia_core::AssetId::new();
+    let server = build_server_with(&[
+        (
+            first,
+            "project://assets/data/rat.acaciadata",
+            bake("type = \"MobStatsData\"\nhp = 25\n"),
+            vec![],
+        ),
+        (
+            broken,
+            "project://assets/data/invalid.acaciadata",
+            bake("type = \"MobStatsData\"\nbroken = true\n"),
+            vec![],
+        ),
+        (
+            last,
+            "project://assets/data/wolf.acaciadata",
+            bake("type = \"MobStatsData\"\nhp = 40\n"),
+            vec![],
+        ),
+    ]);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(server);
     install_test_data_bridge(&mut world, &["MobStatsData"]);
     world.insert_resource(DataDispatcher {
-        load: Some(failing_load_fn),
+        load: Some(refusing_broken_load_fn),
         evict: None,
         reload: None,
     });
 
-    let error = pre_cache_acaciadata(&mut world, None).unwrap_err();
-    assert!(error.contains(&id.to_string()));
+    let report = pre_cache_acaciadata(&mut world, None).unwrap();
+
+    assert_eq!(report.cached, 2, "{report:?}");
+    assert_eq!(report.skipped.len(), 1, "{report:?}");
+    assert!(
+        report.skipped[0].contains("project://assets/data/invalid.acaciadata"),
+        "{report:?}"
+    );
+    let mut loaded: Vec<String> = LOAD_CALLS
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(id, _)| id.clone())
+        .collect();
+    loaded.sort();
+    let mut expected = vec![first.to_string(), last.to_string()];
+    expected.sort();
+    assert_eq!(loaded, expected);
 }
 
 #[test]
