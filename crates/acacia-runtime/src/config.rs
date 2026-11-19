@@ -166,11 +166,6 @@ impl RuntimeConfig {
         self.has_package("acacia-window")
     }
 
-    #[cfg_attr(not(feature = "acacia-physics3d"), allow(dead_code))]
-    pub(crate) fn has_physics(&self) -> bool {
-        self.has_package("acacia-physics2d") || self.has_package("acacia-physics3d")
-    }
-
     #[cfg_attr(not(feature = "internal-particles"), allow(dead_code))]
     pub(crate) fn has_particles(&self) -> bool {
         self.has_package("acacia-particles2d") || self.has_package("acacia-particles3d")

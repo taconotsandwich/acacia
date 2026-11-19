@@ -8,6 +8,35 @@ fn window_output_requires_the_explicit_window_package() {
     assert!(runtime_config_with_packages(&["acacia-core", "acacia-window"]).has_window_output());
 }
 
+/// A project that names only 2D physics gets the 2D plugin and never the 3D
+/// one, even in a player built with both.
+#[cfg(all(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
+#[test]
+fn physics_2d_project_boots_without_the_3d_physics_plugin() {
+    let config = runtime_config_with_packages(&["acacia-core", "acacia-physics2d"]);
+    let mut app = App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    crate::plugins::add_platform_plugins_for_config(&mut app, &config, PlayerGraphics::default());
+    if let Some(failure) = app.world.get_resource::<StartupFailure>() {
+        panic!("2D physics project failed to start: {}", failure.summary());
+    }
+    app.run_once();
+    app.update();
+
+    assert!(
+        app.world
+            .get_resource::<acacia_physics2d::PhysicsWorlds2D>()
+            .is_some()
+    );
+    assert!(
+        app.world
+            .get_resource::<acacia_physics3d::PhysicsWorld3D>()
+            .is_none(),
+        "a 2D-only physics project installed PhysicsPlugin3D"
+    );
+    app.shutdown().expect("2D physics project shutdown");
+}
+
 #[test]
 fn data_dir_candidates_cover_platform_layouts() {
     use std::path::{Path, PathBuf};
