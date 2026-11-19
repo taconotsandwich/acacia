@@ -92,7 +92,7 @@ server = []
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
-acacia-binary = { path = "../acacia-binary", features = ["value-encoding"] }
+acacia-binary = { path = "../acacia-binary" }
 acacia-core   = { path = "../acacia-core" }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
