@@ -12,7 +12,6 @@ use super::{SERVER_TEST, assert_released, control};
 enum Operation {
     Play,
     Pause,
-    Route,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -74,13 +73,6 @@ impl Query {
                 match operation {
                     Operation::Play => stream.play(),
                     Operation::Pause => stream.pause(),
-                    Operation::Route => {
-                        let cpal::platform::StreamInner::PulseAudio(stream) = stream.as_inner()
-                        else {
-                            panic!("expected a PulseAudio stream")
-                        };
-                        stream.current_device().map(|_| ())
-                    }
                 }
                 .map_err(|error| error.to_string())
             }
@@ -96,7 +88,7 @@ fn stalled_queries_and_stream_controls_have_deadlines() {
         .unwrap_or_else(|error| error.into_inner());
     let mut queries = vec![Query::Devices, Query::DefaultInput, Query::DefaultOutput];
     for input in [false, true] {
-        for operation in [Operation::Play, Operation::Pause, Operation::Route] {
+        for operation in [Operation::Play, Operation::Pause] {
             queries.push(Query::Stream { input, operation });
         }
     }

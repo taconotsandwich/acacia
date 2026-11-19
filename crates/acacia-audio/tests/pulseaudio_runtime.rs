@@ -251,15 +251,6 @@ fn stopped_server_invalidates_retained_stream_queries() {
         input.buffer_size().is_err(),
         "dead input still reports its old buffer"
     );
-    for stream in [&output, &input] {
-        let cpal::platform::StreamInner::PulseAudio(native) = stream.as_inner() else {
-            panic!("PulseAudio stream required");
-        };
-        assert!(
-            native.buffering().is_err(),
-            "dead stream reports stale buffering"
-        );
-    }
     assert!(output.play().is_err());
     assert!(input.play().is_err());
     drop(input);
@@ -332,16 +323,8 @@ fn multiple_streams_on_one_client_keep_independent_routes() {
             assert_eq!(error.kind(), cpal::ErrorKind::DeviceChanged);
             moved[direction] = true;
         }
-        for (index, (output, input)) in streams.iter().enumerate() {
-            let expected = if index == 0 { "acacia_sink" } else { name };
-            for (stream, suffix) in [(output, ""), (input, ".monitor")] {
-                let cpal::platform::StreamInner::PulseAudio(native) = stream.as_inner() else {
-                    panic!("PulseAudio stream required");
-                };
-                assert_eq!(
-                    native.current_device().unwrap().id().unwrap().to_string(),
-                    format!("pulseaudio:{expected}{suffix}")
-                );
+        for (output, input) in &streams {
+            for stream in [output, input] {
                 assert!(stream.buffer_size().unwrap() > 0);
                 stream.pause().unwrap();
                 stream.play().unwrap();

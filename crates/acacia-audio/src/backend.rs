@@ -30,24 +30,8 @@ pub(crate) fn stream_creation_timeout(device: &cpal::Device) -> Option<std::time
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn stream_route(stream: &cpal::Stream) -> Option<DeviceRoute> {
-    #[cfg(all(
-        feature = "pulseaudio",
-        any(
-            target_os = "linux",
-            target_os = "dragonfly",
-            target_os = "freebsd",
-            target_os = "netbsd"
-        )
-    ))]
-    if let cpal::platform::StreamInner::PulseAudio(native) = stream.as_inner() {
-        use cpal::traits::DeviceTrait;
-        let device = native.current_device().ok()?;
-        return Some(DeviceRoute {
-            buffering: crate::buffering::stream_buffering(stream, None),
-            id: device.id().ok()?.to_string(),
-            name: device.description().ok()?.name().to_owned(),
-        });
-    }
+    // cpal 0.18.2 tells no host's stream which device it plays on, PulseAudio
+    // included, so no stream reports its route yet.
     let _ = stream;
     None
 }

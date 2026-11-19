@@ -23,35 +23,8 @@ pub(crate) fn stream_buffering(
     requested_frames: Option<u32>,
 ) -> AudioStreamBuffering {
     use cpal::traits::StreamTrait;
-    #[cfg(all(
-        feature = "pulseaudio",
-        any(
-            target_os = "linux",
-            target_os = "dragonfly",
-            target_os = "freebsd",
-            target_os = "netbsd"
-        )
-    ))]
-    if let cpal::platform::StreamInner::PulseAudio(stream) = stream.as_inner() {
-        return stream.buffering().map_or_else(
-            |_| AudioStreamBuffering::default(),
-            |value| AudioStreamBuffering {
-                requested_frames: value.requested_frames,
-                requested_latency_nanos: value
-                    .requested_latency
-                    .map(|duration| duration.as_nanos().min(u128::from(u64::MAX)) as u64),
-                callback_frames: None,
-                maximum_frames: value.maximum_frames,
-                target_frames: value.target_frames,
-                prebuffer_frames: value.prebuffer_frames,
-                minimum_request_frames: value.minimum_request_frames,
-                fragment_frames: value.fragment_frames,
-                device_latency_nanos: value
-                    .device_latency
-                    .map(|duration| duration.as_nanos().min(u128::from(u64::MAX)) as u64),
-            },
-        );
-    }
+    // cpal 0.18.2 keeps PulseAudio's negotiated buffer attributes private, so
+    // PulseAudio reports what every host does: the frames per callback.
     AudioStreamBuffering {
         requested_frames,
         callback_frames: stream.buffer_size().ok(),
