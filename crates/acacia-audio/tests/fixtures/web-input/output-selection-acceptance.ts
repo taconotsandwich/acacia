@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Browser, number, record } from "./browser";
+import { Browser, number, record } from "./browser.ts";
 
 const base = process.argv[2] ?? "http://127.0.0.1:4180";
 const browser = new Browser(`acacia-output-selection-${process.pid}`, [
@@ -19,7 +19,7 @@ async function end(): Promise<void> {
 }
 
 try {
-  await browser.run(["open", base], ["snapshot", "-i"], ["click", "#stop"]);
+  await browser.run(["open", base], ["click", "#stop"]);
   await browser.waitFor(`Boolean(${api}) && ${read}.clockSamples > 2048`);
   assert.equal(await browser.evaluate(`typeof ${context}.setSinkId`), "function");
   assert.equal((await browser.read()).selectionSupported, true);

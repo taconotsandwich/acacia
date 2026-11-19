@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Browser, number } from "./browser";
+import { Browser, number } from "./browser.ts";
 
 const browser = new Browser(`acacia-output-mode-${process.pid}`, [
   "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
@@ -20,9 +20,13 @@ async function render(frames: number): Promise<number[]> {
 }
 
 try {
-  await browser.run(["open", process.argv[2] ?? "http://127.0.0.1:4180"], ["snapshot", "-i"], ["click", "#stop"]);
+  await browser.run(["open", process.argv[2] ?? "http://127.0.0.1:4180"], ["click", "#stop"]);
   await browser.waitFor(`${read}.clockSamples > 2048`);
   await browser.evaluate(`${api}.startOutputTone()`);
+  // The tone plays once the mixer has rendered past its start; a mode switch
+  // before then can leave the manual render silent.
+  const toneStart = number((await browser.read()).clockSamples);
+  await browser.waitFor(`${read}.clockSamples > ${toneStart + 4800}`);
   for (let cycle = 0; cycle < 3; cycle++) {
     await mode(1);
     await browser.waitFor(`${context}.state === 'closed'`);

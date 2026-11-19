@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Browser, number } from "./browser";
+import { Browser, number } from "./browser.ts";
 
 const browser = new Browser(`acacia-input-mode-${process.pid}`, [
   "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",

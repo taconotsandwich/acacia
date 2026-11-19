@@ -1,9 +1,9 @@
-// Drives the served fixture through agent-browser (0.10 or later) with
+// Drives the served fixture in Chrome for Testing (browser.ts) with
 // Chromium's fake microphone playing a known tone, then once more with the
 // permission refused. The integration harness builds and serves both hosts:
 //   just verify::web-audio-input
 import assert from "node:assert/strict";
-import { Browser, number, record } from "./browser";
+import { Browser, number, record } from "./browser.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Browser, record } from "./browser";
+import { Browser, record } from "./browser.ts";
 
 interface Packet {
   block: Float32Array;

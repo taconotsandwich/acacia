@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Browser, number, record } from "./browser";
+import { Browser, number, record } from "./browser.ts";
 
 const base = process.argv[2] ?? "http://127.0.0.1:4180";
 const worklet = process.argv.includes("--worklet");
@@ -28,7 +28,7 @@ async function stopAndCheck(scenario: string): Promise<void> {
 
 try {
   const mainThread = process.argv.includes("--fallback") ? "&mainThread" : "";
-  await browser.run(["open", `${base}/?observeOutput${mainThread}`], ["snapshot", "-i"]);
+  await browser.run(["open", `${base}/?observeOutput${mainThread}`]);
   await browser.waitFor(`Boolean(${api})`);
   await browser.run(["click", "#stop"]);
   await browser.evaluate(`${api}.startOutputTone()`);

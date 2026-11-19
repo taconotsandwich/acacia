@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Browser, number } from "./browser";
+import { Browser, number } from "./browser.ts";
 
 export async function retiredWorkerFailure(browser: Browser): Promise<void> {
   const api = "globalThis.audioAcceptance";

@@ -67,14 +67,13 @@ fn web_audio_input_passes_acceptance_under_both_hosts() {
         .unwrap();
         let server = serve_isolated(site.path());
         for case in CASES {
-            let mut command = Command::new("bun");
+            // browser.ts drives this Chrome for Testing over the DevTools protocol.
+            let mut command = Command::new("node");
             command
                 .current_dir(root.join(FIXTURE))
                 .arg(case)
                 .arg(server.url())
-                .env("AGENT_BROWSER_EXECUTABLE_PATH", &chrome)
-                .env("AGENT_BROWSER_HEADED", "false")
-                .env("AGENT_BROWSER_IDLE_TIMEOUT_MS", "60000");
+                .env("ACACIA_CHROME_FOR_TESTING_PATH", &chrome);
             if host == Host::AudioWorklet {
                 command.arg("--worklet");
             }

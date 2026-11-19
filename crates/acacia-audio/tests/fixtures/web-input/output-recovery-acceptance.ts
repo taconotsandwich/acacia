@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { Browser, number, record } from "./browser";
-import { retiredWorkerFailure } from "./output-worker-acceptance";
+import { Browser, number, record } from "./browser.ts";
+import { retiredWorkerFailure } from "./output-worker-acceptance.ts";
 
 const base = process.argv[2] ?? "http://127.0.0.1:4180";
 const worklet = process.argv.includes("--worklet");
@@ -58,7 +58,7 @@ async function holdSelection(): Promise<void> {
 
 try {
   const fallback = process.argv.includes("--fallback") ? "&mainThread" : "";
-  await browser.run(["open", `${base}/?observeOutput${fallback}`], ["snapshot", "-i"], ["click", "#stop"]);
+  await browser.run(["open", `${base}/?observeOutput${fallback}`], ["click", "#stop"]);
   await browser.waitFor(`Boolean(${api}) && ${read}.clockSamples > 2048`);
   await browser.evaluate(`${api}.startOutputTone(); ${api}.setMasterVolume(0.5)`);
   await tone();

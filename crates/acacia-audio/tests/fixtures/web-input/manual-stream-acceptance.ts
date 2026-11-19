@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { Browser } from "./browser";
+import { Browser } from "./browser.ts";
 
 const browser = new Browser(`acacia-manual-stream-${process.pid}`, []);
 const api = "globalThis.audioAcceptance";
 try {
-  await browser.run(["open", process.argv[2] ?? "http://127.0.0.1:4180"], ["snapshot", "-i"]);
+  await browser.run(["open", process.argv[2] ?? "http://127.0.0.1:4180"]);
   await browser.waitFor(`${api} !== undefined`);
   await browser.evaluate(`${api}.checkManualEncodedStream()`);
   await browser.evaluate(`${api}.end()`);
