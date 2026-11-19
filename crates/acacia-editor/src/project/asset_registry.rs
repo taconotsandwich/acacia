@@ -131,17 +131,29 @@ pub fn rescan_project_assets(
 
 /// Refresh managed importer outputs and asset rows after a successful script
 /// build. Only managed sources are checked for reimport; a full stale scan of
-/// unrelated assets can block large projects unnecessarily.
+/// unrelated assets can block large projects unnecessarily. The undo history
+/// loses only the steps that would put back what the refresh replaced.
 pub fn refresh_project_assets_after_script_build(
     service: &ProjectImportService,
     state: &mut EditorState,
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
+    let generation = import_generation(&project_dir)?;
     super::managed_importers::refresh_managed_importers(service, &project_dir)?;
     let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Fast)?;
-    state.set_assets(assets);
+    let generation_moved = import_generation(&project_dir)? != generation;
+    state.set_rebuilt_assets(assets, generation_moved);
     refresh_data_asset_type_names(state, &project_dir);
     Ok(())
+}
+
+/// The import generation the project's store holds, if it has one yet.
+fn import_generation(
+    project_dir: &Path,
+) -> Result<Option<acacia_asset::Sha256Digest>, EditorProjectError> {
+    Ok(ProjectImportStore::open(project_dir)?
+        .generation_sha256()
+        .cloned())
 }
 
 pub fn register_project_asset(

@@ -98,6 +98,8 @@ mod node_transforms;
 mod node_validation;
 #[path = "state/operation_scopes.rs"]
 mod operation_scopes;
+#[path = "state/rebuilt_assets.rs"]
+mod rebuilt_assets;
 #[path = "state/reference_field_commands.rs"]
 mod reference_field_commands;
 #[path = "state/requirements.rs"]

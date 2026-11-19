@@ -219,6 +219,77 @@ fn apply_script_build_result_keeps_native_behaviors() {
     );
 }
 
+/// A project with a registered text asset renamed through the asset journal,
+/// then a node created, so the history holds an asset step under a world step.
+fn project_with_asset_and_world_steps() -> (tempfile::TempDir, std::path::PathBuf, EditorSession) {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let source = project_dir.join("assets/custom/player.txt");
+    std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+    std::fs::write(&source, "player").unwrap();
+    session.register_asset("assets/custom/player.txt");
+    let asset_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/custom/player.txt")
+        .unwrap()
+        .id
+        .clone();
+    assert!(session.rename_asset(&asset_id, "hero.txt").is_success());
+    assert!(session.create_node().is_success());
+    (temp, project_dir, session)
+}
+
+#[test]
+fn a_script_build_that_replaces_no_asset_row_keeps_the_undo_history() {
+    let (_temp, project_dir, mut session) = project_with_asset_and_world_steps();
+    let nodes = session.snapshot().nodes.len();
+
+    assert!(
+        session
+            .apply_script_build_result(Ok(managed_build_outcome()))
+            .is_success()
+    );
+
+    assert!(session.undo().is_success());
+    assert_eq!(session.snapshot().nodes.len(), nodes - 1);
+    assert!(session.undo().is_success(), "the asset rename undoes too");
+    assert!(project_dir.join("assets/custom/player.txt").exists());
+    assert!(!project_dir.join("assets/custom/hero.txt").exists());
+}
+
+#[test]
+fn a_script_build_that_replaces_asset_rows_keeps_only_the_world_steps() {
+    let (_temp, project_dir, mut session) = project_with_asset_and_world_steps();
+    let nodes = session.snapshot().nodes.len();
+    std::fs::write(
+        project_dir.join("assets/custom/Enemy.cs"),
+        "public sealed class Enemy { }\n",
+    )
+    .unwrap();
+
+    assert!(
+        session
+            .apply_script_build_result(Ok(managed_build_outcome()))
+            .is_success()
+    );
+
+    assert!(
+        session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/Enemy.cs"),
+        "the refresh registered the new script"
+    );
+    assert!(session.undo().is_success());
+    assert_eq!(session.snapshot().nodes.len(), nodes - 1);
+    assert_eq!(session.undo().status, EditorCommandStatus::NoOp);
+    assert!(project_dir.join("assets/custom/hero.txt").exists());
+}
+
 #[test]
 fn reload_native_script_behaviors_installs_the_manifest_on_disk() {
     let temp = tempfile::tempdir().unwrap();
