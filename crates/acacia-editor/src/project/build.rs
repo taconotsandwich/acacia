@@ -21,8 +21,9 @@ mod process;
 pub(in crate::project) use managed::load_metadata_assemblies;
 #[cfg(test)]
 pub(super) use managed::{
-    EditorDotnetToolSource, resolve_editor_dotnet_tools_from_candidates,
-    resolve_editor_dotnet_tools_in, resolve_existing_package_script_projects, workspace_root,
+    EditorDotnetToolSource, require_script_metadata_artifacts,
+    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
+    resolve_existing_package_script_projects, workspace_root,
 };
 use managed::{
     EditorDotnetTools, bundled_dotnet_dir, ensure_editor_engine_dll, ensure_weaver_dll,

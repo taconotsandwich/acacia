@@ -311,10 +311,33 @@ name = "acacia-behavior"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-graph",
  "acacia-scripting-core",
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-behavior-inspection"
+version = "0.1.0"
+dependencies = [
+ "acacia-behavior",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "acacia-graph",
+ "base64 0.23.1",
+ "linkme",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]
@@ -946,6 +969,7 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-app",
  "acacia-asset",
+ "acacia-behavior",
  "acacia-binary",
  "acacia-console",
  "acacia-core",
@@ -1192,6 +1216,7 @@ dependencies = [
  "acacia-world-hydrate",
  "glam 0.34.2",
  "image",
+ "linkme",
  "pollster 1.0.1",
  "serde_json",
  "tempfile",
@@ -1442,11 +1467,14 @@ dependencies = [
 name = "acacia-graph-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-behavior",
  "acacia-core",
+ "acacia-editor-build",
  "acacia-editor-rs",
  "acacia-graph",
  "acacia-script-rs",
  "acacia-shader",
+ "base64 0.23.1",
  "serde_json",
 ]
 
@@ -1545,6 +1573,7 @@ dependencies = [
  "acacia-aseprite",
  "acacia-asset",
  "acacia-audio",
+ "acacia-behavior",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
@@ -2265,6 +2294,7 @@ dependencies = [
 name = "acacia-play-child"
 version = "0.1.0"
 dependencies = [
+ "acacia-behavior-inspection",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-play",
@@ -2615,10 +2645,12 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
+ "acacia-behavior",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-graph",
  "acacia-input",
  "acacia-loader",
  "acacia-net",

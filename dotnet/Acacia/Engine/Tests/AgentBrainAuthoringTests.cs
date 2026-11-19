@@ -35,14 +35,21 @@ public class AgentBrainValidatorTests
     [Fact]
     public void Brain_WithNoGraph_ThrowsClearError()
     {
-        var entity = new Entity { Bits = 0x0000_0001_0000_3000UL };
-        var brain = new EnemyBrain
-        {
-            Entity = new EntityRef(entity),
-        };
+        var brain = DetachedScripts.Create<DetachedBrain>();
 
         var ex = Assert.Throws<InvalidOperationException>(() => brain.EnsureInitialized());
         Assert.Contains("no behavior graph", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Brain_Graph_IsHeldInTheScriptBlob()
+    {
+        var brain = DetachedScripts.Create<DetachedBrain>();
+        var graph = AssetRef<BehaviorGraphAsset>.From(Guid.Parse("00000000-0000-0000-0000-0000000000b1"));
+
+        brain.Graph = graph;
+
+        Assert.Equal(graph, brain.Graph);
     }
 
     [Fact]
@@ -276,6 +283,31 @@ public class BehaviorGraphAssetTests
     }
 
     [Fact]
+    public void AnAuthoredSourceSection_SurvivesTheRoundTripUntilTheGraphIsReplaced()
+    {
+        var bytes = EnemyBrain.BuildGraph().ToRuntimeBytes();
+        byte[] section = [3, 0, 0, 0, 7, 8, 9];
+
+        var read = BehaviorGraphAsset.FromRuntimeBytes(bytes.Concat(section).ToArray());
+
+        Assert.Equal(section, read.ToRuntimeBytes()[bytes.Length..]);
+
+        read.Descriptor = read.Descriptor;
+
+        Assert.Equal(bytes, read.ToRuntimeBytes());
+    }
+
+    [Fact]
+    public void ASourceSectionThatDoesNotHoldTheRestOfTheBytes_IsRefused()
+    {
+        var bytes = EnemyBrain.BuildGraph().ToRuntimeBytes();
+        byte[] section = [4, 0, 0, 0, 7, 8, 9];
+
+        Assert.Throws<System.IO.InvalidDataException>(
+            () => BehaviorGraphAsset.FromRuntimeBytes(bytes.Concat(section).ToArray()));
+    }
+
+    [Fact]
     public void FromRuntimeBytes_DeterministicTruncationStress_RejectsMalformedPayloads()
     {
         var bytes = BuildStressGraph(seed: 17).ToRuntimeBytes();
@@ -365,6 +397,7 @@ public class BehaviorGraphAssetTests
         var b = actual.Descriptor!;
 
         Assert.Equal(a.RootRegion, b.RootRegion);
+        Assert.Equal(a.RootCompletion, b.RootCompletion);
         Assert.Equal(a.Regions.Count, b.Regions.Count);
 
         for (var i = 0; i < a.Regions.Count; i++)

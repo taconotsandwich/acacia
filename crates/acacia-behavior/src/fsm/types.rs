@@ -21,6 +21,8 @@ pub(crate) enum FsmCompletion {
 pub(crate) enum FsmRequest {
     Condition(LeafId),
     Action(LeafId),
+    ExitAction(LeafId),
+    StateEntered,
     CreateBody(RegionId),
     TickBody { region: RegionId, delta_time: f32 },
     AbortBody(RegionId),
@@ -32,6 +34,7 @@ pub(crate) enum FsmRequest {
 pub(crate) enum FsmResponse {
     Condition(bool),
     ActionComplete,
+    StateEntered,
     BodyCreated,
     BodyTicked(LayerStatus),
     BodyAborted,

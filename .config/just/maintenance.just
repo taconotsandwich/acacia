@@ -388,6 +388,7 @@ warnings-editor:
         -p acacia-play-child \
         -p acacia-terrain-editor \
         -p acacia-tilemap-editor \
+        -p acacia-behavior-inspection \
         --all-targets --locked \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \

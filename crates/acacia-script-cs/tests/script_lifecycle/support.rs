@@ -103,6 +103,7 @@ fn emit_woven_metadata_for_assemblies(
     assert!(bin_output.join("behavior_manifest.json").is_file());
     assert!(bin_output.join("data_manifest.json").is_file());
     assert!(bin_output.join("descriptor_manifest.json").is_file());
+    assert!(bin_output.join("behavior_task_manifest.json").is_file());
     bin_output
 }
 

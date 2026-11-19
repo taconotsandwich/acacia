@@ -58,8 +58,14 @@ fn the_package_editor_declares_the_shader_graph_domain() {
 
     assert_eq!(reply["failures"], serde_json::json!([]));
     let schemas: Vec<GraphSchema> = serde_json::from_value(reply["schemas"].clone()).unwrap();
-    assert_eq!(schemas.len(), 1);
-    assert_eq!(schemas[0].domain, shader_graph_domain());
+    // With the `behavior` feature the package declares its domain beside this one.
+    assert_eq!(
+        schemas
+            .iter()
+            .filter(|schema| schema.domain == shader_graph_domain())
+            .count(),
+        1
+    );
 }
 
 #[test]

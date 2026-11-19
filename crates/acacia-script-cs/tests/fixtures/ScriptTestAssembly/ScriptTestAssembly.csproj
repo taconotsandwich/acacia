@@ -80,6 +80,8 @@
       <_AcaciaMetadataAssembly Include="$(TargetPath)" />
       <_AcaciaMetadataAssembly Include="@(ReferencePath)"
           Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference' And '%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'" />
+      <_AcaciaMetadataAssembly Include="@(ReferencePath)"
+          Condition="'%(ReferencePath.Filename)' == 'Acacia.Engine' And '%(ReferencePath.Extension)' == '.dll'" />
     </ItemGroup>
     <WriteLinesToFile File="$(AcaciaMetadataAssemblyList)"
                       Lines="@(_AcaciaMetadataAssembly-&gt;'%(FullPath)')"

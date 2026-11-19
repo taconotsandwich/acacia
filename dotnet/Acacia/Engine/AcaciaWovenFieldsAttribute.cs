@@ -1,7 +1,8 @@
 namespace Acacia.Engine;
 
 /// <summary>
-/// Stamped by the Acacia IL weaver for every shipped script or reference layout.
+/// Stamped by the Acacia IL weaver for every shipped script or reference layout, and for
+/// each abstract script base it weaves.
 /// A generic definition carries one attribute per supported closed identity.
 /// </summary>
 /// <remarks>

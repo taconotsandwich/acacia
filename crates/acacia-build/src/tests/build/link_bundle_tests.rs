@@ -320,6 +320,7 @@ fn prune_drops_source_generator_artifacts_and_keeps_entry_assembly() {
         "script_fields.rs",
         "data_manifest.json",
         "descriptor_manifest.json",
+        "behavior_task_manifest.json",
     ] {
         std::fs::write(scripts_dir.join(artifact), "build-only").unwrap();
     }
@@ -380,6 +381,7 @@ fn prune_drops_source_generator_artifacts_and_keeps_entry_assembly() {
     assert!(!scripts_dir.join("script_fields.rs").exists());
     assert!(!scripts_dir.join("data_manifest.json").exists());
     assert!(!scripts_dir.join("descriptor_manifest.json").exists());
+    assert!(!scripts_dir.join("behavior_task_manifest.json").exists());
     assert!(scripts_dir
         .join("Acacia.SourceGeneratorRuntime.dll")
         .exists());

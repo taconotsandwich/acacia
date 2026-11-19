@@ -4,7 +4,7 @@ mod set;
 
 pub use instance::{BehaviorInstance, BehaviorOwner};
 pub use plugin::BehaviorPlugin;
-pub use set::{BehaviorInstanceId, BehaviorRuntimeSet};
+pub use set::{BehaviorInstanceId, BehaviorRuntimeSet, ReleasedOwner};
 
 #[cfg(test)]
 #[path = "../tests/ecs/mod.rs"]

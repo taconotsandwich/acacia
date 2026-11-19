@@ -220,6 +220,29 @@ namespace Acacia.SourceGenerator
                     fields.Add(info);
                 }
             }
+            // A base in another assembly comes after every type of this one, and its woven
+            // fields are properties.
+            foreach (WovenInheritedField inherited in OwnerWovenInheritedFields(symbol))
+            {
+                IPropertySymbol property = inherited.Property;
+                SerializableFieldInfo? wovenInfo = ClassifySerializableField(
+                    consumer,
+                    property.Name,
+                    property.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                    property.Type.ClrName(),
+                    property.Type,
+                    referenceBuilder: referenceBuilder);
+                if (wovenInfo == null)
+                    continue;
+                wovenInfo.SetNativeBacked(true);
+                wovenInfo.SetDefaultValue(
+                    inherited.Default.HasInitializer,
+                    inherited.Default.DefaultValueJson,
+                    inherited.Default.DescriptorDefaultValueJson);
+                wovenInfo.SetFormerNames(GeneratorTypes.FormerNames(property));
+                wovenInfo.Attributes.AddRange(CollectFieldAttributes(property));
+                fields.Add(wovenInfo);
+            }
             return fields;
         }
 
@@ -269,7 +292,7 @@ namespace Acacia.SourceGenerator
         /// attributes by their kind, and every <c>InspectorAttribute</c> subclass by its
         /// descriptor key, each with its argument values.
         /// </summary>
-        private static List<FieldAttributeData> CollectFieldAttributes(IFieldSymbol field)
+        private static List<FieldAttributeData> CollectFieldAttributes(ISymbol field)
         {
             var result = new List<FieldAttributeData>();
             foreach (var attr in field.GetAttributes())

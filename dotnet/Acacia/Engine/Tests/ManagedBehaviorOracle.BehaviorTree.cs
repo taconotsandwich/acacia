@@ -20,6 +20,13 @@ internal sealed partial class ManagedBehaviorOracle
 
         public override void Abort() => _root.Abort();
 
+        public override IReadOnlyList<RegionRuntime> ActiveChildren()
+        {
+            var runs = new List<RegionRuntime>();
+            _root.CollectRuns(runs);
+            return runs;
+        }
+
         public override void Capture(
             List<string> path,
             List<BtNodeStatus> nodeStatuses,
@@ -27,6 +34,10 @@ internal sealed partial class ManagedBehaviorOracle
         {
             path.Add($"{RegionName}:bt");
             _root.Capture(nodeStatuses);
+            foreach (var run in ActiveChildren())
+            {
+                run.Capture(path, new List<BtNodeStatus>(), delays);
+            }
         }
     }
 
@@ -58,6 +69,10 @@ internal sealed partial class ManagedBehaviorOracle
         public virtual void Capture(List<BtNodeStatus> nodeStatuses)
         {
             nodeStatuses.Add(new BtNodeStatus(Path, Node.Kind, LastStatus));
+        }
+
+        public virtual void CollectRuns(List<RegionRuntime> runs)
+        {
         }
 
         public static BtNodeRuntime Create(
@@ -117,6 +132,14 @@ internal sealed partial class ManagedBehaviorOracle
             foreach (var child in Children)
             {
                 child.Capture(nodeStatuses);
+            }
+        }
+
+        public override void CollectRuns(List<RegionRuntime> runs)
+        {
+            foreach (var child in Children)
+            {
+                child.CollectRuns(runs);
             }
         }
 
@@ -325,6 +348,8 @@ internal sealed partial class ManagedBehaviorOracle
             base.Capture(nodeStatuses);
             Child.Capture(nodeStatuses);
         }
+
+        public override void CollectRuns(List<RegionRuntime> runs) => Child.CollectRuns(runs);
 
         public override void Abort()
         {

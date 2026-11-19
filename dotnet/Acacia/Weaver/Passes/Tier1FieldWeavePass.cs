@@ -51,6 +51,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         ManagedTypeNames.AcaciaReferenceObject;
     private const string ManifestTypeFullName = "Acacia.Generated.EcsFieldManifest";
     private const string ManifestConstName = "Json";
+    private const string InheritableBasesConstName = "InheritableBasesJson";
     private const string ReservedScriptMetadataPath = "__acacia";
     private const string WovenFieldsAttributeFullName = ManagedTypeNames.AcaciaWovenFieldsAttribute;
 

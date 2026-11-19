@@ -19,7 +19,8 @@ public enum LeafKind
 /// <summary>Identifies a leaf required by a behavior graph by both name and kind.</summary>
 /// <param name="Name">The registered leaf name.</param>
 /// <param name="Kind">The leaf kind the graph expects for <paramref name="Name"/>.</param>
-public readonly record struct LeafRequirement(string Name, LeafKind Kind);
+/// <param name="Config">The typed configuration a task-type node carries; <see langword="null"/> for a method leaf.</param>
+public readonly record struct LeafRequirement(string Name, LeafKind Kind, BehaviorTaskConfig? Config = null);
 
 /// <summary>
 /// A design-time description of a single behavior-graph leaf. The <c>LeafBindingGenerator</c>

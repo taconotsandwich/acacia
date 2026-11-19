@@ -39,6 +39,10 @@ include!("script_lifecycle/pending_nodes.rs");
 include!("script_lifecycle/node_activity.rs");
 include!("script_lifecycle/node_reparent.rs");
 
+#[cfg(feature = "acacia-behavior")]
+#[path = "script_lifecycle/behavior_lifecycle.rs"]
+mod behavior_lifecycle;
+
 #[cfg(feature = "acacia-ui")]
 #[path = "script_lifecycle/ui_presentation.rs"]
 mod ui_presentation;

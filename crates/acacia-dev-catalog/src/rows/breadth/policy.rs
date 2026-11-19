@@ -27,6 +27,7 @@ pub(super) enum Fixture {
     ImportWorker,
     ImportWorkerAndPlayChild,
     ImportWorkerAndManagedEditor,
+    PlayChildOnly,
     SiblingImportWorker,
     AcceptanceExecutables,
 }
@@ -292,6 +293,7 @@ fn parse_fixture(line_number: usize, value: &str) -> Result<Fixture, String> {
         "import-worker" => Ok(Fixture::ImportWorker),
         "import-worker-play-child" => Ok(Fixture::ImportWorkerAndPlayChild),
         "import-worker-managed-editor" => Ok(Fixture::ImportWorkerAndManagedEditor),
+        "play-child" => Ok(Fixture::PlayChildOnly),
         "sibling-import-worker" => Ok(Fixture::SiblingImportWorker),
         "acceptance-executables" => Ok(Fixture::AcceptanceExecutables),
         _ => Err(format!(

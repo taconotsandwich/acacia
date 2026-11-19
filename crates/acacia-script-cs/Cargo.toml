@@ -181,7 +181,9 @@ libloading = { workspace = true, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app" }
+acacia-behavior = { path = "../acacia-behavior", features = ["graph-authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-graph = { path = "../acacia-graph" }
 acacia-core = { path = "../acacia-core" }
 acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }

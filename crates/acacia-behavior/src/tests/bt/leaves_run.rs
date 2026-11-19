@@ -67,6 +67,7 @@ fn task_invalid_response_and_cancel_preserve_activation_until_explicit_abort() {
     assert_eq!(
         runtime.begin_tick(0.1),
         Ok(BtRequest::Task {
+            node: BtRuntimeNodeId::from_index(0),
             leaf: LeafId::from_index(0),
             just_entered: true,
         })
@@ -82,6 +83,7 @@ fn task_invalid_response_and_cancel_preserve_activation_until_explicit_abort() {
     assert_eq!(
         runtime.begin_tick(0.1),
         Ok(BtRequest::Task {
+            node: BtRuntimeNodeId::from_index(0),
             leaf: LeafId::from_index(0),
             just_entered: false,
         })
@@ -89,6 +91,7 @@ fn task_invalid_response_and_cancel_preserve_activation_until_explicit_abort() {
     assert_eq!(
         runtime.begin_abort(),
         BtRequest::LeafAbort {
+            node: BtRuntimeNodeId::from_index(0),
             leaf: LeafId::from_index(0),
         }
     );
@@ -101,6 +104,7 @@ fn task_invalid_response_and_cancel_preserve_activation_until_explicit_abort() {
     assert_eq!(
         runtime.begin_tick(0.1),
         Ok(BtRequest::Task {
+            node: BtRuntimeNodeId::from_index(0),
             leaf: LeafId::from_index(0),
             just_entered: true,
         })
@@ -127,6 +131,7 @@ fn reset_tears_down_active_leaves_then_restores_initial_snapshot() {
         requests,
         vec![
             BtRequest::LeafAbort {
+                node: BtRuntimeNodeId::from_index(2),
                 leaf: LeafId::from_index(1),
             },
             BtRequest::Complete(BtCompletion::Reset),

@@ -8,12 +8,22 @@ public sealed partial class Tier1FieldWeavePass
 {
     private const int EcsManifestSchemaV1 = 1;
 
-    private static string? ReadManifestJson(ModuleDefinition module)
+    private static string? ReadManifestJson(ModuleDefinition module, string constName = ManifestConstName)
     {
         TypeDefinition? manifestType = module.GetType(ManifestTypeFullName);
         FieldDefinition? jsonField = manifestType?.Fields
-            .FirstOrDefault(f => f.Name == ManifestConstName && f.IsLiteral);
+            .FirstOrDefault(f => f.Name == constName && f.IsLiteral);
         return jsonField?.Constant as string;
+    }
+
+    /// <summary>
+    /// Abstract bases this assembly weaves for scripts deriving from them. They have no
+    /// registration or packet layout of their own, so they stay out of the main manifest.
+    /// </summary>
+    private static List<ManifestType> ReadInheritableBases(ModuleDefinition module)
+    {
+        string? json = ReadManifestJson(module, InheritableBasesConstName);
+        return json is null ? new List<ManifestType>() : ParseManifest(module, json).ScriptTypes;
     }
 
     private static ParsedManifest ParseManifest(ModuleDefinition module, string json)

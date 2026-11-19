@@ -8,12 +8,27 @@ publish = false
 # package compiles, linked into the editor and run for projects that enable
 # the package.
 
+[features]
+behavior = [
+    "dep:acacia-behavior",
+    "acacia-behavior/graph-authoring",
+    "acacia-behavior/inspection",
+    "dep:base64",
+    "dep:serde_json",
+]
+
 [dependencies]
+acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-graph = { path = "../acacia-graph" }
 acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"] }
+base64 = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build" }
 
 [dev-dependencies]
 serde_json.workspace = true

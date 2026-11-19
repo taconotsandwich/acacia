@@ -1,7 +1,7 @@
 use crate::{LayerStatus, LeafId, ParallelPolicy};
 
 use super::{complete_requests, condition, parallel, selector, sequence, task, tick, wait};
-use crate::bt::{BtRegionRuntime, BtRequest, BtResponse};
+use crate::bt::{BtRegionRuntime, BtRequest, BtResponse, BtRuntimeNodeId};
 
 #[test]
 fn sequence_and_selector_advance_immediate_children_with_full_delta_time() {
@@ -88,17 +88,21 @@ fn parallel_visits_all_unfinished_children_then_cancels_left_to_right() {
                 just_entered: false,
             },
             BtRequest::Task {
+                node: BtRuntimeNodeId::from_index(2),
                 leaf: LeafId::from_index(1),
                 just_entered: true,
             },
             BtRequest::Task {
+                node: BtRuntimeNodeId::from_index(3),
                 leaf: LeafId::from_index(2),
                 just_entered: true,
             },
             BtRequest::LeafAbort {
+                node: BtRuntimeNodeId::from_index(2),
                 leaf: LeafId::from_index(1),
             },
             BtRequest::LeafAbort {
+                node: BtRuntimeNodeId::from_index(3),
                 leaf: LeafId::from_index(2),
             },
             BtRequest::Complete(crate::bt::BtCompletion::Tick(LayerStatus::Success)),

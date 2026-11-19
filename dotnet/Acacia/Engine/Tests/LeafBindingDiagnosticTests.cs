@@ -92,9 +92,14 @@ namespace Acacia.Engine.Behavior
     private static ImmutableArray<Diagnostic> Diagnostics(string source, string id) =>
         Run(source).GetRunResult().Diagnostics.Where(d => d.Id == id).ToImmutableArray();
 
+    private const string TaskManifestHint = "BehaviorTaskManifest.g.cs";
+
     private static string? GeneratedSource(string source)
     {
-        var results = Run(source).GetRunResult().Results[0].GeneratedSources;
+        // The task manifest is emitted for every compilation, so it says nothing about a class.
+        var results = Run(source).GetRunResult().Results[0].GeneratedSources
+            .Where(generated => generated.HintName != TaskManifestHint)
+            .ToArray();
         return results.Length > 0 ? results[0].SourceText.ToString() : null;
     }
 
@@ -142,7 +147,7 @@ partial class Brain
 
         GeneratorRunResult result = Assert.Single(Run(source).GetRunResult().Results);
         Assert.Empty(result.Diagnostics);
-        Assert.Empty(result.GeneratedSources);
+        Assert.Equal(TaskManifestHint, Assert.Single(result.GeneratedSources).HintName);
     }
 
     [Fact]
@@ -161,7 +166,7 @@ partial class Brain
         GeneratorRunResult result = Assert.Single(
             RunWithForeignBehavior(source).GetRunResult().Results);
         Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Id == "ACACIA201");
-        Assert.Empty(result.GeneratedSources);
+        Assert.Equal(TaskManifestHint, Assert.Single(result.GeneratedSources).HintName);
     }
 
     [Fact]
@@ -320,7 +325,7 @@ class Brain
     }
 
     [Fact]
-    public void ClassWithoutLeafAttributes_EmitsNothing()
+    public void ClassWithoutLeafAttributes_EmitsNoProvider()
     {
         string source = @"
 partial class Plain

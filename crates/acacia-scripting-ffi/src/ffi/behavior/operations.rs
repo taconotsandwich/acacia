@@ -1,4 +1,4 @@
-use acacia_behavior::{BehaviorVm, LayerStatus, LeafResult, VmError, VmYield};
+use acacia_behavior::{BehaviorVm, ExitCause, LayerStatus, LeafResult, VmError, VmYield};
 use acacia_scripting_core::abi::{ArgError, Out, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBehaviorYield, FfiEntity, StatusCode, report};
@@ -7,7 +7,7 @@ use super::access::{owner, with_instance_mut};
 use super::input::{map_vm_error, parse_graph};
 use super::wire::encode_yield;
 
-fn advance(
+pub(super) fn advance(
     entity: FfiEntity,
     script_type_id: u64,
     attachment_identity: u64,
@@ -166,6 +166,50 @@ pub extern "C" fn acacia_behavior_reset(
         out_yield,
         BehaviorVm::begin_reset,
     )
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_behavior_stop(
+    entity: FfiEntity,
+    script_type_id: u64,
+    attachment_identity: u64,
+    handle: u64,
+    cause: u8,
+    out_yield: Out<'_, FfiBehaviorYield>,
+) -> StatusCode {
+    let cause = match cause {
+        value if value == ExitCause::Cancelled as u8 => ExitCause::Cancelled,
+        value if value == ExitCause::Disabled as u8 => ExitCause::Disabled,
+        _ => {
+            set_last_error("behavior stop cause must be Cancelled or Disabled");
+            return StatusCode::InvalidArgument;
+        }
+    };
+    advance(
+        entity,
+        script_type_id,
+        attachment_identity,
+        handle,
+        out_yield,
+        |vm| vm.begin_stop(cause),
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_behavior_set_paused(
+    entity: FfiEntity,
+    script_type_id: u64,
+    attachment_identity: u64,
+    handle: u64,
+    paused: u8,
+) -> StatusCode {
+    let owner = owner(entity, script_type_id, attachment_identity);
+    match with_instance_mut(owner, handle, |vm| {
+        if paused != 0 { vm.pause() } else { vm.resume() }.map_err(map_vm_error)
+    }) {
+        Ok(()) => StatusCode::Ok,
+        Err(status) => status,
+    }
 }
 
 /// # Safety

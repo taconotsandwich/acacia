@@ -162,3 +162,127 @@ fn a_domain_that_cannot_answer_says_why() {
     );
     backend.exit().unwrap();
 }
+
+/// A domain linked into this test binary the way a domain's crate links into a child.
+struct Linked;
+
+impl InspectionProvider for Linked {
+    fn domain(&self) -> &str {
+        LINKED_DOMAIN
+    }
+
+    fn capture(&self, _world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        Ok(Vec::new())
+    }
+
+    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        let entity = world
+            .lookup_by_id(minimal_node().id)
+            .ok_or("the root node must be in the running world")?;
+        world.despawn(entity);
+        Ok(vec![InspectionRecord {
+            identity: InspectionIdentity {
+                entity: minimal_node().id,
+                graph_revision: None,
+                execution: None,
+                source_node: None,
+            },
+            payload: command.to_vec(),
+        }])
+    }
+}
+
+const LINKED_DOMAIN: &str = "linked fixture";
+
+#[linkme::distributed_slice(crate::INSPECTION_PROVIDERS)]
+static LINKED_FIXTURE: fn() -> Box<dyn InspectionProvider> = || Box::new(Linked);
+
+fn asking_linked(session: PlaySessionId, command: &[u8]) -> InspectionRequest {
+    InspectionRequest {
+        session,
+        domain: LINKED_DOMAIN.to_owned(),
+        query: command.to_vec(),
+    }
+}
+
+#[test]
+fn a_backend_serves_a_linked_domain_only_once_it_is_asked_to() {
+    let mut bare = RuntimePlayBackend::new();
+    let session = enter(&mut bare);
+    assert_eq!(
+        bare.inspect(asking_linked(session, b"")),
+        Err(InspectionUnavailable::UnknownDomain {
+            domain: LINKED_DOMAIN.to_owned(),
+        })
+    );
+    bare.exit().unwrap();
+
+    let mut served = RuntimePlayBackend::new().with_linked_inspection_providers();
+    let session = enter(&mut served);
+    assert_eq!(
+        served
+            .inspect(asking_linked(session, b""))
+            .expect("the linked domain must answer")
+            .domain,
+        LINKED_DOMAIN
+    );
+    served.exit().unwrap();
+}
+
+#[test]
+fn a_command_changes_the_running_world_and_reports_it() {
+    let mut backend = RuntimePlayBackend::new().with_linked_inspection_providers();
+    let session = enter(&mut backend);
+
+    let answer = backend
+        .inspection_command(asking_linked(session, b"remove"))
+        .expect("the linked domain takes commands");
+
+    assert_eq!(answer.session, session);
+    assert_eq!(answer.records[0].payload, b"remove");
+    let again = backend.inspection_command(asking_linked(session, b"remove"));
+    assert!(
+        matches!(again, Err(InspectionUnavailable::ProviderFailed { .. })),
+        "the first command must have removed the node, got {again:?}"
+    );
+    backend.exit().unwrap();
+}
+
+#[test]
+fn a_command_for_another_session_does_not_reach_the_provider() {
+    let mut backend = RuntimePlayBackend::new().with_linked_inspection_providers();
+    let earlier = enter(&mut backend);
+    backend.exit().unwrap();
+    assert_eq!(
+        backend.inspection_command(asking_linked(earlier, b"remove")),
+        Err(InspectionUnavailable::NoSession)
+    );
+
+    let running = enter(&mut backend);
+    assert_eq!(
+        backend.inspection_command(asking_linked(earlier, b"remove")),
+        Err(InspectionUnavailable::StaleSession {
+            requested: earlier,
+            answered_by: running,
+        })
+    );
+    backend
+        .inspection_command(asking_linked(running, b"remove"))
+        .expect("the node must still be there for the running session");
+    backend.exit().unwrap();
+}
+
+#[test]
+fn a_domain_takes_no_commands_unless_it_says_so() {
+    let (mut backend, _) = inspectable();
+    let session = enter(&mut backend);
+
+    assert_eq!(
+        backend.inspection_command(asking(session, b"anything")),
+        Err(InspectionUnavailable::ProviderFailed {
+            domain: DOMAIN.to_owned(),
+            detail: format!("the {DOMAIN} domain takes no commands"),
+        })
+    );
+    backend.exit().unwrap();
+}

@@ -156,6 +156,13 @@ impl PlayModeBackend for PlayChild {
         }
     }
 
+    fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
+        match &mut self.child {
+            Some(child) => child.inspection_command(request),
+            None => Err(InspectionUnavailable::NoSession),
+        }
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         self.proxy()?.input_state()
     }

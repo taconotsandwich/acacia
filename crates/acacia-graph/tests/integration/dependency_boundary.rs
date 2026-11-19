@@ -22,9 +22,17 @@ fn player_and_managed_surfaces_do_not_depend_on_graph_authoring() {
             include_str!("../../../acacia-scripting-ffi/Cargo.toml"),
         ),
     ] {
+        // A test build may author what it runs. Dev dependencies never reach a player or a
+        // managed surface, so they do not cross this boundary.
+        let mut in_dev_dependencies = false;
         let has_authoring_dependency = manifest.lines().any(|line| {
             let line = line.trim_start();
-            line.starts_with("acacia-graph =") && line.contains("../acacia-graph")
+            if line.starts_with('[') {
+                in_dev_dependencies = line.contains("dev-dependencies");
+            }
+            !in_dev_dependencies
+                && line.starts_with("acacia-graph =")
+                && line.contains("../acacia-graph")
         });
         assert!(
             !has_authoring_dependency,

@@ -2,6 +2,7 @@ kind	step_id	name	package	args	targets	timeout	fixture	capability
 explicit	breadth.acacia-audio.convolution	acacia-audio.convolution breadth tests	acacia-audio	test|-p|acacia-audio|--features|ffi,dimension-2d,dimension-3d,convolution|--test|integration|--|effects::convolution_exposes_waiting_loading_and_failed_states	test:integration	600	none	none
 explicit	breadth.acacia-audio.device	acacia-audio.device breadth tests	acacia-audio	test|-p|acacia-audio|--lib|output::tests::audio_output_device_smoke_opens_default_stream|--|--ignored|--exact	lib	600	none	audio-output-device
 explicit	breadth.acacia-audio.ffi	acacia-audio ffi breadth tests	acacia-audio	test|-p|acacia-audio|--features|ffi,dimension-2d,dimension-3d,wav,vorbis|--test|integration	test:integration	600	none	none
+explicit	breadth.acacia-behavior.graph	acacia-behavior.graph breadth tests	acacia-behavior	test|-p|acacia-behavior|--features|graph-authoring|--lib	lib	600	none	none
 explicit	breadth.acacia-build.nativeaot	acacia-build.nativeaot breadth tests	acacia-build	test|-p|acacia-build|--lib|build::tests::desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig|--|--ignored|--exact	lib	600	sibling-import-worker	dotnet-toolchain
 explicit	breadth.acacia-cloth.ffi	acacia-cloth ffi breadth tests	acacia-cloth	test|-p|acacia-cloth|--no-default-features|--features|ffi|--test|integration	test:integration	600	none	none
 explicit	breadth.acacia-core.fresh-ids	acacia-core no_std fresh ID tests	acacia-core	test|-p|acacia-core|--no-default-features|--test|integration	test:integration	300	none	none
@@ -83,6 +84,7 @@ default	-	-	acacia-net	test|-p|acacia-net|--features|ffi	-	1200	none	none
 default	-	-	acacia-node	test|-p|acacia-node|--features|authoring	-	600	none	none
 default	-	-	acacia-obj	test|-p|acacia-obj|--no-default-features|--features|mesh	-	600	none	none
 default	-	-	acacia-paths	-	-	300	none	none
+default	-	-	acacia-play-child	-	-	600	play-child	none
 default	-	-	acacia-post	test|-p|acacia-post|--features|post3d	-	600	none	none
 default	-	-	acacia-project	-	-	300	none	none
 default	-	-	acacia-render	-	-	1200	none	gpu-adapter

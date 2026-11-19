@@ -73,6 +73,7 @@ impl Fixture {
             Self::ImportWorkerAndManagedEditor => {
                 &[IMPORT_WORKER_FIXTURE, "editor.managed-declarations"]
             }
+            Self::PlayChildOnly => &["editor.play-child-fixture"],
             Self::SiblingImportWorker => &[IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE],
             // Its tests find these where the fixture steps publish them in
             // the checkout, so the row sets no paths of its own.
@@ -254,6 +255,7 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
             matches!(package, "acacia-editor-cli" | "acacia-editor-host")
         }
         Fixture::ImportWorkerAndManagedEditor => package == "acacia-editor-ui",
+        Fixture::PlayChildOnly => package == "acacia-play-child",
         Fixture::SiblingImportWorker => SIBLING_IMPORT_WORKER_OWNERS.contains(&package),
         Fixture::AcceptanceExecutables => package == "acacia-acceptance",
     };
@@ -559,6 +561,9 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
     };
     match first.fixture {
         Fixture::None | Fixture::SiblingImportWorker | Fixture::AcceptanceExecutables => {}
+        Fixture::PlayChildOnly => {
+            with_executable(&mut row, "ACACIA_PLAY_CHILD_PATH", PLAY_CHILD.published);
+        }
         Fixture::ImportWorker
         | Fixture::ImportWorkerAndPlayChild
         | Fixture::ImportWorkerAndManagedEditor => {

@@ -320,6 +320,7 @@ fn generates_directory_build_props_when_paths_provided() {
     assert!(content.contains("<_AcaciaMetadataAssembly Include=\"$(TargetPath)\" />"));
     assert!(content.contains("ReferenceSourceTarget)' == 'ProjectReference"));
     assert!(content.contains("Filename)' != 'Acacia.Engine'"));
+    assert!(content.contains("Filename)' == 'Acacia.Engine'"));
     assert!(content.contains("@(_AcaciaImportMetadata)"));
     assert!(content.contains(&format!(
         "Inputs=\"@(IntermediateAssembly);{}\"",
@@ -506,6 +507,7 @@ fn managed_package_projects_are_modules_in_the_single_entry_graph() {
     assert!(content.contains("<_AcaciaMetadataAssembly Include=\"$(TargetPath)\" />"));
     assert!(content.contains("ReferenceSourceTarget)' == 'ProjectReference"));
     assert!(content.contains("Filename)' != 'Acacia.Engine'"));
+    assert!(content.contains("Filename)' == 'Acacia.Engine'"));
 }
 
 #[test]

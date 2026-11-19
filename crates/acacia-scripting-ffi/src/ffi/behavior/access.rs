@@ -1,4 +1,6 @@
-use acacia_behavior::{BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm};
+use acacia_behavior::{
+    BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, ReleasedOwner,
+};
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -125,9 +127,9 @@ pub(super) fn with_instance_mut<T>(
     })
 }
 
-pub(crate) fn remove_owner_instances(world: &mut World, owner: BehaviorOwner) -> usize {
+pub(crate) fn remove_owner_instances(world: &mut World, owner: BehaviorOwner) -> ReleasedOwner {
     let Some(set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) else {
-        return 0;
+        return ReleasedOwner::default();
     };
     let removed = set.remove_owner(owner);
     let remove_component = set.is_empty();

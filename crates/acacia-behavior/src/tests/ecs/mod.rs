@@ -3,7 +3,7 @@ use acacia_core::Entity;
 use acacia_scripting_core::ffi::{access, world_ptr};
 
 use super::{BehaviorInstance, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet};
-use crate::{BehaviorGraph, BehaviorVm, LayerStatus, LeafResult, VmYield};
+use crate::{BehaviorGraph, BehaviorVm, ExitCause, LayerStatus, LeafResult, VmYield};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, acacia_ecs::Component)]
 struct LeafSideEffect(u32);
@@ -20,7 +20,36 @@ fn begin_tick(entity: Entity, id: super::BehaviorInstanceId) -> VmYield {
 }
 
 fn condition_vm() -> BehaviorVm {
-    BehaviorVm::new(BehaviorGraph::from_runtime_bytes(&condition_graph()).expect("condition graph"))
+    leaf_vm(crate::BtNodeKind::Condition)
+}
+
+fn leaf_vm(kind: crate::BtNodeKind) -> BehaviorVm {
+    BehaviorVm::new(BehaviorGraph::from_runtime_bytes(&leaf_graph(kind)).expect("leaf graph"))
+}
+
+#[test]
+fn tick_phase_is_stable_for_an_owner_and_spreads_a_crowd() {
+    let owner = |index, generation, attachment| {
+        BehaviorOwner::new(Entity::new(index, generation), 7, attachment)
+    };
+    let phase = owner(12, 1, 3).tick_phase(8);
+    assert_eq!(owner(12, 1, 3).tick_phase(8), phase);
+    assert_eq!(
+        owner(12, 2, 9).tick_phase(8),
+        phase,
+        "a respawned or reattached owner keeps its slot"
+    );
+    assert_eq!(owner(12, 1, 3).tick_phase(1), 0);
+    assert_eq!(owner(12, 1, 3).tick_phase(0), 0);
+
+    let mut crowd = [0_u32; 8];
+    for index in 0..256 {
+        crowd[owner(index * 4, 1, 0).tick_phase(8) as usize] += 1;
+    }
+    assert!(
+        crowd.iter().all(|count| (16..=48).contains(count)),
+        "evenly spaced entities must not share a phase: {crowd:?}"
+    );
 }
 
 #[test]
@@ -86,11 +115,63 @@ fn owner_teardown_removes_only_matching_instances() {
     let second = runtimes.insert(BehaviorInstance::new(first_owner, condition_vm()));
     let survivor = runtimes.insert(BehaviorInstance::new(second_owner, condition_vm()));
 
-    assert_eq!(runtimes.remove_owner(first_owner), 2);
+    assert_eq!(runtimes.remove_owner(first_owner).instances, 2);
     assert!(runtimes.get(first).is_none());
     assert!(runtimes.get(second).is_none());
     assert!(runtimes.get(survivor).is_some());
     assert_eq!(runtimes.len(), 1);
+}
+
+#[test]
+fn owner_teardown_releases_active_tasks_without_managed_code() {
+    let owner = BehaviorOwner::new(Entity::new(9, 1), 10, 11);
+    let mut runtimes = BehaviorRuntimeSet::default();
+
+    let mut running = leaf_vm(crate::BtNodeKind::Task);
+    let VmYield::Leaf(started) = running.begin_tick(0.1).expect("start task") else {
+        panic!("task should yield a leaf");
+    };
+    assert_eq!(
+        running
+            .submit(LeafResult::Task(LayerStatus::Running))
+            .expect("keep task running"),
+        VmYield::Complete(LayerStatus::Running)
+    );
+    runtimes.insert(BehaviorInstance::new(owner, running));
+
+    let mut suspended = leaf_vm(crate::BtNodeKind::Task);
+    let VmYield::Leaf(in_flight) = suspended.begin_tick(0.1).expect("start task") else {
+        panic!("task should yield a leaf");
+    };
+    runtimes.insert(BehaviorInstance::new(owner, suspended));
+    runtimes.insert(BehaviorInstance::new(
+        owner,
+        leaf_vm(crate::BtNodeKind::Task),
+    ));
+
+    let released = runtimes.remove_owner(owner);
+
+    assert_eq!(released.instances, 3);
+    assert_eq!(
+        released
+            .exits
+            .iter()
+            .map(|exit| (Some(exit.execution), exit.status, exit.cause))
+            .collect::<Vec<_>>(),
+        vec![
+            (
+                started.execution,
+                LayerStatus::Running,
+                ExitCause::OwnerLost
+            ),
+            (
+                in_flight.execution,
+                LayerStatus::Running,
+                ExitCause::OwnerLost
+            ),
+        ]
+    );
+    assert!(runtimes.is_empty());
 }
 
 #[test]
@@ -124,22 +205,23 @@ fn entity_clones_do_not_inherit_live_behavior_instances() {
     );
 }
 
-fn condition_graph() -> Vec<u8> {
+fn leaf_graph(kind: crate::BtNodeKind) -> Vec<u8> {
     let mut bytes = b"ACBG".to_vec();
-    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&2_u16.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
     bytes.push(0);
     write_string(&mut bytes, "Root");
     bytes.extend_from_slice(&1_u32.to_le_bytes());
     write_string(&mut bytes, "Root");
     bytes.push(1);
-    bytes.push(crate::BtNodeKind::Condition as u8);
+    bytes.push(kind as u8);
     bytes.push(1);
     write_string(&mut bytes, "Ready");
     bytes.push(crate::ParallelPolicy::RequireOne as u8);
     bytes.push(crate::AbortPolicy::None as u8);
     bytes.extend_from_slice(&(-1_i32).to_le_bytes());
     bytes.extend_from_slice(&0_f32.to_le_bytes());
+    bytes.push(0);
     bytes.extend_from_slice(&0_u32.to_le_bytes());
     bytes
 }

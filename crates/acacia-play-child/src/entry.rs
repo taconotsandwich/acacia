@@ -9,6 +9,10 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
 
+// A domain's inspection crate registers its provider by being linked.
+#[cfg(feature = "play-backend")]
+extern crate acacia_behavior_inspection as _;
+
 #[cfg(feature = "play-backend")]
 use acacia_editor_play::PlayModeBackend;
 #[cfg(feature = "play-backend")]
@@ -38,14 +42,12 @@ pub unsafe fn main() -> ExitCode {
     finish(command.and_then(|command| {
         #[cfg(feature = "project-tests")]
         if command == Command::ProjectTests {
-            return acacia_test_host::worker::serve_stdio(
-                &mut acacia_editor_runtime::RuntimePlayBackend::new(),
-            );
+            return acacia_test_host::worker::serve_stdio(&mut served_backend());
         }
         execute_command(command, || {
             #[cfg(feature = "play-backend")]
             {
-                serve_stdio(&mut acacia_editor_runtime::RuntimePlayBackend::new())
+                serve_stdio(&mut served_backend())
             }
             #[cfg(not(feature = "play-backend"))]
             {
@@ -53,6 +55,12 @@ pub unsafe fn main() -> ExitCode {
             }
         })
     }))
+}
+
+/// The editor's live runtime backend, inspectable for every domain linked here.
+#[cfg(feature = "play-backend")]
+fn served_backend() -> acacia_editor_runtime::RuntimePlayBackend {
+    acacia_editor_runtime::RuntimePlayBackend::new().with_linked_inspection_providers()
 }
 
 /// Run a command line against `backend`, and answer with the exit code it

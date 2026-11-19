@@ -60,7 +60,8 @@ public sealed class BtNode
         ParallelPolicy parallelPolicy = ParallelPolicy.RequireOne,
         AbortPolicy abortPolicy = AbortPolicy.None,
         int repeatCount = -1,
-        float seconds = 0f)
+        float seconds = 0f,
+        BehaviorTaskConfig? taskConfig = null)
     {
         BehaviorGuards.RequireBtNodeKind(kind, nameof(kind));
         BehaviorGuards.RequireParallelPolicy(parallelPolicy, nameof(parallelPolicy));
@@ -68,10 +69,12 @@ public sealed class BtNode
         Kind = kind;
         Children = BehaviorGuards.CopyList(children, nameof(children));
         LeafName = leafName;
+        TaskConfig = taskConfig;
         ParallelPolicy = parallelPolicy;
         AbortPolicy = abortPolicy;
         RepeatCount = repeatCount;
         Seconds = BehaviorGuards.RequireDuration(seconds, nameof(seconds));
+        RequireConfigOnTask();
         ValidateShape();
     }
 
@@ -95,6 +98,13 @@ public sealed class BtNode
 
     /// <summary>Gets the duration in seconds for <see cref="BtNodeKind.Wait"/>, <see cref="BtNodeKind.Cooldown"/>, and <see cref="BtNodeKind.Timeout"/>.</summary>
     public float Seconds { get; }
+
+    /// <summary>
+    /// Gets the typed configuration of a <see cref="BtNodeKind.Task"/> node. A node that carries one
+    /// runs the registered task type <see cref="LeafName"/> identifies; a node without one calls the
+    /// owner's method of that name.
+    /// </summary>
+    public BehaviorTaskConfig? TaskConfig { get; }
 
     private void ValidateShape()
     {
@@ -135,6 +145,12 @@ public sealed class BtNode
             default:
                 throw new ArgumentOutOfRangeException(nameof(Kind), Kind, "Unknown BT node kind.");
         }
+    }
+
+    private void RequireConfigOnTask()
+    {
+        if (TaskConfig is not null && Kind != BtNodeKind.Task)
+            throw new ArgumentException($"{Kind} must not carry task configuration.", nameof(TaskConfig));
     }
 
     private void RequireChildCount(int expected)

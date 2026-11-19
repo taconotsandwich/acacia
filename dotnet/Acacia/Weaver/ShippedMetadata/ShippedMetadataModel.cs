@@ -20,7 +20,8 @@ public sealed class ShippedAssemblyMetadata
         CanonicalAssemblyMetadata canonical,
         string behaviorManifestJson,
         string dataManifestJson,
-        string descriptorManifestJson)
+        string descriptorManifestJson,
+        string behaviorTaskManifestJson)
     {
         AssemblyIdentity = assemblyIdentity;
         ModuleVersionId = moduleVersionId;
@@ -30,6 +31,7 @@ public sealed class ShippedAssemblyMetadata
         BehaviorManifestJson = behaviorManifestJson;
         DataManifestJson = dataManifestJson;
         DescriptorManifestJson = descriptorManifestJson;
+        BehaviorTaskManifestJson = behaviorTaskManifestJson;
         TypeFingerprints = canonical.ScriptTypes
             .Select(type => new ShippedMetadataTypeFingerprint(
                 type.FullName,
@@ -55,6 +57,7 @@ public sealed class ShippedAssemblyMetadata
     internal string BehaviorManifestJson { get; }
     internal string DataManifestJson { get; }
     internal string DescriptorManifestJson { get; }
+    internal string BehaviorTaskManifestJson { get; }
     internal CanonicalAssemblyMetadata Canonical { get; }
 }
 
@@ -64,6 +67,7 @@ public sealed record ShippedMetadataArtifacts(
     string BehaviorManifest,
     string DataManifest,
     string DescriptorManifest,
+    string BehaviorTaskManifest,
     IReadOnlyList<ShippedMetadataTypeFingerprint> TypeFingerprints);
 
 internal sealed record CanonicalAssemblyMetadata(

@@ -167,7 +167,8 @@ public sealed partial class ShippedMetadataTests
             assembly.Canonical,
             assembly.BehaviorManifestJson,
             assembly.DataManifestJson,
-            assembly.DescriptorManifestJson);
+            assembly.DescriptorManifestJson,
+            assembly.BehaviorTaskManifestJson);
         WeaverException error = Assert.Throws<WeaverException>(() =>
             ShippedMetadataCompiler.Merge([assembly, conflict]));
 
@@ -187,7 +188,8 @@ public sealed partial class ShippedMetadataTests
             new CanonicalAssemblyMetadata([first], [], []),
             EmptyBehaviorManifest,
             EmptyDataManifest,
-            EmptyDescriptorManifest);
+            EmptyDescriptorManifest,
+            EmptyBehaviorTaskManifest);
         var secondAssembly = new ShippedAssemblyMetadata(
             "Collision.Second, Version=1.0.0.0",
             Guid.NewGuid(),
@@ -196,7 +198,8 @@ public sealed partial class ShippedMetadataTests
             new CanonicalAssemblyMetadata([second], [], []),
             EmptyBehaviorManifest,
             EmptyDataManifest,
-            EmptyDescriptorManifest);
+            EmptyDescriptorManifest,
+            EmptyBehaviorTaskManifest);
 
         WeaverException error = Assert.Throws<WeaverException>(() =>
             ShippedMetadataCompiler.Merge([firstAssembly, secondAssembly]));

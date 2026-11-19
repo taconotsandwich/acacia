@@ -166,7 +166,7 @@ pub use build::{
 #[cfg(test)]
 use build::{
     EditorDotnetToolSource, editor_script_build_args, ensure_source_generator_dll,
-    managed_packages_for_manifest, msbuild_property_arg,
+    managed_packages_for_manifest, msbuild_property_arg, require_script_metadata_artifacts,
     resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
     run_cancellable_command, run_streaming_command, workspace_root,
 };

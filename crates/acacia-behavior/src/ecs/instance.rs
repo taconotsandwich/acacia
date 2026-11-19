@@ -17,6 +17,16 @@ impl BehaviorOwner {
             attachment_identity,
         }
     }
+
+    /// A stable offset that spreads owners over `tick_interval` steps. Instances of one prefab
+    /// often have evenly spaced entity indices, so the identity is mixed before it is reduced.
+    pub fn tick_phase(&self, tick_interval: u32) -> u32 {
+        let mut mixed = u64::from(self.entity.index()) ^ self.script_type_id;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        mixed ^= mixed >> 31;
+        (mixed % u64::from(tick_interval.max(1))) as u32
+    }
 }
 
 #[derive(Clone, Debug)]

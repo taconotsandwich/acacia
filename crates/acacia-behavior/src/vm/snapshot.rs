@@ -94,6 +94,18 @@ fn capture_runtime(
                     .into_iter()
                     .map(|node| BtNodeStatus::new(node.path, node.kind, node.status)),
             );
+            // Node paths do not name their tree, so regions under `Run` report their states and
+            // timers but not their nodes.
+            for child in arena.bt_run_children(runtime_id) {
+                capture_runtime(
+                    graph,
+                    arena,
+                    child,
+                    active_path,
+                    &mut Vec::new(),
+                    active_delays,
+                );
+            }
         }
     }
 }

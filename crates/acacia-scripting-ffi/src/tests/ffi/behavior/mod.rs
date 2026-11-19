@@ -1,6 +1,10 @@
+mod clock;
+mod lifecycle;
+
 use acacia_behavior::{
     ActiveDelayTimer, BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet,
-    BehaviorSnapshot, BehaviorVm, BtNodeKind, BtNodeStatus, LayerStatus, LeafKind, VmYield,
+    BehaviorSnapshot, BehaviorVm, BtNodeKind, BtNodeStatus, ExecutionId, ExitCause, LayerStatus,
+    LeafKind, TaskExit, VmYield,
 };
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -14,9 +18,10 @@ use super::access::remove_owner_instances;
 use super::snapshot::encode_snapshot;
 use super::wire::encode_yield;
 use super::{
-    acacia_behavior_create, acacia_behavior_destroy, acacia_behavior_force_state,
-    acacia_behavior_get_state, acacia_behavior_resume_condition, acacia_behavior_snapshot_copy,
-    acacia_behavior_snapshot_len, acacia_behavior_swap, acacia_behavior_tick,
+    acacia_behavior_continue_event, acacia_behavior_create, acacia_behavior_destroy,
+    acacia_behavior_force_state, acacia_behavior_get_state, acacia_behavior_resume_condition,
+    acacia_behavior_resume_task, acacia_behavior_snapshot_copy, acacia_behavior_snapshot_len,
+    acacia_behavior_swap, acacia_behavior_tick,
 };
 use acacia_scripting_core::abi::{Out, out_value};
 
@@ -32,26 +37,34 @@ fn leaf_yield_conversion_preserves_wire_fields() {
     assert_eq!(wire.leaf_kind, LeafKind::Condition as u8);
     assert_eq!(wire.just_entered, 0);
     assert_eq!(wire.from_state, -1);
+    assert_eq!(wire.execution, 0);
+    assert_eq!(wire.exit_action, 0);
     assert_eq!(wire.reserved0, 0);
-    assert_eq!(wire.reserved1, 0);
-    assert_eq!(wire.reserved2, 0);
     assert!(matches!(vm.cancel_operation(), Ok(())));
 }
 
 #[test]
-fn abort_yield_uses_the_compiled_leaf_kind() {
+fn task_exit_yield_carries_identity_status_and_cause() {
     let vm = condition_vm();
-    let wire = encode_yield(&vm, VmYield::LeafAborted(0)).expect("encode abort yield");
+    let exit = |index| {
+        VmYield::TaskExited(TaskExit {
+            index,
+            execution: ExecutionId::from_bits(9),
+            status: LayerStatus::Failure,
+            cause: ExitCause::Replaced,
+        })
+    };
+    let wire = encode_yield(&vm, exit(0)).expect("encode exit yield");
 
     assert_eq!(wire.graph_revision, 1);
     assert_eq!(wire.kind, 2);
     assert_eq!(wire.leaf_index, 0);
     assert_eq!(wire.leaf_kind, LeafKind::Condition as u8);
     assert_eq!(wire.just_entered, 0);
-    assert_eq!(
-        encode_yield(&vm, VmYield::LeafAborted(1)),
-        Err(StatusCode::InternalError)
-    );
+    assert_eq!(wire.execution, 9);
+    assert_eq!(wire.status, LayerStatus::Failure as u8);
+    assert_eq!(wire.cause, ExitCause::Replaced as u8);
+    assert_eq!(encode_yield(&vm, exit(1)), Err(StatusCode::InternalError));
 }
 
 #[test]
@@ -112,14 +125,17 @@ fn owner_cleanup_removes_exact_instances_and_empty_component() {
     set.insert(BehaviorInstance::new(second_owner, condition_vm()));
     world.add_component(entity, set);
 
-    assert_eq!(remove_owner_instances(&mut world, first_owner), 1);
+    assert_eq!(remove_owner_instances(&mut world, first_owner).instances, 1);
     let survivors = world
         .get_component::<BehaviorRuntimeSet>(entity)
         .expect("surviving owner keeps component");
     assert_eq!(survivors.len(), 1);
     drop(survivors);
 
-    assert_eq!(remove_owner_instances(&mut world, second_owner), 1);
+    assert_eq!(
+        remove_owner_instances(&mut world, second_owner).instances,
+        1
+    );
     assert!(world.get_component::<BehaviorRuntimeSet>(entity).is_none());
 }
 
@@ -419,7 +435,21 @@ fn create_condition_behavior(
     script_type_id: ScriptTypeId,
     attachment_identity: u64,
 ) -> u64 {
-    let graph = condition_graph();
+    create_behavior(
+        entity,
+        script_type_id,
+        attachment_identity,
+        &condition_graph(),
+    )
+}
+
+/// Creates a behavior from `graph` on the bound world's script.
+fn create_behavior(
+    entity: FfiEntity,
+    script_type_id: ScriptTypeId,
+    attachment_identity: u64,
+    graph: &[u8],
+) -> u64 {
     let mut handle = 0_u64;
     assert_eq!(
         // SAFETY: `graph` is readable for its whole length.
@@ -443,19 +473,23 @@ fn create_condition_behavior(
 fn blank_yield() -> FfiBehaviorYield {
     FfiBehaviorYield {
         graph_revision: u64::MAX,
+        execution: u64::MAX,
+        outcome_value: u64::MAX,
         leaf_index: u32::MAX,
         region_index: u32::MAX,
         from_state: i32::MAX,
         to_state: u32::MAX,
         priority: i32::MAX,
+        outcome_kind: u32::MAX,
+        delta_time: f32::MAX,
         kind: u8::MAX,
         status: u8::MAX,
         leaf_kind: u8::MAX,
         just_entered: u8::MAX,
         forced: u8::MAX,
+        cause: u8::MAX,
+        exit_action: u8::MAX,
         reserved0: u8::MAX,
-        reserved1: u8::MAX,
-        reserved2: u8::MAX,
     }
 }
 
@@ -465,15 +499,41 @@ fn blank_state() -> FfiBehaviorState {
         graph_revision: u64::MAX,
         current_state: i32::MAX,
         previous_state: i32::MAX,
+        tick_interval: u32::MAX,
+        tick_phase: u32::MAX,
+        rejected_ticks: u32::MAX,
+        dropped_feedback: u32::MAX,
         status: u8::MAX,
+        paused: u8::MAX,
+        phase: u8::MAX,
+        clock: u8::MAX,
+        pause_policy: u8::MAX,
         reserved0: u8::MAX,
         reserved1: u8::MAX,
         reserved2: u8::MAX,
-        reserved3: u8::MAX,
-        reserved4: u8::MAX,
-        reserved5: u8::MAX,
-        reserved6: u8::MAX,
     }
+}
+
+/// Runs an export that must succeed and returns the yield it wrote.
+fn call(operation: impl FnOnce(Out<'_, FfiBehaviorYield>) -> StatusCode) -> FfiBehaviorYield {
+    let mut yielded = blank_yield();
+    assert_eq!(operation(Out::from(&mut yielded)), StatusCode::Ok);
+    yielded
+}
+
+fn read_state(identity: (FfiEntity, u64, u64), handle: u64) -> FfiBehaviorState {
+    let mut state = blank_state();
+    assert_eq!(
+        acacia_behavior_get_state(
+            identity.0,
+            identity.1,
+            identity.2,
+            handle,
+            Out::from(&mut state),
+        ),
+        StatusCode::Ok
+    );
+    state
 }
 
 fn condition_vm() -> BehaviorVm {
@@ -483,21 +543,30 @@ fn condition_vm() -> BehaviorVm {
 }
 
 fn condition_graph() -> Vec<u8> {
+    leaf_graph(BtNodeKind::Condition)
+}
+
+fn task_graph() -> Vec<u8> {
+    leaf_graph(BtNodeKind::Task)
+}
+
+fn leaf_graph(kind: BtNodeKind) -> Vec<u8> {
     let mut bytes = b"ACBG".to_vec();
-    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&2_u16.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
     bytes.push(0);
     push_expected_string(&mut bytes, "Root");
     bytes.extend_from_slice(&1_u32.to_le_bytes());
     push_expected_string(&mut bytes, "Root");
     bytes.push(1);
-    bytes.push(BtNodeKind::Condition as u8);
+    bytes.push(kind as u8);
     bytes.push(1);
     push_expected_string(&mut bytes, "Ready");
     bytes.push(0);
     bytes.push(0);
     bytes.extend_from_slice(&(-1_i32).to_le_bytes());
     bytes.extend_from_slice(&0_f32.to_le_bytes());
+    bytes.push(0);
     bytes.extend_from_slice(&0_u32.to_le_bytes());
     bytes
 }

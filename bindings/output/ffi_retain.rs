@@ -351,6 +351,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_cancel();
         #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_configure_clock();
+        #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_continue_event();
         #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_create();
@@ -361,6 +363,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_get_state();
         #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_post_feedback();
+        #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_reset();
         #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_resume_action();
@@ -369,9 +373,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_resume_task();
         #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_set_paused();
+        #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_snapshot_copy();
         #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_snapshot_len();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_step();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_stop();
         #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_swap();
         #[cfg(feature = "acacia-behavior")]
@@ -2623,6 +2633,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_cancel as *const () as usize);
     #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_configure_clock as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_continue_event as *const () as usize);
     #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_create as *const () as usize);
@@ -2633,6 +2645,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_get_state as *const () as usize);
     #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_post_feedback as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_reset as *const () as usize);
     #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_resume_action as *const () as usize);
@@ -2641,9 +2655,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_resume_task as *const () as usize);
     #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_set_paused as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_snapshot_copy as *const () as usize);
     #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_snapshot_len as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_step as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_stop as *const () as usize);
     #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_swap as *const () as usize);
     #[cfg(feature = "acacia-behavior")]

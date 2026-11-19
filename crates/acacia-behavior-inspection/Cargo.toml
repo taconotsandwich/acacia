@@ -1,0 +1,25 @@
+[package]
+name = "acacia-behavior-inspection"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Behavior's side of inspection in a running Play session. It stands apart from
+# acacia-behavior because the play runtime the provider plugs into depends on
+# that crate.
+
+[dependencies]
+acacia-behavior = { path = "../acacia-behavior", features = ["inspection"] }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime" }
+linkme.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+acacia-behavior = { path = "../acacia-behavior", features = ["graph-authoring", "inspection"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-graph = { path = "../acacia-graph" }
+base64.workspace = true

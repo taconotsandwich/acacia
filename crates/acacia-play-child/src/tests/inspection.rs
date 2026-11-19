@@ -1,10 +1,10 @@
 //! Inspection across a real process boundary: the proxy spawns a process that
 //! serves the real loop over a live world, and a fixture domain answers from it.
 //!
-//! That process is this test binary, run again as its own helper case, because a
-//! provider registers in code and the compiled child registers none. It differs
-//! from the compiled child in that alone: the wire, the service loop and the
-//! runtime backend are the ones the editor drives.
+//! That process is this test binary, run again as its own helper case, because
+//! the fixture domain is linked into no compiled child. It differs from the
+//! compiled child in that alone: the wire, the service loop and the runtime
+//! backend are the ones the editor drives.
 
 use std::fs::File;
 use std::io::{BufReader, Write, stdin};

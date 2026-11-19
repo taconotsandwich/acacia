@@ -80,6 +80,19 @@ pub enum GraphElementId {
     Note(NoteId),
 }
 
+impl fmt::Display for GraphElementId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Node(id) => write!(f, "node {id}"),
+            Self::Port(id) => write!(f, "port {id}"),
+            Self::Edge(id) => write!(f, "edge {id}"),
+            Self::Variable(id) => write!(f, "variable {id}"),
+            Self::Group(id) => write!(f, "group {id}"),
+            Self::Note(id) => write!(f, "note {id}"),
+        }
+    }
+}
+
 impl GraphElementId {
     pub const fn uuid(self) -> Uuid {
         match self {

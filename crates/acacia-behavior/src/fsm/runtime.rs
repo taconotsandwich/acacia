@@ -13,6 +13,7 @@ pub(crate) struct FsmRuntime {
     active_body: Option<RegionId>,
     body_status: LayerStatus,
     reported_status: LayerStatus,
+    exited: bool,
     operation: Option<Operation>,
     pending: Option<Pending>,
     steps: Vec<Step>,
@@ -40,6 +41,7 @@ enum Step {
     },
     AbortBody(RegionId),
     Action(LeafId),
+    ExitAction(LeafId),
     CommitState(StateChange),
     CreateBody(RegionId),
     DeliverStateChange(StateChange),
@@ -58,6 +60,7 @@ enum Pending {
         next: EvaluationCursor,
     },
     Action,
+    StateEntered,
     CreateBody(RegionId),
     TickBody(RegionId),
     AbortBody(RegionId),
@@ -72,6 +75,7 @@ impl Pending {
                 Self::Condition { .. } | Self::Guard { .. },
                 FsmResponse::Condition(_)
             ) | (Self::Action, FsmResponse::ActionComplete)
+                | (Self::StateEntered, FsmResponse::StateEntered)
                 | (Self::CreateBody(_), FsmResponse::BodyCreated)
                 | (Self::TickBody(_), FsmResponse::BodyTicked(_))
                 | (Self::AbortBody(_), FsmResponse::BodyAborted)
@@ -152,6 +156,7 @@ impl FsmRuntime {
             active_body: None,
             body_status: LayerStatus::Running,
             reported_status: LayerStatus::Running,
+            exited: false,
             operation: None,
             pending: None,
             steps: Vec::new(),
@@ -255,7 +260,8 @@ impl FsmRuntime {
                     self.steps.push(Step::Evaluate(next));
                 }
             }
-            (Pending::Action, FsmResponse::ActionComplete) => {}
+            (Pending::Action, FsmResponse::ActionComplete)
+            | (Pending::StateEntered, FsmResponse::StateEntered) => {}
             (Pending::CreateBody(region), FsmResponse::BodyCreated) => {
                 self.active_body = Some(region);
                 self.body_status = LayerStatus::Running;
@@ -302,9 +308,7 @@ impl FsmRuntime {
     pub(crate) fn abort(&mut self) -> Result<FsmRequest, FsmError> {
         self.start(Operation::Abort)?;
         self.steps.push(Step::Complete);
-        if let Some(region) = self.active_body {
-            self.steps.push(Step::AbortBody(region));
-        }
+        self.schedule_exit(self.current_state);
         self.drive()
     }
 
@@ -312,9 +316,7 @@ impl FsmRuntime {
         self.start(Operation::Reset)?;
         self.steps.push(Step::Complete);
         self.steps.push(Step::Reset);
-        if let Some(region) = self.active_body {
-            self.steps.push(Step::AbortBody(region));
-        }
+        self.schedule_exit(self.current_state);
         self.drive()
     }
 
@@ -362,7 +364,13 @@ impl FsmRuntime {
                 Step::Action(leaf) => {
                     return Ok(self.issue(Pending::Action, FsmRequest::Action(leaf)));
                 }
-                Step::CommitState(change) => self.commit_state(change),
+                Step::ExitAction(leaf) => {
+                    return Ok(self.issue(Pending::Action, FsmRequest::ExitAction(leaf)));
+                }
+                Step::CommitState(change) => {
+                    self.commit_state(change);
+                    return Ok(self.issue(Pending::StateEntered, FsmRequest::StateEntered));
+                }
                 Step::CreateBody(region) => {
                     return Ok(
                         self.issue(Pending::CreateBody(region), FsmRequest::CreateBody(region))
@@ -491,9 +499,15 @@ impl FsmRuntime {
         }
 
         self.steps.push(Step::CommitState(change));
-        if let Some(from) = change.from {
-            let exit_actions = self.definition.state(from).on_exit().to_vec();
-            self.push_actions(&exit_actions);
+        self.schedule_exit(change.from);
+    }
+
+    fn schedule_exit(&mut self, state: Option<StateId>) {
+        if let Some(state) = state.filter(|_| !self.exited) {
+            self.exited = true;
+            for leaf in self.definition.state(state).on_exit().to_vec().iter().rev() {
+                self.steps.push(Step::ExitAction(*leaf));
+            }
         }
         if let Some(region) = self.active_body {
             self.steps.push(Step::AbortBody(region));
@@ -518,6 +532,7 @@ impl FsmRuntime {
         self.previous_state = change.from;
         self.current_state = Some(change.to);
         self.body_status = LayerStatus::Running;
+        self.exited = false;
         self.reset_timers();
     }
 
@@ -527,6 +542,7 @@ impl FsmRuntime {
         self.previous_state = None;
         self.body_status = LayerStatus::Running;
         self.reported_status = LayerStatus::Running;
+        self.exited = false;
         self.reset_timers();
     }
 

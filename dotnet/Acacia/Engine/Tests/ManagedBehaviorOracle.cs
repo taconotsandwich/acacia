@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Runtime.ExceptionServices;
 using Acacia.Engine.Behavior;
 
 namespace Acacia.Engine.Tests;
@@ -16,6 +17,13 @@ internal sealed partial class ManagedBehaviorOracle
     private RegionRuntime _rootRuntime;
     private string? _activeLeafName;
     private bool _activeLeafJustEntered;
+    private ulong _activeLeafExecution;
+    private ulong _nextExecution = 1;
+    private ulong _graphRevision = 1;
+    private ExitCause _teardownCause = ExitCause.Preempted;
+    private List<Exception>? _exitFailures;
+    private readonly BehaviorTaskActivations _activations = new();
+    private Dictionary<LeafRequirement, Func<BehaviorTask>> _taskFactories;
 
     /// <summary>Initializes a test parity oracle for the supplied graph and leaves.</summary>
     public ManagedBehaviorOracle(BehaviorGraphDescriptor descriptor, LeafTable leaves)
@@ -23,14 +31,21 @@ internal sealed partial class ManagedBehaviorOracle
         _descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
         _leaves = leaves ?? throw new ArgumentNullException(nameof(leaves));
         Validate(descriptor, leaves);
+        _taskFactories = BindTaskTypes(descriptor, leaves);
         _rootRuntime = BuildRegionRuntime(descriptor.RootRegion);
     }
+
+    /// <summary>Gets the entity typed tasks see as their owner.</summary>
+    public EntityRef Owner { get; init; }
+
+    /// <summary>Gets the blackboard typed tasks share across activations.</summary>
+    public Blackboard Blackboard { get; } = new();
 
     /// <summary>Raised after any FSM region within the oracle transitions between states.</summary>
     public event EventHandler<StateChangedEventArgs>? OnStateChanged;
 
-    /// <summary>Invoked when a running leaf or subtree is torn down before completing.</summary>
-    public event Action<string>? OnLeafAbort;
+    /// <summary>Raised once for every task that started, when that activation ends.</summary>
+    public event EventHandler<TaskExitEventArgs>? OnTaskExit;
 
     /// <summary>Gets the current state of the root FSM region.</summary>
     public string? CurrentState => (_rootRuntime as FsmRegionRuntime)?.CurrentState;
@@ -44,15 +59,70 @@ internal sealed partial class ManagedBehaviorOracle
     /// <summary>Gets whether the leaf currently being ticked became active this tick.</summary>
     public bool LeafJustEntered => _activeLeafJustEntered;
 
+    /// <summary>Gets the activation the leaf currently being invoked runs for.</summary>
+    public ulong LeafExecution => _activeLeafExecution;
+
+    /// <summary>Gets whether the execution can still advance.</summary>
+    public ExecutionPhase Phase { get; private set; }
+
+    /// <summary>Gets whether ticks are frozen.</summary>
+    public bool IsPaused { get; private set; }
+
     /// <summary>Gets the descriptor currently being executed by the test parity oracle.</summary>
     public BehaviorGraphDescriptor Descriptor => _descriptor;
 
-    /// <summary>Drives the test parity oracle by one tick.</summary>
-    public void Tick(float dt)
+    /// <summary>Records the name of every task ended before it reported a terminal status.</summary>
+    internal void CollectAborts(List<string> aborted) =>
+        OnTaskExit += (_, e) =>
+        {
+            if (e.Cause != ExitCause.Completed)
+            {
+                aborted.Add(e.Task);
+            }
+        };
+
+    /// <summary>Freezes the execution.</summary>
+    public void Pause() => IsPaused = true;
+
+    /// <summary>Continues the same execution.</summary>
+    public void Resume() => IsPaused = false;
+
+    /// <summary>Ends every activation and stops the execution.</summary>
+    public void Stop(ExitCause cause = ExitCause.Cancelled)
     {
-        BehaviorGuards.RequireDeltaTime(dt, nameof(dt));
-        Status = _rootRuntime.Tick(dt);
-        BehaviorGuards.RequireLayerStatus(Status, nameof(Status));
+        if (cause is not (ExitCause.Cancelled or ExitCause.Disabled))
+        {
+            throw new ArgumentOutOfRangeException(nameof(cause), cause, "Unsupported stop cause.");
+        }
+
+        if (Phase != ExecutionPhase.Active)
+        {
+            return;
+        }
+
+        Operate(() =>
+        {
+            TearDown(cause);
+            Phase = ExecutionPhase.Stopped;
+        });
+    }
+
+    /// <summary>Retires the owner: activations end without reaching anything but their tasks.</summary>
+    public void ReleaseOwner()
+    {
+        if (Phase != ExecutionPhase.Active)
+        {
+            return;
+        }
+
+        Operate(() =>
+        {
+            _activations.ExitAll(
+                ExitCause.OwnerLost,
+                execution => TaskContext(execution, 0f),
+                HoldExitFailure);
+            Phase = ExecutionPhase.Stopped;
+        });
     }
 
     /// <summary>Forces the root FSM region to the specified state.</summary>
@@ -63,40 +133,64 @@ internal sealed partial class ManagedBehaviorOracle
     {
         BehaviorGuards.RequireName(region, nameof(region));
         BehaviorGuards.RequireName(state, nameof(state));
+        if (Phase != ExecutionPhase.Active)
+        {
+            throw new InvalidOperationException("The behavior execution is not active.");
+        }
 
-        var target = FindFsmRegion(_rootRuntime, region)
-            ?? throw new ArgumentException($"No active FSM region named '{region}'.", nameof(region));
-        target.ForceState(state);
+        var targets = new List<FsmRegionRuntime>();
+        CollectFsmRegions(_rootRuntime, region, targets);
+        if (targets.Count == 0)
+        {
+            throw new ArgumentException($"No active FSM region named '{region}'.", nameof(region));
+        }
+
+        if (targets.Count > 1)
+        {
+            throw new ArgumentException($"FSM region '{region}' is active more than once.", nameof(region));
+        }
+
+        Operate(() => targets[0].ForceState(state));
     }
 
     /// <summary>Resets the test parity oracle to its uninitialized state.</summary>
-    public void Reset()
+    public void Reset() => Operate(() =>
     {
-        _rootRuntime.Abort();
+        TearDown(ExitCause.Reset);
+        _pendingDelta = 0f;
         _rootRuntime = BuildRegionRuntime(_descriptor.RootRegion);
         Status = LayerStatus.Running;
-    }
+        Phase = ExecutionPhase.Active;
+    });
 
     /// <summary>Replaces the graph while preserving the former managed swap semantics.</summary>
     public bool SwapGraph(BehaviorGraphDescriptor descriptor, bool preserveState = false)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         Validate(descriptor, _leaves);
+        var taskFactories = BindTaskTypes(descriptor, _leaves);
 
         var previousRootState = (_rootRuntime as FsmRegionRuntime)?.CurrentState;
 
-        _rootRuntime.Abort();
-        _descriptor = descriptor;
-        _rootRuntime = BuildRegionRuntime(descriptor.RootRegion);
-        Status = LayerStatus.Running;
-
-        if (preserveState
-            && previousRootState is not null
-            && _rootRuntime is FsmRegionRuntime fsm
-            && fsm.HasState(previousRootState))
+        Operate(() =>
         {
-            fsm.ForceState(previousRootState);
-        }
+            TearDown(ExitCause.Replaced);
+            _pendingDelta = 0f;
+            _descriptor = descriptor;
+            _taskFactories = taskFactories;
+            _graphRevision++;
+            _rootRuntime = BuildRegionRuntime(descriptor.RootRegion);
+            Status = LayerStatus.Running;
+            Phase = ExecutionPhase.Active;
+
+            if (preserveState
+                && previousRootState is not null
+                && _rootRuntime is FsmRegionRuntime fsm
+                && fsm.HasState(previousRootState))
+            {
+                fsm.ForceState(previousRootState);
+            }
+        });
 
         return true;
     }
@@ -119,28 +213,124 @@ internal sealed partial class ManagedBehaviorOracle
             delays);
     }
 
-    private void RaiseStateChanged(string region, string? from, string to, int priority, bool forced) =>
-        OnStateChanged?.Invoke(this, new StateChangedEventArgs(region, from, to, priority, forced));
+    private void RaiseStateChanged(
+        string region,
+        string? from,
+        string to,
+        int priority,
+        bool forced,
+        ulong execution) =>
+        OnStateChanged?.Invoke(
+            this,
+            new StateChangedEventArgs(region, from, to, priority, forced, execution));
 
-    private void RaiseLeafAbort(string leaf) => OnLeafAbort?.Invoke(leaf);
-
-    private static FsmRegionRuntime? FindFsmRegion(RegionRuntime runtime, string region)
+    private void RaiseTaskExit(string task, ulong execution, LayerStatus status, ExitCause cause)
     {
-        if (runtime is FsmRegionRuntime fsm)
+        try
         {
-            if (string.Equals(fsm.RegionName, region, StringComparison.Ordinal))
-            {
-                return fsm;
-            }
+            _activations.Exit(TaskContext(execution, 0f), cause);
+        }
+        catch (Exception failure)
+        {
+            HoldExitFailure(failure);
+        }
 
-            var bodyRuntime = fsm.ActiveBodyRuntime;
-            if (bodyRuntime is not null)
+        try
+        {
+            OnTaskExit?.Invoke(
+                this,
+                new TaskExitEventArgs(task, execution, status, cause, _graphRevision));
+        }
+        catch (Exception failure)
+        {
+            HoldExitFailure(failure);
+        }
+    }
+
+    private BehaviorTaskContext TaskContext(ulong execution, float deltaTime) =>
+        new(Owner, execution, deltaTime, Blackboard);
+
+    private Dictionary<LeafRequirement, Func<BehaviorTask>> BindTaskTypes(
+        BehaviorGraphDescriptor descriptor,
+        LeafTable leaves)
+    {
+        var factories = new Dictionary<LeafRequirement, Func<BehaviorTask>>();
+        foreach (BehaviorLeafBinding binding in BehaviorGraphBinding.BindLeaves(
+                     new BehaviorGraphAsset(descriptor),
+                     leaves,
+                     GetType()))
+        {
+            if (binding.TaskFactory is { } factory)
             {
-                return FindFsmRegion(bodyRuntime, region);
+                factories[binding.Requirement] = factory;
             }
         }
 
-        return null;
+        return factories;
+    }
+
+    private void HoldExitFailure(Exception failure) =>
+        (_exitFailures ??= new List<Exception>()).Add(failure);
+
+    private ulong NextExecution()
+    {
+        ulong execution = _nextExecution++;
+        _liveExecutions.Add(execution);
+        return execution;
+    }
+
+    private void EndExecution(ulong execution) => _liveExecutions.Remove(execution);
+
+    private void TearDown(ExitCause cause)
+    {
+        _teardownCause = cause;
+        try
+        {
+            _rootRuntime.Abort();
+        }
+        finally
+        {
+            _teardownCause = ExitCause.Preempted;
+        }
+    }
+
+    private void Operate(Action operation)
+    {
+        try
+        {
+            operation();
+        }
+        catch (Exception failure) when (_exitFailures is not null)
+        {
+            _exitFailures.Add(failure);
+        }
+
+        List<Exception>? failures = _exitFailures;
+        _exitFailures = null;
+        if (failures is null)
+        {
+            return;
+        }
+
+        if (failures.Count == 1)
+        {
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        }
+
+        throw new AggregateException("Behavior exit callbacks failed.", failures);
+    }
+
+    private static void CollectFsmRegions(RegionRuntime runtime, string region, List<FsmRegionRuntime> found)
+    {
+        if (runtime is FsmRegionRuntime fsm && string.Equals(fsm.RegionName, region, StringComparison.Ordinal))
+        {
+            found.Add(fsm);
+        }
+
+        foreach (var child in runtime.ActiveChildren())
+        {
+            CollectFsmRegions(child, region, found);
+        }
     }
 
     private static void Validate(BehaviorGraphDescriptor descriptor, LeafTable leaves)
@@ -251,7 +441,7 @@ internal sealed partial class ManagedBehaviorOracle
         switch (node.Kind)
         {
             case BtNodeKind.Task:
-                if (node.LeafName is null || !leaves.HasTask(node.LeafName))
+                if (node.LeafName is null || (node.TaskConfig is null && !leaves.HasTask(node.LeafName)))
                 {
                     throw new ArgumentException(
                         $"BT region '{region.Name}' references unknown task '{node.LeafName}'.");
@@ -321,6 +511,8 @@ internal sealed partial class ManagedBehaviorOracle
         public abstract LayerStatus Tick(float dt);
 
         public abstract void Abort();
+
+        public abstract IReadOnlyList<RegionRuntime> ActiveChildren();
 
         public abstract void Capture(
             List<string> path,

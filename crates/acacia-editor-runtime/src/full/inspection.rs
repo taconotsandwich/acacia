@@ -4,14 +4,21 @@
 
 use acacia_ecs::World;
 use acacia_editor_play::{
-    InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot, InspectionUnavailable,
+    InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
+    InspectionUnavailable, PlaySessionId,
 };
 
 use super::RuntimePlayBackend;
 
+/// The providers a play child serves every session with. A domain's crate adds
+/// its own here, so linking that crate is all a child does about the domain.
+#[linkme::distributed_slice]
+pub static INSPECTION_PROVIDERS: [fn() -> Box<dyn InspectionProvider>];
+
 /// One domain's way of reading the running world for a panel in the editor.
 ///
-/// A provider reads and does not write: looking at a game must not change it.
+/// Capturing reads and does not write: looking at a game must not change it. A
+/// domain whose panel can also change the game takes that apart, as a command.
 pub trait InspectionProvider: Send {
     /// The name a request asks this domain by.
     fn domain(&self) -> &str;
@@ -19,6 +26,13 @@ pub trait InspectionProvider: Send {
     /// Capture what `query` asks of `world`. The query and the payloads of the
     /// records are in the domain's own format, for its panel alone to read.
     fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String>;
+
+    /// Do what `command` asks of `world`, in the domain's own format, and report
+    /// what it changed. A domain takes no commands unless it says otherwise.
+    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        let _ = (world, command);
+        Err(format!("the {} domain takes no commands", self.domain()))
+    }
 }
 
 impl RuntimePlayBackend {
@@ -28,17 +42,19 @@ impl RuntimePlayBackend {
         self
     }
 
+    /// Serve every provider the image linked into [`INSPECTION_PROVIDERS`].
+    pub fn with_linked_inspection_providers(mut self) -> Self {
+        self.inspection_providers
+            .extend(INSPECTION_PROVIDERS.iter().map(|provider| provider()));
+        self
+    }
+
     pub(super) fn answer_inspection(&self, request: InspectionRequest) -> InspectionReply {
         let session = self
             .session
             .as_ref()
             .ok_or(InspectionUnavailable::NoSession)?;
-        if request.session != session.id {
-            return Err(InspectionUnavailable::StaleSession {
-                requested: request.session,
-                answered_by: session.id,
-            });
-        }
+        check_session(&request, session.id)?;
         let InspectionRequest { domain, query, .. } = request;
         let Some(provider) = self
             .inspection_providers
@@ -57,4 +73,45 @@ impl RuntimePlayBackend {
             Err(detail) => Err(InspectionUnavailable::ProviderFailed { domain, detail }),
         }
     }
+
+    pub(super) fn answer_inspection_command(
+        &mut self,
+        request: InspectionRequest,
+    ) -> InspectionReply {
+        let session = self
+            .session
+            .as_mut()
+            .ok_or(InspectionUnavailable::NoSession)?;
+        check_session(&request, session.id)?;
+        let InspectionRequest { domain, query, .. } = request;
+        let Some(provider) = self
+            .inspection_providers
+            .iter()
+            .find(|provider| provider.domain() == domain)
+        else {
+            return Err(InspectionUnavailable::UnknownDomain { domain });
+        };
+        match provider.command(&mut session.app.world, &query) {
+            Ok(records) => Ok(InspectionSnapshot {
+                session: session.id,
+                domain,
+                frame: session.frame,
+                records,
+            }),
+            Err(detail) => Err(InspectionUnavailable::ProviderFailed { domain, detail }),
+        }
+    }
+}
+
+fn check_session(
+    request: &InspectionRequest,
+    running: PlaySessionId,
+) -> Result<(), InspectionUnavailable> {
+    if request.session == running {
+        return Ok(());
+    }
+    Err(InspectionUnavailable::StaleSession {
+        requested: request.session,
+        answered_by: running,
+    })
 }

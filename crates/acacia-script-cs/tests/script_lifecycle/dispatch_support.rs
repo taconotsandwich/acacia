@@ -1,4 +1,6 @@
 fn retain_managed_pinvoke_exports() {
+    #[cfg(feature = "acacia-behavior")]
+    behavior_lifecycle::retain_exports();
     #[cfg(feature = "acacia-ui")]
     ui_presentation::retain_exports();
     #[cfg(feature = "acacia-terrain3d")]
@@ -307,7 +309,7 @@ fn managed_script_type_id(fully_qualified_name: &str) -> ScriptTypeId {
     ))
 }
 
-#[cfg(feature = "dimension-3d")]
+#[cfg(any(feature = "dimension-3d", feature = "acacia-behavior"))]
 fn add_script_field_blob(
     world: &mut World,
     entity: acacia_core::Entity,

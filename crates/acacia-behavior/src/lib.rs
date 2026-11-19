@@ -4,17 +4,31 @@ mod bt;
 mod ecs;
 mod fsm;
 mod graph;
+#[cfg(feature = "inspection")]
+pub mod inspection;
 mod model;
 mod snapshot;
 mod vm;
 
+#[cfg(feature = "graph-authoring")]
+pub use graph::authoring;
+
 pub use ecs::{
     BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet,
+    ReleasedOwner,
 };
 pub use graph::{
-    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphError, LeafId, LeafRequirement,
-    Region, RegionBody, RegionId, StateId,
+    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphError, GraphSource, LeafId,
+    LeafRequirement, Region, RegionBody, RegionId, StateId,
 };
-pub use model::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RegionKind};
+pub use model::{
+    AbortPolicy, BehaviorClock, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind,
+    ParallelPolicy, PausePolicy, RegionKind, RootCompletion,
+};
 pub use snapshot::{ActiveDelayTimer, BehaviorSnapshot, BtNodeStatus, StateChange};
-pub use vm::{BehaviorVm, LeafRequest, LeafResult, VmError, VmStateChange, VmYield};
+pub use vm::{
+    BEHAVIOR_HISTORY_CAPACITY, BehaviorHistoryEntry, BehaviorHistoryEvent, BehaviorInspection,
+    BehaviorOutcome, BehaviorVm, ExecutionId, FEEDBACK_CAPACITY, FeedbackRejected,
+    InspectedCondition, InspectedNode, InspectedState, InspectedTask, LeafRequest, LeafResult,
+    SourceRevision, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
+};

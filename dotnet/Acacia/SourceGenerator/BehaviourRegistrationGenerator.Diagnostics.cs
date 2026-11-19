@@ -38,12 +38,15 @@ namespace Acacia.SourceGenerator
                 foreach (IOperation operation in EnumerateOperations(root))
                 {
                     IFieldSymbol? field = GetWrittenField(operation);
-                    if (field == null || !serializedFields.Contains(field) ||
-                        !IsWovenSerializedScriptField(consumer, field))
+                    string? writtenName = field != null && serializedFields.Contains(field) &&
+                        IsWovenSerializedScriptField(consumer, field)
+                        ? field.Name
+                        : GetWrittenWovenInheritedField(operation)?.Name;
+                    if (writtenName == null)
                         continue;
 
                     sites.Add(new ConstructorFieldWriteSite(
-                        field.Name,
+                        writtenName,
                         operation.Syntax.GetLocation()));
                 }
             }
@@ -141,7 +144,7 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static IFieldSymbol? GetWrittenField(IOperation operation)
+        private static IOperation? GetWriteTarget(IOperation operation)
         {
             IOperation? target = null;
             if (operation is ISimpleAssignmentOperation assignment)
@@ -151,11 +154,12 @@ namespace Acacia.SourceGenerator
             else if (operation is IIncrementOrDecrementOperation incrementOrDecrement)
                 target = incrementOrDecrement.Target;
 
-            if (target == null)
-                return null;
+            return target == null ? null : UnwrapDefaultOperation(target);
+        }
 
-            target = UnwrapDefaultOperation(target);
-            if (target is not IFieldReferenceOperation fieldReference ||
+        private static IFieldSymbol? GetWrittenField(IOperation operation)
+        {
+            if (GetWriteTarget(operation) is not IFieldReferenceOperation fieldReference ||
                 fieldReference.Instance == null ||
                 UnwrapDefaultOperation(fieldReference.Instance) is not IInstanceReferenceOperation)
             {

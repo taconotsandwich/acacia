@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Runtime.ExceptionServices;
 
 namespace Acacia.Engine.Behavior;
 
@@ -7,8 +8,12 @@ public sealed partial class BehaviorRunner
 {
     private const byte YieldLeaf = 0;
     private const byte YieldStateChanged = 1;
-    private const byte YieldLeafAborted = 2;
+    private const byte YieldTaskExited = 2;
     private const byte YieldComplete = 3;
+    private const byte YieldFeedback = 4;
+
+    // Exit callbacks are notifications: a failure waits here until the native teardown has finished.
+    private List<Exception>? _exitFailures;
 
     private void Drive(FfiBehaviorYield next, BehaviorGraphBinding? candidate = null)
     {
@@ -21,42 +26,85 @@ public sealed partial class BehaviorRunner
         _driving = true;
         try
         {
-            while (true)
-            {
-                ValidateYieldPadding(next);
-                BehaviorGraphBinding binding = ResolveYieldBinding(next.GraphRevision, candidate);
-                switch (next.Kind)
-                {
-                    case YieldLeaf:
-                        next = DispatchLeaf(binding, next);
-                        break;
-                    case YieldStateChanged:
-                        DispatchStateChanged(binding, next);
-                        next = ContinueEventNative();
-                        break;
-                    case YieldLeafAborted:
-                        DispatchLeafAborted(binding, next);
-                        next = ContinueEventNative();
-                        break;
-                    case YieldComplete:
-                        _status = ReadStatus(next.Status, "completion");
-                        return;
-                    default:
-                        throw new InvalidOperationException(
-                            $"Native behavior reported unknown yield kind {next.Kind}.");
-                }
-            }
+            DriveToCompletion(next, candidate);
         }
-        catch
+        catch (Exception failure)
         {
             CancelSuspensionNoThrow();
-            throw;
+            if (_exitFailures is null)
+            {
+                throw;
+            }
+
+            _exitFailures.Add(failure);
         }
         finally
         {
             _leafJustEntered = false;
+            _leafExecution = 0;
+            _leafDeltaTime = 0f;
             _driving = false;
         }
+
+        RethrowExitFailures();
+    }
+
+    private void DriveToCompletion(FfiBehaviorYield next, BehaviorGraphBinding? candidate)
+    {
+        while (true)
+        {
+            ValidateYieldPadding(next);
+            BehaviorGraphBinding binding = ResolveYieldBinding(next.GraphRevision, candidate);
+            _leafExecution = next.Kind == YieldLeaf ? next.Execution : 0;
+            _leafDeltaTime = next.Kind == YieldLeaf ? next.DeltaTime : 0f;
+            switch (next.Kind)
+            {
+                case YieldLeaf:
+                    next = DispatchLeaf(binding, next);
+                    break;
+                case YieldStateChanged:
+                    DispatchStateChanged(binding, next);
+                    next = ContinueEventNative();
+                    break;
+                case YieldTaskExited:
+                    DispatchTaskExited(binding, next);
+                    next = ContinueEventNative();
+                    break;
+                case YieldFeedback:
+                    _activations.Feedback(
+                        TaskContext(next.Execution, deltaTime: 0f),
+                        next.OutcomeKind,
+                        next.OutcomeValue);
+                    OnFeedback?.Invoke(
+                        this,
+                        new FeedbackEventArgs(next.Execution, next.OutcomeKind, next.OutcomeValue));
+                    next = ContinueEventNative();
+                    break;
+                case YieldComplete:
+                    _status = ReadStatus(next.Status, "completion");
+                    return;
+                default:
+                    throw new InvalidOperationException(
+                        $"Native behavior reported unknown yield kind {next.Kind}.");
+            }
+        }
+    }
+
+    private void RethrowExitFailures()
+    {
+        List<Exception>? failures = _exitFailures;
+        _exitFailures = null;
+        if (failures is null)
+        {
+            return;
+        }
+
+        if (failures.Count == 1)
+        {
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        }
+
+        throw new AggregateException("Behavior exit callbacks failed.", failures);
     }
 
     private BehaviorGraphBinding ResolveYieldBinding(
@@ -87,10 +135,12 @@ public sealed partial class BehaviorRunner
     {
         BehaviorLeafBinding leaf = binding.GetLeaf(request.LeafIndex, request.LeafKind);
         _ = ReadBool(request.JustEntered, "leaf just-entered flag");
+        bool exitAction = ReadBool(request.ExitAction, "leaf exit-action flag");
         return leaf.Requirement.Kind switch
         {
             LeafKind.Condition => ResumeConditionNative(InvokeCondition(leaf)),
             LeafKind.Task => ResumeTaskNative(InvokeTask(leaf, request.JustEntered != 0)),
+            LeafKind.Action when exitAction => ResumeExitAction(leaf),
             LeafKind.Action => ResumeAction(leaf),
             _ => throw new InvalidOperationException(
                 $"Managed leaf ordinal {request.LeafIndex} has unknown kind {leaf.Requirement.Kind}."),
@@ -107,13 +157,12 @@ public sealed partial class BehaviorRunner
 
     private LayerStatus InvokeTask(BehaviorLeafBinding leaf, bool justEntered)
     {
-        Func<LayerStatus> task = leaf.Task
-            ?? throw new InvalidOperationException(
-                $"Task leaf '{leaf.Requirement.Name}' has no bound delegate.");
         _leafJustEntered = justEntered;
         try
         {
-            LayerStatus result = task();
+            LayerStatus result = leaf.TaskFactory is { } factory
+                ? _activations.Tick(factory, TaskContext(_leafExecution, _leafDeltaTime))
+                : RequireTask(leaf)();
             BehaviorGuards.RequireLayerStatus(result, "taskResult");
             return result;
         }
@@ -123,14 +172,45 @@ public sealed partial class BehaviorRunner
         }
     }
 
+    private static Func<LayerStatus> RequireTask(BehaviorLeafBinding leaf) =>
+        leaf.Task
+            ?? throw new InvalidOperationException(
+                $"Task leaf '{leaf.Requirement.Name}' has no bound delegate.");
+
+    private BehaviorTaskContext TaskContext(ulong execution, float deltaTime) =>
+        new(_owner.EntityRef, execution, deltaTime, _blackboard);
+
+    private void ExitActivations(ExitCause cause) =>
+        _activations.ExitAll(
+            cause,
+            execution => TaskContext(execution, deltaTime: 0f),
+            failure => (_exitFailures ??= new List<Exception>()).Add(failure));
+
     private FfiBehaviorYield ResumeAction(BehaviorLeafBinding leaf)
     {
-        Action action = leaf.Action
-            ?? throw new InvalidOperationException(
-                $"Action leaf '{leaf.Requirement.Name}' has no bound delegate.");
-        action();
+        RequireAction(leaf)();
         return ResumeActionNative();
     }
+
+    private FfiBehaviorYield ResumeExitAction(BehaviorLeafBinding leaf)
+    {
+        Action action = RequireAction(leaf);
+        try
+        {
+            action();
+        }
+        catch (Exception failure)
+        {
+            (_exitFailures ??= new List<Exception>()).Add(failure);
+        }
+
+        return ResumeActionNative();
+    }
+
+    private static Action RequireAction(BehaviorLeafBinding leaf) =>
+        leaf.Action
+            ?? throw new InvalidOperationException(
+                $"Action leaf '{leaf.Requirement.Name}' has no bound delegate.");
 
     private void DispatchStateChanged(
         BehaviorGraphBinding binding,
@@ -150,20 +230,42 @@ public sealed partial class BehaviorRunner
         bool forced = ReadBool(change.Forced, "forced-state flag");
         OnStateChanged?.Invoke(
             this,
-            new StateChangedEventArgs(region.Name, from, to, change.Priority, forced));
+            new StateChangedEventArgs(region.Name, from, to, change.Priority, forced, change.Execution));
     }
 
-    private void DispatchLeafAborted(
+    private void DispatchTaskExited(
         BehaviorGraphBinding binding,
-        FfiBehaviorYield aborted)
+        FfiBehaviorYield exit)
     {
-        BehaviorLeafBinding leaf = binding.GetLeaf(aborted.LeafIndex, aborted.LeafKind);
-        OnLeafAbort?.Invoke(leaf.Requirement.Name);
+        BehaviorLeafBinding leaf = binding.GetLeaf(exit.LeafIndex, exit.LeafKind);
+        var args = new TaskExitEventArgs(
+            leaf.Requirement.Name,
+            exit.Execution,
+            ReadStatus(exit.Status, "task exit"),
+            ReadExitCause(exit.Cause),
+            binding.Revision);
+        try
+        {
+            _activations.Exit(TaskContext(exit.Execution, deltaTime: 0f), args.Cause);
+        }
+        catch (Exception failure)
+        {
+            (_exitFailures ??= new List<Exception>()).Add(failure);
+        }
+
+        try
+        {
+            OnTaskExit?.Invoke(this, args);
+        }
+        catch (Exception failure)
+        {
+            (_exitFailures ??= new List<Exception>()).Add(failure);
+        }
     }
 
     private static void ValidateYieldPadding(FfiBehaviorYield value)
     {
-        if (value.Reserved0 != 0 || value.Reserved1 != 0 || value.Reserved2 != 0)
+        if (value.Reserved0 != 0)
         {
             throw new InvalidOperationException(
                 "Native behavior yield contained non-zero reserved bytes.");

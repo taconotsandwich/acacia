@@ -173,6 +173,33 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Graph],
         notes: ["Viewport state never serializes the authored Graph."],
     }
+    AUTHORING_GRAPH_FIND_DOCUMENT => FindDocument {
+        api: "Acacia.Editor.Authoring.Graph.FindDocument",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Graph(GraphRoute::FindDocument)),
+        description: "Read a Graph document by its id, as saved, without opening it.",
+        arguments: [
+            ("graph", "string", true, "The id of the Graph document."),
+        ],
+        result: "object: { assetId, document }, or null when no Graph asset holds the document",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        refresh: [],
+        notes: ["Reads the project's sources, so a published snapshot cannot answer it."],
+    }
+    AUTHORING_GRAPH_REVEAL_NODE => RevealNode {
+        api: "Acacia.Editor.Authoring.Graph.RevealNode",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Graph(GraphRoute::RevealNode)),
+        description: "Show a node of a Graph document: open the asset holding the document, stand in the node's region, select the node and frame it.",
+        arguments: [
+            ("graph", "string", true, "The id of the Graph document."),
+            ("node", "string", true, "The id of the node."),
+        ],
+        result: "command result with a Graph snapshot value",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        refresh: [crate::routes::RefreshTarget::Graph],
+        notes: ["Navigating changes transient editor view state only."],
+    }
     AUTHORING_GRAPH_FRAME_SELECTION => FrameSelection {
         api: "Acacia.Editor.Authoring.Graph.FrameSelection",
         kind: CommandValue,

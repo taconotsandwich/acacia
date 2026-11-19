@@ -309,7 +309,11 @@ fn graph_diagnostics_summary(diagnostics: &GraphDiagnostics) -> String {
                 DiagnosticSeverity::Warning => "warning",
                 DiagnosticSeverity::Error => "error",
             };
-            format!("{severity} {}: {}", diagnostic.code, diagnostic.message)
+            let code = &diagnostic.code;
+            match diagnostic.element {
+                Some(element) => format!("{severity} {code} on {element}: {}", diagnostic.message),
+                None => format!("{severity} {code}: {}", diagnostic.message),
+            }
         })
         .collect::<Vec<_>>()
         .join(", ")

@@ -244,7 +244,8 @@ fast-editor-runtime-tests: editor-play-child-fixture
 # Play child protocol and manifest tests
 [group("fast"), group("dev-only-host")]
 [metadata("id=fast.play-child-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
-fast-play-child-tests:
+[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+fast-play-child-tests: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child
 
 # editor host managed editor tests

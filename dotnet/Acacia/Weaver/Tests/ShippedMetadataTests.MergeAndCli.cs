@@ -258,6 +258,7 @@ public sealed partial class ShippedMetadataTests
         Assert.Equal(artifacts.BehaviorManifest, File.ReadAllText(Path.Combine(binary, "behavior_manifest.json")));
         Assert.Equal(artifacts.DataManifest, File.ReadAllText(Path.Combine(binary, "data_manifest.json")));
         Assert.Equal(artifacts.DescriptorManifest, File.ReadAllText(Path.Combine(binary, "descriptor_manifest.json")));
+        Assert.Equal(artifacts.BehaviorTaskManifest, File.ReadAllText(Path.Combine(binary, "behavior_task_manifest.json")));
     }
 
     [Fact]
@@ -308,6 +309,7 @@ public sealed partial class ShippedMetadataTests
         Assert.True(File.Exists(Path.Combine(binary, "behavior_manifest.json")));
         Assert.True(File.Exists(Path.Combine(binary, "data_manifest.json")));
         Assert.True(File.Exists(Path.Combine(binary, "descriptor_manifest.json")));
+        Assert.True(File.Exists(Path.Combine(binary, "behavior_task_manifest.json")));
     }
 
     [Fact]
@@ -364,7 +366,8 @@ public sealed partial class ShippedMetadataTests
             new CanonicalAssemblyMetadata([type], [], []),
             EmptyBehaviorManifest,
             EmptyDataManifest,
-            EmptyDescriptorManifest);
+            EmptyDescriptorManifest,
+            EmptyBehaviorTaskManifest);
     }
 
     private static CanonicalFixedField SyntheticFixedField(string name)
@@ -394,6 +397,7 @@ public sealed partial class ShippedMetadataTests
         string? behaviorManifest = null,
         string? dataManifest = null,
         string? descriptorManifest = null,
+        string? behaviorTaskManifest = null,
         bool poisonManifestInitializers = false)
     {
         string directory = Path.Combine(
@@ -447,6 +451,7 @@ public sealed partial class ShippedMetadataTests
             behaviorManifest,
             dataManifest,
             descriptorManifest,
+            behaviorTaskManifest,
             poisonManifestInitializers);
         foreach (CanonicalTypeMetadata type in canonical.ScriptTypes.Concat(canonical.ReferenceTypes))
         {

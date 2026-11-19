@@ -81,6 +81,9 @@ pub fn handle(
         Request::TargetFrameRate => Response::FrameRate(backend.target_frame_rate()),
         Request::InspectionSession => Response::InspectionSession(backend.inspection_session()),
         Request::Inspect { request } => Response::Inspection(backend.inspect(request)),
+        Request::InspectionCommand { request } => {
+            Response::Inspection(backend.inspection_command(request))
+        }
         Request::IsActive => Response::Flag(backend.is_active()),
         Request::ScriptsLoaded => Response::Flag(backend.scripts_loaded()),
         Request::Shutdown => Response::ShutdownAck,

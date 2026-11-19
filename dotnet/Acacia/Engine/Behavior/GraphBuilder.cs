@@ -15,6 +15,9 @@ public sealed class GraphBuilder
     private readonly HashSet<string> _regionNames = new(StringComparer.Ordinal);
     private string? _rootRegion;
 
+    /// <summary>Gets or sets what an execution does when the root reaches a terminal status.</summary>
+    public RootCompletion RootCompletion { get; set; } = RootCompletion.Repeat;
+
     /// <summary>Begins an FSM region.</summary>
     /// <param name="name">The unique region name.</param>
     /// <param name="initial">The initial state name.</param>
@@ -68,7 +71,7 @@ public sealed class GraphBuilder
             regions.Add(region.BuildRegion());
         }
 
-        return new BehaviorGraphDescriptor(_rootRegion, regions);
+        return new BehaviorGraphDescriptor(_rootRegion, regions, RootCompletion);
     }
 
     private void SetRoot(string name)
@@ -253,6 +256,15 @@ public static class Bt
     /// <summary>Creates a Task leaf referencing a named task delegate.</summary>
     public static BtNode Task(string taskName) =>
         new(BtNodeKind.Task, leafName: RequireName(taskName, nameof(taskName)));
+
+    /// <summary>Creates a Task leaf that runs a registered task type with typed configuration.</summary>
+    /// <param name="taskType">The stable identifier the task type declared with <see cref="BehaviorTaskTypeAttribute"/>.</param>
+    /// <param name="config">The node's configuration values; <see cref="BehaviorTaskConfig.Empty"/> when it has none.</param>
+    public static BtNode Task(string taskType, BehaviorTaskConfig config) =>
+        new(
+            BtNodeKind.Task,
+            leafName: RequireName(taskType, nameof(taskType)),
+            taskConfig: config ?? throw new ArgumentNullException(nameof(config)));
 
     /// <summary>Creates a Condition leaf referencing a named condition (true→Success, false→Failure).</summary>
     public static BtNode Condition(string conditionName) =>

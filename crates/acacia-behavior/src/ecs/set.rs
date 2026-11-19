@@ -1,3 +1,5 @@
+use crate::TaskExit;
+
 use super::{BehaviorInstance, BehaviorOwner};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -25,6 +27,13 @@ impl BehaviorInstanceId {
         }
         Some(((encoded_index - 1) as usize, (self.0 >> 32) as u32))
     }
+}
+
+/// What native owner cleanup ended. `exits` lists the tasks that were still active.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ReleasedOwner {
+    pub instances: usize,
+    pub exits: Vec<TaskExit>,
 }
 
 #[derive(Clone, Debug, Default, acacia_ecs::Component)]
@@ -59,6 +68,13 @@ impl BehaviorRuntimeSet {
         BehaviorInstanceId::new(index, 1)
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = (BehaviorInstanceId, &BehaviorInstance)> {
+        self.slots.iter().enumerate().filter_map(|(index, slot)| {
+            let instance = slot.value.as_ref()?;
+            Some((BehaviorInstanceId::new(index, slot.generation), instance))
+        })
+    }
+
     pub fn get(&self, id: BehaviorInstanceId) -> Option<&BehaviorInstance> {
         let (index, generation) = id.parts()?;
         let slot = self.slots.get(index)?;
@@ -88,7 +104,7 @@ impl BehaviorRuntimeSet {
         Some(removed)
     }
 
-    pub fn remove_owner(&mut self, owner: BehaviorOwner) -> usize {
+    pub fn remove_owner(&mut self, owner: BehaviorOwner) -> ReleasedOwner {
         let ids = self
             .slots
             .iter()
@@ -100,11 +116,14 @@ impl BehaviorRuntimeSet {
                     .map(|_| BehaviorInstanceId::new(index, slot.generation))
             })
             .collect::<Vec<_>>();
-        let count = ids.len();
+        let mut released = ReleasedOwner::default();
         for id in ids {
-            let _ = self.remove(id);
+            if let Some(mut instance) = self.remove(id) {
+                released.instances += 1;
+                released.exits.extend(instance.vm_mut().release_owner());
+            }
         }
-        count
+        released
     }
 
     pub fn len(&self) -> usize {

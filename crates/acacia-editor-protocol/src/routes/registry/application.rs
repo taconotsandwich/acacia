@@ -180,4 +180,45 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Viewport],
         notes: [],
     }
+    EDITOR_APPLICATION_PLAY_INSPECTION_SESSION => EditorApplicationPlayInspectionSession {
+        api: "Acacia.Editor.Inspection.Play.Session",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayInspectionSession)),
+        description: "Name the running Play session, which every inspection request carries.",
+        arguments: [],
+        result: "object: { session: string|null }",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    EDITOR_APPLICATION_PLAY_INSPECT => EditorApplicationPlayInspect {
+        api: "Acacia.Editor.Inspection.Play.Inspect",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayInspect)),
+        description: "Ask a domain of the running Play session what it sees.",
+        arguments: [
+            ("session", "string", true, "The session the request is meant for; any other refuses it."),
+            ("domain", "string", true, "The domain to ask."),
+            ("query", "string", false, "The domain's own query, base64-encoded."),
+        ],
+        result: "object: { status: \"ok\", session, domain, frame, records: [{ entity, graph, revision, execution, sourceNode, payload }] }, or { status: \"unavailable\", reason, detail }",
+        requirements: [],
+        refresh: [],
+        notes: ["The running session answers, so a published snapshot cannot; this route never changes the game."],
+    }
+    EDITOR_APPLICATION_PLAY_INSPECTION_COMMAND => EditorApplicationPlayInspectionCommand {
+        api: "Acacia.Editor.Inspection.Play.Command",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayInspectionCommand)),
+        description: "Hand a domain of the running Play session a command, and read back what it changed.",
+        arguments: [
+            ("session", "string", true, "The session the command is meant for; any other refuses it."),
+            ("domain", "string", true, "The domain to command."),
+            ("command", "string", true, "The domain's own command, base64-encoded."),
+        ],
+        result: "object: { status: \"ok\", session, domain, frame, records: [{ entity, graph, revision, execution, sourceNode, payload }] }, or { status: \"unavailable\", reason, detail }",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
 }

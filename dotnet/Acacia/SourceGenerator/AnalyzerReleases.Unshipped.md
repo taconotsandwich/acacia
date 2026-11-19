@@ -29,6 +29,11 @@ ACACIA107 | Acacia.Networking | Error | Invalid script RPC declaration
 ACACIA201 | Acacia.Behavior | Error | Behavior leaf method has an invalid signature
 ACACIA202 | Acacia.Behavior | Error | Duplicate behavior leaf name
 ACACIA203 | Acacia.Behavior | Error | Behavior leaf class must be partial
+ACACIA204 | Acacia.Behavior | Error | Invalid behavior task type
+ACACIA205 | Acacia.Behavior | Error | Invalid or duplicate behavior task identifier
+ACACIA206 | Acacia.Behavior | Error | Invalid behavior task configuration
+ACACIA207 | Acacia.Behavior | Error | Unsupported behavior task configuration field
+ACACIA208 | Acacia.Behavior | Error | Invalid behavior task configuration default
 ACACIA301 | Acacia.Materials | Error | Invalid project material binding descriptor
 ACACIA302 | Acacia.Materials | Error | Duplicate project material managed type
 ACACIA401 | Acacia.Morphs | Error | Invalid morph binding descriptor

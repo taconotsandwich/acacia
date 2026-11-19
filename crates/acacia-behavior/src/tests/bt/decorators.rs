@@ -239,7 +239,7 @@ fn selector_preemption_scans_left_to_right_then_rechecks_the_winner() {
             order.push(format!("condition:{}", leaf.index()));
             BtResponse::Condition(leaf.index() == 2)
         }
-        BtRequest::LeafAbort { leaf } => {
+        BtRequest::LeafAbort { leaf, .. } => {
             order.push(format!("abort:{}", leaf.index()));
             BtResponse::LeafAbortDelivered
         }
@@ -282,7 +282,7 @@ fn lower_priority_traversal_is_child_order_and_stops_at_first_match() {
             order.push(format!("condition:{}", leaf.index()));
             BtResponse::Condition(true)
         }
-        BtRequest::LeafAbort { leaf } => {
+        BtRequest::LeafAbort { leaf, .. } => {
             order.push(format!("abort:{}", leaf.index()));
             BtResponse::LeafAbortDelivered
         }
@@ -323,7 +323,9 @@ fn guard_hides_nested_lower_priority_guards() {
 
     let mut requests_seen = Vec::new();
     let (status, _) = tick(&mut runtime, 0.1, |request| match request {
-        BtRequest::Task { leaf, just_entered } if leaf.index() == 3 => {
+        BtRequest::Task {
+            leaf, just_entered, ..
+        } if leaf.index() == 3 => {
             requests_seen.push("low-task");
             assert!(!just_entered);
             BtResponse::Task(LayerStatus::Running)

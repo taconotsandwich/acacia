@@ -1,4 +1,6 @@
-use crate::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy};
+mod source;
+
+use crate::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RootCompletion};
 
 use super::{BehaviorGraph, GraphError, RegionBody};
 
@@ -50,6 +52,32 @@ fn compiles_csharp_runtime_format_and_stable_leaf_ordinals() {
 }
 
 #[test]
+fn reads_the_authored_root_completion_and_rejects_unknown_values() {
+    const OFFSET: usize = 6;
+    let mut bytes = fixture();
+    assert_eq!(
+        BehaviorGraph::from_runtime_bytes(&bytes)
+            .expect("repeat graph")
+            .root_completion(),
+        RootCompletion::Repeat
+    );
+
+    bytes[OFFSET] = RootCompletion::Finish as u8;
+    assert_eq!(
+        BehaviorGraph::from_runtime_bytes(&bytes)
+            .expect("finish graph")
+            .root_completion(),
+        RootCompletion::Finish
+    );
+
+    bytes[OFFSET] = 2;
+    assert!(matches!(
+        BehaviorGraph::from_runtime_bytes(&bytes),
+        Err(GraphError::UnknownEnum("root completion", 2))
+    ));
+}
+
+#[test]
 fn rejects_every_truncated_prefix_and_trailing_bytes() {
     let bytes = fixture();
     for length in 0..bytes.len() {
@@ -75,6 +103,112 @@ fn rejects_region_reference_cycles() {
 
     let error = BehaviorGraph::from_runtime_bytes(&bytes).expect_err("cyclic graph");
     assert!(matches!(error, GraphError::InvalidDescriptor(message) if message.contains("cycle")));
+}
+
+fn configured_graph(first: Option<&[u8]>, second: Option<&[u8]>) -> Vec<u8> {
+    let mut bytes = header(None, "Tree", 1);
+    write_bt_region(&mut bytes, "Tree", |bytes| {
+        write_node_header(
+            bytes,
+            BtNodeKind::Sequence,
+            None,
+            ParallelPolicy::RequireOne,
+            AbortPolicy::None,
+            -1,
+            0.0,
+            2,
+        );
+        for config in [first, second] {
+            write_configured_node(
+                bytes,
+                BtNodeKind::Task,
+                Some("task.id"),
+                ParallelPolicy::RequireOne,
+                AbortPolicy::None,
+                -1,
+                0.0,
+                config,
+                0,
+            );
+        }
+    });
+    bytes
+}
+
+#[test]
+fn task_configuration_reaches_the_leaf_requirement_unread() {
+    let graph = BehaviorGraph::from_runtime_bytes(&configured_graph(Some(b"\xFFopaque"), None))
+        .expect("configured graph");
+
+    let leaves = graph.required_leaves();
+    assert_eq!(leaves.len(), 2);
+    assert_eq!(leaves[0].name(), "task.id");
+    assert_eq!(leaves[0].config(), Some(&b"\xFFopaque"[..]));
+    assert_eq!(leaves[1].config(), None);
+}
+
+#[test]
+fn a_task_type_has_one_ordinal_per_distinct_configuration() {
+    let same = BehaviorGraph::from_runtime_bytes(&configured_graph(Some(b"a"), Some(b"a")))
+        .expect("graph with one configuration");
+    assert_eq!(same.required_leaves().len(), 1);
+
+    let distinct = BehaviorGraph::from_runtime_bytes(&configured_graph(Some(b"a"), Some(b"b")))
+        .expect("graph with two configurations");
+    assert_eq!(distinct.required_leaves().len(), 2);
+}
+
+#[test]
+fn only_task_nodes_can_carry_configuration() {
+    let mut bytes = header(None, "Tree", 1);
+    write_bt_region(&mut bytes, "Tree", |bytes| {
+        write_configured_node(
+            bytes,
+            BtNodeKind::Condition,
+            Some("Ready"),
+            ParallelPolicy::RequireOne,
+            AbortPolicy::None,
+            -1,
+            0.0,
+            Some(b"a"),
+            0,
+        );
+    });
+
+    let error = BehaviorGraph::from_runtime_bytes(&bytes).expect_err("configured condition");
+    assert!(
+        matches!(&error, GraphError::InvalidDescriptor(message) if message.contains("configuration")),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_previous_format_version_is_refused() {
+    let mut bytes = fixture();
+    bytes[4..6].copy_from_slice(&1_u16.to_le_bytes());
+
+    assert!(matches!(
+        BehaviorGraph::from_runtime_bytes(&bytes),
+        Err(GraphError::UnsupportedVersion(1))
+    ));
+}
+
+#[test]
+fn rejects_truncated_configuration_and_bad_presence() {
+    let bytes = configured_graph(Some(b"abc"), None);
+    let config_end = bytes
+        .windows(3)
+        .position(|window| window == b"abc")
+        .expect("configuration bytes")
+        + 3;
+    assert!(BehaviorGraph::from_runtime_bytes(&bytes[..config_end - 1]).is_err());
+
+    let mut bad_presence = bytes.clone();
+    bad_presence[config_end - 3 - 4 - 1] = 2;
+    assert!(matches!(
+        BehaviorGraph::from_runtime_bytes(&bad_presence),
+        Err(GraphError::InvalidPresence(2))
+    ));
 }
 
 #[test]
@@ -176,7 +310,7 @@ fn fixture() -> Vec<u8> {
 
 fn header(target: Option<&str>, root: &str, regions: u32) -> Vec<u8> {
     let mut bytes = b"ACBG".to_vec();
-    write_u16(&mut bytes, 1);
+    write_u16(&mut bytes, 2);
     write_u16(&mut bytes, 0);
     write_optional_string(&mut bytes, target);
     write_string(&mut bytes, root);
@@ -240,12 +374,36 @@ fn write_node_header(
     seconds: f32,
     children: u32,
 ) {
+    write_configured_node(
+        bytes, kind, leaf, parallel, abort, repeat, seconds, None, children,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_configured_node(
+    bytes: &mut Vec<u8>,
+    kind: BtNodeKind,
+    leaf: Option<&str>,
+    parallel: ParallelPolicy,
+    abort: AbortPolicy,
+    repeat: i32,
+    seconds: f32,
+    config: Option<&[u8]>,
+    children: u32,
+) {
     bytes.push(kind as u8);
     write_optional_string(bytes, leaf);
     bytes.push(parallel as u8);
     bytes.push(abort as u8);
     write_i32(bytes, repeat);
     write_f32(bytes, seconds);
+    if let Some(config) = config {
+        bytes.push(1);
+        write_u32(bytes, config.len() as u32);
+        bytes.extend_from_slice(config);
+    } else {
+        bytes.push(0);
+    }
     write_u32(bytes, children);
 }
 

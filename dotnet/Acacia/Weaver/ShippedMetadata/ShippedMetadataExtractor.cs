@@ -10,6 +10,8 @@ public static partial class ShippedMetadataCompiler
     private const string ManifestFieldName = "Json";
     private const string BehaviorManifestTypeFullName = "Acacia.Generated.BehaviorManifest";
     private const string DataManifestTypeFullName = "Acacia.Generated.DataAssetManifest";
+    private const string BehaviorTaskManifestTypeFullName = "Acacia.Generated.BehaviorTaskManifest";
+    private const string EngineAssemblyName = "Acacia.Engine";
     private const string DescriptorManifestTypeFullName =
         ManagedTypeNames.GeneratedDescriptorManifest;
     private const string DescriptorManifestFieldName = "DescriptorManifestJsonLiteral";
@@ -33,6 +35,21 @@ public static partial class ShippedMetadataCompiler
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(stream, readerParameters);
         if (!MarkerPass.TryGetVersion(assembly, out int version))
         {
+            // The engine is never woven and declares no script types. It contributes
+            // only the behavior tasks packages compile into it.
+            if (assembly.Name.Name == EngineAssemblyName)
+            {
+                return new ShippedAssemblyMetadata(
+                    assembly.Name.FullName,
+                    assembly.MainModule.Mvid,
+                    SHA256.HashData(snapshot),
+                    fullPath,
+                    new CanonicalAssemblyMetadata([], [], []),
+                    $"{{\"schemaVersion\":{ManifestSchemaV1},\"behaviors\":[]}}",
+                    $"{{\"schemaVersion\":{ManifestSchemaV1},\"types\":[]}}",
+                    $"{{\"schemaVersion\":{ManifestSchemaV1},\"components\":[]}}",
+                    ReadBehaviorTaskManifest(assembly));
+            }
             throw new WeaverException(
                 $"shipped assembly '{assembly.Name.FullName}' is not woven; canonical metadata " +
                 "can only be emitted from the exact post-weave IL.");
@@ -73,8 +90,16 @@ public static partial class ShippedMetadataCompiler
                 assembly.MainModule,
                 assembly.Name.FullName,
                 DescriptorManifestTypeFullName,
-                DescriptorManifestFieldName));
+                DescriptorManifestFieldName),
+            ReadBehaviorTaskManifest(assembly));
     }
+
+    private static string ReadBehaviorTaskManifest(AssemblyDefinition assembly) =>
+        ReadLiteral(
+            assembly.MainModule,
+            assembly.Name.FullName,
+            BehaviorTaskManifestTypeFullName,
+            ManifestFieldName);
 
     private static string ReadLiteral(
         ModuleDefinition module,
@@ -179,7 +204,8 @@ public static partial class ShippedMetadataCompiler
         {
             CustomAttribute[] attributes = type.CustomAttributes.Where(attribute =>
                 attribute.AttributeType.FullName == WovenFieldsAttributeFullName).ToArray();
-            if (attributes.Length == 0)
+            // An abstract base is woven for the scripts deriving from it, but ships no layout.
+            if (attributes.Length == 0 || type.IsAbstract)
                 continue;
             if (!expectedAttributes.TryGetValue(type, out HashSet<ulong>? expectedTypeIds))
             {

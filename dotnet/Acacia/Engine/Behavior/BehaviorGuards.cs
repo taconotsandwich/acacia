@@ -30,6 +30,20 @@ internal static class BehaviorGuards
             RequireLayerStatus(status, name);
     }
 
+    internal static void RequireRootCompletion(RootCompletion value, string name) =>
+        global::Acacia.Engine.EnumGuards.ThrowIfUndefined(value, name);
+
+    internal static void RequireClock(BehaviorClock clock, uint tickInterval, PausePolicy pausePolicy)
+    {
+        global::Acacia.Engine.EnumGuards.ThrowIfUndefined(clock, nameof(clock));
+        global::Acacia.Engine.EnumGuards.ThrowIfUndefined(pausePolicy, nameof(pausePolicy));
+        if (tickInterval == 0 || (clock == BehaviorClock.Manual && tickInterval != 1))
+            throw new ArgumentOutOfRangeException(
+                nameof(tickInterval),
+                tickInterval,
+                $"The {clock} clock cannot tick every {tickInterval} steps.");
+    }
+
     internal static void RequireParallelPolicy(ParallelPolicy value, string name) =>
         global::Acacia.Engine.EnumGuards.ThrowIfUndefined(value, name);
 

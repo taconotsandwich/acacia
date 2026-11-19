@@ -1,4 +1,5 @@
-use crate::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy};
+use super::GraphSource;
+use crate::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RootCompletion};
 
 macro_rules! index_id {
     ($name:ident) => {
@@ -25,6 +26,7 @@ index_id!(LeafId);
 pub struct LeafRequirement {
     pub(crate) name: String,
     pub(crate) kind: LeafKind,
+    pub(crate) config: Option<Box<[u8]>>,
 }
 
 impl LeafRequirement {
@@ -35,17 +37,33 @@ impl LeafRequirement {
     pub fn kind(&self) -> LeafKind {
         self.kind
     }
+
+    /// The node's typed configuration. The runtime carries these bytes without reading them: only
+    /// the managed binding that owns the task type can validate them.
+    pub fn config(&self) -> Option<&[u8]> {
+        self.config.as_deref()
+    }
 }
 
 #[derive(Clone, Debug)]
 pub struct BehaviorGraph {
+    pub(crate) root_completion: RootCompletion,
     pub(crate) target_brain: Option<String>,
     pub(crate) root_region: RegionId,
     pub(crate) regions: Vec<Region>,
     pub(crate) required_leaves: Vec<LeafRequirement>,
+    pub(crate) source: Option<GraphSource>,
 }
 
 impl BehaviorGraph {
+    pub fn source(&self) -> Option<&GraphSource> {
+        self.source.as_ref()
+    }
+
+    pub fn root_completion(&self) -> RootCompletion {
+        self.root_completion
+    }
+
     pub fn target_brain(&self) -> Option<&str> {
         self.target_brain.as_deref()
     }

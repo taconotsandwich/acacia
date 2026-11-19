@@ -21,6 +21,9 @@ internal static class EditorRoutes
     internal const string EDITOR_APPLICATION_SAVE_CURRENT_WORLD = "Acacia.Editor.EditorApplication.SaveCurrentWorld";
     internal const string EDITOR_APPLICATION_SAVE_ALL = "Acacia.Editor.EditorApplication.SaveAll";
     internal const string EDITOR_APPLICATION_REPAINT_ALL = "Acacia.Editor.EditorApplication.RepaintAll";
+    internal const string EDITOR_APPLICATION_PLAY_INSPECTION_SESSION = "Acacia.Editor.Inspection.Play.Session";
+    internal const string EDITOR_APPLICATION_PLAY_INSPECT = "Acacia.Editor.Inspection.Play.Inspect";
+    internal const string EDITOR_APPLICATION_PLAY_INSPECTION_COMMAND = "Acacia.Editor.Inspection.Play.Command";
     internal const string AUTHORING_NAVIGATION_BAKE = "Acacia.Editor.Authoring.Navigation.Bake";
     internal const string AUTHORING_SHADER_GRAPH_COMPILE = "Acacia.Editor.Authoring.ShaderGraph.Compile";
     internal const string AUTHORING_SHAPE_OUTLINE_COMPUTE = "Acacia.Editor.Authoring.ShapeOutline.Compute";
@@ -177,6 +180,8 @@ internal static class EditorRoutes
     internal const string AUTHORING_GRAPH_DISCONNECT_EDGE = "Acacia.Editor.Authoring.Graph.DisconnectEdge";
     internal const string AUTHORING_GRAPH_SET_NODE_PROPERTY = "Acacia.Editor.Authoring.Graph.SetNodeProperty";
     internal const string AUTHORING_GRAPH_SET_VIEWPORT = "Acacia.Editor.Authoring.Graph.SetViewport";
+    internal const string AUTHORING_GRAPH_FIND_DOCUMENT = "Acacia.Editor.Authoring.Graph.FindDocument";
+    internal const string AUTHORING_GRAPH_REVEAL_NODE = "Acacia.Editor.Authoring.Graph.RevealNode";
     internal const string AUTHORING_GRAPH_FRAME_SELECTION = "Acacia.Editor.Authoring.Graph.FrameSelection";
     internal const string SESSION_JOBS_ENQUEUE_IMPORT_ASSET = "Acacia.Editor.Session.Jobs.EnqueueImportAsset";
     internal const string SESSION_JOBS_RUN_NEXT = "Acacia.Editor.Session.Jobs.RunNext";

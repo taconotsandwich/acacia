@@ -3,9 +3,10 @@
 
 use std::collections::HashSet;
 
-use acacia_graph::{GraphDocument, GraphFragment};
+use acacia_graph::{GRAPH_SOURCE_TYPE, GraphDocument, GraphFragment, GraphId};
 
 use super::*;
+use crate::session::EditorCommandStatus;
 
 impl EditorSession {
     /// Whether `node` holds a nested region to enter: its kind is a parent the
@@ -65,6 +66,85 @@ impl EditorSession {
             );
         };
         self.stand_in_graph_region(path)
+    }
+
+    /// Show `node` of the document `graph`: open the asset holding that document
+    /// when another Graph is open, stand the view in the region holding the node,
+    /// then select and frame it.
+    pub fn reveal_graph_node(&mut self, graph: &str, node: &str) -> EditorCommandResult {
+        let (Ok(graph_id), Ok(node_id)) = (graph.parse::<GraphId>(), node.parse::<NodeId>()) else {
+            return self.report_graph_error(
+                "Graph navigation failed",
+                GraphAuthoringError::InvalidElementId(format!("{graph} / {node}")),
+            );
+        };
+        let open = self
+            .graph
+            .session
+            .as_ref()
+            .is_some_and(|session| session.source().graph().id == graph_id);
+        if !open {
+            let Some((asset, _)) = self.graph_document_held(graph_id) else {
+                return self.report_graph_error(
+                    "Graph navigation failed",
+                    GraphAuthoringError::InvalidEdit(format!(
+                        "no Graph asset of this project holds document {graph_id}"
+                    )),
+                );
+            };
+            let opened = self.open_graph_asset(&asset);
+            if opened.status == EditorCommandStatus::Failed {
+                return opened;
+            }
+        }
+        let region = self.graph.session.as_ref().and_then(|session| {
+            let document = session.source().graph();
+            let mut parent = document.node(node_id)?.parent;
+            let mut region = Vec::new();
+            while let Some(id) = parent {
+                region.push(id);
+                parent = document.node(id).and_then(|node| node.parent);
+            }
+            region.reverse();
+            Some(region)
+        });
+        let Some(region) = region else {
+            return self.report_graph_error(
+                "Graph navigation failed",
+                GraphAuthoringError::InvalidElementId(node.to_string()),
+            );
+        };
+        self.stand_in_graph_region(region);
+        let selected = self.select_graph_element_by_id("node", node, false);
+        if selected.status == EditorCommandStatus::Failed {
+            return selected;
+        }
+        self.frame_graph_selection()
+    }
+
+    /// The asset holding the document `graph` and the document as saved, leaving
+    /// the open Graph as it is.
+    pub fn find_graph_document(
+        &self,
+        graph: &str,
+    ) -> Result<Option<(String, GraphDocument)>, GraphAuthoringError> {
+        let id = graph
+            .parse::<GraphId>()
+            .map_err(|_| GraphAuthoringError::InvalidElementId(graph.to_string()))?;
+        Ok(self.graph_document_held(id))
+    }
+
+    fn graph_document_held(&self, graph: GraphId) -> Option<(String, GraphDocument)> {
+        self.workspace
+            .state
+            .assets()
+            .iter()
+            .filter(|asset| asset.data_type_name.as_deref() == Some(GRAPH_SOURCE_TYPE))
+            .find_map(|asset| {
+                let (_, _, source) =
+                    project::open_graph_asset_source(&self.workspace.state, &asset.id).ok()?;
+                (source.graph().id == graph).then(|| (asset.id.clone(), source.into_graph()))
+            })
     }
 
     fn stand_in_graph_region(&mut self, region: Vec<NodeId>) -> EditorCommandResult {

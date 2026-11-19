@@ -4,14 +4,32 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+graph-authoring = [
+    "acacia-binary/authoring",
+    "dep:acacia-binary",
+    "dep:acacia-graph",
+    "dep:base64",
+    "dep:serde",
+    "dep:serde_json",
+]
+# The records a running brain reports, for a provider and a panel to share.
+inspection = ["dep:serde"]
+
 [dependencies]
 acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-graph = { path = "../acacia-graph", optional = true }
+base64 = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 
 [dev-dependencies]
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["managed"] }
+tempfile.workspace = true
 
 [lints]
 workspace = true

@@ -124,19 +124,23 @@ pub struct FfiAudioCone {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
+    pub execution: u64,
+    pub outcome_value: u64,
     pub leaf_index: u32,
     pub region_index: u32,
     pub from_state: i32,
     pub to_state: u32,
     pub priority: i32,
+    pub outcome_kind: u32,
+    pub delta_time: f32,
     pub kind: u8,
     pub status: u8,
     pub leaf_kind: u8,
     pub just_entered: u8,
     pub forced: u8,
+    pub cause: u8,
+    pub exit_action: u8,
     pub reserved0: u8,
-    pub reserved1: u8,
-    pub reserved2: u8,
 }
 
 #[repr(C)]
@@ -145,14 +149,18 @@ pub struct FfiBehaviorState {
     pub graph_revision: u64,
     pub current_state: i32,
     pub previous_state: i32,
+    pub tick_interval: u32,
+    pub tick_phase: u32,
+    pub rejected_ticks: u32,
+    pub dropped_feedback: u32,
     pub status: u8,
+    pub paused: u8,
+    pub phase: u8,
+    pub clock: u8,
+    pub pause_policy: u8,
     pub reserved0: u8,
     pub reserved1: u8,
     pub reserved2: u8,
-    pub reserved3: u8,
-    pub reserved4: u8,
-    pub reserved5: u8,
-    pub reserved6: u8,
 }
 
 #[repr(C)]

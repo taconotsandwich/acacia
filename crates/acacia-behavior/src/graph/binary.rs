@@ -1,15 +1,30 @@
-use crate::{AbortPolicy, BtNodeKind, LayerStatus, ParallelPolicy, RegionKind};
+use crate::{AbortPolicy, BtNodeKind, LayerStatus, ParallelPolicy, RegionKind, RootCompletion};
 
 use super::GraphError;
 
-const MAGIC: &[u8; 4] = b"ACBG";
-const BEHAVIOR_GRAPH_V1: u16 = 1;
-const MAX_BT_DEPTH: usize = 1024;
+pub(super) const MAGIC: &[u8; 4] = b"ACBG";
+pub(super) const BEHAVIOR_GRAPH_V2: u16 = 2;
+pub(super) const MAX_BT_DEPTH: usize = 1024;
 
 pub(super) struct RawGraph {
+    pub root_completion: RootCompletion,
     pub target_brain: Option<String>,
     pub root_region: String,
     pub regions: Vec<RawRegion>,
+    pub source: Option<RawSource>,
+}
+
+/// Which authored elements a graph came from, region by region. A graph built in code has none.
+pub(super) struct RawSource {
+    pub graph: u128,
+    pub revision: u64,
+    pub regions: Vec<RawRegionSource>,
+}
+
+pub(super) struct RawRegionSource {
+    pub region: u128,
+    /// The states of a state machine in order, or the nodes of a tree in preorder.
+    pub members: Vec<u128>,
 }
 
 pub(super) struct RawRegion {
@@ -55,6 +70,7 @@ pub(super) struct RawBtNode {
     pub abort_policy: AbortPolicy,
     pub repeat_count: i32,
     pub seconds: f32,
+    pub config: Option<Vec<u8>>,
 }
 
 pub(super) fn read(bytes: &[u8]) -> Result<RawGraph, GraphError> {
@@ -63,10 +79,10 @@ pub(super) fn read(bytes: &[u8]) -> Result<RawGraph, GraphError> {
         return Err(GraphError::InvalidMagic);
     }
     let version = reader.read_u16()?;
-    if version != BEHAVIOR_GRAPH_V1 {
+    if version != BEHAVIOR_GRAPH_V2 {
         return Err(GraphError::UnsupportedVersion(version));
     }
-    let _reserved = reader.read_u16()?;
+    let root_completion = root_completion(reader.read_u16()?)?;
     let target_brain = reader.read_nullable_string()?;
     let root_region = reader.read_string()?;
     let region_count = reader.read_count("region")?;
@@ -74,14 +90,54 @@ pub(super) fn read(bytes: &[u8]) -> Result<RawGraph, GraphError> {
     for _ in 0..region_count {
         regions.push(read_region(&mut reader)?);
     }
-    if !reader.is_empty() {
-        return Err(GraphError::TrailingBytes);
-    }
+    let source = read_source(&mut reader)?;
     Ok(RawGraph {
+        root_completion,
         target_brain,
         root_region,
         regions,
+        source,
     })
+}
+
+/// The one thing that may follow the regions: a section holding the rest of the bytes exactly.
+fn read_source(reader: &mut Reader<'_>) -> Result<Option<RawSource>, GraphError> {
+    if reader.is_empty() {
+        return Ok(None);
+    }
+    let length = reader.read_u32().map_err(|_| GraphError::TrailingBytes)? as usize;
+    if length != reader.remaining() {
+        return Err(GraphError::TrailingBytes);
+    }
+    let graph = reader.read_id()?;
+    let revision = reader.read_u64()?;
+    let region_count = reader.read_count("source region")?;
+    let mut regions = Vec::with_capacity(region_count);
+    for _ in 0..region_count {
+        let region = reader.read_id()?;
+        let member_count = reader.read_count("source member")?;
+        let mut members = Vec::with_capacity(member_count);
+        for _ in 0..member_count {
+            members.push(reader.read_id()?);
+        }
+        regions.push(RawRegionSource { region, members });
+    }
+    Ok(Some(RawSource {
+        graph,
+        revision,
+        regions,
+    }))
+}
+
+fn root_completion(value: u16) -> Result<RootCompletion, GraphError> {
+    match value {
+        0 => Ok(RootCompletion::Repeat),
+        1 => Ok(RootCompletion::Finish),
+        _ => Err(GraphError::UnknownEnum(
+            "root completion",
+            u8::try_from(value).unwrap_or(u8::MAX),
+        )),
+    }
 }
 
 fn read_region(reader: &mut Reader<'_>) -> Result<RawRegion, GraphError> {
@@ -144,6 +200,7 @@ fn read_bt_node(reader: &mut Reader<'_>, depth: usize) -> Result<RawBtNode, Grap
     let abort_policy = read_abort_policy(reader.read_u8()?)?;
     let repeat_count = reader.read_i32()?;
     let seconds = reader.read_f32()?;
+    let config = reader.read_nullable_bytes()?;
     let child_count = reader.read_count("BT child")?;
     let mut children = Vec::with_capacity(child_count);
     for _ in 0..child_count {
@@ -157,6 +214,7 @@ fn read_bt_node(reader: &mut Reader<'_>, depth: usize) -> Result<RawBtNode, Grap
         abort_policy,
         repeat_count,
         seconds,
+        config,
     })
 }
 
@@ -262,6 +320,16 @@ impl<'a> Reader<'a> {
         Ok(f32::from_le_bytes(self.read_exact(4)?.try_into().unwrap()))
     }
 
+    fn read_u64(&mut self) -> Result<u64, GraphError> {
+        Ok(u64::from_le_bytes(self.read_exact(8)?.try_into().unwrap()))
+    }
+
+    fn read_id(&mut self) -> Result<u128, GraphError> {
+        Ok(u128::from_be_bytes(
+            self.read_exact(16)?.try_into().unwrap(),
+        ))
+    }
+
     fn read_count(&mut self, label: &'static str) -> Result<usize, GraphError> {
         let count = self.read_u32()? as usize;
         if count > self.remaining() {
@@ -282,6 +350,17 @@ impl<'a> Reader<'a> {
         match self.read_u8()? {
             0 => Ok(None),
             1 => self.read_string().map(Some),
+            value => Err(GraphError::InvalidPresence(value)),
+        }
+    }
+
+    fn read_nullable_bytes(&mut self) -> Result<Option<Vec<u8>>, GraphError> {
+        match self.read_u8()? {
+            0 => Ok(None),
+            1 => {
+                let length = self.read_u32()? as usize;
+                self.read_exact(length).map(|bytes| Some(bytes.to_vec()))
+            }
             value => Err(GraphError::InvalidPresence(value)),
         }
     }

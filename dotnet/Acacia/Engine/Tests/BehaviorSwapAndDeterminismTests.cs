@@ -157,7 +157,7 @@ public class BehaviorSwapAndDeterminismTests
         var b1 = new GraphBuilder();
         b1.Bt("Root", root: true).Root(Task("OldRunner"));
         var runner = new ManagedBehaviorOracle(b1.Build(), leaves);
-        runner.OnLeafAbort += aborted.Add;
+        runner.CollectAborts(aborted);
 
         runner.Tick(0.1f);
         Assert.Equal(LayerStatus.Running, runner.Status);

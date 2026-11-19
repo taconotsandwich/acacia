@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 191,
-  "registeredRouteCount": 191,
+  "describedRouteCount": 196,
+  "registeredRouteCount": 196,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -409,6 +409,71 @@ expression: value
       ],
       "requirements": [],
       "result": "no-op command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Inspection.Play.Session",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object: { session: string|null }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Inspection.Play.Inspect",
+      "arguments": [
+        {
+          "name": "session",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "domain",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "query",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object: { status: \"ok\", session, domain, frame, records: [{ entity, graph, revision, execution, sourceNode, payload }] }, or { status: \"unavailable\", reason, detail }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Inspection.Play.Command",
+      "arguments": [
+        {
+          "name": "session",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "domain",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "command",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object: { status: \"ok\", session, domain, frame, records: [{ entity, graph, revision, execution, sourceNode, payload }] }, or { status: \"unavailable\", reason, detail }",
       "surfaces": [
         "host"
       ]
@@ -3939,6 +4004,51 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { pan, zoom, selection, primary }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.FindDocument",
+      "arguments": [
+        {
+          "name": "graph",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "object: { assetId, document }, or null when no Graph asset holds the document",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.RevealNode",
+      "arguments": [
+        {
+          "name": "graph",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "node",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "graph"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "command result with a Graph snapshot value",
       "surfaces": [
         "host"
       ]

@@ -85,12 +85,12 @@ namespace Acacia.SourceGenerator
             var seenNames = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol current in SerializableOwnerHierarchy(symbol))
             {
-                foreach (ISymbol member in current.GetMembers())
+                IEnumerable<ISymbol> members = GetWovenInheritedFields(current)
+                    .Select(inherited => (ISymbol)inherited.Property)
+                    .Concat(current.GetMembers().Where(member => member is IFieldSymbol));
+                foreach (ISymbol field in members)
                 {
-                    if (member is not IFieldSymbol field)
-                        continue;
-
-                    if (field.IsStatic || field.IsConst)
+                    if (field.IsStatic || field is IFieldSymbol { IsConst: true })
                     {
                         if (TryGetReplicationPolicy(field, out _, out _))
                         {
@@ -115,9 +115,10 @@ namespace Acacia.SourceGenerator
                             location));
                         continue;
                     }
+                    ITypeSymbol fieldType = field is IPropertySymbol property ? property.Type : ((IFieldSymbol)field).Type;
                     string? netSerializable = FindNetSerializable(
                         consumer,
-                        field.Type,
+                        fieldType,
                         field.Name,
                         field.Name,
                         new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
@@ -141,7 +142,7 @@ namespace Acacia.SourceGenerator
                         .ToArray();
                     if (matchingFixed.Length == 0 && matchingDynamic.Length == 0)
                     {
-                        string reason = field.IsReadOnly
+                        string reason = field is IFieldSymbol { IsReadOnly: true }
                             ? "readonly fields are not serialized"
                             : field.DeclaredAccessibility == Accessibility.Public || GeneratorFields.HasSerializeField(field)
                                 ? "the field type is unsupported or cannot be woven"
@@ -213,7 +214,7 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
-        private static bool TryGetReplicationPolicy(IFieldSymbol field, out bool predict, out bool interpolate)
+        private static bool TryGetReplicationPolicy(ISymbol field, out bool predict, out bool interpolate)
         {
             predict = false;
             interpolate = false;
