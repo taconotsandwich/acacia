@@ -6,6 +6,7 @@ use glam::{Mat4, Vec3};
 use crate::state::{EditorState, SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView};
 
 /// The imported skeleton `id`, for what solves against it.
+#[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) fn read_imported_skeleton(
     state: &EditorState,
     target: &ImportTarget,
