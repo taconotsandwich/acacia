@@ -45,20 +45,10 @@ fn worklet_waits_for_the_producer_and_releases_its_thread_on_the_document() {
 }
 
 fn run_bridge_test(path: &std::path::Path, worker_source: &str) {
-    let output = std::process::Command::new("bun")
+    let output = std::process::Command::new("node")
         .arg(path)
         .arg(worker_source)
         .output()
-        .or_else(|error| {
-            if error.kind() == std::io::ErrorKind::NotFound {
-                std::process::Command::new("node")
-                    .arg(path)
-                    .arg(worker_source)
-                    .output()
-            } else {
-                Err(error)
-            }
-        })
         .unwrap();
     assert!(
         output.status.success(),

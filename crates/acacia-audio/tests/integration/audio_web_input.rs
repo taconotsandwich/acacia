@@ -25,9 +25,9 @@ fn web_audio_input_passes_acceptance_under_both_hosts() {
         .canonicalize()
         .unwrap();
     run(
-        Command::new("bun")
+        Command::new("node")
             .current_dir(root.join(FIXTURE))
-            .args(["test", "capture-processor.test.ts"]),
+            .args(["--test", "capture-processor.test.ts"]),
         "capture processor tests",
     );
     let chrome = chrome_for_testing().unwrap();
