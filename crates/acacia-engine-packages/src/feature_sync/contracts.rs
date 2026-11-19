@@ -5,10 +5,10 @@ use std::{
 
 use crate::features::package_requires_for_context;
 use crate::{
-    CargoFeatureContext, EnginePackageSpec, catalog, catalog_hash, editor_build_profile_root,
-    editor_cargo_features_for_packages, generated_cargo_features_for_context,
-    list_editor_build_profiles, managed_engine_package_define, managed_engine_package_defines,
-    package_spec,
+    CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageSpec, catalog, catalog_hash,
+    editor_build_profile_root, editor_cargo_features_for_packages,
+    generated_cargo_features_for_context, list_editor_build_profiles,
+    managed_engine_package_define, managed_engine_package_defines, package_spec,
 };
 
 use super::cargo_manifest::{
@@ -327,6 +327,22 @@ pub(super) fn crate_ownership_map() -> BTreeMap<&'static str, Vec<&'static str>>
     owners
 }
 
+/// Widen `reach` for an editor crate. An editor crate links only into the
+/// editor app, which exists only with the editor package, so that package and
+/// its requirements are always there beside it: what they own is within its
+/// reach. Another package's crates stay out of reach; an editor crate takes
+/// those through a feature that package forwards to it, the way
+/// `acacia-graph-editor?/animation3d` does.
+fn extend_reach_of_editor_crate(crate_name: &str, reach: &mut BTreeSet<&'static str>) {
+    if catalog()
+        .iter()
+        .any(|spec| spec.editor_crates.contains(&crate_name))
+    {
+        reach.insert(EDITOR_CORE_PACKAGE);
+        reach.extend(package_dependency_closure(EDITOR_CORE_PACKAGE));
+    }
+}
+
 /// True if `dependency` is legal for an activator whose reachable closure is
 /// `allowed`: either `dependency` already names something in the closure
 /// (a package id, including the activator itself when the caller inserts
@@ -349,9 +365,10 @@ pub(super) fn engine_dependency_reachable(
 
 /// A non-optional first-party dependency edge is legal iff some package
 /// that owns the source crate also reaches (via `requires`, or by being) a
-/// package that owns the target crate. Optional dependencies are the
-/// sanctioned weak-edge pattern this catalog uses throughout (an
-/// `acacia-X?/feat` forward activates them only when another package
+/// package that owns the target crate, the editor package's reach included
+/// for an editor crate (see [`extend_reach_of_editor_crate`]). Optional
+/// dependencies are the sanctioned weak-edge pattern this catalog uses
+/// throughout (an `acacia-X?/feat` forward activates them only when another package
 /// selection has already turned the crate on, e.g. commits
 /// `29d77a1a`/`ad4b3167`/`a5048276`); that activation path is policed
 /// separately by the engine-dependency-model contract's feature-activation
@@ -376,6 +393,7 @@ pub(super) fn crate_ownership_mismatches(
         let legal = owning_packages.iter().any(|&owner_source| {
             let mut closure = package_dependency_closure(owner_source);
             closure.insert(owner_source);
+            extend_reach_of_editor_crate(crate_name, &mut closure);
             target_owners
                 .iter()
                 .any(|owner_target| closure.contains(owner_target))

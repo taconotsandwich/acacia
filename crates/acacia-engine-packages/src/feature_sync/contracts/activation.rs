@@ -3,10 +3,11 @@ use super::*;
 /// How a generated feature entry activates a non-package crate.
 ///
 /// A `dep:` entry activates the whole crate, so its unconditional
-/// dependencies are attributed to the activating package — plus the default
-/// feature closure, unless the consumer declares the dependency with
-/// `default-features = false`. A `crate/feature` forward attributes only the
-/// forwarded feature's activations; consumer crates named in forwards (for
+/// dependencies and the features it enables on them are attributed to the
+/// activating package — plus the default feature closure, unless the
+/// consumer declares the dependency with `default-features = false`. A
+/// `crate/feature` forward attributes only the forwarded feature's
+/// activations; consumer crates named in forwards (for
 /// example `acacia-script-cs/acacia-physics2d`) carry large unconditional
 /// dependency sets that are compiled regardless of package selection, so
 /// attributing those to the forwarding package would only produce noise.
@@ -87,13 +88,14 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
                     };
                     let mut entry_allowed = allowed.clone();
                     let manifest = read_cargo_manifest_info_optional_features(target_manifest)?;
+                    let actual_crate = target_crate_name(target_manifest)?;
+                    extend_reach_of_editor_crate(&actual_crate, &mut entry_allowed);
                     let mut baseline_features = BTreeSet::new();
                     if weak {
                         // A weak forward fires only when the target package is
                         // already active. Include that package's own closure,
                         // but still inspect the forwarded feature for edges
                         // outside both the activator and target packages.
-                        let actual_crate = target_crate_name(target_manifest)?;
                         if let Some(target_packages) = owners.get(actual_crate.as_str()) {
                             let target_context = if forwarded_feature == Some("ffi") {
                                 CargoFeatureContext::ScriptingFfi
@@ -121,7 +123,7 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
                             }
                         }
                     }
-                    let dependencies = match forwarded_feature.filter(|_| weak) {
+                    let mut dependencies = match forwarded_feature.filter(|_| weak) {
                         Some(feature) => incremental_feature_dependencies(
                             &manifest,
                             package_ids,
@@ -130,6 +132,9 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
                         ),
                         None => activated_engine_dependencies(&manifest, package_ids, activation),
                     };
+                    if forwarded_feature.is_none() {
+                        dependencies.extend(edge_feature_dependencies(&manifest, package_ids)?);
+                    }
                     for dependency in dependencies {
                         if engine_dependency_reachable(&dependency, &entry_allowed, &owners) {
                             continue;
@@ -241,6 +246,53 @@ pub(in crate::feature_sync) fn activated_engine_dependencies(
         }
     }
     activated
+}
+
+/// What a crate activated whole switches on in the crates it depends on.
+fn edge_feature_dependencies(
+    manifest: &CargoManifestInfo,
+    package_ids: &BTreeSet<&'static str>,
+) -> Result<BTreeSet<String>, String> {
+    let mut targets = BTreeMap::new();
+    for info in manifest.dependencies.values().filter(|info| !info.optional) {
+        if let Some(path) = &info.path {
+            targets.insert(
+                path.clone(),
+                read_cargo_manifest_info_optional_features(path)?,
+            );
+        }
+    }
+    Ok(edge_feature_engine_dependencies(
+        manifest,
+        &targets,
+        package_ids,
+    ))
+}
+
+/// The engine dependencies the features on `manifest`'s unconditional edges
+/// activate in `targets`, the manifests those edges name: each edge's
+/// `features`, and the target's defaults unless the edge turns them off. An
+/// edge that asks for another package's feature brings that package in as
+/// surely as a dependency on it would, the way an editor crate asking
+/// `acacia-editor` for `editor-package-acacia-timeline` builds the timeline
+/// into every editor that has the crate.
+fn edge_feature_engine_dependencies(
+    manifest: &CargoManifestInfo,
+    targets: &BTreeMap<PathBuf, CargoManifestInfo>,
+    package_ids: &BTreeSet<&'static str>,
+) -> BTreeSet<String> {
+    let mut entries = BTreeSet::new();
+    for info in manifest.dependencies.values().filter(|info| !info.optional) {
+        let Some(target) = info.path.as_ref().and_then(|path| targets.get(path)) else {
+            continue;
+        };
+        let defaults = info.default_features.then_some("default");
+        let mut seen = BTreeSet::new();
+        for feature in info.features.iter().map(String::as_str).chain(defaults) {
+            collect_feature_entries(feature, target, &mut seen, &mut entries);
+        }
+    }
+    engine_dependencies_from_entries(entries.iter().map(String::as_str), package_ids)
 }
 
 pub(super) fn collect_default_activated_engine_dependencies(
