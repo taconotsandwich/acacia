@@ -10,6 +10,12 @@ acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-gpu = { path = "../acacia-gpu" }
 
+# The Vulkan AV1 probe asks the decoder its steps run, which builds where the
+# native Vulkan backend does.
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+acacia-video = { path = "../acacia-video", default-features = false }
+acacia-video-vulkan = { path = "../acacia-video-vulkan" }
+
 [dev-dependencies]
 acacia-paths = { path = "../acacia-paths" }
 serde_json.workspace = true

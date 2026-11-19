@@ -841,6 +841,8 @@ dependencies = [
  "acacia-dev-support",
  "acacia-gpu",
  "acacia-paths",
+ "acacia-video",
+ "acacia-video-vulkan",
  "serde_json",
  "tempfile",
  "wait-timeout",

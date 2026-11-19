@@ -5,7 +5,7 @@ fn args(values: &[&str]) -> Vec<String> {
 }
 
 fn usage() -> String {
-    "usage: acacia-dev-probe <gpu-adapter|av1-video-decode-queue|apple-hardware-av1-decoder|\
+    "usage: acacia-dev-probe <gpu-adapter|vulkan-av1-decoder|apple-hardware-av1-decoder|\
      audio-output-device|linux-network-isolation|packed-player-host|ios-device|windows-device|\
      linux-kde-gui|macos-gui|chrome-for-testing|qemu|oci-engine|kind|kubectl>"
         .to_owned()
@@ -343,29 +343,63 @@ fn network_isolation_probe_failure_is_unavailable() {
     assert!(reason.contains("injected netem denial"));
 }
 
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 #[test]
-fn av1_video_decode_queue_capability_is_ready_when_the_selected_adapter_reports_it() {
+fn vulkan_av1_decoder_capability_is_ready_when_the_decoder_accepts_the_adapter() {
     assert_eq!(
-        classify_av1_video_decode_queue(Ok(Some(true))),
+        classify_vulkan_av1_decoder(Ok(Ok(()))),
         CapabilityPreflight::Ready
     );
 }
 
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 #[test]
-fn av1_video_decode_queue_capability_is_unavailable_when_absent_or_unsurfaced() {
-    for support in [Some(false), None] {
-        let CapabilityPreflight::Unavailable(reason) = classify_av1_video_decode_queue(Ok(support))
-        else {
-            panic!("an absent AV1 video decode queue must be unavailable");
-        };
+fn vulkan_av1_decoder_capability_is_unavailable_with_the_decoders_device_reason() {
+    let CapabilityPreflight::Unavailable(reason) = classify_vulkan_av1_decoder(Ok(Err(
+        acacia_video::Unsupported::NoDeviceSupport("injected decode-only queue family".to_owned()),
+    ))) else {
+        panic!("a device the decoder declines must be unavailable");
+    };
+    assert!(
+        reason.starts_with("required vulkan-av1-decoder capability is unavailable: "),
+        "{reason}"
+    );
+    assert!(
+        reason.contains("injected decode-only queue family"),
+        "{reason}"
+    );
 
-        assert!(reason.contains("av1-video-decode-queue"));
-        assert!(reason.contains(if support.is_some() {
-            "exposes no AV1"
-        } else {
-            "does not surface video decode profiles"
-        }));
-    }
+    let failure = GpuProbeFailure::new(
+        GpuProbeFailureClass::AdapterUnavailable,
+        "injected missing adapter",
+    );
+    let CapabilityPreflight::Unavailable(reason) = classify_vulkan_av1_decoder(Err(failure)) else {
+        panic!("adapter absence must be unavailable");
+    };
+    assert!(reason.contains("class=adapter-unavailable"), "{reason}");
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[test]
+fn vulkan_av1_decoder_preflight_fails_when_the_probe_asks_wrongly_or_the_adapter_breaks() {
+    let CapabilityPreflight::Failed(reason) = classify_vulkan_av1_decoder(Ok(Err(
+        acacia_video::Unsupported::Codec(acacia_video::VideoCodec::Vp9),
+    ))) else {
+        panic!("a request the decoder refuses for its codec is the probe's defect");
+    };
+    assert!(
+        reason.starts_with("vulkan-av1-decoder capability preflight failed: "),
+        "{reason}"
+    );
+
+    let failure = GpuProbeFailure::new(
+        GpuProbeFailureClass::DeviceRequestFailed,
+        "injected device defect",
+    );
+    let CapabilityPreflight::Failed(reason) = classify_vulkan_av1_decoder(Err(failure)) else {
+        panic!("a device request defect must fail");
+    };
+    assert!(reason.contains("injected device defect"), "{reason}");
 }
 
 #[test]

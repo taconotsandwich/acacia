@@ -7,7 +7,7 @@ use std::{
 };
 
 use acacia_gpu::{
-    DeviceClass, GpuDevice, GpuError, SoftwareAdapterPolicy, VideoDecodeProfile,
+    DeviceClass, GpuDevice, GpuError, GraphicsConfig, SoftwareAdapterPolicy,
     test_helpers::{GpuProbeFailure, GpuProbeFailureClass},
 };
 
@@ -66,7 +66,7 @@ enum CapabilityPreflight {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ProbeKind {
     GpuAdapter,
-    Av1VideoDecodeQueue,
+    VulkanAv1Decoder,
     AppleHardwareAv1Decoder,
     AudioOutputDevice,
     LinuxNetworkIsolation,
@@ -85,7 +85,7 @@ enum ProbeKind {
 impl ProbeKind {
     const ALL: [Self; 15] = [
         Self::GpuAdapter,
-        Self::Av1VideoDecodeQueue,
+        Self::VulkanAv1Decoder,
         Self::AppleHardwareAv1Decoder,
         Self::AudioOutputDevice,
         Self::LinuxNetworkIsolation,
@@ -104,7 +104,7 @@ impl ProbeKind {
     const fn name(self) -> &'static str {
         match self {
             Self::GpuAdapter => "gpu-adapter",
-            Self::Av1VideoDecodeQueue => "av1-video-decode-queue",
+            Self::VulkanAv1Decoder => "vulkan-av1-decoder",
             Self::AppleHardwareAv1Decoder => "apple-hardware-av1-decoder",
             Self::AudioOutputDevice => "audio-output-device",
             Self::LinuxNetworkIsolation => "linux-network-isolation",
@@ -127,23 +127,10 @@ impl ProbeKind {
         let adapter = std::env::var(GPU_ADAPTER_ENV).ok();
         let adapter = adapter.as_deref();
         match self {
-            Self::GpuAdapter => classify_gpu_adapter(cached_gpu_device(adapter).map(|device| {
-                // The probe's output lands in the step log, so a GPU step's
-                // failure names the adapter it ran on.
-                let info = device.adapter_info();
-                eprintln!(
-                    "{}",
-                    gpu_adapter_line(
-                        &device.backend().name,
-                        &info.name,
-                        info.driver.as_deref(),
-                        info.device_class
-                    )
-                );
-            })),
-            Self::Av1VideoDecodeQueue => {
-                classify_av1_video_decode_queue(av1_video_decode_support(adapter))
-            }
+            Self::GpuAdapter => classify_gpu_adapter(
+                cached_gpu_device(adapter).map(|device| report_adapter(&device)),
+            ),
+            Self::VulkanAv1Decoder => vulkan_av1_decoder_preflight(adapter),
             Self::AppleHardwareAv1Decoder => {
                 classify_apple_av1_hardware_decoder(probe_apple_av1_hardware_decoder())
             }
@@ -240,13 +227,13 @@ fn preflight_target_device(
 fn cached_gpu_device(adapter: Option<&str>) -> Result<GpuDevice, GpuProbeFailure> {
     match adapter {
         Some("hardware") => HARDWARE_GPU_DEVICE_PREFLIGHT
-            .get_or_init(|| probe_gpu_adapter("hardware"))
+            .get_or_init(|| probe_gpu_adapter("hardware", GraphicsConfig::default()))
             .clone(),
         Some("software") => SOFTWARE_GPU_DEVICE_PREFLIGHT
-            .get_or_init(|| probe_gpu_adapter("software"))
+            .get_or_init(|| probe_gpu_adapter("software", GraphicsConfig::default()))
             .clone(),
         Some("any") => ANY_GPU_DEVICE_PREFLIGHT
-            .get_or_init(|| probe_gpu_adapter("any"))
+            .get_or_init(|| probe_gpu_adapter("any", GraphicsConfig::default()))
             .clone(),
         _ => Err(GpuProbeFailure::new(
             GpuProbeFailureClass::InitializationFailed,
@@ -255,12 +242,56 @@ fn cached_gpu_device(adapter: Option<&str>) -> Result<GpuDevice, GpuProbeFailure
     }
 }
 
-fn av1_video_decode_support(adapter: Option<&str>) -> Result<Option<bool>, GpuProbeFailure> {
-    cached_gpu_device(adapter).and_then(|device| {
-        device
-            .video_decode_profile_support(VideoDecodeProfile::Av1Main8Bit420)
-            .map_err(GpuProbeFailure::from)
-    })
+/// Prints the adapter a device opened on. The probe's output lands in the
+/// step log, so a GPU step's failure names the adapter it ran on.
+fn report_adapter(device: &GpuDevice) {
+    let info = device.adapter_info();
+    eprintln!(
+        "{}",
+        gpu_adapter_line(
+            &device.backend().name,
+            &info.name,
+            info.driver.as_deref(),
+            info.device_class
+        )
+    );
+}
+
+/// The Vulkan AV1 decoder's answer for the adapter the step's tests open: the
+/// native Vulkan backend's device, which the decoder borrows.
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+fn vulkan_av1_decoder_preflight(adapter: Option<&str>) -> CapabilityPreflight {
+    use acacia_video::{DecodeBackend, DecodeRequest, VideoCodec, VideoContainer};
+
+    let Some(adapter @ ("hardware" | "software" | "any")) = adapter else {
+        return classify_vulkan_av1_decoder(Err(GpuProbeFailure::new(
+            GpuProbeFailureClass::InitializationFailed,
+            "required GPU step has no valid adapter policy",
+        )));
+    };
+    let config = GraphicsConfig {
+        backend: acacia_gpu::GraphicsBackendPreference::Native,
+        ..GraphicsConfig::default()
+    };
+    classify_vulkan_av1_decoder(probe_gpu_adapter(adapter, config).map(|device| {
+        report_adapter(&device);
+        // Unknown dimensions ask about the device alone, not a clip's size.
+        acacia_video_vulkan::VulkanBackend::new(&device).probe(&DecodeRequest::new(
+            VideoCodec::Av1,
+            VideoContainer::WebM,
+            0,
+            0,
+        ))
+    }))
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+fn vulkan_av1_decoder_preflight(_adapter: Option<&str>) -> CapabilityPreflight {
+    CapabilityPreflight::Unavailable(
+        "required vulkan-av1-decoder capability is unavailable: the Vulkan AV1 decoder builds \
+         for Linux and Windows only"
+            .to_string(),
+    )
 }
 
 fn cached_network_isolation_probe() -> Result<(), String> {
@@ -352,8 +383,10 @@ fn packed_player_host_preflight_for(current_host: Option<&str>) -> CapabilityPre
     }
 }
 
-fn probe_gpu_adapter(adapter: &'static str) -> Result<GpuDevice, GpuProbeFailure> {
-    let mut config = acacia_gpu::GraphicsConfig::default();
+fn probe_gpu_adapter(
+    adapter: &str,
+    mut config: GraphicsConfig,
+) -> Result<GpuDevice, GpuProbeFailure> {
     let expected = match adapter {
         "hardware" => SoftwareAdapterPolicy::Forbid,
         "software" => SoftwareAdapterPolicy::Require,
@@ -376,29 +409,32 @@ fn probe_gpu_adapter(adapter: &'static str) -> Result<GpuDevice, GpuProbeFailure
         .map_err(GpuProbeFailure::from)
 }
 
-fn classify_av1_video_decode_queue(
-    result: Result<Option<bool>, GpuProbeFailure>,
+/// A device the decoder declines leaves the capability unavailable. Any other
+/// refusal of the probe's AV1 request is the probe asking wrongly.
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+fn classify_vulkan_av1_decoder(
+    result: Result<Result<(), acacia_video::Unsupported>, GpuProbeFailure>,
 ) -> CapabilityPreflight {
     match result {
-        Ok(Some(true)) => CapabilityPreflight::Ready,
-        Ok(Some(false)) => CapabilityPreflight::Unavailable(
-            "required av1-video-decode-queue capability is unavailable: the selected adapter \
-             exposes no AV1 Main 8-bit 4:2:0 decode queue"
-                .to_string(),
-        ),
-        Ok(None) => CapabilityPreflight::Unavailable(
-            "required av1-video-decode-queue capability is unavailable: the selected GPU \
-             backend does not surface video decode profiles"
-                .to_string(),
-        ),
+        Ok(Ok(())) => CapabilityPreflight::Ready,
+        Ok(Err(acacia_video::Unsupported::NoDeviceSupport(reason))) => {
+            CapabilityPreflight::Unavailable(format!(
+                "required vulkan-av1-decoder capability is unavailable: the Vulkan AV1 decoder \
+                 declined the adapter: {reason}"
+            ))
+        }
+        Ok(Err(other)) => CapabilityPreflight::Failed(format!(
+            "vulkan-av1-decoder capability preflight failed: the Vulkan AV1 decoder refused the \
+             probe's AV1 Main 8-bit 4:2:0 request: {other}"
+        )),
         Err(failure) if failure.class == GpuProbeFailureClass::AdapterUnavailable => {
             CapabilityPreflight::Unavailable(format!(
-                "required av1-video-decode-queue capability is unavailable: {}",
+                "required vulkan-av1-decoder capability is unavailable: {}",
                 gpu_failure_detail(&failure)
             ))
         }
         Err(failure) => CapabilityPreflight::Failed(format!(
-            "av1-video-decode-queue capability preflight failed: {}",
+            "vulkan-av1-decoder capability preflight failed: {}",
             gpu_failure_detail(&failure)
         )),
     }

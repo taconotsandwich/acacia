@@ -21,10 +21,10 @@ gpu-adapter-software:
 gpu-adapter-any:
     @cargo run -p acacia-dev-probe -- gpu-adapter
 
-# Ready when the hardware GPU adapter has an AV1 decode queue.
+# Ready when the Vulkan AV1 decoder accepts the hardware GPU adapter.
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
-av1-video-decode-queue:
-    @cargo run -p acacia-dev-probe -- av1-video-decode-queue
+vulkan-av1-decoder:
+    @cargo run -p acacia-dev-probe -- vulkan-av1-decoder
 
 # Ready when VideoToolbox reports a hardware AV1 decoder.
 apple-hardware-av1-decoder:
