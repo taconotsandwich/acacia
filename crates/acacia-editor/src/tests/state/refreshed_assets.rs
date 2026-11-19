@@ -55,7 +55,7 @@ fn a_build_that_replaces_no_row_keeps_every_step() {
         .collect::<Vec<_>>();
     assert_eq!(steps.len(), 3);
 
-    state.set_rebuilt_assets(state.assets.to_vec(), false);
+    state.set_refreshed_assets(state.assets.to_vec(), false);
 
     assert_eq!(undo_steps(&state), steps);
     state.undo();
@@ -67,7 +67,7 @@ fn a_build_that_replaces_no_row_keeps_every_step() {
 fn a_replaced_row_drops_the_asset_steps_and_keeps_the_world_steps() {
     let (mut state, root) = edited_state();
 
-    state.set_rebuilt_assets(rows_with_b_rebuilt(&state), false);
+    state.set_refreshed_assets(rows_with_b_rebuilt(&state), false);
 
     assert_eq!(undo_steps(&state).len(), 2, "{:?}", undo_steps(&state));
     let name = |state: &EditorState| {
@@ -84,10 +84,10 @@ fn a_replaced_row_drops_the_asset_steps_and_keeps_the_world_steps() {
 }
 
 #[test]
-fn a_new_import_generation_drops_the_asset_steps() {
+fn stranded_file_replays_drop_the_asset_steps() {
     let (mut state, _) = edited_state();
 
-    state.set_rebuilt_assets(state.assets.to_vec(), true);
+    state.set_refreshed_assets(state.assets.to_vec(), true);
 
     assert_eq!(undo_steps(&state).len(), 2);
     assert!(
@@ -106,7 +106,7 @@ fn a_replaced_row_drops_an_undone_asset_step_from_redo() {
     state.undo().unwrap();
     assert_eq!(state.history.redo_stack.len(), 2);
 
-    state.set_rebuilt_assets(rows_with_b_rebuilt(&state), false);
+    state.set_refreshed_assets(rows_with_b_rebuilt(&state), false);
 
     assert_eq!(state.history.redo_stack.len(), 1);
     assert!(matches!(
@@ -144,12 +144,12 @@ fn a_tag_rename_goes_only_once_a_source_it_read_changed() {
         sources_after: sources,
     });
 
-    state.set_rebuilt_assets(rows_with_b_rebuilt(&state), false);
+    state.set_refreshed_assets(rows_with_b_rebuilt(&state), false);
     assert_eq!(undo_steps(&state), ["Rename tag"]);
 
     let mut rows = state.assets.to_vec();
     rows[0] = rows[0].clone().with_import_action_sha256("rebuilt");
-    state.set_rebuilt_assets(rows, false);
+    state.set_refreshed_assets(rows, false);
     assert!(undo_steps(&state).is_empty());
 }
 
@@ -162,7 +162,7 @@ fn a_replaced_row_drops_every_edit_an_open_scope_holds_with_an_asset_step() {
 
     let mut rows = state.assets.to_vec();
     rows[0] = rows[0].clone().with_import_action_sha256("rebuilt");
-    state.set_rebuilt_assets(rows, false);
+    state.set_refreshed_assets(rows, false);
     state.end_operation_scope(scope).unwrap();
 
     assert_eq!(undo_steps(&state).len(), 2, "{:?}", undo_steps(&state));

@@ -118,11 +118,11 @@ fn downstream_sources(index: &BTreeMap<String, Vec<String>>, source: &str) -> Ve
 ///
 /// Mirrors the manual-import completion tail ([`import_project_asset_with_options`]
 /// / [`reimport_project_asset`]): reload the project import store, refresh the editor's
-/// in-memory asset list, and log to the console — but applies the new list
-/// through [`EditorState::set_assets_preserving_history`] instead of
-/// [`EditorState::set_assets`], so the user's undo stack survives. Manual,
-/// user-invoked imports keep clearing history (today's accepted behavior); only
-/// this background path preserves it.
+/// in-memory asset list, and log to the console. A manual, user-invoked import
+/// ends the undo history; this one keeps every step it leaves valid. It
+/// published a new import generation, so the recorded asset file operations
+/// that replay from `asset_replays_from` are stranded unless that is still the
+/// project's generation.
 ///
 /// The store reload happens here on the main thread with a `Fast` scan pinned to
 /// the generation published by the worker. `outcomes` is the batch the
@@ -133,15 +133,16 @@ pub fn apply_background_import_outcome(
     state: &mut EditorState,
     outcomes: &[ImportOutcome],
     generation_sha256: &Sha256Digest,
+    asset_replays_from: Option<&Sha256Digest>,
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let store = ProjectImportStore::open_generation(&project_dir, generation_sha256)?;
-    state.set_assets_preserving_history(asset_entries_from_store(
-        service,
-        &project_dir,
-        &store,
-        AssetLifecycleScan::Fast,
-    )?);
+    let assets = asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?;
+    let generation = super::import_generation(&project_dir)?;
+    state.set_refreshed_assets(
+        assets,
+        super::asset_replays_stranded(generation.as_ref(), asset_replays_from),
+    );
     state.clear_asset_import_diagnostics_for_outcomes(outcomes);
     match outcomes {
         [] => {}

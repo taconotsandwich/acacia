@@ -189,7 +189,7 @@ fn import_project_asset_uses_registry_catalog_owner() {
 }
 
 #[test]
-fn apply_background_import_outcome_loads_exact_generation_and_preserves_undo_history() {
+fn apply_background_import_outcome_loads_exact_generation_and_keeps_the_steps_it_leaves_valid() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -249,22 +249,26 @@ fn apply_background_import_outcome_loads_exact_generation_and_preserves_undo_his
     ));
     state.set_assets_dirty(edited);
     assert!(state.snapshot().can_undo, "the asset edit is undoable");
+    state.create_node();
+    let nodes = state.snapshot().nodes.len();
 
     // A delayed shell tick applies generation one after generation two already
     // became HEAD. The list is refreshed from generation one's registry (the
-    // second asset and phantom are gone) but the undo history survives.
+    // second asset and phantom are gone); the node edit survives, the asset
+    // edit, which would put back the replaced rows, does not.
     apply_background_import_outcome(
         &service,
         &mut state,
         std::slice::from_ref(&outcome),
         &generation_one,
+        None,
     )
     .unwrap();
 
     let snapshot = state.snapshot();
     assert!(
         snapshot.can_undo,
-        "background import must preserve the undo history"
+        "background import must keep the node edit"
     );
     assert!(
         !snapshot.assets.iter().any(|asset| asset.id == "phantom"),
@@ -294,6 +298,12 @@ fn apply_background_import_outcome_loads_exact_generation_and_preserves_undo_his
             .iter()
             .any(|entry| entry.source == "assets" && entry.message.contains("in the background")),
         "the background import logs a console entry"
+    );
+    state.undo().unwrap();
+    assert_eq!(state.snapshot().nodes.len(), nodes - 1);
+    assert!(
+        !state.snapshot().can_undo,
+        "the asset edit would restore rows the import replaced"
     );
 }
 

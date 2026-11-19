@@ -2,17 +2,18 @@ use std::collections::{HashMap, HashSet};
 
 use super::command_state::{CommandHistory, EditorCommand};
 use super::{AssetEntry, EditorState};
+use crate::EditorTransactionId;
 
-/// What a script build replaced when it re-derived the asset rows: the paths
-/// of the rows it added, removed or rewrote, and whether it published a new
-/// import generation.
+/// What an asset refresh the user did not make replaced: the paths of the
+/// rows it added, removed or rewrote, and whether the recorded asset file
+/// operations can still replay from the project's import generation.
 struct AssetRefresh {
     changed_paths: HashSet<String>,
-    generation_moved: bool,
+    replays_stranded: bool,
 }
 
 impl AssetRefresh {
-    fn between(before: &[AssetEntry], after: &[AssetEntry], generation_moved: bool) -> Self {
+    fn between(before: &[AssetEntry], after: &[AssetEntry], replays_stranded: bool) -> Self {
         let (before_rows, after_rows) = (rows(before), rows(after));
         let changed_paths = before
             .iter()
@@ -26,7 +27,7 @@ impl AssetRefresh {
             .collect();
         Self {
             changed_paths,
-            generation_moved,
+            replays_stranded,
         }
     }
 }
@@ -42,13 +43,13 @@ impl EditorCommand {
     /// Whether undoing or redoing this step would put back what `refresh`
     /// replaced. An asset step restores every row and replays its file
     /// operations from the import generation it left, so a replaced row or a
-    /// new generation strands it. A tag rename restores the node asset sources
-    /// it read, so it goes once one of those sources changed. A group goes
-    /// whole, since it undoes as one step. Every other step restores state an
-    /// asset refresh does not touch.
+    /// stranded replay makes it stale. A tag rename restores the node asset
+    /// sources it read, so it goes once one of those sources changed. A group
+    /// goes whole, since it undoes as one step. Every other step restores
+    /// state an asset refresh does not touch.
     fn restores_replaced(&self, refresh: &AssetRefresh) -> bool {
         match self {
-            Self::Assets { .. } => refresh.generation_moved || !refresh.changed_paths.is_empty(),
+            Self::Assets { .. } => refresh.replays_stranded || !refresh.changed_paths.is_empty(),
             Self::TagRename {
                 sources_before,
                 sources_after,
@@ -74,30 +75,41 @@ impl CommandHistory {
     fn forget_stale(&mut self, stale: impl Fn(&EditorCommand) -> bool) {
         self.undo_stack.retain(|command| !stale(command));
         self.redo_stack.retain(|command| !stale(command));
-        if self
-            .scopes
-            .recorded_commands_mut()
-            .any(|command| stale(command))
-        {
+        if self.scopes.recorded_commands().any(&stale) {
             self.scopes.forget_recorded();
         }
     }
 }
 
 impl EditorState {
-    /// Install the asset rows a script build left. The build rewrites data
-    /// asset schemas and reimports managed importer sources without an edit of
-    /// the user's, so only the undo steps that would put back what it replaced
-    /// go; the rest of the history stays. `generation_moved` says the build
-    /// published a new import generation.
-    pub(crate) fn set_rebuilt_assets(&mut self, assets: Vec<AssetEntry>, generation_moved: bool) {
-        let refresh = AssetRefresh::between(&self.assets, &assets, generation_moved);
+    /// Install asset rows a refresh the user did not ask for produced: a
+    /// script build, a background import, a watcher rescan or a package
+    /// refresh. Only the undo steps that would put back what it replaced go;
+    /// the rest of the history stays. `replays_stranded` says the project's
+    /// import generation is no longer the one the recorded asset file
+    /// operations left, so none of them can replay.
+    pub(crate) fn set_refreshed_assets(&mut self, assets: Vec<AssetEntry>, replays_stranded: bool) {
+        let refresh = AssetRefresh::between(&self.assets, &assets, replays_stranded);
         self.history
             .forget_stale(|command| command.restores_replaced(&refresh));
-        self.set_assets_preserving_history(assets);
+        self.install_assets(assets);
+    }
+
+    /// The transactions the history can still undo or redo, with those the
+    /// open scopes recorded: the ones a recorded file operation can still
+    /// replay for.
+    pub(crate) fn history_transaction_ids(&self) -> HashSet<EditorTransactionId> {
+        let history = &self.history;
+        history
+            .undo_stack
+            .iter()
+            .chain(&history.redo_stack)
+            .chain(history.scopes.recorded_commands())
+            .flat_map(EditorCommand::transaction_ids)
+            .collect()
     }
 }
 
 #[cfg(test)]
-#[path = "../tests/state/rebuilt_assets.rs"]
+#[path = "../tests/state/refreshed_assets.rs"]
 mod tests;

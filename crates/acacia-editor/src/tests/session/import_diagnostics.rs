@@ -304,7 +304,7 @@ fn asset_import_diagnostics_replace_prune_and_reset_with_asset_lifecycle() {
             .contains("replacement failure")
     );
 
-    state.set_assets_preserving_history(vec![second.clone()]);
+    state.set_refreshed_assets(vec![second.clone()], false);
     let after_prune = state.snapshot();
     assert_eq!(after_prune.diagnostics.len(), 1);
     assert_eq!(

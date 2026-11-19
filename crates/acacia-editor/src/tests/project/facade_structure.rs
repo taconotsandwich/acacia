@@ -66,12 +66,14 @@ fn project_asset_import_uses_core_results_and_stays_split_from_facade() {
             "project facade must not own asset import token `{token}`"
         );
     }
-    let _: fn(
+    type ApplyBackgroundImport = fn(
         &acacia_import::ProjectImportService,
         &mut crate::state::EditorState,
         &[acacia_import::ImportOutcome],
         &acacia_asset::Sha256Digest,
-    ) -> Result<(), EditorProjectError> = apply_background_import_outcome;
+        Option<&acacia_asset::Sha256Digest>,
+    ) -> Result<(), EditorProjectError>;
+    let _: ApplyBackgroundImport = apply_background_import_outcome;
     assert!(
         asset_lifecycle_src.contains("use super::asset_import::ProjectImportOptions;"),
         "asset lifecycle must depend on the import module only for editor options"

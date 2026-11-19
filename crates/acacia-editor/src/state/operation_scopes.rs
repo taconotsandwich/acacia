@@ -117,6 +117,10 @@ impl OperationScopes {
         self.recorded.clear();
     }
 
+    pub(super) fn recorded_commands(&self) -> impl Iterator<Item = &EditorCommand> {
+        self.recorded.iter()
+    }
+
     pub(super) fn recorded_commands_mut(&mut self) -> impl Iterator<Item = &mut EditorCommand> {
         self.recorded.iter_mut()
     }

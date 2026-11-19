@@ -150,6 +150,7 @@ fn failed_background_import_apply_preserves_import_diagnostics() {
         &mut fixture.state,
         std::slice::from_ref(&fixture.outcome),
         &missing_generation,
+        None,
     );
 
     assert!(result.is_err());
@@ -174,6 +175,7 @@ fn successful_exact_generation_apply_clears_matching_primary_and_artifact_diagno
         &mut fixture.state,
         std::slice::from_ref(&fixture.outcome),
         &fixture.generation,
+        None,
     )
     .unwrap();
 

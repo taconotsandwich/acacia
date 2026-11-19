@@ -176,9 +176,11 @@ impl EditorSession {
                 let mut hints = vec![EditorRefreshHint::Console];
                 if let Ok(service) = self.project_import_service() {
                     let rows = self.previewed_asset_rows();
+                    let replays_from = self.workspace.asset_replays_from();
                     match project::refresh_project_assets_after_script_build(
                         &service,
                         &mut self.workspace.state,
+                        replays_from.as_ref(),
                     ) {
                         Ok(()) => {
                             self.previews_rows_changed(rows);

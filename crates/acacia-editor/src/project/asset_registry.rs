@@ -1,7 +1,7 @@
 use std::ops::Range;
 use std::path::Path;
 
-use acacia_asset::{AssetRegistry, ProjectImportStore, ProjectImportWrite};
+use acacia_asset::{AssetRegistry, ProjectImportStore, ProjectImportWrite, Sha256Digest};
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 
@@ -115,15 +115,21 @@ pub fn refresh_project_assets_with_options(
 }
 
 /// Re-read the registry for a filesystem change the watcher saw. Nobody asked
-/// for it, so it keeps the undo history as a background import does; only a
-/// refresh the user invokes ends it.
+/// for it, so the undo history loses only the steps that would put back what
+/// the rescan replaced; only a refresh the user invokes ends it. The recorded
+/// asset file operations replay from `asset_replays_from`.
 pub fn rescan_project_assets(
     service: &ProjectImportService,
     state: &mut EditorState,
+    asset_replays_from: Option<&Sha256Digest>,
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Full)?;
-    state.set_assets_preserving_history(assets);
+    let generation = import_generation(&project_dir)?;
+    state.set_refreshed_assets(
+        assets,
+        asset_replays_stranded(generation.as_ref(), asset_replays_from),
+    );
     refresh_data_asset_type_names(state, &project_dir);
     state.report_info("Asset registry refreshed.", "assets");
     Ok(())
@@ -132,25 +138,39 @@ pub fn rescan_project_assets(
 /// Refresh managed importer outputs and asset rows after a successful script
 /// build. Only managed sources are checked for reimport; a full stale scan of
 /// unrelated assets can block large projects unnecessarily. The undo history
-/// loses only the steps that would put back what the refresh replaced.
+/// loses only the steps that would put back what the refresh replaced. The
+/// recorded asset file operations replay from `asset_replays_from`.
 pub fn refresh_project_assets_after_script_build(
     service: &ProjectImportService,
     state: &mut EditorState,
+    asset_replays_from: Option<&Sha256Digest>,
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let generation = import_generation(&project_dir)?;
     super::managed_importers::refresh_managed_importers(service, &project_dir)?;
     let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Fast)?;
-    let generation_moved = import_generation(&project_dir)? != generation;
-    state.set_rebuilt_assets(assets, generation_moved);
+    let generation = import_generation(&project_dir)?;
+    state.set_refreshed_assets(
+        assets,
+        asset_replays_stranded(generation.as_ref(), asset_replays_from),
+    );
     refresh_data_asset_type_names(state, &project_dir);
     Ok(())
 }
 
+/// Whether asset file operations that replay from `replays_from` never can
+/// again: undo and redo require the project's import generation, `generation`,
+/// to be the one they replay from, and something else published another.
+pub(crate) fn asset_replays_stranded(
+    generation: Option<&Sha256Digest>,
+    replays_from: Option<&Sha256Digest>,
+) -> bool {
+    replays_from.is_some_and(|replays_from| generation != Some(replays_from))
+}
+
 /// The import generation the project's store holds, if it has one yet.
-fn import_generation(
+pub(crate) fn import_generation(
     project_dir: &Path,
-) -> Result<Option<acacia_asset::Sha256Digest>, EditorProjectError> {
+) -> Result<Option<Sha256Digest>, EditorProjectError> {
     Ok(ProjectImportStore::open(project_dir)?
         .generation_sha256()
         .cloned())

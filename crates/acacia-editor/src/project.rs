@@ -341,6 +341,7 @@ pub use asset_registry::{
     register_project_asset, rename_project_asset, rename_project_asset_journaled,
     rescan_project_assets, set_project_asset_labels,
 };
+pub(crate) use asset_registry::{asset_replays_stranded, import_generation};
 
 #[cfg(test)]
 #[path = "tests/project/mod.rs"]

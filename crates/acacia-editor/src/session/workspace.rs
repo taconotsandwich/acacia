@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use crate::file_stamp::{FileStamp, read_if_changed};
 use crate::state::EditorState;
 use crate::{EditorHistoryReplay, EditorTransactionId};
@@ -23,6 +25,31 @@ impl OperationHistory {
     pub(super) fn record_settings(&mut self, operation: project::SettingsFileRewrite) {
         self.settings_undo.push(operation);
         self.settings_redo.clear();
+    }
+
+    /// The import generation the asset operations whose steps `held` names
+    /// replay from: the one the newest of them to undo left, else the one the
+    /// next of them to redo starts from. An operation whose step the history
+    /// dropped never replays again, so it has no say.
+    fn asset_replays_from(
+        &self,
+        held: &HashSet<EditorTransactionId>,
+    ) -> Option<&acacia_asset::Sha256Digest> {
+        let held = |operation: &&project::AssetFilesystemOperation| {
+            held.contains(&operation.transaction_id)
+        };
+        self.asset_undo
+            .iter()
+            .rev()
+            .find(held)
+            .map(project::AssetFilesystemOperation::after_generation)
+            .or_else(|| {
+                self.asset_redo
+                    .iter()
+                    .rev()
+                    .find(held)
+                    .map(project::AssetFilesystemOperation::before_generation)
+            })
     }
 
     pub(super) fn undo_if_matches(
@@ -215,6 +242,15 @@ impl WorkspaceDomain {
 
     pub(super) fn clear_operation_history(&mut self) {
         self.history = OperationHistory::default();
+    }
+
+    /// The import generation the asset file operations the undo history still
+    /// holds replay from. An asset refresh that finds the project on another
+    /// generation has stranded them.
+    pub(super) fn asset_replays_from(&self) -> Option<acacia_asset::Sha256Digest> {
+        self.history
+            .asset_replays_from(&self.state.history_transaction_ids())
+            .cloned()
     }
 
     /// Undo the filesystem operations of `transaction_ids`, in that order.

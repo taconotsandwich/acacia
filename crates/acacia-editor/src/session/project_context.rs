@@ -442,8 +442,14 @@ impl EditorSession {
         let assets = asset_registry
             .commit(&import_service)
             .map_err(|error| error.to_string())?;
+        let generation =
+            project::import_generation(&project_path).map_err(|error| error.to_string())?;
+        let stranded = project::asset_replays_stranded(
+            generation.as_ref(),
+            self.workspace.asset_replays_from().as_ref(),
+        );
         let rows = self.previewed_asset_rows();
-        self.workspace.state.set_assets_preserving_history(assets);
+        self.workspace.state.set_refreshed_assets(assets, stranded);
         self.workspace.replace_import_service(import_service);
         if let Some(manifest) = resolved_component_manifest {
             self.set_component_manifest(manifest);
@@ -473,11 +479,15 @@ impl EditorSession {
             assets,
             import_service,
             resolved_component_manifest,
-            generation_sha256: _,
+            generation_sha256,
             import_lease,
         } = refresh;
+        let stranded = project::asset_replays_stranded(
+            generation_sha256.as_ref(),
+            self.workspace.asset_replays_from().as_ref(),
+        );
         let rows = self.previewed_asset_rows();
-        self.workspace.state.set_assets_preserving_history(assets);
+        self.workspace.state.set_refreshed_assets(assets, stranded);
         self.workspace.replace_import_service(import_service);
         if let Some(manifest) = resolved_component_manifest {
             self.set_component_manifest(manifest);

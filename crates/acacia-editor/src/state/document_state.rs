@@ -414,41 +414,19 @@ impl EditorState {
         Ok(data)
     }
 
+    /// Install the asset rows a refresh the user asked for loaded, ending the
+    /// undo history. A refresh the user did not ask for keeps the steps it
+    /// leaves valid through `set_refreshed_assets`.
     pub fn set_assets(&mut self, assets: Vec<AssetEntry>) {
-        *self.assets = assets;
-        self.prune_asset_import_diagnostics();
-        self.saved_assets = self.assets.clone();
-        self.node_asset_sources.clear();
-        self.rebuild_expanded();
         self.history.clear();
-        self.clear_stale_asset_selection();
-        self.clear_stale_asset_browser_folder();
-        self.clear_stale_inspector_lock();
+        self.install_assets(assets);
     }
 
-    /// Replace the project asset list WITHOUT clearing the undo/redo history —
-    /// the sibling of [`Self::set_assets`] used by the background auto-import
-    /// path (Workstream C watcher, C1+C2). A background reimport of a file
-    /// edited elsewhere must not nuke the user's in-progress edit history the way
-    /// an explicit, user-invoked import does (`set_assets`, which keeps clearing,
-    /// stays today's accepted behavior for manual imports). Rebuilds exactly the
-    /// same derived state as `set_assets` — replaces the list, resnapshots
-    /// `saved_assets` (a background reimport is already persisted to disk, so the
-    /// registry is not dirty), and drops any now-stale asset selection, browser
-    /// folder, and inspector lock — only the `history.clear()` is omitted.
-    ///
-    /// Safety of preserving history across a reimport: the undo entries that
-    /// matter carry by-value snapshots and never read the live asset list.
-    /// `World` (node) commands restore authored node/document state independent
-    /// of `assets`; a node that references a reimported asset keeps the same
-    /// deterministic asset id, so the reference still resolves (a vanished asset
-    /// merely dangles — an already-tolerated, lazily-resolved state, never a
-    /// panic). `Assets` commands snapshot the list view, so undoing a
-    /// pre-reimport asset edit restores the older in-memory list; that is
-    /// in-memory only and self-heals — the on-disk registry stays authoritative
-    /// and the next registry reload re-syncs. No unsafe (crashing or
-    /// disk-corrupting) case exists, so no special handling is needed here.
-    pub fn set_assets_preserving_history(&mut self, assets: Vec<AssetEntry>) {
+    /// Replace the asset list as saved, with everything derived from it: the
+    /// import diagnostics, the node asset sources the expanded world read, and
+    /// a selection, browser folder or inspector lock that no longer names an
+    /// asset.
+    pub(super) fn install_assets(&mut self, assets: Vec<AssetEntry>) {
         *self.assets = assets;
         self.prune_asset_import_diagnostics();
         self.saved_assets = self.assets.clone();

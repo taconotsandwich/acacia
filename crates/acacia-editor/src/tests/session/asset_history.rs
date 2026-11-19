@@ -345,6 +345,65 @@ fn session_asset_undo_and_redo_leave_an_externally_edited_source_alone() {
     );
 }
 
+/// The rename's file replay needs the import generation it left. A background
+/// import publishes another one, so the rename can never replay again: it must
+/// leave the history, not stay on top of it refusing every undo below. The
+/// node created after it still undoes.
+#[test]
+fn a_background_import_drops_the_asset_steps_it_strands() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let custom = project_dir.join("assets/custom");
+    std::fs::create_dir_all(&custom).unwrap();
+    std::fs::write(custom.join("player.txt"), "player").unwrap();
+    std::fs::write(custom.join("enemy.txt"), "enemy").unwrap();
+    assert!(
+        session
+            .import_asset("assets/custom/player.txt")
+            .is_success()
+    );
+    let player = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/custom/player.txt")
+        .unwrap()
+        .id
+        .clone();
+    assert!(session.rename_asset(&player, "hero.txt").is_success());
+    let nodes = session.snapshot().nodes.len();
+    assert!(session.create_node().is_success());
+
+    let service = session.project_import_service().unwrap();
+    let completion = service
+        .import_files_with_progress(
+            &[custom.join("enemy.txt")],
+            acacia_import::ImportOptions::default(),
+            &acacia_import::ImportBatchCancellation::new(),
+            |_| {},
+        )
+        .unwrap();
+    let acacia_import::ImportBatchCompletion::Published {
+        outcomes,
+        generation_sha256,
+    } = completion
+    else {
+        panic!("the background import publishes a generation");
+    };
+    assert!(
+        session
+            .apply_background_import(&outcomes, &generation_sha256)
+            .is_success()
+    );
+
+    assert!(session.undo().is_success());
+    assert_eq!(session.snapshot().nodes.len(), nodes);
+    let stranded = session.undo();
+    assert_eq!(stranded.status, EditorCommandStatus::NoOp, "{stranded:?}");
+    assert!(custom.join("hero.txt").exists());
+}
+
 fn assert_nothing_replayed(result: crate::session::EditorCommandResult, message: &str) {
     assert_eq!(result.status, EditorCommandStatus::NoOp, "{result:?}");
     assert_eq!(result.message, message);

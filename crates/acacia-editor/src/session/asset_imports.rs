@@ -67,7 +67,7 @@ impl EditorSession {
     }
 
     /// The refresh for a filesystem change the watcher saw, which keeps the
-    /// undo history. See [`project::rescan_project_assets`].
+    /// undo steps it leaves valid. See [`project::rescan_project_assets`].
     pub fn rescan_assets(&mut self) -> EditorCommandResult {
         let service = match self.project_import_service() {
             Ok(service) => service,
@@ -76,7 +76,12 @@ impl EditorSession {
             }
         };
         let rows = self.previewed_asset_rows();
-        match project::rescan_project_assets(&service, &mut self.workspace.state) {
+        let replays_from = self.workspace.asset_replays_from();
+        match project::rescan_project_assets(
+            &service,
+            &mut self.workspace.state,
+            replays_from.as_ref(),
+        ) {
             Ok(()) => {
                 #[cfg(feature = "editor-package-acacia-graph")]
                 self.sync_graph_session_after_assets_changed();
@@ -212,8 +217,8 @@ impl EditorSession {
     /// Fold a completed background auto-import into editor state on the UI
     /// thread. The shell's worker has already run the import(s) and published a
     /// project-import generation off-thread; this reloads one immutable store
-    /// snapshot while preserving history and phrases the console line. No
-    /// writer lock is taken because this path only reads the published
+    /// snapshot, keeps the undo steps it leaves valid and phrases the console
+    /// line. No writer lock is taken because this path only reads the published
     /// generation. `outcomes` is the debounced batch the worker reimported in
     /// one cycle.
     pub fn apply_background_import(
@@ -231,11 +236,13 @@ impl EditorSession {
                 );
             }
         };
+        let replays_from = self.workspace.asset_replays_from();
         match project::apply_background_import_outcome(
             &service,
             &mut self.workspace.state,
             outcomes,
             generation_sha256,
+            replays_from.as_ref(),
         ) {
             Ok(()) => {
                 let replaced: Vec<_> = outcomes.iter().map(|outcome| outcome.asset_id).collect();
