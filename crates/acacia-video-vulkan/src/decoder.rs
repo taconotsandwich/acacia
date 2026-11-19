@@ -34,6 +34,8 @@ pub(crate) struct VulkanDecoder {
     timeline: FrameTimeline,
     discard_before: Option<f64>,
     audio_metadata: Option<VideoAudioMetadata>,
+    // Rotation and pixel aspect the container states for the track.
+    geometry: DisplayGeometry,
     interrupt: Arc<InterruptFlag>,
 }
 
@@ -106,6 +108,7 @@ impl VulkanDecoder {
             timeline,
             discard_before: None,
             audio_metadata,
+            geometry: track.geometry,
             interrupt,
         })
     }
@@ -231,7 +234,7 @@ impl VulkanDecoder {
             extent.height,
         );
         frame.color = frame_color(sequence, extent)?;
-        frame.geometry = DisplayGeometry::default();
+        frame.geometry = self.geometry;
         frame.pts = placed.pts;
         frame.duration = placed.duration;
         self.pending.push_back(frame);
