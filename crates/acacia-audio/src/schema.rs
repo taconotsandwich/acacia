@@ -17,7 +17,9 @@ pub use crate::event::{
     PlaylistItem, SegmentCues, SequenceMode, SequenceSettings, Stinger, StingerTable, SwitchCase,
     SwitchContainer, TimelineTempo, VirtualBehavior, VirtualSettings,
 };
-pub use conversion::{AudioConversionProfile, AudioConversionSettings, AudioConversionTarget};
+pub use conversion::{
+    AudioConversionProfile, AudioConversionSettings, AudioConversionTarget, CONVERSION_TARGETS,
+};
 pub use hdr::{HdrConfig, HdrReleaseMode};
 pub use loaders::{
     AudioConversionProfileLoader, AudioLanguageVariantsLoader, AudioReflectSettingsLoader,

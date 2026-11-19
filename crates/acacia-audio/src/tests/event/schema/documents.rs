@@ -3,7 +3,8 @@ use acacia_core::Asset;
 use super::*;
 use crate::{
     AudioCodec, AudioConversionProfile, AudioConversionSettings, AudioConversionTarget,
-    AudioStateEntry, AudioStateGroup, AudioStateTransition, AudioSurfaceMaterial, OcclusionParams,
+    AudioStateEntry, AudioStateGroup, AudioStateTransition, AudioSurfaceMaterial,
+    CONVERSION_TARGETS, OcclusionParams,
 };
 
 /// Documents also travel as postcard payloads, which are positional.
@@ -58,7 +59,7 @@ fn profile() -> AudioConversionProfile {
             quality: 0.75,
         },
         targets: vec![AudioConversionTarget {
-            target: "mobile".into(),
+            target: "android".into(),
             settings: AudioConversionSettings {
                 codec: AudioCodec::Opus,
                 channels: Some(1),
@@ -214,7 +215,7 @@ fn materials_reject_invalid_data() {
 #[test]
 fn conversion_profiles_reject_invalid_data() {
     profile().validate().unwrap();
-    let cases: Edits<AudioConversionProfile, 9> = [
+    let cases: Edits<AudioConversionProfile, 10> = [
         (|profile| profile.name.clear(), "name"),
         (
             |profile| profile.settings.quality = -0.5,
@@ -248,6 +249,10 @@ fn conversion_profiles_reject_invalid_data() {
             "targets[0].target",
         ),
         (
+            |profile| profile.targets[0].target = "playstation".into(),
+            "targets[0].target",
+        ),
+        (
             |profile| {
                 let target = profile.targets[0].clone();
                 profile.targets.push(target);
@@ -260,4 +265,17 @@ fn conversion_profiles_reject_invalid_data() {
         edit(&mut invalid);
         assert_invalid(invalid.validate(), expected);
     }
+}
+
+/// A profile may override exactly the platforms the importer encodes for.
+#[test]
+fn conversion_targets_are_the_import_platforms() {
+    for target in CONVERSION_TARGETS {
+        acacia_asset::ImportTarget::standard(target, acacia_asset::ImportRole::Client)
+            .unwrap_or_else(|error| panic!("{target} is no import platform: {error}"));
+    }
+    assert!(
+        acacia_asset::ImportTarget::standard("playstation", acacia_asset::ImportRole::Client)
+            .is_err()
+    );
 }

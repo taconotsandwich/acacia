@@ -1,7 +1,7 @@
 use acacia_audio::{AudioCodec, AudioConversionProfile};
 
 use super::{CHANNELS, CODEC, QUALITY, SAMPLE_RATE};
-use super::{check_targets, conversion_template, edited, parse_target, target_lines};
+use super::{conversion_template, edited, parse_target, target_lines};
 
 fn profile() -> AudioConversionProfile {
     toml::from_str(&conversion_template("speech")).unwrap()
@@ -90,18 +90,22 @@ fn only_a_build_target_can_be_named() {
         "{error}"
     );
 
+    // The profile itself refuses the target, so import and the runtime loader
+    // refuse it as the editor does.
     let text = format!(
         "{}\n[[targets]]\ntarget = \"playstation\"\n[targets.settings]\ncodec = \"Opus\"\n",
         conversion_template("speech")
     );
-    let diagnostics = check_targets(&text);
-    assert_eq!(diagnostics.len(), 1);
-    assert!(diagnostics[0].to_string().contains("playstation"));
-    assert!(check_targets(&conversion_template("speech")).is_empty());
+    let refused = toml::from_str::<AudioConversionProfile>(&text)
+        .unwrap()
+        .validate()
+        .unwrap_err()
+        .to_string();
     assert!(
-        check_targets("not a profile").is_empty(),
-        "the document's own check says why it does not decode"
+        refused.contains("targets[0].target: 'playstation' is not a build target"),
+        "{refused}"
     );
+    assert_eq!(parse_target("steamos").unwrap().as_deref(), Some("steamos"));
 }
 
 #[test]
@@ -112,13 +116,18 @@ fn the_target_lines_show_what_each_target_encodes_with() {
     let web = edited(&web, Some("web"), SAMPLE_RATE, "44100").unwrap();
     let lines = target_lines(&web);
     let lines: Vec<&str> = lines.lines().collect();
-    assert_eq!(lines.len(), 7);
+    // Every platform the importer encodes for, the Linux distributions included.
+    assert_eq!(lines.len(), 10);
     assert_eq!(
         lines[0],
         "windows: Opus, source channels, source rate, quality 0.75"
     );
     assert_eq!(
-        lines[6],
+        lines[2],
+        "steamos: Opus, source channels, source rate, quality 0.75"
+    );
+    assert_eq!(
+        lines[9],
         "web: Qoa, 2 channels, 44100 Hz, quality 0.75 (override)"
     );
 }

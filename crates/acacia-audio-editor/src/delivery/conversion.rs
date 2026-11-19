@@ -3,20 +3,14 @@
 
 use acacia_audio::{
     AudioCodec, AudioConversionProfile, AudioConversionSettings, AudioConversionTarget,
+    CONVERSION_TARGETS,
 };
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, audio_panel, document_check,
-};
+use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
 
 pub const CONVERSION_DATA_TYPE: &str = "acacia.audio.audioconversionprofile";
-
-/// The targets a build can name. An override for anything else never applies.
-const BUILD_TARGETS: [&str; 7] = [
-    "windows", "linux", "macos", "android", "ios", "ios-sim", "web",
-];
 
 const NAME: &str = "conversion-name";
 const TARGET: &str = "conversion-target";
@@ -40,8 +34,6 @@ audio_panel! {
     make: || Box::new(ConversionPanel::default()),
 }
 
-document_check!(CONVERSION_DATA_TYPE, check_targets);
-
 /// The text of a new profile named `name`, which encodes every target alike.
 pub fn conversion_template(name: &str) -> String {
     format!(
@@ -49,22 +41,10 @@ pub fn conversion_template(name: &str) -> String {
     )
 }
 
-fn check_targets(text: &str) -> Vec<Diagnostic> {
-    let Ok(profile) = toml::from_str::<AudioConversionProfile>(text) else {
-        return Vec::new();
-    };
-    profile
-        .targets
-        .iter()
-        .filter(|target| !BUILD_TARGETS.contains(&target.target.as_str()))
-        .map(|target| Diagnostic::error(Some("targets"), unknown_target(&target.target)))
-        .collect()
-}
-
 fn unknown_target(target: &str) -> String {
     format!(
         "'{target}' is not a build target: use {}.",
-        BUILD_TARGETS.join(", ")
+        CONVERSION_TARGETS.join(", ")
     )
 }
 
@@ -97,7 +77,7 @@ fn optional_text<T: ToString>(value: Option<T>) -> String {
 
 /// One line per build target: what it encodes with, and whether it overrides.
 pub fn target_lines(profile: &AudioConversionProfile) -> String {
-    BUILD_TARGETS
+    CONVERSION_TARGETS
         .iter()
         .map(|target| {
             let settings = profile.settings_for(target);
@@ -193,7 +173,7 @@ fn parse_target(text: &str) -> Result<Option<String>, String> {
     if text.is_empty() {
         return Ok(None);
     }
-    if BUILD_TARGETS.contains(&text) {
+    if CONVERSION_TARGETS.contains(&text) {
         Ok(Some(text.to_owned()))
     } else {
         Err(unknown_target(text))

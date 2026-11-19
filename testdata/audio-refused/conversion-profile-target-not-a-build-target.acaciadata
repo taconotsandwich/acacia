@@ -1,0 +1,11 @@
+type = "acacia.audio.audioconversionprofile"
+name = "music"
+
+[settings]
+codec = "Opus"
+
+[[targets]]
+target = "playstation"
+
+[targets.settings]
+codec = "Opus"

@@ -97,6 +97,12 @@ impl AudioConversionSettings {
     }
 }
 
+/// The build targets a profile can override: the platforms the importer
+/// encodes clips for. An override that names anything else never applies.
+pub const CONVERSION_TARGETS: [&str; 10] = [
+    "windows", "linux", "steamos", "fedora", "ubuntu", "macos", "android", "ios", "ios-sim", "web",
+];
+
 /// The settings a named build target uses instead of the profile's own.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioConversionTarget {
@@ -141,6 +147,13 @@ impl AudioConversionProfile {
         nested_field("settings", self.settings.validate())?;
         for (index, target) in self.targets.iter().enumerate() {
             non_empty(&format!("targets[{index}].target"), &target.target)?;
+            if !CONVERSION_TARGETS.contains(&target.target.as_str()) {
+                return Err(invalid(format!(
+                    "targets[{index}].target: '{}' is not a build target: use {}",
+                    target.target,
+                    CONVERSION_TARGETS.join(", ")
+                )));
+            }
             if self.targets[..index]
                 .iter()
                 .any(|other| other.target == target.target)
