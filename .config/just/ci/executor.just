@@ -54,6 +54,10 @@ _job run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
+    # The worker's bootstrap execs into just, which reaps only its own children. A shared
+    # process namespace makes the pod's pause process PID 1, so orphans that exit are reaped
+    # as --init reaps them in the container backend; their zombies would otherwise keep a
+    # finished command's process group alive.
     jq -n --arg contract "$(jq -r .input_sha256 "$CI_RUN/contract.json")" --arg ttl "$CI_CACHE_TTL" --argjson caches "$CI_DOWNLOAD_CACHES" \
         --argjson c "$CI_CONFIG" --argjson s "$CI_SPEC" '
       {"acacia.ci.owner":$c.owner,"acacia.ci.run":$s.id} as $labels |
@@ -65,7 +69,7 @@ _job run:
       {readOnlyRootFilesystem:true,allowPrivilegeEscalation:false} as $security |
       {apiVersion:"batch/v1",kind:"Job",metadata:{name:$s.id,namespace:$c.namespace,labels:$labels},
        spec:{backoffLimit:0,activeDeadlineSeconds:($s.deadline+60),template:{metadata:{labels:$labels},spec:{
-        restartPolicy:"Never",automountServiceAccountToken:false,terminationGracePeriodSeconds:30,nodeSelector:{"kubernetes.io/arch":"amd64"},
+        restartPolicy:"Never",automountServiceAccountToken:false,shareProcessNamespace:true,terminationGracePeriodSeconds:30,nodeSelector:{"kubernetes.io/arch":"amd64"},
         initContainers:[{name:"seed-home",image:$s.image,imagePullPolicy:"IfNotPresent",command:["sh","-c","cp -a /root/. /worker-home/"],
           volumeMounts:[{name:"home",mountPath:"/worker-home"}],resources:{requests:$resources,limits:$resources},securityContext:$security}],
         containers:[{name:"worker",image:$s.image,imagePullPolicy:"IfNotPresent",workingDir:"/input",volumeMounts:$mounts,

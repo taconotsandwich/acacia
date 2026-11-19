@@ -97,7 +97,7 @@ test:
     spec=$(ci _capture --root "$root" --cpus 2 --memory-mib 512 --command bash -c 'printf "stdout evidence\n"; printf "stderr evidence\n" >&2; exit 7')
     name=$(jq -r .id <<<"$spec")
     manifest=$(ci _job "$name")
-    check jq -e '.spec.backoffLimit == 0 and .spec.template.spec.automountServiceAccountToken == false and .spec.template.spec.containers[0].resources.limits.cpu == "2" and .spec.template.spec.containers[0].resources.requests.memory == "512Mi"' <<<"$manifest"
+    check jq -e '.spec.backoffLimit == 0 and .spec.template.spec.automountServiceAccountToken == false and .spec.template.spec.shareProcessNamespace == true and .spec.template.spec.containers[0].resources.limits.cpu == "2" and .spec.template.spec.containers[0].resources.requests.memory == "512Mi"' <<<"$manifest"
     reject ci _capture --root "$root" --cpus 17
     reject ci _capture --root "$root" --jobs 1
     record 'submission enforces budgets, has no step jobs, and produces bounded Jobs'
