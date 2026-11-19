@@ -43,6 +43,9 @@ const GONE: &str = "project://assets/audio/gone.acaciadata";
 const SCORE: &str = "assets/audio/score.acaciadata";
 const OUTRO_ASSET: &str = "assets/audio/outro.acaciadata";
 const MOVED: &str = "Move Playlist Entry";
+/// A parameter every event the playlist starts declares, so the playlist may
+/// override it for each segment it starts.
+const MOOD: &str = "\n[[parameters]]\nname = \"mood\"\n\n[parameters.kind]\ntype = \"continuous\"\nmin = 0.0\nmax = 1.0\ndefault = 0.0\n";
 
 pub(in crate::audio_authoring) fn event_text(name: &str) -> String {
     format!(
@@ -95,7 +98,7 @@ fn open(path: &str) -> Documents {
             ("verse", "assets/audio/verse.acaciadata"),
             ("outro", OUTRO_ASSET),
         ] {
-            std::fs::write(root.join(asset), event_text(name)).unwrap();
+            std::fs::write(root.join(asset), format!("{}{MOOD}", event_text(name))).unwrap();
         }
         std::fs::write(root.join(SCORE), score_text()).unwrap();
     });
@@ -417,6 +420,39 @@ fn one_reorder_is_one_undo_step_and_undo_restores_the_file() {
         editor.disk(SCORE) == inside
     });
     assert!(inside.contains("trigger = \"hit\""), "{inside}");
+    editor.stop();
+}
+
+/// An override the started segments cannot take is refused with its reason,
+/// as the runtime would refuse each start, and the file keeps what it held.
+/// The parameter every segment declares saves.
+#[test]
+fn an_override_the_segments_cannot_take_is_refused_and_writes_nothing() {
+    let _turn = managed_session_turn();
+    let mut editor = open(SCORE);
+    let seed = editor.disk(SCORE);
+    let intro = format!("|   {INTRO}");
+    let verse = format!("|   {VERSE}");
+    let outro = format!("|   {OUTRO}");
+    settle_rows(
+        &mut editor,
+        &["sequential group of 3", &intro, &verse, &outro],
+    );
+
+    pick(&mut editor, 1, INTRO);
+    editor.type_into(PARAMETERS, "tempo=0.5");
+    editor.settle_status("Unsaved changes");
+    editor.click(SAVE);
+    editor.settle_diagnostic("cannot take the override 'tempo', so it would start nothing");
+    editor.settle_diagnostic("unknown event parameter override");
+    assert_eq!(editor.disk(SCORE), seed);
+
+    editor.type_into(PARAMETERS, "mood=0.25");
+    editor.click(SAVE);
+    editor.settle_status("Saved");
+    let saved = editor.disk(SCORE);
+    assert!(saved.contains("mood = 0.25"), "{saved}");
+    assert!(!saved.contains("tempo"), "{saved}");
     editor.stop();
 }
 
