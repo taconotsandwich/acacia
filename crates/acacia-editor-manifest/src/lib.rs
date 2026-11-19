@@ -242,6 +242,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 
         "AudioSource2D" | "AudioListener2D" => "acacia-audio",
         "AudioSource3D" | "AudioListener3D" => "acacia-audio",
+        "AudioRoom" | "AudioPortal" | "AudioSurface" | "MultiPositionEmitter" => "acacia-audio",
 
         "RootMotionDelta" => "acacia-animation3d",
         "SkeletonRef"
