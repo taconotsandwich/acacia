@@ -74,3 +74,140 @@ fn managed_settings_decoder_failure_releases_world_scope() {
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
     assert!(acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| ()).is_some());
 }
+
+#[test]
+fn pre_cache_project_settings_missing_dir_is_noop() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    reset_for_test();
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut world = acacia_ecs::World::new();
+    // No settings/project/ subdirectory exists under the temp data dir.
+    let count = pre_cache_project_settings(&mut world, dir.path()).unwrap();
+    assert_eq!(count, 0);
+    assert!(LOAD_CALLS.lock().unwrap().is_empty());
+}
+
+#[test]
+fn pre_cache_project_settings_caches_under_stable_settings_id() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    reset_for_test();
+
+    let dir = tempfile::tempdir().unwrap();
+    let settings_dir = dir.path().join("settings/player");
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    std::fs::write(
+        settings_dir.join("player.acaciadata"),
+        bake("type = \"PlayerSettings\"\ndefault_width = 1280\n"),
+    )
+    .unwrap();
+    // A non-.acaciadata sibling must be ignored.
+    std::fs::write(settings_dir.join("notes.txt"), "ignore me").unwrap();
+
+    let mut world = acacia_ecs::World::new();
+    let mut registry = acacia_app::SettingsRegistry::new();
+    registry.register::<acacia_app::PlayerConfig>();
+    world.insert_resource(registry);
+    install_test_data_bridge(&mut world, &["PlayerSettings"]);
+
+    let count = pre_cache_project_settings(&mut world, dir.path()).unwrap();
+    assert_eq!(count, 1);
+
+    let calls = LOAD_CALLS.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    // Cached under the stable id the managed `ProjectSettings.Get<T>()` looks
+    // up -- AssetId::from_stable_name("settings://player").
+    assert_eq!(
+        calls[0].0,
+        acacia_core::AssetId::from_stable_name("settings://player").to_string()
+    );
+    let table = decode_table(&calls[0].1);
+    assert_eq!(table["type"].as_str(), Some("PlayerSettings"));
+    assert_eq!(table["default_width"].as_integer(), Some(1280));
+}
+
+#[test]
+fn pre_cache_project_settings_rejects_scope_mismatch() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path().join("settings/project");
+    std::fs::create_dir_all(&project_dir).unwrap();
+    std::fs::write(
+        project_dir.join("player.acaciadata"),
+        bake("type = \"PlayerSettings\"\ndefault_width = 111\n"),
+    )
+    .unwrap();
+
+    let mut registry = acacia_app::SettingsRegistry::new();
+    registry.register::<acacia_app::PlayerConfig>();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(registry);
+    install_test_data_bridge(&mut world, &["PlayerSettings"]);
+
+    let error = pre_cache_project_settings(&mut world, dir.path()).unwrap_err();
+    assert!(error.contains("requires player scope"));
+    assert!(LOAD_CALLS.lock().unwrap().is_empty());
+}
+
+#[test]
+fn pre_cache_project_settings_excludes_native_only_provider() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+
+    let dir = tempfile::tempdir().unwrap();
+    let settings_dir = dir.path().join("settings/player");
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    std::fs::write(
+        settings_dir.join("player.acaciadata"),
+        bake("type = \"PlayerSettings\"\ndefault_width = 1280\n"),
+    )
+    .unwrap();
+
+    let mut registry = acacia_app::SettingsRegistry::new();
+    registry.register::<acacia_app::PlayerConfig>();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(registry);
+    install_test_data_bridge(&mut world, &[]);
+
+    assert_eq!(
+        pre_cache_project_settings(&mut world, dir.path()).unwrap(),
+        0
+    );
+    assert!(LOAD_CALLS.lock().unwrap().is_empty());
+}
+
+#[test]
+fn pre_cache_project_settings_rejects_ambiguous_managed_only_keys() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+
+    let dir = tempfile::tempdir().unwrap();
+    for scope in ["project", "player"] {
+        let settings_dir = dir.path().join("settings").join(scope);
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        std::fs::write(
+            settings_dir.join("custom.acaciadata"),
+            bake("type = \"CustomSettings\"\nvalue = 1\n"),
+        )
+        .unwrap();
+    }
+
+    let mut world = acacia_ecs::World::new();
+    install_test_data_bridge(&mut world, &["CustomSettings"]);
+
+    let error = pre_cache_project_settings(&mut world, dir.path()).unwrap_err();
+    assert!(error.contains("duplicate runtime settings key 'custom'"));
+    assert!(LOAD_CALLS.lock().unwrap().is_empty());
+}
