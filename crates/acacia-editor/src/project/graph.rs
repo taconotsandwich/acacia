@@ -18,7 +18,7 @@ use super::{
     ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
     committed_generation, import_project_file,
 };
-use super::{import_project_asset, normalize_asset_stem};
+use super::{normalize_asset_stem, write_project_asset_bytes_journaled};
 
 pub(crate) struct GraphEditCommit {
     pub(crate) operation: AssetFilesystemOperation,
@@ -169,13 +169,15 @@ fn rollback_graph_source(
 }
 
 /// Write the document `template` starts as, named after the asset, as the
-/// new Graph source `assets/graphs/<name>.acaciadata` and import it.
+/// new Graph source `assets/graphs/<name>.acaciadata` and import it, as one
+/// undo step: undo moves the new source out of the project, as it does any
+/// file an edit created.
 pub fn create_graph_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
     template: &acacia_graph::GraphTemplate,
-) -> Result<(String, AssetId), GraphAuthoringError> {
+) -> Result<(String, AssetId, AssetFilesystemOperation), GraphAuthoringError> {
     let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/graphs/{stem}.acaciadata");
@@ -183,18 +185,13 @@ pub fn create_graph_asset(
     if source_file.exists() {
         return Err(EditorProjectError::AssetPathExists(source_file.display().to_string()).into());
     }
-    if let Some(parent) = source_file.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
     let source = GraphSourceDocument::from_graph(template.instantiate(&stem))?;
-    write_project_file_atomically(&source_file, source.source_bytes())?;
-    let asset_id = match import_project_asset(service, state, &relative_path, false) {
-        Ok(asset_id) => asset_id,
-        Err(error) => {
-            let _ = std::fs::remove_file(&source_file);
-            return Err(error.into());
-        }
-    };
-    state.report_info(format!("Created Graph {stem}."), "graph");
-    Ok((relative_path, asset_id))
+    let (operation, asset_id) = write_project_asset_bytes_journaled(
+        service,
+        state,
+        &relative_path,
+        source.source_bytes(),
+        &format!("Create Graph {stem}"),
+    )?;
+    Ok((relative_path, asset_id, operation))
 }

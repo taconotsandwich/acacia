@@ -32,8 +32,8 @@ impl GraphSchemaProvider for AudioGraphEditorSchema {
 }
 
 /// Create the audio graph `name` under `assets/graphs/`, select it and open it
-/// in the graph panel. Returns its asset id. Creating a graph records no undo
-/// step: the host's graph creation does not journal one.
+/// in the graph panel. Returns its asset id. The creation is one undo step,
+/// and undoing it takes the graph out of the project.
 pub fn create_graph(name: &str) -> Result<String, String> {
     create_from(TONE_TEMPLATE, name)
 }

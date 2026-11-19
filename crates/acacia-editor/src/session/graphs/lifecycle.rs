@@ -176,7 +176,8 @@ impl EditorSession {
     }
 
     /// Create a Graph asset named `name` from the template `template` that a
-    /// domain's schema declares, then select and open it.
+    /// domain's schema declares, then select and open it. The creation is one
+    /// undo step.
     pub fn create_graph_from_template(
         &mut self,
         template: &str,
@@ -208,7 +209,8 @@ impl EditorSession {
             name,
             &template_document,
         ) {
-            Ok((path, asset_id)) => {
+            Ok((path, asset_id, operation)) => {
+                self.record_asset_operation(operation);
                 let asset_id = asset_id.to_string();
                 self.workspace.state.select_asset(&asset_id);
                 match self.open_graph_session(&asset_id, false) {
@@ -294,7 +296,20 @@ impl EditorSession {
         if !affected {
             return;
         }
-        if let Err(error) = self.open_graph_session(&asset_id.to_string(), true) {
+        // Undoing the Graph's creation takes its source away, and the Graph
+        // closes with it.
+        let asset_id = asset_id.to_string();
+        if !self
+            .workspace
+            .state
+            .assets()
+            .iter()
+            .any(|asset| asset.id == asset_id)
+        {
+            self.clear_graph_session();
+            return;
+        }
+        if let Err(error) = self.open_graph_session(&asset_id, true) {
             self.clear_graph_session();
             self.workspace.state.report_warn(
                 format!("Graph session closed after history replay: {error}"),
