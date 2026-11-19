@@ -9,7 +9,7 @@ use super::surface::{SurfaceRenderer, SurfaceScene};
 
 pub fn qualify(gpu: &GpuDevice) {
     let shaders = super::physical::library(gpu);
-    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders, 1);
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             for path in [RenderingPath::Forward, RenderingPath::Deferred] {
@@ -90,7 +90,7 @@ pub fn qualify(gpu: &GpuDevice) {
 
 pub fn qualify_depth(gpu: &GpuDevice) {
     let shaders = super::physical::library(gpu);
-    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders, 1);
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             for path in [RenderingPath::Forward, RenderingPath::Deferred] {

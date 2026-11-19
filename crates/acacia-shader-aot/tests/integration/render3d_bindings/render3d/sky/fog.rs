@@ -10,7 +10,7 @@ use super::surface::{SurfaceRenderer, SurfaceScene};
 
 pub fn qualify(gpu: &GpuDevice) {
     let shaders = super::physical::library(gpu);
-    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders, 1);
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             let scene = SurfaceScene {
@@ -88,7 +88,7 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
     use acacia_render3d::Camera3D;
 
     let shaders = super::physical::library(gpu);
-    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders, 1);
     let kinds = if transparent && transmission == 0.0 {
         &[
             MaterialPipelineKind::Pbr,

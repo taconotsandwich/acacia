@@ -53,7 +53,8 @@ impl SurfaceScene {
         configure: impl FnOnce(&mut App) -> C,
         readback: impl FnOnce(&App, Vec<u8>, C) -> R,
     ) -> R {
-        SurfaceRenderer::new(gpu, shaders).render_readback(self, reference, configure, readback)
+        SurfaceRenderer::new(gpu, shaders, self.samples)
+            .render_readback(self, reference, configure, readback)
     }
 }
 
@@ -67,14 +68,18 @@ pub(super) struct SurfaceRenderer {
 }
 
 impl SurfaceRenderer {
-    pub fn new(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>) -> Self {
+    /// A renderer whose material pipelines are built for `sample_count`. A
+    /// scene with another count rebuilds them before its frame, and on
+    /// llvmpipe each set takes seconds and about a gigabyte to build, so a
+    /// renderer made for one scene starts at that scene's count.
+    pub fn new(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, sample_count: u32) -> Self {
         let mut app = App::new();
         app.add_plugins(DefaultPlugins);
         app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
         acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
         app.add_plugin(acacia_render3d::RenderPlugin3D);
         app.add_resource(RenderTargetSettings {
-            sample_count: 1,
+            sample_count,
             render_scale: 1.0,
             ..Default::default()
         });

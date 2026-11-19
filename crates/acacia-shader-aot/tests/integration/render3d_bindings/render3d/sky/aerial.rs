@@ -12,7 +12,7 @@ use super::surface::{SurfaceRenderer, SurfaceScene};
 
 pub fn qualify(gpu: &GpuDevice, transparent: bool) {
     let shaders = super::physical::library(gpu);
-    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders, 1);
     let kinds = if transparent {
         &[
             MaterialPipelineKind::Pbr,
@@ -185,6 +185,6 @@ fn qualify_material(
 
 pub fn qualify_glass(gpu: &GpuDevice) {
     let shaders = super::physical::library(gpu);
-    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders, 1);
     qualify_material(&mut renderer, true, MaterialPipelineKind::Pbr, 0.5);
 }

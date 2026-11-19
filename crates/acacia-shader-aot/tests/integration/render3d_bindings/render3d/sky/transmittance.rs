@@ -24,8 +24,9 @@ pub fn qualify(gpu: &GpuDevice) {
                         altitude,
                         role,
                     };
-                    let actual = SurfaceRenderer::new(gpu, &shaders).render(&scene, false);
-                    let reference = SurfaceRenderer::new(gpu, &shaders).render(&scene, true);
+                    let renderer = || SurfaceRenderer::new(gpu, &shaders, samples);
+                    let actual = renderer().render(&scene, false);
+                    let reference = renderer().render(&scene, true);
                     let error = actual
                         .iter()
                         .zip(reference)
@@ -72,7 +73,8 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                         base_color: [0.4, 0.4, 0.4, 1.0],
                     };
                     let render = |zoned| {
-                        SurfaceRenderer::new(gpu, &shaders).render_pixels(&scene, false, |app| {
+                        let mut renderer = SurfaceRenderer::new(gpu, &shaders, samples);
+                        renderer.render_pixels(&scene, false, |app| {
                             app.world
                                 .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(
                                     |(camera,)| {
