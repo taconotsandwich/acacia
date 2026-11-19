@@ -29,15 +29,17 @@ fn filter_gain(value: &AudioSurfaceMaterial) -> f32 {
     filter.recorded().gain
 }
 
-/// A voice in the hall behind a wall of `reference`, heard from the kitchen.
-fn behind_a_wall(app: &mut App, reference: &str) {
+/// A voice in the hall behind a wall of `reference`, heard from the kitchen. The
+/// hall's entity.
+fn behind_a_wall(app: &mut App, reference: &str) -> Entity {
     let mut hall = room("Hall", HALL);
     hall.wall_material = Some(reference.into());
-    spawn(app, hall);
+    let hall = spawn(app, hall);
     spawn(app, room("Kitchen", KITCHEN));
     // Off the axis, so the listener hears no exact hard pan.
     play_at(app, HALL + Vec3::new(0.0, 0.0, -2.0));
     set_listener(app, KITCHEN);
+    hall
 }
 
 fn direct_level() -> f32 {
@@ -178,13 +180,24 @@ fn the_same_wall_without_the_bank_is_an_issue_and_stays_opaque() {
     );
 }
 
+/// Give a bank samples beside its material, so a trim has something to free, and
+/// let it be trimmed.
+fn trimmable(banks: &AudioBanks, bank: AudioBankId) {
+    let clip = loaded(constant_clip(0.5));
+    banks
+        .insert(bank, "tone", AudioBankAsset::try_from(&clip).unwrap())
+        .unwrap();
+    banks.set_pinned(bank, false).unwrap();
+}
+
 #[test]
-fn unloading_the_bank_releases_the_material_and_the_wall_stays_opaque() {
+fn a_bank_holds_its_material_until_no_wall_names_it() {
     for by_entry in [false, true] {
         let mut app = offline_app();
         let value = material(0.2, 0.0);
         let banks = app.world.resource::<AudioState>().banks().clone();
         let (bank, identity, entry) = in_a_bank(&app, value);
+        trimmable(&banks, bank);
         let version = Arc::downgrade(
             &banks
                 .asset::<AudioSurfaceMaterial>(bank, "wall")
@@ -193,20 +206,49 @@ fn unloading_the_bank_releases_the_material_and_the_wall_stays_opaque() {
                 .unwrap(),
         );
         let reference = if by_entry { entry } else { identity };
-        behind_a_wall(&mut app, &reference);
-        assert!(level(&mut app) > 0.0);
+        let hall = behind_a_wall(&mut app, &reference);
+        let through = level(&mut app);
+        assert!(through > 0.0);
+        assert_eq!(banks.info(bank).unwrap().residency_leases, 1);
 
+        // Neither a trim nor an unload takes the material from the wall.
+        banks.trim(0);
+        assert!(banks.info(bank).is_ok(), "the trim passed it over");
         banks.unload(bank).unwrap();
-        assert_eq!(level(&mut app), 0.0);
+        assert!(banks.info(bank).unwrap().unloading);
+        close(level(&mut app), through);
+        let issues = app.world.resource::<AudioState>().room_issues().to_vec();
+        assert!(issues.is_empty(), "{issues:?}");
+
+        // Once no wall names it, the unload finishes and nothing retains it.
+        app.world
+            .get_component_mut::<AudioRoom>(hall)
+            .unwrap()
+            .wall_material = None;
+        level(&mut app);
+        assert!(banks.info(bank).is_err(), "the bank unloaded");
         assert!(version.upgrade().is_none(), "nothing retains the material");
-        let audio = app.world.resource::<AudioState>();
-        let issues = audio.room_issues();
-        assert_eq!(issues.len(), 1, "{issues:?}");
-        assert!(
-            issues[0].starts_with(&format!("surface material '{reference}':")),
-            "{issues:?}"
-        );
     }
+}
+
+#[test]
+fn a_bank_no_wall_names_any_more_trims_as_any_other() {
+    let mut app = offline_app();
+    let banks = app.world.resource::<AudioState>().banks().clone();
+    let (bank, _, entry) = in_a_bank(&app, material(0.2, 0.0));
+    trimmable(&banks, bank);
+    let hall = behind_a_wall(&mut app, &entry);
+    assert!(level(&mut app) > 0.0);
+
+    // The wall names another material, and the scene lets this one go.
+    app.world
+        .get_component_mut::<AudioRoom>(hall)
+        .unwrap()
+        .wall_material = Some("missing".into());
+    level(&mut app);
+    assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
+    banks.trim(0);
+    assert!(banks.info(bank).is_err(), "the bank trimmed");
 }
 
 #[test]

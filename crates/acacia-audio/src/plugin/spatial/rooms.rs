@@ -96,6 +96,10 @@ pub(in crate::plugin) fn install_rooms(app: &mut App) {
     app.add_resource(RoomTones::default());
     app.add_resource(SurfaceMaterials::default());
     app.add_system(Phase::LateUpdate, update_rooms);
+    app.add_system(
+        Phase::LateUpdate,
+        super::surfaces::release_unnamed_materials,
+    );
 }
 
 #[allow(clippy::too_many_arguments)]

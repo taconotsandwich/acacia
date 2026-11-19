@@ -1,21 +1,33 @@
 //! Surface materials named by scene components, read from a bank or loaded on
 //! first use.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use acacia_core::AssetId;
+use acacia_ecs::{Active, Query, ResMut};
 use acacia_loader::{AssetServer, Handle, HandleState};
 
-use crate::{AudioBanks, AudioSurfaceMaterial, OcclusionParams};
+use crate::memory::buffer::DspBuffer;
+use crate::{
+    AudioBankLease, AudioBanks, AudioRoom, AudioSurface, AudioSurfaceMaterial, OcclusionParams,
+};
 
-/// Each material reference the asset server answered so far. A reference that
-/// cannot resolve yet is tried again on its next use; a handle stays, whatever
-/// becomes of its load. A bank entry is never kept here: it wins over the server
-/// on every use, holds no lease, and goes when its bank unloads.
+/// Each material reference the asset server answered so far, and each the scene
+/// took from a bank. A reference that cannot resolve yet is tried again on its
+/// next use; a handle stays, whatever becomes of its load. A bank entry wins over
+/// the server, and its first use leases its bank, so neither a trim nor an
+/// unload takes it while the scene names it.
 #[derive(Default)]
 pub(in crate::plugin) struct SurfaceMaterials {
     pub(super) resolved: BTreeMap<String, Result<Handle<AudioSurfaceMaterial>, String>>,
+    leased: BTreeMap<String, Leased>,
+}
+
+/// A bank entry in scene use, and what keeps its bank resident.
+struct Leased {
+    material: Arc<AudioSurfaceMaterial>,
+    _leases: DspBuffer<Arc<AudioBankLease>>,
 }
 
 impl acacia_ecs::Resource for SurfaceMaterials {}
@@ -30,12 +42,25 @@ impl SurfaceMaterials {
         if reference.is_empty() {
             return None;
         }
+        if let Some(leased) = self.leased.get(reference) {
+            return Some(Arc::clone(&leased.material));
+        }
         if let Some(resident) = banks.resolve::<AudioSurfaceMaterial>(reference) {
-            return match resident {
-                Ok(handle) => {
-                    self.resolved.remove(reference);
-                    handle.get()
+            self.resolved.remove(reference);
+            let leased = resident.and_then(|handle| {
+                let leases = banks.retain_references([reference], &[])?;
+                Ok(handle.get().map(|material| Leased {
+                    material,
+                    _leases: leases,
+                }))
+            });
+            return match leased {
+                Ok(Some(leased)) => {
+                    let material = Arc::clone(&leased.material);
+                    self.leased.insert(reference.to_owned(), leased);
+                    Some(material)
                 }
+                Ok(None) => None,
                 Err(error) => {
                     self.resolved
                         .insert(reference.to_owned(), Err(error.to_string()));
@@ -87,6 +112,31 @@ impl SurfaceMaterials {
             Some(format!("surface material '{reference}': {reason}"))
         })
     }
+
+    /// Release the bank entries no reference in `named` uses any more.
+    fn keep_named<'a>(&mut self, named: impl Iterator<Item = &'a str>) {
+        if self.leased.is_empty() {
+            return;
+        }
+        let named: BTreeSet<&str> = named.collect();
+        self.leased
+            .retain(|reference, _| named.contains(reference.as_str()));
+    }
+}
+
+/// Let go of the bank materials the scene no longer names on a wall of an active
+/// room or an active surface, so an unload waiting on them can finish.
+pub(super) fn release_unnamed_materials(
+    rooms: Query<'_, &'static AudioRoom, Active>,
+    surfaces: Query<'_, &'static AudioSurface, Active>,
+    mut materials: ResMut<'_, SurfaceMaterials>,
+) {
+    materials.keep_named(
+        rooms
+            .iter()
+            .filter_map(|room| room.wall_material.as_deref())
+            .chain(surfaces.iter().map(|surface| surface.material.as_str())),
+    );
 }
 
 fn resolve(
