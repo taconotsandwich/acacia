@@ -10,7 +10,9 @@ use acacia_dev_support::workspace_metadata;
 
 #[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
-pub use feature_gate::{FeaturePredicate, GatedModule, ModuleTest, possibly_contains_test};
+pub use feature_gate::{
+    FeaturePredicate, GatedModule, MacroLibraries, ModuleTest, possibly_contains_test,
+};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum InventoryKind {
@@ -107,9 +109,10 @@ impl CargoInventory {
                 )
             })
             .collect::<BTreeMap<_, _>>();
+        let libraries = MacroLibraries::from_metadata(&metadata);
         let mut inventory = Self::default();
         for package in workspace_packages {
-            inventory.insert_package(package, &workspace_features)?;
+            inventory.insert_package(package, &workspace_features, &libraries)?;
         }
         Ok(inventory)
     }
@@ -157,13 +160,14 @@ impl CargoInventory {
         &mut self,
         package: &Package,
         workspace_features: &BTreeMap<String, WorkspacePackageFeatures>,
+        libraries: &MacroLibraries,
     ) -> Result<(), String> {
         let settings = ManifestTargetSettings::load(package)?;
         let package_features = package.features.keys().cloned().collect::<BTreeSet<_>>();
         let targets = package
             .targets
             .iter()
-            .map(|target| inventory_target(target, &settings, &package_features))
+            .map(|target| inventory_target(target, &settings, &package_features, libraries))
             .collect::<Result<Vec<_>, _>>()?;
         for custom in &settings.custom_test_harnesses {
             if !targets
@@ -425,6 +429,7 @@ fn inventory_target(
     target: &Target,
     settings: &ManifestTargetSettings,
     package_features: &BTreeSet<String>,
+    libraries: &MacroLibraries,
 ) -> Result<InventoryTarget, String> {
     let mut target_kinds = target
         .kind
@@ -457,7 +462,11 @@ fn inventory_target(
     let uses_libtest_harness = settings.uses_libtest_harness(&kind, &target.name);
     let source_gate = FeaturePredicate::load(target.src_path.as_std_path(), package_features)?;
     let (module_feature_gates, ungated_tests) = if kind == InventoryKind::IntegrationTest {
-        FeaturePredicate::load_module_gates(target.src_path.as_std_path(), package_features)?
+        FeaturePredicate::load_module_gates(
+            target.src_path.as_std_path(),
+            package_features,
+            libraries,
+        )?
     } else {
         (BTreeMap::new(), Vec::new())
     };

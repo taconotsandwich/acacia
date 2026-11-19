@@ -35,6 +35,7 @@ fn load_modules(
             .iter()
             .map(|feature| (*feature).to_owned())
             .collect(),
+        &MacroLibraries::default(),
     )
     .map_err(|error| error.replace(&directory.path().display().to_string(), "<dir>"))
 }
@@ -380,8 +381,8 @@ mod gated {
 fn module_tests_reject_what_the_walk_cannot_name() {
     for (body, expected) in [
         (
-            "thread_local! { static VALUE: u8 = 0; }",
-            "parse Cargo target source <dir>/target.rs: macro `thread_local!` in module `gated` may expand to tests or modules, which cannot be modeled",
+            "opaque! { static VALUE: u8 = 0; }",
+            "parse Cargo target source <dir>/target.rs: macro `opaque!` in module `gated` may expand to tests or modules, which cannot be modeled",
         ),
         (
             "wrapped! { mod hidden; }",
@@ -490,9 +491,9 @@ include!("parts/more.rs");
 fn root_items_reject_what_the_walk_cannot_name() {
     for (source, files, expected) in [
         (
-            "thread_local! { static VALUE: u8 = 0; }",
+            "opaque! { static VALUE: u8 = 0; }",
             &[][..],
-            "parse Cargo target source <dir>/target.rs: macro `thread_local!` in the crate root may expand to tests or modules, which cannot be modeled",
+            "parse Cargo target source <dir>/target.rs: macro `opaque!` in the crate root may expand to tests or modules, which cannot be modeled",
         ),
         (
             "include!(\"parts.rs\");",
@@ -500,9 +501,9 @@ fn root_items_reject_what_the_walk_cannot_name() {
             "parse Cargo target source <dir>/parts.rs: macro `wrapped!` in the crate root wraps an out-of-line module, which cannot be resolved",
         ),
         (
-            "mod plain {\n    thread_local! { static VALUE: u8 = 0; }\n}",
+            "mod plain {\n    opaque! { static VALUE: u8 = 0; }\n}",
             &[],
-            "parse Cargo target source <dir>/target.rs: macro `thread_local!` in module `plain` may expand to tests or modules, which cannot be modeled",
+            "parse Cargo target source <dir>/target.rs: macro `opaque!` in module `plain` may expand to tests or modules, which cannot be modeled",
         ),
         (
             "#[cfg_attr(feature = \"obj\", path = \"other.rs\")]\nmod moved;",

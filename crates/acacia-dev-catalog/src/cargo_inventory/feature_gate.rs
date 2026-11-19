@@ -9,9 +9,13 @@ use syn::{
     punctuated::Punctuated,
 };
 
+use item_macros::ItemMacros;
+pub use item_macros::MacroLibraries;
 pub use module_tests::{GatedModule, ModuleTest, possibly_contains_test};
 use module_tests::{module_tests, root_tests};
 
+#[path = "item_macros.rs"]
+mod item_macros;
 #[path = "module_tests.rs"]
 mod module_tests;
 
@@ -83,9 +87,11 @@ impl FeaturePredicate {
     pub(super) fn load_module_gates(
         path: &Path,
         available_features: &BTreeSet<String>,
+        libraries: &MacroLibraries,
     ) -> Result<(BTreeMap<String, GatedModule>, Vec<ModuleTest>), String> {
         let file = parse_source(path)?;
-        let (mut ungated, modules) = root_tests(path, &file.items)?;
+        let macros = ItemMacros::new(path, libraries);
+        let (mut ungated, modules) = root_tests(path, &file.items, &macros)?;
         let mut gated = BTreeMap::new();
         let mut names = BTreeSet::new();
         for top in modules {
@@ -111,7 +117,7 @@ impl FeaturePredicate {
             }
             let outer = module.attrs.iter().filter(|attribute| !is_inner(attribute));
             let gate = attribute_gate(outer, &top.file, &format!("module `{name}`"))?;
-            let tests = module_tests(&top)?;
+            let tests = module_tests(&top, &macros)?;
             match normalize_all(top.gates.iter().cloned().chain(gate).collect()) {
                 Some(predicate) => {
                     check_features(

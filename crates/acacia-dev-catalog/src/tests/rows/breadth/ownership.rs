@@ -29,12 +29,13 @@ fn exclusions_do_not_reinterpret_existing_substring_selection() {
 fn another_targets_cpu_name_and_unknown_module_stay_protected() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("lib.rs");
+    let libraries = MacroLibraries::default();
     std::fs::write(&root, "#[test] fn device() {} mod cpu {}\n").unwrap();
-    assert!(possibly_contains_test(&root, "device").unwrap());
-    assert!(possibly_contains_test(&root, "cpu::device").unwrap());
-    assert!(!possibly_contains_test(&root, "gpu::device").unwrap());
+    assert!(possibly_contains_test(&root, "device", &libraries).unwrap());
+    assert!(possibly_contains_test(&root, "cpu::device", &libraries).unwrap());
+    assert!(!possibly_contains_test(&root, "gpu::device", &libraries).unwrap());
     std::fs::write(&root, "opaque!();\n").unwrap();
-    assert!(possibly_contains_test(&root, "gpu::device").is_err());
+    assert!(possibly_contains_test(&root, "gpu::device", &libraries).is_err());
 }
 
 #[test]

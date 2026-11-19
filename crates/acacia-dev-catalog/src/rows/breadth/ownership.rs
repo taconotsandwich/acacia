@@ -6,7 +6,9 @@ use std::{
 use acacia_dev_support::cargo_target::CargoTestTarget;
 
 use crate::{
-    cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget, possibly_contains_test},
+    cargo_inventory::{
+        CargoInventory, InventoryKind, InventoryTarget, MacroLibraries, possibly_contains_test,
+    },
     cargo_selection::{
         CommandSelection, ExecutingTarget, command_selection, enabled_features, runs_test,
     },
@@ -51,6 +53,7 @@ pub(super) fn partition(
         .collect::<Vec<_>>();
     let mut owned = named_ownership(inventory, &named, &sources)?;
     let metadata = acacia_dev_support::workspace_metadata(root)?;
+    let libraries = MacroLibraries::from_metadata(&metadata);
     let mut result = Vec::new();
     for mut row in rows {
         let RowKind::Libtest(libtest) = &row.kind else {
@@ -151,7 +154,7 @@ pub(super) fn partition(
                         .ok_or_else(|| {
                             format!("Cargo metadata omits breadth target {package}/{target:?}")
                         })?;
-                    possibly_contains_test(source.src_path.as_std_path(), name)?
+                    possibly_contains_test(source.src_path.as_std_path(), name, &libraries)?
                 };
                 if possible {
                     return Err(format!(
